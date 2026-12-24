@@ -28,7 +28,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
-  'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
+  'newsletter', 'access', 'company', 'pins', 'talks', 'time', 'catalog', 'siteStats',
   'held', 'pay', 'template', 'order', 'article', 'piece', 'now'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
@@ -78,6 +78,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/orders/*/money/partial/preview', []],
   ['=erp/orders/*/money/credit/preview', []],
   ['=erp/orders/*/money/cancel/preview', []],
+  ['=erp/orders/*/money/replace/preview', []],
   ['=erp/orders/*/money/reminder/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
@@ -94,6 +95,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
   ['erp/records/*/passkeys', ['people', 'access', ...LOGGED]],
   ['erp/records/*/mcp', ['access', ...LOGGED]],
+  ['erp/records/*/sign-out', ['access', ...LOGGED]],
   // Lohn: eine Personalangabe ändert, was fehlt (zu tun) und was der Arbeitsvertrag weiss;
   // die Sätze rechnen das Pensum der Verträge neu.
   ['erp/records/*/staff-facts', ['pay', 'todo', ...LOGGED]],
@@ -179,18 +181,14 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,
-  // «zu tun», die Vorschläge am Datensatz und die Aufnahmen (gesendet ist gesendet).
+  // «zu tun», die Vorschläge am Datensatz.
   ['=erp/assistant/handgriffe/*/run', AREAS],
   ['=erp/assistant/handgriffe/*/done', AREAS],
   ['=erp/assistant/files', []],
   ['erp/assistant/pins', ['pins']],
-  ['erp/assistant', ['talks', 'todo', 'pins', 'recordings']],
-  // Phase 4 · Sprache: ein Stück (alle 30 s) ändert nichts, was eine Ansicht zeigt; «weiter
-  // abschreiben» bringt den Text (er geht in die Eingabe); Start und Stopp ändern die offenen
-  // Aufnahmen und «zu tun».
-  ['=erp/recordings/*/chunks', []],
-  ['=erp/recordings/*/advance', ['todo', 'recordings']],
-  ['erp/recordings', ['todo', 'recordings']],
+  ['erp/assistant', ['talks', 'todo', 'pins']],
+  // Diktieren bringt nur Text ins Feld – gespeichert ist nichts.
+  ['erp/dictation', []],
 ];
 
 /** Trifft die Regel den Pfad? (`=` genau, sonst Präfix ganzer Pfadteile; `*` = ein Pfadteil.) */
@@ -237,28 +235,35 @@ export function nextOffset(last: readonly unknown[], pages: readonly (readonly u
   return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
 }
 
-/**
- * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, Apostroph, Punkt und Leerzeichen
- * dazwischen erlaubt – sonst `null`. Findet die Suche nichts, bietet der Feed «<Nr> öffnen» an; ob es sie
- * gibt, sagt der Server beim Öffnen.
- */
-export function typedNumber(search: string): number | null {
-  const bare = search.trim().replace(/[\s'’.]/g, '');
-  if (!/^\d{9}$/.test(bare)) return null;
-  const n = Number(bare);
-  return n >= 100000001 ? n : null;
+/** ►► **So lange wartet der Feed höchstens auf «Zu tun»**, wenn die Zeilen schon da sind – kommt es später, rückt
+ *  es dann erst nach. Platz halten wäre falsch: gibt es nichts zu tun, spränge die Liste nach oben. ◄◄ */
+export const TASKS_WAIT_MS = 1000;
+
+/** Steht noch die graue Form da? Auf die Aufgaben wartet nur die Liste, die sie zuoberst zeigt (ohne Suche und Filter). */
+export function feedWaits(at: { loading: boolean; tasksPending: boolean; filter: string | null; search: string }): boolean {
+  return at.loading || (at.tasksPending && !at.filter && !at.search);
 }
+
+/** So viele Datensätze stehen höchstens unter «Zu tun»: die eine Aufgabe und was sonst ein rotes Zeichen trägt. */
+export const TODO_ROWS = 3;
 
 /**
  * ►► **Was zuoberst steht** – ohne Suche: der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch
- * im Filter «Person»), darunter ohne Filter die eine Aufgabe. Jeder Datensatz steht genau einmal da: eine Zeile
- * rückt nach oben, sie wird nicht kopiert. ◄◄
+ * im Filter «Person»), darunter ohne Filter «Zu tun» (U56): die eine Aufgabe, dann was sonst ein Zeichen trägt, höchstens
+ * {@link TODO_ROWS}. Jeder Datensatz steht genau einmal da: eine Zeile rückt nach oben, sie wird nicht kopiert. ◄◄
  */
 export function pinnedRows<R extends { type: string; objectId: number | null }>(
-  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string },
-): { own: R | null; task: R | null; rest: R[] } {
+  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string;
+    /** Trägt dieser Datensatz ein rotes Zeichen? */
+    marked?: (nr: number) => boolean },
+): { own: R | null; task: R | null; marked: R[]; rest: R[] } {
   const find = (nr: number | null) => (nr == null ? null : rows.find((r) => r.objectId === nr) ?? null);
   const own = !at.search && (!at.filter || at.filter === 'user') ? find(at.me) : null;
-  const task = !at.search && !at.filter && at.task !== at.me ? find(at.task) : null;
-  return { own, task, rest: own || task ? rows.filter((r) => r !== own && r !== task) : rows };
+  const open = !at.search && !at.filter;
+  const task = open && at.task !== at.me ? find(at.task) : null;
+  const first = at.task != null && at.task !== at.me ? 1 : 0;   // auch wenn ihr Datensatz noch nicht geladen ist
+  const marked = open && at.marked
+    ? rows.filter((r) => r !== own && r !== task && r.objectId != null && at.marked?.(r.objectId)).slice(0, TODO_ROWS - first) : [];
+  const up = new Set<R | null>([own, task, ...marked]);
+  return { own, task, marked, rest: own || task || marked.length ? rows.filter((r) => !up.has(r)) : rows };
 }

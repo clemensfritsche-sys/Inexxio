@@ -282,6 +282,74 @@ def test_the_exit_tasks_come_and_go(db, leaving_h1, clock):  # noqa: F811
     assert f"pay-access:{oid}" not in _keys(db)
 
 
+def _leave(db) -> dict:
+    import time
+    from app.services import tick
+    return tick._leave(db, time.monotonic() + 60)
+
+
+def _ends(db, person) -> int:
+    from app.models import Log
+    return db.query(Log).filter(Log.event == leaving.ACCESS_ENDED, Log.object_id == person.object_id).count()
+
+
+def test_the_access_ends_the_day_after_the_exit_once(db, leaving_h1, clock, monkeypatch):  # noqa: F811
+    """A = Mi 10.3.2027: der letzte Tag gilt voll (Schweizer Kalendertag), am Folgetag nimmt der Takt die Rolle –
+    genau einmal; eine danach bewusst wieder vergebene bleibt. Lohnpapiere sieht die Person weiter."""
+    from app.domain import policy
+    monkeypatch.setattr(db, "commit", db.flush)
+    company, admin, anna = leaving_h1
+    clock["t"] = datetime(2027, 3, 10, 23, 59, tzinfo=ZONE)
+    _leave(db)
+    assert anna.role == "employee" and _ends(db, anna) == 0
+    clock["t"] = datetime(2027, 3, 11, 0, 1, tzinfo=ZONE)
+    _leave(db)
+    assert anna.role == "user" and _ends(db, anna) == 1
+    assert f"pay-access:{anna.object_id}" not in _keys(db)
+    assert policy.may(anna, "pay.see", anna.object_id)
+    anna.role = "employee"
+    db.flush()
+    _leave(db)
+    assert anna.role == "employee" and _ends(db, anna) == 1
+    assert f"pay-access:{anna.object_id}" not in _keys(db)
+
+
+def test_the_access_stays_without_an_exit_and_for_the_last_admin(db, leaving_h1, clock, monkeypatch):  # noqa: F811
+    from app.models import UserProfile
+    monkeypatch.setattr(db, "commit", db.flush)
+    company, admin, anna = leaving_h1
+    clock["t"] = at(2027, 3, 11)
+    # der letzte Admin: die Rolle bleibt, die Aufgabe auch
+    db.query(UserProfile).filter(UserProfile.role == "admin").update({"role": "user"})
+    anna.role = "admin"
+    db.flush()
+    _leave(db)
+    assert anna.role == "admin" and f"pay-access:{anna.object_id}" in _keys(db)
+    # gibt es wieder einen zweiten, endet sie
+    admin.role = "admin"
+    db.flush()
+    _leave(db)
+    assert anna.role == "user" and admin.role == "admin"
+
+
+def test_the_access_stays_with_a_new_contract_and_ends_with_the_next_exit(db, office, clock, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(db, "commit", db.flush)
+    company, admin, anna = office
+    clock["t"] = at(2027, 1, 20)
+    _notice(db, admin, anna, date(2027, 1, 20), by="fixed_end", requested_exit="2027-01-31")
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], monthly_wage=D("6700.00"),
+        function="Schlosser", service_from=date(2027, 4, 1)))
+    clock["t"] = at(2027, 2, 2)
+    _leave(db)
+    assert anna.role == "employee" and _ends(db, anna) == 0
+    clock["t"] = at(2027, 4, 20)
+    _notice(db, admin, anna, date(2027, 4, 20), by="fixed_end", requested_exit="2027-04-30")
+    clock["t"] = at(2027, 5, 1)
+    _leave(db)
+    assert anna.role == "user" and _ends(db, anna) == 1
+
+
 def test_pk_and_fak_out_only_when_there_was_something(db, leaving_h1, clock):  # noqa: F811
     company, admin, anna = leaving_h1
     oid = anna.object_id
@@ -429,3 +497,39 @@ def test_after_a_there_is_no_slip(db, leaving_h1, clock):  # noqa: F811
     clock["t"] = at(2027, 4, 12)
     assert anna not in payroll.employees(db, company.object_id, date(2027, 4, 1))
     assert anna in payroll.employees(db, company.object_id, MARCH)
+
+
+def _raise_from_april(db, admin, anna):
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=D("7000.00"), function="Schlosser"))
+    db.flush()
+
+
+def test_a_planned_raise_after_the_exit_is_no_re_entry(db, office, clock):  # noqa: F811
+    """Lohnerhöhung ab 1.4. steht schon im System, dann endet die Anstellung am 10.3. Bug-Form: der Vertrag ab
+    April galt als Wiedereintritt – kein Austritt, und der Lohn lief weiter."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 1, 4)
+    _raise_from_april(db, admin, anna)
+    april = date(2027, 4, 1)
+    assert time_book.contract_on(time_book.load(db, anna), april).monthly_wage == D("7000.00")
+    value = {"by": "fixed_end", "requested_exit": "2027-03-10"}
+    assert "Der Vertrag ab 1.4.2027 fällt damit weg." in leaving.preview(
+        db, anna, value, date(2027, 1, 4))["hints"]
+    _notice(db, admin, anna, date(2027, 1, 4), **value)
+    book = time_book.load(db, anna)
+    assert leaving.exit_day(db, anna) == A
+    assert time_book.contract_on(book, april) is None
+    assert [c.monthly_wage for c in book.contracts] == [D("6700.00")]
+
+
+def test_a_real_re_entry_stays(db, leaving_h1, clock):  # noqa: F811
+    company, admin, anna = leaving_h1
+    april = date(2027, 4, 1)
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=april, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=D("7000.00"), function="Schlosser", service_from=april))
+    db.flush()
+    assert leaving.exit_day(db, anna) is None
+    assert time_book.contract_on(time_book.load(db, anna), april).monthly_wage == D("7000.00")

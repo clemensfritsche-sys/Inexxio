@@ -4,7 +4,7 @@
  * ►►► **Die Lohnabrechnungen einer Person** – im ERP-Abschnitt «Lohn» und im Konto dieselbe
  * Ansicht (`GET /erp/records/{nr}/pay` bzw. `/auth/me/pay`, Durchlauf 2a). ◄◄◄
  *
- * Je Monat eine Zeile: Monat, das Papier (ein Dokument mit dem Schloss der Person), der Zustand
+ * Je Abrechnung eine Zeile: der Monat ist das Papier (ein Dokument mit dem Schloss der Person), der Zustand
  * (freigegeben → in Datei → bezahlt, abgeleitet am Server) und rechts die Auszahlung; Brutto und
  * Netto im Hover; aufgeklappt der Block «Zeit (Vormonat)» (`slip.time`, `pay-time.TimeBlock`). Darunter die **Zeilen von Hand** (Bonus, Nachzahlung, Vorschuss …) mit Monat
  * und Betrag – eine Rücknahme ist eine Gegenzeile, nie ein Löschen. Was der Admin daran tun
@@ -24,7 +24,7 @@ import { TimeBlock } from './pay-time';
 import { DocLink, FactLine } from './pay-ui';
 import { SEP } from '@/lib/words';
 
-/** Der Zustand einer Abrechnung als Pille – das Wort und sein Ton. */
+/** Der Zustand einer Abrechnung als Etikett – das Wort und sein Ton. */
 export function SlipState({ state }: { state: PaySlip['state'] }) {
   const t = useT();
   if (state === 'paid') return <Pill tone="done" label={t('Bezahlt')} />;
@@ -36,17 +36,23 @@ export function SlipState({ state }: { state: PaySlip['state'] }) {
 function SlipRow({ slip }: { slip: PaySlip }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const kind = slip.kind === 'late' ? t('Nachlauf') : slip.kind === 'final' ? t('Schlussabrechnung') : null;
+  const title = `${monthTitle(slip.month)}${kind ? `${SEP}${kind}` : ''}`;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <LedgerRow ident={monthTitle(slip.month)}
-            meta={slip.document != null
-              ? <DocLink nr={slip.document} url={slip.url} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
-            date={<SlipState state={slip.state} />}
-            amount={<Amount value={slip.payout} currency="CHF" />}
-            tip={t('Brutto {brutto} | Netto {netto} | Auszahlung {aus}',
-              { brutto: formatAmount(slip.gross), netto: formatAmount(slip.net), aus: formatAmount(slip.payout) })} />
+          {/* Schmal rutschen Stand und Betrag auf die zweite Zeile – Monat und Jahr bleiben immer ganz. */}
+          <div className="ix-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px' }}>
+            <span style={{ flex: '1 0 auto', maxWidth: '100%', fontSize: 12.5, color: 'var(--fg-2)' }}>
+              {slip.document != null
+                ? <DocLink nr={slip.document} url={slip.url} label={title} tip={t('Lohnabrechnung öffnen')} /> : title}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
+              <SlipState state={slip.state} />
+              <Amount value={slip.payout} currency="CHF" tip={t('Brutto {brutto} | Netto {netto} | Auszahlung {aus}',
+                { brutto: formatAmount(slip.gross), netto: formatAmount(slip.net), aus: formatAmount(slip.payout) })} />
+            </span>
+          </div>
         </div>
         {slip.time && <IconButton icon={open ? ChevronUp : ChevronDown} label={open ? t('Zeit zu') : t('Zeit zeigen')}
           onClick={() => setOpen(!open)} />}

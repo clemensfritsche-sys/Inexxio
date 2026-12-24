@@ -5,7 +5,7 @@
   ein Rechnungspapier, Zahlungsdienst bereit, mehr als die Toleranz offen; ``offer`` ist dieselbe Regel
   als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlung an (Stripe Embedded
   Checkout: das Zahlfeld steht **auf unserer Seite**, über den offenen Betrag in der Währung der Rechnung;
-  Metadaten Gesellschaft, Beleg, Rechnung), ``returned`` liest nach der Rückkehr nur ihren Stand.
+  Metadaten Gesellschaft, Beleg, Rechnung; offen eine halbe Stunde, ein neues Zahlfeld schliesst das frühere), ``returned`` liest nach der Rückkehr nur ihren Stand.
 * ``handle_webhook`` – die **Signatur** prüfen; ``checkout.session.completed`` mit ``paid`` bucht
   über ``payments.record`` (Weg ``online``, Referenz = Kennung der Zahlung, ohne Person, Quelle
   ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr (``returned`` liest nur). Eine zweite
@@ -45,6 +45,7 @@ from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, MoneyEvent, Voucher
 from . import fx, objects, payments, people
+from . import money as beleg
 from . import log as events
 
 
@@ -97,6 +98,23 @@ def _message(exc: Exception) -> str:
     return STRIPE_TROUBLE
 
 
+#: Der Dienst hat nicht (verständlich) geantwortet: was er tat, weiss niemand – der Satz einer Erstattung und sein Code.
+UNSURE = "unsure"
+UNSURE_REFUND = ("Der Zahlungsdienst hat nicht geantwortet – ob die Erstattung hinausging, ist noch offen. Klicke noch "
+                 "einmal auf «Mit Karte erstatten», doppelt erstattet wird dabei nichts.")
+#: Fehler, die sicher heissen: der Dienst hat **nichts** getan.
+REFUSED = ("InvalidRequestError", "CardError", "AuthenticationError", "PermissionError", "RateLimitError",
+           "IdempotencyError")
+
+
+def _unsure(exc: Exception) -> bool:
+    """►► **Hat der Dienst vielleicht doch gehandelt?** – Verbindung verloren, sein Fehler (5xx) oder derselbe
+    Schlüssel ist noch in Arbeit. Nur eine klare Abweisung ist keine offene Frage. ◄◄"""
+    if str(getattr(exc, "code", "") or "") == "idempotency_key_in_use":
+        return True
+    return type(exc).__name__ not in REFUSED
+
+
 @contextmanager
 def _speaking(what: str, field: Optional[str] = None) -> Iterator[None]:
     """►►► **Die eine Naht zum Dienst** – und alles, was durch sie kommt, spricht Deutsch.
@@ -115,7 +133,7 @@ def _speaking(what: str, field: Optional[str] = None) -> Iterator[None]:
     except Exception as exc:  # noqa: BLE001 – die Tür gibt nichts Technisches weiter
         log.warning("Zahlungsdienst: %s fehlgeschlagen – %s: %s",
                     what, type(exc).__name__, exc)
-        raise Conflict(_message(exc), field=field)
+        raise Conflict(_message(exc), field=field, code=UNSURE if _unsure(exc) else None)
 
 #: Was wir vom Zahlungsdienst hören wollen — und sonst nichts. Jede weitere Meldung wird
 #: **quittiert und ignoriert**: ein Ereignis, das niemand liest, ist kein Fehler, und ein
@@ -139,6 +157,12 @@ REFUND_UPDATED = "charge.refund.updated"
 DISPUTES = ("charge.dispute.created", "charge.dispute.closed")
 
 
+#: So lange darf der Dienst je Versuch schweigen (Sekunden), und so oft fragt das SDK noch einmal: zusammen rund
+#: eine halbe Minute – ab Werk wären es vier Minuten, und solange kann in dieser Gesellschaft niemand buchen. Wer
+#: keine Antwort bekommt, hat keine Abweisung (``UNSURE``).
+PATIENCE, AGAIN = 15, 1
+
+
 def _api():
     """Das SDK mit gesetztem Schlüssel – oder ein klarer Fehler, kein Absturz."""
     if not payment_service_ready():
@@ -146,6 +170,9 @@ def _api():
                     "(STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY fehlen).")
     import stripe
     stripe.api_key = get_settings().stripe_secret_key
+    stripe.max_network_retries = AGAIN
+    if stripe.default_http_client is None:
+        stripe.default_http_client = stripe.RequestsClient(timeout=PATIENCE)
     return stripe
 
 
@@ -174,6 +201,12 @@ def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Vouche
     voucher = payments.voucher_by_invoice_number(db, nr)
     if voucher is None:
         return f"Das Dokument {nr} ist keine Rechnung – online bezahlt wird nur eine Rechnung.", None, None
+    from . import replacing
+    instead = replacing.note(db, doc)
+    if instead:
+        return instead, None, None
+    if any(e.document_id == doc.id and e.id in beleg.void(db, voucher) for e in beleg.billed(db, voucher)):
+        return f"Die Rechnung {nr} ist ganz gutgeschrieben – es gibt nichts zu bezahlen.", None, None
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem, None, None
@@ -214,6 +247,12 @@ def offer(db: Session, doc: Document) -> Optional[dict[str, str]]:
 #: **Das Zahlfeld steht auf unserer Seite** (Stripe Embedded Checkout; der Name des Modus ab der API-Fassung
 #: 2026-09-30, vorher ``embedded``). Es gibt nur diese eine Art – keine gehostete Bezahlseite daneben.
 UI_MODE = "embedded_page"
+#: So lange ist ein Zahlfeld offen: 30 Minuten, das Kürzeste, was der Dienst annimmt – mit einer Minute Luft, weil er ab
+#: seiner eigenen Uhr zählt und ein kürzeres abweist.
+OPEN_SECONDS = 31 * 60
+_SESSION_SQL = text("SELECT payload ->> 'session' FROM log WHERE event = 'money.checkout' AND object_id = :place "
+                    "AND payload ->> 'invoice' = :nr AND at > now() - make_interval(secs => :seconds) "
+                    "ORDER BY id DESC LIMIT 1")
 #: Wie eine Kennung einer Bezahlung aussieht – was sonst in der Adresse steht, fragt den Dienst nicht.
 _SESSION_ID = re.compile(r"cs_(test|live)_[A-Za-z0-9]{1,200}")
 
@@ -237,6 +276,7 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
     email = _email_of(db, voucher)
     if email:
         extra["customer_email"] = email
+    before = _last_session(db, place := payments.place_of(db, voucher), nr)
     with _speaking("Bezahlung mit Karte vorbereiten"):
         session = stripe.checkout.Session.create(
             mode="payment", ui_mode=UI_MODE, client_reference_id=nr, metadata=meta,
@@ -245,13 +285,30 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
                 "product_data": {"name": f"Rechnung {nr}"}}}],
             payment_intent_data={"metadata": meta, "description": f"Rechnung {nr}"},
             adaptive_pricing={"enabled": False}, locale=lang if lang in LOCALES else "de",
-            redirect_on_completion="always",
+            redirect_on_completion="always", expires_at=int(clock.utcnow().timestamp()) + OPEN_SECONDS,
             return_url=f"{back}&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}", **extra)
-    secret = str(_plain(session).get("client_secret") or "")
+    made = _plain(session)
+    secret = str(made.get("client_secret") or "")
     if not secret:
         raise Conflict(STRIPE_TROUBLE)
-    events.event(db, "money.checkout", payments.place_of(db, voucher), {"invoice": nr})
+    if before:
+        _close(stripe, before)
+    events.event(db, "money.checkout", place, {"invoice": nr, "session": made.get("id")})
     return {"client_secret": secret, "publishable_key": get_settings().stripe_publishable_key}
+
+
+def _last_session(db: Session, place: int, nr: str) -> Optional[str]:
+    """Die Kennung der jüngsten Bezahlung dieser Rechnung – nur solange ihr Zahlfeld noch offen sein kann."""
+    return db.execute(_SESSION_SQL, {"place": place, "nr": nr, "seconds": OPEN_SECONDS}).scalar()
+
+
+def _close(stripe: Any, session_id: str) -> None:
+    """Das frühere Zahlfeld derselben Rechnung schliessen: bezahlt wird im neuen. Ist es schon bezahlt oder abgelaufen, weist
+    der Dienst das ab – das neue gilt trotzdem."""
+    try:
+        stripe.checkout.Session.expire(session_id)
+    except Exception as exc:  # noqa: BLE001 – ein altes Zahlfeld hält das neue nie auf
+        log.info("Zahlungsdienst: früheres Zahlfeld nicht geschlossen – %s", type(exc).__name__)
 
 
 #: Die Sprachen der Seite – Stripe spricht sie alle (``locale``).
@@ -330,7 +387,8 @@ def card_refund(db: Session, actor: Any, voucher: Voucher, *, payment: int, amou
     dann ``money.refund_requested`` (Schlüssel, Zahlung, Betrag) in eigener, sofort gespeicherter Sitzung
     (``_note``) – ab da zählt der Betrag gegen die Obergrenze, gleich was danach geschieht. Dann der Dienst mit
     demselben Schlüssel als Idempotency-Key; nimmt er an: ``money.refund_sent`` mit der Kennung ``re_…``; weist er
-    ab: ``money.refund_failed`` (wartet nicht mehr) und ein deutscher Satz am Feld ``amount``.
+    ab: ``money.refund_failed`` (wartet nicht mehr) und ein deutscher Satz am Feld ``amount``; antwortet er nicht,
+    wartet sie weiter, und ein neuer Dialog fragt zuerst, was aus ihr wurde (``_settle_unsure``).
 
     **Nie doppelt**: derselbe Schlüssel noch einmal (Doppelklick) fragt den Dienst nicht, wenn er schon angenommen
     hat (zurück die Kennung von damals); hängt er dazwischen (die Anfrage riss ab), fragt er mit demselben Key noch
@@ -355,14 +413,47 @@ def card_refund(db: Session, actor: Any, voucher: Voucher, *, payment: int, amou
         if not waiting or str(prior.get("payment")) != str(paid.id) or prior.get("amount") != asked["amount"]:
             raise Conflict(KEY_USED, code="key", field="key")
     else:
+        _settle_unsure(db, voucher, paid, place)
         payments.assert_card_refund(db, voucher, paid, amount)
         _note(db, payments.REFUND_REQUESTED, place, asked, must=True)
     return _ask(db, voucher, paid, amount, key, place)
 
 
+_AGE_SQL = text("SELECT clock_timestamp() - max(at) > interval '2 minutes' FROM log WHERE event = :name "
+                "AND payload ->> 'key' = :key AND payload ->> 'voucher' = :voucher")
+
+
+def _settle_unsure(db: Session, voucher: Voucher, paid: MoneyEvent, place: int) -> None:
+    """►►► **Vor einem neuen Dialog: was wurde aus dem, der ohne Antwort blieb?** ◄◄◄ Eine ausgelöste Erstattung dieser
+    Zahlung ohne Kennung wird beim Dienst gesucht (ihr Schlüssel steht in den Metadaten): da → ``money.refund_sent``,
+    sie zählt weiter gegen die Obergrenze; gescheitert, oder nach zwei Minuten noch unbekannt → sie ging nie hinaus
+    (``money.refund_failed``). Jünger: der Mensch wartet kurz, sonst ginge dasselbe Geld zweimal hinaus."""
+    open_ = [r for r in payments.requested_refunds(db, voucher)
+             if not r["refund"] and str(r.get("payment")) == str(paid.id)]
+    if not open_:
+        return
+    stripe = _api()
+    with _speaking("Erstattungen lesen", field="amount"):
+        rows = [_plain(r) for r in stripe.Refund.list(payment_intent=paid.reference, limit=100).auto_paging_iter()]
+    found = {str((r.get("metadata") or {}).get("key") or ""): r for r in rows}
+    for asked in open_:
+        key = str(asked["key"])
+        hit = found.get(key)
+        said = {"voucher": voucher.id, "payment": paid.id, "key": key}
+        if hit is not None and hit.get("status") not in FAILED:
+            _note(db, payments.REFUND_SENT, place, {**said, "refund": str(hit.get("id") or "")})
+        elif hit is not None or db.execute(_AGE_SQL, {"name": payments.REFUND_REQUESTED, "key": key,
+                                                      "voucher": str(voucher.id)}).scalar():
+            _note(db, payments.REFUND_FAILED, place, {**said, "reason": "ging nie hinaus"})
+        else:
+            raise Conflict("Die letzte Erstattung ist noch offen – der Zahlungsdienst hat nicht geantwortet. Bitte "
+                           "in zwei Minuten noch einmal versuchen.", field="amount", code=UNSURE)
+
+
 def _ask(db: Session, voucher: Voucher, paid: MoneyEvent, amount: Decimal, key: str, place: int) -> str:
     """Den Dienst fragen (die Erstattung ist schon festgehalten) – angenommen: ``money.refund_sent``; abgewiesen:
-    ``money.refund_failed`` und der Satz."""
+    ``money.refund_failed`` und der Satz. **Keine Antwort ist keine Abweisung** (``UNSURE``): sie bleibt ausgelöst und
+    zählt gegen die Obergrenze; derselbe Dialog fragt mit demselben Schlüssel noch einmal."""
     stripe = _api()
     try:
         with _speaking("Mit Karte erstatten", field="amount"):
@@ -376,6 +467,8 @@ def _ask(db: Session, voucher: Voucher, paid: MoneyEvent, amount: Decimal, key: 
             raise Conflict(STRIPE_REASONS.get(str(refund.get("failure_reason") or ""), STRIPE_TROUBLE),
                            field="amount")
     except Rejected as exc:
+        if exc.code == UNSURE:
+            raise Conflict(UNSURE_REFUND, code=UNSURE, field="amount") from None
         _note(db, payments.REFUND_FAILED, place, {"voucher": voucher.id, "key": key, "reason": exc.detail})
         raise
     _note(db, payments.REFUND_SENT, place, {"voucher": voucher.id, "payment": paid.id, "key": key,
@@ -386,6 +479,21 @@ def _ask(db: Session, voucher: Voucher, paid: MoneyEvent, amount: Decimal, key: 
 # ---------------------------------------------------------------------------
 # Die Rückmeldung – hier, und nur hier, wird online bezahltes Geld gebucht
 # ---------------------------------------------------------------------------
+
+#: ►► **Unser Geld, noch nicht gebucht** – der Webhook antwortet mit 500, der Dienst stellt die Meldung später noch
+#: einmal zu (Erstattung vor ihrer Zahlung, geschlossene Bücher …). Was uns nicht betrifft, wird quittiert. ◄◄
+UNBOOKED = "unbooked"
+
+
+def _ours(db: Session, *metas: Any) -> bool:
+    """Nennt eine der Angaben (Metadaten der Zahlung bzw. der Erstattung) einen Beleg von uns?"""
+    for meta in metas:
+        nr = str((meta or {}).get("voucher") or "")
+        voucher = db.get(Voucher, int(nr)) if nr.isdigit() else None
+        if voucher is not None and str(voucher.company_object_id) == str(meta.get("company") or ""):
+            return True
+    return False
+
 
 def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     """►►► **Eine Rückmeldung entgegennehmen** – signaturgeprüft: ohne gültige Signatur ist es
@@ -462,10 +570,10 @@ def _book(db: Session, session: dict[str, Any]) -> str:
         if exc.code == "reference":
             return "known"
         report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
-        return "unbooked"
+        return UNBOOKED
     except Rejected as exc:
         report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
-        return "unbooked"
+        return UNBOOKED
     _thank(db, event, str((session.get("metadata") or {}).get("invoice") or ""))
     return "booked"
 
@@ -481,6 +589,9 @@ def _thank(db: Session, event: MoneyEvent, invoice: str) -> None:
     if payments.confirm_problem(db, event) is not None:
         return
     paper = db.query(Document).filter(Document.object_id == int(invoice)).first() if invoice.isdigit() else None
+    from . import replacing
+    if paper is not None:                          # bezahlt über den alten Link: es gilt die neue Rechnung
+        paper = replacing.standing(db, paper)
     try:
         with db.begin_nested():
             payments.confirm(db, None, event, invoice=paper)
@@ -501,7 +612,9 @@ def _refunds_of(charge: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _refunded(db: Session, charge: dict[str, Any]) -> str:
     """``charge.refunded``: je gelungene Erstattung eine Rückzahlung – was schon gebucht ist, bleibt."""
-    results = [_refund(db, r, charge.get("payment_intent")) for r in _refunds_of(charge)]
+    results = [_refund(db, r, charge.get("payment_intent"), charge.get("metadata")) for r in _refunds_of(charge)]
+    if UNBOOKED in results:
+        return UNBOOKED                       # noch einmal zustellen – was schon gebucht ist, bleibt einmal
     if "booked" in results:
         return "booked"
     return results[0] if results else "ignored"
@@ -539,10 +652,11 @@ def _disputed(db: Session, dispute: dict[str, Any], *, closed: bool) -> str:
 FAILED = ("failed", "canceled")
 
 
-def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
+def _refund(db: Session, refund: dict[str, Any], intent: Any, meta: Any = None) -> str:
     """►► **Eine Erstattung als Rückzahlung buchen** – nur ``succeeded``, Beleg über die gebuchte Zahlung
     mit der Kennung ``intent``, Referenz = Kennung der Erstattung (``known``, wenn schon gebucht); was zu
-    keiner Zahlung passt, meldet sich als Fehler – nie still verloren; ebenso eine gebuchte, die der Dienst
+    keiner Zahlung passt, meldet sich als Fehler – nie still verloren (nennt sie unseren Beleg, ist nur die Zahlung noch
+    nicht da: ``unbooked``, der Dienst stellt noch einmal zu); ebenso eine gebuchte, die der Dienst
     danach ``failed`` bzw. ``canceled`` meldet. ◄◄"""
     ref = str(refund.get("id") or "")
     if refund.get("status") in FAILED and ref:
@@ -561,6 +675,9 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
         return "pending"
     paid = _paid_by(db, intent)
     voucher = db.get(Voucher, paid.voucher_id) if paid is not None and paid.voucher_id else None
+    if paid is None and _ours(db, meta, refund.get("metadata")):
+        report.warn(f"Zahlungsdienst: Erstattung {ref} kam vor ihrer Zahlung – der Dienst stellt sie noch einmal zu")
+        return UNBOOKED
     if voucher is None or str(refund.get("currency") or "").upper() != voucher.currency:
         report.error(f"Zahlungsdienst: Erstattung {ref} passt zu keiner gebuchten Zahlung – nicht gebucht")
         return "unknown"
@@ -576,10 +693,10 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
         if exc.code == "reference":
             return "known"
         report.error(f"Zahlungsdienst: Erstattung {ref} nicht gebucht – {exc.detail}")
-        return "unbooked"
+        return UNBOOKED
     except Rejected as exc:
         report.error(f"Zahlungsdienst: Erstattung {ref} nicht gebucht – {exc.detail}")
-        return "unbooked"
+        return UNBOOKED
     return "booked"
 
 

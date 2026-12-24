@@ -91,6 +91,9 @@ class UserProfile(Base, TimestampMixin):
 
     # Auth / compliance
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: **«Überall abmelden»** (``services/sessions``): eine Anmeldung davor gilt nicht mehr
+    #: (``core/auth``). Auf die ganze Sekunde – so genau nennt das Token seine Anmeldung.
+    sessions_since: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
     def missing_fields(self) -> list[dict]:

@@ -7,17 +7,19 @@ import { feedKey } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
 import { planned, sinceDay } from '@/lib/when';
+import { formatObjectId } from '@/lib/utils';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Haltung } from '@/components/erp/haltung';
 import { hasContent, useWeek, Week } from '@/components/erp/week';
+import { IdentText } from '@/components/erp/ident-text';
 import type { NowTask, NowView } from '@/types';
 
 /**
  * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge, die Woche (E14). Statt der
- * leeren Seite; am Handy oben in der Liste. **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
+ * leeren Seite; am Handy in der Liste, dort ohne «Jetzt» und «Als Nächstes»: das steht darüber unter «Zu tun» (U67). **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
  * an der Stelle, genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Steht
  * gar nichts da: die Haltung. ◄◄◄
  */
@@ -28,10 +30,10 @@ export function Now({ compact = false }: { compact?: boolean }) {
   if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;
   const empty = !data.mine && !data.next.length && !data.orders.length && !week.data?.days.some(hasContent);
   if (empty) return <Haltung compact={compact} />;
+  if (compact && !data.orders.length && !week.data?.days.some(hasContent)) return null;
   return (
     <div className={compact ? 'erp-now erp-now-mob' : 'erp-now'}>
-      <Mine data={data} />
-      <List title="Als Nächstes" items={data.next} />
+      {!compact && <><Mine data={data} /><List title="Als Nächstes" items={data.next} /></>}
       <List title="Meine Aufträge" items={data.orders} />
       <Week compact={compact} />
     </div>
@@ -76,7 +78,7 @@ function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
       data-tip={strong ? undefined : t.why || undefined}>
       {strong ? <Hand size={16} aria-hidden /> : null}
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
-        <span className="erp-now-name">{String(t.object_id).padStart(9, '0')} {t.name ?? ''}</span>
+        <span className="erp-now-name"><IdentText text={formatObjectId(t.object_id)} /> {t.name ?? ''}</span>
         {meta && <span className="erp-now-meta">{meta}</span>}
       </span>
       <ChevronRight size={16} aria-hidden />

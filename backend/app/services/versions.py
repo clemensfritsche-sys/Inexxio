@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from ..core import locks, reading
 from ..domain import policy, template
-from ..models import UserProfile, Version
+from ..models import UserProfile, Version, VersionConfirmation
 
 
 def of(db: Session, thing_object_id: int) -> list[Version]:
@@ -29,8 +29,18 @@ def of(db: Session, thing_object_id: int) -> list[Version]:
 
 def latest(db: Session, thing_object_id: int) -> Optional[Version]:
     """Die jüngste Fassung eines Dings – oder ``None``, solange keine freigegeben ist."""
-    return (db.query(Version).filter(Version.thing_object_id == thing_object_id)
-            .order_by(Version.n.desc()).first())
+    return next(reversed(of(db, thing_object_id)), None)
+
+
+def confirmations(db: Session, thing_object_id: int) -> dict[int, VersionConfirmation]:
+    """Die Bestätigungen der zweiten Person (T9) an einem Ding, je Fassung (``versions.id``)."""
+    def many(ids: list[int]) -> dict[int, dict[int, VersionConfirmation]]:
+        out: dict[int, dict[int, VersionConfirmation]] = {}
+        for nr, c in db.query(Version.thing_object_id, VersionConfirmation).join(
+                Version, Version.id == VersionConfirmation.version_id).filter(Version.thing_object_id.in_(ids)):
+            out.setdefault(nr, {})[c.version_id] = c
+        return out
+    return reading.one("thing", "confirmations", thing_object_id, many) or {}
 
 
 def by_n(db: Session, thing_object_id: int, n: int) -> Optional[Version]:

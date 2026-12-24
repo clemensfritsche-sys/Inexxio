@@ -43,7 +43,7 @@ def db():
 
 @pytest.fixture
 def staff(db):
-    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
     act(db, "person", who.object_id, "test")
     return who
 
@@ -259,10 +259,10 @@ def test_r58_one_place(db, staff):
 
 
 def test_cost_kind_is_a_fixed_list(db, staff):
-    """Eine Kostenart ausserhalb der Liste wird am Feld ``cost_kind`` abgewiesen; die Liste hat 15 Arten."""
+    """Eine Kostenart ausserhalb der Liste wird am Feld ``cost_kind`` abgewiesen; die Liste hat 16 Arten."""
     home = _home(db)
     firm = _supplier(db)
-    assert len(cost_kinds.KINDS) == 15
+    assert len(cost_kinds.KINDS) == 16
     with pytest.raises(Invalid) as err:
         expenses.preview(db, staff, home, _bill(_paper(db, home), firm.object_id, cost_kind="xyz"), at_order=False)
     assert err.value.field == "cost_kind"
@@ -862,3 +862,51 @@ def test_a_supplier_without_country_gets_a_hint_not_a_lock(db, staff):
         got = expenses.preview(db, staff, order.object_id, bill, at_order=True)["party_hint"]
         assert bool(got) == hint and ("MWST-Nummer" in got if hint else True)
         expenses.book(db, staff, order.object_id, bill, at_order=True)
+
+
+# ─── Vor der MWST-Pflicht · altes Datum · ähnliche Nummer ─────────────────────────────────────────────
+
+@pytest.mark.real_vat_start
+def test_no_tax_on_a_bill_before_the_vat_duty(db, staff):
+    """Steuer mit Datum vor dem 1.1.2027 stünde in keiner Abrechnung: abgewiesen am Feld, mit dem Weg. Ab dem 1.1.2027 geht sie."""
+    order, firm, abroad = make_order(db, staff), _supplier(db), _supplier(db, "Software GmbH", country="Deutschland")
+    early = date(2026, 12, 20)
+    for code, who in (("normal", firm), ("acquisition", abroad)):
+        lines = [BillLineIn(kind="cost", text="Verzinken", price="100.00", tax_code=code)]
+        with pytest.raises(Invalid) as e:
+            expenses.preview(db, staff, order.object_id, _bill(_paper(db, order.object_id), who.object_id, day=early, lines=lines),
+                             at_order=True)
+        assert e.value.field == "lines.0.tax_code" and "Ohne MWST" in e.value.detail and "Ziffer 410" in e.value.detail
+    whole = [BillLineIn(kind="cost", text="Verzinken samt MWST", price="108.10", tax_code="none")]
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id), firm.object_id, day=early, lines=whole), at_order=True)
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id), firm.object_id, number="R-2",
+                                                    day=date(2027, 1, 1)), at_order=True)
+
+
+@pytest.mark.real_vat_start
+def test_no_import_tax_before_the_vat_duty(db, staff):
+    order, firm = make_order(db, staff), _supplier(db, "Spedition AG")
+    old, new = (_paper(db, order.object_id, art=expenses.IMPORT_ART, name=f"Verfügung {d}",
+                       facts={"Datum der Veranlagungsverfügung": d}) for d in ("20.12.2026", "05.01.2027"))
+    for doc in (old, new):
+        db.query(Document).filter(Document.id == doc.id).update({"created_at": datetime(2027, 1, 10, tzinfo=timezone.utc)})
+    db.flush()
+    asked = {t.key for t in tasks.collect(db) if t.key.startswith("money-import")}
+    assert not any(str(old.object_id) in k for k in asked) and any(str(new.object_id) in k for k in asked)
+    data = ImportIn(document=old.object_id, party=firm.object_id, number="V-1", day=date(2026, 12, 20), tax="82.42")
+    with pytest.raises(Invalid) as e:
+        expenses.prepare_import(db, staff, order.object_id, data, at_order=True)
+    assert e.value.field == "day" and "Spediteur" in e.value.detail
+
+
+def test_an_old_date_and_a_number_written_otherwise_are_named(db, staff):
+    order, firm = make_order(db, staff), _supplier(db)
+
+    def look(**kw):
+        return expenses.preview(db, staff, order.object_id, _bill(_paper(db, order.object_id), firm.object_id, **kw), at_order=True)["hints"]
+    assert look(number="2027-0815") == []
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id), firm.object_id, number="2027-0815"), at_order=True)
+    hint, = look(number="2027 0815")
+    assert "2027-0815" in hint and "dieselbe" in hint
+    assert look(number="2027-0816") == []
+    assert "sechs Monate" in look(number="X-1", day=date(2026, 3, 10))[0]

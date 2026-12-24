@@ -72,6 +72,23 @@ def test_an_unknown_sender_becomes_a_contact_and_the_mail_is_open(world):
     assert out.sender.object_id == lea.object_id and out.to == [] and out.open
 
 
+def test_a_mail_to_many_links_only_whom_we_know(world):
+    """Mehr als 20 Empfänger: keine Personen daraus – der Absender und wer schon da ist, stehen an der Mail."""
+    db, staff, box = world
+    known = _person(db, "user", email="bekannt@kunde.example")
+    many = [f"m{i}@viele.example" for i in range(mb.MANY)]
+
+    def made() -> int:
+        return db.query(UserProfile).filter(UserProfile.email.like("%@viele.example")).count()
+    raw = _gmail("Rund Brief <rund@brief.example>", to=", ".join([COMPANY, known.email, *many]))
+    assert mb.ingest(db, box, raw)
+    out = _one(db, raw["id"])
+    assert made() == 0 and [p.object_id for p in out.to] == [known.object_id]
+    assert db.query(UserProfile).filter(UserProfile.email == "rund@brief.example").count() == 1
+    assert mb.ingest(db, box, _gmail("rund@brief.example", to=", ".join(many)))
+    assert made() == mb.MANY, "bis 20 wie immer"
+
+
 def test_what_we_send_from_gmail_is_ours_and_captures_the_recipient(world):
     db, staff, box = world
     raw = _gmail(f"Inexxio <{COMPANY}>", to="Neu Kunde <neu@kunde.ch>", labels=("SENT",))
@@ -205,18 +222,18 @@ def test_a_reply_goes_out_in_the_thread_of_its_subject(world):
 
 
 def test_last_comma_first_is_turned_around():
-    """«Fritsche, Clemens» ist «Nachname, Vorname» – gedreht, ohne Komma."""
-    assert people.split_name('"Fritsche, Clemens"') == ("Clemens", "Fritsche")
+    """«Beispiel, Rita» ist «Nachname, Vorname» – gedreht, ohne Komma."""
+    assert people.split_name('"Beispiel, Rita"') == ("Rita", "Beispiel")
     assert people.split_name("Lea  Maria Muster") == ("Lea", "Maria Muster")
     assert people.split_name("  ") is None
 
 
 def test_the_signature_folds_and_greeting_and_name_stay():
     from app.domain.communication import split_signature
-    text = ("Hallo\n\n\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
+    text = ("Hallo\n\n\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nRita Beispiel"
             "\n\n\nINEXXIO GmbH\n\nStrasse 1\n\nwww.inexxio.com <http://www.inexxio.com>")
-    body, sig = split_signature(text, "Clemens Fritsche")
-    assert body == "Hallo\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
+    body, sig = split_signature(text, "Rita Beispiel")
+    assert body == "Hallo\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nRita Beispiel"
     assert sig == "INEXXIO GmbH\nStrasse 1\nwww.inexxio.com <http://www.inexxio.com>"
     assert split_signature("Kurz.\n--\nCF\nTel 1") == ("Kurz.", "CF\nTel 1")
     # Nichts erkannt → der Text bleibt, wie er ist; lieber zu viel zeigen als verschlucken.

@@ -47,7 +47,7 @@ def db():
 
 @pytest.fixture
 def staff(db):
-    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
     act(db, "person", who.object_id, "test")
     return who
 
@@ -68,12 +68,19 @@ def ready(monkeypatch):
                                  "status": "open", "payment_status": "unpaid"}
         return {"id": "cs_test_1", "client_secret": "cs_test_1_secret_x"}
 
+    def expire(sid, **_kw):
+        made.closed.append(sid)
+        if sessions[sid]["status"] != "open":
+            raise stripe.error.InvalidRequestError("not open", "id")
+        sessions[sid]["status"] = "expired"
+
     def retrieve(sid, **_kw):
         made.append({"retrieve": sid})
         return sessions[sid]
     import stripe
     monkeypatch.setattr(stripe.checkout.Session, "create", staticmethod(create))
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", staticmethod(retrieve))
+    monkeypatch.setattr(stripe.checkout.Session, "expire", staticmethod(expire))
     return made
 
 
@@ -83,6 +90,7 @@ class _Made(list):
     def __init__(self):
         super().__init__()
         self.sessions: dict[str, dict] = {}
+        self.closed: list[str] = []
 
 
 @pytest.fixture
@@ -183,6 +191,23 @@ def test_pay_opens_an_embedded_checkout_over_the_open_amount(db, staff, ready, h
     r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay")
     assert r.status_code == 409 and r.json()["code"] == "not_payable" and "beglichen" in r.json()["detail"]
     assert len(ready) == 1
+
+
+def test_the_field_is_open_for_half_an_hour_and_only_once(db, staff, ready, http, monkeypatch):
+    """Das Zahlfeld läuft nach 30 Minuten ab (eine Minute Luft: der Dienst weist weniger als 30 ab); ein neues schliesst das
+    frühere derselben Rechnung, nie das einer anderen. Ist das frühere schon bezahlt, kommt das neue trotzdem."""
+    paper, voucher, token = _sent_invoice(db, staff)
+    url = f"/api/v1/public/document/{token}/{paper.object_id}/pay"
+    now = int(clock.utcnow().timestamp())
+    assert http.post(url).status_code == 200
+    assert 30 * 60 < ready[0]["expires_at"] - now <= 32 * 60 and ready.closed == []
+    assert http.post(url).status_code == 200
+    assert ready.closed == ["cs_test_1"]
+    ready.sessions["cs_test_1"]["status"] = "complete"
+    assert http.post(url).json()["client_secret"] and len(ready.closed) == 2
+    other, _voucher, elsewhere = _sent_invoice(db, staff)
+    assert http.post(f"/api/v1/public/document/{elsewhere}/{other.object_id}/pay").status_code == 200
+    assert len(ready.closed) == 2
 
 
 def test_without_language_it_speaks_german(db, staff, ready, http):
@@ -365,7 +390,7 @@ def test_a_card_payment_is_never_refunded_by_hand(db, staff, ready):
     assert e.value.field == "method"
     view = payments.view(db, voucher, staff)
     assert not view["may_refund"] and view["refund_amount"] is None
-    assert view["refund_note"] == f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}"
+    assert view["refund_note"].endswith(f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}")
     with pytest.raises(Conflict) as e:
         payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
     assert e.value.code == "refund" and payments.ONLINE_REFUND in e.value.detail

@@ -25,7 +25,7 @@ from app.core.auth import ACTING, get_current_user
 from app.core.database import AMBIENT, get_db
 from app.main import app
 from app.models import Log, Message, UserProfile
-from app.services import ai, handgriff, talk, tasks
+from app.services import ai, handgriff, log as logsvc, proposal_view, talk, tasks
 from tests import factories
 from tests.runner import session
 from tests.test_ai_core import _Block, _Script, _answer, _ready
@@ -224,18 +224,21 @@ def test_drop_and_the_conversation_closes(db, api, house, monkeypatch):
     hid = t["handgriffe"][0]["id"]
     assert api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{hid}/drop").status_code == 200
     assert t["id"] not in talk.open_ids(db, staff)
+    mine = {m["id"]: m["open"] for m in api.as_(staff).get("/api/v1/erp/assistant/talks").json()}
+    assert mine.get(t["id"]) is False, "zählt nicht mehr, bleibt aber erreichbar (die KI fragte vielleicht zurück)"
     assert api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{hid}/run", json={"rev": 0}).status_code == 409
 
 
 
 def test_a_document_is_made_in_its_draft(db, house):
-    """Ein Dokument braucht seine Datei – der Vorschlag entsteht ohne Probelauf (die Datei kommt
-    mit dem Entwurf); «im Entwurf erledigt» schliesst ihn, und er nennt, was entstand."""
+    """Ein Dokument ohne Datei ist unvollständig, die Person wählt sie im Entwurf; «im Entwurf erledigt» schliesst
+    ihn, und er nennt, was entstand."""
     boss, _staff, firm = house
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents",
                                  body={"art": "Lieferschein", "name": "LS 1"}, line="Dokument",
                                  home=firm.object_id, mcp=1)
-    assert hid and out.ok
+    assert hid and handgriff.incomplete(out)
+    assert proposal_view.view(db, [handgriff.get(db, hid)], boss)[0].missing == "Datei"
     done = handgriff.settle(db, boss, hid, 100000123)
     assert done.done is not None and done.done["result"] == 100000123
     with pytest.raises(Rejected):
@@ -370,6 +373,33 @@ def test_the_ai_reads_what_every_staff_member_sees(db, house):
     assert not any(k.startswith("GET /api/v1/erp/assistant") for k in keys)
 
 
+def test_only_recent_talks_stay_and_only_mine(db, house):
+    """Bug-Formen: ein Gespräch verschwand, sobald nichts offen war; die Liste wüchse ewig; fremde ständen darin."""
+    boss, staff, _firm = house
+    ids = [talk.say(db, staff, f"Frage {n}") for n in range(talk.RECENT + 2)]
+    for tid in ids:
+        logsvc.event(db, "talk", staff.object_id, {"talk": tid, "by": "ai", "text": "Antwort"})
+    talk.say(db, boss, "Vom Chef")
+    db.flush()
+    assert [t.id for t in talk.mine(db, staff) if not t.open] == ids[::-1][:talk.RECENT]
+
+
+def test_the_admin_asks_for_the_books_and_nobody_else(db, house, own_company):
+    """Inhaber, 23.12.2026: die KI nennt dem Admin Zahlen aus Bank und Buchhaltung – durch dieselbe Route, als er.
+    Bug-Formen: ein Mitarbeiter liest sie über die KI · der Lohn geht mit auf · eine Datei zum Herunterladen."""
+    boss, staff, _firm = house
+    oid = own_company.object_id
+    for part in ("bank", "vat", "ledger", "year", "result"):
+        path = f"/api/v1/erp/companies/{oid}/{part}"
+        got = handgriff.look(path, viewer=boss, db=db)
+        assert got.ok and got.data, (part, got.detail)
+        for who in (staff, None):
+            assert handgriff.look(path, viewer=who, db=db).status == 403, (part, who)
+    keys = [o.key for o in handgriff.reads()]
+    assert not [k for k in keys if "/companies/{object_id}/pay/" in k or k.endswith("/companies/{object_id}/pay")], "der Lohnlauf"
+    assert not [k for k in keys if k.endswith((".csv", ".pdf", ".xml", ".zip"))]
+
+
 def test_the_answer_streams_its_steps(db, api, house, monkeypatch):
     """Live wie bei Claude: je Schritt eine Zeile, am Ende das Gespräch; jeder Zug im Log mit
     seiner Dauer."""
@@ -478,7 +508,7 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
                                  home=staff.object_id, mcp=grant)
     assert hid, out.detail
 
-    assert talk.open_list(db, staff) == []
+    assert talk.mine(db, staff) == []
     with pytest.raises(NotFound):
         talk.assert_may(db, grant, staff)
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [hid]
@@ -492,10 +522,11 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
     assert not [t for t in tasks._proposals(db) if t.only == staff.object_id]
 
 
-def test_claude_drops_only_its_own(db, house):
-    """B11: Claude legt einen eigenen Vorschlag weg, nie einen aus einer anderen Verbindung."""
+def test_claude_drops_only_what_belongs_to_its_person(db, house):
+    """B11, geändert 23.12.2026: Claude räumt auf, was seine Person vorbereiten liess, auch aus einer früheren
+    Verbindung – nie, was jemand anderem gehört, auch nicht, wenn der Admin fragt."""
     from app.services import log as logsvc, mcp
-    _boss, staff, firm = house
+    boss, staff, firm = house
     grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n2", "client": "Claude"})
     other = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n3", "client": "Claude"})
     ids = []
@@ -507,6 +538,40 @@ def test_claude_drops_only_its_own(db, house):
         ids.append(hid)
     drop = next(t for t in mcp.tools(db, staff, grant) if t.name == "weglegen")
     assert "weggelegt" in drop.run({"handgriff": ids[1]})
-    with pytest.raises(Exception, match="stammt nicht von hier"):
-        drop.run({"handgriff": ids[2]})
-    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0], ids[2]]
+    foreign = next(t for t in mcp.tools(db, boss, grant) if t.name == "weglegen")
+    with pytest.raises(Exception, match="gehört jemand anderem"):
+        foreign.run({"handgriff": ids[2]})
+    seen = next(t for t in mcp.tools(db, staff, grant) if t.name == "vorschlaege")
+    assert seen.reads and f"[{ids[2]}]" in seen.run({}) and f"[{ids[1]}]" not in seen.run({})
+    assert "weggelegt" in drop.run({"handgriff": ids[2]})
+    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0]]
+
+
+def test_what_a_call_cost_counts_at_once_and_stays(db, house, monkeypatch):
+    """Bug-Formen: (a) die Kosten eines laufenden Gesprächs zählten erst mit seiner Antwort unter dem Deckel; (b) brach es ab,
+    zählten sie nie; (c) der Eintrag nennt nicht, für wen."""
+    boss, _staff, _firm = house
+    monkeypatch.setattr(ai, "AT_ONCE", ai._at_once)     # wie im Betrieb: eigene Sitzung
+    other = session()
+    before = ai.spent_today(other)
+    act(db, "person", boss.object_id, "ui")
+    db.add(Message(channel="note", body="läuft noch", sender_object_id=boss.object_id))
+    db.flush()                                          # das Gespräch hält seine Sitzung offen
+    ai._record(db, "talk", ai.EMBED_MODEL, boss, {"in": 1000, "out": 0, "searches": 1})
+    other.rollback()
+    assert ai.spent_today(other) > before, "(a)"
+    db.rollback()
+    row = other.query(Log).filter(Log.event == "ai.call").order_by(Log.id.desc()).first()
+    assert row.payload["task"] == "talk" and row.actor_id == boss.object_id and row.actor_kind == "ai", "(c)"
+    assert ai.spent_today(db) > before, "(b)"
+    other.close()
+
+
+def test_a_cost_that_cannot_be_saved_at_once_stands_in_the_talk(db, house, monkeypatch):
+    """Bug-Form: geht die eigene Sitzung nicht, fiele die bezahlte Antwort weg – oder die Kosten."""
+    boss, _staff, _firm = house
+    monkeypatch.setattr(ai, "AT_ONCE", lambda _db: (_ for _ in ()).throw(RuntimeError("keine Verbindung")))
+    before = ai.spent_today(db)
+    ai._record(db, "talk", ai.EMBED_MODEL, boss, {"in": 1000, "out": 0, "searches": 1})
+    db.flush()
+    assert ai.spent_today(db) > before

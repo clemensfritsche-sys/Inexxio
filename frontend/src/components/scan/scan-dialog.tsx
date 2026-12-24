@@ -10,6 +10,7 @@ import { SCAN_RECORD_TYPE, TYPE_META } from '@/lib/erp-record';
 import { useBarcodeScanner } from '@/components/scan/use-barcode-scanner';
 import { OptionRow } from '@/components/erp/search-select';
 import { formatObjectId } from '@/lib/utils';
+import { identMatch } from '@/lib/ident';
 import { useSearch } from '@/lib/use-search';
 import { useDialog } from '@/lib/use-dialog';
 
@@ -141,7 +142,7 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
     // Ohne Kamera steht gleich da, was dieser Schritt annimmt – eine Verifikation nennt ihre Nummer nie von sich aus.
     if (!q) return cameraLive ? [] : (step?.candidates ?? []).slice(0, SUGGEST_MAX);
     return offersFor(step)
-      .filter((c) => formatObjectId(c.objectId).includes(q) || c.label.toLowerCase().includes(q))
+      .filter((c) => identMatch(`${formatObjectId(c.objectId)} ${c.label}`, q))
       .slice(0, SUGGEST_MAX);
   }, [query, step, cameraLive]);
 
@@ -298,7 +299,7 @@ const backdrop: React.CSSProperties = {
 // Die Sheet-Fläche IST die Kamera: dunkel, randlos, alles Weitere liegt darüber.
 const sheet: React.CSSProperties = {
   position: 'relative', width: '100%', maxWidth: 420, aspectRatio: '3 / 4', maxHeight: '82vh',
-  background: 'var(--bg-dark)', borderRadius: 18, overflow: 'hidden',
+  background: 'var(--bg-dark)', borderRadius: 'var(--r)', overflow: 'hidden',
   boxShadow: '0 24px 60px color-mix(in srgb, var(--bg-dark) 40%, transparent)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none',
 };
@@ -316,7 +317,7 @@ const roundBtn: React.CSSProperties = {
 };
 const frame: React.CSSProperties = {
   position: 'absolute', width: '64%', aspectRatio: '1 / 1', border: '2px solid rgba(255,255,255,.85)',
-  borderRadius: 18, boxShadow: '0 0 0 9999px rgba(4,8,16,0.42)', transition: 'border-color .15s',
+  borderRadius: 'var(--r)', boxShadow: '0 0 0 9999px rgba(4,8,16,0.42)', transition: 'border-color .15s',
   overflow: 'hidden',
 };
 // Der Suchstrahl: eine weiche Linie, die den Rahmen abtastet.
@@ -336,11 +337,11 @@ const searchBar: React.CSSProperties = {
 };
 const input: React.CSSProperties = {
   width: '100%', paddingLeft: 36, paddingRight: 12, paddingTop: 11, paddingBottom: 11, fontSize: 14,
-  border: '1px solid rgba(255,255,255,.22)', borderRadius: 12, outline: 'none', boxSizing: 'border-box',
+  border: '1px solid rgba(255,255,255,.22)', borderRadius: 'var(--r)', outline: 'none', boxSizing: 'border-box',
   background: 'color-mix(in srgb, var(--bg-dark) 50%, transparent)', backdropFilter: 'blur(10px)', color: '#fff',
 };
 const suggestionBtn: React.CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', width: '100%', textAlign: 'left',
-  border: '1px solid rgba(255,255,255,.18)', borderRadius: 10, cursor: 'pointer', fontSize: 13,
+  border: '1px solid rgba(255,255,255,.18)', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: 13,
   background: 'color-mix(in srgb, var(--bg-dark) 55%, transparent)', backdropFilter: 'blur(10px)', color: '#fff',
 };

@@ -20,12 +20,12 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/ui/ledger';
-import { DocLink } from '@/components/erp/document-field';
+import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
 import { CONTRACT_FIELDS } from '@/lib/pay-schema';
-import { formatAmount, formatObjectId } from '@/lib/utils';
-import { day as dayText, today } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
+import { day as dayText, monthFirst, today } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
   IconButton, Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
@@ -73,7 +73,7 @@ function ContractPaperState({ c, paper }: { c: TimeContract; paper?: ContractPap
       {c.contract_signed != null
         ? <Pill tone="done" label="Arbeitsvertrag unterschrieben" />
         : <Pill tone="pending" label="Arbeitsvertrag nicht unterschrieben" tip={SIGNED_TIP} />}
-      {doc != null && <DocLink objectId={doc} label={formatObjectId(doc)} />}
+      {doc != null && <ObjId value={doc} />}
       {c.contract_document == null && paper && (
         <button type="button" className="kt-add" onClick={() => paper.onCompose(c)}
           data-tip="Öffnet den Entwurf «Verfassen» mit den Fakten dieser Anstellung und den Pflichtpunkten eines Arbeitsvertrags">
@@ -90,6 +90,7 @@ function WageLines({ c }: { c: TimeContract }) {
     c.probation_end ? `Probezeit bis ${dayText(c.probation_end)}` : c.probation_months === 0 ? 'Keine Probezeit' : null,
     c.service_year != null && `${c.service_year}. Dienstjahr${c.service_start ? ` (ab ${dayText(c.service_start)})` : ''}`,
     c.notice_months ? `Kündigung ${c.notice_months} Mt. (Gesetz)` : null,
+    c.overtime_included ? 'Überstunden im Lohn enthalten, kein Stundenkonto' : null,
     c.flat_expenses ? `Pauschalspesen ${chf(c.flat_expenses)}${c.flat_expenses_kind ? ` (${lookupWord(FLAT_WORD, c.flat_expenses_kind)})` : ''}` : null,
   ].filter(Boolean);
   return (
@@ -145,13 +146,14 @@ interface Draft {
   from: string; amount: string; days: number[]; weeks: string;
   monthly: string; fn: string; thirteenth: boolean;
   flat: string; flatKind: string; probation: string;
-  service: string; waived: boolean;
+  service: string; waived: boolean; included: boolean;
 }
 
 /** Vorbelegt mit dem Vertrag `base`; ohne ihn die Normalarbeitszeit der Gesellschaft (Lohn-Sätze). */
 function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | null | undefined): Draft {
   return {
-    from: keepDay && base ? base.valid_from : today(),
+    // Der erste Vertrag ab dem 1.: ab heute wäre der erste Lohn still gekürzt.
+    from: !base ? monthFirst() : keepDay ? base.valid_from : today(),
     amount: base ? hours(base.weekly_minutes) : normal ? hours(normal) : '',
     days: base?.workdays.length ? [...base.workdays] : [0, 1, 2, 3, 4],
     weeks: base && Number(base.vacation_weeks) ? String(Number(base.vacation_weeks)) : '',
@@ -163,7 +165,16 @@ function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | n
     probation: keepDay && base?.probation_months != null ? String(base.probation_months) : '',
     service: keepDay && base?.service_from ? base.service_from : '',
     waived: !!base?.ahv_allowance_waived,
+    included: !!base?.overtime_included,
   };
+}
+
+/** «17/31», wenn der Vertrag mitten im Monat beginnt – der Lohn zählt Kalendertage; am 1. nichts. */
+function partOfMonth(from: string): string | null {
+  const [y, m, d] = from.split('-').map(Number);
+  if (!d || d === 1) return null;
+  const days = new Date(y, m, 0).getDate();
+  return `${days - d + 1}/${days}`;
 }
 
 const num = (v: string) => (v.trim() ? v.trim().replace(',', '.') : null);
@@ -182,6 +193,7 @@ function payload(d: Draft, first: boolean, replaces: number | null): TimeContrac
     thirteenth: d.thirteenth,
     flat_expenses: num(d.flat), flat_expenses_kind: (d.flatKind || null) as TimeContractIn['flat_expenses_kind'],
     ahv_allowance_waived: d.waived,
+    overtime_included: d.included,
     ...(first ? {
       probation_months: d.probation.trim() ? Number(d.probation) : null,
       service_from: d.service || null,
@@ -208,7 +220,7 @@ function Workdays({ days, onChange }: { days: number[]; onChange: (d: number[]) 
           return (
             <button key={label} type="button" aria-pressed={on}
               onClick={() => onChange(on ? days.filter((x) => x !== i) : [...days, i])}
-              style={{ width: 36, height: 38, borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: 'pointer',
+              style={{ width: 36, height: 38, borderRadius: 'var(--r)', font: '600 12px var(--font-body)', cursor: 'pointer',
                 border: `1px solid ${on ? 'var(--fg-1)' : 'transparent'}`,
                 background: on ? 'var(--bg-1)' : 'var(--bg-2)', color: on ? 'var(--fg-1)' : 'var(--fg-3)' }}>
               {label}</button>
@@ -249,6 +261,8 @@ function WageFields({ d, set, fe, first, waiver }: {
           onChange={(v) => set('flatKind', v)} info={INFO.flat_expenses_kind} error={fe('flat_expenses_kind')}
           options={[{ value: '', label: 'Wählen …' }, ...options(FLAT_WORD)]} />
       )}
+      <YesNo label="Überstunden im Lohn enthalten" info={INFO.overtime_included}
+        value={d.included} onChange={(v) => set('included', v)} />
       {waiver && (
         <YesNo label="Verzicht auf den AHV-Freibetrag" info={INFO.ahv_allowance_waived}
           value={d.waived} onChange={(v) => set('waived', v)} />
@@ -283,12 +297,14 @@ function NewContract({ view, base, replaces, onSave, onCancel }: {
     const e = await onSave(body);
     setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
+  const part = first ? partOfMonth(d.from) : null;
   const pensum = pensumOf(minutes, view.normal_minutes);
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {replaces && <Quiet>Berichtigt den Vertrag ab {dayText(replaces.valid_from)} – er gilt dann nie.</Quiet>}
       <ValidFrom word="Gilt ab" value={d.from} onChange={(v) => set('from', v)} required
         error={fe('valid_from')} info={INFO.valid_from} />
+      {part && <Quiet>Der erste Lohn ist anteilig: {part} Tage. Arbeitet die Person schon länger hier, den 1. des Monats wählen.</Quiet>}
       <div style={ROW_FORM}>
         <div style={{ display: 'grid', gap: 4 }}>
           <TimeField id="nc-amount" name="weekly_minutes" label="Wochenstunden" value={d.amount}

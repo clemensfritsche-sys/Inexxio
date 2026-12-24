@@ -324,10 +324,11 @@ class PublicDocument(BaseModel):
         "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der "
         "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
     credit_note: Optional[str] = Field(None, description=(
-        "Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der "
+        "Ist die Rechnung ersetzt, der Satz mit der neuen; sonst nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der "
         "Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit "
         "dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer "
         "(``credits.credit_note``)."))
+    replaced: bool = Field(False, description="Eine ersetzte Rechnung – die Seite zeigt ihren Zahlteil nicht mehr.")
     offer: Optional[PublicOffer] = Field(None, description=(
         "Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` "
         "(Name Pflicht) an; sonst leer."))

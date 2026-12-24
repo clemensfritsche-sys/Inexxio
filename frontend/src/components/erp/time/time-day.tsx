@@ -29,8 +29,8 @@ import { useDebouncedQuery } from '@/lib/queries';
 import { NOTHING, day as dayText, dayShort, dayTitle } from '@/lib/when';
 import type { EntryPreview, TimeAbsence, TimeDay, TimeEntryIn, TimeStamp, TimeView } from '@/types';
 import {
-  IconBar, IconButton, Pill, QuietButton, ROW_FORM, TimeDate, TimeField, hm,
-  parseHm, timeIcon, vacationText,
+  ArtChoice, IconButton, Pill, QuietButton, ROW_FORM, TimeDate, TimeField, hm,
+  parseHm, sgn, timeIcon, vacationText,
 } from './time-ui';
 import { DayWork } from './time-work';
 import { SEP, joined } from '@/lib/words';
@@ -52,12 +52,14 @@ export interface Capture {
 /** Die Absenz, die einen Unfalltag trägt (`domain/timekeeping.ACCIDENT`). */
 const ACCIDENT = 'unfall';
 
-/** **Bis zum letzten Tag** (Soll Lohn 2b §1.0.3): im Lohn zählen Kalendertage – bei diesen Arten
- *  gehört das Wochenende am Ende dazu, wenn es im Zeugnis bzw. in der Abmachung steht. */
-const UNTIL_HINT: Record<string, string> = {
+/** **Ein Satz je Art** (Soll Lohn 2b §1.0.3): im Lohn zählen Kalendertage – bei Krankheit,
+ *  Unfall und unbezahltem Urlaub gehört das Wochenende am Ende dazu, wenn es im Zeugnis bzw. in der Abmachung
+ *  steht. Bei der bezahlten Absenz: wofür sie auch da ist (OR 329h, 329i – keine eigenen Arten). */
+const HINT: Record<string, string> = {
   krank: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
   unfall: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
   unbezahlt: 'Bis zum letzten Tag laut Abmachung, auch wenn es ein Sonntag ist.',
+  bezahlt: 'Auch für ein krankes Kind (höchstens 3 Tage je Fall) und den Betreuungsurlaub – ihn meldet das Büro bei der Ausgleichskasse an.',
 };
 
 type Preview = EntryPreview;
@@ -113,6 +115,9 @@ function StampRow({ s, editable, onSave, onVoid }: {
   );
 }
 
+/** Die Überschrift des Tags – dorthin geht es nach dem Erfassen (`time-card`). */
+export const DAY_HEAD = 'time-day';
+
 /**
  * **«Ende ändern»** – eine Absenz bekommt ein neues Ende (kürzer oder länger). Ob es geht und
  * was es bewirkt, sagt der Server mit derselben Regel (`/entries/preview`); geprüft wird die
@@ -158,16 +163,17 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
   const art = view.vocab.arts.find((x) => x.key === a.art);
   const Icon = timeIcon(art?.icon ?? '');
   const multi = a.day !== a.until;
-  const proof = a.proof_needed && art?.proof
+  // Ein Arztzeugnis ist nur auf Verlangen nötig – nachreichen lässt es sich an jeder Absenz mit Nachweis.
+  const proof = art?.proof
     ? (a.proof_url
       ? <a href={assetUrl(a.proof_url)} target="_blank" rel="noreferrer"><Pill tone="done" label={art.proof} icon={FileCheck} tip="Nachgereicht – öffnen" /></a>
-      : <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+      : <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           {/* «fehlt» erst ab dem Tag, ab dem er nötig ist – hochladen geht schon vorher. */}
           {a.proof_missing && <Pill tone="pending" label={`${art.proof} fehlt`} />}
           <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onProof}
             style={{ height: 24, padding: '0 9px', fontSize: 11.5 }}
             data-tip="Scannen oder als Datei – wird ein Dokument, jederzeit nachreichbar">
-            <Upload size={12} />Nachreichen
+            <Upload size={12} />{art.proof} nachreichen
           </button>
         </span>)
     : null;
@@ -180,7 +186,8 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
     {cut && <IconButton icon={Undo2} label={`Offenen Teil zurücknehmen – Ende auf den ${dayText(cut)}. ${a.end_note ?? ''}`.trim()}
       onClick={() => onCut(cut)} />}
   </> : undefined;
-  return (
+  // Der Nachweis steht in eigener Zeile: neben Datum, Knöpfen und Stunden ragte er am Handy über den Rand.
+  return (<div style={{ display: 'grid', gap: 8 }}>
     <LedgerRow
       ident={<span data-tip={art ? `${art.effect_label}: ${art.effect_tip}` : undefined} style={{ cursor: 'help' }}>
         <Icon size={13} style={{ display: 'inline', verticalAlign: -2, marginRight: 8, color: 'var(--fg-3)' }} />
@@ -188,8 +195,10 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
       meta={joined([multi ? `${dayShort(a.day)}–${dayShort(a.until)}` : '',
         a.event_day && a.event_day !== a.day ? `Unfall vom ${dayShort(a.event_day)}` : '']) || undefined}
       actions={actions}
-      date={<>{a.replaces && <Pill tone="neutral" label="ersetzt" icon={Undo2} tip={a.replaces} />}{proof}</>}
+      date={a.replaces ? <Pill tone="neutral" label="ersetzt" icon={Undo2} tip={a.replaces} /> : undefined}
       amount={`${hm(a.minutes_on_day)} h`} />
+    {proof && <div>{proof}</div>}
+  </div>
   );
 }
 
@@ -222,7 +231,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
         <span style={{ flex: 1 }} />
         <IconButton icon={ChevronDown} label="Schliessen" onClick={() => setCap(null)} />
       </div>
-      {options.length ? <IconBar value={cap.what} options={options} onChange={(v) => set({ what: v })} />
+      {options.length ? <ArtChoice value={cap.what} options={options} onChange={(v) => set({ what: v })} />
         : <Quiet>An diesem Tag lässt sich nichts erfassen.</Quiet>}
       {isStamp && (
         <div style={ROW_FORM}>
@@ -266,7 +275,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
                 info="Der Tag, an dem der Unfall geschah – nie nach dem Beginn. Ein Unfall am Samstag, Absenz ab Montag: der Samstag. Die Wartetage im Lohn zählen ab ihm." />
             )}
           </div>
-          {UNTIL_HINT[art.key] && <Quiet>{UNTIL_HINT[art.key]}</Quiet>}
+          {HINT[art.key] && <Quiet>{HINT[art.key]}</Quiet>}
           {problem && <ErrorText msg={problem} />}
           {preview && !preview.problem && (
             <div style={{ display: 'grid', gap: 6 }}>
@@ -275,15 +284,19 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
               <Row k="Wirkung" v={art.effect_label} hint={art.effect_tip} />
               <Row k={`Arbeitstage${SEP}Stunden`} v={`${preview.workdays}${SEP}${hm(preview.minutes)} h`}
                 hint="Nur Arbeitstage gemäss Vertrag; Feiertage am Standort zählen nicht." />
-              {vac && (art.effect !== 'fulfilled' || preview.replaces) && (
+              {preview.account_after != null && (
+                <Row k="Stundenkonto danach" v={`${sgn(preview.account_after)} h`}
+                  hint="Der Stand bis gestern, minus jede geplante Kompensation. Unter null heisst: diese Stunden sind nachzuholen." />
+              )}
+              {vac && ((art.effect !== 'fulfilled' && art.effect !== 'comp') || preview.replaces) && (
                 <Row k="Ferien danach" v={`${vac.h} ${vac.d}`}
-                  hint={preview.vacation_after! < 0 ? 'Ferien im Voraus – erlaubt, das Guthaben wächst täglich wieder an.'
-                    : 'Guthaben heute, wenn diese Absenz gilt.'} />
+                  hint={preview.vacation_after! < 0 ? 'Mehr als der Anspruch dieses Jahres – erlaubt, es geht vom nächsten Jahr ab.'
+                    : 'Frei am Ende des Jahres, wenn diese Absenz gilt.'} />
               )}
             </div>
           )}
           {preview?.proof && (
-            <Row k={preview.proof} v={`ab dem ${preview.proof_from}. Arbeitstag`}
+            <Row k={preview.proof} v="nötig"
               hint="Nach dem Erfassen am Eintrag nachreichen – gescannt oder als Datei, er wird ein Dokument." />
           )}
           <StageAction icon={Plus} label="Erfassen" disabled={!entry || !!problem || !preview || !preview.workdays}
@@ -305,8 +318,8 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof,
 }) {
   const hints = d.hints.filter((h) => h !== 'open' && h !== 'proof')
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
-  const hintInfo = hints.length ? view.vocab.texts.limits : null;
-  // Stempel schliesst die 7-Tage-Regel, Absenzen der Lohn (`stamps_locked` · `absences_locked`).
+  const hintInfo = hints.some((h) => h?.key !== 'empty') ? view.vocab.texts.limits : null;
+  // Stempel schliessen für die Person nach 7 Tagen, für die Administration mit dem Lohn – wie Absenzen (`stamps_locked` · `absences_locked`).
   const editable = !d.stamps_locked && !d.future;
   const canCapture = editable || (!d.absences_locked && d.workday);
   // Was ohne eigenes Formular geschieht (Zurücknehmen), meldet sich hier – nie still.
@@ -314,7 +327,7 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof,
   const act = (e: TimeEntryIn) => { setErr(null); onEntry(e).then(setErr); };
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div id={DAY_HEAD} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ font: '600 14px var(--font-body)', color: 'var(--fg-1)' }}>{dayTitle(d.day)}</span>
         {hints.map((h) => h && <Pill key={h.key} tone={h.tone === 'danger' ? 'danger' : 'pending'}
           label={h.label} icon={timeIcon(h.icon)} />)}
@@ -323,7 +336,7 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof,
       {(d.locked || d.stamps_locked) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fg-3)' }}>
           {d.locked ? 'Abgeschlossen – korrigiert wird mit einer Buchung'
-            : 'Stempel abgeschlossen – eine Absenz geht bis zur Lohnzahlung'}
+            : 'Stempel trägt nur noch die Administration nach – eine Absenz geht bis zur Lohnabrechnung'}
           <InfoHint text={view.vocab.texts.locked} />
         </div>
       )}

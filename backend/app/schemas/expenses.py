@@ -120,6 +120,14 @@ class BillRowOut(BaseModel):
     gross: str
 
 
+class AccountNoteOut(BaseModel):
+    """Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht."""
+
+    changed: bool = Field(description="Ja: der Lieferant hatte bisher andere Konten (Warnung, vor dem Zahlen anrufen). Nein: es ist "
+                                      "noch keines bekannt.")
+    text: str
+
+
 class BillPreviewOut(BaseModel):
     """Die Vorschau einer Lieferantenrechnung – nichts gespeichert."""
 
@@ -132,6 +140,8 @@ class BillPreviewOut(BaseModel):
                              "vom gelesenen Gesamtbetrag ab.")
     party_hint: Optional[str] = Field(None, description="Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine "
                                       "MWST-Nummer bzw. Anschrift) – keine Sperre.")
+    account_note: Optional[AccountNoteOut] = Field(None, description="Das gelesene Konto ist bei diesem Lieferanten neu – keine "
+                                                   "Sperre; leer = es ist bekannt oder keines gelesen.")
     due_on: date
     rate_line: Optional[str] = None
     chf: Optional[str] = Field(None, description="In Fremdwährung: das Total in Franken.")
@@ -251,6 +261,8 @@ class OpenBillDocOut(BaseModel):
                                                 "oder Name erkennt – nur wenn es genau einer ist.")
     cost_kind: Optional[str] = Field(None, description="An der Gesellschaft: die Kostenart der letzten Rechnung dieses "
                                      "Lieferanten, als Vorschlag.")
+    account_note: Optional[AccountNoteOut] = Field(None, description="Das gelesene Konto ist beim vorgeschlagenen Lieferanten neu – "
+                                                   "leer = es ist bekannt oder keines gelesen.")
 
 
 class ImportReadOut(BaseModel):

@@ -77,6 +77,12 @@ export function whenTitle(value: string | Date | null | undefined): string | und
   return `${day(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** **Nur die Uhrzeit** – «17:58», wo der Tag schon darüber steht (Verlauf). */
+export function whenTime(value: string | Date | null | undefined): string {
+  const d = parse(value);
+  return d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : NOTHING;
+}
+
 /**
  * ►►► **«Wann war das?» – die Aussage, nicht die Zahl.** ◄◄◄
  *
@@ -201,6 +207,11 @@ export function dayWritten(value: string | Date | null | undefined): string {
  *  1. eines Monats liegen muss. */
 export function nextMonthFirst(now: Date = new Date()): string {
   return today(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+}
+
+/** **Der Erste dieses Monats** als «JJJJ-MM-TT» – der Vorschlag für die ersten Sätze und den ersten Vertrag. */
+export function monthFirst(now: Date = new Date()): string {
+  return today(new Date(now.getFullYear(), now.getMonth(), 1));
 }
 
 /** «Oktober 2026» aus «2026-10». */

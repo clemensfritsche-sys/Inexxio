@@ -48,7 +48,7 @@ def test_clean_path_drops_parameters_and_rejects_junk():
     assert st.clean_path("/newsletter/bestaetigt?t=geheim") == "/newsletter/bestaetigt"
     assert st.clean_path("/fr/contact/") == "/fr/contact"
     assert st.clean_path("/") == "/"
-    for bad in ("", "kontakt", "/<script>", "/" + "a" * 400, None, 5):
+    for bad in ("", "kontakt", "/<script>", "/" + "a" * 400, "//example.test/login", "//", None, 5):
         assert st.clean_path(bad) is None
     assert st.lang_of("/it/servizio") == "it" and st.lang_of("/kontakt") == "de"
 
@@ -135,3 +135,17 @@ def test_view_rejects_unknown_periods(db):
     from app.domain.errors import Invalid
     with pytest.raises(Invalid):
         sv.view(db, 12)
+
+
+def test_older_rows_that_are_no_page_stay_out_of_the_view(db):
+    """Eine gespeicherte «Seite» mit zwei Schrägstrichen steht nirgends in der Auswertung; eine Anfrage aus einem
+    solchen Einstieg zählt, ohne ihn zu nennen."""
+    before = sv.view(db, 7)["totals"]
+    day = st.clock.today()
+    db.add(SiteHit(day=day, kind="view", visitor="x1", path="//example.test/login", lang="de", entry=True, device="desktop"))
+    db.add(SiteHit(day=day, kind="inquiry", path="/kontakt", lang="de", entry=False, device="desktop",
+                   entry_path="//example.test/login"))
+    db.flush()
+    out = sv.view(db, 7)
+    assert "//example.test" not in json.dumps(out, default=str)
+    assert out["totals"]["visits"] == before["visits"] and out["totals"]["inquiries"] == before["inquiries"] + 1

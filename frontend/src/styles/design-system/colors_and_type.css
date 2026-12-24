@@ -37,7 +37,7 @@
   /* Rot – #E51A14 ist das Logo-Rot (4.7:1 auf Weiss). */
   --red-50:#FEF2F1; --red-500:#E51A14; --red-600:#C8140F; --red-700:#A5110D;
   /* Kühles, neutrales Grau (v4) – eine Temperatur für alles. */
-  --gray-50:#F5F6F7; --gray-100:#EEEFF1; --gray-200:#E3E4E7; --gray-300:#D0D2D6; --gray-400:#A3A5AA;
+  --gray-50:#F5F6F7; --gray-100:#EEEFF1; --gray-200:#E3E4E7; --gray-300:#D0D2D6; --gray-400:#A3A5AA; --gray-450:#868A92;
   --gray-500:#7A7C80; --gray-600:#5E6064; --gray-700:#44464A; --gray-800:#2C2D30; --gray-900:#191A1C;
   --gray-950:#0A0A0B;
   /* Slate – die leise Stimme (Info, Links, aktive Zeilen im ERP). */
@@ -56,6 +56,8 @@
   /* Linien */
   --border-1:var(--gray-200); --border-2:var(--gray-300); --border-strong:var(--gray-950);
   --border-focus:var(--gray-950); --border-on-dark:rgba(255,255,255,.12);
+  /* Das Feld: gefüllt leise, leer deutlich (3:1 gegen Weiss, Grau-50 und Grau-100). */
+  --field-line:var(--gray-300); --field-line-empty:var(--gray-450);
   /* Rot – der EINE laute Akzent: Anfrage, aktiver Zustand, echter Fehler. Nie in Überschriften. */
   --inexxio-red:var(--red-500); --inexxio-red-hover:var(--red-600); --inexxio-red-deep:var(--red-700);
   --inexxio-black:var(--gray-950);
@@ -65,30 +67,18 @@
   --success:var(--green-600); --success-bg:var(--green-50);
   --warning:var(--amber-700); --warning-bg:var(--amber-50);
   --danger:var(--red-600);    --danger-bg:var(--red-50);
-  /* Art-Farben (nur ERP) – je Datensatz-Art eine leise Farbe mit hellem Ton: Symbol, Überschrift
-     im Kopf, gewählte Zeile im Feed. Kühl gestimmt wie das Grau; keine erinnert an Rot.
-     Gelesen von lib/erp-record.TYPE_META. */
-  --type-user:#2F7466;     --type-user-bg:#E8F2EF;
-  --type-company:#4A5A8A;  --type-company-bg:#ECEEF5;
-  --type-document:#7A5A7E; --type-document-bg:#F3ECF3;
-  --type-template:#6B6440; --type-template-bg:#F1EFE6;
-  --type-order:#2B6585;    --type-order-bg:#E6EFF4;
-  --type-article:#5E6B3A;  --type-article-bg:#EEF1E6;
-  --type-piece:#7A5F3A;    --type-piece-bg:#F3EEE6;
 
   /* ---------- SCHRIFT ---------- */
   --font-display:'Inter Tight','Inter','Helvetica Neue',Arial,sans-serif;
   --font-body:'Inter','Helvetica Neue',Arial,sans-serif;
   --font-mono:ui-monospace,'SF Mono',Menlo,monospace;
   --tracking-tight:-0.03em; --tracking-snug:-0.015em; --tracking-overline:0.08em;
-  --overline:600 12px/16px var(--font-body);
   --micro:700 11px var(--font-body);
-  --mono-sm:500 12px/16px var(--font-mono);
 
-  /* ---------- FORM (v4, November 2026) ----------
-     Bedienelemente 6 px (Knopf, Feld, Etikett, Menüpunkt) · Karten, Flächen, Bilder, Dialoge 8 px.
-     Kreise bleiben rund; Pillen-Knöpfe gibt es nicht. */
-  --r-sm:6px; --r-md:6px; --r-lg:8px; --r-xl:8px;
+  /* ---------- FORM ----------
+     EIN Radius für alles (Inhaber 23.12.2026): Knopf, Feld, Etikett, Kachel, Bild, Dialog – wie die Kopfleiste.
+     Kreise bleiben rund (Porträt, runder Pfeil, Punkt, Zähler, Schalter); Pillen gibt es nicht. */
+  --r:4px;
 
   /* ---------- SCHATTEN – nur, was schwebt (Menü, Dialog, Toast) ---------- */
   --shadow-sm:0 1px 2px rgba(15,17,20,.05);
@@ -102,7 +92,8 @@
   --dur-base:180ms; /* @kind other */
   --ease-out:cubic-bezier(.2,.7,.2,1); /* @kind other */
 
-  /* ---------- GLAS – nur der Kopf der Website, nie im ERP ---------- */
+  /* ---------- GLAS – nur, was über etwas liegt: Kopf der Website, Sprungleiste der Kachelseite ---------- */
+  --glass-nav:rgba(255,255,255,.72); --glass-line:rgba(10,10,11,.08);
   --glass-light:rgba(246,247,249,.62); --glass-light-rim:rgba(255,255,255,.7);
   --glass-blur:blur(28px) saturate(170%); /* @kind other */
   --glass-shadow:0 24px 64px rgba(10,10,11,.18),0 2px 6px rgba(10,10,11,.06);

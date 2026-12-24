@@ -56,6 +56,19 @@ export function pointsFor<P extends PointLike>(step: { checks: P[] }, second: bo
   return step.checks.filter((p) => !p.dropped && (p.by === 'other') === second);
 }
 
+/** ►► **Was an den Prüfpunkten noch fehlt** (U59) – je Prüfpunkt ein Wort, in ihrer Reihe; leer = es kann losgehen.
+ *  Nur, was ganz leer ist (`domain/checks.clean_values`, `checking._answer`); ob ein Wert stimmt, urteilt der Server. ◄◄ */
+export function missingAnswers(points: (PointLike & { ask: string })[], drafts: Record<number, AnswerDraft>, lot: boolean): string[] {
+  return points.flatMap((p) => {
+    const d = drafts[p.j];
+    if (p.form === 'photo') return d?.document == null ? [`Foto zu «${p.ask}»`] : [];
+    const need = valuesNeeded(p, lot);
+    const empty = Array.from({ length: need }, (_, i) => d?.values[i]?.trim()).filter((v) => !v).length;
+    if (empty) return [need > 1 ? `«${p.ask}», ${empty} von ${need} Werten` : `«${p.ask}»`];
+    return p.form === 'signature' && !d?.image ? [`Unterschrift zu «${p.ask}»`] : [];
+  });
+}
+
 /** ►► **Die Antworten, wie der Server sie nimmt** – je Prüfpunkt genau so viele Werte wie verlangt (ein leerer
  *  bleibt leer bzw. `null` bei Ja/Nein – der Server weist ab), ein Foto ohne Wert, das Bild nur bei der Unterschrift. ◄◄ */
 export function answersOut(points: PointLike[], drafts: Record<number, AnswerDraft>, lot: boolean): AnswerOut[] {

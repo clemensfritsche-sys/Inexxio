@@ -2,11 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Inbox, Phone, Users, Percent } from 'lucide-react';
+import { ChartNoAxesColumn, FileText, Globe, Inbox, MonitorSmartphone, Percent, Phone, Signpost, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { SiteStats as Stats } from '@/types';
-import { Card, DetailBody } from '@/components/erp/detail-frame';
+import { Card, TileRow } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { Skeleton } from '@/components/erp/skeleton';
 import { useErpNav } from '@/components/erp/obj-id';
@@ -31,6 +31,8 @@ const PERIODS = [
 const n = (v: number) => formatAmount(v, 0);
 const pct = (a: number, b: number) => (b ? `${formatAmount((a / b) * 100, 1)} %` : NOTHING);
 const NUM: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
+/** Die eine Zahl, die zählt, steht auf Schwarz – dieselben Rollen, hell. */
+const ON_DARK = { background: 'var(--bg-dark)', color: '#fff', '--fg-3': 'var(--gray-200)', '--success': '#fff', '--danger': '#fff' } as React.CSSProperties;
 const MUTED: React.CSSProperties = { color: 'var(--fg-3)', fontSize: 12.5 };
 
 let regions: Intl.DisplayNames | null = null;
@@ -53,13 +55,13 @@ export function SiteStats() {
   });
   const s = q.data;
   return (
-    <DetailBody gap={16}>
+    <div className="erp-tilestack">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <Segmented value={days} onChange={setDays} options={PERIODS} />
         {s && <span style={MUTED}>{dayShort(s.start)} – {dayShort(s.end)}{SEP}ohne Cookies, ohne IP{SEP}Personal zählt nicht</span>}
       </div>
       {!s ? <Skeleton rows={8} /> : <Body s={s} />}
-    </DetailBody>
+    </div>
   );
 }
 
@@ -68,19 +70,16 @@ function Body({ s }: { s: Stats }) {
   return (
     <>
       {empty && (
-        <div style={{ padding: '14px 18px', border: '1px solid var(--border-1)', borderRadius: 12,
+        <div style={{ padding: '14px 18px', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
                       background: 'var(--bg-1)', color: 'var(--fg-3)', fontSize: 14 }}>
           In diesem Zeitraum ist noch nichts gezählt. Die Website meldet jeden Besuch, sobald sie
           live ist; wer im ERP angemeldet ist, zählt nicht.
         </div>
       )}
       <Kpis s={s} />
-      <Trend s={s} />
-      <Sources s={s} />
-      <Countries s={s} />
-      <Pages s={s} />
-      <Devices s={s} />
-      <Inquiries s={s} />
+      <TileRow cols="8-4"><Trend s={s} /><Devices s={s} /></TileRow>
+      <TileRow cols="6-6"><Sources s={s} /><Countries s={s} /></TileRow>
+      <TileRow cols="6-6"><Pages s={s} /><Inquiries s={s} /></TileRow>
     </>
   );
 }
@@ -99,8 +98,7 @@ function Kpi({ icon: Icon, label, value, delta, strong, tip }: {
   icon: typeof Inbox; label: string; value: string; delta: ReactNode; strong?: boolean; tip: string;
 }) {
   return (
-    <div data-tip={tip} style={{ background: 'var(--bg-1)', borderRadius: 12, padding: '14px 16px',
-      border: `1px solid ${strong ? 'var(--fg-1)' : 'var(--border-1)'}`, display: 'grid', gap: 2, minWidth: 0 }}>
+    <div data-tip={tip} style={{ ...(strong ? ON_DARK : { background: 'var(--gray-50)' }), borderRadius: 'var(--r)', padding: '14px 16px', display: 'grid', gap: 2, minWidth: 0 }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, ...MUTED }}><Icon size={14} aria-hidden />{label}</span>
       <b style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 600, letterSpacing: '-0.02em', ...NUM }}>{value}</b>
       {delta}
@@ -137,7 +135,7 @@ function Trend({ s }: { s: Stats }) {
   const line = s.series.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(d.visits).toFixed(1)}`).join(' ');
   const ticks = [0, Math.round((s.series.length - 1) / 2), s.series.length - 1];
   return (
-    <Card wide title="Besuche und Anfragen" info="Je Tag. Ein roter Punkt: an diesem Tag kam mindestens eine Anfrage.">
+    <Card wide icon={ChartNoAxesColumn} title="Besuche und Anfragen" info="Je Tag. Ein roter Punkt: an diesem Tag kam mindestens eine Anfrage.">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Besuche je Tag" style={{ display: 'block' }}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
@@ -181,7 +179,7 @@ function Sources({ s }: { s: Stats }) {
     .filter((c) => c.visits || c.inquiries);
   const rows = all ? s.sources : s.sources.slice(0, 10);
   return (
-    <Card wide title="Woher" info="Jede Quelle erscheint – auch eine unbekannte heisst wie ihre Adresse. Besuche zählen beim Einstieg; Anfragen und Anrufe tragen die Quelle ihres Besuchs.">
+    <Card wide icon={Signpost} title="Woher" info="Jede Quelle erscheint – auch eine unbekannte heisst wie ihre Adresse. Besuche zählen beim Einstieg; Anfragen und Anrufe tragen die Quelle ihres Besuchs.">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 13 }}>
         {byChannel.map((c) => (
           <span key={c.key} style={NUM}>
@@ -223,17 +221,18 @@ function Countries({ s }: { s: Stats }) {
   const outside = s.countries.filter((c) => c.key && !WORLD.paths[c.key]);
   const list = s.countries.slice(0, 8);
   return (
-    <Card wide title="Woher – auf der Karte" info="Je Land: je dunkler, desto mehr Besuche; ein roter Punkt zeigt die Anfragen. Das Land kommt aus der Adresse (gespeichert wird nur das Land). Oben rechts: Welt oder Europa.">
+    <Card wide icon={Globe} title="Woher – auf der Karte" info="Je Land: je dunkler, desto mehr Besuche; ein roter Punkt zeigt die Anfragen. Das Land kommt aus der Adresse (gespeichert wird nur das Land). Darunter: Welt oder Europa.">
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20, alignItems: 'start' }}>
-        <div style={{ borderRadius: 'var(--r-lg)', overflow: 'hidden', gridColumn: '1 / -1' }}>
+        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
           <GeoMap label="Weltkarte der Besuche" zoomable
             fill={(code) => (by[code]?.visits ? 'var(--accent)' : 'var(--bg-4)')}
-            opacity={(code) => (by[code]?.visits ? 0.18 + 0.82 * Math.sqrt(by[code].visits / max) : 1)}
+            opacity={(code) => (by[code]?.visits ? 0.3 + 0.7 * Math.sqrt(by[code].visits / max) : 1)}
+            stroke={(code) => (by[code]?.visits ? 'var(--map-gap)' : undefined)}
             tip={(code) => `${countryName(code)}${SEP}${n(by[code]?.visits ?? 0)} Besuche${SEP}${n(by[code]?.inquiries ?? 0)} Anfragen`}>
             {(unit) => s.countries.filter((c) => c.inquiries > 0 && WORLD.centers[c.key]).map((c) => {
               const [cx, cy] = WORLD.centers[c.key];
               return <circle key={c.key} cx={cx} cy={cy} r={(3 + Math.sqrt(c.inquiries) * 2) * unit}
-                fill="var(--inexxio-red)" stroke="var(--bg-1)" strokeWidth={0.8} vectorEffect="non-scaling-stroke"
+                fill="var(--inexxio-red)" stroke="var(--map-gap)" strokeWidth={0.8} vectorEffect="non-scaling-stroke"
                 data-tip={`${countryName(c.key)}${SEP}${n(c.inquiries)} Anfrage${c.inquiries > 1 ? 'n' : ''}`} />;
             })}
           </GeoMap>
@@ -264,7 +263,7 @@ const R: React.CSSProperties = { textAlign: 'right' };
 
 function Pages({ s }: { s: Stats }) {
   return (
-    <Card wide title="Seiten" info="Sortiert nach Anfragen. «Anfragen» zählt, auf welcher Seite der Besuch begann; «gesendet» steht im Hover.">
+    <Card wide icon={FileText} title="Seiten" info="Sortiert nach Anfragen. «Anfragen» zählt, auf welcher Seite der Besuch begann; «gesendet» steht im Hover.">
       <div style={{ overflowX: 'auto', margin: '-8px -6px 0' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
           <thead><tr>
@@ -314,7 +313,7 @@ function Split({ rows, names }: { rows: Stats['devices']; names: Record<string, 
 
 function Devices({ s }: { s: Stats }) {
   return (
-    <Card wide title="Gerät und Sprache">
+    <Card wide icon={MonitorSmartphone} title="Gerät und Sprache">
       <Split rows={s.devices} names={DEVICE} />
       <Split rows={s.languages} names={LANG} />
     </Card>
@@ -326,7 +325,7 @@ function Devices({ s }: { s: Stats }) {
 function Inquiries({ s }: { s: Stats }) {
   const nav = useErpNav();
   return (
-    <Card wide title="Anfragen" info="Die Anfragen des Zeitraums mit Quelle und Einstieg ihres Besuchs. Ein Klick auf den Namen öffnet die Person (dort steht die Nachricht).">
+    <Card wide icon={Inbox} title="Anfragen" info="Die Anfragen des Zeitraums mit Quelle und Einstieg ihres Besuchs. Ein Klick auf den Namen öffnet die Person (dort steht die Nachricht).">
       <div style={{ overflowX: 'auto', margin: '-8px -6px 0' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
           <thead><tr>

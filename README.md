@@ -19,38 +19,43 @@ Zentrales Unternehmenssystem für ein produzierendes Schweizer KMU (GmbH, Maschi
 ### Voraussetzungen
 - Node.js 22 (die Website verlangt ≥ 22.12)
 - Python 3.12
-- PostgreSQL 16
+- PostgreSQL 16 mit pgvector (ohne bricht Migration 170 ab) – am einfachsten über `docker compose`
 
 ### Setup
+Jeder Schritt beginnt im Hauptordner; Backend und Oberfläche laufen je in einem eigenen Terminal.
 ```bash
-# 1. Env-Variablen konfigurieren
-cp .env.example .env.local
-# Werte in .env.local ausfüllen
+# 1. Datenbank «inexxio_local» (postgres/postgres auf Port 5432, pgvector dabei)
+docker compose up -d
+# ohne Docker: Paket postgresql-16-pgvector installieren, dann: createdb inexxio_local
 
-# 2. Datenbank erstellen
-createdb inexxio_local
-
-# 3. Backend starten
+# 2. Backend
+cp .env.example backend/.env                       # gelesen wird backend/.env
 cd backend
 pip install --require-hashes -r requirements.lock   # dieselben Pakete wie CI und Docker
-alembic upgrade head          # die Migration ist der einzige Weg zum Schema
+alembic upgrade head                                # die Migration ist der einzige Weg zum Schema
 uvicorn app.main:app --reload --port 8000
 
-# 4. Website bauen (liefert Kopf und Fuss für das ERP; ohne sie sind es Platzhalter)
+# 3. Website bauen (liefert Kopf und Fuss für das ERP; ohne sie sind es Platzhalter)
 cd website
 npm ci
 npm run build
 
-# 5. Frontend starten (neues Terminal)
+# 4. Oberfläche
+cp frontend/.env.local.example frontend/.env.local
 cd frontend
 npm ci
 npm run dev
 ```
 
-### Docker
-```bash
-docker-compose up -d
-```
+### Anmeldung lokal
+**Ohne Firebase kommt niemand ins ERP** – einen Weg daran vorbei gibt es bewusst nicht. Es laufen dann die Website, die
+API-Doku (http://localhost:8000/api/docs, nur mit `DEBUG`) und alle Tests (sie setzen die Person selbst ein). Für die Anmeldung
+braucht es drei Dinge:
+- in `frontend/.env.local` die Web-Konfiguration eines Firebase-Projekts (kein Geheimnis; die von Dev steht in
+  `.github/workflows/deploy-dev.yml`), `localhost` dort unter den erlaubten Domains;
+- im Backend dasselbe `FIREBASE_PROJECT_ID` und Google-Zugangsdaten (`gcloud auth application-default login`) – ohne sie weist
+  es jede Anmeldung mit 401 ab. Für Passkeys muss es der Schlüssel eines Dienstkontos sein (`FIREBASE_SERVICE_ACCOUNT_PATH`);
+- `INITIAL_ADMIN_EMAIL` = die eigene Adresse: die erste Anmeldung damit wird Admin.
 
 ### Prüfen
 ```bash
@@ -88,7 +93,7 @@ cd backend  && python -m scripts.deadcode   # findet, was niemand mehr liest   (
 | Branch | Ziel | Auslöser |
 |---|---|---|
 | `develop` | https://inexxio-dev.web.app | Push (automatisch) |
-| `main` | https://inexxio-prod.web.app | Push + **manuelle Freigabe** (Environment `production`) |
+| `main` | https://inexxio-prod.web.app | **Start von Hand** (Actions → «Deploy → Production» → `main`) |
 
 Backend jeweils Cloud Run (`europe-west6`), Frontend Firebase Hosting.
 API-Docs lokal (nur mit `DEBUG`): http://localhost:8000/api/docs

@@ -1,16 +1,21 @@
 'use client';
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useFollow } from '@/lib/use-follow';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ExternalLink, Hand, Home, Undo2, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ExternalLink, Hand, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { PAGE_TOP, UNFOLD, jumpTo } from '@/lib/jump';
 import { TodoContext, jumpToTodo, sectionItems, todoTip, useTodoAt } from '@/lib/todo';
 import { formatObjectId } from '@/lib/utils';
-import { webHref } from '@/lib/web-link';
+import { telHref, webHref } from '@/lib/web-link';
+import { SEP } from '@/lib/words';
+import { IdentText } from '@/components/erp/ident-text';
 import { InfoHint } from '@/components/erp/hints';
+import { PullRefresh } from '@/components/erp/feed-gestures';
 import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/ui/action';
 import { api } from '@/lib/api';
@@ -29,8 +34,16 @@ import { useAction } from '@/lib/use-action';
  * Sache; eine Haarlinie trennt ihn vom vorigen. Kein Kasten, kein Symbol, kein Untertitel. Ist die
  * Sache breit (Diagramme, Tabellen), steht der Titel darüber (`wide`).
  */
-export function Card({ title, right, children, info, extra, anchor, wide, jump, fold }: {
+/** **Das Kästchen vor einem Titel** – weisses Symbol auf Schwarz, in der schwarzen Kachel umgekehrt. Sichtbar nur auf der
+ *  Kachelseite (`.erp-tiles`): dieselben Abschnitte stehen anderswo ohne Symbol. */
+export function TileIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <span className="erp-ic" aria-hidden><Icon size={18} strokeWidth={1.75} /></span>;
+}
+
+export function Card({ title, icon, right, children, info, extra, anchor, wide, jump, fold, dark, dashed }: {
   title: string; right?: ReactNode; children: ReactNode;
+  /** Das Symbol vor dem Titel – **auf der Kachelseite** (`TileIcon`). */
+  icon?: LucideIcon;
   /** **Ein Eintrag der Sprungleiste** (`RecordPane`): `true` = der Titel, sonst das kurze Wort. */
   jump?: boolean | string;
   /** ⓘ neben dem Titel – die Erklärung im Hover. */
@@ -44,6 +57,10 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
   /** Am Handy zugeklappt, wo die Seite es will (`FoldPage`): die EINE Zeile, die den Stand sagt, und die Aufgaben-Teile
    *  (`data-todo`) darin – ihr rotes Zeichen steht dann im Kopf. Ohne `FoldPage` wirkungslos. */
   fold?: { line: ReactNode; parts?: string[] };
+  /** **Nur auf der Kachelseite** (`DetailBody tiles`): die eine schwarze Kachel mit dem Wichtigsten. */
+  dark?: boolean;
+  /** Nur auf der Kachelseite: gestrichelt – hier fehlt noch etwas, die Kachel bietet es an. */
+  dashed?: boolean;
 }) {
   const page = useContext(FoldPage);
   const folds = !!page && !!fold;
@@ -53,8 +70,9 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
     <section ref={ref} data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
       data-jump={jump ? (jump === true ? title : jump) : undefined}
       data-fold={folds ? (open ? 'open' : 'closed') : undefined}
-      className={wide ? 'kt-sec erp-sec erp-sec--wide' : 'kt-sec erp-sec'}>
+      className={['kt-sec erp-sec', wide && 'erp-sec--wide', dark && 'erp-sec--dark', dashed && 'erp-sec--dashed'].filter(Boolean).join(' ')}>
       <div className="kt-sec-h">
+        {icon && <TileIcon icon={icon} />}
         <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
         {folds && (
           <button type="button" className="erp-fold" aria-expanded={open} aria-controls={body}
@@ -107,30 +125,38 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 /**
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ */
 const DETAIL_MAXW = 1040;
-
-/**
- * ►►► **Die Höhe des Kopfs – EINE Zahl für Feed und Datensatz.** ◄◄◄ Der Kopf des Feeds (Suche,
- * Filter) und der Kopf eines Datensatzes sind gleich hoch; ihre Linien treffen sich ohne Versatz.
- */
-export const ERP_HEAD_H = 125;
+/** Die Kachelseite nutzt mehr Breite: ihre Abschnitte stehen nebeneinander. */
+const TILES_MAXW = 1240;
 
 /**
  * Der Inhalt eines Datensatz-Reiters: **zentriert, auf {@link DETAIL_MAXW} begrenzt** – und der
  * Behälter der Abschnitte (`.erp-secs`: sie stapeln sich, wenn er schmal wird).
  */
-export function DetailBody({ children, gap }: {
+export function DetailBody({ children, gap, tiles }: {
   children: ReactNode;
+  /** ►► **Die Kachelseite** (Inhaber 23.12.2026, zuerst nur das Unternehmen): jeder Abschnitt ist eine hellgraue Kachel auf
+   *  weissem Grund, der Titel darüber; nebeneinander stehen sie in einer `TileRow`. Dazu `RecordPane tiles`. ◄◄ */
+  tiles?: boolean;
   /** Abstand zwischen den Teilen; ohne ihn stapelt der Aufrufer selbst. */
   gap?: number;
 }) {
   return (
-    <div className="erp-secs" style={{
-      maxWidth: DETAIL_MAXW, marginInline: 'auto', width: '100%',
+    <div className={tiles ? 'erp-secs erp-tiles' : 'erp-secs'} style={{
+      maxWidth: tiles ? TILES_MAXW : DETAIL_MAXW, marginInline: 'auto', width: '100%',
       ...(gap ? { display: 'flex', flexDirection: 'column', gap } : null),
     }}>
       {children}
     </div>
   );
+}
+
+/** **Kacheln nebeneinander** (`DetailBody tiles`) – `cols` ist ihr Verhältnis auf zwölf Spalten («5-7», «8-4», «4-4-4» …); im
+ *  schmalen Fenster stehen sie untereinander. Mehrere Kacheln in einer Spalte: `TileStack`. */
+export function TileRow({ cols, children }: { cols?: '5-7' | '7-5' | '8-4' | '4-8' | '6-6' | '4-4-4'; children: ReactNode }) {
+  return <div className={cols ? `erp-tilerow is-${cols}` : 'erp-tilerow'}>{children}</div>;
+}
+export function TileStack({ children }: { children: ReactNode }) {
+  return <div className="erp-tilestack">{children}</div>;
 }
 
 /**
@@ -145,8 +171,14 @@ export function DetailBody({ children, gap }: {
 export const DETAIL_HOST = 'erp-detail';
 
 export const DETAIL_PANE: React.CSSProperties = {
-  flex: 1, overflowY: 'auto', background: 'var(--bg-1)',
+  // Quer steht die Seite fest: was zu breit ist, bricht um oder scrollt in sich selbst.
+  flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--bg-1)',
   padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
+};
+
+/** Dieselbe weisse Fläche für die Kachelseite, mit weniger Rand: die Kacheln sind hellgrau. */
+export const TILES_PANE: React.CSSProperties = {
+  ...DETAIL_PANE, padding: 'clamp(12px, 2vw, 20px) clamp(12px, 2vw, 20px) 96px',
 };
 
 /**
@@ -155,28 +187,38 @@ export const DETAIL_PANE: React.CSSProperties = {
  * auf seiner Haarlinie, der aktive Eintrag unterstrichen) – kein eigenes Band über der Fläche.
  * Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`, `SectionSep.jump` → `data-jump`)
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
- * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche.
+ * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche. **Auf der Kachelseite
+ * ist sie Glas** (`.erp-glassnav`): sie klebt oben in der Fläche, die Seite gleitet darunter durch.
+ * **Ganz oben nach unten ziehen lädt neu**, wie in der Liste: alles, was gerade zu sehen ist – Getipptes bleibt stehen.
  */
-export function RecordPane({ children }: { children: ReactNode }) {
+export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
-  const { marks, active } = useJumpMarks(pane);
+  const client = useQueryClient();
+  const { marks, active, pick } = useJumpMarks(pane);
+  const bar = useRef<HTMLElement>(null);
+  useFollow(bar, active);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setSlot(pane.current?.parentElement?.querySelector<HTMLElement>(':scope > .erp-head .erp-head-jump') ?? null);
   }, []);
-  const go = (i: number) => { const el = marks[i]?.el; jumpTo(el); };
+  const go = (i: number) => { pick(i); jumpTo(marks[i]?.el); };
   const links = marks.map((m, i) => (
     <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
       onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
   ));
-  const nav = marks.length > 1 && (slot
-    ? createPortal(<nav aria-label="Abschnitte">{links}</nav>, slot)
-    : <nav className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
+  const glass = tiles && marks.length > 1;
+  const nav = marks.length > 1 && !tiles && (slot
+    ? createPortal(<nav ref={bar} aria-label="Abschnitte">{links}</nav>, slot)
+    : <nav ref={bar} className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
   return (
     <>
       {nav}
-      <div ref={pane} data-record-pane="" style={DETAIL_PANE}>{children}</div>
+      <PullRefresh scroller={pane} onRefresh={() => client.refetchQueries({ type: 'active' })} />
+      <div ref={pane} data-record-pane="" className={glass ? 'has-glassnav' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
+        {glass && <nav ref={bar} className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
+        {children}
+      </div>
     </>
   );
 }
@@ -199,10 +241,11 @@ export function WhenSeen({ children }: { children: ReactNode }) {
 type JumpMark = { label: string; el: HTMLElement };
 
 /** Die Abschnitte mit `data-jump` in der Fläche – neu gelesen, wenn sich der Inhalt ändert –
- *  und welcher gerade oben steht (am Ende der letzte). */
+ *  und welcher gerade oben steht (am Ende der letzte). Stehen Kacheln nebeneinander, zählt die gewählte, sonst die erste. */
 function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
   const [marks, setMarks] = useState<JumpMark[]>([]);
   const [active, setActive] = useState(0);
+  const picked = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const root = pane.current;
     if (!root) return;
@@ -218,7 +261,8 @@ function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
       const top = root.getBoundingClientRect().top + 96;
       const end = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
       let i = 0;
-      els.forEach((el, k) => { if (el.getBoundingClientRect().top <= top) i = k; });
+      const at = els.map((el) => Math.round(el.getBoundingClientRect().top));
+      at.forEach((y, k) => { if (y <= top && (y > at[i] || (y === at[i] && els[k] === picked.current))) i = k; });
       setActive(end ? els.length - 1 : i);
     };
     read(); spot();
@@ -227,7 +271,7 @@ function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
     root.addEventListener('scroll', spot, { passive: true });
     return () => { mo.disconnect(); root.removeEventListener('scroll', spot); };
   }, [pane]);
-  return { marks, active };
+  return { marks, active, pick: (i: number) => { picked.current = marks[i]?.el ?? null; setActive(i); } };
 }
 
 
@@ -268,10 +312,9 @@ export function ReadField({ label, value, unit, mono, autoHint, link }: {
   );
 }
 
-/** ►►► **Ein Zeichen am Symbol – eine Form für alle.** ◄◄◄ Unten rechts, was der Datensatz
- *  **ist** (eigene Gesellschaft, Abweichung), oben rechts, was **zu tun** ist; ab zehn «9+». */
-function IconMark({ corner, size, bg, tip, children, onClick }: {
-  corner: 'top' | 'bottom'; size: number; bg: string; tip: string; children: ReactNode;
+/** ►►► **Ein Zeichen am Symbol – eine Form für alle.** ◄◄◄ Oben rechts, was **zu tun** ist; ab zehn «9+». */
+function IconMark({ size, bg, tip, children, onClick }: {
+  size: number; bg: string; tip: string; children: ReactNode;
   /** Klick springt zur Stelle (nur im Kopf). */
   onClick?: () => void;
 }) {
@@ -281,7 +324,7 @@ function IconMark({ corner, size, bg, tip, children, onClick }: {
       onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
       style={{
-        position: 'absolute', right: -3, [corner]: -3, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
+        position: 'absolute', right: -5, top: -5, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
         minWidth: size, height: size, padding: '0 3px', borderRadius: 999,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: bg, color: '#fff', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
@@ -357,7 +400,7 @@ export function TodoAt({ part, objectId, children }: {
   return (
     <div data-todo={part} style={{ position: 'relative', scrollMarginTop: 16 }}>
       {items.length > 0 && (
-        <span style={{ position: 'absolute', top: -8, right: -8, zIndex: 2 }}>
+        <span className="erp-todo-at">
           <TodoChip items={items} size={20} />
         </span>
       )}
@@ -368,31 +411,32 @@ export function TodoAt({ part, objectId, children }: {
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache
  *  folgt darunter in voller Breite (Dokumente, Website). */
-export function SectionSep({ label, jump }: {
+export function SectionSep({ label, jump, icon, anchor }: {
   label: string;
+  /** Wie an `Card`: das Symbol auf der Kachelseite, das Sprungziel. */
+  icon?: LucideIcon; anchor?: string;
   /** Ein Eintrag der Sprungleiste – wie `Card.jump`. */
   jump?: boolean | string;
 }) {
   return (
-    <div className="erp-sep" role="separator" aria-label={label}
+    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}
       data-jump={jump ? (jump === true ? label : jump) : undefined}>
+      {icon && <TileIcon icon={icon} />}
       <h2>{label}</h2>
     </div>
   );
 }
 
 /**
- * **Das Symbol eines Datensatzes — EINE Komponente für Feed und Detail-Kopf.** Alles aus
- * `TYPE_META`, nur die Grösse variiert; ein Benutzer ist rund. Eine eigene Gesellschaft ist ein
+ * **Das Symbol eines Datensatzes — EINE Komponente für Feed und Detail-Kopf.** Welches, sagt
+ * `TYPE_META`; die Fläche ist im Kopf schwarz, in der Liste grau, auf der gewählten Zeile weiss (`.erp-recicon`,
+ * U56) – Farbe bleibt für das, was zu tun ist. Ein Benutzer ist rund, eine eigene Gesellschaft trägt ein
  * Zeichen am Symbol, kein Textlabel.
  */
-export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }: {
+export function RecordIcon({ type, photoUrl, initials, todo, onTodo }: {
   type: ErpRecordType;
-  size: number;
   photoUrl?: string | null;
   initials?: string;
-  /** Eine **unserer** Gesellschaften – ein Zeichen am Symbol, kein Text daneben. */
-  own?: boolean;
   /** **Was zu tun ist** (`lib/todo`) – Zahl oben rechts, rot wenn dringend, Hover je Abschnitt. */
   todo?: Todo | null;
   /** Klick auf die Zahl (Kopf): zur ersten Stelle springen. */
@@ -401,30 +445,21 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
   const meta = TYPE_META[type];
   const Icon = meta.icon;
   const round = type === 'user';
-  const mark = Math.max(14, Math.round(size * 0.4));
   return (
-    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
-      <div style={{
+    <div style={{ position: 'relative', width: '100%', height: '100%', flex: 'none' }}>
+      <div className="erp-recicon" data-photo={photoUrl ? '' : undefined} style={{
         width: '100%', height: '100%', overflow: 'hidden',
-        borderRadius: round ? '50%' : 'var(--r-md)',
+        borderRadius: round ? '50%' : 'var(--r)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: photoUrl ? 'transparent' : meta.bg,
-        color: meta.fg,
-        font: `700 ${Math.round(size * 0.34)}px var(--font-body)`,
+        font: `700 16px var(--font-body)`,
       }}>
         {photoUrl
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : initials || <Icon size={Math.round(size * 0.46)} />}
+          : initials || <Icon size={22} />}
       </div>
-      {own && (
-        <IconMark corner="bottom" size={mark} bg="var(--accent)"
-          tip="Eigenes Unternehmen – eine unserer Gesellschaften">
-          <Home size={Math.round(mark * 0.62)} />
-        </IconMark>
-      )}
       {!!todo?.count && (
-        <IconMark corner="top" size={mark} onClick={onTodo}
+        <IconMark size={19} onClick={onTodo}
           bg="var(--inexxio-red)" tip={todoTip(todo.items)}>
           {todo.orphan ? '!' : todo.count > 9 ? '9+' : todo.count}
         </IconMark>
@@ -434,8 +469,8 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
 }
 
 /**
- * **Den Datensatz schliessen** – das ✕ oben rechts im Kopf am breiten Bildschirm (am Handy steht «Zurück»). Der
- * Feed setzt es (`detail-pane`); ein zweiter Klick auf die Zeile schliesst weiterhin. Kein Escape: es schlösse
+ * **Den Datensatz schliessen** – das ✕ oben rechts im Kopf am breiten Bildschirm. Am Handy führen die Wölbung am linken
+ * Rand und die Zurück-Geste zur Liste (`ui/wave-sheet`, `lib/use-back`). Der Feed setzt es (`detail-pane`); ein zweiter Klick auf die Zeile schliesst weiterhin. Kein Escape: es schlösse
  * eine halb getippte Eingabe mit.
  */
 export const DetailClose = createContext<(() => void) | null>(null);
@@ -443,15 +478,17 @@ export const DetailClose = createContext<(() => void) | null>(null);
 /**
  * **Der EINE Kopf jedes Datensatz-Fensters** – dieselbe Aussage wie im Feed:
  *
- *     [Symbol]  TYP (Eyebrow)
- *               **Name**
- *               Objektnummer · Symbol-Aktionen · Status-Aktionen        [Status rechts]
+ *     [Symbol]  **Name**                                        [rechts, ✕]
+ *               Art  Objektnummer  Zustand  Aktionen
+ *
+ * **Zwei Zeilen, auch am Handy** (U56): die Art steht dort im Symbol, ein langer Name kürzt sich (ein Tipp zeigt ihn
+ * ganz), der eine rote Knopf bekommt seine eigene Zeile. Alle Masse stehen in `globals.css` («Der Kopf»).
  */
 export function DetailHeader({
   type, photoUrl, initials, todo, title, placeholder = 'Ohne Bezeichnung',
-  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
+  objectId, objectIdText, objectIdHint, actions, status, right, children,
 }: {
-  /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
+  /** **Der Datensatztyp — und sonst nichts**: Symbol und Wort aus `TYPE_META`. */
   type: ErpRecordType;
   /** Rundes Foto statt des Symbol-Kastens (Benutzer). Die Geometrie steht hier. */
   photoUrl?: string | null;
@@ -473,44 +510,32 @@ export function DetailHeader({
   status?: StatusCfg;
   /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige). */
   right?: ReactNode;
-  onBack?: () => void;
   /** Banner unter der Kopfzeile. */
   children?: ReactNode;
 }) {
   const meta = TYPE_META[type];
   const close = useContext(DetailClose);
   return (
-    <div className="erp-head" style={DH.head}>
-      {/* Das Band ist so hoch wie der Kopf des Feeds (`ERP_HEAD_H`); der Inhalt steht in der Mitte. */}
-      <div style={DH.band}>
-      {onBack && (
-        <button onClick={onBack} className="flex items-center gap-1 text-sm mb-3 md:hidden" style={{ color: 'var(--accent)' }}>
-          <ArrowLeft size={15} /> Zurück
-        </button>
-      )}
-      {/* Die Anordnung (Symbol · Eyebrow · Status · Name · Nummer) steht in `globals.css`
-          (`.erp-head-top`): schmal bekommt der Name die ganze Breite und bricht um. */}
+    <div className="erp-head">
       <div className="erp-head-top">
         <div className="erp-head-icon">
-          <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
+          <RecordIcon type={type} photoUrl={photoUrl} initials={initials}
             todo={todo}
             onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
         </div>
-        <div className="erp-head-text">
-          <div className="erp-head-eyebrow" style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
-          <h1 className="erp-head-title" style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
-          <div className="erp-head-sub" style={DH.sub}>
-            <span style={DH.subN} data-tip={objectIdHint} data-tip-pos="bottom">
-              {objectIdText ?? formatObjectId(objectId)}
-            </span>
-            {actions}
-          </div>
+        <h1 className={title ? 'erp-head-title' : 'erp-head-title is-empty'} data-tip={title ?? undefined}
+          data-tip-pos="bottom">{title ? <IdentText text={title} /> : placeholder}</h1>
+        <div className="erp-head-sub">
+          <span className="erp-head-type">{meta.label}</span>
+          <span className={objectIdText ? 'ix-tnum erp-head-none' : 'ix-tnum'} data-tip={objectIdHint} data-tip-pos="bottom">
+            {objectIdText ?? <IdentText text={formatObjectId(objectId)} />}
+          </span>
+          {status && <StatusBadge cfg={status} size={11.5} />}
+          {actions}
         </div>
-        {(right || status || close) && (
+        {(right || close) && (
           <div className="erp-head-right">
             {right}
-            {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
-            {status && <StatusBadge cfg={status} size={11.5} />}
             {close && (
               <button type="button" className="erp-idbtn erp-head-close" aria-label="Schliessen" data-tip="Schliessen"
                 data-tip-pos="bottom" onClick={close}><X size={16} aria-hidden /></button>
@@ -519,11 +544,17 @@ export function DetailHeader({
         )}
       </div>
       {children}
-      </div>
       {/* Der Platz der Sprungleiste – `RecordPane` legt sie hierher; leer nimmt er keinen Raum. */}
       <div className="erp-head-jump" />
     </div>
   );
+}
+
+/** **Anrufen – im Kopf von Person und Firma**, wenn eine Nummer da ist; dieselbe Handlung wie die Zeile in der Liste. */
+export function CallLink({ phone }: { phone: string | null | undefined }) {
+  if (!phone?.trim()) return null;
+  return <a className="erp-idbtn" href={telHref(phone)} aria-label="Anrufen" data-tip={`Anrufen${SEP}${phone}`} data-tip-pos="bottom">
+    <Phone size={14} aria-hidden /></a>;
 }
 
 /** Status-Aktion in der Kopf-Aktionszeile – **exakt so hoch wie die 28-px-Symbolknöpfe**,
@@ -541,31 +572,3 @@ export function HeaderAction({ label, hint, disabled, onClick }: {
     </button>
   );
 }
-
-const DH: Record<string, React.CSSProperties> = {
-  head: {
-    // Weiss mit Haarlinie; der unterstrichene Eintrag der Sprungleiste liegt auf dieser Linie.
-    // So hoch wie der Kopf des Feeds – mit oder ohne Sprungleiste (sie steht unten im Kopf).
-    padding: '0 clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--border-1)',
-    background: 'var(--bg-1)', flexShrink: 0, minHeight: ERP_HEAD_H, boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column',
-  },
-  band: {
-    flex: 1, padding: '14px 0', boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column', justifyContent: 'center',
-  },
-  eyebrow: {
-    font: 'var(--overline)', letterSpacing: 'var(--tracking-overline)',
-    // Die Farbe ist die der Datensatz-Art (`TYPE_META.fg`) – Rot steht nie in einer Überschrift.
-    textTransform: 'uppercase',
-  },
-  title: {
-    // **Einzelangaben, KEINE `font`-Kurzschreibweise**: fällt die Überschreibung `titleEmpty`
-    // weg, setzt React die Longhand auf `''` – aus einer Kurzschreibweise käme der Wert nicht zurück.
-    fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 26,
-    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05, color: 'var(--fg-1)',
-  },
-  titleEmpty: { color: 'var(--fg-4)', fontStyle: 'italic', fontWeight: 700 },
-  sub: { display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', minWidth: 0 },
-  subN: { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg-3)', fontSize: 13 },
-};

@@ -17,15 +17,16 @@ from __future__ import annotations
 import hashlib
 import io
 from dataclasses import dataclass
+from pathlib import PurePath
 from typing import Callable, Iterable, Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, aliased
 
-from ..domain import documents as dd, step
+from ..domain import documents as dd, file_text
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
 from . import access, attachments, lookup, objects, record_labels
-from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..core import clock
 
 
@@ -50,6 +51,14 @@ STAMPS: list[Callable[[Session, Document], Optional[str]]] = []
 
 #: ►► **Papiere, die niemand mehr unterschreibt**, weil sie nicht mehr gelten – je Bereich eine Satz-Funktion. ◄◄
 SPENT: list[Callable[[Session, Document], Optional[str]]] = []
+
+
+#: ►► **Papiere, die nur von Hand unterschrieben gelten** (die Jahresrechnung) – die Unterschrift kommt mit dem Scan, nie im ERP. ◄◄
+BY_HAND: list[Callable[[Session, Document], bool]] = []
+
+
+def by_hand(db: Session, doc: Document) -> bool:
+    return any(fn(db, doc) for fn in BY_HAND)
 
 
 def spent(db: Session, doc: Document) -> bool:
@@ -161,12 +170,30 @@ def file_url(db: Session, doc: Document) -> Optional[str]:
 
 
 def file_urls(db: Session, docs: Iterable[Document]) -> dict[int, str]:
-    """Je Dokument der Link seiner Datei – EINE Abfrage für alle."""
-    by_file = {d.file_id: d.id for d in docs if d.file_id is not None}
+    """Je Dokument der Link seiner Datei – EINE Abfrage für alle. Der eines vertraulichen Dokuments ist befristet
+    (``attachments.sealed_url``): ausgegeben wird er nur, wo das Dokument selbst schon gezeigt werden darf."""
+    by_file = {d.file_id: d for d in docs if d.file_id is not None}
     if not by_file:
         return {}
+    closed = access.closed(db, by_file.values())
     rows = db.query(Attachment.id, Attachment.token).filter(Attachment.id.in_(list(by_file))).all()
-    return {by_file[i]: attachments.public_url_of(t) for i, t in rows}
+    return {by_file[i].id: attachments.sealed_url(i, t, by_file[i].viewers) if by_file[i].id in closed
+            else attachments.public_url_of(t) for i, t in rows}
+
+
+def of_file(db: Session, attachment_id: int) -> Optional[Document]:
+    """Das Dokument, zu dem eine Datei gehört – oder ``None`` (ein Bild, eine Datei im Korb)."""
+    return db.query(Document).filter(Document.file_id == attachment_id).first()
+
+
+def basket_file(db: Session, token: str) -> Attachment:
+    """Eine Datei aus dem Korb über ihren Schlüssel (Gespräch, Vorschlag) – die Datei eines vertraulichen Dokuments
+    ist hier keine: sie öffnet nur über das Dokument."""
+    att = attachments.get_by_token(db, token)
+    doc = of_file(db, att.id)
+    if doc is not None and access.closed(db, [doc]):
+        raise NotFound("Diese Datei gibt es im Korb nicht.")
+    return att
 
 
 def is_public_file(db: Session, attachment_id: int) -> bool:
@@ -189,19 +216,24 @@ def shown_on(db: Session, object_id: int, viewer: UserProfile) -> list[Document]
 
 def search(db: Session, viewer: UserProfile, q: str = "", *, limit: int = 100,
            offset: int = 0) -> list[Document]:
-    """►►► **Die Suche – reine Datenbank, kein KI-Aufruf.** ◄◄◄ Nummer, Art und Name als
-    Teilstring; der gelesene Text und die Stichworte (Deutsch und Englisch, beim Lesen von der
-    KI geschrieben) über den Volltext. Geht darum auch ohne KI."""
+    """►►► **Die Suche – reine Datenbank, kein KI-Aufruf.** ◄◄◄ Nummer, Art, Name und Dateiname als
+    Teilstring; über den Volltext jedes Wort, egal wo es steht: Art, Name, Dateiname, gelesener Text und Stichworte
+    (Deutsch und Englisch, beim Lesen von der KI geschrieben). Geht darum auch ohne KI."""
     query = access.visible(db.query(Document), viewer)
     q = (q or "").strip()
     if q:
         words = " & ".join(w for w in "".join(c if c.isalnum() else " " for c in q).split())
         tests = [lookup.matches(q, Document.object_id, Document.art, Document.name,
-                                Document.keywords)]
+                                Document.filename, Document.keywords)]
         if words:
-            tests.append(func.to_tsvector("simple", func.coalesce(Document.text, "") + " " +
-                                          func.coalesce(Document.keywords, ""))
-                         .op("@@")(func.to_tsquery("simple", words + ":*")))
+            # «GmbH_Meldung.xlsx» wäre für den Volltext EIN Wort – in Namen trennt alles, was kein Buchstabe ist.
+            title = func.regexp_replace(func.concat_ws(" ", Document.art, Document.name, Document.filename),
+                                        "[^[:alnum:]]+", " ", "g")
+            # Eine Nummer mit Abständen steht im gelesenen Text meist ohne («100 000 216»).
+            nr = lookup.plain(q)
+            wanted = f"({words}:*) | {nr}:*" if nr != q and nr.isdigit() else words + ":*"
+            tests.append(func.to_tsvector("simple", func.concat_ws(" ", title, Document.text, Document.keywords))
+                         .op("@@")(func.to_tsquery("simple", wanted)))
         query = query.filter(or_(*tests))
     return query.order_by(Document.object_id.desc()).offset(offset).limit(limit).all()
 
@@ -233,9 +265,24 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/png"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
         return "image/webp"
-    if step.is_step(raw):
-        return step.MIME
-    return (mime or "application/octet-stream").split(";")[0].strip()[:100]
+    said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
+    found = file_text.kind(raw)
+    # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
+    if found and (found != file_text.ZIP or said in _VAGUE):
+        return found
+    if said in _VAGUE and file_text.is_text(raw):
+        return "text/plain"
+    return said
+
+
+#: Was ein Absender sagt, wenn er es nicht genau weiss – Windows meldet ein ZIP so und eine CSV als Excel.
+_VAGUE = {"application/octet-stream", "application/x-zip-compressed", "application/x-zip", "application/x-compressed",
+          "application/zip", "application/vnd.ms-excel"}
+
+
+def name_of(filename: Optional[str]) -> str:
+    """Ein Name aus dem Dateinamen – der Vorschlag, wenn niemand die Datei lesen konnte."""
+    return " ".join(PurePath(filename or "").stem.replace("_", " ").split())[:dd.NAME_MAX]
 
 
 def check_refs(db: Session, refs: list[RefIn], field: Optional[str] = None) -> list[RefIn]:
@@ -277,7 +324,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument."""
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
-        raise Invalid("Ohne Art und Name lässt sich nichts freigeben.")
+        raise Invalid("Ohne Art und Name lässt sich nichts freigeben.", field="name" if art else "art")
     if source not in dd.SOURCES:
         raise Invalid(f"Eine Quelle «{source}» gibt es nicht.")
     facts = dd.clean_facts(facts)
@@ -303,7 +350,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     doc = Document(object_id=object_id or objects.next_object_id(db, "document"), art=art, name=name,
                    source=source, file_id=att.id, mime=mime, filename=filename or None,
                    byte_size=len(raw), sha256=digest, created_by=by,
-                   text=(text or None) and text[:20000], keywords=(keywords or None) and keywords[:4000],
+                   text=(text or "").replace("\x00", "")[:20000] or None,
+                   keywords=(keywords or "").replace("\x00", "")[:4000] or None,
                    facts=facts or None,
                    viewers=viewers_of(db, viewers, actor))
     db.add(doc)
@@ -482,19 +530,22 @@ def label_refs(db: Session, refs: list[DocumentRef]) -> dict[int, record_labels.
 
 
 def pages_to_pdf(pages: list[bytes]) -> bytes:
-    """**Gescannte Seiten werden ein PDF** – Seite für Seite, in der Reihenfolge des Scans."""
-    from PIL import Image, ImageOps
-    imgs = []
-    for raw in pages:
-        try:
-            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
-            imgs.append(img.convert("RGB"))
-        except Exception:
-            raise Invalid("Eine Seite ist kein lesbares Bild.")
-    if not imgs:
+    """**Gescannte Seiten werden ein PDF** – Seite für Seite, in der Reihenfolge des Scans; je Seite dieselbe
+    Punktgrenze wie jedes Bild (``attachments.open_picture``)."""
+    from PIL import ImageOps
+    if not pages:
         raise Invalid("Keine Seite.")
-    buf = io.BytesIO()
-    imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
+    imgs = []
+    with attachments.one_picture():
+        for raw in pages:
+            try:
+                imgs.append(ImageOps.exif_transpose(attachments.open_picture(raw)).convert("RGB"))
+            except Rejected:
+                raise
+            except Exception:
+                raise Invalid("Eine Seite ist kein lesbares Bild.")
+        buf = io.BytesIO()
+        imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
     return buf.getvalue()
 
 

@@ -53,7 +53,8 @@ Wort, was sie ist; daraus entsteht eine Bankbuchung im Journal, ihr Betrag steht
 wird die Zeile nur mit ihr verknüpft. Vorschläge des ERP gelten erst, wenn der Admin sie bestätigt. **Kauf des Betriebs:** einmal
 erfasst, mit Vertrag und Aufteilung des Preises.
 
-**Noch nicht:** Bei Spesen ist die Vorsteuer nicht festgehalten.
+**Spesen:** Beim Bestätigen einer Quittung hält der Admin die Vorsteuer fest; sie steht in Ziffer 405 der MWST und auf dem
+Vorsteuer-Konto. Wird eine Bestätigung zurückgenommen und neu gemacht, zählt nur die neue.
 
 ## 4 Nummern und Prüfweg
 
@@ -77,7 +78,10 @@ Es gibt zwei Nummern, und sie bedeuten nicht dasselbe:
 4. *Fehlt eine Rechnungsnummer?* Die Nummer im ERP öffnen: sie zeigt, welches andere Ding sie trägt, oder dass es sie
    nicht gibt.
 
-**Noch nicht:** eine Liste des ganzen Journals im ERP. Die Journalnummer steht heute an Lieferantenrechnungen, Einfuhren
+**Als Tabelle:** Der Export eines Jahres («Für den Treuhänder», Abschnitt 8) nennt in `Buchungen.csv` zu jeder Buchung ihre
+Journalnummer, das Paket einer MWST-Abrechnung in `Journal.csv` alle Ereignisse des Quartals.
+
+**Noch nicht:** eine Liste des ganzen Journals am Bildschirm. Die Journalnummer steht heute an Lieferantenrechnungen, Einfuhren
 und am Lohnlauf, nicht aber an den eigenen Rechnungen. Schritt 1 geht darum nur über eine Abfrage der Datenbank:
 
 ```sql
@@ -101,7 +105,9 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
 | Bezugsteuer (Einkauf) | abgeleitet 8.1 % | Leistungen aus dem Ausland; angezeigt, nicht als Betrag gespeichert |
 | Einfuhrsteuer (Einkauf) | laut Zoll | nur aus der Veranlagungsverfügung |
 
-- **Vorauszahlung vor der Rechnung:** Die Steuer entsteht am Tag des Geldeingangs, der Kunde bekommt eine Quittung.
+- **Vorauszahlung vor der Rechnung:** Die Steuer entsteht am Tag des Geldeingangs, der Kunde bekommt eine Quittung. Geht sie vor dem Beginn
+  der Steuerpflicht (1.1.2027) ein, trägt die Quittung ihren Tag und weist keine MWST aus; gebucht wird sie in der
+  ersten Periode der Steuerpflicht.
   Die spätere Rechnung zeigt die ganze Leistung und darunter, was schon bezahlt ist.
 - **Fremdwährung (EUR):** Es gilt das Monatsmittel der ESTV; Kurs und Frankenbeträge werden mit dem Ereignis fest
   gespeichert. Eine Vorauszahlung mit Schweizer MWST rechnet ebenfalls mit diesem Kurs, der Betrag der Bank in Franken
@@ -130,7 +136,7 @@ Korrigiert wird mit einem neuen Eintrag, der auf den alten zeigt:
 
 | Falsch ist | Korrektur |
 |---|---|
-| eine eigene Rechnung | Gutschrift (ganz, je Position oder je Satz) mit Grund, oder Storno des Auftrags |
+| eine eigene Rechnung | Gutschrift (ganz, je Position oder je Satz) mit Grund, Storno des Auftrags, oder «Ersetzen»: ganze Gutschrift und neue Rechnung mit derselben Leistung in einem Zug |
 | eine Zahlung, Rückzahlung oder Ausbuchung | Gegenbuchung mit Grund, danach neu erfassen |
 | eine Einfuhr | Gegenbuchung mit Grund, danach dasselbe Papier neu buchen; ist sie bezahlt, zuerst die Zahlung |
 | eine Lieferantenrechnung | die Gutschrift des Lieferanten mit Minus; sie lässt sich nicht gegenbuchen |
@@ -181,6 +187,7 @@ Grund neu öffnen, danach nicht mehr; Fehler gehören dann ins nächste Jahr.
 **Noch nicht oder nicht bestätigt:** ob die Sicherung in der Produktion eingeschaltet ist (vor den ersten echten Belegen
 nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speicher (Anleitung `infra/README.md`,
 «Belege schützen»); eine technische Sperre gegen das Löschen im Speicher selbst; eine geprobte Wiederherstellung.
+Was nach einer Wiederherstellung zu tun ist (Nummern, Karten, Bankdateien), steht in `infra/README.md`, «Nach einer Wiederherstellung».
 
 ## 8 Einsicht für Treuhänder und Behörden
 

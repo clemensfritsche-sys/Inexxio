@@ -34,12 +34,12 @@ export function Competences({ record }: { record: UserProfile }) {
           const on = has.has(c);
           const Icon = on ? Check : Plus;
           return (
-            <button key={c} type="button" disabled={!edit || busy} aria-pressed={on}
+            <button key={c} type="button" className="erp-chipbtn" disabled={!edit || busy} aria-pressed={on}
               onClick={() => toggle(c)}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px',
-                borderRadius: 999, font: '600 12px var(--font-body)', cursor: edit ? 'pointer' : 'default',
-                background: on ? 'var(--success-bg)' : 'transparent', color: on ? 'var(--success)' : 'var(--fg-3)',
+                display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 30, padding: '0 10px',
+                borderRadius: 'var(--r)', font: '600 12px var(--font-body)', cursor: edit ? 'pointer' : 'default',
+                background: on ? 'var(--success-bg)' : 'var(--bg-1)', color: on ? 'var(--success)' : 'var(--fg-2)',
                 border: on ? '1px solid transparent' : '1px dashed var(--border-2)',
               }}>
               <Icon size={12} aria-hidden />{c}

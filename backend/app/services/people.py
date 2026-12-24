@@ -12,7 +12,7 @@ den Schlüssel **im Namen**.
 """
 
 import re
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -114,6 +114,14 @@ def name_by_id(db: Session, user_id: Optional[int]) -> Optional[str]:
     return name(db.query(UserProfile).filter(UserProfile.id == user_id).first())
 
 
+def by_ids(db: Session, user_ids: Iterable[int]) -> dict[int, UserProfile]:
+    """Die Personen zu **internen** Ids (``user_profiles.id``) – eine Abfrage für alle, im Lesedurchgang für alle
+    erwarteten."""
+    from ..core import reading
+    return reading.each("user", "row", user_ids, lambda ids: {
+        u.id: u for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))})
+
+
 def employment_problem(db: Session, user: UserProfile, role: str, company: Optional[int], *,
                        contract: bool) -> Optional[Rejected]:
     """►►► **Personal und wer einen Arbeitsvertrag hat, gehört zu einer UNSERER Gesellschaften.** ◄◄◄
@@ -188,7 +196,7 @@ def _company_fields(db: Session, fields: dict[str, Any], *, staff: bool) -> None
     if oid is not None:
         company = sites.by_object_id(db, oid)
         if company is None or not company.is_active:
-            raise Invalid(f"«{oid}» ist keine Firma.")
+            raise Invalid(f"«{oid}» ist keine Firma.", field="company_object_id")
 
 
 def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -> UserProfile:
@@ -220,7 +228,7 @@ def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -
 
 
 def tidy_phone(user: UserProfile, raw: str) -> str:
-    """►►► **Die Telefonnummer so, wie man sie liest** – «+41 79 505 83 02». ◄◄◄
+    """►►► **Die Telefonnummer so, wie man sie liest** – «+41 79 000 00 00». ◄◄◄
 
     Dieselbe Schreibweise wie auf der Website und unter jeder Mail (``services/phone``).
     Eine Landesnummer ohne Vorwahl («079 …») bekommt die Vorwahl aus dem Land der ersten
@@ -292,6 +300,14 @@ def get(db: Session, object_id: int) -> UserProfile:
     return person
 
 
+def has_admin(db: Session, besides: Optional[UserProfile] = None) -> bool:
+    """Gibt es einen Admin (ausser ``besides``)? Die eine Frage für «der erste» und «der letzte»."""
+    query = db.query(UserProfile.id).filter(UserProfile.role == policy.ADMIN_ROLE)
+    if besides is not None:
+        query = query.filter(UserProfile.id != besides.id)
+    return query.first() is not None
+
+
 def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
     """Die Person zu dieser E-Mail – ohne Rücksicht auf Gross-/Kleinschreibung."""
     key = normalize_email(email)
@@ -346,7 +362,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     if missing:
         raise Invalid(f"Für eine neue Person fehlt: {', '.join(missing)}.")
     if not is_email(email):
-        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.")
+        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.", field="email")
     if role in policy.STAFF_ROLES:
         policy.require(actor, "person.staff")
     taken = by_email(db, email)
@@ -420,7 +436,7 @@ def change_contact_email(db: Session, user: UserProfile, email: Optional[str]) -
 
 
 def split_name(name: str) -> Optional[tuple[str, str]]:
-    """Vor- und Nachname aus einem Namen («Fritsche, Clemens» ist «Nachname, Vorname» – das
+    """Vor- und Nachname aus einem Namen («Muster, Lea» ist «Nachname, Vorname» – das
     Komma dreht). Sonst: das erste Wort ist der Vorname. ``None`` = kein Name."""
     raw = re.sub(r"\s+", " ", (name or "").replace('"', "")).strip()
     if "," in raw:

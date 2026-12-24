@@ -122,3 +122,30 @@ def test_a_qr_iban_gets_no_slip_because_the_code_carries_a_creditor_reference():
     assert qrbill.problem(currency="EUR", **plain) is None
     why = qrbill.problem(currency="EUR", **{**plain, "iban": "CH44 3199 9123 0008 8901 2"})
     assert why and "QR-IBAN" in why
+
+
+# ─── Zeichen und Längen im Code (SIX IG QR-Rechnung 2.4, Kapitel 4.1.1) ─────────────────────────────
+
+def _payload(debtor=None, **creditor):
+    return qrbill.payload(iban=IBAN, creditor=CRED | creditor, amount=Decimal("10"), currency="CHF", debtor=debtor,
+                          number=PAY, message="Rechnung – «A»").split("\n")
+
+
+def test_typed_marks_become_those_of_the_keyboard():
+    """Word und Handy setzen ’ und – von selbst: in dieser Form lehnt die Bank den ganzen Code ab."""
+    who = {"name": "Müller’s „Hof“ – Süd", "street": "Rue de l’Étang", "street_nr": "1", "zip": "1000", "city": "Lausanne", "country": "CH"}
+    lines = _payload(who)
+    assert lines[21:23] == ["Müller's \"Hof\" - Süd", "Rue de l'Étang"] and "Rechnung - «A»" in lines
+    assert all(0x20 <= ord(c) <= 0x17F and not 0x7F <= ord(c) <= 0x9F for ln in lines for c in ln)
+    assert qrbill.payer(who)
+
+
+def test_a_payer_that_does_not_fit_stays_empty_a_payee_is_named():
+    base = {"name": "Muster", "street": "Weg", "street_nr": "1", "zip": "1000", "city": "Lausanne", "country": "CH"}
+    for bad in ({"name": "Иван"}, {"name": "x" * 71}, {"city": "y" * 36}):
+        assert not qrbill.payer(base | bad)
+        assert _payload(base | bad)[20:27] == [""] * 7 and len(_payload(base | bad)) == len(_payload(base))
+    ask = dict(iban=IBAN, currency="CHF", amount=Decimal("10"))
+    assert qrbill.problem(creditor=CRED, **ask) is None
+    assert "Иван" in qrbill.problem(creditor=CRED | {"name": "Иван"}, **ask)
+    assert "höchstens 70" in qrbill.problem(creditor=CRED | {"name": "x" * 71}, **ask)

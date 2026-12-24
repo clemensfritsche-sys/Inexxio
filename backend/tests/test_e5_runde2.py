@@ -61,7 +61,7 @@ def db():
 
 @pytest.fixture
 def staff(db):
-    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
     act(db, "person", who.object_id, "test")
     return who
 
@@ -288,7 +288,7 @@ def test_after_an_invoice_a_refund_has_no_paper(db, staff):
     Gegenprobe: vor der Rechnung trägt sie eins (oben)."""
     order, v, doc = _invoiced(db, staff)
     payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
-    payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
+    payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank", sure=True)
     r = payments.refund(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
     assert r.document_id is None and r.credits_id is None
     assert payments.reverse_problem(db, r) is None

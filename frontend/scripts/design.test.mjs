@@ -19,6 +19,9 @@
  * 7. **Jedes Token wird gelesen** – im Frontend (`var()`, Tailwind), von der Website
  *    (`website/scripts/tokens.mjs`) oder von einem anderen Token. Ein Token, das niemand liest, ist
  *    die Form, in der das Design System veraltet (November 2026: 127 von 230).
+ * 8. **EIN Eckradius** (`--r`, Inhaber 23.12.2026) – in Frontend und Website kein fester Radius über 4 px,
+ *    keine Pille (999 bzw. 50% an einem Element, dessen Breite nur aus Innenabstand kommt), kein altes
+ *    Token `--r-sm|md|lg|xl`. Kreise bleiben: sie nennen ihre Breite (oder `minWidth`).
  *
  *     node --test scripts/design.test.mjs
  */
@@ -189,6 +192,70 @@ test('jedes Token wird gelesen', () => {
   assert.deepEqual(unread(sheet, readers), [], `Tokens, die niemand liest – löschen:\n${unread(sheet, readers).join('\n')}`);
 });
 
+// ─── 8. EIN Radius ───────────────────────────────────────────────────────────
+
+const RADIUS_MAX = 4;
+const isRound = (value) => /(^|[^\d.])(999(px)?|50%)(?![\d.%])/.test(value);
+
+/** Ist dieser Wert ein erlaubter Radius? `--r`, höchstens 4 px, rund (999, 50%) – sonst nicht. */
+function radiusOk(value) {
+  const plain = value.replace(/var\(--[\w-]+(\s*,\s*)?/g, ' ');
+  return [...plain.matchAll(/(\d*\.?\d+)(px|%|[a-z]+)?/gi)].every(([, n, unit]) => {
+    if (Number(n) === 0) return true;
+    if (unit === '%') return Number(n) === 50;
+    if (unit && unit !== 'px') return false;
+    return Number(n) <= RADIUS_MAX || Number(n) === 999;
+  });
+}
+
+/** Rund, aber die Breite kommt aus dem Innenabstand – das ist eine Pille, kein Kreis. */
+const pill = (value, padded, sized) => isRound(value) && padded && !sized;
+
+/** Radien in CSS-Schreibweise: Stylesheets, Astro und `cssText`/`style=""` in Zeichenketten. */
+function cssRadii(text) {
+  const bad = [];
+  for (const [body] of text.matchAll(/[^{}]+/g)) {
+    for (const m of body.matchAll(/(?<![\w-])border-(?:[a-z]+-[a-z]+-)?radius\s*:\s*([^;}"'`\n]+)/g)) {
+      const value = m[1].trim();
+      const padding = body.match(/(?<![\w-])padding(?:-inline|-left)?\s*:\s*([^;}"'\n]+)/)?.[1] ?? '';
+      const sized = /(?<![\w-])(min-)?width\s*:/.test(body);
+      if (!radiusOk(value) || pill(value, /[1-9]/.test(padding), sized)) bad.push(m[0].trim());
+    }
+  }
+  return bad;
+}
+
+/** Radien als Stil-Objekt (`borderRadius: …`, auch hinter einer Bedingung) – auf dem Syntaxbaum. */
+function styleRadii(sf) {
+  const isRadius = (n) => ts.isPropertyAssignment(n) && /^border\w*Radius$/.test(n.name.getText().replace(/['"]/g, ''));
+  return find(sf, isRadius).filter((n) => {
+    const init = n.initializer;
+    const values = [init, ...find(init, () => true)]
+      .filter((x) => ts.isNumericLiteral(x) || ts.isStringLiteralLike(x)
+        || ts.isTemplateHead(x) || ts.isTemplateMiddleOrTemplateTail(x)).map((x) => x.text);
+    const names = new Map(n.parent.properties.filter((p) => p.name).map((p) => [p.name.getText(), p]));
+    const padding = names.get('padding')?.getText().replace(/^padding\s*:/, '') ?? '';
+    const sized = names.has('width') || names.has('minWidth');
+    return values.some((v) => !radiusOk(v) || pill(v, /[1-9]/.test(padding), sized));
+  }).map((n) => `${line(n)}: ${n.getText()}`);
+}
+
+/** Alte Tokens und Tailwinds eigene Stufen über 4 px (`rounded-ds` ist die eine Klasse). */
+const oldRadii = (text) => text.match(/--r-(sm|md|lg|xl)\b|(?<![\w-])rounded(-[trblse]{1,2})?-(md|lg|[2-4]?xl|\[[^\]]*\])(?![\w-])/g) ?? [];
+
+test('EIN Radius: nichts über 4 px, keine Pille, kein altes Token', () => {
+  const site = resolve(ROOT, 'website/src');
+  const sheets = [...under(SRC, '.css', '.ts', '.tsx'), ...under(site, '.css', '.astro', '.ts', '.mjs')];
+  assert.ok(sheets.length > 200, 'Die Quellen nicht gelesen – der Wächter wäre blind.');
+  const text = sheets.flatMap((p) => {
+    const body = stripComments(readFileSync(p, 'utf8'));
+    return [...cssRadii(body), ...oldRadii(body)].map((f) => `${relative(ROOT, p)}: ${f}`);
+  });
+  const objects = files().flatMap((rel) => styleRadii(parse(rel)).map((f) => `frontend/src/${rel}:${f}`));
+  const bad = [...text, ...objects];
+  assert.deepEqual(bad, [], `Der eine Radius ist var(--r) (Tailwind rounded-ds):\n${bad.join('\n')}`);
+});
+
 test('die Wächter erkennen ihre Bug-Form', () => {
   assert.deepEqual(unread(':root {\n  --a:#fff; --b:var(--c); --c:1px;\n}', ['x { color: var(--b); }']), ['--a']);
   assert.deepEqual(unread(':root {\n  --a:#fff;\n}', ["const MAP = { '--a': '--white' };"]), []);
@@ -202,15 +269,48 @@ test('die Wächter erkennen ihre Bug-Form', () => {
   assert.equal(handDots(sample("const a = <span style={{ width: 7, height: 7, borderRadius: 999 }} />;")).length, 1);
   assert.equal(handDots(sample("const a = <span style={{ width: 6, height: 6, background: c }} />;")).length, 1);
   assert.equal(handDots(sample("const a = <span style={{ width: 16, height: 16, borderRadius: 999 }} />;")).length, 0);
+  assert.deepEqual(cssRadii('.a { border-radius: 8px; } .b { border-radius: 14px 14px 4px 14px; } .c { border-top-left-radius: 1rem }').length, 3);
+  assert.deepEqual(cssRadii('.a { padding: 4px 10px; border-radius: 999px; }').length, 1);
+  assert.deepEqual(cssRadii('.a { padding: 0 5px; min-width: 20px; border-radius: 999px; } .b { width: 9px; border-radius: 50%; }'
+    + ' .c { border-radius: var(--r) var(--r) 0 0; } .d { border-radius: calc(var(--r) - 2px); } .e { border-radius: 2px; }'), []);
+  const radii = (t) => styleRadii(sample(`const a = ${t};`)).length;
+  assert.equal(radii('{ borderRadius: 6 }'), 1);
+  assert.equal(radii("{ borderRadius: ours ? '12px 12px 4px 12px' : 'var(--r)' }"), 1);
+  assert.equal(radii("{ padding: '0 10px', borderRadius: 999 }"), 1);
+  assert.equal(radii("{ width: 32, height: 32, borderRadius: 999 }"), 0);
+  assert.equal(radii("{ padding: '0 10px', borderRadius: 'var(--r)' }"), 0);
+  assert.deepEqual(oldRadii('a { border-radius: var(--r-md) } <i className="rounded-lg rounded-ds rounded-full rounded-[12px]" />'),
+    ['--r-md', 'rounded-lg', 'rounded-[12px]']);
   assert.equal(uppercase(sample("const s = { textTransform: 'uppercase' };")).length, 1);
   assert.equal(unnamed(sample('const a = <div role="dialog" aria-modal="true" />;')).length, 1);
   assert.equal(unnamed(sample('const a = <button role="tab" />;')).length, 1);
   assert.equal(unnamed(sample('const a = <div role="dialog" aria-label="Scannen" />;')).length, 0);
 });
 
-test('inneres Scrollen im ERP geht nie ans Fenster weiter (B7)', () => {
+/** Was `overscroll-behavior` trägt – je Regel ihre Auswahl. */
+const overscroll = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*overscroll-behavior:[^{}]*\}/g)].map((m) => m[1].trim());
+
+test('inneres Scrollen im ERP geht nie ans Fenster weiter (B7) – und nur echte Scrollflächen halten es fest (U57)', () => {
   const css = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
-  assert.match(css, /\.erp-area, \.erp-area \*[^{]*\{\s*overscroll-behavior: contain;/);
-  const page = readFileSync(new URL('../src/app/(erp)/erp/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /className="erp-area"/, 'die Fläche des ERP trägt erp-area');
+  const rules = overscroll(css);
+  for (const surface of ['.erp-scroll', '[data-record-pane]', '[role="dialog"]']) {
+    assert.ok(rules.some((r) => r.split(',').some((x) => x.trim() === surface)), `${surface} hält das Scrollen`);
+  }
+  // Auf jedem Element fing es auch gekürzte Kästen (`overflow: hidden`): darüber liess sich nicht mehr wischen.
+  assert.deepEqual(rules.filter((r) => /\*/.test(r)), []);
+  assert.deepEqual(overscroll('.erp-area, .erp-area * { overscroll-behavior: contain; }').filter((r) => /\*/.test(r)).length, 1);
+  // Die Fläche der Liste und die des Schreibens heissen so.
+  for (const f of ['feed-panel.tsx', 'communication/compose-frame.tsx', 'capture/capture-sheet.tsx']) {
+    assert.match(readFileSync(new URL(`../src/components/erp/${f}`, import.meta.url), 'utf8'), /erp-scroll/, f);
+  }
+});
+
+/** Glas, das der Build still wegwirft: steht `-webkit-` NACH der Norm, behält er nur die Safari-Form (23.12.2026). */
+const lostGlass = (css) => css.match(/(?<!-webkit-)backdrop-filter:[^;]+;\s*-webkit-backdrop-filter/g) ?? [];
+
+test('Glas gilt in jedem Browser: -webkit-backdrop-filter steht vor backdrop-filter', () => {
+  const css = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+  assert.deepEqual(lostGlass(css), []);
+  assert.equal(lostGlass('.a { backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }').length, 1);
+  assert.equal(lostGlass('.a { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); }').length, 0);
 });

@@ -65,7 +65,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
     }
   }, [profile.id, profile]);
 
-  // ►►► **Die Telefonnummer schreibt der Server lesbar zurück** («+41 79 505 83 02»,
+  // ►►► **Die Telefonnummer schreibt der Server lesbar zurück** («+41 79 000 00 00»,
   // `people.tidy_phone`). Übernommen wird sie nur, solange im Feld noch steht, was gesendet
   // wurde – wer schon weitertippt, verliert nichts; der nächste Auto-Save bringt sie wieder. ◄◄◄
   const sentPhone = useRef<string | null>(null);
@@ -87,7 +87,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
-  // «· fehlt» steht, solange ein Pflichtfeld leer ist. **Was Pflicht ist, sagt der Server**
+  // «| fehlt» steht, solange ein Pflichtfeld leer ist. **Was Pflicht ist, sagt der Server**
   // (`people.required_fields`) – das Konto spiegelt es, es entscheidet nicht.
   const needed = (k: keyof Form) => (profile.required_fields ?? []).includes(k);
 

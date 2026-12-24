@@ -6,6 +6,8 @@
 >
 > Die Ablage im Einzelnen: `docs/dokumente.md`.
 
+- **Die Seite eines Dokuments ist eine Kachelseite** (`document-overview`, `.erp-docgrid`): Überblick, Bezug, Unterschriften, Schloss, darunter das
+  Papier (sehr breit: daneben), Verlauf; am Handy das Papier gleich nach dem Überblick. Der Entwurf ist dieselbe Seite, die Angaben stehen vor dem Papier.
 - **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
   append-only, für alles, was geschieht. **Die Datenbank schreibt es selbst**: ein Trigger
   (`domain/log.log_row`) an jeder Tabelle hält jede Änderung fest – wer (`actor_kind`
@@ -20,7 +22,7 @@
   `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
   (Bauplan L5).
 - **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
-  und Speichergrenze – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
+  und Speichergrenze, ohne die Umgebung des Dienstes – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
   selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).
 - **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
   Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
@@ -35,11 +37,13 @@
   Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); **Am Dokument steht EINE Liste der Blöcke**
   (`signing.signers`: offen · angefragt · unterschrieben · abgelehnt, je Zeile die Handlung): «Anfragen» legt eine
   Mail an genau diese Person an (das Dokument darin), «Unterschreiben» ist mein eigener Block gleich im ERP (`POST
-  /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); «Unterschriebenes Papier ablegen» scannt das von Hand
+  /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); wer über den Link der Mail unterschreibt, bekommt gleich eine
+  Bestätigung an die hinterlegte Adresse (`services/acknowledge`, mit dem Schloss des Dokuments); «Unterschriebenes Papier ablegen» scannt das von Hand
   gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen
   Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr,
   offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher.
-  Ein Senden-Knopf am Dokument gibt es nicht. Beim
+  Ein Papier, das nur von Hand unterschrieben gilt (`documents.BY_HAND`, die Jahresrechnung), hat weder «Anfragen» noch
+  «Unterschreiben». Ein Senden-Knopf am Dokument gibt es nicht. Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
@@ -51,7 +55,13 @@
   es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet
   darin steht** (`viewers.may_open`, bei jedem Aufruf – wer herausgenommen wird, dessen Link öffnet es
   nicht mehr; Senden U20). Sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
-  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
+  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`) – ebenso der eines Dokuments an
+  einem privaten Teil (`access.closed`: Schloss oder privater Teil). **Seine Datei hat keine feste Adresse**: jeder
+  Abruf verlangt die signierte, die das Dokument nach der Leseprüfung ausgibt (`documents.file_urls` →
+  `attachments.sealed_url`, 8 bis 16 Stunden gültig, `no-store`; ändert sich das Schloss, gilt sie sofort nicht mehr –
+  410, neu öffnen); Gespräch und Vorschlag nehmen ihren Schlüssel nicht (`documents.basket_file`). Offene Dokumente, Bilder und Rechtstexte behalten ihre feste. **Eine Nummer eines vertraulichen
+  Dokuments nimmt das ERP nur von dem, der es sehen darf** (Zeugnis am Stück, STEP-Datei, Antwort beim Prüfen, Frist am
+  Auftrag, Lieferantenrechnung); was schon gesetzt ist, bleibt gültig. Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
   (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
@@ -59,7 +69,15 @@
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
-  in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht. **Eine Ausnahme beim Lohn**: den Zahlungsauftrag der Löhne
+  öffnet auch die zweite Person, die in seinem Schloss steht (`domain/documents.SIGNED_PART`, `access._by_name`) – sonst kein Lohnpapier.
+- **Im Browser öffnen sich Bilder, PDF und Papiere in HTML** (`attachments.INLINE_SAFE` · `PAPER`: Rechnung, Lohnabrechnung,
+  AGB der Website), jede andere Datei wird heruntergeladen (`Content-Disposition: attachment`). **Eine abgelegte Datei führt nie
+  Skripte aus**: `firebase.json` gibt `/api/v1/attachments/**` eine eigene Richtlinie, weil Hosting die des Dienstes ersetzt
+  (Wächter `frontend/scripts/hosting.test.mjs`). 3D-Modell, Video und eingebettete Bilder zeigt das ERP trotzdem.
+- **Der Speicher darf höchstens rund 10 Sekunden schweigen** (`attachments._PATIENCE`), Stripe rund eine halbe Minute
+  (`stripe_pay.PATIENCE`): danach bleibt die Datei in der Datenbank, eine Erstattung gilt als offen.
+- **Ein Fehler der Datenbank nennt nie Werte** (`core/database`, `hide_parameters`): Löhne, AHV-Nummern und Mails stehen in keiner Meldung.
 - **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
   `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
 - **Person, Firma, Adressbuch, Nachricht** – siehe «CRM».

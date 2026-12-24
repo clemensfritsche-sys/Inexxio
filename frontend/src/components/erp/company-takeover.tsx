@@ -60,7 +60,7 @@ function Shown({ company, t, open, onToggle }: { company: number; t: Takeover; o
             <LedgerRow key={p.key} ident={p.word} amount={<Amount value={String(Math.abs(Number(p.amount)))}
               sign={Number(p.amount) < 0 ? '−' : undefined} currency="CHF" />} />
           ))}
-          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Vertrag <ObjId value={t.document} mono={false} style={{ fontSize: 12 }} />, Journal {t.journal_no}</span>
+          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Vertrag <ObjId value={t.document} />, Journal {t.journal_no}</span>
           {reason === null
             ? <div><button type="button" className="erp-linkbtn" onClick={() => setReason('')}>Zurücknehmen</button></div>
             : (

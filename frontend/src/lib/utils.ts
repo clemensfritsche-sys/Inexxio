@@ -48,8 +48,8 @@ export function userDisplayName(user: {
   return personFullName(user) || user.email;
 }
 
-/** **Die EINE Schreibweise einer Objektnummer**: neunstellig, führende Nullen, **ohne**
- *  Tausender-Trennung – ein Bezeichner, keine Menge. */
+/** **Die EINE Schreibweise einer Objektnummer in Text**: neunstellig, ohne Abstände – für Zeichenketten, Dateinamen,
+ *  Links. In Dreiergruppen steht sie erst in der Ausgabe (`components/erp/ident-text`, `lib/ident`). */
 export function formatObjectId(id: number | null | undefined): string {
   if (!id) return NOTHING;
   return String(id).padStart(9, '0');

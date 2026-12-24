@@ -27,7 +27,7 @@ export function CurrencyChoice({ order, money }: { order: number; money: Money }
     if (res) qc.setQueryData(qk.orderMoney(order), res);
   };
   return (
-    <div style={{ maxWidth: 280 }}>
+    <div style={{ maxWidth: 280, paddingBottom: 8 }}>
       <Label>Währung</Label>
       <Segmented value={money.currency} disabled={busy} onChange={(v) => void pick(v)} options={OPTIONS}
         tip={money.currency_note ?? undefined} />

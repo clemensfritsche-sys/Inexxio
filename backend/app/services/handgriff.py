@@ -36,8 +36,8 @@ from sqlalchemy.orm import Session
 from ..core import locks, outside
 from ..core.actor import act
 from ..core.database import AMBIENT, SessionLocal
-from ..models import UserProfile
-from . import log
+from ..models import StaffFact, UserProfile
+from . import log, objects
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import communication as dc
 from ..domain import policy
@@ -61,8 +61,7 @@ class Operation:
     #: nichts) – geprobt wird sie, «Übernehmen» gibt es nicht, nur «Entwurf öffnen».
     draft: bool = False
 
-    #: Privat (``policy.PRIVATE_ROUTE`` an der Route): nur die Person und der Admin – nie
-    #: Wissen (``private_patterns``).
+    #: Privat (``policy.PRIVATE_ROUTE`` an der Route): nur die Person und der Admin sehen es.
     private: bool = False
 
     #: **Hat ein eigenes Formular mit Vorschau** (Offerte, Rechnung, Fassung …): der Vorschlag führt
@@ -92,6 +91,8 @@ class Outcome:
     code: str = ""
     #: Je Feld der Satz (422) – die Karte zeigt ihn am Wert, die KI fragt danach.
     fields: dict[str, str] = field(default_factory=dict)
+    #: Im Probelauf: ein Wert ist da, aber falsch (``_wrong``) – daraus wird nie ein Vorschlag.
+    wrong: bool = False
 
     @property
     def ok(self) -> bool:
@@ -115,6 +116,18 @@ def _first_sentence(doc: str) -> str:
     return text.strip()[:_SUMMARY]
 
 
+#: ►► **Die Zahlen der Bücher** – Bank, MWST, Bilanz, Jahresabschluss, Kosten und Ergebnis, Kurse: nur der Admin sieht
+#:    sie, und seine KI für ihn (Inhaber, 23.12.2026). **Nicht der Lohnlauf** (``routers.pay``); in Bank und Büchern
+#:    steht der Lohn als eine Zeile, eine von Hand überwiesene Zahlung mit dem Namen aus dem Kontoauszug. ◄◄
+BOOKS = ("routers.bank", "routers.ledger", "routers.vat", "routers.year", "routers.planning", "routers.money")
+
+
+def _books(route: Any, op: dict[str, Any]) -> bool:
+    """Eine Zahl der Bücher, die man lesen kann – keine Datei zum Herunterladen."""
+    answer = ((op.get("responses") or {}).get("200") or {}).get("content") or {}
+    return route.endpoint.__module__.endswith(BOOKS) and bool((answer.get("application/json") or {}).get("schema"))
+
+
 @lru_cache(maxsize=2)
 def _routes(reading: bool) -> tuple[Operation, ...]:
     """Die Routen des Personals – schreibende (``reading=False``) oder lesende (``GET``)."""
@@ -130,19 +143,20 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         if not isinstance(route, APIRoute) or not methods or (methods <= {"GET"}) != reading:
             continue
         # Das Gespräch selbst, die Anmeldung von Claude, der Zugang einer Person (Passkeys,
-        # Verbindungen) und Onshape (liefert die rohe STEP-Datei – die KI liest nur die
-        # Zusammenfassung eines Dokuments; «Nummer nach Onshape» an einer Fassung geht nach
+        # Verbindungen) und Onshape (ein fremder Dienst, gelesen beim Wählen eines
+        # Teils am Artikel; «Nummer nach Onshape» an einer Fassung geht nach
         # aussen und lässt sich nicht proben) sind keine Handlungen der KI.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
                                                "routers.passkey", "routers.onshape",
-                                               "routers.recordings")) \
+                                               "routers.dictation")) \
                 or c.path.endswith("/onshape"):
             continue
         # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.
         if not reading and "/conformity" in c.path:
             continue
         calls = _calls(route.dependant)
-        # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine
+        # Lesen darf die KI, was jedes Personal darf, dazu die Zahlen der Bücher (``BOOKS``) – sie liest
+        # als die Person, einem anderen als dem Admin sagt die Route nein. Eine
         # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)
         # zeigt dem Personal erst recht alles – sie zählt mit (Testlauf 29.11.2026, B26: Claude
         # fand den Auftrag, konnte ihn aber nicht öffnen).
@@ -153,10 +167,11 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         open_to_all = get_current_user in calls and require_admin not in calls
         staff = require_employee in calls or (
             open_to_all and (reading or c.path.startswith("/api/v1/erp/")))
-        if not staff and (reading or require_admin not in calls):
-            continue
         method = sorted(methods)[0]
         op = spec["paths"].get(c.path, {}).get(method.lower(), {})
+        books = reading and _books(route, op)
+        if not staff and (not books if reading else require_admin not in calls):
+            continue
         content = (op.get("requestBody") or {}).get("content") or {}
         # Mit Datei (multipart): die Felder der Form – sie sagen selbst, was ein Vorschlag trägt
         # (statt der Bytes den Schlüssel der Datei im Korb).
@@ -245,7 +260,7 @@ def operations() -> tuple[Operation, ...]:
 
 def reads() -> tuple[Operation, ...]:
     """►►► **Alles, was das ERP jedem Personal zeigt** – die lesenden Routen (``GET``), die die KI
-    mit ``look`` abruft. Abgeleitet wie ``operations``; Admin-Routen sind für sie nicht lesbar. ◄◄◄"""
+    mit ``look`` abruft –, dazu für den Admin die Zahlen der Bücher (``BOOKS``). Abgeleitet wie ``operations``. ◄◄◄"""
     return _routes(True)
 
 
@@ -289,7 +304,7 @@ def operation_for(method: str, path: str, among: Optional[tuple[Operation, ...]]
 
 
 def _pattern(o: Operation) -> str:
-    """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil (auch in SQL)."""
+    """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil."""
     return "^" + re.sub(r"\{[^}]+\}", "[^/]+", o.path) + "$"
 
 
@@ -297,12 +312,6 @@ def path_values(o: Operation, path: str) -> list[tuple[str, str]]:
     """Was in diesem Aufruf für jeden Platzhalter des Pfads steht."""
     found = re.match(re.sub(r"\{[^}]+\}", "([^/]+)", o.path) + "$", path)
     return list(zip(re.findall(r"{(\w+)}", o.path), found.groups())) if found else []
-
-
-def private_patterns() -> list[str]:
-    """►► **Die Pfade der privaten Handlungen** als Muster (``policy.PRIVATE_ROUTE``) – EINE
-    Liste für ``memory`` (nie Wissen). ◄◄"""
-    return [_pattern(o) for o in operations() if o.private]
 
 
 #: Alltagswörter, die in keiner Route stehen → womit gesucht wird.
@@ -372,17 +381,48 @@ def _unknown_in(schema: dict[str, Any], value: Any, at: str) -> str:
 # Aufrufen
 # ---------------------------------------------------------------------------
 
-def _request(method: str, path: str, body: Any, params: Optional[dict[str, Any]] = None
-             ) -> httpx.Response:
+#: ►► **Was an einer bestehenden Person oder Firma nur ein Mensch ändert** – wer was darf, und wohin Geld geht
+#: (auch das Lohnkonto, eine Angabe der Art «iban»). ◄◄ Beim Anlegen darf es dabei sein: dort öffnet die Maske.
+_BY_PERSON = ("role", "iban")
+BY_PERSON_SAID = "Rolle und Kontonummer ändert ein Mensch direkt am Datensatz."
+
+
+def by_person(db: Session, op: Operation, path: str, body: Any) -> Optional[str]:
+    """Das Feld, das ein Vorschlag an einem bestehenden Datensatz nicht ändert – verschachtelt gesucht, oder ``None``.
+    Auch das Bestätigen eines gemeldeten Lohnkontos ist eine solche Änderung."""
+    if "{object_id}" not in op.path:
+        return None
+    if op.path.endswith("/staff-facts/{fact_id}/confirm"):
+        nr = path.rstrip("/").split("/")[-2]
+        fact = db.get(StaffFact, int(nr)) if nr.isdigit() else None
+        return "kind" if fact is not None and fact.kind in _BY_PERSON else None
+    return _by_person_in(body)
+
+
+def _by_person_in(value: Any) -> Optional[str]:
+    value = unpacked(value)
+    if isinstance(value, list):
+        return next((hit for v in value if (hit := _by_person_in(v))), None)
+    if not isinstance(value, dict):
+        return None
+    if value.get("kind") in _BY_PERSON:
+        return "kind"
+    return next((hit for k, v in value.items() if (hit := k if k in _BY_PERSON else _by_person_in(v))), None)
+
+
+def _request(method: str, path: str, body: Any, params: Optional[dict[str, Any]] = None,
+             file: Optional[tuple[str, bytes, str]] = None, form: bool = False) -> httpx.Response:
     """Die Route über ASGI aufrufen – in einer eigenen Ereignisschleife dieses Threads; der
-    Kontext (Sitzung, Person, Probelauf) reist mit."""
+    Kontext (Sitzung, Person, Probelauf) reist mit. ``form``: eine Route mit Datei nimmt eine Form statt JSON."""
     from ..main import app
 
     async def go() -> httpx.Response:
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         async with httpx.AsyncClient(transport=transport, base_url="http://handgriff") as c:
-            return await c.request(method, path, json=body if body is not None else None,
-                                   params=params or None)
+            sent = {"json": body} if not form else {
+                "data": {k: v if isinstance(v, str) else dumps(v) for k, v in (body or {}).items() if v is not None},
+                "files": {"files": file} if file else None}
+            return await c.request(method, path, params=params or None, **sent)
     return asyncio.run(go())
 
 
@@ -470,9 +510,13 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
     genau einmal läuft: seine Sperre wird vor dem Aufruf genommen und «schon ausgeführt?» danach
     geprüft – ein zweiter Klick wartet und läuft dann nicht mehr (auch nichts nach aussen)."""
     from ..core.auth import ACTING
-    if operation_for(method, path) is None:
+    op = operation_for(method, path)
+    if op is None:
         return Outcome(400, detail=f"«{method} {path}» ist keine Handlung des ERP.")
     db = SessionLocal()
+    if (at := by_person(db, op, path, body)) is not None:     # im Probelauf und beim Übernehmen
+        db.close()
+        return Outcome(403, detail=BY_PERSON_SAID, code="by_person", fields={at: BY_PERSON_SAID})
     person = db.query(UserProfile).filter(UserProfile.id == person_id).first()
     if person is None:
         db.close()
@@ -484,8 +528,12 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
         if once is not None and _taken(db, once):
             db.rollback()
             return Outcome(409, detail=f"Vorschlag «{once.id}» ist nicht mehr offen oder wurde eben geändert.", code="stale")
+        file, values = _file_of(db, body) if op.hand else (None, body)
         with outside.probe() if probe else nullcontext():
-            out = _outcome(_request(method, path, body))
+            out = _outcome(_request(method, path, values, file=file, form=op.hand))
+        if op.hand and "files" in out.fields:       # im Vorschlag heisst das Feld ``file``
+            out = replace(out, detail="Es fehlt die Datei (`file`: ihr Schlüssel).",
+                          fields={("file" if k == "files" else k): v for k, v in out.fields.items()})
         if out.status >= 500 and _busy(out.detail):
             out = Outcome(409, detail="Der Datensatz ist gerade in Arbeit – bitte gleich noch einmal.")
         if probe or not out.ok:
@@ -495,6 +543,9 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
             done(db, out.data)
         db.commit()
         return out
+    except NotFound as exc:                     # die Datei zum Vorschlag (``_file_of``)
+        db.rollback()
+        return Outcome(422, detail=exc.detail, fields={"file": exc.detail})
     except IntegrityError:
         db.rollback()
         return Outcome(409, detail="Dieser Vorschlag ist schon ausgeführt.")
@@ -507,6 +558,22 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
         AMBIENT.reset(tokens[0])
         ACTING.reset(tokens[1])
         db.close()
+
+
+def _file_of(db: Session, body: Any) -> tuple[Optional[tuple[str, bytes, str]], dict[str, Any]]:
+    """Die Datei eines Vorschlags über ihren Schlüssel (``file``) – und die übrigen Werte. Ohne Schlüssel keine Datei:
+    das sagt die Route. Ein Schlüssel, den es nicht gibt, ist ein Fehler der KI, kein fehlender Wert."""
+    from . import attachments, documents
+    values = dict(body) if isinstance(body, dict) else {}
+    key = values.pop("file", None)
+    if not key:
+        return None, values
+    try:
+        att = documents.basket_file(db, str(key))
+        return (att.filename or "datei", attachments.bytes_of(att), att.mime), values
+    except NotFound as exc:
+        raise NotFound(f"Die Datei «{key}» gibt es nicht. Nimm den Schlüssel genau so, wie er beim Hochladen kam, "
+                       "oder lade sie neu hoch.") from exc
 
 
 def _taken(db: Session, h: "Handgriff") -> bool:
@@ -657,36 +724,105 @@ def _body_target(body: Any) -> Optional[int]:
             return value
     if isinstance(body.get("party"), int):      # ein Auftrag steht bei seiner Person
         return body["party"]
-    for key in ("about", "to"):
+    for key in ("about", "to", "refs"):
         values = body.get(key)
-        if isinstance(values, list) and values and isinstance(values[0], int):
-            return values[0]
+        first = values[0] if isinstance(values, list) and values else None
+        first = first.get("object_id") if isinstance(first, dict) else first
+        if isinstance(first, int):
+            return first
     return None
 
 
-def target_of(path: str, body: Any, home: int) -> int:
-    """►► **Der Datensatz, den ein Handgriff betrifft** – dort steht er im Verlauf. ◄◄"""
-    return _path_target(path) or _body_target(body) or home
+def unpacked(value: Any) -> Any:
+    """Eine Liste oder ein Objekt als JSON-Text (so nimmt es eine Form mit Datei) – ausgepackt."""
+    if isinstance(value, str) and value[:1] in ("[", "{"):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _numbers(value: Any) -> set[int]:
+    """Alle Objektnummern in einem Wertesatz."""
+    value = unpacked(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return {value} if 100_000_001 <= value <= 999_999_999 else set()
+    inner = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return {n for v in inner for n in _numbers(v)}
+
+
+def _wrong(db: Session, body: Any, out: Outcome) -> Outcome:
+    """►►► **Fehlen darf etwas, falsch sein nichts.** ◄◄◄ Was fehlt, ergänzt der Mensch in der Maske. Trägt das Feld, das
+    die Route abwies, aber einen Wert, oder nennt der Vorschlag einen Datensatz, den es nicht gibt, ist er **falsch**
+    (``Outcome.wrong``): dann entsteht kein Vorschlag, und die KI korrigiert ihn sofort – sonst hinge er später beim
+    Menschen. Eine Liste oder ein Objekt gilt als unvollständig: was darin nicht stimmt, sagt erst sein eigenes Feld."""
+    if not incomplete(out):
+        return out
+    numbers = _numbers(body)
+    unknown_ones = sorted(numbers - set(objects.types_of(db, numbers))) if numbers else []
+    if unknown_ones:
+        said = f"Einen Datensatz {', '.join(map(str, unknown_ones))} gibt es nicht."
+        return replace(out, wrong=True, detail=said)
+    return replace(out, wrong=any(_carries(body, key) for key in out.fields))
+
+
+def _carries(body: Any, key: str) -> bool:
+    """Steht an diesem Feld (``new_company.legal_form``, ``lines.0.price``) ein einzelner Wert?"""
+    value = body
+    for part in key.split("."):
+        value = unpacked(value)
+        if isinstance(value, dict):
+            value = value.get(part)
+        elif isinstance(value, list) and part.isdigit() and int(part) < len(value):
+            value = value[int(part)]
+        else:
+            return False
+    return value not in (None, "") and not isinstance(value, (dict, list))
+
+
+def _question(person: UserProfile, method: str, path: str, body: Any) -> Optional[str]:
+    """►► **Was mit ``sure`` bestätigt wird** ◄◄ – eine Route, die zurückfragt, weist ohne ``sure`` mit 409 ``ask`` und der Frage ab.
+    Setzt die KI es selbst, sähe die Person die Frage nie: darum ein Probelauf ohne ``sure``. ``None`` = nichts bestätigt, leer = keine
+    Frage."""
+    if not isinstance(body, dict) or not body.get("sure"):
+        return None
+    out = call(person.id, method, path, {k: v for k, v in body.items() if k != "sure"}, probe=True)
+    return out.detail if out.code == "ask" else ""
+
+
+def target_of(db: Session, path: str, body: Any, home: int) -> int:
+    """►► **Der Datensatz, den ein Handgriff betrifft** – dort steht er im Verlauf. ◄◄ Nur einer, den es gibt: an einer
+    falschen Nummer sähe ihn niemand, und niemand könnte ihn weglegen."""
+    found = _path_target(path) or _body_target(body)
+    return found if found and objects.types_of(db, [found]) else home
 
 
 def _tried(db: Session, person: UserProfile, method: str, path: str, body: Any, line: str
            ) -> tuple[Optional[dict[str, Any]], Outcome]:
     """►► **Der Probelauf und was davon festgehalten wird** – EINE Stelle für «vorbereiten» und «ändern». ◄◄ ``None``
-    = daraus wird kein Vorschlag, das ``Outcome`` sagt warum. Eine Datei lässt sich nicht proben (sie kommt mit dem
-    Entwurf); ging der Probelauf nach aussen (KI, Zahlung), ist er bis dorthin gelungen. Fehlen nur Werte und gibt
-    es eine Maske, ergänzt die Person sie dort; was sie nicht darf, wird nie einer."""
+    = daraus wird kein Vorschlag, das ``Outcome`` sagt warum. Ging der Probelauf nach aussen (KI, Zahlung), ist er bis
+    dorthin gelungen. Fehlen nur Werte und gibt es eine Maske, ergänzt die Person sie dort; ein falscher Wert
+    (``_wrong``), eine Datei, die schon ein Dokument ist, und was sie nicht darf, wird nie einer."""
     op = operation_for(method, path)
     if op is None:
-        return None, Outcome(400, detail=f"«{method} {path}» ist keine Handlung, die ein Vorschlag sein kann.")
+        return None, Outcome(400, detail=f"«{method} {path}» ist keine Handlung, die ein Vorschlag sein kann. "
+                             "Schlage mit `handlungen` nach.", code="unknown_operation")
     wrong = unknown(op, body)
     if wrong:
         return None, Outcome(422, detail=wrong, code="unknown_field")
-    out = Outcome(200) if op.hand else call(person.id, method, path, body, probe=True)
-    if not out.ok and not out.hand and not op.hand and not (incomplete(out) and opens(op, body) != "take"):
+    out = _wrong(db, body, call(person.id, method, path, body, probe=True))
+    if op.hand and out.ok and (out.data or {}).get("existed"):
+        doc = out.data["document"]
+        return None, Outcome(409, detail=(
+            f"Diese Datei ist schon das Dokument {doc['object_id']} «{doc['art']} {doc['name']}». Nichts abzulegen; soll es "
+            f"an einem weiteren Datensatz hängen: POST /api/v1/erp/documents/{doc['object_id']}/refs."))
+    if not out.ok and not out.hand and not (incomplete(out) and opens(op, body) != "take"):
         return None, out
     lacks = incomplete(out)
     payload: dict[str, Any] = {"body": body, "line": " ".join(line.split())[:300],
                                "missing": out.detail if lacks else "", "missing_fields": out.fields if lacks else {}}
+    payload["ask"] = _question(person, method, path, body)
     now = _now(method, path, body, person, db)
     # Wie es war, als er entstand – ``run`` überschreibt nichts Neueres.
     payload["seen"] = {k: now[k] for k in body if k in now} if now is not None else None
@@ -696,16 +832,29 @@ def _tried(db: Session, person: UserProfile, method: str, path: str, body: Any, 
 def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: Any, line: str,
             home: int, talk: Optional[int] = None, mcp: Optional[int] = None) -> tuple[Optional[int], Outcome]:
     """►►► **Einen Vorschlag vorbereiten** – erst der Probelauf (als ``person``, ``_tried``), dann das Ereignis
-    ``handgriff``. Geht er nicht, entsteht nichts, und das ``Outcome`` sagt warum (die KI korrigiert). ◄◄◄"""
+    ``handgriff``. Geht er nicht, entsteht nichts, und das ``Outcome`` sagt warum (die KI korrigiert). ◄◄◄ **Derselbe
+    noch einmal** (die Antwort kam nicht an, die KI wiederholt) ist derselbe: seine Nummer, keine zweite Karte."""
     payload, out = _tried(db, person, method, path, body, line)
     if payload is None:
         return None, out
+    # Je Herkunft eine Sperre: das Gespräch im «+» hält seine Sitzung lange offen, Claude soll nicht darauf warten.
+    locks.xact(db, locks.PROPOSE, talk or person.object_id)
+    twin = next((h for h in open_of(db, person) if h.talk == talk and h.payload.get("method") == method
+                 and h.payload.get("path") == path and dumps(h.payload.get("body")) == dumps(body)), None)
+    if twin is not None:
+        # Was er sah und was ihm fehlte, kann inzwischen anders sein – sonst wiese «Übernehmen» ihn ewig als veraltet ab.
+        if any(dumps(twin.payload.get(k)) != dumps(payload.get(k)) for k in ("seen", "missing", "missing_fields", "ask")):
+            _locked(db, twin.id)
+            log.event(db, "handgriff.changed", twin.object_id, {"handgriff": twin.id, **payload}, kind="ai",
+                      actor=person.object_id)
+            db.flush()
+        return twin.id, out
     payload.update(method=method, path=path)
     if talk is not None:
         payload["talk"] = talk
     if mcp is not None:
         payload["mcp"] = mcp
-    return log.event(db, "handgriff", target_of(path, body, home), payload, kind="ai", actor=person.object_id), out
+    return log.event(db, "handgriff", target_of(db, path, body, home), payload, kind="ai", actor=person.object_id), out
 
 
 def change(db: Session, person: UserProfile, hid: int, *, values: dict[str, Any], without: list[str],
@@ -726,7 +875,7 @@ def change(db: Session, person: UserProfile, hid: int, *, values: dict[str, Any]
     body = {**{k: v for k, v in old.items() if k not in without}, **values}
     payload, out = _tried(db, person, h.payload["method"], h.payload["path"], body, line or h.payload.get("line") or "")
     if payload is not None:
-        log.event(db, "handgriff.changed", target_of(h.payload["path"], body, h.object_id),
+        log.event(db, "handgriff.changed", target_of(db, h.payload["path"], body, h.object_id),
                   {"handgriff": h.id, **payload}, kind="ai", actor=person.object_id)
         db.flush()
     return payload is not None, out
@@ -801,7 +950,8 @@ def incomplete(out: Outcome) -> bool:
     die Sache. Das ergänzt die Person; alles andere (Rechte, unbekannt, gesperrt) nie – auch kein
     Feld, das es an der Handlung gar nicht gibt (``unknown_field``): der Entwurf hätte keinen Platz
     dafür und liesse es still fallen (Testlauf 29.11.2026, B14). ◄◄"""
-    return out.status in (400, 422) and not out.hand and out.code != "unknown_field"
+    return (out.status in (400, 422) and not out.hand and not out.wrong
+            and out.code not in ("unknown_field", "unknown_operation"))
 
 
 def run(db: Session, viewer: UserProfile, hid: int, rev: Optional[int] = None) -> tuple[Handgriff, Outcome]:
@@ -824,6 +974,9 @@ def run(db: Session, viewer: UserProfile, hid: int, rev: Optional[int] = None) -
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})
     release(db)
+    asks = _question(viewer, h.payload["method"], h.payload["path"], h.payload.get("body"))
+    if asks and asks != h.payload.get("ask"):
+        raise Conflict(f"Die Rückfrage lautet jetzt anders: {asks} Bitte den Vorschlag weglegen oder ändern lassen.", code="stale", field="sure")
     out = call(viewer.id, h.payload["method"], h.payload["path"], h.payload.get("body"), probe=False, done=done, once=h)
     db.expire_all()
     if not out.ok:      # die KI liest im Gespräch, woran es lag
@@ -890,6 +1043,17 @@ SELECT {PLACE_SQL} AS object_id, h.actor_id AS only,
    AND {PRIVATE_SQL} AND h.actor_id IS NOT NULL
    AND {OPEN_SQL}
  GROUP BY 1, 2""")
+
+
+_OPEN_OF = text(f"""
+SELECT h.id FROM log h
+ WHERE h.event = 'handgriff' AND {PRIVATE_SQL} AND h.actor_id = :me AND {OPEN_SQL}
+ ORDER BY h.id""")
+
+
+def open_of(db: Session, person: UserProfile) -> list[Handgriff]:
+    """►► **Alle offenen Vorschläge einer Person** – aus jedem Gespräch, der älteste zuerst. ◄◄"""
+    return load(db, [r.id for r in db.execute(_OPEN_OF, {"me": person.object_id or 0})])
 
 
 def open_where(db: Session) -> list[Any]:

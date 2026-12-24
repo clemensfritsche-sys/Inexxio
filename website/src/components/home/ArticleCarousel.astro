@@ -70,10 +70,10 @@ const cards = items.map((it) => ({ ...it, a: article(it.slug) }));
   @media (min-width: 960px) { .rat__track { gap: 32px; padding: 0 calc(50% - 440px); } }
   .rat__item { flex: 0 0 min(330px, calc(100% - 60px)); scroll-snap-align: center; }
   @media (min-width: 960px) { .rat__item { flex-basis: 880px; } }
-  .rat__card { position: relative; display: block; height: 460px; border-radius: var(--r-xl); overflow: hidden; color: var(--white); text-decoration: none; background: var(--dark-2); }
+  .rat__card { position: relative; display: block; height: 460px; border-radius: var(--r); overflow: hidden; color: var(--white); text-decoration: none; background: var(--dark-2); }
   @media (min-width: 960px) { .rat__card { height: 560px; } }
-  .rat__glass { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; padding: 18px; border-radius: var(--r-lg); }
-  @media (min-width: 960px) { .rat__glass { left: 24px; right: auto; bottom: 24px; max-width: 600px; padding: 24px 28px; border-radius: var(--r-xl); } }
+  .rat__glass { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; padding: 18px; border-radius: var(--r); }
+  @media (min-width: 960px) { .rat__glass { left: 24px; right: auto; bottom: 24px; max-width: 600px; padding: 24px 28px; border-radius: var(--r); } }
   .rat__title { display: block; font-family: var(--font-display); font-weight: 600; font-size: 1.1875rem; line-height: 1.25; letter-spacing: -0.01em; }
   @media (min-width: 960px) { .rat__title { font-size: 1.625rem; line-height: 1.2; letter-spacing: -0.02em; } }
   .rat__glass :global(.rat__text) { display: block; margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }

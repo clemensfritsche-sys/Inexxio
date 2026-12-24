@@ -1,8 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
+import { FEED_PAGE, TASKS_WAIT_MS, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { orderName, organizationName, userName } from '@/lib/record-name';
 import { articleStatus, documentStatus, isAdmin, isStaff, orderStatus, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
@@ -11,6 +12,7 @@ import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { Article, CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
 import { SEP } from '@/lib/words';
+import { identMatch } from '@/lib/ident';
 
 /**
  * ►►► **Die Listen des ERP-Feeds – als Queries, zusammengeführt zu EINER Zeilenfolge.** ◄◄◄
@@ -95,6 +97,14 @@ export function rowStatus(row: Row): StatusCfg | null {
   return documentStatus(row.data);
 }
 
+/** **In der Liste steht nur die Ausnahme** (U67): «Freigegeben» und die Rolle sind der Normalfall – sie stehen im Datensatz. */
+export function rowNote(row: Row): StatusCfg | null {
+  if (row.type === 'user') return null;
+  if (row.type === 'organization' && row.data.is_active !== false) return null;
+  if (row.type === 'document' && row.data.status === 'freigegeben') return null;
+  return rowStatus(row);
+}
+
 // Gesucht wird über Name + Typ-Wort + Objektnummer: «dokument» bleibt als Suchwort nützlich,
 // obwohl es nicht mehr als Bezeichnung angezeigt wird.
 function rowSearchText(row: Row): string {
@@ -106,10 +116,10 @@ function rowSearchText(row: Row): string {
 /**
  * **Die EINE Suchregel des Feeds.** Sie gilt für die Liste **und** für die Vorschläge im
  * Scanner – derselbe Aufruf, sonst fände die eine Suche etwas, das die andere nicht kennt.
- * `needle` kommt bereits in Kleinschreibung.
+ * Eine Nummer findet sie mit und ohne Abstände (`lib/ident`).
  */
 export function feedMatch(row: Row, needle: string): boolean {
-  return rowSearchText(row).includes(needle);
+  return identMatch(rowSearchText(row), needle);
 }
 
 /** Ein Datensatz als Scanner-Vorschlag: Nummer + «Typ · Name». */
@@ -137,6 +147,18 @@ function toRows(l: {
   ].sort((x, y) => (y.objectId ?? 0) - (x.objectId ?? 0));
 }
 
+/** Warten die Zeilen noch auf die erste Antwort der Aufgaben? Ab den Zeilen gezählt, höchstens {@link TASKS_WAIT_MS}. */
+function useTasksWait(rowsThere: boolean, tasksPending: boolean): boolean {
+  const [over, setOver] = useState(false);
+  const counting = rowsThere && tasksPending;
+  useEffect(() => {
+    if (!counting) return;
+    const t = setTimeout(() => setOver(true), TASKS_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [counting]);
+  return tasksPending && !over;
+}
+
 /**
  * Die Listen für die Suche `query` (Dokumente, Vorlagen, Aufträge und Artikel sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
  * (Personal-Endpunkte).
@@ -154,6 +176,7 @@ export function useFeedLists(query: string) {
     queryKey: feedKey('todo'), queryFn: () => api.tasks(), enabled: staff, meta: { what: 'Aufgaben' },
     select: todoByObject,
   });
+  const tasksPending = useTasksWait(!users.isPending, todo.isPending);
   const paged = {
     document: usePaged('documents', query, (at, req) => api.getDocuments(query, FEED_PAGE, at, req), 'Dokumente', staff),
     template: usePaged('templates', query, (offset, req) => api.templates(query, { limit: FEED_PAGE, offset }, req), 'Vorlagen', staff),
@@ -177,6 +200,8 @@ export function useFeedLists(query: string) {
     offered: todo.data?.offered ?? NO_TASKS,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
     loading: users.isPending,
+    /** «Zu tun» steht zuoberst: ohne Filter wartet der Feed kurz darauf, sonst rutschen die Zeilen nach unten. */
+    tasksPending,
     /** Fragt eine durchsuchte Liste den Server noch für diese Suche? (B14: dann kein «Keine Treffer».) */
     searching: PAGED.map((k) => paged[k]).some((q) => q.isLoading),
     /** Hat eine gezeigte Liste noch eine Seite? */

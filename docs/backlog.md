@@ -5,13 +5,21 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
-- `mailboxes.picture`: sobald Produktion Migration 261 hat. Dann auch prüfen, ob das Google-Recht `userinfo.profile`
-  wegfallen soll (ändert den Zustimmungsdialog, jedes Postfach neu verbinden).
+- Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|
+| Google-Recht `userinfo.profile` weglassen (`mailbox.SCOPES`, niemand liest es mehr) – ändert den Zustimmungsdialog | die Postfächer werden ohnehin neu verbunden |
+| HEIC lesen (iPhone-Fotos als Datei): braucht eine Bibliothek mit eigenem Maschinencode, die nur in einem eigenen Prozess laufen dürfte (wie PDFium) | wenn jemand HEIC-Dateien wirklich ablegt; der Scanner und das Foto im «+» liefern JPEG |
+| Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
+| **Zeiterfassung, drittes Paket**: Monatsblatt zum Drucken | wenn eine Kontrolle oder die Treuhand es verlangt |
+| Zeiterfassung: Wiedereintritt (ausbezahlte Ferien und Überstunden zählen beim zweiten Austritt sonst nochmals), ganzer unbezahlter Monat nach Arbeitstagen, zwei Absenzen am selben Tag, 45 Stunden in Wochen mit Feiertag | der erste Fall; der Wiedereintritt, bevor jemand im selben Jahr wieder eingestellt wird |
+| Quellensteuer in einem anderen Kanton als St. Gallen (heute hält der Lohn an, auch im Thurgau); Wechsel des Wohnkantons im Monat | bevor eine quellensteuerpflichtige Person angestellt wird |
+| Lohn: der 13. im Dezember bei Eintritt unter dem Jahr und Quellensteuer – wird er für den Satz auf ein Jahr umgerechnet? (KS 45 nennt kein Beispiel) | Frage ans Steueramt, bevor so ein Fall eintritt |
+| Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
+| Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
@@ -19,7 +27,7 @@ gehört hierher, bis er behoben ist.
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
 | Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
-| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · das Schloss gilt auch für den Datei-Link · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
+| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
 | **KI messen (U52)**: nach vier Wochen zählen, wie viele Vorschläge unverändert, geändert oder weggelegt endeten; unter zehn echten Anliegen oder unter 60 % übernommen wird das Gespräch zurückgebaut. Später: Zeichen «aus der KI» an der Blase, Notizen der Stücke am laufenden Auftrag (`docs/history/2026-12-22-ki-variante-b.md`) | Ende Januar 2027 |
 | Lieferantenrechnung: «zahlbar innert 30 Tagen» als Fälligkeit; Positionen als «Ware» statt «Kosten» vorbelegen | zehn echte Rechnungen liegen vor |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |
@@ -33,7 +41,7 @@ gehört hierher, bis er behoben ist.
 | Schichtpläne | erste wechselnde Schicht |
 | Assistent: Lektionen | rund 100 Fälle |
 | Massenänderungen | erster echter Bedarf |
-| Bedeutungs-Zahlen löschen | erstes Löschgesuch |
+| Weg für ein Löschgesuch: Personalien an der Person, in den Nachrichten und im Log schwärzen (`log.redact`), Bedeutungs-Zahlen löschen; Belege bleiben zehn Jahre | erstes Löschgesuch |
 | Geschenke über CHF 500 je Person und Jahr (`mwst-ort-und-codes.md` §7) | es gibt welche |
 | Klick-Tests der Oberfläche | derselbe Fehler zum zweiten Mal |
 | TOTP für Admins | ein Admin ohne Passkey |
@@ -45,7 +53,8 @@ gehört hierher, bis er behoben ist.
 | Buchhaltung: Zins oder Busse in einer Zahlung an die ESTV bleibt auf 222 stehen; Kaution von Kunden (eigenes Konto); Gewinnausschüttung (Konten und Verrechnungssteuer) | der erste Fall |
 | Jahresabschluss: Steuersatz Kanton Thurgau (Sitz der Gesellschaft; heute kennt `domain/year.TAX_RATE` nur SG) | vor dem ersten Abschluss (Anfang 2028) |
 | Jahresabschluss: Unfall und unbezahlter Urlaub im Dezember als Vorschlag; andere Kantone für die Steuer | der erste Fall |
-| Jahresrechnung lässt sich am Dokument auch am Bildschirm unterschreiben (gilt nicht, es braucht den Scan) | wenn es jemanden verwirrt |
+| MWST: eine Zahlung vor der Rechnung, danach eingelesen, dem Quartal der Zahlung zurechnen (heute ein Hinweis) | der erste grosse Fall |
+| Bücher: eine veränderte Prüfsumme sofort melden (heute mit dem nächsten Abschluss oder beim Öffnen von «Bilanz und Gewinn») | nächste Runde am Takt |
 | `TRUNCATE` auf append-only-Tabellen ausser dem Log ist in der Datenbank nicht gesperrt (nur mit direktem Zugriff) | nächste Runde an der Datenbank |
 
 ## Fachfragen
@@ -60,15 +69,22 @@ gehört hierher, bis er behoben ist.
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
 - **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
 
-## Tempo
-- **Listen im Feed** fragen je Zeile einzeln (gemessen 23.12.2026: Artikel rund 23 Abfragen je Zeile, Vorlagen 9, Aufträge 5; `routers/articles`,
-  `templates`, `orders`). Bei 100 Artikeln in der Cloud mehrere Sekunden (geschätzt). Lösung: schmale Listen-Antwort, Fassungen einmal für alle Zeilen holen.
-
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
   einschalten; Zahlungsarten: TWINT an, unpassende aus.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
+## Produkte: Befunde
+Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
+Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeile früher, sie besteht schon heute.
+- **Ware geht ohne Geld hinaus:** «Abschliessen» fragt weder Zusage noch Anzahlung noch Storno, wenn die Vorlage keine Schritte hat
+  (`services/finish.finish`); nur die Aufgabe verschwindet. Der Lieferschein geht mit. Behebung: `finish` fragt `offers.order_lock`, sobald
+  das Stück an die Partei geht.
+- **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
+  ob es das darf.
+- **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
+- **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
+
 ## Eigene Akten
-Shop: `docs/konzept/sortiment.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.
+Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.

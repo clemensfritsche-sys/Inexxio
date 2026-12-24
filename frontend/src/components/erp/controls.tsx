@@ -4,33 +4,21 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ElementType, ReactNode } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import { useDialog } from '@/lib/use-dialog';
+import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { SEP } from '@/lib/words';
+import { IdentText } from '@/components/erp/ident-text';
 
-// ►►► **Die Bedienelemente** – die Haut einer Feld-Zelle ohne Beschriftung (`inputClass`), die
+// ►►► **Die Bedienelemente** – die Haut einer Feld-Zelle ohne Beschriftung (`inputCls`), die
 // Beschriftung einer Wahl (`Label`), Schieber (`IconSwitch`), Umschalter (`Segmented`), Dialog
 // und der Symbol-Knopf im Feld (`FieldAction`). Das beschriftete Feld ist `form/field`. ◄◄◄
 
 /**
  * ►►► **Die Haut einer Feld-Zelle ohne Beschriftung** – eine Menge, ein Preis, ein Satz in einer
- * Zeile (`form/field.Input` in einer Tabelle). ◄◄◄ Dieselbe Haut wie das Feld (`.kt-input`: graue
- * Fläche ohne Rahmen, beim Tippen weiss mit dunkler Linie), nur so hoch wie eine Zeile; je Lage
- * ändert sich nur die Farbe. **Ein Feld mit Beschriftung ist nie das hier**, sondern
- * `form/field` (Wächter `scripts/field.test.mjs`).
+ * Zeile (`form/field.Input` in einer Tabelle). ◄◄◄ Dieselbe Regel wie das Feld (`.kt-input`: weiss, gefüllt
+ * eine helle Linie, leer eine kräftige), nur so hoch wie eine Zeile. **Ein Feld mit Beschriftung ist nie
+ * das hier**, sondern `form/field` (Wächter `scripts/field.test.mjs`).
  */
-const INPUT_FORM = 'w-full rounded-ds-md border px-3 py-2 text-sm outline-none placeholder:text-fg-4 transition-colors';
-const INPUT_TONE = {
-  normal: 'border-transparent bg-bg-2 text-fg-1 focus:bg-bg-1 focus:border-fg-1',
-  /** Pflicht und leer, oder das Format stimmt nicht – gemeldet, nicht gesperrt. */
-  warn: 'border-warning bg-warning-bg text-fg-1 focus:bg-bg-1',
-  /** Nur lesen sieht aus wie Text: keine Fläche, kein Rahmen, beim Klicken keine Linie. */
-  read: 'border-transparent bg-transparent px-0 text-fg-1 cursor-default focus:border-transparent',
-} as const;
-
-export function inputClass(tone: keyof typeof INPUT_TONE = 'normal'): string {
-  return `${INPUT_FORM} ${INPUT_TONE[tone]}`;
-}
-
-export const inputCls = inputClass();
+export const inputCls = 'kt-input kt-cell';
 
 /**
  * **Schieber** für wenige, einander ausschliessende Optionen: ein Reiter gleitet zur aktiven.
@@ -66,14 +54,14 @@ export function IconSwitch<T extends string>({ value, onChange, options, labelAc
     <div ref={wrapRef} style={{
       position: 'relative', display: labelActiveOnly ? 'inline-flex' : 'flex',
       alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap',
-      padding: 3, borderRadius: 20, background: 'var(--bg-2)', border: '1px solid var(--border-1)',
+      padding: 3, borderRadius: 'var(--r)', background: 'var(--bg-2)', border: '1px solid var(--border-1)',
     }}>
       <span aria-hidden style={{
         position: 'absolute', top: thumb ? thumb.top : 3, height: thumb ? thumb.height : 0,
         left: thumb ? thumb.left : 3, width: thumb ? thumb.width : 0,
         opacity: thumb ? 1 : 0,
         transition: 'left .18s cubic-bezier(.4,0,.2,1), top .18s cubic-bezier(.4,0,.2,1), width .18s cubic-bezier(.4,0,.2,1)',
-        borderRadius: 999, background: 'var(--bg-1)', boxShadow: '0 1px 2px rgba(0,0,0,.12)',
+        borderRadius: 'calc(var(--r) - 2px)', background: 'var(--bg-1)', boxShadow: '0 1px 2px rgba(0,0,0,.12)',
       }} />
       {options.map((o, i) => {
         const active = o.value === value;
@@ -90,7 +78,7 @@ export function IconSwitch<T extends string>({ value, onChange, options, labelAc
               position: 'relative', flex: labelActiveOnly ? '0 0 auto' : 1,
               display: 'inline-flex', alignItems: 'center',
               justifyContent: 'center', gap: 6, padding: '7px 12px',
-              border: 'none', background: 'none', borderRadius: 999,
+              border: 'none', background: 'none', borderRadius: 'calc(var(--r) - 2px)',
               font: '600 12px var(--font-body)', cursor: o.disabled ? 'not-allowed' : 'pointer',
               opacity: o.disabled ? 0.4 : 1, transition: 'color .18s',
               color: active ? 'var(--accent-ink)' : 'var(--fg-3)', whiteSpace: 'nowrap',
@@ -121,7 +109,8 @@ export function Dialog({ icon: Icon, title, tone = 'var(--warning)', width = 520
       style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--bg-dark) 45%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16 }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
-        style={{ background: 'var(--bg-1)', borderRadius: 'var(--r-lg)', width: `min(${width}px, 100%)`, maxHeight: '86vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', outline: 'none' }}>
+        style={{ background: 'var(--bg-1)', borderRadius: 'var(--r)', width: `min(${width}px, 100%)`, maxHeight: '86dvh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', outline: 'none' }}>
+        <PullBar sheet={() => panel.current} onClose={onClose} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: '1px solid var(--border-1)' }}>
           {Icon && <Icon size={18} aria-hidden style={{ color: tone }} />}
           <h2 id={titleId} style={{ font: '700 15px var(--font-display)', color: 'var(--fg-1)', margin: 0 }}>{title}</h2>
@@ -135,7 +124,7 @@ export function Dialog({ icon: Icon, title, tone = 'var(--warning)', width = 520
 /**
  * ►►► **Die Beschriftung einer Wahl, die kein Feld ist** (Schieber, Umschalter, Liste) –
  * dasselbe Aussehen wie die Beschriftung jedes Feldes (`form/field.FieldFrame`: 13 px, `fg-3`,
- * «· fehlt» in Rot). Ein Eingabefeld bekommt seine Beschriftung NIE hier, sondern aus
+ * «| fehlt» in Rot). Ein Eingabefeld bekommt seine Beschriftung NIE hier, sondern aus
  * `form/field` – dort ist sie mit ihm verbunden (Wächter `scripts/field.test.mjs`). ◄◄◄
  */
 export function Label({ children, missing }: { children: React.ReactNode; missing?: boolean }) {
@@ -204,14 +193,11 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
                 flex: tucked ? 'none' : 1,
                 padding: '6px 10px',
                 fontSize: 13, fontWeight: 600,
-                borderRadius: 8, cursor: disabled ? 'default' : 'pointer',
-                border: `1px solid ${active ? 'var(--accent)' : 'var(--border-2)'}`,
-                background: active ? 'var(--accent-soft)' : 'var(--bg-1)',
-                color: active ? 'var(--accent-ink)' : 'var(--fg-3)',
+                borderRadius: 'var(--r)', cursor: disabled ? 'default' : 'pointer',
               }}
             >
               {Icon && <Icon size={14} style={{ flex: 'none' }} />}
-              {o.label}
+              <IdentText text={o.label} />
             </button>
           );
         })}

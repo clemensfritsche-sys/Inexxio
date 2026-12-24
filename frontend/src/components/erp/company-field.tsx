@@ -65,7 +65,7 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {search ? (
         <ObjectSelect<{ object_id: number; name: string }>
-          label="Firma" value={company?.object_id ?? null} disabled={readOnly || busy}
+          label="Firma" value={company?.object_id ?? null} disabled={readOnly}
           kind="company" scanLabel="Firma"
           emptyOption="Keine – Privatperson"
           selected={company ? { object_id: company.object_id, name: company.legal_name } : null}

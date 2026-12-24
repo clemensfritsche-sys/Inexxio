@@ -109,23 +109,16 @@ class Settings(BaseSettings):
     #: und wird nachgeholt). 0 = kein Deckel.
     ai_daily_cap_chf: float = 10.0
     #: **Bedeutungs-Zahlen** (Lernen, ``services/memory``) kommen von Vertex AI im eigenen
-    #: Google-Projekt – leer heisst: keine ähnlichen Fälle, sonst geht alles. Gesetzt vom Deploy;
+    #: Google-Projekt – leer heisst: keine Suche nach Bedeutung, sonst geht alles. Gesetzt vom Deploy;
     #: einmal je Projekt ``infra/setup-vertex.sh`` (API einschalten, Recht für den Dienst).
     vertex_project: str = ""
     vertex_region: str = "europe-west3"
-    #: **Wo Gemini abschreibt** (Phase 4) – leer: dieselbe Region wie ``vertex_region``. Ein
-    #: neues Gemini steht auf Vertex nicht überall zugleich; das Einbettungsmodell bleibt davon
-    #: unberührt.
-    vertex_gemini_region: str = ""
+    #: **Wo abgeschrieben wird** (``services/dictation``) – die Modelle gibt es nur im Verbund ``eu`` (oder ``us``).
+    vertex_voice_region: str = "eu"
     #: **Die Datei-Ablage** (Cloud Storage) – je Umgebung ein eigener Bucket
     #: (``inexxio-dev-files`` · ``inexxio-prod-files``), gesetzt vom Deploy. Leer: die Dateien
     #: liegen in der Datenbank (lokal, Tests).
     files_bucket: str = ""
-    #: **Die Stücke einer Aufnahme** (Phase 4) – ein eigener Bucket ``<projekt>-recordings``
-    #: ohne Soft Delete, Lebensdauer 1 Tag (``infra/setup-sprache.sh``), gesetzt vom Deploy.
-    #: Leer, nicht da oder nicht schreibbar: die Stücke liegen in ``recording_chunks.data`` –
-    #: **nie** im Datei-Bucket (dort hielte Soft Delete gelöschtes Audio eine Woche).
-    recordings_bucket: str = ""
     #: **Der Google-Maps-Schlüssel** der Adress-Suche – je Umgebung einer, aus dem Secret Manager
     #: (``GOOGLE_MAPS_API_KEY``), eingebunden vom Deploy. Er steht ohnehin im Browser; geschützt
     #: ist er über die erlaubten Adressen in Google Cloud. Leer: Adressen werden von Hand erfasst.
@@ -139,9 +132,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
-    #: **Der Schlüssel signierter Links** (``core/signed``: Newsletter, Postfach-Verbinden), aus
-    #: dem Secret Manager (``LINK_SECRET``). Leer: der frühere Schlüssel aus der
-    #: Datenbankverbindung, mit Warnung im Log.
+    #: **Der Schlüssel signierter Links** (``core/signed``: Newsletter, Postfach-Verbinden, Zugang von
+    #: Claude), aus dem Secret Manager (``LINK_SECRET``). Leer: Newsletter-Links nutzen den früheren
+    #: Schlüssel aus der Datenbankverbindung; Claude und Postfächer lassen sich nicht verbinden.
     link_secret: str = ""
 
     #: **Gmail meldet neue Mails selbst** (Push): das Pub/Sub-Thema

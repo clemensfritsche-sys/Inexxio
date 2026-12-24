@@ -32,7 +32,7 @@ from ..core import clock
 from . import phone as tel
 from ..domain import communication as dc
 from ..models import Message
-from . import attachments, mail_layout, mailbox, outbox, people, sites
+from . import attachments, auto_mail, mail_layout, mailbox, outbox, people, sites
 from .communication import write
 
 #: Das Vokabular der Website (``website/src/config``, generiert von
@@ -241,7 +241,7 @@ def confirm(db: Session, inquiry: Message, inq: Inquiry, words: dict[str, str]) 
     """Die Bestätigung an die anfragende Person – über das Postfach der Gesellschaft, als
     Nachricht im Verlauf, unter eigenem Betreff (sie erledigt die Anfrage nicht). Ohne
     verbundenes Postfach gibt es keine (``False``): eine Bestätigung, die nie hinausgeht,
-    stünde als Lüge im Verlauf.
+    stünde als Lüge im Verlauf. Höchstens eine je Adresse und Tag (``auto_mail``).
 
     **Gebaut an EINER Stelle** (``outbox.deliver``): der Verlauf ist der Inhalt der
     Mail, Wort für Wort. Unterschrieben vom Unternehmen – geschrieben hat sie niemand.
@@ -249,7 +249,7 @@ def confirm(db: Session, inquiry: Message, inq: Inquiry, words: dict[str, str]) 
     **Darin der Newsletter** (``newsletter.offer``): nur mit Häkchen, als Bitte um
     Bestätigung – ohne Häkchen keine Einladung, nie an Angemeldete."""
     from .newsletter import offer
-    if mailbox.usable(db, inquiry.channel) is None:
+    if mailbox.usable(db, inquiry.channel) is None or not auto_mail.allow(db, "inquiry", inq.email):
         return False
     more = mail_layout.Extra(call=words["urgent"])
     more.action = offer(db, inquiry.sender_object_id, inq.newsletter, inq.lang)

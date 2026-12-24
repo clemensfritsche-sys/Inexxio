@@ -5,7 +5,7 @@
  *
  * Unten im Feld: Stunden · Symbol einer ganztägigen Absenz · Summe + kleines Symbol bei
  * Stunden-Absenz · «?» wenn «Gehen» fehlt · «Feiertag». Punkt oben rechts: orange = Hinweis
- * oder es fehlt etwas, rot = gesetzliche Grenze. **Abgeschlossen (älter als 7 Tage) ist
+ * oder es fehlt etwas, rot = gesetzliche Grenze. **Abgeschlossen ist
  * blass** – antippen geht trotzdem, der Tag sagt dann, warum er sich nicht mehr ändern lässt.
  * Monatswechsel: ‹ › oder seitwärts wischen.
  */
@@ -52,7 +52,7 @@ function Cell({ d, vocab, selected, inRange, onPick }: {
     <button type="button" onClick={onPick} aria-pressed={selected}
       aria-label={`${dayTitle(d.day)}${d.locked ? ' – abgeschlossen' : ''}`}
       style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        alignItems: 'flex-start', height: 54, padding: '6px 5px 6px 6px', borderRadius: 8, cursor: 'pointer',
+        alignItems: 'flex-start', height: 54, padding: '6px 5px 6px 6px', borderRadius: 'var(--r)', cursor: 'pointer',
         textAlign: 'left', minWidth: 0, border, background: bg,
         // Abgeschlossen: blass, als liesse er sich nicht wählen – er lässt sich ansehen.
         opacity: d.locked && !selected ? 0.45 : 1 }}>

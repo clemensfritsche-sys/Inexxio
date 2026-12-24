@@ -7,8 +7,13 @@
  * Punkte und Beschriftungen gibt er als `children` mit, in Kartenkoordinaten (`WORLD.centers`,
  * `WORLD.anchors`) und mit `unit` = eine Bildschirm-Einheit des Ausschnitts.
  *
- * Ausschnitt «Welt» oder «Europa» (`zoomable`): derselbe Inhalt, nur ein anderer `viewBox`; Linien
- * bleiben gleich dünn (`non-scaling-stroke`).
+ * **Randlos** (U56): kein Kasten und kein Meer – die Länder liegen auf der Fläche, auf der die Karte steht. Gleiches
+ * fliesst zu einer Fläche zusammen, ohne Linien kreuz und quer; wo Nachbarn sich unterscheiden sollen, gibt der Nutzer
+ * den Spalt in der Farbe der Fläche mit (`stroke`: `var(--map-gap)`). Sie nimmt keine Geste an sich: gescrollt
+ * wird über sie hinweg.
+ *
+ * Ausschnitt «Welt» oder «Europa» (`zoomable`, darunter – nie über einem Land): derselbe Inhalt, ein anderer `viewBox`;
+ * Linien bleiben gleich dünn (`non-scaling-stroke`).
  */
 
 import { useState } from 'react';
@@ -23,7 +28,7 @@ export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable =
   /** Fläche je Land (ISO-2); ein Land ohne Angabe ist neutral. */
   fill: (code: string) => string;
   opacity?: (code: string) => number;
-  /** Kontur je Land – sonst die Fläche dahinter (Haarlinie zwischen den Ländern). */
+  /** Kontur je Land – sonst seine eigene Farbe, also keine. */
   stroke?: (code: string) => string | undefined;
   tip?: (code: string) => string;
   onSelect?: (code: string) => void;
@@ -31,28 +36,24 @@ export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable =
   label: string;
   zoomable?: boolean;
   /** Was über den Ländern liegt – `unit` = Massstab des Ausschnitts (1 in der Welt). */
-  children?: (unit: number, view: GeoView) => React.ReactNode;
+  children?: (unit: number) => React.ReactNode;
 }) {
   const [view, setView] = useState<GeoView>('world');
   const [x, y, w, h] = WORLD.views[view];
   const unit = w / WORLD.w;
   return (
-    <div style={{ position: 'relative' }}>
-      <svg viewBox={`${x} ${y} ${w} ${h}`} width="100%" role="img" aria-label={label}
-        style={{ display: 'block', background: 'var(--bg-2)' }}>
+    <div className="erp-map">
+      <svg viewBox={`${x} ${y} ${w} ${h}`} width="100%" role="img" aria-label={label}>
         {Object.entries(WORLD.paths).map(([code, d]) => (
           <path key={code} d={d} fill={fill(code)} fillOpacity={opacity?.(code) ?? 1}
-            stroke={stroke?.(code) ?? 'var(--bg-1)'} strokeWidth={0.7} vectorEffect="non-scaling-stroke"
-            data-tip={tip?.(code)} onClick={onSelect ? () => onSelect(code) : undefined}
-            style={onSelect ? { cursor: 'pointer' } : undefined} />
+            stroke={stroke?.(code) ?? fill(code)} strokeWidth={0.6} vectorEffect="non-scaling-stroke"
+            data-tip={tip?.(code)} data-pick={onSelect ? '' : undefined} onClick={onSelect ? () => onSelect(code) : undefined} />
         ))}
-        {children?.(unit, view)}
+        {children?.(unit)}
       </svg>
       {zoomable && (
-        <div style={{ position: 'absolute', top: 8, right: 8 }}>
-          <Segmented value={view} onChange={(v) => setView(v as GeoView)}
-            options={[{ value: 'world', label: 'Welt' }, { value: 'europe', label: 'Europa' }]} />
-        </div>
+        <Segmented value={view} onChange={(v) => setView(v as GeoView)}
+          options={[{ value: 'world', label: 'Welt' }, { value: 'europe', label: 'Europa' }]} />
       )}
     </div>
   );

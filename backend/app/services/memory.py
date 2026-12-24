@@ -1,15 +1,14 @@
 """►►► **Im Wissen suchen – nach Bedeutung, nicht nach Wörtern.** ◄◄◄ (Phase 5 §8.4)
 
-Was die Firma weiss, steht in **Notizen** und **Dokumenten**; wie sie über Vorschläge der KI
-entschied, in **entschiedenen Handgriffen** (Fälle). Jeder solche Eintrag bekommt Bedeutungs-Zahlen
+Was die Firma weiss, steht in **Notizen** und **Dokumenten**. Jeder solche Eintrag bekommt Bedeutungs-Zahlen
 (Vertex AI über ``ai.embed``, pgvector in ``ai_memory``). «Die Pumpe tropft» findet dann auch
 «Wellendichtung undicht» – andere Wörter, dieselbe Sache.
 
-* ``KINDS`` – ``handgriff`` · ``note`` · ``document``; je Art EINE Stelle, die sagt, was eingebettet
+* ``KINDS`` – ``note`` · ``document``; je Art EINE Stelle, die sagt, was eingebettet
   wird (``_TEXT``) und welche noch fehlen (``_MISSING``). Der Takt holt nach (``catch_up``).
-* **Nur, was jedes Personal sehen darf:** ein Handgriff aus einem Gespräch erst, wenn er
-  ausgeführt ist (dann steht sein Ergebnis ohnehin da), weggelegte nie. Notizen und
-  Dokumente werden beim Suchen gegen die Rechte des Lesers geprüft (``ai_tools.reader``).
+* **Nur, was jedes Personal sehen darf:** Notizen und Dokumente werden beim Suchen gegen die Rechte des
+  Lesers geprüft (``ai_tools.reader``). Ein Vorschlag der KI ist nie Wissen: sein Satz gehört der Person, die ihn
+  vorbereiten liess; was daraus wurde, steht als Notiz, Dokument oder am Datensatz.
 * ``search`` – die ähnlichsten Einträge zu einem Text, mit Datum und Datensatz.
 
 Ohne Vertex (nicht eingerichtet, Deckel, Fehler) gibt es keine Suche nach Bedeutung – sonst
@@ -33,7 +32,7 @@ from . import ai
 from ..domain.errors import Rejected
 
 #: Die Arten im Gedächtnis.
-KINDS = ("handgriff", "note", "document")
+KINDS = ("note", "document")
 #: So viele Treffer höchstens.
 FOUND = 5
 #: Ab dieser Kosinus-Distanz (0 = gleich, 2 = Gegenteil) ist nichts mehr «ähnlich».
@@ -59,22 +58,6 @@ class Found:
 # Was eingebettet wird – je Art EINE Abfrage, die Text und Datum liefert
 # ---------------------------------------------------------------------------
 
-#: Ausgeführte Handgriffe (ihr Ergebnis sieht jedes Personal); weggelegte bleiben privat. Eine
-#: Nachricht oder Notiz ist kein Fall: die Notiz steht selbst da, zweimal verdrängte sie andere Treffer. Eine
-#: private Handlung (``handgriff.private_patterns``: Personalangaben, Zeit, Lohn) nie.
-_HANDGRIFFE = """
-SELECT h.id AS ref_id, d.at, h.object_id,
-       concat('Quelle: ', CASE WHEN h.payload ->> 'mcp' IS NOT NULL THEN 'Claude' ELSE 'Gespräch' END,
-              E'\\nHandgriff: ', coalesce((SELECT x.payload ->> 'line' FROM log x WHERE x.event = 'handgriff.changed'
-                  AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1), h.payload ->> 'line'), ' (', h.payload ->> 'method', ' ',
-              h.payload ->> 'path', E')\\n⇒ ',
-              'ausgeführt') AS text
-  FROM log h
-  JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
- WHERE h.event = 'handgriff'
-   AND h.payload ->> 'path' <> '/api/v1/erp/messages'
-   AND NOT (h.payload ->> 'path') ~ :private"""
-
 #: Notizen (Wissen an einem Datensatz) – Betreff und Text, am Datensatz, an dem sie hängen.
 _NOTES = """
 SELECT m.id AS ref_id, m.at, p.object_id,
@@ -91,7 +74,7 @@ SELECT d.object_id AS ref_id, d.created_at AS at, d.object_id,
   FROM documents d
  WHERE d.deleted_at IS NULL AND d.viewers IS NULL"""
 
-_SOURCES = {"handgriff": _HANDGRIFFE, "note": _NOTES, "document": _DOCUMENTS}
+_SOURCES = {"note": _NOTES, "document": _DOCUMENTS}
 
 
 def _missing(db: Session, kind: str, limit: int) -> list[Any]:
@@ -104,14 +87,7 @@ def _missing(db: Session, kind: str, limit: int) -> list[Any]:
            f"     AND f.payload ->> 'item' = :what || s.ref_id) < :tries "
            f"ORDER BY s.at DESC LIMIT :n")
     return db.execute(text(sql), {"k": kind, "n": limit, "what": f"memory.{kind}:",
-                                  "tries": tick.TRIES, "private": _private()}).all()
-
-
-def _private() -> str:
-    """Die privaten Handlungen als EIN Muster – sie werden nie Wissen (auch keine alten Zahlen). Eines, nicht
-    vierzig: geprüft wird es an jedem Vorschlag."""
-    from . import handgriff
-    return "|".join(handgriff.private_patterns() or ["^$"])
+                                  "tries": tick.TRIES}).all()
 
 
 def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
@@ -128,7 +104,7 @@ def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
 
 
 def catch_up(db: Session, deadline: float, limit: int = PER_RUN) -> int:
-    """►► **Der Takt: was noch keine Zahlen hat** – Fälle, Notizen, Dokumente, die neuesten
+    """►► **Der Takt: was noch keine Zahlen hat** – Notizen, Dokumente, die neuesten
     zuerst. Speichert je Eintrag (``tick.each`` – einer, der wirft, zählt und hält die übrigen
     nicht auf); ohne Vertex oder am Deckel: nichts. ◄◄"""
     from . import tick
@@ -163,8 +139,7 @@ SELECT m.kind, m.ref_id, m.text, m.at, (m.embedding <=> CAST(:q AS vector)) AS d
 
 
 def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
-    """Der Datensatz je Treffer: Notiz → woran sie hängt, Dokument → es selbst, Fall → sein
-    Datensatz."""
+    """Der Datensatz je Treffer: Notiz → woran sie hängt, Dokument → es selbst."""
     out: dict[tuple[str, int], int] = {}
     notes = [r.ref_id for r in rows if r.kind == "note"]
     if notes:
@@ -173,16 +148,9 @@ def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
                                         "(SELECT id FROM messages WHERE viewers IS NULL AND is_active)"),
                                    {"ids": notes}):
             out.setdefault(("note", mid), oid)
-    cases = [r.ref_id for r in rows if r.kind == "handgriff"]
-    if cases:
-        for hid, oid in db.execute(text("SELECT id, object_id FROM log WHERE id = ANY(:ids) "
-                                        "AND payload ->> 'path' <> '/api/v1/erp/messages' "
-                                        "AND NOT (payload ->> 'path') ~ :private"),
-                                   {"ids": cases, "private": _private()}):
-            out[("handgriff", hid)] = oid
     docs = [r.ref_id for r in rows if r.kind == "document"]
     if docs:
-        # Ein gelöschtes Dokument ist kein Fall mehr – auch wenn seine Zahlen schon da sind.
+        # Ein gelöschtes Dokument ist kein Wissen mehr – auch wenn seine Zahlen schon da sind.
         for (oid,) in db.execute(text("SELECT object_id FROM documents WHERE deleted_at IS NULL "
                                       "AND object_id = ANY(:ids)"), {"ids": docs}):
             out[("document", oid)] = oid
@@ -228,6 +196,6 @@ def search(db: Session, query: str, *, actor: Optional[UserProfile],
 
 def as_lines(found: list[Found]) -> str:
     """Wissen als Text für die KI – je Treffer Datum, Art, Datensatz und Inhalt."""
-    words = {"note": "Notiz", "document": "Dokument", "handgriff": "Fall"}
+    words = {"note": "Notiz", "document": "Dokument"}
     return "\n".join(f"- {clock.day(f.at)} · {words[f.kind]} {f.ref_id} an {f.object_id}: "
                      f"{f.text.replace(chr(10), ' · ')[:600]}" for f in found) or "Nichts gefunden."

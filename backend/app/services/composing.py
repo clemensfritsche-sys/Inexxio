@@ -56,7 +56,7 @@ class Paper(BaseModel):
     title: str = Field(description=(
         "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es "
         "geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit "
-        "Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"))
+        "Lea Muster», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"))
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
     sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
     signers: list[Signatory] = Field(default_factory=list,
@@ -79,7 +79,7 @@ def title_problem(paper: Paper) -> Optional[str]:
     ``None``; ``assert_title`` weist damit ab."""
     title, art = " ".join(paper.title.split()), " ".join(paper.art.split())
     if not title:
-        return "Das Papier braucht einen Titel: worum es geht, z. B. «Arbeitsvertrag mit Thomas Stämpfli»."
+        return "Das Papier braucht einen Titel: worum es geht, z. B. «Arbeitsvertrag mit Lea Muster»."
     if title.casefold() == art.casefold():
         return (f"Der Titel sagt nur die Art «{art}» – sie steht schon im Kopf. Er sagt, worum es "
                 f"geht, z. B. «{art} mit …».")
@@ -235,8 +235,10 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
         + (f" (bei 100 %: CHF {pr.wage_100(c.monthly_wage, c.weekly_minutes, n):,.2f})".replace(",", "'")
            if n else ""),
         f"- 13. Monatslohn: {'ja' if c.thirteenth else 'nein'}",
-        "- Überstunden und Überzeit: Ausgleich durch Freizeit gleicher Dauer nach Rücksprache, "
-        "Überzeit innert 12 Monaten; sonst ausbezahlt mit 25 % Zuschlag (fest, Ziffer 13)",
+        "- Höhere leitende Tätigkeit: " + (
+            "ja – Überstunden sind mit dem Monatslohn abgegolten (Ziffer 13, Variante leitend)" if c.overtime_included
+            else "nein – Überstunden und Überzeit: Ausgleich durch Freizeit gleicher Dauer nach Rücksprache, "
+                 "Überzeit innert 12 Monaten; sonst ausbezahlt mit 25 % Zuschlag (fest, Ziffer 13)"),
         f"- Ferienwochen: {c.vacation_weeks or tk.legal_weeks_label(person.date_of_birth, c.valid_from)}"
         "; unbezahlter Urlaub kürzt den Anspruch anteilig",
         f"- Probezeit: {first.probation_months} Monat(e); Frist in der Probezeit: "

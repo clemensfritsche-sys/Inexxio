@@ -16,15 +16,17 @@ Nur der Admin (``policy`` «costs»).
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any, Iterable, Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy import any_, func
+from sqlalchemy.orm import Session, aliased
 
 from ..core import clock, locks
 from ..domain import money, policy, task_order, vat_file
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import CompanySettings, Document, Log, MoneyEvent, ObjectRef, UserProfile, VatRelease
+from ..models import BankExplanation, BankLine, CompanySettings, Document, Log, MoneyEvent, ObjectRef, UserProfile, VatRelease
 from . import address, documents, journal, log, payroll, periods, sites, tasks, vat_returns
 
 FIELD = "vat.return"
@@ -76,16 +78,16 @@ def state(db: Session, q: vat_returns.Quarter) -> dict[str, Any]:
     """Was die Ansicht über die Freigabe sagt: die Fassungen, ob sich seither etwas geändert hat, und was als Nächstes geht."""
     nr = q.company.object_id
     done, days = releases(db, nr, q.first), submitted(db, nr)
-    docs = dict(db.query(Document.id, Document.object_id).filter(
-        Document.id.in_([r.document_id for r in done])).all()) if done else {}
+    docs = {d.id: d for d in db.query(Document).filter(Document.id.in_([r.document_id for r in done]))} if done else {}
+    urls = documents.file_urls(db, docs.values())
     problem = release_problem(q, done)
     closed = periods.closed_until(db, nr)
     return {"checksum": q.checksum, "problem": problem[1] if problem else None,
             "changed": bool(done) and done[-1].checksum != q.checksum,
-            "correction": any(r.id in days for r in done),
+            "correction": any(r.id in days for r in done), "to_pay": unpaid(db, [nr])[nr].get(q.first),
             "closes": None if closed is not None and closed >= end_of(q.first) else end_of(q.first),
             "releases": [{"id": r.id, "n": r.n, "correction": r.correction, "payable": r.payable,
-                          "day": clock.local_day(r.created_at), "document": docs[r.document_id],
+                          "day": clock.local_day(r.created_at), "document": docs[r.document_id].object_id, "url": urls[r.document_id], "filename": docs[r.document_id].filename,
                           "submitted": days.get(r.id)} for r in reversed(done)]}
 
 
@@ -225,16 +227,43 @@ def open_quarters(db: Session, companies: Iterable[CompanySettings]) -> dict[int
     return out
 
 
+def unpaid(db: Session, companies: Iterable[int]) -> dict[int, dict[date, Decimal]]:
+    """►► **Eingereicht, aber noch nicht bezahlt** ◄◄ – je Gesellschaft die Quartale mit dem Betrag, der noch fehlt. Bezahlt ist, was an
+    Bankzeilen «MWST bezahlt oder erhalten» heisst; was davon je Quartal offen bleibt, sagt ``vat_return.unpaid``."""
+    out: dict[int, dict[date, Decimal]] = {nr: {} for nr in companies}
+    days = submitted(db, *out)
+    owed: dict[int, dict[date, Decimal]] = {nr: {} for nr in out}
+    for nr, first, rid, payable in db.query(VatRelease.company_object_id, VatRelease.quarter, VatRelease.id, VatRelease.payable).filter(
+            VatRelease.company_object_id.in_(out)).order_by(VatRelease.quarter, VatRelease.n):
+        if rid in days:
+            owed[nr][first] = payable
+    if not any(owed.values()):
+        return out
+    undone = aliased(BankExplanation)
+    paid = dict(db.query(BankExplanation.company_object_id, func.sum(-BankLine.amount * func.coalesce(MoneyEvent.rate, 1))).join(
+        BankLine, BankLine.id == any_(BankExplanation.line_ids)).outerjoin(
+        MoneyEvent, MoneyEvent.id == BankExplanation.money_event_id).outerjoin(undone, undone.undoes_id == BankExplanation.id).filter(
+        BankExplanation.company_object_id.in_(out), BankExplanation.word == "vat", BankExplanation.undoes_id.is_(None),
+        undone.id.is_(None)).group_by(BankExplanation.company_object_id).all())
+    for nr, quarters in owed.items():
+        out[nr] = {first: chf.quantize(Decimal("0.01")) for first, chf in vr.unpaid(quarters, paid.get(nr, Decimal(0))).items()}
+    return out
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
-    """►► **«MWST Q1 einreichen»** – ab dem ersten Tag nach dem Quartal bis «Eingereicht», fällig mit der Frist der ESTV; nur
-    der Admin, ohne Betrag. ◄◄ Nur Gesellschaften in der Schweiz und in Liechtenstein."""
+    """►► **«MWST einreichen»** – ab dem ersten Tag nach dem Quartal bis «Eingereicht»; danach **«MWST bezahlen»** bis zur Bankzeile. ◄◄
+    Beide fällig mit der Frist der ESTV; nur der Admin, ohne Betrag. Nur Gesellschaften in der Schweiz und in Liechtenstein."""
     if vr.next_start(vat_returns.FIRST) > clock.today():
         return []
     firms = [c for c in sites.selectable_companies(db) if address.iso2(c.country) in ("CH", "LI")]
-    return [tasks.Task(key=f"vat-return:{nr}:{vr.quarter_of(first)}", object_id=nr, part=SECTION,
-                       since=tasks.start_of(vr.next_start(first)), competence=None, rule="costs",
-                       timing=task_order.deadline(vr.due_day(first)))
-            for nr, quarters in open_quarters(db, firms).items() for first in quarters]
+    todo = [_task(f"vat-return:{nr}:", nr, first) for nr, quarters in open_quarters(db, firms).items() for first in quarters]
+    return todo + [_task(f"vat-pay:{nr}:", nr, first) for nr, quarters in unpaid(db, [c.object_id for c in firms]).items()
+                   for first in quarters]
+
+
+def _task(key: str, nr: int, first: date) -> tasks.Task:
+    return tasks.Task(key=f"{key}{vr.quarter_of(first)}", object_id=nr, part=SECTION, since=tasks.start_of(vr.next_start(first)),
+                      competence=None, rule="costs", timing=task_order.deadline(vr.due_day(first)))
 
 
 tasks.source(lambda db, staff, now: _tasks(db))

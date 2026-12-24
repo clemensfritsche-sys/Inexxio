@@ -11,7 +11,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Search, CheckCircle2, LocateFixed, Loader2 } from 'lucide-react';
 import { useGoogleMaps } from '@/lib/use-google-maps';
-import { Field, SelectField } from '@/components/form/field';
+import { Field, FieldFrame, SelectField } from '@/components/form/field';
 import { useT } from '@/lib/lang';
 import { COMPANY_COUNTRIES, COUNTRY_ALIASES, lookup } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
@@ -82,7 +82,7 @@ export function AddressField({
   showStreet2?: boolean;
   showRegion?: boolean;
   label?: string;
-  /** Pflichtangabe – «· fehlt» an der Beschriftung, solange nichts erfasst ist (wie `Field`). */
+  /** Pflichtangabe – «| fehlt» an der Beschriftung, solange nichts erfasst ist (wie `Field`). */
   required?: boolean;
 }) {
   const t = useT();
@@ -110,11 +110,6 @@ export function AddressField({
   valueRef.current = value;
 
   const missing = required && !hasAddress(value);
-  // Dieselbe Beschriftung wie jedes Feld (`form/field`); im Suchmodus gehört sie zum Suchfeld.
-  const mark = missing && <em>{SEP}{t('fehlt')}</em>;
-  const labelNode = (searching || !hasAddress(value)) && !manual
-    ? <label htmlFor={searchId} className="kt-f-label">{label}{mark}</label>
-    : <span className="kt-f-label">{label}{mark}</span>;
 
   /** **Standort verwenden**: GPS → Geocoder → derselbe Zweig wie ein Suchtreffer (`applyPlace`). */
   function useMyLocation() {
@@ -186,7 +181,7 @@ export function AddressField({
     return (
       <div style={S.wrap}>
         <div style={S.head}>
-          {labelNode}
+          <span className="kt-f-label">{label}{missing && <em>{SEP}{t('fehlt')}</em>}</span>
           {usable && (
             <button type="button" onClick={() => { setWantsManual(false); setSearching(true); }} style={S.link}>
               <Search size={12} /> {t('Stattdessen suchen')}
@@ -212,32 +207,34 @@ export function AddressField({
   if (searching || !hasAddress(value)) {
     return (
       <div style={S.wrap}>
-        <div style={S.head}>
-          {labelNode}
-          {hasAddress(value) && (
+        <FieldFrame id={searchId} label={label} mark={missing && 'missing'}
+          note={locateError ? { text: locateError, tone: 'warning' } : null}
+          aside={hasAddress(value) && (
             <button type="button" onClick={() => setSearching(false)} style={S.link}>{t('Abbrechen')}</button>
+          )}>
+          {(id) => (
+            <div style={{ position: 'relative' }}>
+              <Search size={18} style={S.searchIcon} />
+              {/* eslint-disable-next-line no-restricted-syntax -- Suchfeld (Google Places): der Text sucht eine Anschrift, er ist nicht ihr Wert. */}
+              <input
+                ref={inputRef}
+                id={id}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('Adresse suchen – z. B. Musterstrasse 12, Zürich')}
+                autoComplete="off"
+                className="kt-input"
+                style={S.search}
+                // Enter wählt den Vorschlag, statt das Formular abzuschicken.
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && document.querySelector('.pac-container:not([style*="display: none"])')) {
+                    e.preventDefault();
+                  }
+                }}
+              />
+            </div>
           )}
-        </div>
-        <div style={{ position: 'relative' }}>
-          <Search size={18} style={S.searchIcon} />
-          {/* eslint-disable-next-line no-restricted-syntax -- Suchfeld (Google Places): der Text sucht eine Anschrift, er ist nicht ihr Wert. */}
-          <input
-            ref={inputRef}
-            id={searchId}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('Adresse suchen – z. B. Musterstrasse 12, Zürich')}
-            autoComplete="off"
-            className="kt-input"
-            style={S.search}
-            // Enter wählt den Vorschlag, statt das Formular abzuschicken.
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && document.querySelector('.pac-container:not([style*="display: none"])')) {
-                e.preventDefault();
-              }
-            }}
-          />
-        </div>
+        </FieldFrame>
         {/* Zwei Auswege: der eigene Standort und die manuelle Erfassung. */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           {usable && typeof navigator !== 'undefined' && 'geolocation' in navigator && (
@@ -250,7 +247,6 @@ export function AddressField({
             {t('Adresse nicht gefunden? Manuell erfassen')}
           </button>
         </div>
-        {locateError && <p style={{ ...S.note, color: 'var(--warning)' }}>{locateError}</p>}
       </div>
     );
   }
@@ -263,22 +259,24 @@ export function AddressField({
     ?? value.country;
   return (
     <div style={S.wrap}>
-      <div style={S.head}>
-        {labelNode}
+      <FieldFrame label={label} aside={(
         <button type="button" onClick={() => setSearching(true)} style={S.link}>
           <Pencil size={12} /> {t('Ändern')}
         </button>
-      </div>
-      <div className="kt-addr-sum" style={S.summary}>
-        <CheckCircle2 size={15} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
-        <div style={{ minWidth: 0 }}>
-          <div style={S.line1}>{value.street}</div>
-          {showStreet2 && value.street2 && <div style={S.line2}>{value.street2}</div>}
-          <div style={S.line2}>{[value.zip, value.city].filter(Boolean).join(' ')}</div>
-          {showRegion && value.region && <div style={S.line2}>{value.region}</div>}
-          <div style={S.line2}>{countryLabel}</div>
-        </div>
-      </div>
+      )}>
+        {(id) => (
+          <div id={id} className="kt-box" style={S.summary}>
+            <CheckCircle2 size={15} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={S.line1}>{value.street}</div>
+              {showStreet2 && value.street2 && <div style={S.line2}>{value.street2}</div>}
+              <div style={S.line2}>{[value.zip, value.city].filter(Boolean).join(' ')}</div>
+              {showRegion && value.region && <div style={S.line2}>{value.region}</div>}
+              <div style={S.line2}>{countryLabel}</div>
+            </div>
+          </div>
+        )}
+      </FieldFrame>
       {/* Adresszusatz nur, wenn befüllt oder ausdrücklich gewünscht. */}
       {showStreet2 && (value.street2 || street2Open ? (
         <Line name="street2" label={t('Adresszusatz (c/o, Postfach)')} value={value.street2 ?? ''} onChange={set('street2')} wide />
@@ -313,7 +311,7 @@ function Pick({ name, label, value, onChange, options }: {
   );
 }
 
-/** Die Teile um die Felder: ruhige Wörter, graue Flächen ohne Rahmen – wie im Konto. */
+/** Die Teile um die Felder: ruhige Wörter. */
 const S: Record<string, React.CSSProperties> = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 10 },
   head: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 20 },
@@ -334,11 +332,11 @@ const S: Record<string, React.CSSProperties> = {
   },
   locate: {
     display: 'inline-flex', alignItems: 'center', gap: 6, height: 36, padding: '0 14px',
-    borderRadius: 999, border: '1px solid var(--border-2)', background: 'var(--bg-1)',
+    borderRadius: 'var(--r)', border: '1px solid var(--border-2)', background: 'var(--bg-1)',
     font: '500 13px var(--font-body)', color: 'var(--fg-1)', cursor: 'pointer',
   },
-  /** Die Fläche selbst setzt `.kt-addr-sum` – grau auf der Seite, weiss in einer grauen Karte. */
-  summary: { display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 14 },
+  /** Rahmen und Fläche setzt `.kt-box`. */
+  summary: { display: 'flex', gap: 10, padding: '14px 16px' },
   line1: { font: '500 15px var(--font-body)', color: 'var(--fg-1)' },
   line2: { font: '400 14px var(--font-body)', color: 'var(--fg-3)' },
   note: { font: '400 13px var(--font-body)', color: 'var(--fg-3)', margin: 0 },

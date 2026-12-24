@@ -9,7 +9,7 @@ Tarifdatei und Abrechnung, wer was sieht, das Log, die Aufgaben.
 
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -212,7 +212,7 @@ def test_missing_facts_are_named(db, clock):
 
 # ── Zahlungsdatei und bezahlt ─────────────────────────────────────────────────────
 
-def test_the_payment_file_its_rules_and_paid(db, office):
+def test_the_payment_file_its_rules_and_paid(db, office, clock):
     company, admin, anna = office
     [row] = _release(db, admin, company)
     doc, msg_id = payroll.make_file(db, admin, company.object_id, JAN)
@@ -234,9 +234,12 @@ def test_the_payment_file_its_rules_and_paid(db, office):
         payroll.make_file(db, admin, company.object_id, JAN)
     with pytest.raises(Invalid):
         payroll.paid(db, admin, company.object_id, JAN, date(2027, 2, 1))       # Zukunft
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg_id
+    with pytest.raises(Invalid, match="erst am"):
+        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20))      # vor der Ausführung
+    clock["t"] = datetime(2027, 1, 25, 9, 0, tzinfo=ZONE)
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg_id
     with pytest.raises(Conflict):
-        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20))
+        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22))
     db.flush()
     assert payroll_view.state_of(db, row) == "paid"
     assert payroll_view.payments(db, admin, company.object_id)["months"][0]["state"] == "paid"
@@ -266,11 +269,12 @@ def test_a_second_file_holds_only_the_slips_in_no_file(db, office, clock):
     # Beide Dateien bleiben, jede in ihrem Teil; «bezahlt» nimmt die älteste offene zuerst.
     assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-1").id == doc1.id
     assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-2").id == doc2.id
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg1
+    clock["t"] = datetime(2027, 1, 25, 9, 0, tzinfo=ZONE)
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg1
     db.flush()
     view = payroll_view.run(db, admin, company.object_id, JAN)
     assert [f["msg_id"] for f in view["files"]] == [msg1, msg2] and view["file"]["msg_id"] == msg2
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg2
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg2
 
 
 def test_a_file_waits_while_a_released_slip_changed(db, office):
@@ -292,10 +296,18 @@ def test_releasing_a_month_again_after_a_later_one_is_409(db, office, clock):
     _release(db, admin, company)
     clock["t"] = datetime(2027, 2, 10, 9, 0, tzinfo=ZONE)
     _release(db, admin, company, date(2027, 2, 1))
-    payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("100.00"), "vergessen")
+    # Eine Zeile im Januar würde nie bezahlt: sie wird schon beim Schreiben abgewiesen.
+    with pytest.raises(Conflict) as never:
+        payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("100.00"), "vergessen")
+    assert never.value.code == "later" and never.value.field == "month"
+    # Ändert sich der Januar trotzdem (eine Angabe rückwirkend), zeigt der Lauf ihn eingefroren mit Hinweis.
+    staff_facts.write(db, admin, anna, kind="company_car", value={"price": "43000.00"}, valid_from=JAN)
     db.flush()
+    now = payroll.compute(db, anna, company.object_id, JAN)
+    [look] = payroll.preview(db, admin, company.object_id, JAN)
+    assert look.closed and look.checksum == look.released.checksum != now.checksum and "weniger" in look.drift
     with pytest.raises(Conflict) as later:
-        _release(db, admin, company)
+        payroll.release(db, admin, company.object_id, JAN, {anna.object_id: now.checksum})
     assert later.value.code == "later" and "Februar 2027" in str(later.value)
 
 
@@ -456,8 +468,8 @@ def test_the_run_events_are_only_in_the_admins_history(db, office):
     company, admin, anna = office
     _release(db, admin, company)
     colleague = new_person(db, "employee")
-    assert "pay.released" in str(history.page(db, company.object_id, admin, changes=True).model_dump())
-    assert "pay.released" not in str(history.page(db, company.object_id, colleague, changes=True).model_dump())
+    assert "pay.released" in str(history.page(db, company.object_id, admin).model_dump())
+    assert "pay.released" not in str(history.page(db, company.object_id, colleague).model_dump())
 
 
 # ── Aufgaben (Plan §10) ────────────────────────────────────────────────────────────
@@ -485,7 +497,9 @@ def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     assert since <= uhr.today() < due == date(2027, 1, 22) and group == task_order.TODAY
     payroll.make_file(db, admin, company.object_id, JAN)
     db.flush()
-    assert _pay_tasks(db, company) == []
+    # Die Datei allein zahlt nichts: ab ihr steht die Aufgabe, fällig am Ausführungstag.
+    assert _pay_tasks(db, company) == ["pay-paid"]
+    assert _deadline(db, company, "pay-paid")[1] == date(2027, 1, 22)
     clock["t"] = datetime(2027, 1, 26, 9, 0, tzinfo=ZONE)
     assert _pay_tasks(db, company) == ["pay-paid"]
     payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 25))
@@ -611,8 +625,9 @@ def test_the_report_reads_the_town_frozen_in_the_slip(db, office, clock):
 
 
 def test_a_new_home_within_the_month_halts(db, office, clock):
-    """Befund Review W6 – ein Wechsel im Monat hält an (Kantonswechsel im Monat ist nicht gebaut).
-    Gegenprobe: im Januar (die Anschrift kam mit dem Eintritt) hält nichts an."""
+    """Befund Review W6 – ein Wechsel des Wohnkantons im Monat hält an (nicht gebaut). Gegenproben: im Januar
+    (die Anschrift kam mit dem Eintritt) hält nichts an; ein Umzug im selben Kanton auch nicht – die Bug-Form
+    hielt jeden Umzug an. Auch die geänderte Anschrift zählt, nicht nur eine neue."""
     company, admin, anna = office
     clock["t"] = EARLY
     ivo = _foreign(db, admin, company)
@@ -624,9 +639,17 @@ def test_a_new_home_within_the_month_halts(db, office, clock):
     address_book.add(db, ivo, {"street1": "Dorfstrasse 1", "zip": "9200", "city": "Gossau",
                                "country": "CH", "region": "SG", "is_default_delivery": True})
     db.flush()
-    feb = payroll.compute(db, ivo, company.object_id, date(2027, 2, 1))
-    assert any("Anschrift änderte sich im Februar 2027" in h for h in feb.halts), feb.halts
+    assert not payroll.compute(db, ivo, company.object_id, date(2027, 2, 1)).halts, "St. Gallen → Gossau"
     assert not payroll.compute(db, ivo, company.object_id, JAN).halts
+    a = address_book.default(db, ivo.id, "delivery", address_book.PRIVATE)
+    address_book.change(db, ivo, a.id, {"city": "Frauenfeld", "zip": "8500", "region": "TG"})
+    db.flush()
+    # Das Log trägt die Zeit der Datenbank, nicht die der Uhr hier – darum der Monat von heute.
+    first = datetime.now(ZONE).date().replace(day=1)
+    a.created_at = datetime(2020, 1, 1, tzinfo=ZONE)
+    db.flush()
+    assert "Wohnkanton änderte sich seit dem 1. " in (payroll.moved_in(db, ivo, first) or "")
+    assert payroll.moved_in(db, ivo, (first + timedelta(days=32)).replace(day=1)) is None, "danach nicht mehr"
 
 
 def test_the_withholding_registration_is_due_eight_days_after_the_start(db, office, clock):

@@ -1,28 +1,31 @@
 import logging
 import re
+import time
 import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import HTTPConnection
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from .core.config import get_settings
-from .domain.errors import Rejected, rejected
+from .domain.errors import Invalid, Rejected, rejected
 from .core import locks, outside
+from .core.body_limit import BodyLimit
 from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .routers import (
-    access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
+    access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
     health, history, internal, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
-    public_documents, recordings, site_stats, spam, tasks, templates, timekeeping,
+    public_documents, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
 
@@ -48,8 +51,8 @@ def _log_secrets() -> dict[str, list[str]]:
 
 def _sync_database_rules(db) -> None:
     """**Zeiteinträge sind append-only, und jede Änderung steht im Log – das steht in der
-    Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu geschrieben
-    (``log.append_only_sql`` · ``log.triggers_sql``): kommt eine neue Tabelle ins Modell, gilt
+    Datenbank.** Die Trigger folgen bei jedem Start aus der Fachschicht
+    (``log.append_only_sql`` · ``log.triggers_sql``) – geschrieben wird nur, wer nicht genau so dasteht: kommt eine neue Tabelle ins Modell, gilt
     es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
     Ding sie hängt), startet der Dienst nicht."""
     db.execute(text(log_domain.append_only_sql()))
@@ -94,16 +97,41 @@ def _seal(db) -> None:
         report.info(f"Log versiegelt: {done} Tag(e)")
 
 
-def _startup() -> None:
-    """Was aus dem Code folgt – das Schema baut allein die Migration (``start.sh``)."""
+#: So oft versucht der Start, die Regeln zu schreiben, und so viele Sekunden dazwischen (zusammen rund 40 Sekunden –
+#: Cloud Run gibt einem Start vier Minuten).
+RULES_TRIES, RULES_PAUSE = 15, 2.0
+
+
+def _write_rules() -> None:
+    """Die Regeln der Datenbank in einer Transaktion: ganz oder gar nicht."""
     db = system_session("start")
     try:
         # einmal zur Zeit je Datenbank: Worker und Instanzen warten aufeinander
         locks.xact(db, locks.STARTUP)
+        locks.brief(db)
         _sync_database_rules(db)
         db.commit()
     finally:
         db.close()
+
+
+def _rules() -> None:
+    """►► **Der Start hält das laufende ERP nie auf.** ◄◄ Ist ein Trigger zu schreiben und braucht jemand die Tabelle gerade
+    (die KI antwortet in einem Gespräch), gibt er nach kurzer Zeit nach (``locks.BRIEF``) und versucht es wieder. Wird sie
+    nicht frei, startet der Dienst nicht – die bisherige Revision läuft weiter."""
+    for left in reversed(range(RULES_TRIES)):
+        try:
+            return _write_rules()
+        except OperationalError as exc:
+            if not left or not locks.gave_way(exc):
+                raise
+            report.info("Start: eine Tabelle ist gerade gesperrt – neuer Versuch", left=left)
+            time.sleep(RULES_PAUSE)
+
+
+def _startup() -> None:
+    """Was aus dem Code folgt – das Schema baut allein die Migration (``start.sh``)."""
+    _rules()
     _seed("Betreiber", _ensure_operator)
     _seed("Rechtstexte", _adopt_documents)
     _seed("Siegel des Logs", _seal)
@@ -124,14 +152,43 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def _null_path(value, path: str = "") -> str | None:
+    """Der Pfad des ersten Texts mit einem Nullzeichen («lines.0.text») – oder ``None``."""
+    if isinstance(value, str):
+        return path if "\x00" in value else None
+    pairs = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    return next((found for k, v in pairs
+                 if (found := _null_path(v, f"{path}.{k}" if path else str(k))) is not None), None)
+
+
+async def no_null_characters(conn: HTTPConnection) -> None:
+    """►► **Ein Nullzeichen im Text ist eine Abweisung mit ihrem Feld** – die Datenbank kann es nicht speichern
+    (sonst 500). Eine Stelle für jede Route mit JSON; es kommt nur beim Kopieren aus fremden Dateien vor. ◄◄"""
+    if not isinstance(conn, Request) or "json" not in conn.headers.get("content-type", ""):
+        return
+    if b"\\u0000" not in await conn.body():
+        return
+    try:
+        path = _null_path(await conn.json())
+    except ValueError:
+        return                                      # kein gültiges JSON – das weist die Prüfung der Eingabe ab
+    if path is not None:
+        raise Invalid("Dieser Text enthält ein unsichtbares Zeichen, das sich nicht speichern lässt – tippe ihn neu.",
+                      field=path or None)
+
+
 app = FastAPI(
+    dependencies=[Depends(no_null_characters)],
     title=settings.app_name,
     version=settings.app_version,
+    # Der Bauplan der Schnittstelle ist nicht öffentlich – MCP, Export und Tests lesen ``app.openapi()``.
+    openapi_url="/openapi.json" if settings.debug else None,
     docs_url="/api/docs" if settings.debug else None,
     redoc_url="/api/redoc" if settings.debug else None,
     lifespan=lifespan,
 )
 
+app.add_middleware(BodyLimit, routes=lambda: app.routes)      # zuinnerst: auch das 413 trägt CORS
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
@@ -326,7 +383,7 @@ app.include_router(pay.me_pay_router)
 app.include_router(tasks.router)
 app.include_router(spam.router)
 app.include_router(assistant.router)
-app.include_router(recordings.router)
+app.include_router(dictation.router)
 app.include_router(internal.router)
 app.include_router(mcp.router)
 app.include_router(site_stats.router)

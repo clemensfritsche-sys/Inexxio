@@ -5,15 +5,12 @@
   "Alles zu {label}": "Tutto su {label}",
   "Übersicht und alle Leistungen": "Panoramica e tutte le prestazioni",
   "Mit E-Mail-Link, Google oder Passkey – ohne Passwort.": "Con link via e-mail, Google o passkey – senza password.",
-  "Mein Profil": "Il mio profilo",
-  "Person, Firma und Adressbuch an einem Ort.": "Persona, ditta e rubrica in un unico posto.",
   "Auf diesem Gerät abmelden.": "Esci su questo dispositivo.",
   "Mein Konto": "Il mio conto",
   "Angemeldet": "Connesso",
   "zur Startseite": "alla pagina iniziale",
   "{phone} anrufen": "Chiamare il {phone}",
   "Hauptnavigation": "Navigazione principale",
-  "Hauptnavigation (mobil)": "Navigazione principale (mobile)",
   "Untermenü {label}": "Sottomenu {label}",
   "Sprache: {name}": "Lingua: {name}",
   "Aktuelle Sprache": "Lingua attuale",
@@ -89,5 +86,8 @@
   "Genf": "Ginevra",
   "Meinten Sie {mail}?": "Intendeva {mail}?",
   "Fussnoten": "Note",
-  "Zurück zur Stelle {n}": "Torna al richiamo {n}"
+  "Zurück zur Stelle {n}": "Torna al richiamo {n}",
+  "Anfrage": "Richiesta",
+  "Konto": "Conto",
+  "Sprache": "Lingua"
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Check, ChevronDown, PenLine, ScanLine, ShieldCheck, Undo2, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ListChecks, PenLine, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { feedKey } from '@/lib/feed';
@@ -11,7 +11,7 @@ import { STEP_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
 import { formatObjectId } from '@/lib/utils';
-import { checkSentences, crewText, doLabel, initialUses, leadStep, materialUnscanned, openUnits, progressText, stepActive, stepState, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
+import { checkSentences, crewText, doLabel, initialUses, leadStep, lockText, materialUnscanned, missingUses, openUnits, progressText, stepActive, stepState, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { jumpToPart } from '@/lib/jump';
 import { useTodoAt } from '@/lib/todo';
@@ -23,11 +23,14 @@ import { GateLock } from '@/components/erp/gate-lock';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { SlideRail } from '@/components/erp/ui/slide-rail';
 import { hm } from '@/components/erp/time/time-ui';
+import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
 import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
-import { answersOut, pointsFor, type AnswerDraft } from '@/lib/check-answers';
+import { groupNr } from '@/lib/ident';
+import { answersOut, missingAnswers, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
 import { FactUses, MaterialBlock, UseInputs, UsePlans } from './order-uses';
 import { StepTermin, useOrderDates } from './order-dates';
@@ -47,6 +50,9 @@ const UNIT_CFG: Record<keyof typeof STEP_WORDS.state, StatusCfg> = {
   wait: { label: STEP_WORDS.state.wait, ...TONE.closed },
   blocked: { label: STEP_WORDS.state.blocked, ...TONE.danger },
 };
+
+/** **Das Sprungziel des Abschnitts «Schritte»** (`data-todo`). */
+export const ORDER_STEPS_PART = 'schritte';
 
 /** Die Schritte als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */
 export function useOrderSteps(order: number) {
@@ -78,7 +84,7 @@ export function OrderStepsCard({ order }: { order: number }) {
   if (data && !data.steps.length) return null;
   const lead = data ? leadStep(data.steps) : null;
   return (
-    <Card title="Schritte" jump fold={{ line: data ? progressText(data) : 'wird geladen', parts: stepParts(data) }}
+    <Card title="Schritte" icon={ListChecks} jump anchor={ORDER_STEPS_PART} fold={{ line: data ? progressText(data) : 'wird geladen', parts: stepParts(data) }}
       info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, hat ihn; seine Zeit läuft auf diesen Auftrag.">
       {!data ? <Skeleton lines={3} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -184,7 +190,7 @@ function Crew({ task, order }: { task: NonNullable<OrderStep['task']>; order: nu
       </div>
       {task.join && task.join_note && <Quiet>{task.join_note}</Quiet>}
       {away && <Quiet>
-        Deine Zeit läuft auf {formatObjectId(away.object_id)} {away.name ?? ''}{word ? ` – mit «${word}» läuft sie hier.` : '.'}
+        Deine Zeit läuft auf <ObjId value={away.object_id} /> {away.name ?? ''}{word ? ` – mit «${word}» läuft sie hier.` : '.'}
       </Quiet>}
     </>
   );
@@ -220,26 +226,26 @@ function StepActions({ order, step, data, open, lead, onDone }: {
     }],
     onComplete: (ids, via) => { if (ids[0] != null) chosen(ids[0], via === 'scan'); },
   });
-  // Schwarz ist genau ein Knopf: am Schritt, der dran ist – und steht eine Eingabe offen, ihr «Erledigen».
-  const tone = lead && !pending && !skip ? 'primary' : 'neutral';
+  // Schwarz ist genau eine Bahn: am Schritt, der dran ist – und steht eine Eingabe offen, die an ihrem Ende. Was der
+  // Griff auslöst, ist dasselbe wie eh und je: scannen, die Eingabe öffnen oder gleich erledigen.
+  const opens = asks || !!unitOf(null)?.early;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {!pending && (
+        <SlideRail label={doLabel(step)} hint={pieces.length ? 'Schieben und scannen' : opens ? 'Schieben und eingeben' : undefined}
+          quiet={!lead || skip} busy={act.busy} failed={!!act.error} onDone={pieces.length ? viaScan : () => chosen(null, false)} />
+      )}
       <Steady>
-        {pieces.length ? <>
-          <ActionButton icon={ScanLine} label={doLabel(step)} worded tone={tone} height={ACT_H.main}
-            disabled={act.busy} onClick={viaScan} />
+        {(pieces.length > 0 || pending) && (
           <ActionButton icon={pending ? X : PenLine} label={pending ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy}
             onClick={() => setPending(pending ? null : { piece: pieces[0], scanned: false })} />
-        </> : (
-          <ActionButton icon={Check} label={doLabel(step)} worded tone={tone} height={ACT_H.main}
-            disabled={act.busy} onClick={() => chosen(null, false)} />
         )}
         {step.may_skip && (
           <ActionButton icon={skip ? X : Ban} label={skip ? 'Schliessen' : 'Nicht nötig'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setSkip(!skip)} />
         )}
       </Steady>
       {pending && (
-        <DoneForm key={pending.piece ?? 0} order={order} step={step} open={open} data={data} pending={pending} busy={act.busy}
+        <DoneForm key={pending.piece ?? 0} order={order} step={step} open={open} data={data} pending={pending} busy={act.busy} failed={!!act.error}
           onPiece={(piece) => setPending({ piece, scanned: false })}
           onDone={(reason, drafts, used) => done(pending.piece, pending.scanned, reason, drafts, used)} />
       )}
@@ -251,14 +257,14 @@ function StepActions({ order, step, data, open, lead, onDone }: {
 
 function pieceLabel(piece: number, data: Steps): string {
   const p = data.pieces.find((x) => x.object_id === piece);
-  return p ? `Stück von ${p.article}-${p.version}` : 'Stück';
+  return p ? `Stück von ${groupNr(`${p.article}-${p.version}`)}` : 'Stück';
 }
 
 /** Vor dem Erledigen: **an welchem Stück** (auch nach dem Scan), die Antworten und das Material – und EINE Frage «Warum
  *  ohne Scan?» für Stück und Material zusammen (R57). Je Stück eine eigene Eingabe: ein Wechsel beginnt leer. */
-function DoneForm({ order, step, open, data, pending, busy, onPiece, onDone }: {
+function DoneForm({ order, step, open, data, pending, busy, failed, onPiece, onDone }: {
   order: number; step: OrderStep; open: Unit[]; data: Steps; pending: { piece: number | null; scanned: boolean };
-  busy: boolean; onPiece: (p: number) => void;
+  busy: boolean; failed: boolean; onPiece: (p: number) => void;
   onDone: (reason: string | null, drafts: Record<number, AnswerDraft>, used: Record<number, UseDraft>) => void;
 }) {
   const [reason, setReason] = useState('');
@@ -268,10 +274,15 @@ function DoneForm({ order, step, open, data, pending, busy, onPiece, onDone }: {
   const trace = data.pieces.find((p) => p.object_id === piece)?.trace;
   const unit = open.find((u) => (u.piece ?? null) === piece);
   const loose = materialUnscanned(step, used);
+  const points = pointsFor(step, false);
+  // Der Grund ist Pflicht wie am Server (R57): am Stück mit Rückverfolgung und an jedem Material ohne Scan.
+  const needsReason = loose || (!scanned && (trace === 'single' || trace === 'lot'));
+  const missing = [...missingUses(step, used), ...missingAnswers(points, drafts, trace === 'lot'),
+    ...(needsReason && !reason.trim() ? ['Grund, warum ohne Scan'] : [])];
   return (
     <div className="erp-box">
       <strong style={{ fontSize: 13 }}>
-        {joined([`${step.what} erledigen`, piece != null ? `Stück ${formatObjectId(piece)}` : null, unit?.rework])}
+        <IdentText text={joined([`${step.what} erledigen`, piece != null ? `Stück ${formatObjectId(piece)}` : null, unit?.rework])} />
       </strong>
       {!scanned && open.length > 1 && piece != null && (
         <Segmented value={String(piece)} onChange={(v) => onPiece(Number(v))}
@@ -279,17 +290,15 @@ function DoneForm({ order, step, open, data, pending, busy, onPiece, onDone }: {
       )}
       {unit?.early && <Quiet>{unit.early}</Quiet>}
       <UseInputs step={step} drafts={used} onChange={setUsed} />
-      <AnswerForm order={order} points={pointsFor(step, false)} lot={trace === 'lot'} drafts={drafts}
+      <AnswerForm order={order} points={points} lot={trace === 'lot'} drafts={drafts}
         onChange={setDrafts} remoteOk={false} pass={(unit?.passes ?? 0) + 1} unit={piece == null ? 'der Auftrag' : undefined} />
       {((!scanned && piece != null) || loose) && (
         <Field name="reason" label="Warum ohne Scan?" value={reason} onChange={setReason} maxLength={2000}
-          required={loose || (!scanned && (trace === 'single' || trace === 'lot'))}
+          required={needsReason}
           info="Für das Stück und das Material. Pflicht bei einem Stück mit Rückverfolgung und bei jedem Material, damit nachvollziehbar bleibt, woran und woraus gearbeitet wurde." />
       )}
-      <Steady>
-        <ActionButton icon={Check} label="Erledigen" tone="primary" height={ACT_H.main} disabled={busy}
-          onClick={() => onDone(reason.trim() || null, drafts, used)} />
-      </Steady>
+      <SlideRail label={doLabel(step)} lock={lockText(missing)} busy={busy} failed={failed}
+        onDone={() => onDone(reason.trim() || null, drafts, used)} />
     </div>
   );
 }
@@ -336,13 +345,13 @@ function FactRow({ order, f }: { order: number; f: StepFact }) {
   const undo = (why: string | null) => void act.run(async () => { await api.stepUndo(order, f.id, why); setAsking(false); });
   const struck = f.undone_by != null;
   const line = joined([
-    `${f.step}. ${f.what}`, lookup(STEP_WORDS.kind, f.kind), f.piece != null ? String(f.piece).padStart(9, '0') : null,
+    `${f.step}. ${f.what}`, lookup(STEP_WORDS.kind, f.kind), f.piece != null ? formatObjectId(f.piece) : null,
     f.kind === 'done' ? (f.scanned ? 'gescannt' : 'ohne Scan') : null, f.by,
   ]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-        <span style={{ textDecoration: struck ? 'line-through' : undefined, color: struck ? 'var(--fg-3)' : 'var(--fg-2)' }}>{line}</span>
+        <span style={{ textDecoration: struck ? 'line-through' : undefined, color: struck ? 'var(--fg-3)' : 'var(--fg-2)' }}><IdentText text={line} /></span>
         <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={formatWhen(f.at).title}>{formatWhen(f.at).text}</span>
         {f.may_undo && !f.undo_needs_reason && (
           <ActionButton icon={Undo2} label="Rückgängig" disabled={act.busy} onClick={() => undo(null)} />
@@ -384,7 +393,7 @@ export function CorrectForm({ order, data, f, a, onDone }: { order: number; data
   const lifts = a.good === false && step?.units.some((u) => (u.piece ?? null) === (f.piece ?? null) && u.state === 'blocked');
   return (
     <div className="erp-box">
-      <strong style={{ fontSize: 13 }}>{joined(['Berichtigen', f.piece != null ? `Stück ${formatObjectId(f.piece)}` : null])}</strong>
+      <strong style={{ fontSize: 13 }}><IdentText text={joined(['Berichtigen', f.piece != null ? `Stück ${formatObjectId(f.piece)}` : null])} /></strong>
       {lifts && stays && <Quiet>Berichtigt ist es sofort, gesperrt bleibt das Stück noch. {stays}</Quiet>}
       {lifts && !stays && <Quiet>Ist das berichtigte Ergebnis gut, ist {f.piece != null ? 'das Stück' : 'der Auftrag'} nicht mehr gesperrt. Dein Name und der Grund stehen im Protokoll.</Quiet>}
       <AnswerForm order={order} points={[point]} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk={a.second} />

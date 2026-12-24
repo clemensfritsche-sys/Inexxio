@@ -20,7 +20,7 @@ from ..core.database import DB
 from ..models import Document, UserProfile
 from ..schemas.documents import DeclineIn, PayIn, PayOut, PayStateOut, PublicMail, SignIn
 from ..schemas.money import AcceptLinkIn, RejectLinkIn, WithdrawLinkIn
-from ..services import credits, log, mail_link, offers, people, signing, stripe_pay, visitor, withdrawal
+from ..services import credits, log, mail_link, offers, people, replacing, signing, stripe_pay, visitor, withdrawal
 from ..domain.errors import NotFound, TooMany
 
 router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
@@ -35,7 +35,7 @@ def _one(db: Session, doc: Document, person: Optional[int],
     werden kann (``stripe_pay.offer``), bei einer gutgeschriebenen Rechnung was noch offen ist
     (``credits.credit_note``) und, bei einer Offerte, ob sie sich annehmen lässt (``offers.public``)."""
     return {**signing.view(db, doc, person), "pay": stripe_pay.offer(db, doc),
-            "credit_note": credits.credit_note(db, doc), "offer": offers.public(db, doc, login)}
+            "credit_note": credits.credit_note(db, doc), "replaced": replacing.is_replaced(db, doc), "offer": offers.public(db, doc, login)}
 
 
 #: Wer angemeldet ist – oder niemand (die Seite geht auch ohne).
@@ -87,9 +87,9 @@ def view(token: str, db: Session = DB, login: Optional[UserProfile] = LOGIN):
 @router.post("/{token}/{nr}/sign", response_model=PublicMail, dependencies=[public("link")])
 def sign(token: str, nr: int, data: SignIn, db: Session = DB,
          login: Optional[UserProfile] = LOGIN):
-    """**Unterschreiben** – endgültig."""
+    """**Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail."""
     seen = _Seen(db, token, login)
-    signing.sign(db, seen.doc(nr), seen.person, data.image)
+    signing.sign_by_link(db, seen.link, seen.doc(nr), seen.person, data.image)
     db.flush()
     return _page(db, seen)
 

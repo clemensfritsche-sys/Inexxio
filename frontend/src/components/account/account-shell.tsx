@@ -4,21 +4,23 @@
  * **Mein Konto – EINE ruhige Seite** (Entwurf «Mein Konto» A, Oktober 2026).
  *
  * Kopf wie die Website (`StageHero`): der Name als grosses, leises Wort, davor die Person,
- * darunter E-Mail und Benutzernummer und – solange etwas fehlt – eine Glas-Pille, die genau das
+ * darunter E-Mail und Benutzernummer und – solange etwas fehlt – ein Glas-Knopf, der genau das
  * Erste nennt, was fehlt. Darunter eine Glas-Leiste mit Sprungmarken, dann die Abschnitte
  * (Person · Adressen · Firma · Newsletter · Sicherheit). Vorher: zwei Reiter, Seitenleiste
  * und ein eigener Handy-Zweig – jetzt eine Anordnung, die das CSS schmal stapelt.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFollow } from '@/lib/use-follow';
 import type { UserProfile, UserProfileUpdate } from '@/types';
-import { userDisplayName } from '@/lib/utils';
+import { userDisplayName, formatObjectId } from '@/lib/utils';
 import { isStaff } from '@/lib/record-status';
 import { useProfileCompletion } from '@/lib/use-profile-completion';
 import { ProfileSection } from './sections/profile-section';
 import { SecuritySection } from './sections/security-section';
 import { PaySection, useFormerPay } from './sections/pay-section';
 import { Skeleton } from '@/components/erp/skeleton';
+import { IdentText } from '@/components/erp/ident-text';
 import { useT, type T } from '@/lib/lang';
 import { SEP } from '@/lib/words';
 
@@ -59,7 +61,7 @@ function Avatar({ profile, name }: { profile: UserProfile; name: string }) {
   );
 }
 
-/** Welcher Abschnitt gerade oben steht – die Leiste zeigt ihn als weisse Pille. */
+/** Welcher Abschnitt gerade oben steht – die Leiste zeigt ihn als weisse Fläche. */
 function useActiveSection(ready: boolean): string {
   const [active, setActive] = useState(SECTIONS[0]);
   useEffect(() => {
@@ -81,6 +83,8 @@ function useActiveSection(ready: boolean): string {
 export function AccountShell({ profile, isLoading, onSave }: Props) {
   const completion = useProfileCompletion(profile);
   const active = useActiveSection(!!profile);
+  const bar = useRef<HTMLElement>(null);
+  useFollow(bar, active);
   const t = useT();
   const former = useFormerPay(!!profile && !isStaff(profile.role));
 
@@ -94,7 +98,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
 
   const name = userDisplayName(profile);
   const word = name || t('Mein Konto');
-  const number = profile.object_id != null ? String(profile.object_id).padStart(9, '0').replace(/(\d{3})(?=\d)/g, '$1 ') : '';
+  const number = profile.object_id != null ? formatObjectId(profile.object_id) : '';
   const next = completion.missing[0];
   const tone = completion.percentage === 100 ? 'var(--success)' : 'var(--fg-1)';
 
@@ -109,7 +113,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         <Avatar profile={profile} name={name} />
         <p className="kt-meta">
           <span>{profile.email}</span>
-          {number && <>{SEP}<span>{t('Benutzernummer')} <b>{number}</b></span></>}
+          {number && <>{SEP}<span>{t('Benutzernummer')} <b><IdentText text={number} /></b></span></>}
         </p>
         {next && (
           <p className="kt-todo">
@@ -120,7 +124,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         )}
       </header>
 
-      <nav className="kt-nav" aria-label={t('Konto')}>
+      <nav ref={bar} className="kt-nav" aria-label={t('Konto')}>
         <div>
           {NAV(t, isStaff(profile.role) || former).map((n) => (
             <a key={n.id} href={`#${n.id}`} aria-current={active === n.id ? 'true' : undefined}>{n.label}</a>

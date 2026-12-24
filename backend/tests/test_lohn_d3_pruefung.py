@@ -132,28 +132,35 @@ def test_w5_after_a_fixed_end_nobody_stamps_until_the_end_is_withdrawn(db, offic
 # ── W4: die Aufgaben fragen jede Person einmal ─────────────────────────────────────────────
 
 def test_w4_tasks_read_each_person_once(db, office, clock):  # noqa: F811
-    """Bug-Form: 10 Personen ≈ 6'700 Abfragen (je Quelle jede Person neu), gemessen 15.12.2026."""
+    """Bug-Form: 10 Personen ≈ 6'700 Abfragen (je Quelle jede Person neu), gemessen 15.12.2026. Gezählt wird, was die zehn
+    dazu kosten – andere Tests lassen Personen in der Datenbank zurück."""
     from sqlalchemy import event
-    company, admin, anna = office
-    clock["t"] = at(2027, 1, 4)
+    company, admin, _anna = office
     from tests.test_lohn_d2a import _contract
+
+    def cost() -> int:
+        clock["t"] = at(2027, 12, 10)
+        db.flush()
+        n = [0]
+
+        def count(*_a, **_k):
+            n[0] += 1
+        engine = db.get_bind()
+        event.listen(engine, "before_cursor_execute", count)
+        try:
+            tasks.collect(db)
+        finally:
+            event.remove(engine, "before_cursor_execute", count)
+        return n[0]
+
+    before = cost()
+    clock["t"] = at(2027, 1, 4)
     for _ in range(10):
         p = new_person(db, "employee", company=company.object_id, date_of_birth=date(1980, 1, 1))
         _facts(db, admin, p)
         _contract(db, admin, p, company)
-    db.flush()
-    clock["t"] = at(2027, 12, 10)
-    n = [0]
-
-    def count(*_a, **_k):
-        n[0] += 1
-    engine = db.get_bind()
-    event.listen(engine, "before_cursor_execute", count)
-    try:
-        tasks.collect(db)
-    finally:
-        event.remove(engine, "before_cursor_execute", count)
-    assert n[0] < 600, n[0]
+    more = cost() - before
+    assert 0 < more < 300, (before, more)
 
 
 # ── Kleines ───────────────────────────────────────────────────────────────────────────────
@@ -245,8 +252,8 @@ def test_the_akonto_is_admin_only_in_the_history(db, office, clock):  # noqa: F8
     db.flush()
     colleague = new_person(db, "employee", company=company.object_id)
     db.flush()
-    seen = str(history.page(db, company.object_id, admin, changes=True).model_dump())
-    hidden = str(history.page(db, company.object_id, colleague, changes=True).model_dump())
+    seen = str(history.page(db, company.object_id, admin).model_dump())
+    hidden = str(history.page(db, company.object_id, colleague).model_dump())
     assert "'pay_akontos'" in seen and "'pay_akontos'" not in hidden     # Betrag ohnehin geheim
 
 

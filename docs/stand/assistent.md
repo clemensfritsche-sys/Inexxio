@@ -39,11 +39,21 @@
   jede lesende Route des Personals (auch die, die jede angemeldete Person sieht) (`handgriff.reads` · `look`), als die
   Person, für die sie arbeitet,
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
+- **Eine Rückfrage sieht die Person, bevor sie ja sagt** (`handgriff._question`): bestätigt ein Vorschlag mit `sure` eine Route, die sonst
+  mit 409 `ask` zurückfragt, steht die Frage auf der Karte; lautet sie beim Übernehmen anders, wird er abgewiesen (`stale`).
+- **Rolle und Kontonummer ändert ein Mensch direkt am Datensatz** (`handgriff.by_person`): an einer bestehenden Person oder
+  Firma ändert kein Vorschlag `role`, `iban` oder das Lohnkonto (auch nicht das Bestätigen eines gemeldeten) – im «+», in
+  Claude und beim Übernehmen eines älteren. Beim Anlegen darf beides dabei sein.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
-  Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem
-  ein Vorschlag, die Karte sagt, was fehlt; ohne Maske fragt die KI danach. Was die Person nicht darf,
-  wird nie eine Karte. **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
+  Route. Auch eine Handlung mit Datei wird geprobt, mit der Datei aus dem Korb (`handgriff._file_of`).
+  **«Fehlen darf etwas, falsch sein nichts»** (Inhaber 23.12.2026, U54): fehlen nur Werte (400/422,
+  `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem ein Vorschlag, die Karte sagt in den Worten der Maske, was
+  fehlt; ohne Maske fragt die KI danach. **Trägt das abgewiesene Feld einen Wert, oder nennt der Vorschlag einen Datensatz,
+  den es nicht gibt** (`handgriff._wrong`), entsteht keiner: die KI korrigiert sofort. Ebenso, wenn die Datei schon
+  ein Dokument ist. Was die Person nicht darf, wird nie eine Karte. **Derselbe Vorschlag noch einmal** (die Antwort kam nicht an)
+  ist derselbe, mit seiner Nummer. Er steht nur an einem Datensatz, den es gibt (`handgriff.target_of`, beim Dokument an
+  dem, an dem es hängen soll). **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
   `ix_log_handgriff_done`), ganz oder gar nicht. **Kein Vorschlag wartet auf einen
   anderen**: was zusammengehört, ist einer. **Ändern statt ersetzen** (`handgriff.change`, Ereignis
   `handgriff.changed`, Werkzeug `aendern`): dieselbe
@@ -58,14 +68,14 @@
   solange ein Handgriff offen ist oder die KI nicht geantwortet hat; abgeschlossen wird es nicht
   mehr gezeigt. Was die KI selbst weglegt (einen Handgriff ersetzt), steht nicht im Gespräch –
   die Person sieht nur das Ergebnis. Diese Ereignisse stehen nicht im Verlauf (`domain/log.EVENTS_HIDDEN`, EINE Liste).
-- **Das «+»** (`components/erp/capture/capture-sheet.tsx`): Eingabe wie bei Claude – **das Feld
+- **Das «+»** (`components/erp/capture/plus.tsx` · `capture-sheet.tsx`) kommt auf jeder Breite aus der roten Wölbung am rechten Rand, auch im Rahmen der Website (der meldet `close` erst, wenn sie zu ist); Übersicht: Offene Gespräche, Neu anlegen, Zuletzt. Eingabe wie bei Claude – **das Feld
   bleibt immer stehen** (Stecknadel und Anhänge als Chips darin; Dateien auch mit Ctrl+V oder
   hineinziehen); **vor dem Senden gibt es nichts am Server**, was im Feld steht, ist der Entwurf
   (`lib/draft`, nur im Browser, bleibt beim Schliessen). Darüber das Gespräch (Blasen, die Antwort
   der KI als Markdown – sie formatiert, wie sie will; Vorschlag-Karten `handgriff-card.tsx` – **offene stehen
   gesammelt zuunterst**, übernommene und
   weggelegte dort, wo sie geschahen), «←»
-  zurück zur Übersicht: «Offene Gespräche» und «Neu anlegen». **Die Antwort kommt live**
+  zurück zur Übersicht: die übrigen Gespräche stehen nur dort. **Die Antwort kommt live**
   (`talk.stream`, NDJSON): die Nachricht steht sofort, darunter jeder Schritt der KI («liest …»,
   «bereitet vor: …»), dann ihr Text Wort für Wort (`{text}`); solange ist ➤ der Stopp (`talk.stop`). Das Gespräch läuft
   **direkt am Dienst** (`BACKEND_URL`, `GET …/assistant/door`) – nicht durch das Hosting mit seinen
@@ -77,13 +87,17 @@
   Datei – beide legen sie in den Korb und hängen sie an die Nachricht; die KI liest sie und bereitet
   das Dokument vor: die Felder der Route mit Datei (die Form) sagen, dass der Vorschlag den Schlüssel
   der Datei in `file` trägt, dazu Art, Name und `refs`. «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
-  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Eine Notiz** aus dem Gespräch öffnet in
+  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). Gibt es die Datei schon, erledigt ihn «Vorhandenes
+  nehmen». **Was die KI nicht lesen kann** (HEIC, PDF mit Passwort, Video …), überspringt sie im Gespräch mit einem Satz
+  (`ai.unreadable`), statt dass die Antwort scheitert. **Eine Notiz** aus dem Gespräch öffnet in
   der Eingabe ihres Datensatzes
   (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag.
-  Die Zahl am «+» = meine offenen Gespräche und
-  Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
+  Die Zahl am «+» = meine offenen Gespräche (`lib/assistant.useUnfinished`) – im Rot der Aufgaben. Die letzten fünf der
+  vergangenen sieben Tage stehen darunter («Zuletzt», `talk.mine`), auch wenn nichts offen ist: man kann weiterreden.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
+  **Jeder lässt sich erledigen**: zuoberst im Entwurf steht, was fehlt und was nicht hineinpasste
+  (`capture/proposal-left`); Zurück lässt ihn offen, **«Nicht mehr nötig»** (dort und an der Karte) legt ihn weg.
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
   «Stelle: ERP | Seite | Datensatz | Herkunft (`data-where-*`) | Element» vor dem Text («ERP» auf
   `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
@@ -99,17 +113,20 @@
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
   privat (`payload.mcp`) und steht **nur am Datensatz**, unten im Verlauf, dort übernommen – nie
-  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht (Claude
-  legt eigene weg oder ersetzt sie mit «weglegen»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth
+  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht. Claude sieht
+  mit «vorschlaege» alle offenen der Person, auch aus früheren Gesprächen, und ändert oder legt weg nur solche dieser Person
+  (`ai_tools.erp_tools`); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth
   2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
+  Zurück geht es nur zu den zwei Adressen von Claude (`mcp.CLAUDE_CALLBACKS`) oder auf den eigenen Rechner; ohne `LINK_SECRET`
+  wird nichts signiert. «Überall abmelden» trennt alle Verbindungen, auch einen noch nicht eingelösten Code.
   **Offen** ist eine Verbindung, solange sie nicht getrennt und zuletzt (Erlauben oder jüngste
   Erneuerung) vor höchstens 30 Tagen benutzt ist (`mcp._OPEN`, dieselbe Abfrage für Liste und jede
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im
   Konto (Sicherheit) und am ERP-Datensatz (Abschnitt «Sicherheit», selbst · Admin). Erlauben auf `/erp/verbinden`; das Hosting leitet
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
-  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten», «weglegen» und «datei_ablegen»; keines ändert etwas
+  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten», «aendern», «weglegen» und «datei_ablegen»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
   **Eine Datei hinein** (`datei_ablegen`, nur über MCP): nie als Text im Aufruf, sondern ein **Link zum
   Hochladen** – signiert, für die Person und ihre offene Verbindung, 15 Minuten, genau einmal (`mcp.upload`,
@@ -128,11 +145,10 @@
   steht als «[prüfen: …]», und so geht keine Mail hinaus (`mail-draft.openGap`). Nie ein Vorschlag.
 - **«Was haben wir für … gemacht, zu welchem Preis?»**: `GET /erp/records/{nr}/orders` – die Aufträge einer Person oder Firma mit
   Positionen, Total netto und Zustand in einer Abfrage.
-- **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
-  Handgriffe (aus Gesprächen nur ausgeführte, nie eine Nachricht – die Notiz steht selbst da) bekommen
+- **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen und Dokumente bekommen
   Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
-  sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
+  sehen darf. Ein Vorschlag ist nie Wissen, auch kein ausgeführter: sein Satz gehört der Person. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
 - **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026,
   07.12.2026: wer die Antwort sieht, dessen Sicht gilt; sehen sie alle, nur Offenes): ihre
   Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
@@ -150,28 +166,19 @@
   was die KI zuletzt sagt; ein gekürztes Ergebnis und eine abgebrochene Antwort sagen es. Der Auftrag steht wörtlich
   in `backend/app/assets/ai/auftrag.md`.
   Fällt die KI aus, bleibt das Gespräch Text; der Takt antwortet nach (`talk.catch_up`).
-- **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`); ab 80 %
+- **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`): jeder Aufruf zählt sofort, auch
+  der eines laufenden oder abgebrochenen Gesprächs (`ai.AT_ONCE`, eigene Sitzung); ab 80 %
   eine Aufgabe für den Admin am Betreiber (`tasks._ai_cap`, Schlüssel `ai-cap:<Betreiber>`).
-- **Sprache** (Bauplan-Phase 4, `docs/konzept/phase4-bauplan.md`, `services/recordings.py`,
-  `components/erp/capture/recorder.tsx`): «Aufnehmen» im «+» – dezent in der Leiste der Eingabe
-  (Punkt, Zeit, Pegel von rechts nach links, ■; Bildschirm bleibt an); **30 s Stille halten von
-  selbst an** (`lib/recorder.silence`). Der Browser schickt **alle 30 s ein Stück**, je **5 Minuten ein Abschnitt** (eine
-  eigene Datei); ein Stück wird wiederholt, solange die Seite lebt (aufgegeben nur bei einer
-  Abweisung); fällt das Mikrofon aus, endet die Aufnahme sauber. Bricht sie ab, gilt sie nach
-  **30 Minuten Ruhe** als gestoppt – nichts bis dahin geht verloren. **Gemini** (Vertex AI, `ai.transcribe`,
-  `gemini-3.5-flash`, dieselbe Tür
-  und derselbe Deckel) schreibt je Abschnitt ab – Hochdeutsch in Schweizer Schreibweise, auch bei
-  Mundart; der Text kommt **ans Ende des Feldes** (`recording.done.text`, die Stecknadel davor;
-  währenddessen «schreibt ab …» im Feld) – die Person ergänzt und **schickt ihn selbst**; erst mit
-  dem Senden gilt die Aufnahme als gesendet (`TalkIn.recordings`, im `talk`-Ereignis). Eine
-  Aufnahme ist kein Gespräch: sie steht nicht unter «Offene Gespräche» und zählt nicht, ausser sie
-  liess sich nicht abschreiben. Was sich nicht abschreiben lässt (kein Stück 0, über 15 MB, zweimal abgelehnt,
-  sechsmal gescheitert), wird **mit Vermerk** «[Abschnitt n: …]» übersprungen. **Vom Gesprochenen
-  bleibt nur der Text:** die Stücke
-  (`recording_chunks`, Bytes über `attachments.put_object` in einem **eigenen Bucket ohne Soft
-  Delete** `RECORDINGS_BUCKET`, sonst in der Zeile – nie im Datei-Bucket; nicht im Log) gehen nach
-  der Abschrift, spätestens nach einem Tag (Takt `voice`; dazu die Regel im Bucket,
-  `infra/setup-sprache.sh`) – was bis dahin abgeschrieben ist, kommt ins Gespräch. Gescheiterte
-  Aufnahmen stehen sieben Tage mit Grund im «+». `recordings.advance` treibt eine Aufnahme so weit, wie
-  die Zeit reicht – in der Anfrage («schreibt ab …») und im Takt. Eine Aufnahme sieht nur, wer
-  aufnahm (und der Admin).
+- **Diktieren** (`services/dictation.py`, `lib/dictation.ts`, `lib/use-dictation.ts`, `capture/dictation-bar.tsx`): 🎤 im «+» –
+  **der Text steht im Feld, während man spricht**. Der Browser rechnet den Ton auf 16 kHz um (`public/dictation-1.js`; die Nummer
+  im Namen zählt bei jeder Änderung hoch, `.js` liegt ein Jahr im Zwischenspeicher) und schickt ihn über **einen WebSocket direkt an
+  den Dienst** (`WS /erp/dictation/live`, das Token als erste Nachricht); der Dienst reicht ihn an Google weiter (Vertex AI,
+  `ai.LIVE_MODEL`, EU-Verbund `VERTEX_VOICE_REGION`) und den Text zurück: vorläufig (`now`, nur in der Anzeige) und fest (`text`,
+  gleich im Entwurf). Mit gehen die Namen des Hauses (Personen, Firmen, Artikel – `dictation.words`), der Text kommt in Schweizer
+  Schreibweise. ■, Enter, 30 s Stille oder 9 Minuten halten an; ✕ verwirft, nichts davon bleibt.
+  **Kein Wort hängt an der Leitung**: der Browser nimmt daneben eine kleine Sicherheitskopie auf. Fehlte live etwas (`complete: false`,
+  Abriss, Deckel, kein Ton-Faden), geht sie einmal ganz an `POST /erp/dictation` (`ai.TRANSCRIBE_MODEL`), und ihr Text ersetzt den
+  halben; scheitert auch das, bleibt sie im Browser mit «Noch einmal» und «So lassen». **Eine Tondatei** (📄, Einfügen, Hineinziehen;
+  Sorten und Grösse `domain/audio`, höchstens 14 MB) geht denselben Weg. Gesendet wird erst, wenn alles dasteht. **Gespeichert wird
+  vom Ton nichts**, nirgends; im Log steht je Diktat ein `ai.call` mit Dauer, Kosten, Zeit bis zum ersten und zum letzten Wort
+  (`first_ms`, `tail_ms`) – nie, was gesagt wurde. Mundart ist bei Google keine eigene Sprache.

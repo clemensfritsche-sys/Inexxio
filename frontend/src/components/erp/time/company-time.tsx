@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * ►►► **Zeiterfassung einer eigenen Gesellschaft – EINE kompakte Karte (Admin).** ◄◄◄
+ * ►►► **Zeiterfassung einer eigenen Gesellschaft – der Bereich mit drei Kacheln (Admin).** ◄◄◄
  *
  * Feiertage je Jahr (Vorschlag aus OpenHolidays für den Kanton, abwählen, übernehmen; ein
  * Ortsfeiertag von Hand), die Absenzarten mit ihrem Nachweis (fest je Art) und die Regeln des Landes. Es
  * zählt nur, was übernommen ist. Fehlen die Feiertage, steht die Zahl am Symbol.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Select } from '@/components/form/field';
-import { Check, ChevronLeft, ChevronRight, Download, Plus, Trash2 } from 'lucide-react';
-import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { SelectField } from '@/components/form/field';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Download, Plus, Scale, Sun, Trash2 } from 'lucide-react';
+import { Card, SectionSep, TileRow, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { StageAction } from '@/components/erp/ui/action';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ import { todoChanged } from '@/lib/todo';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { useAction } from '@/lib/use-action';
 import type { CompanyTimeView, HolidayOut, TodoItem } from '@/types';
-import { HR, IconButton, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, timeIcon } from './time-ui';
+import { IconButton, QuietButton, ROW_FORM, TimeDate, TimeField, timeIcon } from './time-ui';
 import { Skeleton } from '../skeleton';
 import { SEP } from '@/lib/words';
 
@@ -49,11 +49,8 @@ function CantonSelect({ v, company, onView }: {
   // Nach dem Auto-Save-Effekt (der den Stand eben vorgemerkt hat): sofort hinaus.
   useEffect(() => { void saveNow(); }, [canton, saveNow]);
   return (
-    <Select name="canton" value={canton} onChange={setCanton}
-      style={{ padding: '4px 8px', borderRadius: 8, border: '1px solid var(--border-1)', background: 'var(--bg-1)', fontSize: 13 }}>
-      <option value="">{NOTHING}</option>
-      {v.cantons.map(([c, name]) => <option key={c} value={c}>{`${c}${SEP}${name}`}</option>)}
-    </Select>
+    <SelectField name="canton" label="Kanton" value={canton} onChange={setCanton}
+      options={[{ value: '', label: NOTHING }, ...v.cantons.map(([c, name]) => ({ value: c, label: `${c}${SEP}${name}` }))]} />
   );
 }
 
@@ -79,7 +76,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
   const n = picked.length;
   const iso = add?.d || null;
   return (
-    <Sect title={<>Feiertage{canton ? `${SEP}${canton[1]}` : ''}<TodoChip items={todo} /></>}
+    <Card title="Feiertage" icon={CalendarDays} anchor="feiertage" extra={<TodoChip items={todo} />}
       info={v.vocab.texts.holidays}
       right={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <IconButton icon={ChevronLeft} label="Voriges Jahr" height={24} onClick={() => year(v.year - 1)} />
@@ -87,10 +84,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
         <IconButton icon={ChevronRight} label="Nächstes Jahr" height={24} onClick={() => year(v.year + 1)} />
       </span>}>
       {v.can_edit && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: 'var(--fg-2)' }}>
-          Kanton
-          <CantonSelect key={company} v={v} company={company} onView={onView} />
-        </label>
+        <div style={{ maxWidth: 320 }}><CantonSelect key={company} v={v} company={company} onView={onView} /></div>
       )}
       {v.holidays.length > 0 && (
         <div style={GRID}>
@@ -147,30 +141,27 @@ function Holidays({ v, company, onView, onYear, todo }: {
         </div>
       )}
       {msg && <ErrorText msg={msg} />}
-    </Sect>
+    </Card>
   );
 }
 
 /** Die Absenzarten mit ihrem Nachweis – die Frist gilt fest je Art (`domain/timekeeping.ARTS`). */
 function Arts({ v }: { v: CompanyTimeView }) {
   return (
-    <Sect title="Absenzarten" info={v.vocab.texts.proof}>
-      <div style={{ ...GRID, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }}>
+    <Card title="Absenzarten" icon={Sun} info={v.vocab.texts.proof}>
+      <div className="erp-cells">
         {v.vocab.arts.map((a) => {
           const Icon = timeIcon(a.icon);
-          const proof = a.proof ? (a.proof_from ? (a.proof_from > 1 ? `${a.proof} ab Tag ${a.proof_from}` : `${a.proof} immer`) : 'ohne Nachweis') : 'ohne Nachweis';
+          const proof = !a.proof ? 'ohne Nachweis' : a.proof_from ? `${a.proof} immer` : `${a.proof} auf Verlangen`;
           return (
-            <div key={a.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-              <Icon size={14} style={{ color: 'var(--fg-3)', marginTop: 2, flex: 'none' }} />
-              <span style={{ minWidth: 0, flex: 1 }}>
-                <span style={{ display: 'block', font: '600 13px var(--font-body)', color: 'var(--fg-1)' }}>{a.label}</span>
-                <span style={{ display: 'block', fontSize: 12, color: 'var(--fg-3)' }}>{a.effect_label}{SEP}{proof}</span>
-              </span>
+            <div key={a.key} className="erp-cell">
+              <Icon size={18} strokeWidth={1.75} aria-hidden />
+              <div><b>{a.label}</b><small>{a.effect_label}{SEP}{proof}</small></div>
             </div>
           );
         })}
       </div>
-    </Sect>
+    </Card>
   );
 }
 
@@ -189,25 +180,22 @@ export function CompanyTime({ company, todo }: { company: number; todo: TodoItem
   const msg = error ? err(error) : null;
   const setV = (x: CompanyTimeView) => qc.setQueryData(key, x);
   return (
-    <Card title="Zeiterfassung" anchor="feiertage">
-      {!v ? (msg ? <ErrorText msg={msg} /> : <Skeleton lines={4} label="Feiertage werden geladen" />) : (
+    <>
+      <SectionSep label="Zeiterfassung" icon={Clock} jump />
+      {!v ? <Card title="Feiertage" icon={CalendarDays} anchor="feiertage">
+        {msg ? <ErrorText msg={msg} /> : <Skeleton lines={4} label="Feiertage werden geladen" />}</Card> : (
         <>
-          <Holidays v={v} company={company} onView={setV} onYear={setYear} todo={todo} />
-          {HR}
-          <Arts v={v} />
-          {HR}
-          <Sect title="Regeln der Schweiz" info={v.vocab.texts.rules}>
-            <div style={GRID}>
-              {v.rules.map(([k, val]) => (
-                <span key={k} style={{ display: 'grid', gap: 2 }}>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)' }}>{k}</span>
-                  <span style={{ fontSize: 13, color: 'var(--fg-1)' }}>{val}</span>
-                </span>
-              ))}
+          <TileRow cols="4-8">
+            <Holidays v={v} company={company} onView={setV} onYear={setYear} todo={todo} />
+            <Arts v={v} />
+          </TileRow>
+          <Card title="Regeln der Schweiz" icon={Scale} info={v.vocab.texts.rules}>
+            <div className="erp-cells">
+              {v.rules.map(([k, val]) => <div key={k} className="erp-cell"><div><small>{k}</small>{val}</div></div>)}
             </div>
-          </Sect>
+          </Card>
         </>
       )}
-    </Card>
+    </>
   );
 }

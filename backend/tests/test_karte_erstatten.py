@@ -230,6 +230,84 @@ def test_the_route_refunds_and_answers_the_whole_section(db, staff, ready, refun
         app.dependency_overrides.pop(get_current_user, None)
 
 
+def test_a_lost_answer_is_not_a_refusal(db, staff, ready, monkeypatch):
+    """Technik T1: die Verbindung reisst **nach** dem Auslösen ab. Die Erstattung bleibt ausgelöst (Obergrenze 0),
+    derselbe Dialog fragt mit demselben Schlüssel noch einmal; ein neuer sieht zuerst beim Dienst nach und erstattet
+    nichts doppelt. Kennt der Dienst sie nach zwei Minuten nicht, war sie nie draussen."""
+    import stripe
+    from sqlalchemy import text
+    _, voucher, second = _overpaid(db, staff)
+    at_service: list[dict] = []
+
+    class _List:
+        def auto_paging_iter(self):
+            return iter(at_service)
+
+    def lost(**kw):
+        at_service.append({"id": f"re_lost_{uuid.uuid4().hex[:8]}", "status": "pending", "metadata": kw["metadata"]})
+        raise stripe.APIConnectionError("timeout")
+    monkeypatch.setattr(stripe.Refund, "create", staticmethod(lost))
+    monkeypatch.setattr(stripe.Refund, "list", staticmethod(lambda **kw: _List()))
+    pay = dict(payment=second.id, amount=D("500.00"))
+    with pytest.raises(Conflict) as e:
+        stripe_pay.card_refund(db, staff, voucher, key=KEY, **pay)
+    assert (e.value.code, e.value.field) == ("unsure", "amount") and "noch offen" in e.value.detail
+    assert payments.card_refundable(db, voucher) == 0
+    with pytest.raises(Conflict) as e:                                    # neuer Dialog: beim Dienst gefunden
+        stripe_pay.card_refund(db, staff, voucher, key=KEY + "b", **pay)
+    assert e.value.code == "refund" and len(at_service) == 1
+    [asked] = payments.requested_refunds(db, voucher)
+    assert asked["refund"] == at_service[0]["id"]
+
+    # Ging sie nie hinaus: zuerst warten, nach zwei Minuten ist sie gescheitert und eine neue geht.
+    _, voucher, second = _overpaid_again(db, staff)
+    pay["payment"], at_service[:] = second.id, []
+
+    def down(**_kw):
+        raise stripe.APIConnectionError("no route")
+    monkeypatch.setattr(stripe.Refund, "create", staticmethod(down))
+    with pytest.raises(Conflict):
+        stripe_pay.card_refund(db, staff, voucher, key=KEY + "c", **pay)
+    with pytest.raises(Conflict) as e:
+        stripe_pay.card_refund(db, staff, voucher, key=KEY + "d", **pay)
+    assert "zwei Minuten" in e.value.detail
+    monkeypatch.setattr(stripe_pay, "_AGE_SQL", text("SELECT true WHERE :name <> '' AND :key <> '' AND :voucher <> ''"))
+    monkeypatch.setattr(stripe.Refund, "create", staticmethod(
+        lambda **kw: {"id": f"re_ok_{uuid.uuid4().hex[:8]}", "status": "pending"}))
+    assert stripe_pay.card_refund(db, staff, voucher, key=KEY + "e", **pay).startswith("re_ok")
+    assert payments.card_refundable(db, voucher) == 0
+
+
+def _overpaid_again(db, staff):
+    """Noch ein Beleg mit 500.00 zu viel – eigene Kennungen."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    pis = [f"pi_{uuid.uuid4().hex[:8]}" for _ in range(2)]
+    _hook(db, _completed(voucher, paper, pi=pis[0]))
+    _hook(db, _completed(voucher, paper, amount=50000, pi=pis[1]))
+    return paper, voucher, db.query(MoneyEvent).filter(MoneyEvent.reference == pis[1]).one()
+
+
+def test_the_webhook_asks_again_only_for_our_unbooked_money(db, staff, ready, http, monkeypatch):
+    """Technik T6: eine Erstattung vor ihrer Zahlung und eine Zahlung, die sich nicht buchen liess, antworten 500 –
+    der Dienst stellt noch einmal zu, dann ist beides genau einmal gebucht. Fremdes bleibt 200."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+
+    def post(payload):
+        raw, sig = karte._signed(payload)
+        r = http.post("/api/v1/payments/webhook", content=raw, headers={"Stripe-Signature": sig})
+        return r.status_code, r.json()["status"]
+    back = _refunded(refunds=[_re()])
+    assert post(back) == (200, "unknown")                                 # nennt keinen Beleg von uns
+    back["data"]["object"]["metadata"] = {"company": str(voucher.company_object_id), "voucher": str(voucher.id)}
+    assert post(back) == (500, "unbooked")
+    with monkeypatch.context() as broken:
+        broken.setattr(payments, "record", lambda *a, **k: (_ for _ in ()).throw(Invalid("Bücher zu.")))
+        assert post(_completed(voucher, paper)) == (500, "unbooked")
+    assert post(_completed(voucher, paper)) == (200, "booked")
+    assert post(back) == (200, "booked") and post(back) == (200, "known")
+    assert payments.balance_of(db, voucher).refunded == D("1037.76")
+
+
 # ---------------------------------------------------------------------------
 # E3 – die Zahlungsbestätigung nach einer Kartenzahlung
 # ---------------------------------------------------------------------------

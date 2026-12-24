@@ -1,7 +1,6 @@
 ---
 /**
- * Grundgerüst jeder Seite: Kopf (Meta, CSP, JSON-LD), Kopfzeile, Inhalt, Fuss, mobile
- * Aktionsleiste.
+ * Grundgerüst jeder Seite: Kopf (Meta, CSP, JSON-LD), Kopfzeile, Inhalt, Fuss.
  *
  * - Modus «preview»: noindex.
  * - Modus «live»:    indexierbar (der Build bricht vorher ab, solange ein Foto fehlt).
@@ -21,7 +20,6 @@ import { localPath } from '../i18n/paths.mjs';
 import { t } from '../i18n/t.mjs';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import MobileBar from '../components/MobileBar.astro';
 
 /** Die Kontaktdaten dieses Builds – scripts/contact.ts tauscht sie gegen die aus dem ERP. */
 const builtContact = JSON.stringify({
@@ -153,12 +151,10 @@ const csp = [
       <slot />
     </main>
     <Footer />
-    <MobileBar />
     <script>
       // EIN Einstieg für das, was jede Seite braucht – eine Anfrage statt fünf.
       import { initHeader } from '../scripts/header';
       import { initAccount, syncAccount } from '../scripts/account';
-      import { initMobileBar } from '../scripts/mobilebar';
       import { initReveal } from '../scripts/reveal';
       import { initCapture } from '../scripts/capture';
       import { initContact } from '../scripts/contact';
@@ -167,7 +163,6 @@ const csp = [
       import { initStats } from '../scripts/stats';
       initHeader();
       initAccount();
-      initMobileBar();
       initReveal();
       initCapture();
       initContact();

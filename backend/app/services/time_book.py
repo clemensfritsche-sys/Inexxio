@@ -57,8 +57,8 @@ class Book:
     contracts: list[TimeContract]
     #: Alle Einträge der Person (auch ersetzte) – die Vorgeschichte einer Zeile.
     rows: list[TimeEntry]
-    #: Was heute gilt: nicht ersetzt, keine Rücknahme.
-    live: list[TimeEntry]
+    #: Was heute gilt: nicht ersetzt, keine Rücknahme. Ein Tupel – wer etwas anderes rechnen will, nimmt ``trial``.
+    live: tuple[TimeEntry, ...]
     replaced: dict[int, TimeEntry]          # neuer Eintrag → der, den er ersetzt hat
     holidays: dict[tuple[int, date], str]   # (Gesellschaft, Tag) → Name
     names: dict[int, str]                   # user_profiles.id → Name
@@ -78,6 +78,12 @@ class Book:
     #: Die Enden aus ``ends``, die eine **Befristung** setzt (Kündigung ``fixed_end``) – für die
     #: Karenz (OR 324a Abs. 1: «für mehr als drei Monate eingegangen»).
     fixed: tuple[date, ...] = ()
+    #: Welche Gesellschaft einen Monat abrechnete (``wage_slips``) – bei ihr bleibt er (``employer``).
+    firms: dict[date, int] = field(default_factory=dict)
+    #: Gemerkt von ``absences``: (die Einträge, aus denen gelesen wurde, ihre Absenzen). ``init=False``: eine Kopie
+    #: (``trial``, ``dataclasses.replace``) beginnt ohne.
+    _absences: Optional[tuple[tuple[TimeEntry, ...], tuple[TimeEntry, ...]]] = field(
+        default=None, init=False, repr=False, compare=False)
 
     def root(self, r: TimeEntry) -> int:
         """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
@@ -101,7 +107,7 @@ def trial(book: Book, entry: TimeEntry, gone: Optional[TimeEntry] = None) -> Boo
     replaced = dict(book.replaced)
     if gone is not None:
         replaced[PENDING] = gone
-    return dataclasses.replace(book, live=[r for r in book.live if r is not gone] + [entry],
+    return dataclasses.replace(book, live=(*(r for r in book.live if r is not gone), entry),
                                replaced=replaced)
 
 
@@ -111,6 +117,29 @@ def load(db: Session, person: UserProfile) -> Book:
 
 
 def _load(db: Session, person: UserProfile) -> Book:
+    book = bare(db, person)
+    if not book.contracts:
+        return book
+    oid = person.object_id
+    done = pay_slips.settled(db, person=oid)
+    return dataclasses.replace(book, filed=pay_slips.filed_months(db, oid), paid=tk.paid_until(done),
+                               wage_paid=tk.paid_until(done, wage=True))
+
+
+def bare(db: Session, person: UserProfile) -> Book:
+    """►► **Das Buch, ohne nach dem bezahlten Lohn zu fragen** (``filed`` · ``paid``) ◄◄ – Verträge, Zeit und das Ende
+    jeder Anstellung. ``pay_slips`` liest es, um zu wissen, welcher Monat keinen Vertrag mehr hat."""
+    return reading.cached(("bare", person.object_id), lambda: _bare(db, person))
+
+
+def ended(db: Session, person: UserProfile, month: date) -> bool:
+    """►► **Endete die Anstellung vor diesem Monat?** ◄◄ Ein Austritt davor und an keinem Tag des Monats ein Vertrag."""
+    book = bare(db, person)
+    return any(e < month for e in book.ends) and all(
+        contract_on(book, month + timedelta(days=i)) is None for i in range(_clock.month_end(month).day))
+
+
+def _bare(db: Session, person: UserProfile) -> Book:
     oid = person.object_id
     every = (db.query(TimeContract)
              .filter(TimeContract.person_object_id == oid)
@@ -122,27 +151,43 @@ def _load(db: Session, person: UserProfile) -> Book:
             .order_by(TimeEntry.id).all())
     by_id = {r.id: r for r in rows}
     gone = {r.replaces_id for r in rows if r.replaces_id}
-    live = [r for r in rows if r.id not in gone and r.kind != "void"]
+    live = tuple(r for r in rows if r.id not in gone and r.kind != "void")
     replaced = {r.id: by_id[r.replaces_id] for r in rows if r.replaces_id in by_id}
-    # Die Feiertage der Gesellschaft der Person (``company_id`` – die Firma der Person).
-    company = company_id(person)
+    # Die Feiertage der Gesellschaft der Person – und jeder, die einen Monat von ihr abrechnete (``employer``).
+    firms = pay_slips.firms_of(db, oid) if contracts else {}
+    companies = {c for c in (company_id(person), *firms.values()) if c is not None}
     holidays = {}
-    if contracts and company is not None:
-        for h in db.query(Holiday).filter(Holiday.company_object_id == company,
+    if contracts and companies:
+        for h in db.query(Holiday).filter(Holiday.company_object_id.in_(companies),
                                           Holiday.is_active.is_(True)).all():
             holidays[(h.company_object_id, h.day)] = h.name
     actors = {r.created_by for r in rows if r.created_by}
     names = {u.id: u.display_name for u in
              db.query(UserProfile).filter(UserProfile.id.in_(actors)).all()} if actors else {}
-    book = Book(person, contracts, rows, live, replaced, holidays, names, _proofs(db, oid))
+    book = Book(person, contracts, rows, live, replaced, holidays, names, _proofs(db, oid), firms=firms)
     if contracts:
-        book.filed = pay_slips.filed_months(db, oid)
-        done = pay_slips.settled(db, person=oid)
-        book.paid, book.wage_paid = tk.paid_until(done), tk.paid_until(done, wage=True)
         announced = ends(db, book)
         book.ends = tuple(a.day for a in announced)
         book.fixed = tuple(a.day for a in announced if a.notice.by == "fixed_end")
+        gone = lapsed(contracts, book.ends)
+        book.contracts = [c for c in contracts if c not in gone]
     return book
+
+
+def lapsed(contracts: list[TimeContract], ends) -> list[TimeContract]:
+    """►►► **Welche Verträge fallen mit der Kündigung weg?** ◄◄◄ – eine schon eingetragene Änderung (Lohn, Pensum) mit
+    Stichtag nach dem Austritt. Sie gehört zum beendeten Arbeitsverhältnis: ohne diese Regel liefe der Lohn dort weiter,
+    als wäre es ein Wiedereintritt. Den erkennt man an ``service_from`` (am ersten Vertrag Pflicht, sonst verboten).
+    Abgeleitet: fällt die Kündigung weg, gilt der Vertrag wieder."""
+    out: list[TimeContract] = []
+    prev: Optional[TimeContract] = None
+    for c in sorted(contracts, key=lambda c: c.valid_from):
+        end = next((e for e in sorted(ends) if e >= prev.valid_from), None) if prev is not None else None
+        if end is not None and end < c.valid_from and c.service_from is None:
+            out.append(c)
+        else:
+            prev = c
+    return out
 
 
 PROOF_PART = "time:"
@@ -151,17 +196,17 @@ PROOF_PART = "time:"
 def _proofs(db: Session, oid: int) -> dict[int, Optional[str]]:
     """►►► **Der Nachweis einer Absenz ist ein Dokument im Feld ``time.proof``** ◄◄◄ – an der
     Person, Teil ``time:<Wurzel der Ersatzkette>``. Keine zweite Ablage: «da» heisst, die
-    Referenz besteht (``services/fields._proof`` setzt sie)."""
-    rows = (db.query(DocumentRef.part, Attachment.token)
+    Referenz besteht (``services/fields._proof`` setzt sie). Der Teil ist privat, die Adresse darum befristet."""
+    rows = (db.query(DocumentRef.part, Attachment.id, Attachment.token, Document.viewers)
             .join(Document, Document.id == DocumentRef.document_id)
             .outerjoin(Attachment, Attachment.id == Document.file_id)
             .filter(DocumentRef.object_id == oid, DocumentRef.field == "time.proof",
                     DocumentRef.is_active.is_(True), Document.deleted_at.is_(None)).all())
     out: dict[int, Optional[str]] = {}
-    for part, token in rows:
+    for part, file_id, token, viewers in rows:
         head, _, rid = (part or "").partition(":")
         if head + ":" == PROOF_PART and rid.isdigit():
-            out[int(rid)] = attachments.public_url_of(token) if token else None
+            out[int(rid)] = attachments.sealed_url(file_id, token, viewers) if token else None
     return out
 
 
@@ -218,7 +263,7 @@ def daily_soll(c: TimeContract) -> int:
 def holiday(book: Book, d: date) -> Optional[str]:
     if contract_on(book, d) is None:
         return None
-    return book.holidays.get((company_id(book.person), d))
+    return book.holidays.get((employer(book, d), d))
 
 
 def in_pattern(book: Book, d: date) -> bool:
@@ -333,8 +378,14 @@ def minutes(a: datetime, b: datetime) -> float:
 
 # ─── Absenzen ───────────────────────────────────────────────────────────────────────
 
-def absences(book: Book) -> list[TimeEntry]:
-    return [r for r in book.live if r.kind == "absence"]
+def absences(book: Book) -> tuple[TimeEntry, ...]:
+    """►► **Die geltenden Absenzen – je Buch einmal herausgesucht.** ◄◄ Jeder Tag des Kontos fragt danach; jedes Mal
+    alle Einträge durchzugehen, kostete bei doppelt so vielen Jahren das Vierfache. Gemerkt am Buch und nur, solange
+    es dieselben Einträge sind (``is``): ``trial`` rechnet immer mit seinen eigenen."""
+    kept = book._absences
+    if kept is None or kept[0] is not book.live:
+        kept = book._absences = (book.live, tuple(r for r in book.live if r.kind == "absence"))
+    return kept[1]
 
 
 def absence_on(book: Book, d: date) -> Optional[TimeEntry]:
@@ -366,6 +417,23 @@ def workdays_in(book: Book, a: date, b: date) -> list[date]:
     return out
 
 
+def case_of(book: Book, a: TimeEntry) -> TimeEntry:
+    """►►► **Derselbe Unfall?** ◄◄◄ Eine Absenz «Unfall» mit demselben Unfalltag, die lückenlos an eine
+    frühere anschliesst (nur freie Tage dazwischen – 100 %, danach 50 %), ist derselbe Fall: eine
+    Suva-Meldung, eine Sperrfrist, kein Rückfall. Zurück die erste Absenz des Falls; liegt Arbeit
+    dazwischen, ist es ein neuer (Rückfall). Jede andere Art ist immer ihr eigener Fall."""
+    if a.art != tk.ACCIDENT or a.event_day is None:
+        return a
+    first = a
+    before = sorted((x for x in absences(book) if x is not a and x.art == a.art and x.event_day == a.event_day
+                     and (x.day, book.root(x)) < (a.day, book.root(a))),
+                    key=lambda x: (x.day, book.root(x)), reverse=True)
+    for x in before:
+        if not workdays_in(book, (x.until or x.day) + timedelta(days=1), first.day - timedelta(days=1)):
+            first = x
+    return first
+
+
 def proof_due(book: Book, a: TimeEntry) -> Optional[date]:
     """Ab welchem Tag diese Absenz einen Nachweis braucht – ``None`` = keinen."""
     art = tk.ART_BY_KEY.get(a.art or "")
@@ -385,6 +453,14 @@ def is_running(b: Block, now: datetime) -> bool:
 
 
 # ─── Wer darf was ───────────────────────────────────────────────────────────────────
+
+def stamp_closed(book: Book, actor: UserProfile, d: date, today: date) -> bool:
+    """►►► **Sind die Stempel dieses Tages für ``actor`` abgeschlossen?** ◄◄◄ Die Person trägt 7 Tage lang
+    selbst nach; danach nur noch der Admin, bis die Abrechnung, die den Tag rechnet, sich nicht mehr
+    ändert (``Book.paid``, wie eine Absenz). EINE Regel für Tor (``time_entries`` · ``task_time.assign``) und
+    Ansicht (``time_view``)."""
+    return tk.closed(d, today) and (not policy.may(actor, "time.late") or tk.paid(d, book.paid))
+
 
 def may_see(actor: UserProfile, person: UserProfile) -> bool:
     """Jede Person sieht nur ihre eigene Zeiterfassung, der Admin alle."""
@@ -425,13 +501,23 @@ def company_id(person: Optional[UserProfile]) -> Optional[int]:
     Der Vertrag trägt keine Gesellschaft: Feiertage, Lohn-Sätze, Lohnlauf, Quellensteuer und
     Jahreslisten lesen die Gesellschaft hier. Wer einen Vertrag hat, zeigt auf eine unserer
     Gesellschaften (``people.employment_problem``). Eine freigegebene Abrechnung hält ihre
-    Gesellschaft fest (``wage_slips.company_object_id``); gerechnet wird mit der heutigen."""
+    Gesellschaft fest (``wage_slips.company_object_id``): ihr Monat bleibt dort (``employer``), alles
+    Übrige rechnet die heutige."""
     return person.company_object_id if person is not None else None
 
 
-def wage_at(book: Book, c: Optional[TimeContract], company: Optional[int]) -> bool:
-    """Gilt ``c`` bei dieser Gesellschaft? – die Gesellschaft aus ``company_id``."""
-    return c is not None and company is not None and company_id(book.person) == company
+def employer(book: Book, d: date) -> Optional[int]:
+    """►► **Bei welcher Gesellschaft zählt der Monat des Tages ``d``?** ◄◄ Bei der, die ihn abrechnete – auch wenn die
+    Person inzwischen bei einer anderen ist; sonst bei der von heute (``company_id``)."""
+    return book.firms.get(d.replace(day=1)) or company_id(book.person)
+
+
+def wage_at(book: Book, c: Optional[TimeContract], company: Optional[int], d: Optional[date] = None) -> bool:
+    """Gilt der Vertrag ``c`` am Tag ``d`` bei dieser Gesellschaft (``employer``)? ◄◄ Ohne Tag: bei der von heute oder
+    einer, die schon einen Monat abrechnete – die Zeit eines Monats rechnet der Monat danach ab, auch nach einem Wechsel."""
+    if c is None or company is None:
+        return False
+    return employer(book, d) == company if d is not None else company in (company_id(book.person), *book.firms.values())
 
 
 # ─── Das Ende der Anstellung (die Kündigung, Lohn 3) ───────────────────────────────────────
@@ -459,9 +545,10 @@ def inputs(db: Session, book: Book, rows, day: date) -> Optional[lv.Inputs]:
         if a.art not in END_ARTS:
             continue
         d = a.day
+        case = book.root(case_of(book, a))
         while d <= (a.until or a.day):
             if covering(book, d) is a:
-                days[d] = lv.Day(a.art, a.minutes is None, book.root(a))
+                days[d] = lv.Day(a.art, a.minutes is None, case)
             d += timedelta(days=1)
     births = tuple(date.fromisoformat(r.value["born"]) for r in rows
                    if r.kind == "child" and r.value and r.value.get("born")
@@ -508,7 +595,9 @@ def ends(db: Session, book: Book, rows=None, today: Optional[date] = None) -> li
         pending = None
         if not r.value:
             continue
-        part = dataclasses.replace(book, ends=tuple(a.day for a in out))
+        over = tuple(a.day for a in out)
+        off = lapsed(book.contracts, over)
+        part = dataclasses.replace(book, ends=over, contracts=[c for c in book.contracts if c not in off])
         inp = inputs(db, part, rows, r.valid_from)
         if inp is None:
             continue

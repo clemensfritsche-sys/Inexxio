@@ -11,17 +11,31 @@ erreichbar, bricht der Lauf sofort mit einem Satz ab, statt still ~300 Prüfunge
 zeigt jeden).
 """
 
-import pytest
+import os
 
-from tests import factories, runner
+# Der Schlüssel signierter Links – vor dem ersten Lesen der Einstellungen (``core/config``).
+os.environ.setdefault("LINK_SECRET", "test-schluessel")
+
+import pytest  # noqa: E402
+
+from tests import factories, parts, runner  # noqa: E402
+
+#: Die Dateien der **anderen** Teile (``tests/parts``); leer, wenn alles läuft.
+ELSEWHERE = set(parts.all_files()) - parts.files_of(parts.PART) if parts.PART else set()
+
+
+def pytest_ignore_collect(collection_path):
+    return True if collection_path in ELSEWHERE else None
+
+
+def pytest_report_header():
+    return f"Teil {parts.PART}: ohne {len(ELSEWHERE)} Dateien der anderen Teile" if parts.PART else None
 
 
 def pytest_sessionstart(session):
     """Pflicht-Datenbank: einmal am Anfang prüfen, nicht 300-mal einzeln scheitern."""
     if not runner.REQUIRE_DB:
         return
-    import os
-
     from sqlalchemy import text
 
     os.environ.setdefault("FIREBASE_PROJECT_ID", "test")
@@ -33,6 +47,36 @@ def pytest_sessionstart(session):
     except Exception as exc:                                   # noqa: BLE001
         pytest.exit(f"INEXXIO_REQUIRE_DB=1, aber kein PostgreSQL erreichbar "
                     f"({type(exc).__name__}: {str(exc).splitlines()[0]}).", returncode=1)
+
+
+@pytest.fixture(autouse=True)
+def _liable(request):
+    """Die meisten Fälle spielen vor dem 1.1.2027 (der wirkliche Tag, feste Daten im November 2026) und tragen MWST: für sie
+    beginnt die MWST-Pflicht früher. Wer den Beginn selbst prüft, trägt ``@pytest.mark.real_vat_start``.
+    Ein eigener ``MonkeyPatch``: ``monkeypatch.undo()`` in einem Test nimmt ihn nicht mit weg."""
+    if request.node.get_closest_marker("real_vat_start"):
+        yield
+        return
+    from datetime import date
+
+    from app.domain import vat_return
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(vat_return, "LIABLE_FROM", date(2020, 1, 1))
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _ai_calls_in_the_test_session(monkeypatch):
+    """Ein ``ai.call`` speichert im Betrieb sofort in eigener Sitzung (``ai.AT_ONCE``). Im Test steht er in der Sitzung
+    des Tests und geht mit ihr weg – sonst füllte jeder Lauf den Tagesdeckel der Test-Datenbank."""
+    from contextlib import nullcontext
+
+    from app.services import ai
+    monkeypatch.setattr(ai, "AT_ONCE", nullcontext)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_vat_start: der wirkliche Beginn der MWST-Pflicht, 1.1.2027")
 
 
 @pytest.fixture

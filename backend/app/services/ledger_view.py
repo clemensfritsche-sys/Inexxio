@@ -25,7 +25,7 @@ from ..domain import money, policy
 from ..domain import year as dy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import LedgerMove, Log, MoneyEvent, Order, UserProfile, Voucher, YearEntry
-from . import assets, bank, bank_explain, journal, ledger_close, log, objects, sites, vat_package, year_close
+from . import assets, bank, bank_explain, journal, ledger_close, log, objects, periods, sites, vat_package, year_close
 from .ledger import Book
 
 ZERO = Decimal(0)
@@ -70,7 +70,19 @@ def view(db: Session, actor: UserProfile, object_id: int, month: Optional[str]) 
             "left_out": _left_out(book, until), "unclear": len([r for r in bank_explain.open_lines(db, book.nr)
                                                                 if r["booked_on"] <= ledger_close.end_of(until)]),
             "differences": _differences(db, book), "moves": _moves(db, book, until.year),
+            "export_years": _export_years(book),
             "accounts": [{"account": n, "name": ac.ACCOUNTS[n].name} for n in ac.HAND], **_state(db, book)}
+
+
+def _export_years(book: Book) -> list[int]:
+    """Die Geschäftsjahre fürs Paket an den Treuhänder: zuerst das älteste, das vorbei und noch nicht genehmigt ist, dann der Rest, das neuste
+    zuerst."""
+    today = clock.today()
+    first = book.year_of(min((p.period for p in book.derived), default=today))
+    years = list(range(book.year_of(today), first - 1, -1))
+    papers = year_close.papers(book.db, book.nr)
+    todo = [y for y in years if dy.end_of(y) < today and (y not in papers or papers[y][0].state != "approved")]
+    return [*todo[-1:], *(y for y in years if y not in todo[-1:])]
 
 
 def _months(first: date, now: date, until: date) -> list[str]:
@@ -206,25 +218,50 @@ def _moves(db: Session, book: Book, year: int) -> list[dict[str, Any]]:
     for r in _valid_moves(db, book.nr):
         e = book.by_id[r.money_event_id]
         if e.period.year == year:
-            out.append({"id": r.id, "day": e.doc_date, "journal_no": e.journal_no, "to": ac.ACCOUNTS[r.debit].name,
-                        "origin": ac.ACCOUNTS[r.credit].name, "amount": r.amount, "reason": r.reason})
+            origin, to = ac.hand_path(r.debit, r.credit)
+            out.append({"id": r.id, "day": e.doc_date, "journal_no": e.journal_no, "origin": ac.ACCOUNTS[origin].name,
+                        "to": ac.ACCOUNTS[to].name, "amount": r.amount, "reason": r.reason})
     return out
 
 
-def rebook(db: Session, actor: UserProfile, object_id: int, *, day: date, debit: int, credit: int, amount: Decimal,
+def preview_move(db: Session, actor: UserProfile, object_id: int, *, origin: int, to: int, amount: Decimal, day: Optional[date],
+                 year: Optional[int]) -> dict[str, Any]:
+    """►► **Vorher → nachher** ◄◄ – was eine Umbuchung an ihren zwei Zeilen ändert, mit dem Vorzeichen der Seite; nichts wird gespeichert.
+    Mit ``year`` der Stand Ende Dezember (Buchung des Treuhänders), sonst am Ende des Monats, in dem sie zählt."""
+    policy.require(actor, "costs")
+    company = sites.require_own(db, object_id)
+    _movable(origin, to)
+    at = date(year, 12, 1) if year else periods.booking_period(db, company.object_id, day or clock.today())
+    book = Book(db, company)
+    saldo, running = lg.balances(book.shown, at), lg.balances(book.shown, at, book.start_of(book.year_of(at)))
+    debit, _ = ac.hand_sides(origin, to)
+    lines = []
+    for account in (origin, to):
+        before = _sign(account) * (running if ac.side_of(account) == ac.PROFIT else saldo).get(account, ZERO) + ZERO    # nie «-0.00»
+        step = _sign(account) * (amount if account == debit else -amount)
+        lines.append({"account": account, "name": ac.ACCOUNTS[account].name, "before": before, "after": before + step})
+    return {"month": f"{at:%Y-%m}", "lines": lines}
+
+
+def _movable(origin: int, to: int) -> None:
+    why = ac.hand_problem(origin, to)
+    if why:
+        raise Invalid(why[1], field=why[0])
+
+
+def rebook(db: Session, actor: UserProfile, object_id: int, *, day: date, origin: int, to: int, amount: Decimal,
            reason: str) -> LedgerMove:
     """►►► **Umbuchen**: ein Betrag von einem Konto auf ein anderes, mit Grund. ◄◄◄ Für das, was die Übersetzung nicht wissen kann:
     falsche Kostenart, Inventar, Steuern, der Verkauf einer Anlage. Nie an Bank, offenen Posten oder MWST."""
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id).object_id
-    why = ac.hand_problem(debit, credit)
-    if why:
-        raise Invalid(why[1], field=why[0])
+    _movable(origin, to)
     if amount <= 0:
         raise Invalid("Der Betrag ist grösser als 0.", field="amount")
     text = _reason(reason)
     if day > clock.today():
         raise Invalid(f"Der {clock.day(day)} liegt in der Zukunft.", field="day")
+    debit, credit = ac.hand_sides(origin, to)
     event = journal.event(db, actor, company, money.REBOOK, day)
     row = LedgerMove(company_object_id=company, money_event_id=event.id, debit=debit, credit=credit, amount=amount, reason=text,
                      created_by=actor.id)

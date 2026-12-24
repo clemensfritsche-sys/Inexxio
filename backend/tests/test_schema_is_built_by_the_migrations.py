@@ -144,13 +144,13 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 #:    für **einen** Deploy noch da – ihr Drop würde die noch laufende Vorgänger-Revision
 #:    treffen (Migration 090). Sie gehört dann **hierher** (``"tabelle.spalte"``) und in
 #:    ``docs/backlog.md``; der Eintrag geht mit ihrem Drop.
-PENDING_DROP: set[str] = {
-    # Das Bild des Google-Kontos: das Bild der Unterschrift ist fest (Mapping weg mit Migration 261).
-    "mailboxes.picture",
-}
+PENDING_DROP: set[str] = set()
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).
-PENDING_DROP_TABLES: set[str] = set()
+PENDING_DROP_TABLES: set[str] = {
+    # Die Stücke einer Aufnahme: ein Diktat wird live Text (Mapping weg mit Migration 262).
+    "recording_chunks",
+}
 
 
 def leftovers(insp) -> list[str]:

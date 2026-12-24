@@ -60,6 +60,8 @@ export default defineConfig({
     server: {
       // Lokal: das Formular spricht mit dem lokal laufenden Backend (uvicorn :8000).
       proxy: { '/api': 'http://127.0.0.1:8000' },
+      // Die Wölbung (lib/wave.ts) teilt sich die Website mit dem ERP – der Dev-Server darf sie lesen.
+      fs: { allow: ['.', '../frontend/src/lib'] },
     },
   },
 });

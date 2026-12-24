@@ -118,7 +118,7 @@ export function DocumentPage() {
 }
 
 /**
- * **Was nach einer Gutschrift noch offen ist** (R1 Punkt 7) – der Satz des Servers (`credits.credit_note`), wie er
+ * **Was nach einer Gutschrift noch offen ist** (R1 Punkt 7) – oder «Ersetzt durch die Rechnung …» – der Satz des Servers (`credits.credit_note`), wie er
  * ist: er sagt selbst, ob der Zahlteil der Gutschrift gilt; ohne Satz nichts.
  */
 function CreditNote({ view }: { view: View }) {
@@ -471,7 +471,7 @@ function RejectOffer({ token, view, name, onMail }: {
 
 /** Das Papier: A4-HTML, wie es hinausging; ein PDF oder Bild steht, wie es ist; sonst ein Knopf. */
 function Body({ view }: { view: View }) {
-  if (view.html) return <Paper html={view.html} label={titleOf(view)} />;
+  if (view.html) return <Paper html={view.html} label={titleOf(view)} payable={!view.replaced} />;
   if (!view.url) return null;
   return (
     <div className={css.wrap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginTop: 32 }}>
@@ -479,7 +479,7 @@ function Body({ view }: { view: View }) {
         <iframe title={view.name} src={assetUrl(view.url)}
           style={{ width: '100%', maxWidth: 880, aspectRatio: '210 / 297', border: '1px solid var(--border-1)', background: '#fff' }} />
       )}
-      {view.mime.startsWith('image/') && (
+      {/^image\/(jpeg|png|webp|gif|svg\+xml|avif)$/.test(view.mime) && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={assetUrl(view.url)} alt={view.name} style={{ maxWidth: '100%', border: '1px solid var(--border-1)' }} />
       )}

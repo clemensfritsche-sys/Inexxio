@@ -134,7 +134,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
         {turns.map((t, i) => (
           <div key={i} style={{ alignSelf: t.who === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%',
             background: t.who === 'user' ? 'var(--accent-soft)' : 'var(--bg-3)', color: 'var(--fg-1)',
-            borderRadius: 12, padding: '8px 12px', fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap',
+            borderRadius: 'var(--r)', padding: '8px 12px', fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere' }}>{t.text}</div>
         ))}
         {busy && (
@@ -144,7 +144,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
         )}
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <textarea className={inputCls} value={text} rows={2} maxLength={4000}
+        <textarea className={inputCls} aria-label="Auftrag an die KI" value={text} rows={2} maxLength={4000}
           placeholder={turns.length ? 'Was soll anders sein?' : 'Beschreiben Sie das Dokument'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void say(); } }}

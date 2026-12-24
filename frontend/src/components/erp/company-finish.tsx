@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { BadgeCheck, GraduationCap, PenLine, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -10,9 +10,10 @@ import { useAutosaveSignature } from '@/lib/use-autosave';
 import { COMPETENCES } from '@/lib/vocab';
 import { day, today } from '@/lib/when';
 import { findStaff, type Choice } from '@/lib/find';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { Hours, Register } from '@/components/erp/company-year';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -34,16 +35,20 @@ export function CompanyFinish({ company, isAdmin }: { company: number; isAdmin: 
   });
   return (
     <>
-      <Card title="Nachweise und Konformität" jump="Nachweise"
-        info="Eine Fähigkeit mit Nachweis (z. B. Schweissen mit Schweisszeugnis) gilt nur mit einem gültigen Dokument dieser Art an der Person. Die Konformitätserklärung unterschreibt die hinterlegte Person, sonst der Admin.">
-        {!q.data ? <Skeleton lines={3} /> : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <Rules company={company} rules={q.data.rules} may={isAdmin} />
-            <Signer company={company} signer={q.data.signer ?? null} name={q.data.signer_name ?? null} role={q.data.signer_function ?? null} may={isAdmin} />
-          </div>
-        )}
-      </Card>
-      <Claims company={company} />
+      <SectionSep label="Nachweise und Betrieb" icon={BadgeCheck} jump="Nachweise" />
+      <TileRow cols="6-6">
+        <Card title="Fähigkeiten mit Nachweis" icon={GraduationCap} wide
+          info="Eine Fähigkeit mit Nachweis (z. B. Schweissen mit Schweisszeugnis) gilt nur mit einem gültigen Dokument dieser Art an der Person.">
+          {!q.data ? <Skeleton lines={3} /> : <Rules company={company} rules={q.data.rules} may={isAdmin} />}
+        </Card>
+        <Card title="Konformitätserklärung" icon={PenLine} wide info="Unterschreibt die hinterlegte Person, sonst der Admin.">
+          {!q.data ? <Skeleton lines={2} />
+            : <Signer company={company} signer={q.data.signer ?? null} name={q.data.signer_name ?? null} role={q.data.signer_function ?? null} may={isAdmin} />}
+        </Card>
+      </TileRow>
+      {isAdmin
+        ? <><TileRow cols="6-6"><Claims company={company} /><Hours company={company} /></TileRow><Register company={company} /></>
+        : <Claims company={company} />}
     </>
   );
 }
@@ -59,7 +64,6 @@ function Rules({ company, rules, may }: { company: number; rules: Rule[]; may: b
   });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span className="ix-micro">Fähigkeiten mit Nachweis</span>
       {!rules.length && <Quiet>Keine – jede Fähigkeit gilt ohne Nachweis.</Quiet>}
       {rules.map((r) => (
         <div key={r.skill} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
@@ -122,7 +126,7 @@ function Claims({ company }: { company: number }) {
   });
   const years = [now - 2, now - 1, now].map((y) => ({ value: String(y), label: String(y) }));
   return (
-    <Card title="Garantiefälle" jump info="Positionen, die ein geliefertes Stück unter Gewährleistung oder Garantie betreffen – mit den Stunden des Auftrags.">
+    <Card title="Garantiefälle" icon={ShieldCheck} wide info="Positionen, die ein geliefertes Stück unter Gewährleistung oder Garantie betreffen – mit den Stunden des Auftrags.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Segmented value={String(year)} onChange={(v) => setYear(Number(v))} options={years} />
         {!q.data ? <Skeleton lines={2} /> : !q.data.length ? <Quiet>Keine in {year}.</Quiet> : q.data.map((c) => (

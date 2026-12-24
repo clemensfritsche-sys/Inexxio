@@ -452,7 +452,7 @@ def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
         if at:
             # R47 (E13): wem jede Fähigkeit des Schritts nur ohne gültigen Nachweis bleibt, dem wird sie nicht angeboten.
             out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, since=planning.since_of(order, n, _since(order, n, at, got.facts, got.prog),
+                                  competence=skills, name=str(step.get("what") or "") or None, since=planning.since_of(order, n, _since(order, n, at, got.facts, got.prog),
                                                           planned.get(n)),
                                   timing=leadtime.timing(db, order, got, planned.get(n)),
                                   not_for=proofs.unfit(db, order, skills or (), staff)))
@@ -462,7 +462,7 @@ def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
             everywhere = set.intersection(*[got.prog.doers.get((u, n), set()) for u in waiting])
             since = min(f.created_at for f in got.facts if f.id in {got.prog.done[(u, n)] for u in waiting})
             out.append(tasks.Task(key=check_key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, since=since, second=True,
+                                  competence=skills, name=str(step.get("what") or "") or None, since=since, second=True,
                                   not_for=tuple(who[i] for i in everywhere if i in who)))
     return out
 
@@ -477,6 +477,7 @@ def _deviation_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int]
             asked = checking.requester(db, d)
             out.append(tasks.Task(key=f"deviation:{d.id}", object_id=order.object_id, part=f"step:{d.step}" if d.step else "abweichungen",
                                   competence=tuple(step.get("who") or []) or None, since=d.created_at, second=True,
+                                  name=str(step.get("what") or "") or None,
                                   not_for=(who[asked],) if asked in who else ()))
         elif d.kind == "other" and d.money and d.id not in billed:
             out.append(tasks.Task(key=f"deviation-bill:{d.id}", object_id=order.object_id, part="abweichungen",

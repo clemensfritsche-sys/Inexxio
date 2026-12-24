@@ -16,7 +16,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Anmeldung** (Magic Link · Google · Passkeys) als Pop-up bzw. `/login?from=…` – danach nie
   auf «/», sondern `?from=` oder der Startplatz der Rolle; das Pop-up ist Glas. **Der Anmeldelink
   kommt im Kleid des Hauses** (`services/login_link`, `POST /api/v1/auth/link`: Link von Firebase,
-  Mail aus dem Postfach der Gesellschaft in der einen Vorlage); ohne Postfach schickt ihn Firebase. **Konto**: EINE Seite
+  Mail aus dem Postfach der Gesellschaft in der einen Vorlage); ohne Postfach und für Personal schickt ihn Firebase. **Konto**: EINE Seite
   im Stil der Website (der Name als grosses Wort im Kopf, Sprungleiste, Person · Adressen · Firma ·
   Newsletter · Sicherheit; Auto-Save, Adressen, Firma und Passkeys als Karten). **Anmelde-E-Mail
   ändern**: Server prüft (`people.email_problem`), Firebase schickt den Link an die neue Adresse
@@ -31,7 +31,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf
   die gewählte Zeile schliesst ihn wieder – `feed.rowClick`; findet die Suche nichts und ist sie eine Objektnummer,
   bietet der Feed «<Nr> öffnen» an, solange sie läuft, steht die graue Form; ein Sprung
-  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Der Auftrag beginnt mit der
+  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Das Unternehmen ist eine
+  Seite aus Kacheln** (23.12.2026): an einer eigenen Gesellschaft zuoberst Überblick, was kommt und geht, zu tun, MWST, Lohn und
+  Bank (`company-overview`, die Überblick-Kachel mit Foto und Glas; ohne Adminrechte ohne Gewinn, MWST, Lohn, Bank und Gebiete), dann Verlauf, Stammdaten, Bereiche. **Der Auftrag beginnt mit der
   Arbeit** (`lib/order-sections`: Schritte, Stücke, Schluss, Geld, Ausgaben, Kosten, dann Nachschlagen; ist jeder Schritt
   fertig, rücken Schluss bzw. Geld nach oben; einmal beim Öffnen bestimmt); am Handy steht nur dieser Abschnitt offen, die
   übrigen sind eine Zeile mit Stand. Eine Seite für alle, keine eigene Oberfläche für die Halle. Ist
@@ -80,9 +82,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
   (`step.summary`: Teil, Teile, Masse, weitere Angaben). Am Artikel holt «STEP holen» das Teil aus
   **Onshape** als solches Dokument (E8).
-- **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
+- **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Diktieren im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
-  Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was
+  Wort, als Markdown; beim Diktieren steht der Text da, während man spricht, Tondateien werden Text; die KI bereitet Vorschläge vor – alles, was
   das ERP kann, mit Probelauf; im Gespräch nur
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; «Entwurf» in der Mail; im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software

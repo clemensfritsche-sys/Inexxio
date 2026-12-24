@@ -177,7 +177,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     try:
         dc.channel(data.channel)
     except ValueError as exc:
-        raise Invalid(str(exc)) from exc
+        raise Invalid(str(exc), field="channel") from exc
     if not actor.object_id:
         raise Invalid("Ohne Objektnummer lässt sich nichts schreiben.")
     roles = {"to": data.to, "cc": data.cc, "bcc": data.bcc, "about": data.about}

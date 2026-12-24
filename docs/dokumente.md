@@ -46,6 +46,8 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
    Personal, nach aussen öffnet der Link es nur, wer angemeldet darin steht, `viewers.may_open`,
    auch nachträglich) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
    dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
+   Die Datei eines vertraulichen Dokuments (Schloss oder privater Teil) öffnet nur eine signierte, befristete
+   Adresse (`attachments.sealed_url`), geprüft bei jedem Abruf.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
 
@@ -79,7 +81,7 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   aus dem Kontext oder mit der KI bestimmt, nie leer und nie nur die Art (`composing.title_problem` ↔
   `assert_title`; ein fertiges Papier ohne ihn wird abgewiesen, Feld `current.title`; in einer Runde
   mit der KI sagt es die Antwort). Er steht als Überschrift (fett, 17 px) unter dem blassen Wort im
-  Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt. **Blocksatz** mit Trennung für
+  Kopf («Arbeitsvertrag mit Lea Muster»), so steht nichts doppelt. **Blocksatz** mit Trennung für
   Absätze und Aufzählungen (verfasste Papiere und Rechtstexte; Kopf, Überschriften, Unterschriften
   linksbündig, Belege unberührt). **Der Unterschriftsblock** in gewöhnlicher grauer Schrift (keine
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;
@@ -143,9 +145,16 @@ Eine Tür (`services/ai.ask`), Aufgaben und Modelle in `TASKS` (Lesen: Haiku 5.5
 Sonnet 5.5), feste Antwortform (structured outputs), Tagesdeckel in Franken `AI_DAILY_CAP_CHF` (10), jeder
 Aufruf ein Ereignis im Log (`ai.call`, Handelnder `ai` im Namen der Person). Ohne `ANTHROPIC_API_KEY` geht alles
 ausser Verfassen; ein ohne KI freigegebenes Dokument wird beim Öffnen nachgelesen, sobald es
-sie gibt. **Suchen** ist reine Datenbank (Nummer, Art, Name, Volltext über Gelesenes).
+sie gibt. **Suchen** ist reine Datenbank: Nummer, Art, Name und Dateiname als Teil, dazu
+jedes Wort über Art, Name, Dateiname und Gelesenes hinweg («Meldung 2026» findet «Meldung | Kanton TG 2026»).
+**Welche Datei gelesen wird** (`ai.content_of`, dieselbe Regel für Entwurf und Gespräch): PDF und Bild (JPEG, PNG, WebP, GIF)
+sieht die KI selbst. Den Text der übrigen holt das ERP ohne KI und ohne Bibliothek (`domain/file_text`): Excel, Word, PowerPoint, LibreOffice,
+E-Mail (`.eml`), Text und CSV, DXF (Texte und Masse), ZIP (nur die Liste der Dateien), STEP – er ist auch ohne KI durchsuchbar.
+Die Sorte sagt der Inhalt, nicht der Absender (`file_text.kind`). Nicht gelesen werden HEIC, PDF mit Passwort, Video und
+die alten Formate `.doc`, `.xls`, `.msg`: der Entwurf sagt warum, schlägt den Namen aus dem Dateinamen vor, und die Felder stehen
+vor dem Papier.
 **Ein 3D-Modell (STEP)** geht nie roh an die KI: sie liest, was `domain/step` aus ihm zieht
-(Teil, Teile, Masse mit Toleranz, Angaben wie Schweisssymbol) – ein paar Zeilen statt Tausender
+(Teil, Stückliste mit Anzahl, Masse mit Toleranz, Angaben wie Schweisssymbol; nie die Form – die wäre geraten) – ein paar Zeilen statt Tausender
 Koordinaten, genauer und unter einem Rappen.
 **Jede Seite eines PDF** (`services/pages`, Befund 06.12.2026): das Lesen im Entwurf schlägt Art,
 Name und Angaben vor; den ganzen Text schreibt danach der Takt ab, **Seite für Seite** – der Text
@@ -164,6 +173,10 @@ gerade nicht schreibbar ist, bleiben die Bytes in der Zeile (`attachments.data`)
 geht nie verloren. Gelöscht
 wird das Objekt erst nach dem Commit. Alles steht in `services/attachments` (`keep` ·
 `bytes_of` · `discard`). Grenze 30 MB je Datei, EINE Regel für Lesen, Freigeben und das «+» (`attachments.size_problem` ↔ `assert_size`, geprüft in `documents.one_file`; Cloud Run nimmt 32 MB je Anfrage).
+**Jede Anfrage hat eine Grenze** (`core/body_limit`, beim Empfangen gezählt, 413): 3 MB, eine Route mit Datei-Feld 32 MB – aus den Routen
+gelesen, keine Liste; wer den Rumpf von Hand liest, sagt seine Grenze selbst (`body_max`). **Bilder** werden zuerst verkleinert,
+dann gedreht und auf Weiss gelegt, nur eines zugleich, höchstens 40 Millionen Punkte (`attachments.one_picture` · `open_picture`, auch je
+gescannter Seite).
 
 Angelegt (Oktober 2026) in der Cloud Shell – für eine neue Umgebung dasselbe:
 

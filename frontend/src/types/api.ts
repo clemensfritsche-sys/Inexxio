@@ -90,6 +90,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Me Out Everywhere
+         * @description Mich überall abmelden – auch hier (``services/sessions``); meine Passkeys bleiben.
+         */
+        post: operations["sign_me_out_everywhere_api_v1_auth_me_sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/signature": {
         parameters: {
             query?: never;
@@ -759,6 +779,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everywhere
+         * @description Eine Person überall abmelden: jede Anmeldung endet, jede Verbindung mit Claude ist getrennt; Passkeys bleiben.
+         */
+        post: operations["sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/records/{object_id}/email": {
         parameters: {
             query?: never;
@@ -808,7 +848,8 @@ export interface paths {
         };
         /**
          * Serve Attachment
-         * @description Ein abgelegtes Bild ausliefern – über seinen unerratbaren Schlüssel.
+         * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
+         *     über die befristete Adresse, die das Dokument ausgibt.
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -1243,26 +1284,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/onshape/step": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Step
-         * @description Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.
-         */
-        post: operations["step_api_v1_erp_onshape_step_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public/document/{token}": {
         parameters: {
             query?: never;
@@ -1295,7 +1316,7 @@ export interface paths {
         put?: never;
         /**
          * Sign
-         * @description **Unterschreiben** – endgültig.
+         * @description **Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail.
          */
         post: operations["sign_api_v1_public_document__token___nr__sign_post"];
         delete?: never;
@@ -1445,9 +1466,11 @@ export interface paths {
          *     Der **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die
          *     Bytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.
          *
-         *     Die Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem
+         *     Die Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem
          *     Ereignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht
          *     nicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.
+         *     **Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –
+         *     ``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.
          *     Ungültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,
          *     sondern ein fremder Absender.
          */
@@ -2199,6 +2222,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Late
+         * @description Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen.
+         */
+        post: operations["settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
         parameters: {
             query?: never;
@@ -2270,7 +2313,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Paid
-         * @description Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).
+         * @description Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin).
          */
         post: operations["mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post"];
         delete?: never;
@@ -2310,7 +2353,7 @@ export interface paths {
         put?: never;
         /**
          * Akonto Paid
-         * @description Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.
+         * @description Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt.
          */
         post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
         delete?: never;
@@ -2677,7 +2720,7 @@ export interface paths {
         /**
          * Discard Held
          * @description Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,
-         *     was danach von ihm kommt, wird still verworfen; alles bleibt im Log.
+         *     was danach von derselben E-Mail kommt, wird still verworfen; alles bleibt im Log.
          */
         post: operations["discard_held_api_v1_erp_inquiries_held__held_id__discard_post"];
         delete?: never;
@@ -2693,7 +2736,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * My Talks
+         * @description Meine Gespräche: die offenen (die Zahl am «+»), dann die der letzten Tage.
+         */
+        get: operations["my_talks_api_v1_erp_assistant_talks_get"];
         put?: never;
         /**
          * Say
@@ -2741,26 +2788,6 @@ export interface paths {
          *     leer = dieselbe Adresse wie alles andere.
          */
         get: operations["door_api_v1_erp_assistant_door_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/assistant/talks/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open Talks
-         * @description Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).
-         */
-        get: operations["open_talks_api_v1_erp_assistant_talks_open_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2911,7 +2938,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/recordings": {
+    "/api/v1/erp/dictation": {
         parameters: {
             query?: never;
             header?: never;
@@ -2921,111 +2948,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start
-         * @description **Eine Aufnahme beginnt** – am offenen Datensatz (Hinweis), sonst an der Person.
+         * Whole
+         * @description **Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder das Diktat, dessen Leitung abriss.
          */
-        post: operations["start_api_v1_erp_recordings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open Recordings
-         * @description Meine Aufnahmen, die nicht fertig sind.
-         */
-        get: operations["open_recordings_api_v1_erp_recordings_open_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/chunks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Chunk
-         * @description **Ein Stück** (alle 30 s) – höchstens 4 MB; dasselbe Stück zweimal ersetzt es.
-         */
-        post: operations["chunk_api_v1_erp_recordings__recording_id__chunks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop
-         * @description **Stopp** – mit der Zahl der Abschnitte.
-         */
-        post: operations["stop_api_v1_erp_recordings__recording_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/advance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Advance
-         * @description **Weiter abschreiben**, so weit die Zeit reicht (unter den 60 s von Firebase Hosting) –
-         *     die Oberfläche fragt nach, bis ``state`` ``done`` oder ``failed`` ist.
-         */
-        post: operations["advance_api_v1_erp_recordings__recording_id__advance_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dismiss
-         * @description **Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+».
-         */
-        post: operations["dismiss_api_v1_erp_recordings__recording_id__dismiss_post"];
+        post: operations["whole_api_v1_erp_dictation_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4722,6 +4648,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/ledger/moves/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Ledger Move
+         * @description Vorher und nachher: was eine Umbuchung oder eine Buchung des Treuhänders an ihren zwei Konten ändern würde – nichts wird gespeichert.
+         */
+        get: operations["preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
         parameters: {
             query?: never;
@@ -6051,6 +5997,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/replace/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Preview
+         * @description Die Papiere einer ersetzten Rechnung, wie sie entstünden (die neue Rechnung und die Gutschrift), mit der alten und der neuen Anschrift – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Release
+         * @description Eine Rechnung ersetzen, wenn Anschrift, Firma oder privat oder die Referenz des Kunden nicht stimmt: ganze Gutschrift und neue Rechnung mit denselben Positionen, Preisen und Kurs in einem Zug, bezahlt bleibt bezahlt – ohne Mail (senden über eine Mail mit `paper` 'replace').
+         */
+        post: operations["replace_release_api_v1_erp_orders__object_id__money_replace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
         parameters: {
             query?: never;
@@ -6165,6 +6151,26 @@ export interface paths {
          * @description Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder').
          */
         post: operations["reminder_release_api_v1_erp_orders__object_id__money_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reminder/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Pause
+         * @description «Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt.
+         */
+        post: operations["reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6539,6 +6545,19 @@ export interface components {
             withdrawn_by?: string | null;
         };
         /**
+         * AccountNoteOut
+         * @description Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht.
+         */
+        AccountNoteOut: {
+            /**
+             * Changed
+             * @description Ja: der Lieferant hatte bisher andere Konten (Warnung, vor dem Zahlen anrufen). Nein: es ist noch keines bekannt.
+             */
+            changed: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * AddressIn
          * @description **Eine Anschrift im Adressbuch** – anlegen oder ändern (nur Gesendetes wirkt).
          *
@@ -6640,6 +6659,12 @@ export interface components {
              * @description Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich.
              */
             amount: string;
+            /**
+             * Correction
+             * @description true = der gemeldete Betrag dieser Periode war falsch: dieser ersetzt ihn (der alte bleibt im Log); false = erste Meldung, ein zweites Mal 409.
+             * @default false
+             */
+            correction: boolean;
         };
         /**
          * AnswerIn
@@ -7383,6 +7408,11 @@ export interface components {
             invoices: components["schemas"]["InvoiceChoiceOut"][];
             /** Lines */
             lines: components["schemas"]["ChoiceOut"][];
+            /**
+             * Returns
+             * @description Frühere Zeilen mit demselben Betrag in der Gegenrichtung, die hier zurückkommen können.
+             */
+            returns: components["schemas"]["ChoiceOut"][];
         };
         /**
          * BankDebitRow
@@ -7843,6 +7873,8 @@ export interface components {
              * @description Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre.
              */
             party_hint?: string | null;
+            /** @description Das gelesene Konto ist bei diesem Lieferanten neu – keine Sperre; leer = es ist bekannt oder keines gelesen. */
+            account_note?: components["schemas"]["AccountNoteOut"] | null;
             /**
              * Due On
              * Format: date
@@ -7959,24 +7991,6 @@ export interface components {
              */
             file: string;
         };
-        /** Body_chunk_api_v1_erp_recordings__recording_id__chunks_post */
-        Body_chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-            /**
-             * Segment
-             * @description Der Abschnitt (je 5 Minuten einer), ab 0.
-             */
-            segment: number;
-            /**
-             * Seq
-             * @description Das Stück im Abschnitt (je 30 s eines), ab 0.
-             */
-            seq: number;
-            /**
-             * File
-             * @description Der Ton des Stücks (höchstens 4 MB).
-             */
-            file: string;
-        };
         /** Body_file_document_api_v1_erp_documents_post */
         Body_file_document_api_v1_erp_documents_post: {
             /**
@@ -8083,6 +8097,20 @@ export interface components {
              */
             file: string;
         };
+        /** Body_whole_api_v1_erp_dictation_post */
+        Body_whole_api_v1_erp_dictation_post: {
+            /**
+             * File
+             * @description Die Aufnahme oder Tondatei (höchstens 14 MB)
+             */
+            file: string;
+            /**
+             * Seconds
+             * @description Wie lange sie dauert, in Sekunden (0 = unbekannt)
+             * @default 0
+             */
+            seconds: number;
+        };
         /** BookingOut */
         BookingOut: {
             /** Id */
@@ -8124,7 +8152,7 @@ export interface components {
         };
         /**
          * CancelOut
-         * @description Der Storno – die Papiere und der Abschnitt danach.
+         * @description Der Storno bzw. die ersetzte Rechnung – die Papiere und der Abschnitt danach.
          */
         CancelOut: {
             /**
@@ -8454,7 +8482,7 @@ export interface components {
             pay_reference?: string | null;
             /**
              * Cost Kind
-             * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
              */
             cost_kind?: string | null;
         };
@@ -8563,7 +8591,7 @@ export interface components {
             tax?: string | null;
             /**
              * Cost Kind
-             * @description Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             * @description Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
              */
             cost_kind?: string | null;
         };
@@ -8972,15 +9000,15 @@ export interface components {
          * ContractIn
          * @description ►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die
          *     Anstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von
-         *     selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+         *     selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %, ausser sie sind mit dem Lohn abgegolten (`overtime_included`).
          *     Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
-         *     (höchstens 7 Tage zurück; er gilt dann nie).
+         *     (die Lohnabrechnung, die ihn rechnet, ist noch offen; er gilt dann nie).
          */
         ContractIn: {
             /**
              * Valid From
              * Format: date
-             * @description Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.
+             * @description Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist.
              */
             valid_from: string;
             /**
@@ -9040,8 +9068,13 @@ export interface components {
              */
             ahv_allowance_waived?: boolean | null;
             /**
+             * Overtime Included
+             * @description Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein.
+             */
+            overtime_included?: boolean | null;
+            /**
              * Replaces Id
-             * @description Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.
+             * @description Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie.
              */
             replaces_id?: number | null;
         };
@@ -9081,6 +9114,8 @@ export interface components {
             service_from?: string | null;
             /** Ahv Allowance Waived */
             ahv_allowance_waived?: boolean | null;
+            /** Overtime Included */
+            overtime_included?: boolean | null;
             /** Pensum */
             pensum?: string | null;
             /** Wage 100 */
@@ -9946,7 +9981,7 @@ export interface components {
             kind: "in" | "out" | "pause" | "absence" | "booking" | "void";
             /**
              * Day
-             * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
+             * @description Der Tag (JJJJ-MM-TT) – Stempel und Pause höchstens 7 Tage zurück (die Administration bis zur Lohnabrechnung), eine Buchung höchstens 7 Tage; bei einer Absenz der erste Tag, offen bis zur Lohnabrechnung.
              */
             day?: string | null;
             /**
@@ -9966,7 +10001,7 @@ export interface components {
             until?: string | null;
             /**
              * Art
-             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
+             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'kompensation' (Kompensation), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
              */
             art?: string | null;
             /**
@@ -10043,6 +10078,8 @@ export interface components {
             replaces?: string | null;
             /** Vacation After */
             vacation_after?: number | null;
+            /** Account After */
+            account_after?: number | null;
             /** Proof */
             proof?: string | null;
             /** Proof From */
@@ -10343,7 +10380,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto), 'returned' (Zurückgekommen). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
              */
             word: string;
             /**
@@ -10364,7 +10401,7 @@ export interface components {
             over: boolean;
             /**
              * Line
-             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).
+             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl). Bei 'returned': die frühere Zeile, deren Betrag zurückkam (`id` aus `returns`) – was sie bezahlte, ist danach wieder offen.
              */
             line?: number | null;
             /**
@@ -10374,7 +10411,7 @@ export interface components {
             amount?: string | null;
             /**
              * Note
-             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss oder Lohn zurück», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
              */
             note?: string | null;
             /**
@@ -10519,6 +10556,11 @@ export interface components {
              * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
         };
         /**
          * FieldChange
@@ -11293,6 +11335,11 @@ export interface components {
          */
         InvoiceIn: {
             /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
+            /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
              */
@@ -11319,11 +11366,11 @@ export interface components {
             order: number;
             /**
              * Paper
-             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`), 'replace' (Rechnung ersetzen – die neue Rechnung und die Gutschrift, mit `replace`) oder 'reminder' (Mahnung, mit `reminder`).
              * @default invoice
              * @enum {string}
              */
-            paper: "invoice" | "offer" | "deposit" | "partial" | "credit" | "cancel" | "reminder";
+            paper: "invoice" | "offer" | "deposit" | "partial" | "credit" | "cancel" | "replace" | "reminder";
             /**
              * Valid Until
              * @description Nur bei 'offer': gültig bis; leer = heute + 30 Tage.
@@ -11333,6 +11380,8 @@ export interface components {
             credit?: components["schemas"]["CreditIn"] | null;
             /** @description Nur bei 'cancel': der Storno. */
             cancel?: components["schemas"]["CancelIn"] | null;
+            /** @description Nur bei 'replace': welche Rechnung ersetzt wird. */
+            replace?: components["schemas"]["ReplaceIn"] | null;
             /** @description Nur bei 'reminder': die Rechnung. */
             reminder?: components["schemas"]["ReminderIn"] | null;
         };
@@ -11379,7 +11428,7 @@ export interface components {
             open?: string | null;
             /**
              * State
-             * @description Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift.
+             * @description Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben), 'replaced' (ersetzt) (`money.invoice_state`); leer bei einer Gutschrift.
              */
             state?: string | null;
             /**
@@ -11418,6 +11467,42 @@ export interface components {
              */
             credit_why?: string | null;
             /**
+             * Credit Whole
+             * @description Was eine Gutschrift über den ganzen Rest danach bedeutet (Anzahlungs-, Teil- und Schlussrechnung).
+             */
+            credit_whole?: string | null;
+            /**
+             * Credit Whole Why
+             * @description Warum sich diese Anzahlungs- oder Teilrechnung nicht ganz gutschreiben lässt (die Schlussrechnung hat sie abgezogen); leer: es geht.
+             */
+            credit_whole_why?: string | null;
+            /**
+             * May Replace
+             * @description «Ersetzen» geht: ganz gutschreiben und mit der heutigen Anschrift neu stellen.
+             * @default false
+             */
+            may_replace: boolean;
+            /**
+             * Replace Why
+             * @description Warum «Ersetzen» nicht geht (nur an der Rechnung am Schluss).
+             */
+            replace_why?: string | null;
+            /**
+             * Replaced By
+             * @description Die Nummer der Rechnung, die sie ersetzt; leer = keine.
+             */
+            replaced_by?: string | null;
+            /**
+             * Replaces
+             * @description Die Nummer der Rechnung, die sie ersetzt hat; leer = keine.
+             */
+            replaces?: string | null;
+            /**
+             * Credit Part
+             * @description Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass).
+             */
+            credit_part?: string | null;
+            /**
              * Reminders
              * @description Die gestellten Mahnungen.
              */
@@ -11434,6 +11519,22 @@ export interface components {
              * @description Warum (noch) keine Mahnung geht – mit dem Datum.
              */
             remind_why?: string | null;
+            /**
+             * Paused Until
+             * @description Bis und mit diesem Tag wird sie nicht gemahnt; leer = sie wird gemahnt.
+             */
+            paused_until?: string | null;
+            /**
+             * Pause Reason
+             * @description Warum sie nicht gemahnt wird.
+             */
+            pause_reason?: string | null;
+            /**
+             * May Pause
+             * @description «Nicht mahnen bis» lässt sich setzen (offen, «Büro»).
+             * @default false
+             */
+            may_pause: boolean;
             /**
              * May Collect
              * @description Dreimal gemahnt, Frist vorbei, noch offen und kein Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).
@@ -11501,6 +11602,22 @@ export interface components {
              */
             landed: string;
         };
+        /**
+         * LateSettleIn
+         * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
+         */
+        LateSettleIn: {
+            /**
+             * Digest
+             * @description Welcher Unterschied: die Prüfsumme aus dem Lauf (``people[].settle``).
+             */
+            digest: string;
+            /**
+             * Reason
+             * @description Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, Brief vom 3.3.» – ohne Beträge.
+             */
+            reason: string;
+        };
         /** LatestOut */
         LatestOut: {
             /**
@@ -11564,15 +11681,15 @@ export interface components {
              */
             day: string;
             /**
-             * Debit
-             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             * Origin
+             * @description Von diesem Konto: hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
              */
-            debit: number;
+            origin: number;
             /**
-             * Credit
-             * @description Von diesem Konto (Haben). Dieselben Konten wie bei «debit».
+             * To
+             * @description Auf dieses Konto: hier kommt er dazu. Dieselben Konten wie bei «origin»; Soll und Haben bestimmt das ERP.
              */
-            credit: number;
+            to: number;
             /**
              * Amount
              * @description Der Betrag in CHF, über 0, z. B. 120.50.
@@ -11583,6 +11700,26 @@ export interface components {
              * @description Warum, höchstens 200 Zeichen.
              */
             reason: string;
+        };
+        /**
+         * LedgerMoveLine
+         * @description Eine der zwei Zeilen einer Umbuchung, mit dem Vorzeichen, mit dem sie unter «Bilanz und Gewinn» steht.
+         */
+        LedgerMoveLine: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /**
+             * Before
+             * @description Der Stand ohne die Umbuchung.
+             */
+            before: string;
+            /**
+             * After
+             * @description Der Stand mit ihr.
+             */
+            after: string;
         };
         /**
          * LedgerMoveOut
@@ -11612,6 +11749,19 @@ export interface components {
             amount: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * LedgerMovePreview
+         * @description Vorher und nachher.
+         */
+        LedgerMovePreview: {
+            /**
+             * Month
+             * @description Am Ende dieses Monats, JJJJ-MM – dort zählt sie.
+             */
+            month: string;
+            /** Lines */
+            lines: components["schemas"]["LedgerMoveLine"][];
         };
         /**
          * LedgerOut
@@ -11687,6 +11837,11 @@ export interface components {
             differences: string[];
             /** Moves */
             moves: components["schemas"]["LedgerMoveOut"][];
+            /**
+             * Export Years
+             * @description Die Geschäftsjahre fürs Paket an den Treuhänder, zuerst das, das jetzt abzuschliessen ist.
+             */
+            export_years: number[];
             /** Accounts */
             accounts: components["schemas"]["LedgerChoiceOut"][];
             /**
@@ -12968,6 +13123,16 @@ export interface components {
              */
             currency_note: string;
             /**
+             * Reference
+             * @description Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung.
+             */
+            reference?: string | null;
+            /**
+             * Iban Why
+             * @description Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist.
+             */
+            iban_why?: string | null;
+            /**
              * Rate Line
              * @description In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder der Satz, dass er fehlt.
              */
@@ -13183,7 +13348,7 @@ export interface components {
             refund_payee?: components["schemas"]["PartyOut"] | null;
             /**
              * Refund Note
-             * @description Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
+             * @description Zu viel bezahlt: was zu entscheiden ist (zurückzahlen oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
              */
             refund_note?: string | null;
             /**
@@ -13784,24 +13949,6 @@ export interface components {
              */
             mass_kg?: number | null;
         };
-        /** OnshapeStepIn */
-        OnshapeStepIn: {
-            /**
-             * Url
-             * @description Link des Part Studios in Onshape.
-             */
-            url: string;
-            /**
-             * Version
-             * @description Kennung der Version.
-             */
-            version: string;
-            /**
-             * Part
-             * @description Kennung des Teils.
-             */
-            part: string;
-        };
         /** OnshapeVersion */
         OnshapeVersion: {
             /** Id */
@@ -13840,6 +13987,8 @@ export interface components {
              * @description An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag.
              */
             cost_kind?: string | null;
+            /** @description Das gelesene Konto ist beim vorgeschlagenen Lieferanten neu – leer = es ist bekannt oder keines gelesen. */
+            account_note?: components["schemas"]["AccountNoteOut"] | null;
         };
         /**
          * OpenImportDocOut
@@ -14331,15 +14480,20 @@ export interface components {
         };
         /**
          * PaidIn
-         * @description ►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄
+         * @description ►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄
          */
         PaidIn: {
             /**
              * Day
              * Format: date
-             * @description Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft.
+             * @description Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der Datei (``files[].execution``).
              */
             day: string;
+            /**
+             * Msg Id
+             * @description Welche Datei: ihre Nummer aus dem Lauf (``files[].msg_id``); leer = die älteste noch offene des Monats.
+             */
+            msg_id?: string | null;
         };
         /**
          * Paper
@@ -14364,7 +14518,7 @@ export interface components {
             name: string;
             /**
              * Title
-             * @description Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
+             * @description Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Lea Muster», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
              */
             title: string;
             /**
@@ -14417,6 +14571,11 @@ export interface components {
          * @description **Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen.
          */
         PartIn: {
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
             /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
@@ -14554,6 +14713,27 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at?: string | null;
+        };
+        /**
+         * PauseIn
+         * @description **«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen.
+         */
+        PauseIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung (9 Ziffern).
+             */
+            invoice: string;
+            /**
+             * Until
+             * @description Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein Jahr voraus); leer = ab jetzt wieder mahnen.
+             */
+            until?: string | null;
+            /**
+             * Reason
+             * @description Warum nicht gemahnt wird, z. B. «Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht.
+             */
+            reason?: string | null;
         };
         /**
          * PayIn
@@ -14750,6 +14930,12 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PaymentOutIn
@@ -14786,6 +14972,12 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.
+             * @default false
+             */
+            sure: boolean;
             /**
              * Pays
              * @description Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
@@ -15514,9 +15706,15 @@ export interface components {
             pay?: components["schemas"]["PublicPay"] | null;
             /**
              * Credit Note
-             * @description Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
+             * @description Ist die Rechnung ersetzt, der Satz mit der neuen; sonst nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
              */
             credit_note?: string | null;
+            /**
+             * Replaced
+             * @description Eine ersetzte Rechnung – die Seite zeigt ihren Zahlteil nicht mehr.
+             * @default false
+             */
+            replaced: boolean;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
             offer?: components["schemas"]["PublicOffer"] | null;
         };
@@ -15972,75 +16170,6 @@ export interface components {
             /** Label */
             label: string;
         };
-        /**
-         * Recording
-         * @description ►►► **Eine Aufnahme** – ``id`` ist die Nummer ihres ``recording.start`` im Log. ◄◄◄
-         *
-         *     ``state``: ``recording`` (kein Stopp, nicht abgebrochen) · ``transcribing`` (gestoppt,
-         *     Abschnitte fehlen) · ``filing`` (alles abgeschrieben, wird fertig) · ``done`` (``text`` steht
-         *     bereit – das «+» legt ihn in die Eingabe) · ``failed`` (``problem``).
-         */
-        Recording: {
-            /** Id */
-            id: number;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Hint Object Id */
-            hint_object_id?: number | null;
-            /** Mime */
-            mime: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "recording" | "transcribing" | "filing" | "done" | "failed";
-            /**
-             * Segments
-             * @default 0
-             */
-            segments: number;
-            /**
-             * Transcribed
-             * @default 0
-             */
-            transcribed: number;
-            /**
-             * Seconds
-             * @default 0
-             */
-            seconds: number;
-            /** Text */
-            text?: string | null;
-            /** Context */
-            context?: string | null;
-            /** Problem */
-            problem?: string | null;
-        };
-        /**
-         * RecordingIn
-         * @description **Eine Aufnahme beginnen** – der Datensatz, der offen war (Hinweis), und die Sorte, die
-         *     der Browser aufnimmt (``audio/webm;codecs=opus``, Safari ``audio/mp4``).
-         */
-        RecordingIn: {
-            /**
-             * Hint Object Id
-             * @description Objektnummer des Datensatzes, der offen war.
-             */
-            hint_object_id?: number | null;
-            /**
-             * Mime
-             * @description Tonformat des Browsers, z. B. audio/webm;codecs=opus.
-             */
-            mime: string;
-            /**
-             * Context
-             * @description Die Stecknadel: Stelle, an der die Aufnahme ansetzt.
-             */
-            context?: string | null;
-        };
         /** RefIn */
         RefIn: {
             /**
@@ -16351,6 +16480,59 @@ export interface components {
              */
             count?: number | null;
         };
+        /**
+         * ReplaceIn
+         * @description **Eine Rechnung ersetzen** – Gutschrift über die ganze alte und die neue mit der heutigen Anschrift; Positionen, Preise,
+         *     Steuer, Leistungszeitraum und Kurs bleiben.
+         */
+        ReplaceIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung, die ersetzt wird (9 Ziffern) – die Rechnung bzw. Schlussrechnung des Auftrags.
+             */
+            invoice: string;
+            /**
+             * Business
+             * @description Geht die neue Rechnung an die Firma (true) oder an die Person privat (false)? Leer = wie am Auftrag; nur, wo der Steuercode zur Anschrift passt.
+             */
+            business?: boolean | null;
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
+        };
+        /**
+         * ReplacePreviewOut
+         * @description Die Papiere einer ersetzten Rechnung, wie sie entstünden – ohne Nummer.
+         */
+        ReplacePreviewOut: {
+            /**
+             * Papers
+             * @description Die neue Rechnung, dann die Gutschrift (keine, wenn die alte schon ganz gutgeschrieben ist).
+             */
+            papers: components["schemas"]["PaperOut"][];
+            /**
+             * Old To
+             * @description Die Anschrift auf der alten Rechnung, Zeile für Zeile.
+             */
+            old_to: string[];
+            /**
+             * New To
+             * @description Die Anschrift auf der neuen.
+             */
+            new_to: string[];
+            /**
+             * Lead
+             * @description Der Satz der Mail – was beiliegt und was noch zu bezahlen ist.
+             */
+            lead: string;
+            /**
+             * Halt
+             * @description Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft fehlt, und sie fordert Geld) – sonst leer.
+             */
+            halt?: string | null;
+        };
         /** RequirementOut */
         RequirementOut: {
             /** Key */
@@ -16441,6 +16623,11 @@ export interface components {
             due: string;
             /** Reported At */
             reported_at?: string | null;
+            /**
+             * Amount
+             * @description Der gemeldete Betrag in CHF (nach einer Berichtigung der neue)
+             */
+            amount?: string | null;
             /** Problem */
             problem?: string | null;
         };
@@ -16455,8 +16642,19 @@ export interface components {
             /** Paid */
             paid?: string | null;
             /**
+             * Execution
+             * Format: date
+             * @description Der Tag, an dem die Bank zahlen soll – vorher lässt sich die Datei nicht als bezahlt melden
+             */
+            execution: string;
+            /**
+             * Url
+             * @description Link zum Herunterladen der Datei (für das E-Banking)
+             */
+            url?: string | null;
+            /**
              * Final
-             * @description Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)
+             * @description Die Datei enthält Schlussabrechnungen oder Nachläufe (eigene Datei, ausgeführt am Tag der Datei)
              * @default false
              */
             final: boolean;
@@ -16505,6 +16703,13 @@ export interface components {
             object_id: number;
             /** Name */
             name: string;
+            /**
+             * Kind
+             * @description regular = der Monat · final = Schlussabrechnung · late = Nachlauf zur Schlussabrechnung (nur der Unterschied). Dieselbe Person kann im Monat zweimal dastehen (final bezahlt und late).
+             * @default regular
+             * @enum {string}
+             */
+            kind: "regular" | "final" | "late";
             /** Slip */
             slip?: {
                 [key: string]: unknown;
@@ -16529,9 +16734,19 @@ export interface components {
             lines: components["schemas"]["PayLineOut"][];
             /**
              * Early
-             * @description Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)
+             * @description Warum die Person jetzt nicht mit dem Lauf geht: eine Schlussabrechnung vor ihrem Zahltag, der Vormonat ist noch nicht freigegeben – sie wird nicht mitgeschickt, die übrigen gehen
              */
             early?: string | null;
+            /**
+             * Drift
+             * @description Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied und wie man ihn korrigiert – ein Hinweis, kein Halt
+             */
+            drift?: string | null;
+            /**
+             * Settle
+             * @description Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin ihn als von Hand geregelt
+             */
+            settle?: string | null;
         };
         /**
          * RunQstOut
@@ -16583,6 +16798,12 @@ export interface components {
              */
             files: components["schemas"]["RunFileOut"][];
             /**
+             * Left Out
+             * @description Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum (Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein Satz mit dem Namen; die übrigen werden bezahlt
+             * @default []
+             */
+            left_out: string[];
+            /**
              * Qst
              * @default []
              */
@@ -16592,7 +16813,7 @@ export interface components {
             order?: components["schemas"]["RunOrderOut"] | null;
             /**
              * File Problem
-             * @description Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht
+             * @description Warum die Zahlungsdatei jetzt nicht entsteht – Lohnkonto oder Anschrift der Gesellschaft fehlt, die zweite Person hat nicht unterschrieben (Tor T11); leer: sie entsteht
              */
             file_problem?: string | null;
             /**
@@ -16622,9 +16843,14 @@ export interface components {
         };
         /**
          * ServiceIn
-         * @description **Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum.
+         * @description **Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden.
          */
         ServiceIn: {
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
             /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
@@ -16922,6 +17148,14 @@ export interface components {
             net: string;
             /** Tax */
             tax: string;
+        };
+        /**
+         * SpokenOut
+         * @description Was gesprochen wurde – leer, wenn nichts zu hören war.
+         */
+        SpokenOut: {
+            /** Text */
+            text: string;
         };
         /**
          * StaffFactIn
@@ -17250,17 +17484,6 @@ export interface components {
             needs_certificate: boolean;
         };
         /**
-         * StopIn
-         * @description **Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
-         */
-        StopIn: {
-            /**
-             * Segments
-             * @description Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
-             */
-            segments: number;
-        };
-        /**
          * SubOrderOut
          * @description Ein Auftrag, der zu diesem gehört – wie weit er ist.
          */
@@ -17321,6 +17544,12 @@ export interface components {
             line?: number | null;
             /** Note */
             note?: string | null;
+            /**
+             * Other Name
+             * @description Die Bank nennt einen anderen Namen als die Zahlung oder Rechnung – genau hinsehen.
+             * @default false
+             */
+            other_name: boolean;
         };
         /**
          * SupplierHintOut
@@ -17497,8 +17726,6 @@ export interface components {
             hint_object_id?: number | null;
             /** Files */
             files?: components["schemas"]["FileRef"][];
-            /** Recordings */
-            recordings?: number[];
         };
         /** TalkMessage */
         TalkMessage: {
@@ -17578,7 +17805,7 @@ export interface components {
         };
         /**
          * TaskMark
-         * @description ►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄
+         * @description ►► **Eine Aufgabe, wie man sie sieht** – was zu tun ist, in einem Wort; das Übrige zeigt die Stelle. ◄◄
          */
         TaskMark: {
             /** Key */
@@ -17587,6 +17814,10 @@ export interface components {
             object_id: number;
             /** Part */
             part: string;
+            /** What */
+            what: string;
+            /** What Many */
+            what_many: string;
             /**
              * Since
              * Format: date-time
@@ -18498,6 +18729,16 @@ export interface components {
              */
             document: number;
             /**
+             * Url
+             * @description Die Datei für die ESTV zum Herunterladen.
+             */
+            url: string;
+            /**
+             * Filename
+             * @description So heisst sie.
+             */
+            filename: string;
+            /**
              * Submitted
              * @description Wann eingereicht; leer = noch nicht.
              */
@@ -18550,6 +18791,16 @@ export interface components {
             too_far: boolean;
             /** Missing */
             missing: components["schemas"]["VatMissingOut"][];
+            /**
+             * Early
+             * @description Geld aus einem früheren Quartal, das erst nach der Rechnung eingelesen wurde: seine Steuer gehörte schon in jenes Quartal und steht hier.
+             */
+            early: components["schemas"]["VatMissingOut"][];
+            /**
+             * To Pay
+             * @description Eingereicht, aber noch keine Bankzeile «MWST bezahlt oder erhalten»: so viel ist zu bezahlen; leer = nichts.
+             */
+            to_pay?: string | null;
             /**
              * Checksum
              * @description Diese Zahlen – mit ihr gibt man genau das frei, was man sah.
@@ -18976,6 +19227,12 @@ export interface components {
              */
             proposal?: string | null;
             /**
+             * Doubt
+             * @description Der Vorschlag ist kaum richtig – bitte einen eigenen Betrag angeben.
+             * @default false
+             */
+            doubt: boolean;
+            /**
              * Stands
              * @description Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.
              */
@@ -19167,7 +19424,13 @@ export interface components {
             notes_done: boolean;
             /** Loans */
             loans: components["schemas"]["YearLoanOut"][];
+            /** @description Nur, wenn sie um CHF 1 oder mehr auseinanderliegen. */
             vat_check?: components["schemas"]["YearCheckOut"] | null;
+            /**
+             * Ask
+             * @description Eine Rückfrage vor der Jahresrechnung: Maschinen, die niemand abschreibt.
+             */
+            ask?: string | null;
             paper?: components["schemas"]["YearReportOut"] | null;
             /**
              * Accounts
@@ -19179,6 +19442,18 @@ export interface components {
              * @description Die Kosten zur Wahl bei Rechnungen über Neujahr.
              */
             costs: components["schemas"]["LedgerChoiceOut"][];
+        };
+        /**
+         * YearPaperIn
+         * @description Die Jahresrechnung erstellen.
+         */
+        YearPaperIn: {
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage aus «ask» beantwortet ist und so stimmt.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * YearPaperOut
@@ -19276,15 +19551,15 @@ export interface components {
              */
             account?: number | null;
             /**
-             * Debit
-             * @description Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             * Origin
+             * @description Nur bei «free»: von diesem Konto, hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
              */
-            debit?: number | null;
+            origin?: number | null;
             /**
-             * Credit
-             * @description Nur bei «free»: von diesem Konto (Haben).
+             * To
+             * @description Nur bei «free»: auf dieses Konto, hier kommt er dazu. Soll und Haben bestimmt das ERP.
              */
-            credit?: number | null;
+            to?: number | null;
             /**
              * Back
              * @description Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).
@@ -19851,6 +20126,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    sign_me_out_everywhere_api_v1_auth_me_sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -20997,6 +21290,35 @@ export interface operations {
             };
         };
     };
+    sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_contact_email_api_v1_erp_records__object_id__email_post: {
         parameters: {
             query?: never;
@@ -21065,7 +21387,10 @@ export interface operations {
     };
     serve_attachment_api_v1_attachments__token__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments. */
+                s?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -21759,39 +22084,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnshapeLook"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    step_api_v1_erp_onshape_step_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnshapeStepIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -22545,8 +22837,8 @@ export interface operations {
             query?: {
                 before?: string | null;
                 limit?: number;
-                /** @description Auch die Änderungen aus dem Log – aus, wenn nur Nachrichten, Notizen und Dokumente gezeigt werden. */
-                changes?: boolean;
+                /** @description Nur diese Art: `message` = Nachrichten und Notizen, `document` = Dokumente, `change` = Änderungen aus dem Log. Leer = alles. */
+                kind?: ("change" | "document" | "message") | null;
             };
             header?: never;
             path: {
@@ -23379,6 +23671,43 @@ export interface operations {
             };
         };
     };
+    settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+                person: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateSettleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post: {
         parameters: {
             query?: never;
@@ -24158,6 +24487,26 @@ export interface operations {
             };
         };
     };
+    my_talks_api_v1_erp_assistant_talks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TalkOut"][];
+                };
+            };
+        };
+    };
     say_api_v1_erp_assistant_talks_post: {
         parameters: {
             query?: never;
@@ -24236,26 +24585,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DoorOut"];
-                };
-            };
-        };
-    };
-    open_talks_api_v1_erp_assistant_talks_open_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TalkOut"][];
                 };
             };
         };
@@ -24487,7 +24816,7 @@ export interface operations {
             };
         };
     };
-    start_api_v1_erp_recordings_post: {
+    whole_api_v1_erp_dictation_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -24496,7 +24825,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordingIn"];
+                "multipart/form-data": components["schemas"]["Body_whole_api_v1_erp_dictation_post"];
             };
         };
         responses: {
@@ -24506,159 +24835,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    open_recordings_api_v1_erp_recordings_open_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"][];
-                };
-            };
-        };
-    };
-    chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_api_v1_erp_recordings__recording_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StopIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    advance_api_v1_erp_recordings__recording_id__advance_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dismiss_api_v1_erp_recordings__recording_id__dismiss_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
+                    "application/json": components["schemas"]["SpokenOut"];
                 };
             };
             /** @description Validation Error */
@@ -27705,6 +27882,48 @@ export interface operations {
             };
         };
     };
+    preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get: {
+        parameters: {
+            query: {
+                /** @description Von diesem Konto. */
+                origin: number;
+                /** @description Auf dieses Konto. */
+                to: number;
+                /** @description Der Betrag in CHF, z. B. 120.50. */
+                amount: string;
+                /** @description Der Tag, für den es gilt; leer = heute. */
+                day?: string | null;
+                /** @description Für eine Buchung des Treuhänders: das Geschäftsjahr. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerMovePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post: {
         parameters: {
             query?: never;
@@ -28025,7 +28244,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPaperIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -30130,6 +30353,76 @@ export interface operations {
             };
         };
     };
+    replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_release_api_v1_erp_orders__object_id__money_replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancel_preview_api_v1_erp_orders__object_id__money_cancel_preview_post: {
         parameters: {
             query?: never;
@@ -30317,6 +30610,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseIn"];
             };
         };
         responses: {

@@ -69,7 +69,7 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Der Widerruf einer Zusage (Richtlinie 2011/83/EU Art. 11a)
                "withdrawals",
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
-               "credit_lines", "cancellations", "reminders",
+               "credit_lines", "cancellations", "reminders", "reminder_pauses",
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
                "fx_rates",
                # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
@@ -105,8 +105,7 @@ def append_only_sql() -> str:
 
     Der Schutz sitzt **unter** jeder
     Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist eine
-    neue Zeile, die die alte ersetzt. Idempotent: ``CREATE OR REPLACE`` plus
-    ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
+    neue Zeile, die die alte ersetzt. Idempotent (``_trigger``); ohne Tabelle nichts."""
     parts = [
         "CREATE OR REPLACE FUNCTION append_only() RETURNS trigger AS $fn$ "
         "BEGIN RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
@@ -114,27 +113,42 @@ def append_only_sql() -> str:
         "END; $fn$ LANGUAGE plpgsql;",
     ]
     for table in APPEND_ONLY:
-        parts.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN "
-            f"DROP TRIGGER IF EXISTS trg_{table}_append_only ON {table}; "
-            f"CREATE TRIGGER trg_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            f"FOR EACH ROW EXECUTE FUNCTION append_only(); END IF;")
+        parts.append(_if_there(table, _trigger(
+            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION append_only()")))
     # Die frühere Funktion der Zeiterfassung trägt keinen Trigger mehr.
     parts.append("DROP FUNCTION IF EXISTS time_append_only();")
     return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
         " END $guard$;"
 
+
+def _trigger(name: str, when: str, table: str, what: str) -> str:
+    """►►► **Ein Trigger wird nur geschrieben, wenn er nicht genau so dasteht.** ◄◄◄ Ihn zu schreiben sperrt die Tabelle:
+    der Start hielte jeden an, der sie ändern will, solange irgendeine offene Transaktion sie geändert hat. Verglichen
+    wird, was die Datenbank selbst über ihn sagt (``pg_get_triggerdef``, eingeschaltet), nie ein Merker: ein fehlender,
+    veränderter oder abgeschalteter Trigger wird immer geheilt. Darum stehen Anlass und Tabelle in der Schreibweise von
+    PostgreSQL (``DELETE OR UPDATE``, ``public.``); wiche sie ab, würde bei jedem Start neu geschrieben. ``OR REPLACE``
+    statt weg und neu: so liest jeder weiter, während er geschrieben wird."""
+    body = f"TRIGGER {name} {when} ON public.{table} FOR EACH {what}"
+    return (f"IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.{table}') "
+            f"AND tgname = '{name}' AND tgenabled = 'O' AND pg_get_triggerdef(oid) = {_literal('CREATE ' + body)}) THEN "
+            f"CREATE OR REPLACE {body}; END IF;")
+
+
+def _if_there(table: str, sql: str) -> str:
+    """Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor trotzdem – der Rückfallweg
+    bleibt offen."""
+    return f"IF to_regclass('public.{table}') IS NOT NULL THEN {sql} END IF;"
+
+
 #: Tabellen ohne Zeilen-Trigger – mit Grund.
 EXEMPT = {
     "log": "das Log selbst (unveränderlich, eigener Trigger)",
     "log_seal": "die Siegel des Logs (unveränderlich, eigener Trigger)",
-    "ai_memory": "Bedeutungs-Zahlen (Fälle, Notizen, Dokumente) – eine Ableitung (``memory``)",
-    "recording_chunks": ("technische Stücke einer Aufnahme, gelöscht nach der Abschrift "
-                         "(spätestens nach einem Tag); was geschah, steht als ``recording.*`` "
-                         "im Log (``recordings``)"),
+    "ai_memory": "Bedeutungs-Zahlen (Notizen, Dokumente) – eine Ableitung (``memory``)",
     "site_hits": ("die Website-Statistik – Aufrufe ohne IP und ohne Datensatz, viele je Tag "
                   "(``site_stats``)"),
     "site_salts": "der Schlüssel eines Tages der Website-Statistik – geheim, nach dem Tag gelöscht",
+    "auto_mails": "Zähler der automatischen Mails je Adresse (nur eine Prüfsumme) – nach einem Tag gelöscht (``auto_mail``)",
 }
 
 
@@ -255,13 +269,17 @@ OBJECT: dict[str, str | None] = {
                   "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
                   "LEFT JOIN orders o ON o.id = v.order_id "
                   "WHERE e.id = ($1->>'money_event_id')::bigint"),
+    "reminder_pauses": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                        "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                        "LEFT JOIN orders o ON o.id = v.order_id "
+                        "WHERE e.id = ($1->>'money_event_id')::bigint"),
 }
 
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
 #:    (``services/history``): sie haben ihren eigenen Ort – ein Gespräch im «+» (privat), ein
 #:    Vorschlag am Datensatz («pin» gibt es nur noch in älteren Zeilen); was ein Handgriff tut, steht danach als
-#:    gewöhnliche Änderung oder Notiz da. Eine Aufnahme ist privat wie das Gespräch, in das sie
-#:    geht – ihre Abschrift stünde sonst für jeden da.
+#:    gewöhnliche Änderung oder Notiz da. ``recording.*`` gibt es nur noch in älteren Zeilen (privat wie
+#:    das Gespräch; heute hinterlässt ein Diktat nur seinen ``ai.call``).
 EVENTS_HIDDEN = frozenset({
     "talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done", "handgriff.dropped", "handgriff.failed", "handgriff.changed", "pin",
     "mail.followed", "mail.follow_failed", "follow.start",
@@ -332,6 +350,7 @@ TABLE_WORDS: dict[str, str] = {
     "credit_lines": "Gutschrift je Position",
     "cancellations": "Storno",
     "reminders": "Mahnung",
+    "reminder_pauses": "Nicht mahnen bis",
     "fx_rates": "Kurs",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
@@ -562,14 +581,9 @@ $fn$;
 
 
 def _immutable_sql(table: str) -> str:
-    return f"""
-DROP TRIGGER IF EXISTS {IMMUTABLE_TRIGGER} ON {table};
-CREATE TRIGGER {IMMUTABLE_TRIGGER} BEFORE UPDATE OR DELETE ON {table}
-  FOR EACH ROW EXECUTE FUNCTION log_immutable();
-DROP TRIGGER IF EXISTS {IMMUTABLE_TRUNCATE} ON {table};
-CREATE TRIGGER {IMMUTABLE_TRUNCATE} BEFORE TRUNCATE ON {table}
-  FOR EACH STATEMENT EXECUTE FUNCTION log_immutable();
-"""
+    return "\n".join((
+        _trigger(IMMUTABLE_TRIGGER, "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION log_immutable()"),
+        _trigger(IMMUTABLE_TRUNCATE, "BEFORE TRUNCATE", table, "STATEMENT EXECUTE FUNCTION log_immutable()")))
 
 
 def triggers_sql(secrets: dict[str, list[str]]) -> str:
@@ -580,21 +594,13 @@ def triggers_sql(secrets: dict[str, list[str]]) -> str:
     if gap:
         raise RuntimeError(f"Log: an welchem Ding hängen {', '.join(gap)}? "
                            f"(domain/log.OBJECT)")
-    parts = [FUNCTIONS_SQL, _immutable_sql("log"), _immutable_sql("log_seal")]
-    rows = []
+    rows = [_immutable_sql("log"), _immutable_sql("log_seal")]
     for table in sorted(secrets):
         if table in EXEMPT:
             continue
         query = OBJECT[table] or ""
         hidden = "{" + ",".join(sorted(secrets[table])) + "}"
-        # Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor
-        # trotzdem – der Rückfallweg bleibt offen. Dieselbe Bauart wie ``append_only_sql``.
-        rows.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN\n"
-            f"  DROP TRIGGER IF EXISTS {ROW_TRIGGER} ON {table};\n"
-            f"  CREATE TRIGGER {ROW_TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {table}\n"
-            f"    FOR EACH ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)});\n"
-            f"END IF;")
-    if rows:
-        parts.append("DO $rows$ BEGIN\n" + "\n".join(rows) + "\nEND $rows$;")
-    return "\n".join(parts)
+        rows.append(_if_there(table, _trigger(
+            ROW_TRIGGER, "AFTER INSERT OR DELETE OR UPDATE", table,
+            f"ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)})")))
+    return FUNCTIONS_SQL + "\nDO $rows$ BEGIN\n" + "\n".join(rows) + "\nEND $rows$;"

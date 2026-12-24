@@ -23,8 +23,9 @@ from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
 from app.services import access, documents as docs, objects, pdf
+from tests.test_pdf import _pdf
 
-PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+PDF = _pdf(1)           # ein echtes: ein beschädigtes liest die KI nicht
 
 
 def _person(db, role="employee"):
@@ -255,6 +256,19 @@ def test_uploaded_html_is_never_served_with_scripts(world):
     assert r.headers.get("content-security-policy") == "sandbox"
 
 
+@pytest.mark.parametrize("mime, name, way", [
+    ("text/html", "x.html", "inline;"), ("image/svg+xml", "x.svg", "attachment;"), ("image/svg+xml", None, "attachment"),
+    ("application/xhtml+xml", "x.xhtml", "attachment;"), ("text/xml", "x.xml", "attachment;"),
+    ("application/pdf", "x.pdf", "inline;"), ("image/png", "x.png", "inline;"), ("image/png", None, None)])
+def test_only_pictures_pdf_and_papers_open_in_the_browser(mime, name, way):
+    """Bug-Formen: alles ging als «inline» hinaus; danach HTML gar nicht mehr – die AGB der Website und die
+    Lohnabrechnung im Konto wurden heruntergeladen statt gezeigt."""
+    from app.models import Attachment
+    from app.services import attachments
+    said = attachments.serve_headers(Attachment(mime=mime, filename=name)).get("Content-Disposition")
+    assert (said or "").startswith(way or "") and bool(said) is bool(way)
+
+
 def test_part_and_field_vocabulary_is_closed():
     assert dd.PART.match("time:12") and dd.PART.match("staff:qst-in")
     assert not dd.PART.match("foo:1") and not dd.PART.match("time:")
@@ -412,13 +426,13 @@ def test_a_drawing_without_text_is_read_once(world, monkeypatch):
 def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
     """►►► Ein Anhang, der aus der Mail als Dokument freigegeben wurde, steht an der Mail als
     das Dokument (Nummer, «Art · Name») – nicht mehr als loser Anhang. Bug-Form (Inhaber
-    28.11.2026): die Fahrzeugausweise von Heiri sahen nach dem Ablegen gleich aus wie vorher;
+    28.11.2026): die Fahrzeugausweise sahen nach dem Ablegen gleich aus wie vorher;
     man sah nicht, was schon erledigt war. ◄◄◄"""
     from app.models import Message
     from app.services import communication as comm
     db = world.db
     msg = Message(sender_object_id=world.staff.object_id, channel="c1", subject="FZ Ausweis",
-                  body="Grus Heiri", attachments=[{"name": "40 HS Trans.pdf"}, {"name": "40 TG.pdf"}])
+                  body="Gruss Hans", attachments=[{"name": "40 HS Trans.pdf"}, {"name": "40 TG.pdf"}])
     db.add(msg)
     db.flush()
     r = world.client.post("/api/v1/erp/documents", data={
@@ -489,8 +503,8 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
     scan = docs.pages_to_pdf([_png(c) for c in ("red", "green", "blue")])
     scan += f"%{random.random()}".encode()
     doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
-                       name="Stämpfli", source="file", refs=[], actor=staff,
-                       text="Lebenslauf Thomas Stämpfli")
+                       name="Muster", source="file", refs=[], actor=staff,
+                       text="Lebenslauf Lea Muster")
     calls = []
 
     def fake(db, *, task, content, **kw):
@@ -530,7 +544,7 @@ def test_the_ai_reads_a_missing_page_through_its_door(world, monkeypatch):
     db, staff = world.db, world.staff
     scan = docs.pages_to_pdf([_png(c) for c in ("red", "green")]) + f"%{random.random()}".encode()
     doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
-                       name="Stämpfli", source="file", refs=[], actor=staff, text="Lebenslauf")
+                       name="Muster", source="file", refs=[], actor=staff, text="Lebenslauf")
 
     def fake(db, *, task, content, **kw):
         try:

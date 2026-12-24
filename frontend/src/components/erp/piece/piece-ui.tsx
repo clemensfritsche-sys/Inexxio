@@ -7,6 +7,7 @@ import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
 import { StatusBadge } from '@/components/erp/fields';
+import { IdentText } from '@/components/erp/ident-text';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
 import type { PieceHit, PieceRow } from '@/types';
@@ -82,7 +83,7 @@ export function PieceLine({ p, actions, quietCost = false }: {
       borderBottom: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
       <ObjId value={p.object_id} />
       {cfg && <StatusBadge cfg={cfg} />}
-      <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
+      <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}><IdentText text={extra} /></span>
       {actions}
       <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
       {(p.cost != null || !quietCost) && (

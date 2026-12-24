@@ -1,5 +1,6 @@
 """«Bilanz und Gewinn» einer eigenen Gesellschaft (Buchhaltung 3a · 3b, ``services/ledger_view`` · ``ledger_close``) – nur der Admin."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 from urllib.parse import quote
@@ -12,7 +13,7 @@ from ..core.auth import require_admin
 from ..core.database import DB
 from ..domain import policy
 from ..models import UserProfile
-from ..schemas.ledger import LedgerMoveIn, LedgerOut, LedgerReasonIn, LedgerSheetOut
+from ..schemas.ledger import AMOUNT, LedgerMoveIn, LedgerMovePreview, LedgerOut, LedgerReasonIn, LedgerSheetOut
 from ..services import ledger_close, ledger_view, vat_package
 
 router = APIRouter(prefix="/api/v1/erp/companies", tags=["ledger"])
@@ -35,9 +36,19 @@ def read_ledger_account(object_id: int, account: int, month: Optional[str] = _MO
 @router.post("/{object_id}/ledger/moves", response_model=LedgerOut, openapi_extra=policy.PRIVATE_ROUTE)
 def rebook_ledger(object_id: int, body: LedgerMoveIn, db: Session = DB, actor: UserProfile = Depends(require_admin)):
     """Umbuchen: ein Betrag von einem Konto auf ein anderes, mit Grund – z. B. eine falsche Kostenart oder das Inventar."""
-    ledger_view.rebook(db, actor, object_id, day=body.day, debit=body.debit, credit=body.credit, amount=Decimal(body.amount),
+    ledger_view.rebook(db, actor, object_id, day=body.day, origin=body.origin, to=body.to, amount=Decimal(body.amount),
                        reason=body.reason)
     return ledger_view.view(db, actor, object_id, None)
+
+
+@router.get("/{object_id}/ledger/moves/preview", response_model=LedgerMovePreview, openapi_extra=policy.PRIVATE_ROUTE)
+def preview_ledger_move(object_id: int, origin: int = Query(description="Von diesem Konto."), to: int = Query(description="Auf dieses Konto."),
+                        amount: str = Query(max_length=16, pattern=AMOUNT, description="Der Betrag in CHF, z. B. 120.50."),
+                        day: Optional[date] = Query(None, description="Der Tag, für den es gilt; leer = heute."),
+                        year: Optional[int] = Query(None, ge=2026, le=2100, description="Für eine Buchung des Treuhänders: das Geschäftsjahr."),
+                        db: Session = DB, actor: UserProfile = Depends(require_admin)):
+    """Vorher und nachher: was eine Umbuchung oder eine Buchung des Treuhänders an ihren zwei Konten ändern würde – nichts wird gespeichert."""
+    return ledger_view.preview_move(db, actor, object_id, origin=origin, to=to, amount=Decimal(amount), day=day, year=year)
 
 
 @router.post("/{object_id}/ledger/moves/{move_id}/undo", response_model=LedgerOut, openapi_extra=policy.PRIVATE_ROUTE)

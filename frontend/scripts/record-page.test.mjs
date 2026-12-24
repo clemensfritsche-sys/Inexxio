@@ -6,7 +6,7 @@
  * Person übernahm den Knopf von ihr. Die Regeln standen nur in Worten, kein Wächter prüfte sie:
  *
  * 1. **Wer einen Kopf zeichnet (`DetailHeader`), zeichnet darunter die eine Fläche** –
- *    `RecordPane` oder `DETAIL_PANE`; keine eigene Fläche mit eigenem Hintergrund und Abstand.
+ *    `RecordPane`, `DETAIL_PANE` oder (Kachelseite) `TILES_PANE`; keine eigene Fläche mit eigenem Hintergrund und Abstand.
  * 2. **Kein «Abbrechen» und kein «Verwerfen» im Kopf** – ein Entwurf verlässt man wie jeden
  *    Datensatz (Feed, ← am Handy); ein Blatt über der Seite schliesst sich selbst (`Sheet`, ×).
  *
@@ -24,8 +24,8 @@ const CANCEL = /^(Abbrechen|Verwerfen)$/;
 function paneProblems(sf) {
   if (!jsx(sf, 'DetailHeader').length) return [];
   const pane = jsx(sf, 'RecordPane').length
-    || find(sf, (n) => ts.isIdentifier(n) && n.text === 'DETAIL_PANE').length;
-  return pane ? [] : ['DetailHeader ohne RecordPane/DETAIL_PANE'];
+    || find(sf, (n) => ts.isIdentifier(n) && (n.text === 'DETAIL_PANE' || n.text === 'TILES_PANE')).length;
+  return pane ? [] : ['DetailHeader ohne RecordPane/DETAIL_PANE/TILES_PANE'];
 }
 
 /** Regel 2: ein Wort «Abbrechen»/«Verwerfen» in den Attributen eines `DetailHeader`. */

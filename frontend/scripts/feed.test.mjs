@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const js = ts.transpileModule(readFileSync(resolve(here, '../src/lib/feed.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
+const { feedWaits, pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
   `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
 );
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
@@ -73,7 +73,7 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
     `/api/v1/erp/orders/${oid}/invoice/preview`, `/api/v1/erp/orders/${oid}/money/offer/preview`,
     `/api/v1/erp/orders/${oid}/money/deposit/preview`, `/api/v1/erp/orders/${oid}/money/partial/preview`,
     `/api/v1/erp/orders/${oid}/money/credit/preview`, `/api/v1/erp/orders/${oid}/money/cancel/preview`,
-    `/api/v1/erp/orders/${oid}/money/reminder/preview`,
+    `/api/v1/erp/orders/${oid}/money/reminder/preview`, `/api/v1/erp/orders/${oid}/money/replace/preview`,
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }
@@ -135,7 +135,7 @@ test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, 
     for (const d of DETAILS) assert.ok(areas(p).has(d), `${p} → ${d}`);
   }
   for (const p of [`${API}/erp/assistant/talks`, `${API}/erp/assistant/handgriffe/${oid}/drop`]) {
-    for (const d of ['talks', 'todo', 'pins', 'recordings']) assert.ok(areas(p).has(d), `${p} → ${d}`);
+    for (const d of ['talks', 'todo', 'pins']) assert.ok(areas(p).has(d), `${p} → ${d}`);
     assert.ok(!areas(p).has('documents'), p);
   }
   // Eine Datei ändert nichts; das Wissen neu wählen nur «Auf einen Blick».
@@ -144,22 +144,11 @@ test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, 
   assert.deepEqual([...areas(`${API}/erp/documents/compose`)], []);
 });
 
-test('Phase 4: ein Stück der Aufnahme lädt nichts nach, «weiter abschreiben» bringt den Text', () => {
-  const areas = (p) => new Set(touchedBy(p));
-  const rec = 4711;
-  // Alle 30 s ein Stück – lüde es alles nach (unbekannt → alle), liefe der Feed während eines
-  // Meetings im Kreis.
-  assert.deepEqual([...areas(`${API}/erp/recordings/${rec}/chunks`)], []);
-  for (const d of ['recordings', 'todo']) {
-    assert.ok(areas(`${API}/erp/recordings/${rec}/advance`).has(d), d);
-  }
-  for (const p of [`${API}/erp/recordings`, `${API}/erp/recordings/${rec}/stop`]) {
-    assert.ok(areas(p).has('recordings') && areas(p).has('todo'), p);
-  }
+test('Diktieren bringt nur Text ins Feld – es lädt nichts nach', () => {
+  assert.deepEqual([...touchedBy(`${API}/erp/dictation`)], []);
   // `*` ist genau EIN Pfadteil – nicht null, nicht zwei.
-  assert.ok(areas(`${API}/erp/recordings/${rec}/x/chunks`).has('recordings'));
-  assert.ok(areas(`${API}/erp/recordings//chunks`).has('recordings'));
-  assert.ok(areas(`${API}/erp/recordings/${rec}/chunks/x`).has('recordings'));
+  assert.ok(touchedBy(`${API}/erp/assistant/handgriffe/1/run`).includes('documents'));
+  assert.ok(!touchedBy(`${API}/erp/assistant/handgriffe/1/2/run`).includes('documents'));
 });
 
 test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {
@@ -187,16 +176,6 @@ test('B22: ein Klick auf die offene Zeile schliesst – erst nach 500 ms, nie im
   assert.equal(rowClick(false, 1000, 9000), 'open');         // eine andere Zeile, oder am Handy die Liste
 });
 
-test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne Trennzeichen', async () => {
-  const { typedNumber } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
-  assert.equal(typedNumber("100'000'248"), 100000248);
-  assert.equal(typedNumber(' 100000248 '), 100000248);
-  assert.equal(typedNumber('100.000.248'), 100000248);
-  assert.equal(typedNumber('100000000'), null);
-  assert.equal(typedNumber('10000024'), null);
-  assert.equal(typedNumber('Schraube 100000248'), null);
-});
-
 test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile genau einmal', () => {
   const rows = [{ type: 'order', objectId: 9 }, { type: 'article', objectId: 5 }, { type: 'user', objectId: 3 }, { type: 'user', objectId: 2 }];
   const at = (over) => {
@@ -211,4 +190,29 @@ test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile g
   assert.deepEqual(at({ filter: 'order' }), [null, null, [9, 5, 3, 2]]);   // ein anderer Filter zeigt nur seine Art
   assert.deepEqual(at({ search: 'kran' }), [null, null, [9, 5, 3, 2]]);    // die Suche ordnet niemand um
   assert.deepEqual(at({ me: null, task: null }), [null, null, [9, 5, 3, 2]]);
+});
+
+test('«Zu tun»: die Aufgabe, dann was ein Zeichen trägt – höchstens drei, keine Zeile doppelt (U56)', () => {
+  const rows = [1, 2, 3, 4, 5, 6].map((n) => ({ type: 'order', objectId: n }));
+  const at = (over) => {
+    const p = pinnedRows(rows, { me: null, task: 4, filter: null, search: '', marked: (nr) => nr !== 6, ...over });
+    const all = [p.own, p.task, ...p.marked, ...p.rest].filter(Boolean).map((r) => r.objectId);
+    assert.deepEqual([...all].sort(), [1, 2, 3, 4, 5, 6]);
+    return [p.task?.objectId ?? null, p.marked.map((r) => r.objectId)];
+  };
+  assert.deepEqual(at({}), [4, [1, 2]]);
+  assert.deepEqual(at({ task: null }), [null, [1, 2, 3]]);
+  assert.deepEqual(at({ task: 99 }), [null, [1, 2]]);          // ihr Datensatz ist noch nicht geladen – sie zählt trotzdem
+  assert.deepEqual(at({ me: 1 }), [4, [2, 3]]);
+  assert.deepEqual(at({ filter: 'order' }), [null, []]);
+  assert.deepEqual(at({ search: 'kran' }), [null, []]);
+});
+
+test('auf «Zu tun» wartet nur die Liste, die es zuoberst zeigt', () => {
+  const at = (over) => feedWaits({ loading: false, tasksPending: true, filter: null, search: '', ...over });
+  assert.equal(at({}), true);                            // sonst rutschen die Zeilen, wenn die Aufgaben kommen
+  assert.equal(at({ tasksPending: false }), false);      // Antwort, Fehler oder Zeit um
+  assert.equal(at({ filter: 'order' }), false);
+  assert.equal(at({ search: 'kran' }), false);
+  assert.equal(at({ loading: true, tasksPending: false }), true);
 });

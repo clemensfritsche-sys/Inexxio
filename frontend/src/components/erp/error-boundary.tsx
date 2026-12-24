@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<
             {this.state.error.message}
           </code>
           <button onClick={() => { this.setState({ error: null }); this.props.onReset?.(); }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: 'var(--accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 'var(--r)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: 'var(--accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             <RotateCcw size={14} /> Zurück
           </button>
         </div>

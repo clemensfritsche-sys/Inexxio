@@ -9,7 +9,7 @@ import pytest
 
 from app.domain.errors import Conflict
 from app.models import Message, UserProfile
-from app.services import ai, spam, tasks
+from app.services import ai, people, spam, tasks
 from app.services import inquiry as svc
 from tests import test_contact
 from tests.test_contact import CHANNEL, FIRM, JSON, form, inquiries
@@ -35,7 +35,7 @@ def _post(world, **extra) -> dict:
 
 
 def test_spam_creates_nothing_but_is_held_at_the_company(spammy):
-    """Bug-Form: Spam legte eine Person «Robertattaw» an, eine offene Nachricht – und schickte
+    """Bug-Form: Spam legte eine Person «Werbebot» an, eine offene Nachricht – und schickte
     eine Bestätigung an eine fremde Adresse."""
     data = _post(spammy, message="Hi, kam dashur të di çmimin tuaj")
     after_save(spammy.db)
@@ -112,8 +112,8 @@ def _held_once(world, monkeypatch, **extra) -> dict:
 
 
 def test_a_held_sender_stays_held_even_if_the_ai_changes_its_mind(world, monkeypatch):
-    """Bug-Form (Produktion, 28.11.2026): «Robertattaw» mit dwals100@aol.com um 10:23
-    aussortiert, um 10:29 mit demselben Text durch – Person, offene Nachricht, Bestätigung an
+    """Bug-Form: ein aussortierter Bot kam wenige Minuten später
+    mit demselben Text durch – Person, offene Nachricht, Bestätigung an
     eine fremde Adresse."""
     data = _held_once(world, monkeypatch)
     _post(world, email=data["email"].upper(), message="Hola, quería saber tu precio.")
@@ -123,10 +123,10 @@ def test_a_held_sender_stays_held_even_if_the_ai_changes_its_mind(world, monkeyp
 
 
 def test_same_name_and_firm_stay_held_under_a_new_address(world, monkeypatch):
-    """Bug-Form: derselbe Bot (Name «Robertattaw», Firma «google») mit jeder Anfrage unter einer
+    """Bug-Form: derselbe Bot (Name «Werbebot», Firma «google») mit jeder Anfrage unter einer
     neuen Adresse."""
-    _held_once(world, monkeypatch, name="Robertattaw", company="google")
-    data = _post(world, name=" robertattaw ", company="Google")
+    _held_once(world, monkeypatch, name="Werbebot", company="google")
+    data = _post(world, name=" werbebot ", company="Google")
     assert inquiries(world.db, data["email"]) == []
 
 
@@ -148,11 +148,11 @@ def test_a_name_alone_or_a_released_sender_is_not_held(world, monkeypatch):
 def _bot(world, monkeypatch, n: int) -> list[dict]:
     """Derselbe Bot n-mal – Name und Firma gleich, jedes Mal eine neue Adresse (wie in Produktion)."""
     monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=True, reason="Bot"))
-    return [_post(world, name="Robertattaw", company="google") for _ in range(n)]
+    return [_post(world, name="Werbebot", company="google") for _ in range(n)]
 
 
 def _bot_held(world) -> list:
-    return [h for h in spam.open_held(world.db, FIRM) if h.payload.get("name") == "Robertattaw"]
+    return [h for h in spam.open_held(world.db, FIRM) if h.payload.get("name") == "Werbebot"]
 
 
 def test_one_sender_is_one_group_and_one_task(world, monkeypatch):
@@ -168,20 +168,20 @@ def test_one_sender_is_one_group_and_one_task(world, monkeypatch):
     assert keys == [f"held:{held[-1].id}"]        # eine Aufgabe, an der ältesten
     from app.routers import spam as route
     groups = [g for g in route.read_held(company=FIRM, db=world.db, actor=None)
-              if g.items[0].name == "Robertattaw"]
+              if g.items[0].name == "Werbebot"]
     assert [g.count for g in groups] == [3]
 
 
 def test_spam_counts_for_the_sender_and_later_ones_are_dropped_silently(world, monkeypatch):
-    """«Spam» einmal – alle offenen dieses Absenders sind entschieden, und was danach kommt, steht
-    nur noch im Log (nie zur Prüfung, nie eine Aufgabe, nie eine Person). Bug-Form: jede neue
+    """«Spam» einmal – alle offenen dieses Absenders sind entschieden, und was danach von derselben
+    E-Mail kommt, steht nur noch im Log (nie zur Prüfung, nie eine Aufgabe, nie eine Person). Bug-Form: jede neue
     Anfrage des Bots wäre wieder unter «Aussortiert» gelandet."""
     _bot(world, monkeypatch, 3)
     first = _bot_held(world)[0]
     assert spam.discard(world.db, first.id) == 3
     assert _bot_held(world) == []
     monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=False, reason="Kunde"))
-    later = _post(world, name="Robertattaw", company="google")
+    later = _post(world, name="Werbebot", company="google", email=first.payload["email"])
     assert _bot_held(world) == [] and inquiries(world.db, later["email"]) == []
     from sqlalchemy import text
     auto = world.db.execute(text(
@@ -231,23 +231,57 @@ def test_no_spam_clears_a_sender_who_was_spam_and_spam_flips_it_back(world, monk
     verwarf jede weitere Anfrage des Absenders still – für immer."""
     monkeypatch.setattr(spam, "sites", SimpleNamespace(
         by_object_id=lambda _db, oid: SimpleNamespace(object_id=oid)))
-    _bot(world, monkeypatch, 1)
+    mail = _bot(world, monkeypatch, 1)[0]["email"]
     spam.discard(world.db, _bot_held(world)[0].id)
-    probe = svc.Inquiry(name="Robertattaw", company="google", email="neu@example.ch", message="x")
+    probe = svc.Inquiry(name="Werbebot", company="google", email=mail, message="x")
     assert spam.seen(world.db, probe).auto
     # Die KI irrte – derselbe Absender schreibt echt, landet unter «Aussortiert»; ein Mensch sagt
     # «Kein Spam».
     with monkeypatch.context() as m:
         m.setattr(spam, "seen", lambda _db, _inq: None)
-        _post(world, name="Robertattaw", company="google")
+        _post(world, name="Werbebot", company="google")
     (open_one,) = _bot_held(world)
     spam.release(world.db, open_one.id)
     assert spam.seen(world.db, probe) is None, "nach «Kein Spam» nicht mehr festgehalten"
     monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=False, reason="Kunde"))
-    later = _post(world, name="Robertattaw", company="google")
+    later = _post(world, name="Werbebot", company="google")
     assert len(inquiries(world.db, later["email"])) == 1
     # Ein späteres «Spam» hält ihn wieder fest.
-    _bot(world, monkeypatch, 1)
+    probe.email = _bot(world, monkeypatch, 1)[0]["email"]
     spam.discard(world.db, _bot_held(world)[0].id)
     found = spam.seen(world.db, probe)
     assert found is not None and found.auto
+
+
+def test_name_and_firm_alone_never_drop_an_inquiry_silently(world, monkeypatch):
+    """Gleich heissen können zwei: unter neuer Adresse steht die Anfrage zur Prüfung da, auch wenn dieser
+    Name mit dieser Firma schon als «Spam» entschieden ist."""
+    _bot(world, monkeypatch, 1)
+    spam.discard(world.db, _bot_held(world)[0].id)
+    later = _post(world, name="Werbebot", company="google")
+    assert [h.payload["email"] for h in _bot_held(world)] == [later["email"]]
+
+
+def test_a_known_person_is_never_dropped_silently(world, monkeypatch):
+    """Wer im ERP schon eine Person ist, dessen Anfrage steht immer zur Prüfung da – auch nach einem «Spam» zu
+    derselben Adresse."""
+    known = _held_once(world, monkeypatch)
+    (held,) = [h for h in spam.open_held(world.db, FIRM) if h.payload["email"] == known["email"]]
+    spam.discard(world.db, held.id)
+    probe = svc.Inquiry(name="Anna Muster", email=known["email"], message="Kran?")
+    assert spam.seen(world.db, probe).auto, "Gegenprobe: eine unbekannte Adresse wird verworfen"
+    people.ensure(world.db, known["email"], "Anna Muster")
+    assert spam.seen(world.db, probe).auto is False
+    _post(world, email=known["email"])
+    assert len([h for h in spam.open_held(world.db, FIRM) if h.payload["email"] == known["email"]]) == 1
+
+
+def test_a_known_person_never_stands_in_the_group_of_another(world, monkeypatch):
+    """«Spam» für einen Absender entscheidet nie die Anfrage einer Person im ERP mit, die gleich heisst."""
+    _bot(world, monkeypatch, 1)
+    known = form()["email"]
+    people.ensure(world.db, known, "Werbebot")
+    _post(world, name="Werbebot", company="google", email=known)
+    other = next(h for h in _bot_held(world) if h.payload["email"] != known)
+    assert spam.discard(world.db, other.id) == 1
+    assert [h.payload["email"] for h in _bot_held(world)] == [known]

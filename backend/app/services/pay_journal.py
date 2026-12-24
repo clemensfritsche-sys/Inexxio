@@ -12,22 +12,27 @@
   entsteht die Datei allein (Inhaber 21.12.2026). Unterschrieben wird wie jedes Papier: im ERP, wer Personal ist,
   sonst über den Link einer Mail («Anfragen» an der Liste der Unterzeichner).
 * **Tor T11** (``require_second`` → ``domain/pay_check``): die Datei entsteht nur aus dem jüngsten Auftrag des
-  Monats, unterschrieben, für genau die Abrechnungen, die die Datei jetzt zahlen würde.
+  Monats, unterschrieben, für genau das, was die Datei jetzt zahlen würde: dieselben Abrechnungen, und je Zahlung
+  derselbe Name, dasselbe Konto, derselbe Betrag, alles vom selben Konto der Gesellschaft (``pay_check.payouts``).
+* **Die zweite Person braucht keine Rechte**: sie sieht allein dieses Papier (``access``, Schloss) und hat die Aufgabe
+  «Zahlungsauftrag unterschreiben» (``waiting`` → ``services/tasks``).
 """
 
 from __future__ import annotations
 
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import gates, policy
+from ..domain import iban as ib
 from ..domain import pay_check as pc
 from ..domain import payroll as pr
-from ..domain.errors import Invalid, NotFound
+from ..domain.errors import Invalid, NotFound, Rejected
 from ..models import CompanySettings, Document, MoneyEvent, PayLine, UserProfile
 from . import journal, pay_slips, people, sites
 
@@ -120,23 +125,42 @@ def orders_of(db: Session, company: int, month: date) -> list:
     return pay_slips.events(db, company, "pay.order", month)
 
 
-def order_state(db: Session, company: int, month: date, slip_ids: list[int],
-                checker: Optional[int]) -> tuple[pc.Order, Optional[Document]]:
-    """►► **Der Stand des jüngsten Auftrags** für die Auszahlungen ``slip_ids`` – unterschrieben gilt nur, wenn
-    die zweite Person von heute unterschrieben hat und der Auftrag genau diese Abrechnungen zeigt. ◄◄"""
+def _payouts(firm: CompanySettings, payments: Iterable) -> str:
+    return pc.payouts(((p.creditor.name, p.creditor.iban, p.amount) for p in payments), firm.iban or "")
+
+
+def _latest(db: Session, company: int, month: date, checker: Optional[int]):
+    """Der jüngste Auftrag des Monats: (was er zeigt, sein Dokument, die Unterschrift der zweiten Person) – oder ``None``."""
     from . import documents
     orders = orders_of(db, company, month)
     if not orders:
-        return pc.Order("none"), None
+        return None
     last = orders[-1].payload
     doc = db.query(Document).filter(Document.object_id == last["document"]).first()
     if doc is None or doc.deleted_at is not None:
-        return pc.Order("none"), None
+        return None
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
-    mine = next((s for s in sigs if s.person_object_id == checker), None)
+    return last, doc, next((s for s in sigs if s.person_object_id == checker), None)
+
+
+def order_state(db: Session, company: int, month: date, slip_ids: list[int], checker: Optional[int],
+                payments: Optional[list] = None) -> tuple[pc.Order, Optional[Document]]:
+    """►► **Der Stand des jüngsten Auftrags** für die offenen Auszahlungen – unterschrieben gilt nur, wenn die zweite Person
+    von heute unterschrieben hat und der Auftrag genau diese Zahlungen zeigt: dieselben Abrechnungen, je Zahlung Name, Konto,
+    Betrag, alle vom selben Konto der Gesellschaft. ◄◄ ``payments`` aus ``payroll.pending``; ohne sie fragt die Funktion dort selbst. Ein Auftrag ohne Prüfsumme (von
+    früher) gilt als geändert – ein neuer, dann stimmt er."""
+    from . import payroll
+    found = _latest(db, company, month, checker)
+    if found is None:
+        return pc.Order("none"), None
+    last, doc, mine = found
     if mine is not None and mine.declined_at is not None:
         return pc.Order("declined", doc.object_id), doc
-    if sorted(last["slips"]) != sorted(slip_ids) or last.get("checker") != checker:
+    firm = sites.require_own(db, company)
+    if payments is None:
+        payments = payroll.pending(db, firm, month).payments
+    if (sorted(last["slips"]) != sorted(slip_ids) or last.get("payouts") != _payouts(firm, payments)
+            or last.get("checker") != checker):
         return pc.Order("changed", doc.object_id), doc
     if mine is not None and mine.signed_at is not None and mine.sha256 == doc.sha256:
         return pc.Order("signed", doc.object_id), doc
@@ -151,7 +175,7 @@ def require_second(db: Session, actor: UserProfile, firm: CompanySettings, month
     if checker is None:
         gates.require("T11", None, False, pc.Order("none"))
         return None
-    order, _ = order_state(db, firm.object_id, month, todo.slip_ids, checker.object_id)
+    order, _ = order_state(db, firm.object_id, month, todo.slip_ids, checker.object_id, todo.payments)
     gates.require("T11", checker.display_name, actor.object_id == checker.object_id, order)
     return order.number
 
@@ -170,7 +194,7 @@ def make_order(db: Session, actor: UserProfile, company: int, month: date) -> Do
     if checker.object_id == actor.object_id:
         raise Invalid(pc.second_problem(checker.display_name, True, pc.Order("none")) or "", field="month")
     todo = payroll.pending(db, firm, month)
-    order, _ = order_state(db, company, month, todo.slip_ids, checker.object_id)
+    order, _ = order_state(db, company, month, todo.slip_ids, checker.object_id, todo.payments)
     if order.state in ("waiting", "signed"):
         raise Invalid(f"Für diese Auszahlungen gibt es schon den Zahlungsauftrag {order.number}.", field="month")
     n = len(orders_of(db, company, month)) + 1
@@ -185,8 +209,46 @@ def make_order(db: Session, actor: UserProfile, company: int, month: date) -> Do
     documents.set_field(db, document_object_id=doc.object_id, object_id=company, part=order_part(month, n),
                         field=ORDER_FIELD)
     log.event(db, "pay.order", company, {"month": f"{month:%Y-%m}", "n": n, "document": doc.object_id,
-                                         "slips": todo.slip_ids, "checker": checker.object_id})
+                                         "slips": todo.slip_ids, "payouts": _payouts(firm, todo.payments),
+                                         "checker": checker.object_id})
     return doc
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """Ein Zahlungsauftrag, der auf die Unterschrift der zweiten Person wartet."""
+    company: int
+    month: str
+    document: int
+    checker: int
+    since: datetime
+    execution: date
+    viewers: tuple[int, ...]
+
+
+def waiting(db: Session) -> list[Waiting]:
+    """►►► **Welche Aufträge auf die zweite Person warten** – die Aufgabe, ohne Beträge. ◄◄◄ Je Monat der jüngste Auftrag an
+    die Person, die heute gesetzt ist, nicht unterschrieben, nicht abgelehnt, und die offenen Auszahlungen sind noch die auf
+    dem Papier: was nicht mehr gilt, unterschreibt niemand."""
+    from . import payroll
+    out = []
+    for firm in db.query(CompanySettings).filter(CompanySettings.is_own.is_(True), CompanySettings.is_active.is_(True),
+                                                 CompanySettings.pay_checker_object_id.isnot(None)).all():
+        last = {e.payload["month"]: e for e in pay_slips.events(db, firm.object_id, "pay.order")}
+        for month, event in sorted(last.items()):
+            day = payroll.month_of(month)
+            found = _latest(db, firm.object_id, day, firm.pay_checker_object_id)
+            if found is None or (found[2] is not None and (found[2].signed_at or found[2].declined_at)):
+                continue                                   # weg, unterschrieben oder abgelehnt
+            try:
+                todo = payroll.pending(db, firm, day)
+            except Rejected:
+                continue                                   # nichts mehr offen, oder es hält an
+            state, doc = order_state(db, firm.object_id, day, todo.slip_ids, firm.pay_checker_object_id, todo.payments)
+            if state.state == "waiting":
+                out.append(Waiting(firm.object_id, month, doc.object_id, firm.pay_checker_object_id, event.at,
+                                   todo.execution, tuple(doc.viewers or ())))
+    return out
 
 
 def _month(month: date) -> str:
@@ -195,17 +257,19 @@ def _month(month: date) -> str:
 
 
 def _order_html(db: Session, firm: CompanySettings, checker: UserProfile, month: date, todo, n: int) -> str:
-    """Das Papier «Zahlungsauftrag» – ein verfasstes Papier (dieselbe Vorlage), ein Block für die zweite Person."""
+    """Das Papier «Zahlungsauftrag» – ein verfasstes Papier (dieselbe Vorlage), ein Block für die zweite Person. **Das Konto
+    steht ganz da**: sie prüft genau das, was die Datei zahlt; das Papier sehen nur sie und der Admin."""
     from . import a4, legal, payroll_docs
     owner = sites.legal_name(firm) or ""
     total = sum((p.amount for p in todo.payments), Decimal("0"))
-    rows = [("li", f"{p.creditor.name}, {payroll_docs.masked(p.creditor.iban)}: CHF {payroll_docs.chf(p.amount)}")
+    rows = [("li", f"{p.creditor.name}, {ib.grouped(ib.compact(p.creditor.iban))}: CHF {payroll_docs.chf(p.amount)}")
             for p in todo.payments]
     kind = "Schlussabrechnung" if todo.final else "Lohn"
     w = a4.Writing(word=ORDER_ART, title=f"Lohnzahlungen {_month(month)}" + (f" ({n})" if n > 1 else ""), day=clock.day(clock.today()),
                    intro=[f"{owner} zahlt den {kind} {_month(month)} an {len(todo.payments)} "
                           f"{'Person' if len(todo.payments) == 1 else 'Personen'}, zusammen CHF "
-                          f"{payroll_docs.chf(total)}, ausgeführt am {clock.written(todo.execution)}.",
+                          f"{payroll_docs.chf(total)}, ausgeführt am {clock.written(todo.execution)}"
+                          + (f", vom Konto {ib.grouped(firm.iban)}." if firm.iban else "."),
                           "Die Zahlungsdatei entsteht erst mit der Unterschrift unten und zahlt genau, was hier "
                           "steht."],
                    sections=[legal.Section(title="Auszahlungen", blocks=rows)])

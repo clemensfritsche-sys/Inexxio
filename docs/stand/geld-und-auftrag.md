@@ -8,6 +8,12 @@
 > `PROCESS_CORE.md`, die Regeln als prüfbare Sätze in `SYSTEM_LOGIC.md`. Artikel, Stück, Schritte: `stueck-und-artikel.md`.
 > E7 «Lohn als Geldereignis» steht in `lohn.md`.
 
+## Die Seite des Auftrags
+Eine Kachelseite (`order/order-overview`, `lib/order-sections.orderBlocks`): links der Überblick (für wen, offen, Schritte, Termin), darunter Ausgaben,
+Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schritte, Stücke, Schluss, Geld – die Reihenfolge nach dem Stand
+(`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
+(`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
+
 ## E2 – Rechnung stellen
 
 - Vorlage mit Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`,
@@ -21,6 +27,9 @@
 
 ## Die Papiere des Geldes
 
+- **Im QR stehen nur Zeichen, die die Bank annimmt** (`qrbill.typed`, SIX IG 2.4): ’ – „ aus Word werden ' - ", Code und Zahlteil gleich.
+  Passt die Anschrift des Zahlenden trotzdem nicht (andere Schrift, zu lang), bleibt sein Feld leer; beim Aussteller gibt es keinen Code
+  und einen Satz.
 - **Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
   Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
   <Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
@@ -53,9 +62,13 @@
   Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
   bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene
   Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht.
+- **Nach einer Zusage über den Link** geht gleich eine Mail an die hinterlegte Adresse der Partei (`services/acknowledge`, über
+  `outbox`, genau einmal, in ihrer Sprache, ohne Link und ohne Papier): Nummer der Offerte, Name, Tag und Uhrzeit, «Stimmt das
+  nicht, melden Sie sich». Ohne E-Mail keine Mail; scheitert sie, gilt die Zusage (Meldung). «Zusage erfassen» von Hand sendet keine.
 - **Links, die für die Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu.
 - **Eine Zahlung von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung
-  schon erfasst sein könnte (`maybe`); eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
+  schon erfasst sein könnte (`maybe`). Von Hand fragt sie ebenso: derselbe Betrag am selben Beleg innert 7 Tagen ist 409 `ask`
+  am Feld `sure` (`payments.twin_question`), «Trotzdem buchen» bucht; eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
 - **Eine Vorauszahlung in EUR mit Schweizer MWST** rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht
   im Ereignis; ohne Steuer gilt der Bankkurs.
 - **Eine Einfuhr** wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar
@@ -77,6 +90,29 @@
 
 ## E3 – Geld kommt herein
 
+- **Unsere Pflichtangaben** (`services/seller`, `problem` ↔ `assert_ready`): ohne Anschrift und, bei Steuer, ohne unsere MWST-Nummer geht
+  keine Rechnung (auch Anzahlung, Teil, Stornogebühr) – der Satz nennt, was am Betreiber fehlt.
+- **Kein Papier «Rechnung» ohne Ort des Empfängers** (`seller.party_problem`, MWSTG 26): Name und Ort gehören darauf. Fehlt die Anschrift
+  (häufig «Privat» ohne private Anschrift), steht das Schloss mit dem Satz schon am Abschnitt. Eine fehlende Strasse hält nicht an, eine Ausnahme
+  für kleine Beträge gibt es nicht (sie gilt nur für Kassenzettel). Offerte, Quittung und Gutschrift sind frei.
+- **Steuer erst ab der Steuerpflicht** (`domain/vat_return.LIABLE_FROM`, 1.1.2027): eine Rechnung mit Schweizer Steuer für eine Leistung oder eine
+  Anzahlung davor hält an. Eine Vorauszahlung davor wird angenommen (das Geld ist da): die Quittung trägt ihren Tag, gebucht wird sie in der
+  ersten Periode der Steuerpflicht (`periods.booking_period(taxed=True)`) – so steht die Steuer in der ersten Abrechnung. Diese Quittung
+  und ihre Gutschrift weisen keine MWST aus (`payments.shows_tax`), ausgewiesen wird sie auf der Rechnung.
+- **Zu viel bezahlt** ist immer eine Aufgabe (`money-refund:<Beleg>`, «Zu viel bezahlt klären»), auch bei einer doppelten Zahlung: der
+  Mensch zahlt zurück oder behält (`money.overpaid_note`). Geld nach dem Ausbuchen (Konkursdividende) gehört uns: «Überzahlung behalten».
+- **Was im Saldo nicht mehr zählt** (`money.void`, gelesen von `payments._entries`): eine ersetzte Rechnung und eine unbezahlt ganz
+  gutgeschriebene Anzahlung oder Teilrechnung, je samt ihren Gutschriften. Nach dem Ersetzen lässt sich ein Zuviel darum behalten wie vorher,
+  und Geld nach der gutgeschriebenen Anzahlung ist wieder eine Vorauszahlung mit Quittung. War die Anzahlung bezahlt oder ist der Auftrag
+  storniert, zählt sie weiter: das Geld gehört dann der Partei.
+- **Das Zahlfeld** gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
+  derselben Rechnung.
+- **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
+  Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
+  das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.
+- Ein Zahltag höchstens zwei Kalenderjahre zurück (`payments.BACK_YEARS`); eine Position höchstens 999'999'999.99; ein Nullzeichen in einem
+  Text weist jede Route am Feld ab (`main.no_null_characters`).
+- Ist erst die Anzahlung bezahlt, heisst der Stand «Anzahlung bezahlt», nie «beglichen» (`order-stand.settledWord`).
 - Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei
   camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`
 
@@ -98,6 +134,32 @@
 - eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf
   ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag
   aus `reminders.open_after_credit`);
+- eine **ganz gutgeschriebene Anzahlung oder Teilrechnung zählt nicht mehr** (`money.counted`): sie wird nicht abgezogen, lässt sich neu
+  stellen und gibt die Arbeit nicht frei; nur zum Teil gutgeschrieben zählt sie weiter – den Unterschied sagt der Satz am Formular
+  (`credits.credit_effect`). Hat die Schlussrechnung sie schon abgezogen, lässt sie sich nicht mehr ganz gutschreiben – zuerst die
+  Schlussrechnung ersetzen oder gutschreiben (`credits.taken_problem`);
+- **«Rechnung ersetzen»** an der Schlussrechnung, auch der Miete (`services/replacing`, `POST …/money/replace` und `…/replace/preview`):
+  für eine falsche Anschrift, Firma statt privat oder eine fehlende Bestellnummer. Ein Zug: die Gutschrift «Widerruft die Rechnung X vom …
+  ganz.», die neue Rechnung «Ersetzt die Rechnung X vom ….», eine Mail mit beiden. Positionen, Preise, Steuercode, Leistungszeitraum (war er leer:
+  das alte Rechnungsdatum), Währung und Kurs bleiben; Anschrift, Zahlungsfrist und Mahnstufen sind neu. Der Zahlteil trägt, was an der
+  alten offen war. Schon ganz gutgeschrieben (Form «Ganze Rechnung», kein Storno): es entsteht nur die neue. Es hält bei einer Rechnung, die zum Teil oder je
+  Position gutgeschrieben, ausgebucht oder über 0 ist, und wenn der Steuercode zur neuen Anschrift nicht passt (`replace_problem`). Preis, Menge,
+  Satz oder anderer Kunde: Gutschrift bzw. Storno und neuer Auftrag;
+- **welche Rechnung ersetzt ist, ist abgeleitet** (`money.replaced`: eine zweite Schlussrechnung im selben Beleg gibt es nur so). Sie
+  heisst «ersetzt», zählt nicht mehr als Guthaben (`invoices.credited`), ihre Seite `/dokument` nennt die neue und zeigt weder Zahlteil noch
+  Karte (`replacing.note`), ebenso die ihrer Mahnungen; eine Zahlung mit der alten Referenz findet den Auftrag, die Bestätigung einer
+  Kartenzahlung nennt die geltende (`replacing.standing`). Die Gutschrift geht an den Empfänger der alten Rechnung, «Nicht mahnen bis» gilt
+  für die neue weiter;
+- **«Ihre Referenz»** steht freiwillig im Dialog jeder Rechnung und nur auf dem Papier (`invoices.REFERENCE` in den Angaben des Dokuments), vorbelegt
+  aus der letzten Rechnung des Auftrags (`invoices.last_reference`);
+- **keine Rechnung mit offenem Betrag ohne IBAN** der Gesellschaft (`seller.assert_payable`, Feld `company.iban`; auch Anzahlung, Teilrechnung und
+  Stornogebühr, keine Ausnahme für die Karte). Frei sind Offerte, Gutschrift, Vorschau und eine Rechnung, die schon bezahlt ist. Der
+  Satz steht schon im offenen Formular (`iban_why`, beim Ersetzen `halt`), dort bleiben nur «Vorschau» und «Zurück»;
+- die **Stornogebühr verrechnet zuerst das Guthaben** der Partei (`FeeDraft.rest`): gedeckt ohne Zahlteil und mit dem Satz, was
+  zurückgeht, sonst der Zahlteil über den Rest;
+- **«Nicht mahnen bis»** je Rechnung (`reminder_pauses`, append-only, Migration 265; `reminders.pause`, `money.pause_problem`): ein Tag, höchstens
+  ein Jahr voraus, mit Grund – bis und mit ihm ruhen Mahnung, Betreibung und ihre Aufgaben, offen und fällig bleibt sie; ohne Tag wird wieder
+  gemahnt;
 - `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil
   der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung
   – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste
@@ -117,7 +179,7 @@
   Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
   Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
   Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
-  Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
+  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
   (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`
 
 ## E5b-1 – Währung und Kurs
@@ -149,17 +211,25 @@
 ## E6-1 – Lieferantenrechnung
 
 - Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je
-  Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als
+  Lieferant und **Kostenart** (`domain/cost_kinds`, 16 Arten, «Sozialversicherungen» nie mit MWST und auf 223 statt in den Aufwand, generiert als
   `vocab.COST_KINDS`);
 - eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum,
   Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`; **der Code rechnet nach**
   (`domain/bill_reading`, je Satz und gegen das Total, 0.05): geht genau eine Lesart auf, gilt sie, sonst bleibt das
   Feld leer mit «Bitte prüfen»; Lieferant (MWST-Nummer, dann IBAN früherer Rechnungen, dann exakter Name – nur wenn es
   genau einer ist, `services/bill_supplier`) und die Kostenart seiner letzten Rechnung sind vorbelegt, die Vorschau
-  steht beim Öffnen da, gebucht wird nie von selbst), Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
+  steht beim Öffnen da, sobald Lieferant und Kostenart erkannt sind; gebucht wird nie von selbst). **Das gelesene Konto** steht
+  am Buchungsblatt; ist es ein anderes als auf allen gebuchten Rechnungen dieses Lieferanten, steht dort rot «Anderes Konto als
+  bisher …», beim ersten Konto ein ruhiger Satz, bei einem bekannten (auch QR-IBAN, auch mehrere) nichts
+  (`bill_supplier.account_note`; keine Sperre, gebucht ist es bekannt; den QR-Code liest das ERP nicht). Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
   `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten,
   eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`),
   Journal, Periode, Kurs;
+- **vor dem 1.1.2027 (`vat_return.LIABLE_FROM`, Beginn der MWST-Pflicht) nie mit Steuer**: abgewiesen am Feld `lines.<i>.tax_code` mit dem
+  Weg («Ohne MWST» und der ganze Betrag; was abziehbar ist, im ersten Quartal in Ziffer 410), ebenso die Einfuhr (`day`; sie wird keine
+  Aufgabe) und die Spesenquittung (`vat`);
+- **Hinweise ohne Sperre**: das Datum liegt über sechs Monate zurück · dieselbe Nummer in anderer Schreibweise ist schon gebucht;
+- ein Kassenbon oder eine Quittung für einen Kauf von uns ist auch eine «Lieferantenrechnung» (`reading._prompt`);
 - das Dokument danach eingefroren im Feld `money.bill`;
 - Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`;
 - Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung;
@@ -211,7 +281,7 @@
 
 ## MWST der Schweiz
 
-- **MWST CH** (Steuercodes `domain/money.CODES` aus `money.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
+- **MWST CH** (Steuercodes `domain/money.CODES` mit den Sätzen aus `money.RATES`, mit Gültigkeit, R63): 8.1 % ·
   2.6 % · 3.8 % · 0 % Export «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» (Ware ins Ausland, Ausfuhrnachweis
   im Feld `money.export_proof`, sonst 8.1 % im Hundert – keine Umbuchung) · 0 % `abroad` «Ort der Lieferung im
   Ausland» (Ziff. 221: Arbeit oder Montage mit Einbau beim Kunden im Ausland; an Unternehmer DE/AT dazu

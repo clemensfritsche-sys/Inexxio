@@ -18,7 +18,7 @@ from . import address as addr
 _CALLING = {"CH": "41", "LI": "423", "DE": "49", "AT": "43", "IT": "39", "FR": "33",
             "GB": "44", "US": "1", "NL": "31", "BE": "32", "ES": "34", "LU": "352", "PT": "351"}
 
-# Gruppen nach der Vorwahl (Testnotiz #1187 – «+41795058302» liest niemand).
+# Gruppen nach der Vorwahl (Testnotiz #1187 – «+41790000000» liest niemand).
 _GROUPS = {"41": (2, 3, 2, 2), "423": (3, 2, 2)}
 
 
@@ -36,7 +36,7 @@ def e164(phone: Optional[str], country: Optional[str] = None) -> Optional[str]:
 
 
 def display(phone: Optional[str], e164: Optional[str]) -> Optional[str]:
-    """«+41 79 505 83 02» – international; gruppiert, wo die Gruppierung feststeht, sonst die
+    """«+41 79 000 00 00» – international; gruppiert, wo die Gruppierung feststeht, sonst die
     Gruppen, wie sie getippt wurden, mit der Vorwahl davor («0171 1234567» → «+49 171 1234567»).
     Ohne erkennbare Landesvorwahl bleibt die Nummer, wie sie kam."""
     number = e164 or ""

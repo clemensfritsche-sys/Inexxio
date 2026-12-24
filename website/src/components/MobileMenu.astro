@@ -1,0 +1,234 @@
+---
+/**
+ * ►►► Das Menü unter 1200 px – EINE Fläche, zwei Wege hinein (U57–U61). ◄◄◄
+ *
+ * - **Das Menü-Symbol im Kopf** (Header.astro, drei Striche, die zum Kreuz drehen) – immer da.
+ * - **Der Körper am rechten Rand** (nur Website, scripts/rim.ts): eine Wölbung mit drei Zeichen –
+ *   Mail oben, Menü in der Mitte, Anrufen unten im roten Fuss. Mail und Anrufen sind echte Links.
+ *
+ * Innen («Hineingleiten»): oben klein Anmelden bzw. Konto, ERP und Sprache; je Bereich eine grosse
+ * Zeile mit Bild. Ein Bereich MIT Unterseiten gleitet von rechts herein, einer ohne öffnet direkt
+ * (nie eine Ebene mit nur einer Karte). Er liegt wie ein Blatt auf der ersten Ebene, sie schaut links
+ * hervor – ein Tipp darauf, Wischen oder der Pfeil geht zurück (U67). Zuoberst steht «Alles zu …» als
+ * eigene Kachel, wie am PC. Darunter das Unternehmen als leise Zeile. Unten fest
+ * Anfrage und Anrufen – Anrufen ist am Handy das Ziel und darum rot.
+ * Alles aus `navigation` (site.mjs), keine zweite Liste (check-site prüft es am gebauten HTML).
+ *
+ * Form und Bewegung: `frontend/src/lib/wave.ts` (derselbe Kern wie im ERP), bedient von
+ * scripts/menu.ts. **Ohne JavaScript** ist das Symbol ein Link auf `#menue`: `:target` zeigt die
+ * Fläche als ganze Seite, die Zeilen sind Links, die Sprache ist eine Ebene mit eigenem Anker.
+ * Die Bilder laden erst beim ersten Öffnen: bis dahin ist der Inhalt nicht im Layout.
+ *
+ * Im Konto/ERP steht dieselbe Fläche ohne Körper (`html[data-site]` fehlt dort).
+ */
+import { site, navigation as groups } from '../config/site.mjs';
+import { plain } from '../lib/text.mjs';
+import { menuImage } from '../lib/menu-image';
+import { t } from '../i18n/t.mjs';
+import Icon from './Icon.astro';
+
+interface Lang { label: string; lang: string; on: boolean; href?: string; sub: string }
+interface Props {
+  langs: Lang[];
+  /** Kürzel der Sprache dieser Seite. */
+  code: string;
+  account: { login: string; profile: string; logout: string };
+}
+const { langs, code, account } = Astro.props;
+
+const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+const current = (href: string) => (path === href ? 'page' as const : undefined);
+const T = t('ui', {
+  all: 'Alles zu {label}',
+  menu: 'Menü',
+  close: 'Menü schliessen',
+  quick: 'Schnellkontakt',
+  call: 'Anrufen',
+  ask: 'Anfrage',
+  account: 'Konto',
+  language: 'Sprache',
+  languageNow: 'Sprache: {name}',
+});
+const acct = site.account;
+const tel = `tel:${site.phone.e164}`;
+
+const page = async (p: { label: string; href: string; illo: string }) => ({ label: plain(p.label), href: p.href, img: await menuImage(p.href, p.illo, 224) });
+/** Die Bereiche – der Punkt, der selbst eine Seite ist (`ddSelf`, das Unternehmen), steht als Zeile darunter. */
+const areas = await Promise.all(groups.filter((g) => !g.ddSelf).map(async (g) => ({
+  id: g.id, ...await page(g), pages: await Promise.all(g.children.map(page)),
+})));
+const about = groups.filter((g) => g.ddSelf).flatMap((g) => [{ label: g.selfLabel ?? g.label, href: g.href }, ...g.children])
+  .map((p) => ({ label: plain(p.label), href: p.href }));
+const here = langs.find((l) => l.on)?.label ?? '';
+---
+<div class="mnav" id="menue" data-mnav data-label={T.menu}>
+  <div data-wave-scrim></div>
+  <svg class="mnav__body" aria-hidden="true"><path data-wave-body /><path data-wave-foot /></svg>
+  <nav class="mnav__rim" aria-label={T.quick}>
+    <a class="mnav__mail" href={site.cta.href} aria-label={site.cta.label} data-ask><Icon name="mail" size={20} /></a>
+    <a class="mnav__tel" href={tel} aria-label={T.call}><Icon name="phone" size={20} /></a>
+  </nav>
+  <div class="mnav__sheet" data-wave-sheet>
+    <div class="mnav__in">
+      <div class="mnav__top">
+        <a href={account.login} rel="nofollow" data-acct="login"><Icon name="circle-user" size={20} />{acct.login.label}</a>
+        <a href={account.profile} rel="nofollow" data-acct="user"><span class="mnav__face" data-acct-initials><Icon name="user" size={14} /></span>{T.account}</a>
+        <a href={acct.erp.href} rel="nofollow" data-acct="staff">{acct.erp.label}</a>
+        <a href="#menue-sprache" aria-label={T.languageNow.replace('{name}', here)} data-mnav-in="menue-sprache"><Icon name="globe" size={20} />{code.toUpperCase()}</a>
+        {/* Nur ohne Skript: mit Skript schliesst das Symbol im Kopf, der Griff, ein Zug oder Esc. */}
+        <a class="mnav__shut" href="#inhalt" aria-label={T.close}><Icon name="x" size={24} /></a>
+      </div>
+      <div class="mnav__levels">
+        <nav class="mlv" aria-label={T.menu} tabindex="-1" data-mnav-main>
+          <div class="mlv__in">
+            {areas.map((a) => (
+              <a class="mrow" href={a.href} aria-current={current(a.href)} data-mnav-in={a.pages.length ? `menue-${a.id}` : undefined}>
+                <img src={a.img} alt="" loading="lazy" decoding="async" width="94" height="66" data-menu-img />
+                <span>{a.label}</span>{a.pages.length > 0 && <Icon name="chevron-right" size={20} />}
+              </a>
+            ))}
+            <div class="mlv__about">
+              {about.map((p) => <a href={p.href} aria-current={current(p.href)}>{p.label}</a>)}
+              <a href={account.logout} rel="nofollow" data-acct="user">{acct.logout.label}</a>
+            </div>
+          </div>
+        </nav>
+        {areas.filter((a) => a.pages.length).map((a) => (
+          <nav class="mlv mlv--sub" id={`menue-${a.id}`} aria-label={a.label} data-mnav-sub>
+            <div class="mlv__in">
+              <a class="mlv__back" href="#menue" data-mnav-back><Icon name="chevron-left" size={22} />{a.label}</a>
+              <a class="mrow" href={a.href} aria-current={current(a.href)}>
+                <span class="mrow__deck" aria-hidden="true">{a.pages.slice(0, 2).map((p) => <img src={p.img} alt="" loading="lazy" decoding="async" width="94" height="66" data-menu-img />)}</span>
+                <span>{T.all.replace('{label}', a.label)}</span>
+              </a>
+              {a.pages.map((p) => (
+                <a class="mrow" href={p.href} aria-current={current(p.href)}>
+                  <img src={p.img} alt="" loading="lazy" decoding="async" width="94" height="66" data-menu-img />
+                  <span>{p.label}</span>
+                </a>
+              ))}
+            </div>
+          </nav>
+        ))}
+        <nav class="mlv mlv--sub" id="menue-sprache" aria-label={T.language} data-mnav-sub>
+          <div class="mlv__in">
+            <a class="mlv__back" href="#menue" data-mnav-back><Icon name="chevron-left" size={22} />{T.language}</a>
+            <ul role="list">
+              {langs.map((l) => (
+                <li>{l.href
+                  ? <a class="mrow mrow--text" href={l.href} hreflang={l.lang} lang={l.lang}><span>{l.label}</span><small>{l.sub}</small></a>
+                  : <span class:list={['mrow mrow--text', l.on ? 'is-on' : 'is-soon']} lang={l.lang}><span>{l.label}</span><small>{l.sub}</small></span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="mnav__foot">
+        <a href={site.cta.href} data-ask><Icon name="mail" size={20} />{T.ask}</a>
+        <a class="is-call" href={tel}><Icon name="phone" size={20} />{T.call}</a>
+      </div>
+    </div>
+  </div>
+  <button type="button" class="mnav__grip" data-wave-grip aria-label={T.menu}><span data-wave-icon><Icon name="menu" size={20} /></span><span data-wave-close><Icon name="x" size={20} /></span></button>
+</div>
+
+<style>
+  /* Farben für den Kern (lib/wave): der Körper schwarz, sein Fuss rot, offen weiss. */
+  .mnav { --wave-ink: var(--ink); --wave-red: var(--red); --wave-paper: var(--white); position: fixed; inset: 0; z-index: 61; white-space: normal; color: var(--ink); }
+  .mnav__grip { outline-offset: -6px; -webkit-tap-highlight-color: transparent; }
+
+  /* ---------- Mail und Anrufen auf dem Körper ---------- */
+  .mnav__rim a {
+    position: absolute; right: 0; width: 44px; height: 54px; display: grid; place-items: center; padding-left: 4px;
+    color: var(--white); outline-offset: -6px; opacity: 0; visibility: hidden; transition: opacity 120ms, visibility 0s linear 120ms;
+  }
+  /* Die Mitte des Körpers – scripts/menu.ts liest sie hier. `svh`: die Höhe OHNE die Leisten des Browsers; sie bleibt
+     gleich, wenn die Adresszeile kommt oder geht (mit `%` sprang der Körper jedes Mal). Die Zeichen 54 px darüber und darunter. */
+  .mnav__rim { position: absolute; right: 0; top: 52vh; top: 52svh; }
+  .mnav__rim .mnav__mail { top: -81px; }
+  .mnav__rim .mnav__tel { top: 27px; }
+  .mnav.is-in[data-wave='rest'] .mnav__rim a { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 250ms 120ms, visibility 0s 120ms; }
+
+  /* ---------- Die Fläche ---------- */
+  /* Bis zum ersten Öffnen nicht im Layout: sonst lüde der Browser die Bilder mit jeder Seite. */
+  :global(.site-header[data-ready]) .mnav:not(.is-used) .mnav__in { display: none; }
+  .mnav__in { height: 100%; display: flex; flex-direction: column; background: var(--white); }
+  .mnav__top { flex: none; display: flex; align-items: center; gap: 2px; height: 64px; padding: 0 56px 0 10px; background: var(--paper); }
+  .mnav__top a { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 8px; border-radius: var(--r); font-size: 0.875rem; font-weight: 500; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+  .mnav__face {
+    display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
+    background: var(--red); color: var(--white); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em;
+  }
+  .mnav__face :global(.pm__avatar) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* `clip`, nicht `hidden`: auch ein Anker oder der Fokus darf die Ebenen nicht seitlich verschieben. */
+  .mnav__levels { position: relative; flex: 1; min-height: 0; overflow: clip; }
+
+  /* ---------- Ebenen ---------- */
+  .mlv {
+    position: absolute; inset: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    padding: 12px 20px; background: var(--white); outline: none; scrollbar-width: none;
+    transition: transform 360ms var(--ease), opacity 250ms var(--ease), visibility 0s;
+  }
+  .mlv::-webkit-scrollbar { display: none; }
+  /* Mittig, solange es Platz hat (beim Daumen) – sonst von oben scrollbar. */
+  .mlv__in { margin: auto 0; }
+  /* Ein Blatt über der ersten Ebene: links schaut sie 56 px hervor, abgedunkelt – dort geht es zurück. */
+  .mlv--sub {
+    left: 56px; padding-inline: 16px 14px; box-shadow: -14px 0 32px -10px rgba(10, 10, 11, 0.3); transform: translateX(calc(100% + 24px)); visibility: hidden;
+    transition: transform 360ms var(--ease), visibility 0s linear 360ms;
+  }
+  .mlv--sub.is-on { transform: none; visibility: visible; transition: transform 360ms var(--ease), visibility 0s; }
+  .mlv--sub::before { content: ''; position: absolute; left: 6px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 999px; background: var(--gray-500); opacity: 0.5; }
+  .mlv.is-away { transform: translateX(-6px); }
+  .mnav__levels::before {
+    content: ''; position: absolute; inset: 0; z-index: 1; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity 360ms var(--ease);
+  }
+  .mnav__levels:has(> .is-away)::before { opacity: 0.16; }
+  .mlv--sub { z-index: 2; }
+
+  .mrow {
+    display: flex; align-items: center; gap: 10px; height: 80px; margin-bottom: 6px; padding: 6px 10px 6px 6px; border-radius: var(--r);
+    background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-decoration: none;
+    transition: background-color 200ms var(--ease);
+  }
+  a.mrow:hover, a.mrow:active { background: var(--gray-100); }
+  .mrow img { flex: none; width: 94px; height: 66px; object-fit: contain; }
+  .mlv--sub .mrow img { width: 80px; height: 56px; }
+  /* «Alles zu …»: die ersten zwei Seiten als Stapel, wie die erste Kachel am PC. */
+  .mrow > .mrow__deck { flex: none; position: relative; width: 80px; height: 60px; }
+  .mlv--sub .mrow__deck img { position: absolute; left: 0; top: 0; width: 57px; height: 40px; }
+  .mlv--sub .mrow__deck img + img { left: auto; right: -2px; top: auto; bottom: 0; }
+  .mrow > span { flex: 1; min-width: 0; }
+  .mrow :global(.icon) { flex: none; }
+  .mrow--text { height: auto; min-height: 60px; padding: 8px 16px; }
+  .mrow--text small { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
+  .mrow.is-soon { opacity: 0.6; }
+  .mrow.is-on { background: none; box-shadow: inset 0 0 0 1px var(--gray-200); }
+  .mlv ul { list-style: none; margin: 0; padding: 0; }
+  .mlv [aria-current='page'] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+  .mlv__about { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 4px; margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--gray-200); }
+  .mlv__about a { display: inline-flex; align-items: center; min-width: 44px; height: 44px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); text-decoration: none; }
+  .mlv__back { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: 0 0 4px -6px; font-family: var(--font-display); font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+
+  /* ---------- Fuss: Anfrage und Anrufen ---------- */
+  .mnav__foot { flex: none; display: grid; grid-template-columns: 2fr 3fr; }
+  .mnav__foot a {
+    display: flex; align-items: center; justify-content: center; gap: 10px; min-height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+    background: var(--ink); color: var(--white); font-size: 1rem; font-weight: 600; text-decoration: none; outline-offset: -6px;
+  }
+  .mnav__foot .is-call { background: var(--red); }
+  .mnav__rim a:focus-visible, .mnav__foot a:focus-visible { outline-color: var(--white); }
+
+  /* ---------- Ohne Skript (oder bevor es bereit ist): die Adresse ist der Zustand ---------- */
+  .mnav__shut { display: none !important; }
+  :global(.site-header:not([data-ready])) .mnav { display: none; }
+  :global(.site-header:not([data-ready])) .mnav:is(:target, :has(:target)) { display: block; }
+  :global(.site-header:not([data-ready])) .mnav__sheet { position: absolute; inset: 0; }
+  :global(.site-header:not([data-ready])) .mnav__shut { display: inline-flex !important; position: absolute; right: 6px; }
+  :global(.site-header:not([data-ready])) :is(.mnav__rim, .mnav__grip, .mnav__body) { display: none; }
+  :global(.site-header:not([data-ready])) .mlv--sub:target { transform: none; visibility: visible; }
+
+  @media (min-width: 1200px) { .mnav { display: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .mlv, .mlv--sub, .mlv--sub.is-on, .mlv.is-away, .mnav__levels::before, .mnav__rim a { transition: none; } }
+</style>

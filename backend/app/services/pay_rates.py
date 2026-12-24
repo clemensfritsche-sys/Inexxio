@@ -13,6 +13,7 @@ from typing import Optional
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..domain import payroll as pr
 from ..domain import policy
 from ..domain.errors import Invalid
@@ -21,17 +22,17 @@ from . import sites
 
 
 def rows_of(db: Session, company_object_id: int) -> list[PayRate]:
-    return (db.query(PayRate).filter(PayRate.company_object_id == company_object_id)
-            .order_by(PayRate.valid_from, PayRate.id).all())
+    """Alle Sätze der Gesellschaft, ältester zuerst – im Lesedurchgang (``core/reading``) einmal."""
+    return reading.cached(("pay_rates", company_object_id), lambda: (
+        db.query(PayRate).filter(PayRate.company_object_id == company_object_id)
+        .order_by(PayRate.valid_from, PayRate.id).all()))
 
 
 def at(db: Session, company_object_id: Optional[int], day: date) -> Optional[pr.Rates]:
     """►► **Die Sätze am Tag** – der jüngste Satz mit Stichtag ≤ ``day``; ``None``: keiner. ◄◄"""
     if company_object_id is None:
         return None
-    row = (db.query(PayRate).filter(PayRate.company_object_id == company_object_id,
-                                    PayRate.valid_from <= day)
-           .order_by(PayRate.valid_from.desc(), PayRate.id.desc()).first())
+    row = next((r for r in reversed(rows_of(db, company_object_id)) if r.valid_from <= day), None)
     return of_row(row.rates) if row is not None else None
 
 

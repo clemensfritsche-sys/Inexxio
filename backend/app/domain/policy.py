@@ -32,6 +32,10 @@ ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE, USER_ROLE)
 #: Wer ins ERP darf – im Frontend gespiegelt (``lib/record-status.isStaff``).
 STAFF_ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE)
 
+#: ►► **So viele Tage gilt eine Anmeldung** – gezählt in Kalendertagen (Europe/Zurich): sie endet immer um
+#: Mitternacht, nie mitten in der Arbeit (``core/auth``). Der Zugang von Claude hat seine eigene Laufzeit. ◄◄
+LOGIN_DAYS, LOGIN_DAYS_ADMIN = 90, 7
+
 STAFF, ADMIN, SELF, OWN = "staff", "admin", "self", "own"
 
 
@@ -69,14 +73,15 @@ RULES: dict[str, Rule] = {
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
     "time.booking": Rule(ADMIN, "Buchungen macht nur der Admin."),
+    "time.late": Rule(ADMIN, "Nach 7 Tagen trägt nur noch die Administration nach, bis zur Lohnabrechnung."),
     "time.company": Rule(ADMIN, "Feiertage und Regeln der Gesellschaft pflegt nur der Admin."),
     "pay.see": Rule(OWN, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
     "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
-    # Der Zugang einer Person: Passkeys, Verbindungen mit Claude (``routers/access``)
+    # Der Zugang einer Person: Passkeys, Verbindungen mit Claude, überall abmelden (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
     # Die E-Mail eines Kontakts, der sich noch nie angemeldet hat (``people.change_contact_email``)
     "person.email": Rule(ADMIN, "Die E-Mail einer Person ändert nur der Admin."),
-    # Privates: Gespräche, Aufnahmen, Handgriffe aus dem eigenen Claude, private Dokumentteile
+    # Privates: Gespräche, Handgriffe aus dem eigenen Claude, private Dokumentteile
     "private": Rule(SELF, "Das sieht nur die Person selbst und der Admin."),
     # Das Schloss an Dokument und Nachricht (``services/viewers``): wer es angelegt hat, und der Admin
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),
@@ -104,9 +109,7 @@ _REC = "/api/v1/erp/records/{object_id}"
 
 #: ►►► **Eine private Route** – sie liest oder schreibt, was nur die Person und der Admin sehen
 #: (Personalangaben, Zeit und Anstellung, Lohn-Sätze). Die Route trägt die Marke
-#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``):
-#: ein
-#: ausgeführter Handgriff auf sie wird nie Wissen (``memory``), das jedes Personal findet. ◄◄◄
+#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``). ◄◄◄
 PRIVATE_ROUTE: dict[str, Any] = {"x-private": True}
 
 
@@ -132,6 +135,7 @@ SELF_SERVICE: dict[str, Any] = {
     # Anmelden ist eine Einwilligung: das ERP bittet darum (invite) oder meldet ab.
     "PUT /api/v1/auth/me/newsletter": ("POST /api/v1/erp/newsletter/{object_id}/invite",
                                        "POST /api/v1/erp/newsletter/{object_id}/unsubscribe"),
+    "POST /api/v1/auth/me/sign-out": f"POST {_REC}/sign-out",
     "GET /api/v1/auth/passkeys": f"GET {_REC}/passkeys",
     "DELETE /api/v1/auth/passkeys/{passkey_id}": f"DELETE {_REC}/passkeys/{{passkey_id}}",
     "POST /api/v1/auth/passkeys/register/options": SelfOnly(
@@ -159,6 +163,11 @@ def is_staff(who: Any) -> bool:
 
 def is_admin(who: Any) -> bool:
     return who is not None and getattr(who, "role", None) == ADMIN_ROLE
+
+
+def login_days(who: Any) -> int:
+    """So viele Tage gilt eine Anmeldung von ``who``."""
+    return LOGIN_DAYS_ADMIN if is_admin(who) else LOGIN_DAYS
 
 
 def inside(who: Any) -> bool:

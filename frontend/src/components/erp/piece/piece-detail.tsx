@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, FileSignature, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
+import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -11,20 +11,23 @@ import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { joined, SEP } from '@/lib/words';
 import { NOTHING, day, formatWhen } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
-import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoChip } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
+import { IdentText } from '@/components/erp/ident-text';
 import { DocumentField } from '@/components/erp/document-field';
 import { GateLock } from '@/components/erp/gate-lock';
 import { HistoryCard } from '@/components/erp/history';
-import { useTodoAt } from '@/lib/todo';
+import { TodoContext, useTodoAt } from '@/lib/todo';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
+import { PieceOverview, useConformity } from './piece-overview';
 import { findHolder, pieceStatus } from './piece-ui';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
@@ -34,7 +37,7 @@ import type { Piece } from '@/types';
  * Los), woher (Lieferant, Kunde, gefunden), was es kostete (Einstand), wo es ist (die Kette der Halter) – und was man
  * mit ihm tun kann: umlagern, sperren, verschrotten (ab einem Verlust mit der zweiten Person, T12). ◄◄◄
  */
-export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: number; isAdmin: boolean; me: number | null; onBack: () => void }) {
+export function PieceDetail({ objectId, isAdmin, me }: { objectId: number; isAdmin: boolean; me: number | null }) {
   const query = useQuery({
     queryKey: qk.piece(objectId),
     queryFn: ({ signal }) => api.piece(objectId, { signal }),
@@ -43,22 +46,28 @@ export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: numbe
   if (!query.data) {
     return query.error
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
-      : <DetailSkeleton />;
+      : <DetailSkeleton tiles />;
   }
-  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} onBack={onBack} />;
+  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} />;
 }
 
 /** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
 const startOf = (piece: Piece, me: number | null): Record<string, string> =>
   ({ piece: String(piece.object_id), ...(me && piece.owner?.object_id === piece.company?.object_id ? { party: String(me) } : {}) });
 
-function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: boolean; me: number | null; onBack: () => void }) {
+/** Die Seite: Überblick, daneben, was man mit dem Stück tut (Ort, Abteilen, Fristen, Sperren); darunter, was es ist, dann
+ *  Mappe, Verbautes und Anlage in einer Reihe, der Verlauf. */
+function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me: number | null }) {
   const qc = useQueryClient();
   const put = (p: Piece) => qc.setQueryData(qk.piece(p.object_id), p);
   const label = useAction('Etikett nicht gedruckt.');
+  const todo = useContext(TodoContext).get(piece.object_id)?.items ?? [];
+  // Mit ihren Punkten braucht die Mappe die ganze Breite, sonst teilt sie die Reihe. Dasselbe Bauteil, nichts beginnt neu.
+  const wide = !!useConformity(piece.object_id).data?.points.length;
+  const linked = [piece.inside, piece.contains, piece.lot_inside, piece.removed, piece.removed_from].some((x) => x.length > 0);
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id} onBack={onBack}
+      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id}
         status={pieceStatus(piece.state)}
         actions={(
           <Steady>
@@ -66,34 +75,39 @@ function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: bool
               onClick={() => void label.run(async () => printHtml(await api.pieceLabel(piece.object_id)))} />
           </Steady>
         )} />
-      <RecordPane>
-        <DetailBody>
+      <RecordPane tiles>
+        <DetailBody tiles>
           {label.error && <ErrorText msg={label.error} />}
-          <Card title="Stück" jump>
+          <TileRow cols="5-7">
+            <PieceOverview piece={piece} />
+            <TileStack>
+              <Card title="Ort" icon={MapPin} jump anchor="ort" info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
+                <Place piece={piece} onChanged={put} />
+              </Card>
+              <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
+              {piece.state === 'free' && Number(piece.rest) > 1 && (
+                <Card title="Abteilen" icon={Scissors} jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
+                  <Split piece={piece} onChanged={put} />
+                </Card>
+              )}
+              {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
+                <Marks piece={piece} onChanged={put} />
+              )}
+            </TileStack>
+          </TileRow>
+          <TodoTiles items={todo} />
+          <Card title="Stück" icon={Box} jump anchor="stueck">
             <Facts piece={piece} />
           </Card>
-          <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
-            <Place piece={piece} onChanged={put} />
-          </Card>
-          <PieceConformityCard piece={piece.object_id} name={piece.name} />
-          <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
-          {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0
-            || piece.removed.length > 0 || piece.removed_from.length > 0) && (
-            <Card title="Verbaut" jump info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten; dazu, was ausgebaut wurde.">
-              <Links piece={piece} />
-            </Card>
-          )}
-          {piece.state === 'free' && Number(piece.rest) > 1 && (
-            <Card title="Abteilen" jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
-              <Split piece={piece} onChanged={put} />
-            </Card>
-          )}
-          {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
-            <Card title="Sperren und verschrotten" jump>
-              <Marks piece={piece} onChanged={put} />
-            </Card>
-          )}
-          {isAdmin && <PieceAssetCard piece={piece.object_id} />}
+          <div className={wide ? 'erp-tilerow is-fit is-wide' : 'erp-tilerow is-fit'}>
+            <PieceConformityCard piece={piece.object_id} name={piece.name} />
+            {linked && (
+              <Card title="Verbaut" icon={Combine} jump anchor="verbaut" info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten; dazu, was ausgebaut wurde.">
+                <Links piece={piece} />
+              </Card>
+            )}
+            {isAdmin && <PieceAssetCard piece={piece.object_id} />}
+          </div>
           <HistoryCard objectId={piece.object_id} />
         </DetailBody>
       </RecordPane>
@@ -106,9 +120,9 @@ function Facts({ piece }: { piece: Piece }) {
   const origin = lookup(PIECE_WORDS.origin_all, piece.origin) ?? piece.origin;
   const w = formatWhen(piece.created_at);
   return (
-    <div className="kt-grid2">
+    <div className="erp-facts">
       <ReadField label="Artikel" value={<span><ObjId value={piece.article.object_id} /> {piece.article.name}</span>} />
-      <ReadField label="Fassung" value={piece.version_nr} mono
+      <ReadField label="Fassung" value={<IdentText text={piece.version_nr} />} mono
         autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
       {piece.version_locked && (
         <ReadField label="Fassung gesperrt" value="Zählt nicht als Bestand"
@@ -148,9 +162,9 @@ function Facts({ piece }: { piece: Piece }) {
       {piece.order && (
         <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />
       )}
-      <DocumentField value={piece.certificate?.object_id ?? null} label="Zeugnis" field="Zeugnis"
+      <div className="is-two"><DocumentField value={piece.certificate?.object_id ?? null} label="Zeugnis" field="Zeugnis"
         required={piece.needs_certificate} seed={{ art: 'Zeugnis' }}
-        target={{ object_id: piece.object_id, field: 'piece.certificate', extra: {}, label: 'Stück' }} />
+        target={{ object_id: piece.object_id, field: 'piece.certificate', extra: {}, label: 'Stück' }} /></div>
     </div>
   );
 }
@@ -161,20 +175,22 @@ function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
   const [made, setMade] = useState<number | null>(null);
   const act = useAction('Nicht abgeteilt.');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ maxWidth: 200 }}>
-        <Field name="quantity" label={`Menge (${piece.unit})`} value={quantity} onChange={setQuantity}
-          info="Weniger als der Rest – das neue Stück bekommt diese Menge." />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 260 }}>
+          <Field name="quantity" label={`Menge (${piece.unit})`} value={quantity} onChange={setQuantity}
+            info="Weniger als der Rest – das neue Stück bekommt diese Menge." />
+        </div>
+        <Steady>
+          <ActionButton icon={Scissors} label="Abteilen" worded height={ACT_H.main} disabled={act.busy || !quantity.trim()}
+            onClick={() => void act.run(async () => {
+              const made = await api.splitPiece(piece.object_id, quantity.trim());
+              setMade(made.object_id);
+              setQuantity('');
+              onChanged(await api.piece(piece.object_id));
+            })} />
+        </Steady>
       </div>
-      <Steady>
-        <ActionButton icon={Scissors} label="Abteilen" disabled={act.busy || !quantity.trim()}
-          onClick={() => void act.run(async () => {
-            const made = await api.splitPiece(piece.object_id, quantity.trim());
-            setMade(made.object_id);
-            setQuantity('');
-            onChanged(await api.piece(piece.object_id));
-          })} />
-      </Steady>
       {made != null && <Quiet>Abgeteilt als <ObjId value={made} />.</Quiet>}
       {act.error && <ErrorText msg={act.error} />}
     </div>
@@ -189,11 +205,11 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {piece.chain.length ? (
-        <div style={{ fontSize: 13, color: 'var(--fg-2)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <div style={{ fontSize: 14, color: 'var(--fg-2)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
           {piece.chain.map((h, i) => (
             <span key={h.object_id} style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {i > 0 && <span style={{ color: 'var(--fg-4)' }}>in</span>}
-              <ObjId value={h.object_id} /> <span style={{ color: 'var(--fg-1)' }}>{h.name}</span>
+              <ObjId value={h.object_id} /> <span style={{ color: 'var(--fg-1)' }}><IdentText text={h.name} /></span>
             </span>
           ))}
         </div>
@@ -233,11 +249,11 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
   const final = piece.state === 'scrapped';
   const todo = useTodoAt('sperre', piece.object_id);
   return (
-    <div data-todo="sperre" style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMarginTop: 16 }}>
-      {todo.length > 0 && <div><TodoChip items={todo} size={20} /></div>}
+    <Card title={final ? 'Verschrottet' : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
+      extra={todo.length > 0 && <> <TodoChip items={todo} size={20} /></>}>
       {piece.mark_reason && (
-        <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
-          {final ? 'Verschrottet' : 'Gesperrt'}: {piece.mark_reason}
+        <div style={{ fontSize: 14, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+          {final ? piece.mark_reason : `Gesperrt: ${piece.mark_reason}`}
         </div>
       )}
       {piece.release_note && <Quiet>{piece.release_note}</Quiet>}
@@ -251,7 +267,7 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {!final && (
         <>
           <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
-            info="Pflicht – steht am Stück und im Verlauf (dort mit «Änderungen zeigen»)." />
+            info="Pflicht – steht am Stück und im Verlauf." />
           <Steady>
             <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {piece.may_block && <ActionButton icon={Ban} label="Sperren" worded height={ACT_H.inline}
@@ -269,7 +285,7 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
         </>
       )}
       {act.error && <ErrorText msg={act.error} />}
-    </div>
+    </Card>
   );
 }
 
@@ -290,17 +306,17 @@ function Links({ piece }: { piece: Piece }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {groups.filter(([, rows]) => rows.length).map(([title, rows]) => (
-        <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="ix-micro">{title}</span>
           {rows.map((l, k) => {
             const w = formatWhen(l.at);
             return (
-              <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-                {l.piece ? <span><ObjId value={l.piece.object_id} /> {l.piece.name}</span> : <span>am Auftrag</span>}
+              <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13.5 }}>
+                {l.piece ? <span><ObjId value={l.piece.object_id} /> <IdentText text={l.piece.name} /></span> : <span>am Auftrag</span>}
                 <span style={{ color: 'var(--fg-3)' }}>
-                  {[l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt', `Auftrag ${String(l.order.object_id).padStart(9, '0')}`].join(SEP)}
+                  {l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt'}{SEP}Auftrag <ObjId value={l.order.object_id} />
                 </span>
-                <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
+                <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }} data-tip={w.title}>{w.text}</span>
               </div>
             );
           })}

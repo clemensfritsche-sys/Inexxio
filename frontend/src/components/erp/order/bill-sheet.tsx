@@ -20,9 +20,9 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
-import { CODES, doubtsLeft, seeded, spot, withParty, type BillForm, type LineDraft } from './bill-seed';
+import { CODES, answers, doubtsLeft, seeded, spot, withKind, withParty, type BillForm, type LineDraft } from './bill-seed';
 import { HOME, findPayers } from './order-payments';
-import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
+import type { AccountNote, BillIn, BillPreview, OpenBillDoc } from '@/types';
 
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
 export interface BillPlace { objectId: number; label: string; order: boolean }
@@ -46,12 +46,13 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gebucht.');
   const pane = useRef<HTMLDivElement>(null);
-  /** Wie oft geändert wurde – eine Vorschau von vor der Änderung gilt nicht mehr. */
+  /** Wie oft geändert wurde – eine Vorschau aus der Zeit vor der Änderung gilt nicht mehr. */
   const edits = useRef(0);
   const change = (patch: Partial<BillForm>) => {
     edits.current += 1;
     setForm((f) => ({ ...f, ...patch }));
     setDoubts((d) => doubtsLeft(d, patch));
+    setRefusal((r) => (r && answers(r.field, patch) ? null : r));
     setShown(null);
   };
   const body: BillIn = {
@@ -77,8 +78,9 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
     const doubt = opening ? Object.keys(doubts)[0] : undefined;
     if (doubt) show(doubt); else setShown(res);
   };
-  const first = useRef(check);
-  useEffect(() => { void first.current(true); }, []);
+  // Beim Öffnen nur, wenn schon etwas zu rechnen ist: was der Mensch noch gar nicht wählen konnte, ist kein Fehler.
+  const first = useRef(() => { if (form.party && (place.order || form.costKind)) void check(true); });
+  useEffect(() => first.current(), []);
   const book = async () => {
     setRefusal(null);
     const ok = await run(async () => {
@@ -92,13 +94,17 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
   return { form, doubts, shown, refusal, busy, pane, change, check, book, at };
 }
 
+/** Wer uns noch nie etwas verkaufte, ist nicht zu finden – angelegt wird er am «+», nicht hier. */
+export const NEW_PARTY = 'Noch nicht im ERP? Zuerst über «+» als Firma anlegen, dann hier wählen.';
+
 /**
  * ►►► **«Lieferantenrechnung buchen» – ein Blatt** (E6-1, §4.7). ◄◄◄ Links das Papier, rechts was darauf steht:
  * Lieferant, Nummer, Datum, fällig, Währung, an der Gesellschaft die Kostenart (Suchblatt – 15 Arten), die
  * Positionen (Art Ware · Kosten · Bezugskosten, der Satz als Etiketten) und die MWST je Satz wie gedruckt – vorbelegt aus dem
  * Gelesenen und dem erkannten Lieferanten (`bill-seed`). «Vorschau» rechnet am Server (Zeilen, Hinweise, Vergleich mit
  * dem gelesenen Betrag), erst danach «Buchen». **Beim Öffnen rechnet sie von selbst**: geht alles auf, genügt ein Klick
- * auf «Buchen»; sonst steht der Satz am ersten Feld, das fehlt oder zu prüfen ist, und es rückt ins Bild. Gebucht wird
+ * auf «Buchen»; sonst steht der Satz am ersten Feld, das nicht stimmt oder zu prüfen ist, und es rückt ins Bild. Fehlt noch
+ * der Lieferant oder die Kostenart, wartet sie auf den Menschen – nichts ist rot, bevor er etwas tat. Gebucht wird
  * nie von selbst. Jede Abweisung steht an ihrem Feld (`lines.0.tax_code`, `taxes.0.tax`, `number` …).
  */
 export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; onClose: () => void }) {
@@ -111,7 +117,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
           <DocPreview nr={doc.object_id} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
-            <BillHead place={place} form={form} change={change} at={at} doc={doc} doubt={doubts.currency} hint={shown?.party_hint} />
+            <BillHead place={place} form={form} change={change} at={at} doc={doc} doubt={doubts.currency} hint={shown?.party_hint} shown={shown} />
             <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} doubt={doubts.lines} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
@@ -152,9 +158,24 @@ function Doubt({ msg }: { msg?: string | null }) {
   return msg ? <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{msg}</p> : null;
 }
 
-function BillHead({ place, form, change, at, doc, doubt, hint }: {
+/**
+ * **Das gelesene Konto** – und ob es bei diesem Lieferanten neu ist: rot, wenn er bisher andere hatte, leise beim ersten; ist es
+ * bekannt, steht nur das Konto da. Der Satz kommt vom Server, zum gewählten Lieferanten (Vorschau) bzw. zum vorgeschlagenen.
+ */
+function BillAccount({ iban, note }: { iban?: string | null; note?: AccountNote | null }) {
+  if (!iban) return null;
+  return (
+    <div data-at="account">
+      <span data-tip="Dasselbe Konto muss im E-Banking stehen, auch nach dem Scannen des QR-Codes">
+        <Quiet>{`Konto auf der Rechnung: ${iban}`}</Quiet></span>
+      {note && (note.changed ? <ErrorText msg={note.text} /> : <Quiet>{note.text}</Quiet>)}
+    </div>
+  );
+}
+
+function BillHead({ place, form, change, at, doc, doubt, hint, shown }: {
   place: BillPlace; form: BillForm; change: (p: Partial<BillForm>) => void; at: (f: string) => string | null;
-  doc: OpenBillDoc; doubt?: string; hint?: string | null;
+  doc: OpenBillDoc; doubt?: string; hint?: string | null; shown: BillPreview | null;
 }) {
   const [party, setParty] = useState<Choice | null>(doc.supplier ?? null);
   const suggested = !!doc.supplier && form.party === doc.supplier.object_id;
@@ -168,14 +189,15 @@ function BillHead({ place, form, change, at, doc, doubt, hint }: {
           placeholder="Firma oder Person – Nummer, Name oder MWST-Nummer"
           onChange={(id, opt) => { setParty(opt); change(withParty(form, doc, id)); }} />
         {suggested && <Quiet>{`Vorgeschlagen: ${doc.supplier!.why}.`}</Quiet>}
-        {read && !form.party && <Quiet>{`Gelesen: ${read} – danach suchen.`}</Quiet>}
+        {!form.party && <Quiet>{`${read ? `Gelesen: ${read} – danach suchen. ` : ''}${NEW_PARTY}`}</Quiet>}
         {at('party') && <ErrorText msg={at('party')!} />}
         <Doubt msg={hint} />
       </div>
+      <BillAccount iban={doc.read.iban} note={shown ? shown.account_note : suggested ? doc.account_note : null} />
       {!place.order && (
         <div data-at="cost_kind">
           <SearchSelect label="Kostenart" required value={form.costKind} options={COST_OPTIONS}
-            placeholder="Wofür ging das Geld?" onChange={(costKind) => change({ costKind })} />
+            placeholder="Wofür ging das Geld?" onChange={(costKind) => change(withKind(form, costKind))} />
           {suggested && !!form.costKind && form.costKind === doc.cost_kind
             && <Quiet>Vorgeschlagen: wie bei der letzten Rechnung dieses Lieferanten.</Quiet>}
           {at('cost_kind') && <ErrorText msg={at('cost_kind')!} />}

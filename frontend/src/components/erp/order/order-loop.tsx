@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarX2, Check, Plus, Repeat, SkipForward, X } from 'lucide-react';
+import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -12,7 +13,7 @@ import { LOOP_WORDS } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { day, daySpan, NOTHING } from '@/lib/when';
 import { Label, Segmented } from '@/components/erp/controls';
-import { Card, ReadField, TodoAt } from '@/components/erp/detail-frame';
+import { Card, ReadField, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ActionButton, ACT_H } from '@/components/erp/ui/action';
@@ -39,22 +40,21 @@ export function OrderLoop({ order }: { order: Order }) {
   });
   const [open, setOpen] = useState(false);
   const d = q.data;
+  const todo = useTodoAt('wiederholung', d?.root ?? id);
   if (!d) return null;
   const title = d.rent ? 'Miete' : 'Wiederholen';
   return (
-    <Card title={title} jump fold={{ line: loopText(d), parts: ['wiederholung'] }} info={d.rent
+    <Card title={title} icon={Repeat} jump anchor="wiederholung" extra={<TodoChip items={todo} />} fold={{ line: loopText(d), parts: ['wiederholung'] }} info={d.rent
       ? 'Der Auftrag ist der Mietvertrag. Je Zeitraum entsteht am ersten Tag ein eigener Auftrag, der nur die Rechnung trägt.'
       : 'Aus diesem Auftrag entsteht vor jedem Termin ein neuer, mit denselben Positionen und Bedingungen.'}>
-      <TodoAt part="wiederholung" objectId={d.root ?? id}>
-        {d.root != null ? <Running order={id} d={d} />
-          : !d.may_start ? <Quiet>{d.why}</Quiet>
-            : open ? <Start order={id} rent={d.rent} onDone={() => setOpen(false)} />
-              : (
-                <Bar>
-                  <Worded icon={Repeat} label={d.rent ? 'Miete beginnen' : 'Auftrag wiederholen'} onClick={() => setOpen(true)} />
-                </Bar>
-              )}
-      </TodoAt>
+      {d.root != null ? <Running order={id} d={d} />
+        : !d.may_start ? <Quiet>{d.why}</Quiet>
+          : open ? <Start order={id} rent={d.rent} onDone={() => setOpen(false)} />
+            : (
+              <Bar>
+                <Worded icon={Repeat} label={d.rent ? 'Miete beginnen' : 'Auftrag wiederholen'} onClick={() => setOpen(true)} />
+              </Bar>
+            )}
     </Card>
   );
 }
@@ -201,7 +201,7 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
       : ask === 'skip' ? api.skipLoop(order, skipped, text) : api.keepLoop(order, text)))) onDone();
   };
   return (
-    <div style={{ ...COLUMN, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 }}>
+    <div style={COLUMN}>
       {ask === 'end' && (d.rent ? (
         <div>
           <Label missing={!on}>Kündigen zum</Label>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Timer, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -21,11 +22,7 @@ import { hm } from '@/components/erp/time/time-ui';
  * waren, und der Arbeitssatz. Und das Verzeichnis der Anlagen an einem Stichtag. ◄◄◄ Was sie verdient, sagt nur die Buchhaltung
  * (`company-ledger`).
  */
-export function CompanyYear({ company }: { company: number }) {
-  return <><Hours company={company} /><Register company={company} /></>;
-}
-
-function Hours({ company }: { company: number }) {
+export function Hours({ company }: { company: number }) {
   const now = Number(today().slice(0, 4));
   const [year, setYear] = useState(now);
   const q = useQuery({
@@ -35,7 +32,7 @@ function Hours({ company }: { company: number }) {
   const r = q.data;
   const all = r ? r.minutes_orders + r.minutes_other : 0;
   return (
-    <Card title="Stunden im Jahr" info="Nur für den Admin. Die gestempelte Zeit aller, und was eine Stunde die Firma kostet.">
+    <Card title="Stunden im Jahr" icon={Timer} wide info="Nur für den Admin. Die gestempelte Zeit aller, und was eine Stunde die Firma kostet.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 480 }}>
         <Segmented value={String(year)} onChange={(v) => setYear(Number(v))}
           options={[now - 2, now - 1, now].map((y) => ({ value: String(y), label: String(y) }))} />
@@ -60,7 +57,7 @@ function SumLineTime({ label, minutes, all }: { label: string; minutes: number; 
   );
 }
 
-function Register({ company }: { company: number }) {
+export function Register({ company }: { company: number }) {
   const [on, setOn] = useState('');
   const q = useQuery({
     queryKey: qk.companyAssets(company, on || null), queryFn: ({ signal }) => api.companyAssets(company, on || null, { signal }),
@@ -68,7 +65,7 @@ function Register({ company }: { company: number }) {
   });
   const r = q.data;
   return (
-    <Card title="Anlagen" jump info="Nur für den Admin. Das Verzeichnis für die Bilanz: je Betriebsmittel Anschaffung und Buchwert am Stichtag. Eingetragen wird eine Anlage am Stück.">
+    <Card title="Anlagen" icon={Wrench} wide info="Nur für den Admin. Das Verzeichnis für die Bilanz: je Betriebsmittel Anschaffung und Buchwert am Stichtag. Eingetragen wird eine Anlage am Stück.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ maxWidth: 200 }}><DayField name="day" label="Stichtag" value={on} onChange={setOn} info="Leer: heute." /></div>
         {!r ? <Skeleton lines={2} /> : !r.rows.length ? <Quiet>Keine Anlagen am {day(r.day)}.</Quiet> : <>

@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, Undo2 } from 'lucide-react';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton } from '@/components/erp/ui/action';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field, SelectField } from '@/components/form/field';
@@ -59,6 +59,7 @@ function AddLine({ onAdd, onClose }: {
         <Field name="amount" label="Betrag" info={INFO.amount} value={amount} onChange={setAmount}
           decimals={2} currency="CHF" signed required error={err.fields.amount ?? null} />
       </div>
+      {art === 'advance' && <Quiet>Plus zahlt der Person Geld aus, Minus zieht es ihr ab (z. B. −500 für einen Vorschuss, den sie schon hat).</Quiet>}
       <Field name="reason" label="Grund" info={INFO.reason} value={reason} onChange={setReason} required
         maxLength={300} error={err.fields.reason ?? null} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

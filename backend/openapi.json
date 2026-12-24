@@ -179,6 +179,26 @@
         ]
       }
     },
+    "/api/v1/auth/me/sign-out": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign Me Out Everywhere",
+        "description": "Mich überall abmelden – auch hier (``services/sessions``); meine Passkeys bleiben.",
+        "operationId": "sign_me_out_everywhere_api_v1_auth_me_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me/signature": {
       "get": {
         "tags": [
@@ -709,7 +729,8 @@
               }
             }
           }
-        }
+        },
+        "x-body-max": 11534336
       }
     },
     "/api/v1/public/contact": {
@@ -1941,6 +1962,47 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/sign-out": {
+      "post": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Sign Out Everywhere",
+        "description": "Eine Person überall abmelden: jede Anmeldung endet, jede Verbindung mit Claude ist getrennt; Passkeys bleiben.",
+        "operationId": "sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/records/{object_id}/email": {
       "post": {
         "tags": [
@@ -2045,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Ein abgelegtes Bild ausliefern – über seinen unerratbaren Schlüssel.",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt.",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2056,6 +2118,19 @@
               "type": "string",
               "title": "Token"
             }
+          },
+          {
+            "name": "s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments.",
+              "default": "",
+              "title": "S"
+            },
+            "description": "Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."
           }
         ],
         "responses": {
@@ -3194,51 +3269,6 @@
         }
       }
     },
-    "/api/v1/erp/onshape/step": {
-      "post": {
-        "tags": [
-          "onshape"
-        ],
-        "summary": "Step",
-        "description": "Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.",
-        "operationId": "step_api_v1_erp_onshape_step_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OnshapeStepIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/public/document/{token}": {
       "get": {
         "tags": [
@@ -3293,7 +3323,7 @@
           "public"
         ],
         "summary": "Sign",
-        "description": "**Unterschreiben** – endgültig.",
+        "description": "**Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail.",
         "operationId": "sign_api_v1_public_document__token___nr__sign_post",
         "security": [
           {
@@ -3768,7 +3798,7 @@
           "payments"
         ],
         "summary": "Webhook",
-        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
+        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\n**Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –\n``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
         "operationId": "webhook_api_v1_payments_webhook_post",
         "parameters": [
           {
@@ -4526,16 +4556,27 @@
             }
           },
           {
-            "name": "changes",
+            "name": "kind",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "description": "Auch die Änderungen aus dem Log – aus, wenn nur Nachrichten, Notizen und Dokumente gezeigt werden.",
-              "default": true,
-              "title": "Changes"
+              "anyOf": [
+                {
+                  "enum": [
+                    "change",
+                    "document",
+                    "message"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nur diese Art: `message` = Nachrichten und Notizen, `document` = Dokumente, `change` = Änderungen aus dem Log. Leer = alles.",
+              "title": "Kind"
             },
-            "description": "Auch die Änderungen aus dem Log – aus, wenn nur Nachrichten, Notizen und Dokumente gezeigt werden."
+            "description": "Nur diese Art: `message` = Nachrichten und Notizen, `document` = Dokumente, `change` = Änderungen aus dem Log. Leer = alles."
           }
         ],
         "responses": {
@@ -6012,6 +6053,83 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Settle Late",
+        "description": "Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen.",
+        "operationId": "settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Person"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LateSettleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
       "post": {
         "tags": [
@@ -6201,7 +6319,7 @@
           "pay"
         ],
         "summary": "Mark Paid",
-        "description": "Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).",
+        "description": "Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin).",
         "operationId": "mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post",
         "security": [
           {
@@ -6328,7 +6446,7 @@
           "pay"
         ],
         "summary": "Akonto Paid",
-        "description": "Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.",
+        "description": "Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt.",
         "operationId": "akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post",
         "security": [
           {
@@ -7316,7 +7434,7 @@
           "communication"
         ],
         "summary": "Discard Held",
-        "description": "Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,\nwas danach von ihm kommt, wird still verworfen; alles bleibt im Log.",
+        "description": "Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,\nwas danach von derselben E-Mail kommt, wird still verworfen; alles bleibt im Log.",
         "operationId": "discard_held_api_v1_erp_inquiries_held__held_id__discard_post",
         "security": [
           {
@@ -7352,6 +7470,35 @@
       }
     },
     "/api/v1/erp/assistant/talks": {
+      "get": {
+        "tags": [
+          "assistent"
+        ],
+        "summary": "My Talks",
+        "description": "Meine Gespräche: die offenen (die Zahl am «+»), dann die der letzten Tage.",
+        "operationId": "my_talks_api_v1_erp_assistant_talks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TalkOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Talks Api V1 Erp Assistant Talks Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "assistent"
@@ -7450,37 +7597,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DoorOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/assistant/talks/open": {
-      "get": {
-        "tags": [
-          "assistent"
-        ],
-        "summary": "Open Talks",
-        "description": "Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).",
-        "operationId": "open_talks_api_v1_erp_assistant_talks_open_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TalkOut"
-                  },
-                  "type": "array",
-                  "title": "Response Open Talks Api V1 Erp Assistant Talks Open Get"
                 }
               }
             }
@@ -7848,19 +7964,19 @@
         }
       }
     },
-    "/api/v1/erp/recordings": {
+    "/api/v1/erp/dictation": {
       "post": {
         "tags": [
-          "ki"
+          "assistent"
         ],
-        "summary": "Start",
-        "description": "**Eine Aufnahme beginnt** – am offenen Datensatz (Hinweis), sonst an der Person.",
-        "operationId": "start_api_v1_erp_recordings_post",
+        "summary": "Whole",
+        "description": "**Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder das Diktat, dessen Leitung abriss.",
+        "operationId": "whole_api_v1_erp_dictation_post",
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/RecordingIn"
+                "$ref": "#/components/schemas/Body_whole_api_v1_erp_dictation_post"
               }
             }
           },
@@ -7872,7 +7988,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Recording"
+                  "$ref": "#/components/schemas/SpokenOut"
                 }
               }
             }
@@ -7893,249 +8009,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/api/v1/erp/recordings/open": {
-      "get": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Open Recordings",
-        "description": "Meine Aufnahmen, die nicht fertig sind.",
-        "operationId": "open_recordings_api_v1_erp_recordings_open_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Recording"
-                  },
-                  "type": "array",
-                  "title": "Response Open Recordings Api V1 Erp Recordings Open Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/chunks": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Chunk",
-        "description": "**Ein Stück** (alle 30 s) – höchstens 4 MB; dasselbe Stück zweimal ersetzt es.",
-        "operationId": "chunk_api_v1_erp_recordings__recording_id__chunks_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/stop": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Stop",
-        "description": "**Stopp** – mit der Zahl der Abschnitte.",
-        "operationId": "stop_api_v1_erp_recordings__recording_id__stop_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StopIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/advance": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Advance",
-        "description": "**Weiter abschreiben**, so weit die Zeit reicht (unter den 60 s von Firebase Hosting) –\ndie Oberfläche fragt nach, bis ``state`` ``done`` oder ``failed`` ist.",
-        "operationId": "advance_api_v1_erp_recordings__recording_id__advance_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/dismiss": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Dismiss",
-        "description": "**Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+».",
-        "operationId": "dismiss_api_v1_erp_recordings__recording_id__dismiss_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/internal/tick": {
@@ -13473,6 +13346,129 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/companies/{object_id}/ledger/moves/preview": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Preview Ledger Move",
+        "description": "Vorher und nachher: was eine Umbuchung oder eine Buchung des Treuhänders an ihren zwei Konten ändern würde – nichts wird gespeichert.",
+        "operationId": "preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Von diesem Konto.",
+              "title": "Origin"
+            },
+            "description": "Von diesem Konto."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Auf dieses Konto.",
+              "title": "To"
+            },
+            "description": "Auf dieses Konto."
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+              "description": "Der Betrag in CHF, z. B. 120.50.",
+              "title": "Amount"
+            },
+            "description": "Der Betrag in CHF, z. B. 120.50."
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Tag, für den es gilt; leer = heute.",
+              "title": "Day"
+            },
+            "description": "Der Tag, für den es gilt; leer = heute."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2026
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Für eine Buchung des Treuhänders: das Geschäftsjahr.",
+              "title": "Year"
+            },
+            "description": "Für eine Buchung des Treuhänders: das Geschäftsjahr."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerMovePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
       "post": {
         "tags": [
@@ -14086,6 +14082,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearPaperIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -17633,6 +17639,123 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/replace/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Replace Preview",
+        "description": "Die Papiere einer ersetzten Rechnung, wie sie entstünden (die neue Rechnung und die Gutschrift), mit der alten und der neuen Anschrift – ohne Nummer; nichts gespeichert.",
+        "operationId": "replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/replace": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Replace Release",
+        "description": "Eine Rechnung ersetzen, wenn Anschrift, Firma oder privat oder die Referenz des Kunden nicht stimmt: ganze Gutschrift und neue Rechnung mit denselben Positionen, Preisen und Kurs in einem Zug, bezahlt bleibt bezahlt – ohne Mail (senden über eine Mail mit `paper` 'replace').",
+        "operationId": "replace_release_api_v1_erp_orders__object_id__money_replace_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
       "post": {
         "tags": [
@@ -17955,6 +18078,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReminderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reminder/pause": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Reminder Pause",
+        "description": "«Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt.",
+        "operationId": "reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
               }
             }
           }
@@ -18978,6 +19159,26 @@
         "title": "AcceptanceOut",
         "description": "Die Zusage – genau eine je Beleg."
       },
+      "AccountNoteOut": {
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "description": "Ja: der Lieferant hatte bisher andere Konten (Warnung, vor dem Zahlen anrufen). Nein: es ist noch keines bekannt."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed",
+          "text"
+        ],
+        "title": "AccountNoteOut",
+        "description": "Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht."
+      },
       "AddressIn": {
         "properties": {
           "account": {
@@ -19200,6 +19401,12 @@
             "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
             "title": "Amount",
             "description": "Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich."
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "description": "true = der gemeldete Betrag dieser Periode war falsch: dieser ersetzt ihn (der alte bleibt im Log); false = erste Meldung, ein zweites Mal 409.",
+            "default": false
           }
         },
         "type": "object",
@@ -20823,6 +21030,14 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "type": "array",
+            "title": "Returns",
+            "description": "Frühere Zeilen mit demselben Betrag in der Gegenrichtung, die hier zurückkommen können."
           }
         },
         "type": "object",
@@ -20832,7 +21047,8 @@
           "cards",
           "payroll",
           "invoices",
-          "lines"
+          "lines",
+          "returns"
         ],
         "title": "BankChoicesOut",
         "description": "Was zu einer Bankzeile zur Wahl steht."
@@ -21698,6 +21914,17 @@
             "title": "Party Hint",
             "description": "Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre."
           },
+          "account_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das gelesene Konto ist bei diesem Lieferanten neu – keine Sperre; leer = es ist bekannt oder keines gelesen."
+          },
           "due_on": {
             "type": "string",
             "format": "date",
@@ -22051,33 +22278,6 @@
         ],
         "title": "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
       },
-      "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post": {
-        "properties": {
-          "segment": {
-            "type": "integer",
-            "title": "Segment",
-            "description": "Der Abschnitt (je 5 Minuten einer), ab 0."
-          },
-          "seq": {
-            "type": "integer",
-            "title": "Seq",
-            "description": "Das Stück im Abschnitt (je 30 s eines), ab 0."
-          },
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "description": "Der Ton des Stücks (höchstens 4 MB)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "segment",
-          "seq",
-          "file"
-        ],
-        "title": "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"
-      },
       "Body_file_document_api_v1_erp_documents_post": {
         "properties": {
           "files": {
@@ -22237,6 +22437,29 @@
         ],
         "title": "Body_upload_attachment_api_v1_erp_attachments_post"
       },
+      "Body_whole_api_v1_erp_dictation_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Aufnahme oder Tondatei (höchstens 14 MB)"
+          },
+          "seconds": {
+            "type": "number",
+            "maximum": 36000.0,
+            "minimum": 0.0,
+            "title": "Seconds",
+            "description": "Wie lange sie dauert, in Sekunden (0 = unbekannt)",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_whole_api_v1_erp_dictation_post"
+      },
       "BookingOut": {
         "properties": {
           "id": {
@@ -22346,7 +22569,7 @@
           "money"
         ],
         "title": "CancelOut",
-        "description": "Der Storno – die Papiere und der Abschnitt danach."
+        "description": "Der Storno bzw. die ersetzte Rechnung – die Papiere und der Abschnitt danach."
       },
       "CancelPreviewOut": {
         "properties": {
@@ -22970,7 +23193,7 @@
               }
             ],
             "title": "Cost Kind",
-            "description": "Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+            "description": "Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
           }
         },
         "type": "object",
@@ -23195,7 +23418,7 @@
               }
             ],
             "title": "Cost Kind",
-            "description": "Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+            "description": "Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
           }
         },
         "type": "object",
@@ -24110,7 +24333,7 @@
             "type": "string",
             "format": "date",
             "title": "Valid From",
-            "description": "Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück."
+            "description": "Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist."
           },
           "weekly_minutes": {
             "type": "integer",
@@ -24253,6 +24476,18 @@
             "title": "Ahv Allowance Waived",
             "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
           },
+          "overtime_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overtime Included",
+            "description": "Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein."
+          },
           "replaces_id": {
             "anyOf": [
               {
@@ -24263,7 +24498,7 @@
               }
             ],
             "title": "Replaces Id",
-            "description": "Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie."
+            "description": "Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie."
           }
         },
         "type": "object",
@@ -24272,7 +24507,7 @@
           "weekly_minutes"
         ],
         "title": "ContractIn",
-        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die\nAnstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von\nselbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(höchstens 7 Tage zurück; er gilt dann nie)."
+        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die\nAnstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von\nselbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %, ausser sie sind mit dem Lohn abgegolten (`overtime_included`).\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(die Lohnabrechnung, die ihn rechnet, ist noch offen; er gilt dann nie)."
       },
       "ContractOut": {
         "properties": {
@@ -24391,6 +24626,17 @@
               }
             ],
             "title": "Ahv Allowance Waived"
+          },
+          "overtime_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overtime Included"
           },
           "pensum": {
             "anyOf": [
@@ -26258,7 +26504,7 @@
               }
             ],
             "title": "Day",
-            "description": "Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag."
+            "description": "Der Tag (JJJJ-MM-TT) – Stempel und Pause höchstens 7 Tage zurück (die Administration bis zur Lohnabrechnung), eine Buchung höchstens 7 Tage; bei einer Absenz der erste Tag, offen bis zur Lohnabrechnung."
           },
           "time": {
             "anyOf": [
@@ -26310,7 +26556,7 @@
               }
             ],
             "title": "Art",
-            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
+            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'kompensation' (Kompensation), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
           },
           "event_day": {
             "anyOf": [
@@ -26475,6 +26721,17 @@
               }
             ],
             "title": "Vacation After"
+          },
+          "account_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account After"
           },
           "proof": {
             "anyOf": [
@@ -27175,7 +27432,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Word",
-            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag)."
+            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto), 'returned' (Zurückgekommen). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag)."
           },
           "events": {
             "items": {
@@ -27211,7 +27468,7 @@
               }
             ],
             "title": "Line",
-            "description": "Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl)."
+            "description": "Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl). Bei 'returned': die frühere Zeile, deren Betrag zurückkam (`id` aus `returns`) – was sie bezahlte, ist danach wieder offen."
           },
           "amount": {
             "anyOf": [
@@ -27237,7 +27494,7 @@
               }
             ],
             "title": "Note",
-            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag»."
+            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss oder Lohn zurück», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag»."
           },
           "document": {
             "anyOf": [
@@ -27554,6 +27811,19 @@
             ],
             "title": "Tax Code",
             "description": "Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
           }
         },
         "type": "object",
@@ -29156,6 +29426,19 @@
       },
       "InvoiceIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -29223,10 +29506,11 @@
               "partial",
               "credit",
               "cancel",
+              "replace",
               "reminder"
             ],
             "title": "Paper",
-            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
+            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`), 'replace' (Rechnung ersetzen – die neue Rechnung und die Gutschrift, mit `replace`) oder 'reminder' (Mahnung, mit `reminder`).",
             "default": "invoice"
           },
           "valid_until": {
@@ -29263,6 +29547,17 @@
               }
             ],
             "description": "Nur bei 'cancel': der Storno."
+          },
+          "replace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplaceIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur bei 'replace': welche Rechnung ersetzt wird."
           },
           "reminder": {
             "anyOf": [
@@ -29345,7 +29640,7 @@
               }
             ],
             "title": "State",
-            "description": "Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift."
+            "description": "Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben), 'replaced' (ersetzt) (`money.invoice_state`); leer bei einer Gutschrift."
           },
           "due": {
             "anyOf": [
@@ -29410,6 +29705,84 @@
             "title": "Credit Why",
             "description": "Warum keine Gutschrift geht (leer: sie geht)."
           },
+          "credit_whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Whole",
+            "description": "Was eine Gutschrift über den ganzen Rest danach bedeutet (Anzahlungs-, Teil- und Schlussrechnung)."
+          },
+          "credit_whole_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Whole Why",
+            "description": "Warum sich diese Anzahlungs- oder Teilrechnung nicht ganz gutschreiben lässt (die Schlussrechnung hat sie abgezogen); leer: es geht."
+          },
+          "may_replace": {
+            "type": "boolean",
+            "title": "May Replace",
+            "description": "«Ersetzen» geht: ganz gutschreiben und mit der heutigen Anschrift neu stellen.",
+            "default": false
+          },
+          "replace_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Why",
+            "description": "Warum «Ersetzen» nicht geht (nur an der Rechnung am Schluss)."
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By",
+            "description": "Die Nummer der Rechnung, die sie ersetzt; leer = keine."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Die Nummer der Rechnung, die sie ersetzt hat; leer = keine."
+          },
+          "credit_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Part",
+            "description": "Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass)."
+          },
           "reminders": {
             "items": {
               "$ref": "#/components/schemas/ReminderOut"
@@ -29445,6 +29818,37 @@
             ],
             "title": "Remind Why",
             "description": "Warum (noch) keine Mahnung geht – mit dem Datum."
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Bis und mit diesem Tag wird sie nicht gemahnt; leer = sie wird gemahnt."
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason",
+            "description": "Warum sie nicht gemahnt wird."
+          },
+          "may_pause": {
+            "type": "boolean",
+            "title": "May Pause",
+            "description": "«Nicht mahnen bis» lässt sich setzen (offen, «Büro»).",
+            "default": false
           },
           "may_collect": {
             "type": "boolean",
@@ -29585,6 +29989,31 @@
         "title": "LandedRowOut",
         "description": "Der Einstand einer Ware in Franken."
       },
+      "LateSettleIn": {
+        "properties": {
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Digest",
+            "description": "Welcher Unterschied: die Prüfsumme aus dem Lauf (``people[].settle``)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, Brief vom 3.3.» – ohne Beträge."
+          }
+        },
+        "type": "object",
+        "required": [
+          "digest",
+          "reason"
+        ],
+        "title": "LateSettleIn",
+        "description": "►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄"
+      },
       "LatestOut": {
         "properties": {
           "latest": {
@@ -29696,15 +30125,15 @@
             "title": "Day",
             "description": "Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen."
           },
-          "debit": {
+          "origin": {
             "type": "integer",
-            "title": "Debit",
-            "description": "Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+            "title": "Origin",
+            "description": "Von diesem Konto: hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
           },
-          "credit": {
+          "to": {
             "type": "integer",
-            "title": "Credit",
-            "description": "Von diesem Konto (Haben). Dieselben Konten wie bei «debit»."
+            "title": "To",
+            "description": "Auf dieses Konto: hier kommt er dazu. Dieselben Konten wie bei «origin»; Soll und Haben bestimmt das ERP."
           },
           "amount": {
             "type": "string",
@@ -29724,13 +30153,44 @@
         "type": "object",
         "required": [
           "day",
-          "debit",
-          "credit",
+          "origin",
+          "to",
           "amount",
           "reason"
         ],
         "title": "LedgerMoveIn",
         "description": "Umbuchen: ein Betrag von einem Konto auf ein anderes."
+      },
+      "LedgerMoveLine": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "description": "Der Stand ohne die Umbuchung."
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "description": "Der Stand mit ihr."
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "before",
+          "after"
+        ],
+        "title": "LedgerMoveLine",
+        "description": "Eine der zwei Zeilen einer Umbuchung, mit dem Vorzeichen, mit dem sie unter «Bilanz und Gewinn» steht."
       },
       "LedgerMoveOut": {
         "properties": {
@@ -29778,6 +30238,29 @@
         ],
         "title": "LedgerMoveOut",
         "description": "Eine Umbuchung, die gilt."
+      },
+      "LedgerMovePreview": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "Am Ende dieses Monats, JJJJ-MM – dort zählt sie."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerMoveLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "lines"
+        ],
+        "title": "LedgerMovePreview",
+        "description": "Vorher und nachher."
       },
       "LedgerOut": {
         "properties": {
@@ -29891,6 +30374,14 @@
             "type": "array",
             "title": "Moves"
           },
+          "export_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Export Years",
+            "description": "Die Geschäftsjahre fürs Paket an den Treuhänder, zuerst das, das jetzt abzuschliessen ist."
+          },
           "accounts": {
             "items": {
               "$ref": "#/components/schemas/LedgerChoiceOut"
@@ -29956,6 +30447,7 @@
           "unclear",
           "differences",
           "moves",
+          "export_years",
           "accounts",
           "due"
         ],
@@ -32421,6 +32913,30 @@
             "title": "Currency Note",
             "default": ""
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung."
+          },
+          "iban_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iban Why",
+            "description": "Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist."
+          },
           "rate_line": {
             "anyOf": [
               {
@@ -32781,7 +33297,7 @@
               }
             ],
             "title": "Refund Note",
-            "description": "Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
+            "description": "Zu viel bezahlt: was zu entscheiden ist (zurückzahlen oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
           },
           "may_card_refund": {
             "type": "boolean",
@@ -34003,35 +34519,6 @@
         ],
         "title": "OnshapePart"
       },
-      "OnshapeStepIn": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Url",
-            "description": "Link des Part Studios in Onshape."
-          },
-          "version": {
-            "type": "string",
-            "maxLength": 24,
-            "title": "Version",
-            "description": "Kennung der Version."
-          },
-          "part": {
-            "type": "string",
-            "maxLength": 40,
-            "title": "Part",
-            "description": "Kennung des Teils."
-          }
-        },
-        "type": "object",
-        "required": [
-          "url",
-          "version",
-          "part"
-        ],
-        "title": "OnshapeStepIn"
-      },
       "OnshapeVersion": {
         "properties": {
           "id": {
@@ -34109,6 +34596,17 @@
             ],
             "title": "Cost Kind",
             "description": "An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag."
+          },
+          "account_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das gelesene Konto ist beim vorgeschlagenen Lieferanten neu – leer = es ist bekannt oder keines gelesen."
           }
         },
         "type": "object",
@@ -35182,7 +35680,20 @@
             "type": "string",
             "format": "date",
             "title": "Day",
-            "description": "Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft."
+            "description": "Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der Datei (``files[].execution``)."
+          },
+          "msg_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Msg Id",
+            "description": "Welche Datei: ihre Nummer aus dem Lauf (``files[].msg_id``); leer = die älteste noch offene des Monats."
           }
         },
         "type": "object",
@@ -35190,7 +35701,7 @@
           "day"
         ],
         "title": "PaidIn",
-        "description": "►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄"
+        "description": "►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄"
       },
       "Paper": {
         "properties": {
@@ -35213,7 +35724,7 @@
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"
+            "description": "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Lea Muster», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"
           },
           "intro": {
             "items": {
@@ -35320,6 +35831,19 @@
       },
       "PartIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -35593,6 +36117,48 @@
         ],
         "title": "PasskeyResponse",
         "description": "Ein registrierter Passkey (Auflistung/Verwaltung im Konto). Ohne Krypto-Material."
+      },
+      "PauseIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung (9 Ziffern)."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein Jahr voraus); leer = ab jetzt wieder mahnen."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum nicht gemahnt wird, z. B. «Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "PauseIn",
+        "description": "**«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen."
       },
       "PayIn": {
         "properties": {
@@ -36016,6 +36582,12 @@
             ],
             "title": "Chf",
             "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.",
+            "default": false
           }
         },
         "type": "object",
@@ -36090,6 +36662,12 @@
             ],
             "title": "Chf",
             "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.",
+            "default": false
           },
           "pays": {
             "anyOf": [
@@ -37577,7 +38155,13 @@
               }
             ],
             "title": "Credit Note",
-            "description": "Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``)."
+            "description": "Ist die Rechnung ersetzt, der Satz mit der neuen; sonst nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``)."
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced",
+            "description": "Eine ersetzte Rechnung – die Seite zeigt ihren Zahlteil nicht mehr.",
+            "default": false
           },
           "offer": {
             "anyOf": [
@@ -38499,143 +39083,6 @@
         "title": "RecordOut",
         "description": "Ein Datensatz zum Referenzieren – «Typ · Name» mit Nummer."
       },
-      "Recording": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "At"
-          },
-          "hint_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hint Object Id"
-          },
-          "mime": {
-            "type": "string",
-            "title": "Mime"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "recording",
-              "transcribing",
-              "filing",
-              "done",
-              "failed"
-            ],
-            "title": "State"
-          },
-          "segments": {
-            "type": "integer",
-            "title": "Segments",
-            "default": 0
-          },
-          "transcribed": {
-            "type": "integer",
-            "title": "Transcribed",
-            "default": 0
-          },
-          "seconds": {
-            "type": "integer",
-            "title": "Seconds",
-            "default": 0
-          },
-          "text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Text"
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "at",
-          "mime",
-          "state"
-        ],
-        "title": "Recording",
-        "description": "►►► **Eine Aufnahme** – ``id`` ist die Nummer ihres ``recording.start`` im Log. ◄◄◄\n\n``state``: ``recording`` (kein Stopp, nicht abgebrochen) · ``transcribing`` (gestoppt,\nAbschnitte fehlen) · ``filing`` (alles abgeschrieben, wird fertig) · ``done`` (``text`` steht\nbereit – das «+» legt ihn in die Eingabe) · ``failed`` (``problem``)."
-      },
-      "RecordingIn": {
-        "properties": {
-          "hint_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hint Object Id",
-            "description": "Objektnummer des Datensatzes, der offen war."
-          },
-          "mime": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Mime",
-            "description": "Tonformat des Browsers, z. B. audio/webm;codecs=opus."
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 600
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context",
-            "description": "Die Stecknadel: Stelle, an der die Aufnahme ansetzt."
-          }
-        },
-        "type": "object",
-        "required": [
-          "mime"
-        ],
-        "title": "RecordingIn",
-        "description": "**Eine Aufnahme beginnen** – der Datensatz, der offen war (Hinweis), und die Sorte, die\nder Browser aufnimmt (``audio/webm;codecs=opus``, Safari ``audio/mp4``)."
-      },
       "RefIn": {
         "properties": {
           "object_id": {
@@ -39224,6 +39671,101 @@
         "title": "RemovalIn",
         "description": "Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`)."
       },
+      "ReplaceIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung, die ersetzt wird (9 Ziffern) – die Rechnung bzw. Schlussrechnung des Auftrags."
+          },
+          "business": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business",
+            "description": "Geht die neue Rechnung an die Firma (true) oder an die Person privat (false)? Leer = wie am Auftrag; nur, wo der Steuercode zur Anschrift passt."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "ReplaceIn",
+        "description": "**Eine Rechnung ersetzen** – Gutschrift über die ganze alte und die neue mit der heutigen Anschrift; Positionen, Preise,\nSteuer, Leistungszeitraum und Kurs bleiben."
+      },
+      "ReplacePreviewOut": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Die neue Rechnung, dann die Gutschrift (keine, wenn die alte schon ganz gutgeschrieben ist)."
+          },
+          "old_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Old To",
+            "description": "Die Anschrift auf der alten Rechnung, Zeile für Zeile."
+          },
+          "new_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "New To",
+            "description": "Die Anschrift auf der neuen."
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead",
+            "description": "Der Satz der Mail – was beiliegt und was noch zu bezahlen ist."
+          },
+          "halt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halt",
+            "description": "Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft fehlt, und sie fordert Geld) – sonst leer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "papers",
+          "old_to",
+          "new_to",
+          "lead"
+        ],
+        "title": "ReplacePreviewOut",
+        "description": "Die Papiere einer ersetzten Rechnung, wie sie entstünden – ohne Nummer."
+      },
       "RequirementOut": {
         "properties": {
           "key": {
@@ -39402,6 +39944,18 @@
             ],
             "title": "Reported At"
           },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Der gemeldete Betrag in CHF (nach einer Berichtigung der neue)"
+          },
           "problem": {
             "anyOf": [
               {
@@ -39448,10 +40002,28 @@
             ],
             "title": "Paid"
           },
+          "execution": {
+            "type": "string",
+            "format": "date",
+            "title": "Execution",
+            "description": "Der Tag, an dem die Bank zahlen soll – vorher lässt sich die Datei nicht als bezahlt melden"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link zum Herunterladen der Datei (für das E-Banking)"
+          },
           "final": {
             "type": "boolean",
             "title": "Final",
-            "description": "Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)",
+            "description": "Die Datei enthält Schlussabrechnungen oder Nachläufe (eigene Datei, ausgeführt am Tag der Datei)",
             "default": false
           },
           "journal_no": {
@@ -39471,7 +40043,8 @@
         "required": [
           "msg_id",
           "document",
-          "created"
+          "created",
+          "execution"
         ],
         "title": "RunFileOut"
       },
@@ -39539,6 +40112,17 @@
             "type": "string",
             "title": "Name"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "final",
+              "late"
+            ],
+            "title": "Kind",
+            "description": "regular = der Monat · final = Schlussabrechnung · late = Nachlauf zur Schlussabrechnung (nur der Unterschied). Dieselbe Person kann im Monat zweimal dastehen (final bezahlt und late).",
+            "default": "regular"
+          },
           "slip": {
             "anyOf": [
               {
@@ -39603,7 +40187,31 @@
               }
             ],
             "title": "Early",
-            "description": "Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)"
+            "description": "Warum die Person jetzt nicht mit dem Lauf geht: eine Schlussabrechnung vor ihrem Zahltag, der Vormonat ist noch nicht freigegeben – sie wird nicht mitgeschickt, die übrigen gehen"
+          },
+          "drift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift",
+            "description": "Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied und wie man ihn korrigiert – ein Hinweis, kein Halt"
+          },
+          "settle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settle",
+            "description": "Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin ihn als von Hand geregelt"
           }
         },
         "type": "object",
@@ -39731,6 +40339,15 @@
             "title": "Files",
             "default": []
           },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum (Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein Satz mit dem Namen; die übrigen werden bezahlt",
+            "default": []
+          },
           "qst": {
             "items": {
               "$ref": "#/components/schemas/RunQstOut"
@@ -39779,7 +40396,7 @@
               }
             ],
             "title": "File Problem",
-            "description": "Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht"
+            "description": "Warum die Zahlungsdatei jetzt nicht entsteht – Lohnkonto oder Anschrift der Gesellschaft fehlt, die zweite Person hat nicht unterschrieben (Tor T11); leer: sie entsteht"
           },
           "journal_no": {
             "items": {
@@ -39834,6 +40451,19 @@
       },
       "ServiceIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -39863,7 +40493,7 @@
         },
         "type": "object",
         "title": "ServiceIn",
-        "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum."
+        "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden."
       },
       "SignIn": {
         "properties": {
@@ -40589,6 +41219,20 @@
           "tax"
         ],
         "title": "SplitOut"
+      },
+      "SpokenOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SpokenOut",
+        "description": "Was gesprochen wurde – leer, wenn nichts zu hören war."
       },
       "StaffFactIn": {
         "properties": {
@@ -41792,22 +42436,6 @@
         "title": "StockOut",
         "description": "Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke."
       },
-      "StopIn": {
-        "properties": {
-          "segments": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Segments",
-            "description": "Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."
-          }
-        },
-        "type": "object",
-        "required": [
-          "segments"
-        ],
-        "title": "StopIn",
-        "description": "**Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."
-      },
       "SubOrderOut": {
         "properties": {
           "object_id": {
@@ -41923,6 +42551,12 @@
               }
             ],
             "title": "Note"
+          },
+          "other_name": {
+            "type": "boolean",
+            "title": "Other Name",
+            "description": "Die Bank nennt einen anderen Namen als die Zahlung oder Rechnung – genau hinsehen.",
+            "default": false
           }
         },
         "type": "object",
@@ -42227,14 +42861,6 @@
             "type": "array",
             "maxItems": 10,
             "title": "Files"
-          },
-          "recordings": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Recordings"
           }
         },
         "type": "object",
@@ -42403,6 +43029,14 @@
             "type": "string",
             "title": "Part"
           },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "what_many": {
+            "type": "string",
+            "title": "What Many"
+          },
           "since": {
             "type": "string",
             "format": "date-time",
@@ -42472,10 +43106,12 @@
           "key",
           "object_id",
           "part",
+          "what",
+          "what_many",
           "since"
         ],
         "title": "TaskMark",
-        "description": "►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄"
+        "description": "►► **Eine Aufgabe, wie man sie sieht** – was zu tun ist, in einem Wort; das Übrige zeigt die Stelle. ◄◄"
       },
       "TaskOut": {
         "properties": {
@@ -44253,6 +44889,16 @@
             "title": "Document",
             "description": "Objektnummer der Datei für die ESTV."
           },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Datei für die ESTV zum Herunterladen."
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename",
+            "description": "So heisst sie."
+          },
           "submitted": {
             "anyOf": [
               {
@@ -44274,7 +44920,9 @@
           "correction",
           "payable",
           "day",
-          "document"
+          "document",
+          "url",
+          "filename"
         ],
         "title": "VatReleaseOut",
         "description": "Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV."
@@ -44338,6 +44986,26 @@
             "type": "array",
             "title": "Missing"
           },
+          "early": {
+            "items": {
+              "$ref": "#/components/schemas/VatMissingOut"
+            },
+            "type": "array",
+            "title": "Early",
+            "description": "Geld aus einem früheren Quartal, das erst nach der Rechnung eingelesen wurde: seine Steuer gehörte schon in jenes Quartal und steht hier."
+          },
+          "to_pay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Pay",
+            "description": "Eingereicht, aber noch keine Bankzeile «MWST bezahlt oder erhalten»: so viel ist zu bezahlen; leer = nichts."
+          },
           "checksum": {
             "type": "string",
             "title": "Checksum",
@@ -44399,6 +45067,7 @@
           "difference",
           "too_far",
           "missing",
+          "early",
           "checksum",
           "changed",
           "correction",
@@ -45120,6 +45789,12 @@
             "title": "Proposal",
             "description": "Was das ERP heute rechnet; leer = kein Vorschlag."
           },
+          "doubt": {
+            "type": "boolean",
+            "title": "Doubt",
+            "description": "Der Vorschlag ist kaum richtig – bitte einen eigenen Betrag angeben.",
+            "default": false
+          },
           "stands": {
             "anyOf": [
               {
@@ -45537,7 +46212,20 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Nur, wenn sie um CHF 1 oder mehr auseinanderliegen."
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask",
+            "description": "Eine Rückfrage vor der Jahresrechnung: Maschinen, die niemand abschreibt."
           },
           "paper": {
             "anyOf": [
@@ -45577,6 +46265,20 @@
         ],
         "title": "YearOut",
         "description": "►► Der Jahresabschluss einer Gesellschaft – ``year`` leer: es gibt noch keinen. ◄◄"
+      },
+      "YearPaperIn": {
+        "properties": {
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage aus «ask» beantwortet ist und so stimmt.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "YearPaperIn",
+        "description": "Die Jahresrechnung erstellen."
       },
       "YearPaperOut": {
         "properties": {
@@ -45768,7 +46470,7 @@
             "title": "Account",
             "description": "Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»)."
           },
-          "debit": {
+          "origin": {
             "anyOf": [
               {
                 "type": "integer"
@@ -45777,10 +46479,10 @@
                 "type": "null"
               }
             ],
-            "title": "Debit",
-            "description": "Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+            "title": "Origin",
+            "description": "Nur bei «free»: von diesem Konto, hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
           },
-          "credit": {
+          "to": {
             "anyOf": [
               {
                 "type": "integer"
@@ -45789,8 +46491,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credit",
-            "description": "Nur bei «free»: von diesem Konto (Haben)."
+            "title": "To",
+            "description": "Nur bei «free»: auf dieses Konto, hier kommt er dazu. Soll und Haben bestimmt das ERP."
           },
           "back": {
             "type": "boolean",

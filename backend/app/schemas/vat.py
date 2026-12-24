@@ -49,6 +49,8 @@ class VatReleaseOut(BaseModel):
     payable: Decimal
     day: date = Field(description="Wann freigegeben.")
     document: int = Field(description="Objektnummer der Datei für die ESTV.")
+    url: str = Field(description="Die Datei für die ESTV zum Herunterladen.")
+    filename: str = Field(description="So heisst sie.")
     submitted: Optional[date] = Field(None, description="Wann eingereicht; leer = noch nicht.")
 
 
@@ -64,6 +66,10 @@ class VatReturnOut(BaseModel):
     difference: Decimal = Field(description="Papiere minus Formular – nur Runden, solange «too_far» nicht gilt.")
     too_far: bool = Field(description=f"Der Unterschied ist grösser als CHF {vr.DIFFERENCE_MAX} – dann stimmt etwas nicht.")
     missing: list[VatMissingOut]
+    early: list[VatMissingOut] = Field(description="Geld aus einem früheren Quartal, das erst nach der Rechnung eingelesen wurde: seine Steuer "
+                                                   "gehörte schon in jenes Quartal und steht hier.")
+    to_pay: Optional[Decimal] = Field(None, description="Eingereicht, aber noch keine Bankzeile «MWST bezahlt oder erhalten»: so viel ist zu "
+                                                        "bezahlen; leer = nichts.")
     checksum: str = Field(description="Diese Zahlen – mit ihr gibt man genau das frei, was man sah.")
     problem: Optional[str] = Field(None, description="Warum sich das Quartal jetzt nicht freigeben lässt; leer = es geht.")
     changed: bool = Field(description="Seit der letzten Freigabe rechnet das Quartal anders.")
@@ -83,7 +89,7 @@ class VatEntryIn(BaseModel):
     reason: str = Field(max_length=vr.REASON_MAX, description=f"Warum, höchstens {vr.REASON_MAX} Zeichen.")
     document: int = Field(description="Objektnummer des Dokuments, das den Betrag zeigt.")
     cost_kind: str = Field(max_length=20, description="Wofür die Vorsteuer ist: "
-                           + ", ".join(f"{k} = {c.word}" for k, c in cost_kinds.KINDS.items()) + ".")
+                           + ", ".join(f"{k} = {cost_kinds.KINDS[k].word}" for k in cost_kinds.with_vat()) + ".")
 
 
 class VatVoidIn(BaseModel):

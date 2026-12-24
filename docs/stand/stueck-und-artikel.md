@@ -10,6 +10,11 @@
 
 ## E8 – Artikel mit Fassung
 
+- **Stück und Vorlage sind Kachelseiten.** Stück (`piece/piece-overview`): Überblick neben Ort, Fristen, Abteilen, Sperren; dann Angaben,
+  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben dem Ablauf, die Schritte in voller Breite, «Fassung n
+  freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
+- **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
+  Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
 - der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
   sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt
   das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder
@@ -21,6 +26,9 @@
   nach Onshape» holt nach), Stammdaten (Mindestbestand, Prüfintervall, Vorlauf und Vorlage einer Frist, Garantie –
   freiwillig und zusätzlich zur gesetzlichen Gewährleistung, beide ab Lieferung bzw. Abnahme, `domain/warranty`),
   Etikett 62 × 29 mm mit QR «Nr-n» – `services/articles`, `domain/article`, Migration 233, `PROCESS_CORE.md`
+- **Die Listen** Artikel, Vorlagen und Aufträge zeigen je Zeile dieselbe Ansicht wie der Datensatz, gelesen in einem
+  Durchgang (`core/reading`, `articles.expect` · `money.expect`): die Zahl der Abfragen hängt nicht an der Zahl der
+  Zeilen (Wächter `test_listen_tempo`).
 
 ## E9 – Stück, Ort, Lager
 
@@ -132,6 +140,7 @@
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit
   «abgeschlossen bis» als `depreciation`);
-- **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate, je Auftrag
+- **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate (je Person ab ihrem ersten Monat
+  mit Stempeln; wer nie stempelt, zählt nicht), je Auftrag
   Preis − Material − Fremdleistungen − Arbeit, je Gesellschaft die Stunden im Jahr, eine Lücke wird genannt, nie 0 –
   `services/planning` · `deadlines` · `removals` · `assets` · `costing`, Migration 240

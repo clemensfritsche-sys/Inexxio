@@ -13,6 +13,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { findPiece } from '@/components/erp/piece/piece-ui';
+import { IdentText } from '@/components/erp/ident-text';
 import type { OrderStep, OrderSteps as Steps, StepFact } from '@/types';
 
 type Plan = OrderStep['uses'][number];
@@ -91,7 +92,7 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
       {more && offers.map((s) => (
         <button key={s.object_id} type="button" className="erp-choice-tile erp-source" onClick={() => add(s.object_id, false)}
           data-tip={plan.asset ? undefined : 'Nehmen ohne Scan – dann braucht es den Grund.'}>
-          <span className="ix-tnum">{formatObjectId(s.object_id)}</span>
+          <span className="ix-tnum"><IdentText text={formatObjectId(s.object_id)} /></span>
           <span style={{ color: 'var(--fg-3)' }}>{source(s)}</span>
         </button>
       ))}
@@ -113,8 +114,8 @@ export function FactUses({ f }: { f: StepFact }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 12 }}>
       {f.uses.map((u) => (
         <span key={u.id} style={{ fontSize: 12, color: 'var(--fg-3)' }}>
-          {joined([u.quantity != null ? `${num(u.quantity)} ${u.unit} ${u.name}` : `belegt: ${u.name}`,
-            String(u.piece).padStart(9, '0'), u.scanned ? 'gescannt' : u.reason ? `ohne Scan: ${u.reason}` : 'ohne Scan'])}
+          <IdentText text={joined([u.quantity != null ? `${num(u.quantity)} ${u.unit} ${u.name}` : `belegt: ${u.name}`,
+            formatObjectId(u.piece), u.scanned ? 'gescannt' : u.reason ? `ohne Scan: ${u.reason}` : 'ohne Scan'])} />
         </span>
       ))}
     </div>
@@ -149,14 +150,14 @@ function MaterialRow({ order, m }: { order: number; m: Material }) {
   const [billing, setBilling] = useState(false);
   const act = useAction('Nicht gespeichert.');
   const toCustomer = m.way === 'to_customer';
-  const what = joined([`${num(m.quantity)} ${m.unit} ${m.name}`, `aus ${String(m.source).padStart(9, '0')}`,
-    m.carrier != null ? `in ${String(m.carrier).padStart(9, '0')}` : 'am Auftrag', `Schritt ${m.step}`]);
+  const what = joined([`${num(m.quantity)} ${m.unit} ${m.name}`, `aus ${formatObjectId(m.source)}`,
+    m.carrier != null ? `in ${formatObjectId(m.carrier)}` : 'am Auftrag', `Schritt ${m.step}`]);
   const decided = m.decision === 'bill' ? (m.line ?? (toCustomer ? 'verrechnet' : 'angerechnet'))
     : m.decision === 'included' ? (toCustomer ? 'im Preis enthalten' : 'beigestellt') : null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-        <span>{what}</span>
+        <span><IdentText text={what} /></span>
         {decided ? <span style={{ color: 'var(--fg-3)' }}>{decided}</span> : m.may_decide && <>
           <ActionButton icon={Coins} label={toCustomer ? 'Verrechnen' : 'Anrechnen'} onClick={() => setBilling(!billing)} />
           <ActionButton icon={PackageCheck} label={toCustomer ? 'Im Preis enthalten' : 'Beigestellt'} disabled={act.busy}

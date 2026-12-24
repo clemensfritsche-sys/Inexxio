@@ -25,7 +25,7 @@ const { photo, title, eyebrow, sub } = Astro.props;
 <section class="stage" aria-labelledby="stage-title" data-motion>
   <Media id={photo} motion priority sizes="100vw" class="stage__media" />
   <span class="stage__shade" aria-hidden="true"></span>
-  <div class="wrap stage__in" data-hero>
+  <div class="wrap stage__in" data-hero="stage">
     {eyebrow && <Rich as="p" class="stage__eyebrow" text={eyebrow} />}
     <Rich as="h1" id="stage-title" class="stage__title" text={title} />
     {sub && <Rich as="p" class="stage__sub" text={sub} />}

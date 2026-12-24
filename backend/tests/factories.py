@@ -35,6 +35,8 @@ def new_firm(db, name: Optional[str] = None, form: str = "AG", *, own: bool = Fa
     from app.models import CompanySettings
     from app.services.objects import next_object_id
 
+    if own:                                      # ohne IBAN geht keine Rechnung hinaus (``seller.assert_payable``)
+        extra = {"iban": "CH9300762011623852957", **extra}
     oid = next_object_id(db, "organization")
     firm = CompanySettings(object_id=oid, company_name=name or f"Firma {oid}",
                            legal_form=form, is_own=own, uid_number=uid,

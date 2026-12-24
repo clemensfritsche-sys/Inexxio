@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * ►►► **Lohn – EIN Abschnitt im Personendatensatz** (Lohn-Bauplan §11, Durchlauf 1). ◄◄◄
+ * ►►► **Lohn – EIN Bereich im Personendatensatz** (Lohn-Bauplan §11, Durchlauf 1). ◄◄◄ Drei Kacheln: Anstellung,
+ * Personalangaben, Abrechnungen.
  *
  * Oben die **Anstellung** – die Verträge der Zeiterfassung: ein Vertrag ist eine Anstellung, mit
  * Lohn trägt er Funktion, Pensum, Monatslohn, Fristen (`time/time-contracts.Contracts`). Darunter
@@ -22,16 +23,17 @@
 
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { Banknote, FileSignature, IdCard, ReceiptText } from 'lucide-react';
+import { Card, SectionSep, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { todoChanged } from '@/lib/todo';
+import { factOf, todoChanged } from '@/lib/todo';
 import type { PersonPayView, StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Contracts } from '../time/time-contracts';
-import { HR, Sect } from '../time/time-ui';
+import { HR } from '../time/time-ui';
 import { PayCut, PayLeaving } from './pay-leaving';
 import { PayLines } from './pay-lines';
 import { PayRegistrations } from './pay-time';
@@ -100,48 +102,61 @@ export function PayCard({ person, me, todo }: {
       return e;
     }
   };
-  const extra = todo?.length ? <TodoChip items={todo} /> : undefined;
+  // Jedes Zeichen steht, wo es zu tun ist: was eine Personalangabe meint, bei den Personalangaben.
+  const onFacts = (i: TodoItem) => !!factOf(i) || i.key.startsWith('pay-confirm:');
+  const mark = (items: TodoItem[] | undefined) => (items?.length ? <TodoChip items={items} /> : undefined);
+  const extra = mark(todo?.filter((i) => !onFacts(i)));
   const failed = time.error ?? facts.error;
+  const head = <SectionSep label="Lohn" icon={Banknote} jump anchor="lohn" />;
+  if (!time.data || !facts.data) {
+    return (
+      <>
+        {head}
+        <Card title="Anstellung" icon={FileSignature} info={INFO} extra={extra}>
+          {failed ? <ErrorText msg={rejection(failed, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
+            : <Skeleton block={120} lines={4} label="Lohn wird geladen" />}
+        </Card>
+      </>
+    );
+  }
+  const admin = facts.data.may_admin;
   return (
-    <Card title="Lohn" anchor="lohn" jump="Lohn" extra={extra} info={INFO}>
-      {!time.data || !facts.data ? (
-        failed
-          ? <ErrorText msg={rejection(failed, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
-          : <Skeleton block={120} lines={4} label="Lohn wird geladen" />
-      ) : (
-        <>
-          <Sect title="Anstellung" info={time.data.vocab.texts.contract}>
+    <>
+      {head}
+      <TileRow cols="6-6">
+        <TileStack>
+          <Card title="Anstellung" icon={FileSignature} info={time.data.vocab.texts.contract} extra={extra}>
             <Contracts view={time.data}
               onContract={(c: TimeContractIn) => act(() => api.timeContract(person, c), showTime)()}
-              paper={facts.data.may_admin ? { onCompose: setCompose } : undefined} />
-          </Sect>
-          {HR}
-          <Sect title="Personalangaben">
-            {!factsShown ? (
-              // Ohne Vertrag braucht der Lohn nichts: eine Zeile statt lauter leerer Angaben.
-              <Quiet>Personalangaben, Abrechnungen, Spesen und Lohnausweis beginnen mit dem ersten Vertrag.{' '}
-                <button type="button" className="erp-linkbtn" onClick={() => setAllFacts(true)}>Schon eintragen</button></Quiet>
-            ) : (
-              <StaffFacts view={facts.data} docs={{ person }}
-                onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
-                onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
-            )}
-          </Sect>
-          {facts.data.may_admin && <>
-            <PayRegistrations person={person} todo={todo ?? []} />
-            <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} />
-            <PayCut person={person} todo={todo ?? []} onTime={showTime} />
-          </>}
-          {begun && <>
-            {HR}
-            <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
-          </>}
-          {begun && facts.data.may_admin && <>
-            {HR}
-            <PayCertificate person={person} companies={time.data.employers ?? []} todo={todo ?? []} />
-          </>}
-        </>
-      )}
+              paper={admin ? { onCompose: setCompose } : undefined} />
+            {admin && <>
+              <PayRegistrations person={person} todo={todo ?? []} />
+              <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} />
+              <PayCut person={person} todo={todo ?? []} onTime={showTime} />
+            </>}
+          </Card>
+          {begun && (
+            <Card title="Abrechnungen" icon={ReceiptText}>
+              <PayLines person={person} admin={admin} todo={todo} />
+              {admin && <>
+                {HR}
+                <PayCertificate person={person} companies={time.data.employers ?? []} todo={todo ?? []} />
+              </>}
+            </Card>
+          )}
+        </TileStack>
+        <Card title="Personalangaben" icon={IdCard} info={INFO} extra={mark(todo?.filter(onFacts))}>
+          {!factsShown ? (
+            // Ohne Vertrag braucht der Lohn nichts: eine Zeile statt lauter leerer Angaben.
+            <Quiet>Personalangaben, Abrechnungen, Spesen und Lohnausweis beginnen mit dem ersten Vertrag.{' '}
+              <button type="button" className="erp-linkbtn" onClick={() => setAllFacts(true)}>Schon eintragen</button></Quiet>
+          ) : (
+            <StaffFacts view={facts.data} docs={{ person }}
+              onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
+              onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
+          )}
+        </Card>
+      </TileRow>
       {compose && (
         <DraftSheet onCancel={() => setCompose(null)}
           seed={{ source: 'compose', art: 'Arbeitsvertrag',
@@ -151,6 +166,6 @@ export function PayCard({ person, me, todo }: {
                              signers: [...(me != null && me !== person ? [me] : []), person], contract: compose.id } }}
           onFiled={() => { setCompose(null); todoChanged(); }} />
       )}
-    </Card>
+    </>
   );
 }

@@ -25,7 +25,6 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
 from __future__ import annotations
 
 import html
-import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Optional
@@ -33,12 +32,12 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core import clock, outside, report
+from ..core import clock, outside, reading, report
 from ..domain import article as art
 from ..domain import number
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Article, Document, DocumentRef, Log, UserProfile, Version, VersionConfirmation
-from . import documents, log, lookup, objects, onshape, versions
+from . import access, documents, log, lookup, objects, onshape, versions
 
 NAME_MAX = 200
 STEP_FIELD = "article.step"
@@ -49,8 +48,6 @@ NAME = func.coalesce(
     select(Version.name).where(Version.thing_object_id == Article.object_id)
     .order_by(Version.n.desc()).limit(1).correlate(Article).scalar_subquery(),
     Article.name)
-
-_VERSION_NR = re.compile(r"^\s*(\d+)\s*-\s*\d+\s*$")
 
 
 def step_part(n: int) -> str:
@@ -68,7 +65,7 @@ def _name(raw: Any) -> str:
 
 
 def get(db: Session, object_id: int) -> Article:
-    found = db.query(Article).filter(Article.object_id == object_id).one_or_none()
+    found = by_object_id(db, object_id)
     if found is None:
         raise NotFound(f"Artikel «{objects.obj_nr(object_id)}» gibt es nicht.", field="article")
     return found
@@ -81,9 +78,22 @@ def name_of(db: Session, found: Article) -> str:
 
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Article]:
     """Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft («100000245-2» sucht 100000245)."""
-    hit = _VERSION_NR.match(q or "")
-    return (db.query(Article).filter(lookup.matches(hit.group(1) if hit else q, Article.object_id, NAME))
+    return (db.query(Article).filter(lookup.matches(q, Article.object_id, NAME))
             .order_by(Article.id.desc()).offset(offset).limit(limit).all())
+
+
+def expect(db: Session, rows: list[Article]) -> None:
+    """Nach diesen Artikeln wird gleich gefragt (``core/reading.expect``) – sie selbst, was sie ersetzen, die Vorlagen
+    ihrer Fristen und die Aufträge, bis zu denen eine Fassung aufgebraucht wird."""
+    reading.expect("thing", (n for a in rows for n in (a.object_id, a.replaces_object_id) if n))
+    reading.expect("record", (a.deadline_template_id for a in rows if a.deadline_template_id))
+    reading.expect("order_nr", (o for a in rows for o in art.use_up_orders(versions.of(db, a.object_id))))
+
+
+def by_object_id(db: Session, object_id: int) -> Optional[Article]:
+    """Der Artikel zu einer Nummer – oder ``None`` (im Lesedurchgang alle erwarteten zusammen)."""
+    return reading.one("thing", "article", object_id, lambda ids: {
+        a.object_id: a for a in db.query(Article).filter(Article.object_id.in_(ids))})
 
 
 def create(db: Session, actor: UserProfile, name: Any) -> Article:
@@ -96,7 +106,11 @@ def create(db: Session, actor: UserProfile, name: Any) -> Article:
 
 def successor(db: Session, found: Article) -> Optional[Article]:
     """Der Artikel, der diesen ersetzt («ersetzt durch», R20) – abgeleitet aus dem Nachfolger."""
-    return db.query(Article).filter(Article.replaces_object_id == found.object_id).one_or_none()
+    def many(ids: list[int]) -> dict[int, Article]:
+        rows = {a.replaces_object_id: a for a in db.query(Article).filter(Article.replaces_object_id.in_(ids))}
+        reading.expect("thing", (a.object_id for a in rows.values()))      # gleich danach: wie heisst er?
+        return rows
+    return reading.one("thing", "successor", found.object_id, many)
 
 
 def name_problem(db: Session, found: Article) -> Optional[str]:
@@ -175,17 +189,10 @@ def update(db: Session, found: Article, fields: dict[str, Any]) -> Article:
 
 # ─── Fassungen und ihr Zustand ─────────────────────────────────────────────────────────────────────
 
-def confirmations(db: Session, rows: list[Version]) -> dict[int, VersionConfirmation]:
-    ids = [v.id for v in rows]
-    if not ids:
-        return {}
-    return {c.version_id: c for c in db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(ids))}
-
-
 def states(db: Session, found: Article, rows: Optional[list[Version]] = None) -> dict[int, art.State]:
     """Der Zustand jeder Fassung (gültig · wartet · aufbrauchen · gesperrt · nie gültig) – abgeleitet."""
     rows = rows if rows is not None else versions.of(db, found.object_id)
-    done = confirmations(db, rows)
+    done = versions.confirmations(db, found.object_id)
     seen = [art.Seen(v.id, v.n, dict(v.content), v.id in done) for v in rows]
     from . import pieces
     return art.states(objects.obj_nr(found.object_id), seen, clock.today(),
@@ -198,7 +205,12 @@ def _finished(db: Session, order_ids: set[int]) -> set[int]:
         return set()
     from ..models.process import Order
     from . import steps
-    return {o.object_id for o in db.query(Order).filter(Order.object_id.in_(order_ids)) if steps.finished(db, o)}
+
+    def many(ids: list[int]) -> dict[int, bool]:
+        rows = db.query(Order).filter(Order.object_id.in_(ids)).all()
+        reading.expect("order", (o.id for o in rows))
+        return {o.object_id: steps.finished(db, o) for o in rows}
+    return {nr for nr, done in reading.each("order_nr", "finished", order_ids, many).items() if done}
 
 
 def use_up_order_problem(db: Session, change: art.Change) -> Optional[tuple[str, str]]:
@@ -283,11 +295,15 @@ def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason
                  needs_second=bool(second), problem=why, problem_field=field)
 
 
-def _step_document(db: Session, content: dict[str, Any]) -> Optional[Document]:
+def _step_document(db: Session, actor: UserProfile, content: dict[str, Any], last: Optional[Version]) -> Optional[Document]:
+    """Die STEP-Datei des Entwurfs – neu gewählt nur eine, die ``actor`` sehen darf; die der jüngsten Fassung bleibt."""
     nr = content.get("step")
     if nr is None:
         return None
-    doc = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None)).one_or_none()
+    query = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None))
+    if last is None or (last.content or {}).get("step") != nr:
+        query = access.visible(query, actor)
+    doc = query.one_or_none()
     if doc is None:
         raise Invalid(f"Ein Dokument {objects.obj_nr(nr)} gibt es nicht.", field="content.step")
     return doc
@@ -303,8 +319,8 @@ def release(db: Session, actor: UserProfile, found: Article, content: Any, reaso
     clean = art.clean(content)
     given = _name(str(name or "").strip() or name_of(db, found))
     today = clock.today()
-    step = _step_document(db, clean)
     last = versions.latest(db, found.object_id)
+    step = _step_document(db, actor, clean, last)
     if last is not None and art.needs_new_number(change):
         art.assert_release(clean, reason, change, today)
         return _replace(db, actor, found, clean, reason, given, change, step)
@@ -372,11 +388,11 @@ def _write_number(nr: str, n: int, url: str, part: str) -> tuple[str, dict[str, 
 def onshape_states(db: Session, found: Article) -> dict[int, tuple[str, str]]:
     """►► **Was mit der Nummer in Onshape geschah** – je Fassung das jüngste Ereignis: (``written`` · ``failed``,
     Satz). Abgeleitet aus dem Log, nie gespeichert. ◄◄"""
-    rows = (db.query(Log.event, Log.payload).filter(Log.object_id == found.object_id,
-                                                     Log.event.in_((ONSHAPE_DONE, ONSHAPE_FAILED)))
-            .order_by(Log.id).all())
+    rows = reading.one("thing", "onshape", found.object_id, lambda ids: reading.grouped(
+        db.query(Log.object_id, Log.event, Log.payload)
+        .filter(Log.object_id.in_(ids), Log.event.in_((ONSHAPE_DONE, ONSHAPE_FAILED))).order_by(Log.id), "object_id")) or []
     out: dict[int, tuple[str, str]] = {}
-    for event, payload in rows:
+    for _, event, payload in rows:
         n = (payload or {}).get("n")
         if not isinstance(n, int):
             continue

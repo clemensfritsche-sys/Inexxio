@@ -28,11 +28,11 @@ from app.domain import gates, money
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
-from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, MoneyLine, Offer,
+from app.models import (Acceptance, Document, MailLink, Message, MessageParty, MoneyEvent, MoneyLine, Offer,
                         UserProfile)
 from app.schemas.communication import MessageIn
 from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
-from app.services import (communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
                           visitor)
 from app.services import money as beleg
 from tests import invariants
@@ -66,7 +66,7 @@ def db():
 
 @pytest.fixture
 def staff(db):
-    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
     act(db, "person", who.object_id, "test")
     return who
 
@@ -1041,6 +1041,19 @@ def test_the_street_is_on_the_paper_and_an_offer_sent_before_stays_open(db, staf
     assert offers.state_of(db, offer) == "changed"
 
 
+def test_the_country_has_its_name_and_an_older_offer_stays_open(db, staff, monkeypatch):
+    """Bug-Form (Kundensicht 24.12.2026): auf dem Brief stand «DE» statt «Deutschland». Eine Offerte von davor gilt weiter."""
+    order = _order(db, staff, before="offer")
+    voucher, real = _voucher(db, order), beleg.billing
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["Hauptstr. 1", "78224 Singen", "DE"]})
+    before = offers.fingerprint_of(db, voucher)
+    shown = address.lines(address.make(street1="Hauptstr. 1", street2="", zip="78224", city="Singen", country="DE"))
+    assert shown == ["Hauptstr. 1", "78224 Singen", "Deutschland"]
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": shown})
+    assert offers.fingerprint_of(db, voucher) == before
+    assert "Deutschland" in offers.preview(db, order.object_id, None)["html"]
+
+
 def test_papers_that_ask_for_money_need_the_office(db, staff, make_person):
     """G9 (Inhaber 22.12.2026): Offerte, Rechnung, Anzahlung, Gutschrift, Storno, Mahnung stellt «Büro» oder der
     Admin – auch über die Mail; sehen und Positionen erfassen darf jedes Personal, und «Als Nächstes» nennt, wer
@@ -1233,3 +1246,59 @@ def test_offer_mail_keeps_deposit_amount(db, staff):
     other = _order(db, staff, before="deposit", percent=30)
     _sent_offer(db, staff, other)
     assert offers.current(db, _voucher(db, other)).deposit_percent == 30
+
+
+# ---------------------------------------------------------------------------
+# Die Bestätigung an die Partei
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("language, words", [("de", ("Offerte", "angenommen", "melden Sie sich")), ("fr", ("offre", "acceptée", "contactez-nous")),
+                                             ("en", ("Quotation", "accepted", "contact us")), ("it", ("offerta", "accettata", "ci contatti"))])
+def test_the_party_gets_one_receipt_at_her_known_address(db, staff, http, language, words):
+    """Wer auch immer den Link hat und welchen Namen er nennt: die Partei des Auftrags bekommt eine Mail mit Nummer, Name, Tag und
+    Uhrzeit, in ihrer Sprache und ohne Link – genau einmal."""
+    order = _order(db, staff, before="offer")
+    party = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
+    party.language = language
+    offer, token = _sent_offer(db, staff, order)
+    nr = db.get(Document, offer.document_id).object_id
+    before = {i for (i,) in db.query(Message.id)}
+    for _ in range(2):
+        http.post(f"/api/v1/public/document/{token}/{nr}/accept", json={"name": "Petra Beispiel"})
+    [mail] = db.query(Message).filter(Message.id.notin_(before), Message.outgoing.is_(True)).all()
+    to = db.query(MessageParty.object_id).filter(MessageParty.message_id == mail.id, MessageParty.role == "to").all()
+    yes = offers.acceptance_of(db, _voucher(db, order))
+    assert to == [(party.object_id,)] and str(nr) in mail.subject and "Petra Beispiel" in mail.body
+    assert clock.day(yes.at) in mail.body and all(w in mail.body for w in words) and "/dokument" not in mail.html
+    assert not db.query(MailLink).filter(MailLink.message_id == mail.id).count()
+
+
+def test_the_acceptance_holds_without_the_receipt(db, staff, http, monkeypatch):
+    """Scheitert die Bestätigung oder fehlt die E-Mail: die Zusage gilt, und das Scheitern ist gemeldet."""
+    said = []
+    monkeypatch.setattr("app.services.acknowledge.report.error", said.append)
+
+    def broken(db, **_kw):
+        db.execute(text("SELECT 1 / 0"))
+    for email in ("bleibt", None):
+        order = _order(db, staff, before="offer")
+        offer, token = _sent_offer(db, staff, order)
+        nr = db.get(Document, offer.document_id).object_id
+        with monkeypatch.context() as m:
+            m.setattr("app.services.outbox.deliver", broken)
+            if email is None:
+                db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one().email = ""
+                db.flush()
+            r = http.post(f"/api/v1/public/document/{token}/{nr}/accept", json={"name": "Petra Beispiel"})
+        assert r.status_code == 200 and offers.acceptance_of(db, _voucher(db, order)) is not None
+    assert len(said) == 1 and "nicht gesendet" in said[0]
+
+
+def test_the_name_of_an_acceptance_is_no_address(db, staff, http):
+    """Der Name steht in der Bestätigung: eine Internetadresse ist keiner, am Feld gesagt und nichts angenommen."""
+    order = _order(db, staff, before="offer")
+    offer, token = _sent_offer(db, staff, order)
+    url = f"/api/v1/public/document/{token}/{db.get(Document, offer.document_id).object_id}/accept"
+    r = http.post(url, json={"name": "Petra https://example.com"})
+    assert (r.status_code, r.json()["field"]) == (400, "name") and offers.acceptance_of(db, _voucher(db, order)) is None
+    assert http.post(url, json={"name": "Petra Beispiel, c/o Muster AG"}).status_code == 200

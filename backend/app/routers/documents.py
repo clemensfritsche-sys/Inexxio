@@ -5,7 +5,8 @@ Referenzen. Davor gibt es nichts: der Entwurf lebt im Browser.
 """
 
 import json
-from typing import Optional
+from dataclasses import replace
+from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.orm import Session
@@ -130,10 +131,11 @@ def search_targets(q: str = "", db: Session = DB,
     """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
     abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
     found = record_labels.numbers(db, q)
-    if q.strip():
-        found += [d.object_id for d in docs.search(db, user, q, limit=10)]
-    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-            for r in record_labels.named(db, found)]
+    # Diese Dokumente darf die Person sehen: hier heissen auch vertrauliche bei ihrem Namen.
+    mine = {d.object_id: d for d in docs.search(db, user, q, limit=10)} if q.strip() else {}
+    named = [replace(r, name=record_labels.document_name(mine[r.object_id])) if r.object_id in mine else r
+             for r in record_labels.named(db, found + list(mine))]
+    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label) for r in named]
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])
@@ -149,11 +151,12 @@ def documents_of(object_id: int, db: Session = DB,
     return out
 
 
-def _json(raw: str, what: str):
+def _json(raw: str, field: str, make: Callable[[Any], Any]) -> Any:
+    """Ein Wert, der in der Form als JSON-Text kommt – leer: keiner; unlesbar: der Satz am Feld."""
     try:
-        return json.loads(raw) if raw else None
-    except ValueError:
-        raise Invalid(f"{what} sind unlesbar.")
+        return make(json.loads(raw)) if raw else None
+    except (KeyError, TypeError, ValueError) as exc:
+        raise Invalid(f"«{field}» ist nicht lesbar – erwartet wird JSON wie in der Beschreibung.", field=field) from exc
 
 
 def _upload(files: list[UploadFile]) -> tuple[bytes, str, Optional[str]]:
@@ -204,20 +207,19 @@ def file_document(
     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage)."""
-    try:
-        wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
-        aim = TargetIn(**_json(target, "Das Feld")) if target else None
-        came = _json(origin, "Die Herkunft") if origin else None
-        came = (int(came["message"]), int(came["index"])) if came else None
-        lock_ids = [int(x) for x in _json(viewers, "Das Schloss")] if viewers else None
-    except (KeyError, TypeError, ValueError):
-        raise Invalid("Die Referenzen sind unlesbar.")
+    wanted = _json(refs, "refs", lambda v: [docs.RefIn(object_id=int(r["object_id"])) for r in v or []]) or []
+    aim = _json(target, "target", lambda v: TargetIn(**v))
+    came = _json(origin, "origin", lambda v: (int(v["message"]), int(v["index"])) if v else None)
+    lock_ids = _json(viewers, "viewers", lambda v: [int(x) for x in v])
+    said = _json(facts, "facts", lambda v: v)
+    if aim is not None and aim.field not in fields.HANDLERS:
+        raise Invalid(f"Das Feld «{aim.field}» setzt man hier nicht.", field="target.field")
     if came is not None and lock_ids is None:
         lock_ids = communication.readable(db, came[0], user).viewers
     raw, mime, filename = _upload(files)
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
-                             keywords=keywords or None, facts=_json(facts, "Die Angaben"),
+                             keywords=keywords or None, facts=said,
                              viewers=lock_ids)
     if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
@@ -243,13 +245,15 @@ def read_draft(
 ):
     """►►► **Einen Entwurf lesen – ohne ihn zu speichern.** ◄◄◄ Die KI schlägt Art, Name und
     Referenz vor; ohne KI kommt ein leerer Vorschlag (Absender als Referenz, wenn bekannt)."""
-    raw, mime, _ = _upload(files)
+    raw, mime, filename = _upload(files)
     p = reading.propose(db, raw=raw, mime=docs.sniff(raw, mime), actor=user,
                         sender_object_id=sender, hint=hint or None)
     db.flush()
+    if not p.read and not mime.startswith("image/"):        # «IMG_1234» sagt nichts, «Offerte Müller» schon
+        p.name = docs.name_of(filename)
     return ProposalOut(art=p.art, name=p.name, text=p.text, keywords=p.keywords, facts=p.facts,
                        refs=[ProposedRef(**r.__dict__) for r in p.refs], why=p.why, read=p.read,
-                       ai=ai.ready(), ai_problem="" if p.read else ai.problem(),
+                       ai=ai.ready(), ai_problem="" if p.read else p.problem or ai.problem(),
                        values=p.values, requirement=p.requirement)
 
 

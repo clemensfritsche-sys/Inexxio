@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Document, UserProfile
 from ..core import clock
-from ..domain import bill_reading, number, step, uid
+from ..domain import bill_reading, number, uid
 from ..domain.words import joined
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, expense, open_for
@@ -53,8 +53,8 @@ class Read(BaseModel):
 
 SYSTEM = (
     "Du liest Dokumente für das ERP eines Schweizer Maschinenbau-KMU: Rechnungen, Lieferscheine, "
-    "Zeugnisse, Verträge, Fotos von Bauteilen, 3D-Modelle (Art «3D-Modell»; du bekommst dann "
-    "nicht die Datei, sondern was das ERP aus ihr liest: Teil, Masse, Angaben). Antworte ausschliesslich in der verlangten Form. "
+    "Zeugnisse, Verträge, Fotos von Bauteilen, Tabellen, 3D-Modelle (Art «3D-Modell»). Von allem, was kein PDF und "
+    "kein Bild ist, bekommst du nicht die Datei, sondern was das ERP aus ihr liest. Antworte ausschliesslich in der verlangten Form. "
     "Erfinde nichts: was nicht auf dem Dokument steht, lässt du leer."
 )
 
@@ -79,6 +79,7 @@ class Proposal:
     read: bool = False                 # hat die KI gelesen?
     values: dict = field(default_factory=dict)
     requirement: Optional[str] = None  # Schlüssel der gewählten Anforderung
+    problem: str = ""                  # warum die KI diese Datei nicht lesen kann
 
 
 def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None) -> str:
@@ -92,7 +93,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "- numbers: jede Nummer und Referenz (Bestellnummer, Rechnungsnummer, neunstellige "
              "Nummern, Lose).",
              "- facts: die wichtigsten Angaben (höchstens 40) als Bezeichnung und Wert. Ist es die Rechnung eines "
-             "Lieferanten an uns (art «Lieferantenrechnung»), nimm dazu genau diese Bezeichnungen, soweit sie auf "
+             "Lieferanten an uns (art «Lieferantenrechnung» – auch ein Kassenbon, eine Tankquittung oder jede andere Quittung über etwas, "
+             "das wir gekauft und schon bezahlt haben, nie art «Quittung»; steht keine Rechnungsnummer darauf, nimm als «Rechnungsnummer» "
+             "die Nummer des Bons), nimm dazu genau diese Bezeichnungen, soweit sie auf "
              "dem Blatt stehen – " + "; ".join(f"«{f}»: {_bill_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
              "Veranlagungsverfügung der Einfuhr an uns als Importeurin (art «Veranlagungsverfügung Einfuhr»), "
              "nimm diese Bezeichnungen – " + "; ".join(f"«{f}»: {_help(f)}" for f in IMPORT_FIELDS) + ".",
@@ -328,14 +331,6 @@ def _arts(db: Session) -> list[str]:
     return sorted(a for (a,) in rows)
 
 
-def _content(raw: bytes, mime: str) -> Optional[dict]:
-    """Was die KI bekommt: die Datei – bei einem 3D-Modell nur, was das ERP aus ihm liest
-    (``step.summary``); die rohe STEP-Datei sagte ihr nichts und kostete viel."""
-    if mime == step.MIME:
-        return {"type": "text", "text": step.summary(step.parse(raw.decode("utf-8", "replace")))}
-    return ai.content_of(raw, mime)
-
-
 #: Die Felder, deren Dokument behält, was gelesen ist (``facts`` unter den Namen der Anforderung): die Quittung
 #: (``payroll_time.expense_read``) und der Ausfuhrnachweis (E5b-2, A5 – Nummer und Datum der Verfügung).
 FACT_FIELDS = ("pay.expense", "money.export_proof")
@@ -354,7 +349,9 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
         reqs = [r for r in reqs if r.key == hint] + [r for r in reqs if r.key != hint]
     hinted = hint if reqs and reqs[0].key == hint else None
     out = Proposal()
-    content = _content(raw, mime)
+    # Was nicht PDF und nicht Bild ist, liest das ERP selbst – ganz und auch ohne KI (so findet es die Suche).
+    content, out.problem = ai.readable(raw, mime)
+    out.text = (content or {}).get("text", "")[:20000]
     found: Optional[Read] = None
     if content is not None:
         found = ai.ask(db, task="read", actor=actor, system=SYSTEM, schema=Read,
@@ -362,7 +359,7 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
     if found is not None:
         out.read = True
         out.art, out.name = found.art.strip()[:80], found.name.strip()[:200]
-        out.text = found.text[:20000]
+        out.text = out.text or found.text[:20000]
         out.keywords = " ".join(dict.fromkeys(found.keywords_de + found.keywords_en))[:4000]
         out.facts = {f.label[:80]: f.value[:300] for f in found.facts[:80]}
     chosen = None

@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import currency as cur
-from ..domain import money, policy
+from ..domain import countries, money, policy
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Forbidden, Invalid
 from ..models import Acceptance, Document, Message, Offer, Order, Rejection, UserProfile, Voucher
@@ -130,13 +130,15 @@ def fingerprint_of(db: Session, voucher: Voucher,
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
-        to=[*to, bill.get("uid") or ""],
+        to=[*(_CODES.get(x, x) for x in to), bill.get("uid") or ""],
         codes=payments.positions(db, voucher, clock.today()), deposit=deposit,
         loop=loops.words(db, db.get(Order, voucher.order_id)) if voucher.order_id is not None else None)
 
 
 #: Die Marke der neuen Form im Fingerabdruck: so ist ein neuer nie gleich einem alten.
 WHOLE = "ganze Anschrift"
+#: Im Fingerabdruck steht das Land als Code, auf dem Papier mit Namen: so gilt eine Offerte von vorher weiter.
+_CODES = {name: code for code, name in countries.NAMES.items()}
 
 
 def same(db: Session, offer: Offer, voucher: Voucher) -> bool:
@@ -454,6 +456,8 @@ def given_name(value: Any, what: str = "nehmen Sie die Offerte an") -> str:
         raise Invalid(f"Ihr Name fehlt – mit ihm {what}.", field="name")
     if len(name) > 200:
         raise Invalid(f"Der Name ist zu lang ({len(name)} Zeichen, höchstens 200).", field="name")
+    if "://" in name:
+        raise Invalid("Hier steht nur Ihr Name, keine Internetadresse.", field="name")
     return name
 
 
@@ -512,13 +516,21 @@ def assert_link(db: Session, offer: Offer, login: Optional[UserProfile]) -> None
 def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int],
                    login: Optional[UserProfile] = None) -> Acceptance:
     """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
-    angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄"""
+    angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄ Die Partei des Belegs bekommt gleich eine
+    Bestätigung an ihre hinterlegte Adresse (``acknowledge``)."""
+    from ..domain import communication as dc
+    from . import acknowledge
     offer = offer_of_document(db, doc)
     if offer is None:
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.",
                        code="not_offer")
     assert_link(db, offer, login)
-    return _accept(db, None, offer, name=given_name(name), person=person, via=money.LINK, document=None)
+    row = _accept(db, None, offer, name=given_name(name), person=person, via=money.LINK, document=None)
+    voucher = db.get(Voucher, offer.voucher_id)
+    acknowledge.send(db, acknowledge.ACCEPTED, channel=dc.company(voucher.company_object_id), to=voucher.party_object_id,
+                     nr=number_of(db, offer.id), name=row.name, at=row.at, about=[beleg_place(db, voucher), doc.object_id],
+                     viewers=doc.viewers)
+    return row
 
 
 def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Acceptance:
@@ -808,10 +820,10 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
 def stage_of(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """``stage`` für diesen Auftrag – gelesen von «Als Nächstes» und der Aufgabe (``order_next``)."""
     from . import withdrawal
-    events = beleg.billed(db, voucher)
+    events = beleg.counted(db, voucher)
     return stage(choice=tpl.billing(beleg.content_of(db, order)), accepted=agreed(db, voucher),
                  has_deposit=any(e.kind == money.DEPOSIT for e in events),
-                 final=any(e.kind == money.INVOICE for e in events), offer=standing_of(db, voucher),
+                 final=bool(beleg.issued(db, voucher)), offer=standing_of(db, voucher),
                  free=beleg.free(db, voucher), gratis=beleg.gratis(db, voucher),
                  withdrawn=withdrawal.of(db, acceptance_of(db, voucher)) is not None)
 

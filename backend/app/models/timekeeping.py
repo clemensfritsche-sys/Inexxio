@@ -26,7 +26,7 @@ class TimeContract(Base, TimestampMixin):
     """Der Vertrag ab Stichtag – zugleich die **Anstellung** des Lohns (Migration 207, Lohn-Bauplan
     §6.1): jeder Vertrag trägt den Lohn (geprüft in ``employment.contract_problem``). Die Anstellung
     endet über die Kündigung am Austrittstag A (``time_book.employment_end``), nie über einen
-    Vertrag. Kündigungsfristen und Überstunden folgen dem Gesetz – keine Spalte. Je Tag gilt höchstens ein Vertrag –
+    Vertrag. Kündigungsfristen folgen dem Gesetz – keine Spalte. Je Tag gilt höchstens ein Vertrag –
     geprüft unter der Sperre der Person (``employment.contract_problem``); eine **Berichtigung**
     (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag – solange sein Stichtag
     nicht abgeschlossen ist (``employment.correction_problem``)."""
@@ -61,6 +61,9 @@ class TimeContract(Base, TimestampMixin):
     #: «Dienstjahre ab» – nur am ersten Vertrag eines Arbeitsverhältnisses.
     service_from: Mapped[Optional[date]] = mapped_column(Date)
     ahv_allowance_waived: Mapped[Optional[bool]] = mapped_column(Boolean)
+    #: Höhere leitende Tätigkeit (ArG Art. 3 lit. d): Überstunden mit dem Lohn abgegolten (OR 321c Abs. 3) –
+    #: solange der Vertrag gilt, läuft kein Stundenkonto (``time_ledger.ledger``).
+    overtime_included: Mapped[Optional[bool]] = mapped_column(Boolean)
     #: Berichtigung eines falsch erfassten Vertrags (solange sein Stichtag nicht abgeschlossen ist).
     replaces_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("time_contracts.id", ondelete="RESTRICT"))

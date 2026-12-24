@@ -29,10 +29,10 @@ const SIG_W = 600;   // interne Zeichenauflösung (px)
 const SIG_H = 200;   // 3:1
 const SIG_ASPECT = `${SIG_W} / ${SIG_H}`;
 
-const SMALL_BTN: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: 'var(--fg-3)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
-const MAIN_BTN: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 13px', borderRadius: 8, border: 'none', background: 'var(--fg-1)', color: 'var(--bg-1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
+const SMALL_BTN: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 'var(--r)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: 'var(--fg-3)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
+const MAIN_BTN: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 13px', borderRadius: 'var(--r)', border: 'none', background: 'var(--fg-1)', color: 'var(--bg-1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
 const LINK_BTN: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 };
-const AREA: React.CSSProperties = { width: '100%', maxWidth: 420, aspectRatio: SIG_ASPECT, borderRadius: 10, background: 'var(--bg-1)' };
+const AREA: React.CSSProperties = { width: '100%', maxWidth: 420, aspectRatio: SIG_ASPECT, borderRadius: 'var(--r)', background: 'var(--bg-1)' };
 
 /** Ein Bild als `data:`-URL – so reist eine Unterschrift zum Server. */
 export function pngDataUrl(blob: Blob): Promise<string> {
@@ -157,7 +157,7 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={attachmentUrl(value)} alt={t('Unterschrift')}
-          style={{ width: 180, aspectRatio: SIG_ASPECT, objectFit: 'contain', border: '1px solid var(--border-1)', borderRadius: 8, background: 'var(--bg-1)' }} />
+          style={{ width: 180, aspectRatio: SIG_ASPECT, objectFit: 'contain', border: '1px solid var(--border-1)', borderRadius: 'var(--r)', background: 'var(--bg-1)' }} />
         {!disabled && (
           <button type="button" onClick={() => onChange(null)} style={LINK_BTN}>
             <Eraser size={13} /> {t('Neu zeichnen')}

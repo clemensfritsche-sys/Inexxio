@@ -3,45 +3,33 @@
 /**
  * ►►► **Kommunikation – der Verlauf und die eine Eingabe** (CRM Schritt 2). ◄◄◄
  *
- * Alles ist eine Nachricht, und die Oberfläche kennt keine Art: wie eine Nachricht
- * aussieht, folgt aus ihren Angaben – **rechts**, was von uns kommt (`ours`), **grau**,
- * was das Haus nie verlässt (`channel.outside`), das **Symbol** aus dem Kanal. Ob sie
- * offen oder überfällig ist, sagt der Server; gerechnet wird hier nichts.
+ * Alles ist eine Nachricht, und die Oberfläche kennt keine Art: jede hat dieselbe Zeile
+ * (`timeline.MessageRow`: Symbol aus dem Kanal, Betreff und wer, Stand, Uhrzeit), der Text darunter –
+ * **bläulich**, was von uns hinausging (`ours`). Ob sie offen oder überfällig ist, sagt der Server;
+ * gerechnet wird hier nichts.
  *
  * Die Eingabe hat für E-Mail, Anruf und Intern **dieselbe Form** (Von → An → Betreff → Text →
  * Zeitpunkt). Die drei Knöpfe wählen nur den Kanal und belegen vor. **Geschrieben wird nur
  * im eigenen Namen** – oder, bei einer E-Mail, in dem einer eigenen Gesellschaft: «Von»
  * ist ein Chip wie «An» und wählt unter den **verbundenen** Postfächern.
  *
- * ►►► **Ein Chat je Person – wie WhatsApp.** ◄◄◄ Die **Seite** sagt, wer schreibt (links
- * von aussen, rechts wir, grau intern); eine Kopfzeile gibt es nicht. Den Namen trägt eine
- * Blase nur, wo die Seite ihn nicht schon sagt (ein Kollege, eine zweite Person der Firma).
- * Wer an wen, mit Adressen, steht im Hover.
- *
- * **Das Anliegen ist der Betreff** – klein und farbig oben in der Blase, gleicher Betreff
- * gleiche Farbe (`topicColor`, fest aus dem Betreff abgeleitet). Ein «Antwort auf» gibt es
- * nicht: «Antworten» belegt den **festen** Betreff («Re: » davor, wie Gmail) und **alle**
- * Beteiligten vor (`reply_all`); nur der Absender lässt sich nicht entfernen. Die Antwort
- * erledigt alle offenen Nachrichten dieses Betreffs – das sagt der Server.
- *
- * **Ein Anruf ist eine Nachricht wie jede andere** – auf der Seite dessen, der angerufen
- * hat, mit dem Telefon-Zeichen und «Eingehender/Ausgehender Anruf» darüber.
- *
- * **Der Zustand steht an der Nachricht, nicht darunter**: die Zeit einer offenen wird zur
- * kleinen Marke – orange = wartet, rot = überfällig; eine beantwortete trägt die Zeit grau.
+ * Wer an wen, mit Adressen, steht im Hover. Ein «Antwort auf» gibt es nicht: «Antworten» belegt den
+ * **festen** Betreff («Re: » davor, wie Gmail) und **alle** Beteiligten vor (`reply_all`); nur der Absender
+ * lässt sich nicht entfernen. Die Antwort erledigt alle offenen Nachrichten dieses Betreffs – das sagt der
+ * Server. **Der Zustand steht an der Nachricht** als Etikett: gelb offen, rot überfällig.
  *
  * **Jede Nachricht hat einen Betreff** – eine Regel für alles, der Dienst verlangt ihn.
  * Steht eine Nachricht offen, ist die Eingabe schon die Antwort darauf (✕ = neu).
  * **Intern heisst intern**: angeboten werden nur Mitarbeiter.
  *
  * **Jede Nachricht wartet drei Sekunden** – Mail, Anruf, Intern («Rückgängig», wie Gmail),
- * und zwar **dort, wo sie hingehört**: blass im Verlauf, mit Uhr und «Rückgängig»; die
+ * und zwar **dort, wo sie hingehört**: blass zuoberst im Verlauf, mit Uhr und «Rückgängig»; die
  * Eingabe ist so lange gesperrt. Im Browser, nicht auf dem Server – wer die Ansicht
  * verlässt, schickt sie sofort.
  *
  * **Ein Anruf hat genau zwei**: mich und die Person dieses Datensatzes – wählbar ist nur
  * die Richtung. **Cc/Bcc wie in Gmail**: ein Klick klappt das Feld auf, leer verlassen klappt
- * es zu. **Intern stehen die Empfänger vorne im Text** («@Monika Fritsche …») – aus dem «An».
+ * es zu. **Intern stehen die Empfänger vorne im Text** («@Lea Beispiel …») – aus dem «An».
  *
  * **E-Mail geht über das Postfach einer eigenen Gesellschaft** (CRM Schritt 3), verbunden an
  * ihrem Datensatz. Persönliche Postfächer gibt es nicht: im Kommunikationstool ist jeder
@@ -69,7 +57,7 @@ import { api } from '@/lib/api';
 import { MESSAGES_CHANGED } from '@/lib/feed';
 import { qk } from '@/lib/queries';
 import type { Mailbox, Message, MessageChannel } from '@/types';
-import { History, entriesOf, loadedMessages, useHistory } from '@/components/erp/history';
+import { History, entriesOf, loadedMessages, useHistory, type HistoryKind } from '@/components/erp/history';
 import { Person } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
 import { Composer, Target } from '@/components/erp/communication/composer';
@@ -80,9 +68,9 @@ import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
 
-export function Communication({ person, company, ownCompany, me, changes = false }: {
-  /** Die Änderungen aus dem Log im Verlauf zeigen (`history.ChangesSwitch`). */
-  changes?: boolean;
+export function Communication({ person, company, ownCompany, me, kind = null }: {
+  /** Was der Verlauf zeigt (`history.HistoryCard`) – die Eingabe liest immer die Nachrichten. */
+  kind?: HistoryKind | null;
   /** Person: Verlauf mit Eingabe. */
   person?: Person;
   /** Firma: der Verlauf ihrer Personen, nur lesend. */
@@ -97,7 +85,7 @@ export function Communication({ person, company, ownCompany, me, changes = false
   // geladenen Seiten. ◄◄◄
   const personId = person?.object_id;
   const objectId = (personId ?? company)!;
-  const history = useHistory(objectId);
+  const history = useHistory(objectId, 'message', !!person);
   const messages: Message[] | null = history.data
     ? loadedMessages(entriesOf(history.data.pages)) : null;
   // Ein Postfach hat nur eine eigene Gesellschaft – es steht an ihrem Datensatz.
@@ -139,17 +127,16 @@ export function Communication({ person, company, ownCompany, me, changes = false
     <div>
       {error && <ErrorText msg={error} />}
       <Mailboxes boxes={mailboxes} />
-      {/* Kein eigener `key` für Verlauf und Eingabe: ein Datensatz ist ein Bauteil – das
-          Detail darüber ist je Datensatz geschlüsselt (`detail-pane`). Zwei Geschwister mit
-          demselben Schlüssel (beide die Nummer) liess React den Verlauf doppelt aufbauen. */}
-      <History objectId={objectId} mirror={!person} personId={personId} meId={me?.object_id}
-        onReply={writable ? (m) => setTarget({ m, n: Date.now() }) : undefined}
-        onDone={writable ? done : undefined} sending={sending} changes={changes} />
       {company && <NoteLine objectId={company} />}
       {writable && person && me && messages && (
         <Composer person={person} me={me} channels={channels}
           target={target} topics={topics} onSent={changed} onSending={setSending} />
       )}
+      {/* Kein eigener `key` für Verlauf und Eingabe: ein Datensatz ist ein Bauteil – das
+          Detail darüber ist je Datensatz geschlüsselt (`detail-pane`). */}
+      <History objectId={objectId} mirror={!person} kind={kind} sending={sending}
+        onReply={writable ? (m) => setTarget({ m, n: Date.now() }) : undefined}
+        onDone={writable ? done : undefined} />
     </div>
   );
 }

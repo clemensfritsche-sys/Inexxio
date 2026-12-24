@@ -135,7 +135,7 @@ const drawing = (i: number) => (items[i].illo ? art(items[i].illo!) : pageArt);
 <style>
   .fq { position: relative; margin-top: 24px; }
   @media (min-width: 960px) { .fq { margin-top: 48px; min-height: 600px; display: flex; align-items: center; justify-content: flex-end; } }
-  .fq__art { position: relative; height: 260px; border-radius: var(--r-xl); overflow: hidden; }
+  .fq__art { position: relative; height: 260px; border-radius: var(--r); overflow: hidden; }
   @media (min-width: 960px) { .fq__art { position: absolute; left: 0; top: 0; width: calc(100% - 520px - 56px); height: 100%; } }
   .fq__v { position: absolute; inset: 0; background: var(--gray-100); opacity: 0; transition: opacity 0.5s ease; }
   .fq__v--base, .fq__v[data-i='0'] { opacity: 1; }

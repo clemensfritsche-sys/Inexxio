@@ -20,6 +20,7 @@ from app.schemas.timekeeping import ContractIn, EntryIn
 from app.services import (documents, fields, history, leaving, payroll, payroll_time, payroll_view,
                           staff_facts, tasks, time_view)
 from app.services import employment, pay_slips, time_book, time_entries
+from tests.test_pdf import _pdf
 from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
 
 D = Decimal
@@ -258,6 +259,18 @@ def _receipt(db, actor, anna):
                  part=f"pay:expense-{uuid.uuid4().hex[:8]}", field="pay.expense")
     db.flush()
     return doc
+
+
+@pytest.mark.real_vat_start
+def test_a_receipt_from_before_the_vat_duty_carries_no_vat(db, office, clock):  # noqa: F811
+    _, admin, anna = office
+    doc = _receipt(db, anna, anna)
+    with pytest.raises(Invalid) as e:
+        payroll_time.confirm_expense(db, admin, anna, doc.object_id,
+                                     payroll_time.ExpenseIn(D("108.10"), "travel", date(2026, 12, 18), vat=D("8.10")))
+    assert e.value.field == "vat" and "auf 0" in e.value.detail
+    assert payroll_time.confirm_expense(db, admin, anna, doc.object_id, payroll_time.ExpenseIn(
+        D("108.10"), "travel", date(2026, 12, 18)))
 
 
 def test_expenses_are_confirmed_once_and_paid_after_net(db, office, clock):  # noqa: F811
@@ -583,13 +596,13 @@ def test_a_receipt_keeps_what_was_read_in_a_fixed_form(db, office, monkeypatch):
                                                    reading.Fact(label="MWST-Betrag", value="CHF 6.47"),
                                                    reading.Fact(label="Datum", value="18.01.2027")])
     monkeypatch.setattr(ai, "ask", ask)
-    p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna,
+    p = reading.propose(db, raw=_pdf(1), mime="application/pdf", actor=anna,
                         hint=f"pay.expense:{anna.object_id}")
     assert "Quittung für Auslagen" in got["prompt"] and p.requirement == f"pay.expense:{anna.object_id}"
     assert payroll_time.expense_read(p.facts) == {"amount": "86.40", "vat": "6.47", "day": date(2027, 1, 18)}
     assert p.facts["Zug"] == "Bern"                                   # das Freie bleibt
     # Gegenprobe: ohne Hinweis keine Quittung; wer Annas Zeit nicht sieht, bekommt keine Form
-    p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna, hint=None)
+    p = reading.propose(db, raw=_pdf(1), mime="application/pdf", actor=anna, hint=None)
     assert not (p.requirement or "").startswith("pay.expense") and "Gesamtbetrag" not in p.facts
     other = new_person(db, "employee")
     assert requirements.expense(db, other, f"pay.expense:{anna.object_id}") is None

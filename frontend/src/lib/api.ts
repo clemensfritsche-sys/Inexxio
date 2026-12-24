@@ -30,6 +30,12 @@ export class ApiError extends Error {
   }
 }
 
+/** **Der Code einer Anmeldung, die nicht mehr gilt** (`core/auth.LOGIN_AGAIN`: abgelaufen oder
+ *  überall abgemeldet) – nur eine neue Anmeldung hilft. */
+const LOGIN_AGAIN = 'login_again';
+
+export const loginEnded = (e: unknown): boolean => e instanceof ApiError && e.code === LOGIN_AGAIN;
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /** **«Gibt es das?» – 404 ist Nein, alles andere ein Fehler**, der weitergereicht wird
@@ -60,9 +66,6 @@ function aborted(options: RequestInit): boolean {
 function offline(): ApiError {
   return new ApiError('Keine Verbindung zum Server', 0, 'offline');
 }
-
-/** Schreibende Wege mit eigenem Schlüssel je Handlung – der Server nimmt sie nur einmal an (`time_entries.swipe`). */
-const KEYED = /^\/api\/v1\/erp\/time\/\d+\/swipe$/;
 
 /** Keine Antwort auf etwas, das anlegt: vielleicht ist es schon gespeichert. */
 function unsure(status = 0): ApiError {
@@ -177,6 +180,14 @@ class ApiClient {
     this.tokenProvider = fn;
   }
 
+  /** **Die Anmeldung gilt nicht mehr** – was dann geschieht, registriert `lib/firebase.ts`
+   *  (abmelden); gerufen für jeden Weg zum Server, der eine Abweisung liest (`apiError`). */
+  private onLoginEnded: (() => void) | null = null;
+
+  setLoginEnded(fn: () => void) {
+    this.onLoginEnded = fn;
+  }
+
   /**
    * **Das eigene Profil – EIN Abruf für alle, die es gleichzeitig fragen**, gehalten für
    * `ME_TTL`; jede schreibende Anfrage und `forgetMe` verwerfen es, ein Fehler wird nicht gehalten.
@@ -204,7 +215,7 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
-    const again = base === API_BASE && (method !== 'POST' || KEYED.test(path));
+    const again = base === API_BASE && method !== 'POST';
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
@@ -257,9 +268,11 @@ class ApiClient {
       ? Object.fromEntries(Object.entries(body.fields as Record<string, unknown>)
         .filter((e): e is [string, string] => typeof e[1] === 'string'))
       : undefined;
-    return new ApiError(await this.errorMessage(response), response.status,
+    const error = new ApiError(await this.errorMessage(response), response.status,
       typeof body?.code === 'string' ? body.code : '',
       typeof body?.field === 'string' ? body.field : undefined, fields);
+    if (loginEnded(error)) this.onLoginEnded?.();
+    return error;
   }
 
   private backoff(attempt: number): Promise<void> {
@@ -385,6 +398,13 @@ class ApiClient {
       ? this.call('delete', '/api/v1/auth/passkeys/{passkey_id}', { path: { passkey_id: id } })
       : this.call('delete', '/api/v1/erp/records/{object_id}/passkeys/{passkey_id}',
         { path: { object_id: owner, passkey_id: id } });
+  }
+
+  /** Überall abmelden: jede Anmeldung und jede Verbindung mit Claude endet, Passkeys bleiben. */
+  signOutEverywhere(owner: number | null) {
+    return owner == null
+      ? this.call('post', '/api/v1/auth/me/sign-out')
+      : this.call('post', '/api/v1/erp/records/{object_id}/sign-out', { path: { object_id: owner } });
   }
 
   /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */
@@ -572,10 +592,10 @@ class ApiClient {
   }
 
   /** **Der Verlauf eines Datensatzes** – eine Seite, die neuesten zuerst; `before` ist der
-   *  Cursor der vorigen Seite (`services/history`). */
-  history(objectId: number, before?: string, changes = false, req?: Req) {
+   *  Cursor der vorigen Seite, `kind` der Filter (`services/history`). */
+  history(objectId: number, before?: string, kind?: 'message' | 'document' | 'change' | null, req?: Req) {
     return this.call('get', '/api/v1/erp/history/{object_id}',
-      { path: { object_id: objectId }, query: { before: before || undefined, changes } }, req);
+      { path: { object_id: objectId }, query: { before: before || undefined, kind: kind ?? undefined } }, req);
   }
 
   createMessage(body: In<'post', '/api/v1/erp/messages'>) {
@@ -616,7 +636,7 @@ class ApiClient {
   /**
    * ►►► **Dem Assistenten etwas sagen – die Antwort kommt live** (wie bei Claude). ◄◄◄ Ohne `talk`
    * beginnt ein Gespräch (am offenen Datensatz `hint`); ohne Text, aber mit `talk`, antwortet die KI
-   * auf das, was dasteht. `recordings` = die Aufnahmen, deren Text darin steht. Je Zeile des Streams:
+   * auf das, was dasteht. Je Zeile des Streams:
    * `onTalk` (das Gespräch – sofort mit der Nachricht, am Ende mit der Antwort), `onStep` (was die KI
    * gerade tut), `onText` (ein Stück ihrer Antwort, Wort für Wort). Läuft direkt am
    * Dienst – ohne die 60 s des Hostings; begrenzt durch Schritte, Deckel und «Stopp».
@@ -624,7 +644,6 @@ class ApiClient {
    */
   async say(text: string, opts: {
     talk?: number | null; hint?: number | null; files?: In<'post', '/api/v1/erp/assistant/talks'>['files'];
-    recordings?: number[];
     onTalk?: (t: Talk) => void; onStep?: (step: string) => void; onText?: (piece: string) => void;
     signal?: AbortSignal;
   } = {}): Promise<Talk> {
@@ -632,7 +651,6 @@ class ApiClient {
     const payload: In<'post', '/api/v1/erp/assistant/talks'> = {
       text, ...(opts.talk ? { talk: opts.talk } : {}), ...(opts.hint ? { hint_object_id: opts.hint } : {}),
       ...(opts.files?.length ? { files: opts.files } : {}),
-      ...(opts.recordings?.length ? { recordings: opts.recordings } : {}),
     };
     const body = JSON.stringify(payload);
     const base = await this.talkDoor();
@@ -665,9 +683,9 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/assistant/talks/{talk_id}/stop', { path: { talk_id: id } });
   }
 
-  /** Meine offenen Gespräche – die Zahl am «+». */
-  openTalks(req?: Req) {
-    return this.call('get', '/api/v1/erp/assistant/talks/open', {}, req);
+  /** Meine Gespräche – die offenen (die Zahl am «+»), dann die der letzten Tage. */
+  talks(req?: Req) {
+    return this.call('get', '/api/v1/erp/assistant/talks', {}, req);
   }
 
   /** Ein Gespräch (nur, wer es führt, und der Admin). */
@@ -715,43 +733,32 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/assistant/pins/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  // ─── Phase 4 · Sprache: Aufnehmen (docs/konzept/phase4-bauplan.md) ─────────
-  /** Eine Aufnahme beginnen – `hint` = der Datensatz, der dabei offen war; `context` = die
-   *  Stecknadel («Stelle: …»), sie kommt mit dem abgeschriebenen Text zurück. */
-  startRecording(mime: string, hint?: number | null, context?: string | null) {
-    return this.call('post', '/api/v1/erp/recordings', {
-      body: { mime, ...(hint ? { hint_object_id: hint } : {}), ...(context ? { context } : {}) },
+  // ─── Diktieren (`lib/dictation`, Server: `services/dictation`) ─────────────
+  /** **Die Leitung fürs Diktat** – ein WebSocket direkt am Dienst (das Hosting reicht keinen durch); wer spricht, sagt
+   *  die erste Nachricht: das Token steht nie in der Adresse. */
+  async dictationLine(): Promise<WebSocket> {
+    const path: Route<'post'> = '/api/v1/erp/dictation';
+    const [base, token] = await Promise.all([this.talkDoor(), this.tokenProvider?.(false) ?? null]);
+    const line = new WebSocket(`${(base || window.location.origin).replace(/^http/, 'ws')}${path}/live`);
+    line.binaryType = 'arraybuffer';
+    await new Promise<void>((resolve, reject) => {
+      line.onopen = () => resolve();
+      line.onerror = () => reject(new Error('Keine Verbindung zum Mitschreiben.'));
     });
+    line.send(JSON.stringify({ token }));
+    return line;
   }
 
-  /** **Ein Stück** (alle 30 s) – Abschnitt und Stück ab 0; dasselbe Stück noch einmal ersetzt es. */
-  recordingChunk(id: number, segment: number, seq: number, file: Blob, req?: Req) {
+  /** **Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder ein Diktat, dessen Leitung abriss. Direkt am Dienst:
+   *  eine lange Datei braucht mehr als die 60 s des Hostings. */
+  async transcribe(audio: Blob, name: string, seconds = 0): Promise<string> {
     const form = new FormData();
-    form.append('segment', String(segment));
-    form.append('seq', String(seq));
-    form.append('file', file, `${segment}-${seq}`);
-    return this.upload('/api/v1/erp/recordings/{recording_id}/chunks', form, { recording_id: id }, req);
-  }
-
-  /** **Stopp** – `segments` = wie viele Abschnitte es gibt. */
-  stopRecording(id: number, segments: number) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/stop',
-      { path: { recording_id: id }, body: { segments } });
-  }
-
-  /** **Weiter abschreiben** – so weit es in einer Anfrage geht (≤ 60 s); dann wieder fragen. */
-  advanceRecording(id: number, req?: Req) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/advance', { path: { recording_id: id } }, req);
-  }
-
-  /** Meine Aufnahmen, die noch nicht fertig sind. */
-  openRecordings(req?: Req) {
-    return this.call('get', '/api/v1/erp/recordings/open', {}, req);
-  }
-
-  /** **Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+». */
-  dismissRecording(id: number) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/dismiss', { path: { recording_id: id } });
+    form.append('file', audio, name);
+    form.append('seconds', String(Math.round(seconds)));
+    const path: Route<'post'> = '/api/v1/erp/dictation';
+    const out = await this.request<Res<'post', '/api/v1/erp/dictation'>>(
+      path, { method: 'POST', body: form }, 'json', await this.talkDoor());
+    return out.text;
   }
 
   // ─── Website-Statistik ─────────────────────────────────────────────────────
@@ -769,9 +776,10 @@ class ApiClient {
       { path: { object_id: person }, query: { month: month || undefined } }, req);
   }
 
-  timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string) {
+  /** Ein Wisch – nie von selbst wiederholt: ohne Antwort sagt `lib/swipe`, was gilt. */
+  timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string, req: Req = {}) {
     return this.call('post', '/api/v1/erp/time/{object_id}/swipe',
-      { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
+      { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } }, req);
   }
 
   /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */
@@ -849,6 +857,12 @@ class ApiClient {
       { path: { object_id: company, month }, body: { people } });
   }
 
+  /** Ein Nachlauf, den das ERP nie auszahlt, ist von Hand geregelt – genau dieser Unterschied (`people[].settle`). */
+  settleLate(company: number, month: string, person: number, digest: string, reason: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle',
+      { path: { object_id: company, month, person }, body: { digest, reason } });
+  }
+
   /** Die Zahlungsdatei (pain.001) eines Monats – ein Dokument an der Gesellschaft. */
   payFile(company: number, month: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/file',
@@ -868,9 +882,9 @@ class ApiClient {
   }
 
   /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
-  payPaid(company: number, month: string, day: string) {
+  payPaid(company: number, month: string, day: string, msgId: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid',
-      { path: { object_id: company, month }, body: { day } });
+      { path: { object_id: company, month }, body: { day, msg_id: msgId } });
   }
 
   /** Die Abrechnung der Quellensteuer eines Kantons für die Periode, in die `month` fällt. */
@@ -878,10 +892,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst', { path: { object_id: company }, body });
   }
 
-  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung. */
-  payAkonto(company: number, period: string, amount: string) {
+  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung;
+   *  `correction`: der gemeldete Betrag war falsch, dieser ersetzt ihn. */
+  payAkonto(company: number, period: string, amount: string, correction: boolean) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/akonto',
-      { path: { object_id: company }, body: { period, amount } });
+      { path: { object_id: company }, body: { period, amount, correction } });
   }
 
   /** Die Lohnzahlungen einer Gesellschaft je Monat. */
@@ -1378,6 +1393,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves', { path: { object_id: objectId }, body });
   }
 
+  /** Was die Umbuchung ändern würde – je Zeile vorher und nachher, nichts gespeichert. */
+  previewLedgerMove(objectId: number, query: { origin: number; to: number; amount: string; day?: string; year?: number }, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger/moves/preview', { path: { object_id: objectId }, query }, req);
+  }
+
   undoLedgerMove(objectId: number, move: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo'>) {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo',
       { path: { object_id: objectId, move_id: move }, body });
@@ -1420,8 +1440,8 @@ class ApiClient {
   }
 
   /** Jahresrechnung und Inventar als Papier – zum Unterschreiben von Hand. */
-  makeYearPaper(objectId: number, year: number) {
-    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year } });
+  makeYearPaper(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/paper'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year }, body });
   }
 
   reopenYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen'>) {
@@ -1779,6 +1799,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit', { path: { object_id: objectId }, body });
   }
 
+  /** Die Papiere einer ersetzten Rechnung ohne Nummer, mit der alten und der neuen Anschrift; nichts gespeichert. */
+  replacePreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Rechnung ersetzen ohne Mail – Gutschrift und neue Rechnung in einem Zug. */
+  replaceInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace', { path: { object_id: objectId }, body });
+  }
+
   /** Die Papiere eines Storno ohne Nummer – Gutschriften, dann die Stornogebühr; nichts gespeichert. */
   cancelPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel/preview', { path: { object_id: objectId }, body });
@@ -1807,6 +1837,11 @@ class ApiClient {
   /** Die nächste Mahnung stellen ohne Mail – die Stufe ergibt sich. */
   issueReminder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder', { path: { object_id: objectId }, body });
+  }
+
+  /** «Nicht mahnen bis» an einer Rechnung – ohne Tag wird wieder gemahnt. */
+  pauseReminders(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/pause'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/pause', { path: { object_id: objectId }, body });
   }
 
   /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */

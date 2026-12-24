@@ -17,10 +17,11 @@ const stubs = {
     export const useQuery = ({ queryKey, select = (x) => x }) => { const got = globalThis.answers[queryKey[0]]; return { data: got && select(got) }; };
     export const useQueryClient = () => ({ setQueryData() {}, invalidateQueries() {} });`,
   '@/lib/api': 'export const api = {}; export class ApiError extends Error {}',
-  '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] });',
+  '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] }); export const useDebouncedQuery = () => ({});',
   '@/components/erp/capture/capture-context': 'export const useCapture = () => null;',
   '@/components/erp/detail-frame': `
-    export const Card = ({ children }) => children; export const TodoAt = ({ children }) => children;`,
+    export const Card = ({ children }) => children; export const TodoAt = ({ children }) => children;
+    export const TodoChip = () => null; export const TileRow = ({ children }) => children; export const SectionSep = ({ label }) => label;`,
   '@/components/erp/object-select': 'export const ObjectSelect = () => null;',
   '@/components/erp/obj-id': 'export const ObjId = ({ value }) => value; export const useErpNav = () => null;',
   '@/components/erp/time/time-ui': 'export const hm = (m) => String(m);',
@@ -49,7 +50,7 @@ test('«Bilanz und Gewinn»: ein Verlust heisst Verlust, und was fehlt, steht al
     '@/components/form/field': 'export const Field = () => null; export const DayField = () => null; export const SelectField = () => null;' });
   globalThis.answers = { companyLedger: { month: '2027-03', since: '2027-01-01', from_last_year: null, final: false, months: ['2027-03'], profit: '-1200.00', bank: '500.00', own: '18800.00',
     before: '0', parts: [{ key: 'profit', amount: '-1200.00', groups: [] }, { key: 'equity', amount: '20000.00', groups: [] }],
-    warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], closed: null,
+    warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], export_years: [2027], closed: null,
     written: null, due: 1, halt: 'Zuerst liest eine Person von aussen den Kontenplan gegen.', plan: { state: 'none' } } };
   const shown = text(CompanyLedger, { company: 1 });
   assert.match(shown, /Verlust seit 1\. Januar/);
@@ -97,9 +98,11 @@ test('die Sätze einer Freigabe stehen auch beim Knopf', () => {
 test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
   const source = (rel) => parse(rel).text;
   // G18: der rote Hauptknopf im Kopf stand auch da, wenn seine Stufe nicht ging.
-  assert.match(source('components/erp/order/order-detail.tsx').split('function MainButton')[1], /if \(!may\) return null;/);
+  const order = source('components/erp/order/order-detail.tsx');
+  assert.match(order.split('function useMainStep')[1], /return may\[key\] \? key : null;/);
+  assert.match(order.split('function MainButton')[1], /const key = useMainStep\(order\);\s+if \(!money \|\| !key\) return null;/);
   // Die Bankdatei bot jedem Personal «einlesen» an; der Server wies ab.
-  assert.match(source('components/erp/company-books.tsx'), /\{mayBook && \([\s\S]{0,300}<BankFile/);
+  assert.match(source('components/erp/company-books.tsx'), /const bankFile = mayBook && \([\s\S]{0,300}<BankFile/);
   // G10: das Papier der KI ersetzte Art und Name, die die Person eben getippt hatte.
   const draft = source('components/erp/document-draft.tsx').split('onPaper=')[1];
   assert.match(draft, /p\.art && !typed\.art/);
@@ -151,9 +154,9 @@ test('«Jetzt» ohne Aufgabe: steht unten eine, sagt der Satz es – nie «Nicht
 test('Lohn vor dem ersten Vertrag: ein Satz, keine leeren Kästen', async () => {
   const none = (...n) => n.map((x) => `export const ${x} = () => null;`).join('\n');
   const { PayCard } = await load('components/erp/pay/pay-card.tsx', { ...realField(stubs),
-    '@/components/erp/detail-frame': 'export const Card = ({ children }) => children; export const TodoChip = () => null;',
+    '@/components/erp/detail-frame': 'export const Card = ({ children }) => children; export const TileRow = Card; export const TileStack = Card; export const SectionSep = () => null; export const TodoChip = () => null;',
     '@/components/erp/document-draft': none('DraftSheet'),
-    '../time/time-contracts': none('Contracts'), '../time/time-ui': 'export const HR = null; export const Sect = ({ title, children }) => [title, children];',
+    '../time/time-contracts': none('Contracts'), '../time/time-ui': 'export const HR = null;',
     './pay-leaving': none('PayCut', 'PayLeaving'), './pay-lines': 'export const PayLines = () => "Abrechnungen";',
     './pay-time': none('PayRegistrations'), './pay-year': 'export const PayCertificate = () => "Ausweis";',
     './staff-facts': none('StaffFacts') });

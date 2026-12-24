@@ -26,7 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import competences as comp
 from ..domain import piece as dp
 from ..domain import uses as du
@@ -35,7 +35,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
 from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
                       UserProfile, Version, Voucher, VoucherLine)
-from . import articles, documents, objects, record_labels, sites, versions
+from . import articles, documents, lookup, objects, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
 SCRAP_FIELD = "piece.scrap"
@@ -275,8 +275,9 @@ def search(db: Session, q: str, purpose: str) -> list[Seen]:
         return []
     rows = record_labels.pieces_query(db, q).order_by(Piece.id.desc()).limit(SEARCH_READ).all()
     hits = [s for s in facts_of(db, rows).values() if s.state != "scrapped"]
+    nr = lookup.plain(q)
     first = (lambda s: s.free) if purpose == "grip" else (lambda s: s.facts.asset)
-    hits.sort(key=lambda s: (str(s.piece.object_id) != q, not first(s)))
+    hits.sort(key=lambda s: (str(s.piece.object_id) != nr, not first(s)))
     return hits[:SEARCH_LIMIT]
 
 
@@ -287,11 +288,13 @@ def of_article(db: Session, article_object_id: int) -> list[Piece]:
 
 def free_by_version(db: Session, article_object_id: int) -> dict[int, Decimal]:
     """Je Fassung der Rest der Stücke «frei bei uns» – für «aufbrauchen» (``domain/article.states``)."""
-    out: dict[int, Decimal] = defaultdict(Decimal)
-    for s in facts_of(db, of_article(db, article_object_id)).values():
-        if s.free:
-            out[s.piece.version_n] += s.rest
-    return dict(out)
+    def many(ids: list[int]) -> dict[int, dict[int, Decimal]]:
+        out: dict[int, dict[int, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+        for s in facts_of(db, db.query(Piece).filter(Piece.article_object_id.in_(ids)).all()).values():
+            if s.free:
+                out[s.piece.article_object_id][s.piece.version_n] += s.rest
+        return out
+    return dict(reading.one("thing", "free", article_object_id, many) or {})
 
 
 def version_locked(db: Session, rows: Iterable[Piece]) -> set[int]:
@@ -565,7 +568,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
                     count, content)
     holder = _target(db, inc.holder) if inc.holder is not None else dp.Holder(firm.object_id, "organization", own=True)
     if inc.certificate is not None:
-        documents.by_object_id(db, inc.certificate)
+        documents.readable(db, inc.certificate, actor)
     out = []
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,

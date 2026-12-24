@@ -27,7 +27,7 @@ from ..domain import competences as comp
 from ..domain import policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Document, DocumentRef, Order, OrderDeviation, UserProfile
-from . import sites
+from . import people, sites
 
 #: Höchstens so viele Einträge je Gesellschaft; die Art eines Dokuments höchstens so lang.
 RULES_MAX, ART_MAX = 20, 80
@@ -161,15 +161,13 @@ def findings(db: Session, order: Order, got: Any) -> list[Finding]:
     acts: list[tuple[int, int, Any]] = [(f.id, f.created_by, f.created_at) for f in live.values() if f.kind == ds.DONE]
     acts += [(a.fact_id, a.created_by, a.created_at) for a in got.answers if a.fact_id in live]
     by = {b for _, b, _ in acts if b}
-    reading.expect("user", by)
-    people = {i: p for i in by if (p := reading.one("user", "row", i, lambda ids: {
-        u.id: u for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))}))}
-    proofs = proofs_of(db, [p.object_id for p in people.values()], every.values())
+    who = people.by_ids(db, by)
+    proofs = proofs_of(db, [p.object_id for p in who.values()], every.values())
     out: list[Finding] = []
     for fact_id, by, at in acts:
         f = live[fact_id]
         skills = set(got.steps[f.step - 1].get("who") or []) if 1 <= f.step <= len(got.steps) else set()
-        person, rules = people.get(by), _rules_at(firm, at)
+        person, rules = who.get(by), _rules_at(firm, at)
         if fact_id in resolved or person is None or not skills & set(rules):
             continue
         if not valid_skills(person, rules, proofs[person.object_id], clock.local_day(at)) & skills:

@@ -14,17 +14,18 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.domain import accounts as ac
 from app.domain import ledger as lg
 from app.domain import payroll_time as rules
 from app.domain import year as dy
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
-from app.models import Attachment, Document, Log, OrderFinish, StepFact, Voucher, YearEntry
+from app.models import Attachment, Document, Log, OrderFinish, StepFact, VatRelease, Voucher, YearEntry
 from app.schemas.expenses import BillLineIn
 from app.schemas.money import ServiceIn
 from app.schemas.year import YearOut
-from app.services import attachments, documents, expenses, invoices, ledger_close, ledger_view, payments, pieces, tasks, vat_package, vat_release, vat_returns, year_close
+from app.services import attachments, documents, expenses, invoices, ledger_close, ledger_view, payments, pieces, signing, tasks, vat_package, vat_release, vat_returns, year_close, year_paper
 from app.services import money as beleg
 from app.services.inventory import Inventory
 from app.services.ledger import Book
@@ -75,7 +76,7 @@ def quarters(db, staff, firm, year):
 def year(db, staff, firm, on):
     """2027 mit Stammkapital, Verkauf 20'000, Einkauf 3'000 – die Uhr steht danach am 10. Januar 2028, alles festgeschrieben."""
     firm.time_rules = {**(firm.time_rules or {}), "canton": "SG"}
-    ledger_view.rebook(db, staff, firm.object_id, day=MAR, debit=112, credit=ac.CAPITAL, amount=D(20000), reason="Einlage")
+    ledger_view.rebook(db, staff, firm.object_id, day=MAR, origin=ac.CAPITAL, to=112, amount=D(20000), reason="Einlage")
     sell(db, staff, "20000.00")
     bill(db, staff, firm, _supplier(db, "Büro AG"), "3000.00", number="B-1")
     on(date(2028, 1, 10))
@@ -506,11 +507,11 @@ def test_hours_paid_out_in_january_are_a_debt_in_december(db, staff, office, on,
 def test_the_notes_are_checked_against_the_books_of_today(db, staff, year):
     decide(db, staff, year)
     assert year_close.Year(db, year, 2027).halts == []
-    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="5000", reason="Darlehen Gesellschafter", debit=112, credit=243)
+    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="5000", reason="Darlehen Gesellschafter", origin=243, to=112)
     assert "zwölf Monaten" in year_close.Year(db, year, 2027).halts[-1] and not view(db, staff, year).notes_done
     year_close.set_notes(db, staff, year.object_id, 2027, {**NOTES, "short": {"243": "0"}})
     assert year_close.Year(db, year, 2027).halts == []
-    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="700", reason="Verkauf alter Kran", debit=112, credit=841)
+    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="700", reason="Verkauf alter Kran", origin=841, to=112)
     assert any("Einmaliges" in h for h in year_close.Year(db, year, 2027).halts)
 
 
@@ -549,8 +550,8 @@ def test_rows_are_plausible(db, staff, year):
         add(kind="ahead", amount="99999")
     assert e.value.field == "amount"
     with pytest.raises(Invalid) as e:
-        add(kind="free", debit=ac.STOCK, credit=841)
-    assert e.value.field == "debit"
+        add(kind="free", origin=841, to=ac.STOCK)
+    assert e.value.field == "to"
     add(kind="late", account=704)
     with pytest.raises(Conflict, match="steht schon da"):
         add(kind="late", account=704)
@@ -586,7 +587,7 @@ def test_every_refusal_names_its_field(db, staff, year):
     bad("amount", row(amount="0"))
     bad("account", row(account=ac.SALES))
     bad("reason", row(reason=" "))
-    bad("debit", row(kind="free", debit=ac.BANK, credit=ac.WEAR))
+    bad("to", row(kind="free", origin=ac.WEAR, to=ac.BANK))
     bad("answers.leasing", lambda: year_close.set_notes(db, staff, nr, 2027, {**NOTES, "answers": {
         **ANSWERS, "leasing": {"yes": True, "text": ""}}}))
     bad("short", lambda: year_close.set_notes(db, staff, nr, 2027, {**NOTES, "short": {"242": "1"}}))
@@ -600,7 +601,7 @@ def test_every_refusal_names_its_field(db, staff, year):
 
 
 def test_a_loss_of_capital_needs_the_review(db, staff, year, on):
-    ledger_view.rebook(db, staff, year.object_id, day=date(2028, 1, 10), debit=705, credit=112, amount=D(1), reason="x")
+    ledger_view.rebook(db, staff, year.object_id, day=date(2028, 1, 10), origin=112, to=705, amount=D(1), reason="x")
     decide(db, staff, year, warranty="30000")
     assert view(db, staff, year).capital_loss and view(db, staff, year).reserve == 0
     signed(db, staff, year)
@@ -665,3 +666,92 @@ def test_nothing_booked_no_year(db, staff, firm, on):
     with pytest.raises(Conflict):
         year_close.decide(db, staff, firm.object_id, 2027, dy.STOCK)
     assert db.query(YearEntry).filter(YearEntry.company_object_id == firm.object_id).count() == 0
+
+
+# ── Kundensicht 24.12.2026 ──────────────────────────────────────────────────────────────────
+
+def test_stock_in_the_books_but_none_in_the_erp_asks_to_count(db, staff, firm, on):
+    """Bug-Form: «Stimmt» stand schwarz neben 0 und schrieb das ganze Lager zu Aufwand."""
+    on(MAR)
+    ledger_view.rebook(db, staff, firm.object_id, day=MAR, origin=ac.CAPITAL, to=112, amount=D(20000), reason="Einlage")
+    of = lambda: next(c for c in view(db, staff, firm).cards if c.item == dy.STOCK)  # noqa: E731
+    on(date(2028, 1, 10))
+    assert not of().doubt
+    on(MAR)
+    ledger_view.rebook(db, staff, firm.object_id, day=MAR, origin=112, to=ac.STOCK, amount=D(8000), reason="Ware aus Übernahme")
+    on(date(2028, 1, 10))
+    assert of().doubt and of().proposal == 0 and "8'000.00" in of().gaps[-1] and "Ändern" in of().gaps[-1]
+
+
+def test_machines_nobody_wears_off_are_asked_before_the_accounts(db, staff, firm, on):
+    on(MAR)
+    ledger_view.rebook(db, staff, firm.object_id, day=MAR, origin=ac.CAPITAL, to=112, amount=D(20000), reason="Einlage")
+    bill(db, staff, firm, _supplier(db, "Maschinen AG"), "12000.00", number="M-1", kind="asset")
+    on(date(2028, 1, 10))
+    quarters(db, staff, firm, 2027)
+    decide(db, staff, firm)
+    seen = view(db, staff, firm)
+    assert "12'000.00" in seen.ask and "abgeschrieben" in seen.ask
+    with pytest.raises(Conflict) as no:
+        year_close.make_paper(db, staff, firm.object_id, 2027)
+    assert (no.value.code, no.value.field) == ("ask", "sure")
+    assert year_close.make_paper(db, staff, firm.object_id, 2027, True).object_id
+
+
+def test_the_accounts_are_signed_by_hand_only_and_the_scan_is_filed(db, staff, year):
+    """Bug-Form: «Unterschreiben» im ERP stand am Papier und zählte nicht (OR 958 Abs. 3); der Scan hiess «zuordnen»."""
+    decide(db, staff, year)
+    doc = signed(db, staff, year)
+    assert all(b["actions"] == [] for b in signing.signers(db, doc, [], [staff.object_id], None, staff.object_id))
+    signing.ask(db, doc, [staff.object_id])
+    assert documents.signatures_of(db, [doc.id])[doc.id] == []
+    scan = db.query(Document).filter(Document.source == "scan").order_by(Document.id.desc()).first()
+    assert f"unfiled:{scan.object_id}" not in {t.key for t in tasks.collect(db)}
+    lost = scan_of(db, staff, b"lose", art="Bericht")
+    assert f"unfiled:{lost.object_id}" in {t.key for t in tasks.collect(db)}
+
+
+def test_a_credit_counts_against_the_turnover_and_a_rappen_is_no_alarm(db, staff, year, monkeypatch):
+    """Bug-Form: die Umsatzabstimmung zählte jede Zeile ohne Vorzeichen – ein Quartal mit mehr Gutschriften als Rechnungen schlug an."""
+    real = year_close.Year.vat_check
+    monkeypatch.setattr(year_close.Year, "vat_check", lambda self: (D("100.00"), D("100.99")))
+    assert view(db, staff, year).vat_check is None
+    monkeypatch.setattr(year_close.Year, "vat_check", lambda self: (D("100.00"), D("101.00")))
+    assert view(db, staff, year).vat_check
+    monkeypatch.setattr(year_close.Year, "vat_check", real)
+    before = year_close.Year(db, year, 2027).vat_check()[1]
+    release = db.query(VatRelease).order_by(VatRelease.id).first()
+    lines = [{**ln, "net": str(-D(str(ln["net"])))} if ln["box"] == "200" and ln["net"] else ln for ln in release.data["lines"]]
+    turned = sum(D(str(ln["net"] or 0)) for ln in lines if ln["box"] == "200")
+    set_committed_value(release, "data", {**release.data, "lines": lines})
+    assert turned < 0 and year_close.Year(db, year, 2027).vat_check()[1] == before + 2 * turned
+
+
+def test_the_accountant_package_offers_the_year_to_close(db, staff, year):
+    years = lambda: ledger_view.view(db, staff, year.object_id, None)["export_years"]  # noqa: E731
+    assert years()[0] == 2027 and 2028 in years()
+    decide(db, staff, year)
+    signed(db, staff, year)
+    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10))
+    assert years()[0] == 2028
+
+
+def test_the_accountant_moves_from_and_to(db, staff, year):
+    """Eine freie Zeile: von 401 auf 841 – 401 sinkt, 841 steigt, und die Karte sagt es so."""
+    before = year_close.Year(db, year, 2027).saldo
+    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="100", reason="Verkauf Anlage", origin=401, to=841)
+    after = year_close.Year(db, year, 2027).saldo
+    grown = lambda n: before.get(n, D(0)) - after.get(n, D(0))  # noqa: E731 – Ertrag steht im Haben
+    assert (grown(401), grown(841)) == (-100, 100)
+
+
+def test_the_price_owed_to_a_stranger_is_not_owed_to_the_owners(db, staff, year, monkeypatch):
+    """Bug-Form: der Restkaufpreis stand im Anhang unter «gegenüber Beteiligten und Organen» – der Verkäufer ist fremd (OR 959a Abs. 4)."""
+    decide(db, staff, year)
+    y = year_close.Year(db, year, 2027)
+    monkeypatch.setitem(y.saldo, 242, D(-5000))
+    monkeypatch.setitem(y.saldo, 243, D(-700))
+    texts = [t for _, t in year_paper._notes(y, None)[1].blocks]
+    head = next(i for i, t in enumerate(texts) if "Beteiligten und Organen" in t)
+    price = next(i for i, t in enumerate(texts) if "Kaufpreis" in t)
+    assert price < head and "5'000.00" in texts[price]

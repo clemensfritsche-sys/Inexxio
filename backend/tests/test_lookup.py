@@ -56,6 +56,29 @@ def test_every_search_finds_by_part_of_the_number_and_by_name(db, client, path):
     assert wanted not in found("gibt-es-nicht"), f"{path}: die Suche filtert nicht"
 
 
+@pytest.mark.parametrize("path", SEARCHES)
+@pytest.mark.parametrize("gap", [" ", "\u00a0", "\u202f", "'", "’"])
+def test_a_number_with_gaps_is_the_same_number(db, client, path, gap):
+    """«100 000 216», eingefügt mit geschütztem Leerzeichen oder Apostroph (U56). Bug-Form: wörtlich gesucht – die
+    Nummer, wie das ERP sie zeigt, fand nichts."""
+    make = {"people": lambda: new_person(db, last_name="Abstand"), "companies": lambda: new_firm(db, "Abstand"),
+            "documents": lambda: document(db, name="Abstand")}[path.rsplit("/", 1)[1]]
+    wanted = str(make().object_id)
+    db.flush()
+    for q in (gap.join((wanted[:3], wanted[3:6], wanted[6:])), gap.join((wanted[3:6], wanted[6:]))):
+        got = client.get(path, params={"search": q})
+        assert int(wanted) in {row["object_id"] for row in got.json()}, (path, q)
+
+
+def test_plain_touches_only_numbers():
+    from app.services.lookup import plain
+
+    assert plain(" 100 000 216 ") == "100000216" == plain("100.000.216")
+    assert plain("100 000 216-3") == "100000216-3"
+    for other in ("Kran 12 500", "10 000", "12 500", "10-2", "+41 44 000 00 00", "CHE-109.322.551", "", "12.5"):
+        assert plain(other) == other
+
+
 def test_the_feed_pages_past_200(db, client):
     """Mehr als 200 Dokumente: wer seitenweise fragt, bekommt jedes genau einmal."""
     made = {document(db, name=f"Seite {i}").object_id for i in range(205)}

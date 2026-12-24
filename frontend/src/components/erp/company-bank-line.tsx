@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, fieldOf } from '@/lib/use-action';
+import { jumpToPart } from '@/lib/jump';
 import { day } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
@@ -22,6 +23,8 @@ import { Field, SelectField } from '@/components/form/field';
 type Ask = Parameters<typeof api.explainBankLine>[2];
 type Doc = { object_id: number; name: string };
 const quiet = { fontSize: 12, color: 'var(--fg-3)', overflowWrap: 'anywhere' } as const;
+/** Ein Name in einer Geldzeile bricht um, statt am Handy abgeschnitten zu sein. */
+export const WRAPS = { whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
 const column = { display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 } as const;
 
 /** Eine Erklärung schicken: die Antwort ist die ganze Bank; die Zeilen lädt der Feed-Plan nach. */
@@ -49,7 +52,7 @@ export function BankRow({ line: l, currency, company }: { line: BankLine; curren
     l.value_day !== l.day ? `Valuta ${day(l.value_day)}` : null, l.journal_no != null ? `Zahlung gebucht, Journal ${l.journal_no}` : null]);
   return (
     <div style={{ padding: '8px 0', borderTop: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <LedgerRow ident={<span style={{ color: 'var(--fg-1)' }}>{l.party ?? l.text ?? 'Ohne Angabe der Bank'}</span>} date={day(l.day)}
+      <LedgerRow ident={<span style={{ ...WRAPS, color: 'var(--fg-1)' }}>{l.party ?? l.text ?? 'Ohne Angabe der Bank'}</span>} date={day(l.day)}
         amount={<Amount value={String(Math.abs(Number(l.amount)))} sign={out ? '−' : undefined} currency={currency} />} />
       {extra && <span style={{ ...quiet, color: l.reversal ? 'var(--warning)' : 'var(--fg-3)' }}>{extra}</span>}
       {l.explained && <Explained company={company} said={l.explained} />}
@@ -73,7 +76,7 @@ function Explained({ company, said }: { company: number; said: NonNullable<BankL
         <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>
           {joined([said.label, said.note, said.fee != null ? `Gebühr ${formatAmount(said.fee)}` : null, said.journal.length ? `Journal ${said.journal.join(', ')}` : null])}
         </span>
-        {said.document != null && <ObjId value={said.document} mono={false} style={{ fontSize: 12 }} />}
+        {said.document != null && <ObjId value={said.document} />}
         {reason === null && <button type="button" className="erp-linkbtn" onClick={() => setReason('')}>Zurücknehmen</button>}
       </div>
       {reason !== null && (
@@ -98,10 +101,11 @@ function Open({ company, line, onAsk }: { company: number; line: BankLine; onAsk
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontSize: 12.5, color: s ? 'var(--fg-2)' : 'var(--warning)' }}>
-          {s ? `Vermutlich ${joined([s.label, s.about, s.note])}` : 'Zu klären'}
+          {!s ? 'Zu klären' : s.other_name ? `Gleicher Betrag, anderer Name: ${joined([s.label, s.about, s.note])}`
+            : `Vermutlich ${joined([s.label, s.about, s.note])}`}
         </span>
         {s && (
-          <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy}
+          <button type="button" className={`erp-actbtn ${s.other_name ? 'erp-actbtn-neutral' : 'erp-actbtn-primary'}`} disabled={busy}
             onClick={() => void go({ word: s.word, events: s.events, pays: s.pays, over: false, line: s.line, note: s.note })}>
             <Check size={14} />Bestätigen
           </button>
@@ -113,6 +117,19 @@ function Open({ company, line, onAsk }: { company: number; line: BankLine; onAsk
   );
 }
 
+/** **Bezahlt, aber keine Rechnung im ERP** – der häufigste Grund, warum eine Belastung nichts vorschlägt. Der Weg steht einmal über den
+ *  Zeilen, und nur, wenn er einer hilft: nicht bei einem Vorschlag und nicht bei einer Gebühr der Bank (sie nennt keinen Empfänger). */
+export function BillHint({ lines }: { lines: BankLine[] }) {
+  if (!lines.some((l) => l.open && !l.suggestion && !l.reversal && l.party && Number(l.amount) < 0)) return null;
+  return (
+    <span style={quiet}>
+      Eine Rechnung oder Quittung? Zuerst unter{' '}
+      <button type="button" className="erp-linkbtn" onClick={() => jumpToPart('ausgaben')}>Ausgaben</button>
+      {' '}buchen (oder am Auftrag, zu dem sie gehört), dann steht sie hier zur Wahl.
+    </span>
+  );
+}
+
 /** Was es sein kann: zuerst, was im ERP schon steht oder offen ist, dann die Wörter der freien Buchung. */
 function kindsOf(c: BankChoices) {
   return [
@@ -121,6 +138,7 @@ function kindsOf(c: BankChoices) {
     ...(c.invoices.length ? [{ value: 'invoice', label: 'Offene Rechnung' }] : []),
     ...(c.cards.length ? [{ value: 'payout', label: 'Auszahlung der Kartenzahlungen' }] : []),
     ...(c.lines.length ? [{ value: 'transfer', label: 'Anderes Bankkonto' }] : []),
+    ...(c.returns.length ? [{ value: 'returned', label: 'Eine Zahlung kam zurück' }] : []),
     ...c.words.map((w) => ({ value: w.key, label: w.word })),
   ];
 }
@@ -143,18 +161,20 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
   const chosen = word === 'invoice' ? chosenOf(choices.invoices, pays) : [];
   const foreign = chosen.find((i) => i.currency !== currency);
   const many = word === 'payment' ? choices.payments : word === 'payout' ? choices.cards : [];
+  // Zwei Zeilen gehören zusammen: die auf dem anderen Konto, oder die frühere, deren Betrag zurückkam.
+  const pairs = word === 'transfer' ? choices.lines : word === 'returned' ? choices.returns : null;
   const ready = !!word && (many.length ? events.length > 0 : word === 'invoice' ? chosen.length > 0 && (!foreign || !!amount.trim())
-    : word === 'transfer' ? !!pick : !free?.note || !!note.trim());
+    : pairs ? !!pick : !free?.note || !!note.trim());
   const choose = (w: string) => { setWord(w); setEvents([]); setPick(''); setPays([]); setOver(false); setAmount(''); };
   const send = async () => {
     const ok = await go({
-      word, events, pays: chosen.map(({ voucher, bill }) => ({ voucher, bill })), over, line: word === 'transfer' ? Number(pick) : null,
+      word, events, pays: chosen.map(({ voucher, bill }) => ({ voucher, bill })), over, line: pairs ? Number(pick) : null,
       amount: foreign ? amount.trim() : null, note: note.trim() || null, document: doc?.object_id ?? null,
     });
     if (ok) onDone();
   };
   const at = (f: string) => (field === f ? error : null);
-  const drawn = ['word', 'amount', 'note', 'document'].includes(field ?? '');
+  const drawn = ['word', 'line', 'amount', 'note', 'document'].includes(field ?? '');
   return (
     <div style={{ ...column, padding: '4px 0' }}>
       <SelectField name="word" label="Was ist das?" value={word} onChange={choose} required error={at('word')}
@@ -167,10 +187,12 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
       )}
       {foreign && <Field name="amount" label="Damit bezahlt" value={amount} onChange={setAmount} decimals={2} currency={foreign.currency}
         required error={at('amount')} info="Wie viel der Rechnung damit bezahlt ist, in ihrer Währung." />}
-      {word === 'transfer' && (
-        <SearchSelect label="Welche Zeile auf dem anderen Konto?" value={pick} onChange={setPick} placeholder="Betrag oder Konto"
-          options={choices.lines.map((o) => ({ value: String(o.id), label: joined([o.about, day(o.day), `${formatAmount(o.amount)} ${o.currency}`]) }))} />
+      {pairs && (
+        <SearchSelect label={word === 'transfer' ? 'Welche Zeile auf dem anderen Konto?' : 'Welche Zahlung kam zurück?'} value={pick}
+          onChange={setPick} placeholder={word === 'transfer' ? 'Betrag oder Konto' : 'Name oder Tag'} error={at('line')}
+          options={pairs.map((o) => ({ value: String(o.id), label: joined([o.about, day(o.day), `${formatAmount(o.amount)} ${o.currency ?? currency}`]) }))} />
       )}
+      {word === 'returned' && <span style={quiet}>Was damit bezahlt war, wird gegengebucht und ist wieder offen.</span>}
       {free && (
         <>
           <Field name="note" label="Wer, und wofür" value={note} onChange={setNote} maxLength={200} required={free.note} error={at('note')}

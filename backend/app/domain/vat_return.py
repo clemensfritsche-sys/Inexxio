@@ -35,6 +35,9 @@ ZERO = D(0)
 #: ►► Ab wann der Unterschied zwischen Formular und Papieren kein Runden mehr ist (**unsere** Grenze, je Quartal). ◄◄
 DIFFERENCE_MAX = D("1.00")
 
+#: ►► **Der Beginn der MWST-Pflicht** (von der ESTV bestätigt): die erste Abrechnung ist das erste Quartal 2027. ◄◄
+LIABLE_FROM = date(2027, 1, 1)
+
 
 @dataclass(frozen=True)
 class Box:
@@ -147,6 +150,8 @@ class Event:
     rows: tuple[Row, ...]
     prepaid: bool = False
     gross: Optional[Decimal] = None
+    #: Eine Gutschrift: welche Rechnung (``id``) sie mindert.
+    credits: object = None
 
     @property
     def amount(self) -> Decimal:
@@ -199,12 +204,19 @@ class Prepaid:
 
     ``after`` sagt je Ereignis, was sich ändert: eine Vorauszahlung zählt, bis eine Rechnung sie deckt. Auch was nach der
     Rechnung zurückbezahlt oder behalten wurde, ist keine Vorauszahlung mehr – sonst zählte es zweimal. Gedeckt wird in der
-    Währung des Belegs; eine Kursdifferenz ist keine offene Vorauszahlung."""
+    Währung des Belegs; eine Kursdifferenz ist keine offene Vorauszahlung.
+
+    Eine zweite Schlussrechnung ersetzt die erste («Rechnung ersetzen»): beanspruchen kann dieselbe Leistung nur eine –
+    sonst gälte von zu viel bezahltem Geld nach dem Ersetzen weniger als Vorauszahlung, und seine Steuer fehlte."""
 
     held: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
     counted: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
     paid: Decimal = ZERO
     claimed: Decimal = ZERO
+    #: Was die geltende Schlussrechnung beansprucht – die nächste nimmt es zurück.
+    final: Decimal = ZERO
+    #: Je Anzahlungs- und Teilrechnung: was sie beansprucht, und was davon noch nicht gutgeschrieben ist.
+    early: dict[object, list[Decimal]] = field(default_factory=dict)
 
     def after(self, e: Event) -> list[Row]:
         """Was mit diesem Ereignis als Vorauszahlung dazukommt oder (Minus) wegfällt."""
@@ -216,6 +228,17 @@ class Prepaid:
                 self.held[r.code, r.rate][1] += sign * r.tax
         elif e.kind in (*m.INVOICE_KINDS, m.OVERPAYMENT, m.REFUND):
             self.claimed += e.amount
+            if e.kind == m.INVOICE:
+                self.claimed -= self.final
+                self.final = e.amount
+            elif e.kind in m.EARLIER_KINDS:
+                self.early[e.id] = [e.amount, e.amount]
+        elif e.kind == m.CREDIT and e.credits in self.early:
+            # Ganz gutgeschrieben beansprucht eine Anzahlung nichts mehr; ein Teil ist ein Nachlass (``services/money.counted``).
+            whole = self.early[e.credits]
+            whole[1] -= e.amount
+            if whole[1] == 0:
+                self.claimed -= self.early.pop(e.credits)[0]
         share = max(ZERO, self.paid - self.claimed) / self.paid if self.paid > 0 else ZERO
         out = []
         for key in list(self.held):
@@ -295,6 +318,18 @@ def due_day(first: date) -> date:
     des zweiten Monats danach. ◄◄"""
     after = next_start(first)
     return date(after.year, after.month + 2, 1) - timedelta(days=1)
+
+
+def unpaid(owed: dict[date, Decimal], paid: Decimal) -> dict[date, Decimal]:
+    """►► **Wie viel je eingereichtem Quartal noch offen ist** ◄◄ – zusammen nie mehr als alle Quartale minus alles Bezahlte: die ESTV
+    verrechnet Schuld und Guthaben. Bezahlt wird das älteste zuerst, offen ist darum das jüngste. Unter CHF 1 ist nichts offen."""
+    out: dict[date, Decimal] = {}
+    left = sum(owed.values(), Decimal(0)) - paid
+    for first in sorted(owed, reverse=True):
+        if (missing := min(left, owed[first])) >= 1:
+            out[first] = missing
+            left -= missing
+    return out
 
 
 # ─── Die Abrechnung ─────────────────────────────────────────────────────────────────────────────────
@@ -385,10 +420,22 @@ def hand_problem(box: str, amount: Decimal, reason: str) -> Optional[tuple[str, 
     return None
 
 
+def early_problem(day: date, way: str) -> Optional[str]:
+    """►► **Steuer auf einem Beleg von vor der MWST-Pflicht** – der Satz mit dem Weg (``way``), oder ``None``. ◄◄ Sie stünde in
+    keiner Abrechnung und bliebe für immer als Guthaben in den Büchern; dasselbe macht ein Tippfehler im Jahr."""
+    if day >= LIABLE_FROM:
+        return None
+    return (f"Der Beleg vom {day:%d.%m.%Y} stammt aus der Zeit vor der MWST-Pflicht ({LIABLE_FROM:%d.%m.%Y}): seine Steuer käme in keine "
+            f"Abrechnung. {way} Was davon abziehbar ist, kommt im ersten Quartal 2027 unter «MWST» in Ziffer 410. Stimmt das Jahr?")
+
+
 def vat_problem(gross: Decimal, vat: Decimal, day: date) -> Optional[str]:
     """►► **Kann diese MWST auf dieser Quittung stehen?** Höchstens der Normalsatz im Hundert (5 Rappen Rundung). ◄◄"""
     if vat != _round(vat) or vat < 0:
         return "Die MWST in Franken und Rappen, nicht unter 0."
+    early = early_problem(day, "Die MWST auf 0 setzen, der Betrag bleibt.") if vat else None
+    if early:
+        return early
     most = m.tax_in(gross, m.rate_of("normal", day), m.HOME_CURRENCY)
     if vat > most + D("0.05"):
         return f"So viel MWST kann nicht darin sein – bei CHF {gross:.2f} höchstens {most:.2f}."

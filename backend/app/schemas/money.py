@@ -128,8 +128,14 @@ class TermsIn(BaseModel):
                           "(0–365; 0 = sofort).")
 
 
+_REFERENCE = ("Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier "
+              "und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».")
+
+
 class ServiceIn(BaseModel):
-    """**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum."""
+    """**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden."""
+
+    reference: Optional[str] = Field(None, max_length=60, description=_REFERENCE)
 
     service_from: Optional[date] = Field(None, description="Leistungsdatum (allein) bzw. Beginn "
                                          "des Leistungszeitraums; leer = das Rechnungsdatum.")
@@ -228,6 +234,18 @@ class FeeIn(BaseModel):
     tax_code: Optional[str] = Field(None, max_length=20, description=(
         f"Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags "
         f"(`fee_codes`): {_CODES}. Bei der Annullierungsentschädigung leer."))
+    reference: Optional[str] = Field(None, max_length=60, description=_REFERENCE)
+
+
+class ReplaceIn(BaseModel):
+    """**Eine Rechnung ersetzen** – Gutschrift über die ganze alte und die neue mit der heutigen Anschrift; Positionen, Preise,
+    Steuer, Leistungszeitraum und Kurs bleiben."""
+
+    invoice: str = Field(max_length=20, description="Die Nummer der Rechnung, die ersetzt wird (9 Ziffern) – die Rechnung bzw. "
+                         "Schlussrechnung des Auftrags.")
+    business: Optional[bool] = Field(None, description="Geht die neue Rechnung an die Firma (true) oder an die Person privat (false)? "
+                                     "Leer = wie am Auftrag; nur, wo der Steuercode zur Anschrift passt.")
+    reference: Optional[str] = Field(None, max_length=60, description=_REFERENCE)
 
 
 class CancelIn(BaseModel):
@@ -243,6 +261,16 @@ class ReminderIn(BaseModel):
     """**Eine Mahnung** zu einer überfälligen Rechnung – die Stufe ergibt sich (1–3)."""
 
     invoice: str = Field(max_length=20, description="Die Nummer der Rechnung (9 Ziffern).")
+
+
+class PauseIn(BaseModel):
+    """**«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen."""
+
+    invoice: str = Field(max_length=20, description="Die Nummer der Rechnung (9 Ziffern).")
+    until: Optional[date] = Field(None, description="Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein "
+                                  "Jahr voraus); leer = ab jetzt wieder mahnen.")
+    reason: Optional[str] = Field(None, max_length=200, description="Warum nicht gemahnt wird, z. B. "
+                                  "«Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht.")
 
 
 class RefundIn(BaseModel):
@@ -283,18 +311,20 @@ class InvoiceIn(PartIn):
     mit der Mail freigegeben, ihr Papier hängt daran."""
 
     order: int = Field(description="Die Objektnummer des Auftrags, der das Papier stellt.")
-    paper: Literal["invoice", "offer", "deposit", "partial", "credit", "cancel", "reminder"] = Field(
+    paper: Literal["invoice", "offer", "deposit", "partial", "credit", "cancel", "replace", "reminder"] = Field(
         "invoice", description=(
             "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit "
             "`valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren "
             "Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung "
             "der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder "
             "`amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle "
-            "seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`)."))
+            "seine Papiere, mit `cancel`), 'replace' (Rechnung ersetzen – die neue Rechnung und die Gutschrift, "
+            "mit `replace`) oder 'reminder' (Mahnung, mit `reminder`)."))
     valid_until: Optional[date] = Field(None, description="Nur bei 'offer': gültig bis; leer = heute + "
                                         f"{_m.OFFER_DAYS} Tage.")
     credit: Optional[CreditIn] = Field(None, description="Nur bei 'credit': die Gutschrift.")
     cancel: Optional[CancelIn] = Field(None, description="Nur bei 'cancel': der Storno.")
+    replace: Optional[ReplaceIn] = Field(None, description="Nur bei 'replace': welche Rechnung ersetzt wird.")
     reminder: Optional[ReminderIn] = Field(None, description="Nur bei 'reminder': die Rechnung.")
 
 
@@ -421,6 +451,8 @@ class PaymentIn(BaseModel):
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
                                "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer "
                                "MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.")
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) "
+                                          "beantwortet ist und es wirklich eine zweite Zahlung ist.")
 
 
 class PaymentOutIn(PaymentIn):
@@ -639,11 +671,25 @@ class IssuedOut(BaseModel):
                                           "(nur an der Rechnung mit Positionen).")
     may_credit: bool = False
     credit_why: Optional[str] = Field(None, description="Warum keine Gutschrift geht (leer: sie geht).")
+    credit_whole: Optional[str] = Field(None, description="Was eine Gutschrift über den ganzen Rest danach bedeutet "
+                                        "(Anzahlungs-, Teil- und Schlussrechnung).")
+    credit_whole_why: Optional[str] = Field(None, description="Warum sich diese Anzahlungs- oder Teilrechnung nicht ganz "
+                                            "gutschreiben lässt (die Schlussrechnung hat sie abgezogen); leer: es geht.")
+    may_replace: bool = Field(False, description="«Ersetzen» geht: ganz gutschreiben und mit der heutigen Anschrift neu stellen.")
+    replace_why: Optional[str] = Field(None, description="Warum «Ersetzen» nicht geht (nur an der Rechnung am Schluss).")
+    replaced_by: Optional[str] = Field(None, description="Die Nummer der Rechnung, die sie ersetzt; leer = keine.")
+    replaces: Optional[str] = Field(None, description="Die Nummer der Rechnung, die sie ersetzt hat; leer = keine.")
+    credit_part: Optional[str] = Field(None, description="Nur an einer Anzahlungs- oder Teilrechnung: was eine "
+                                       "Gutschrift über einen Teil bedeutet (Nachlass).")
     reminders: list[ReminderOut] = Field(default_factory=list, description="Die gestellten Mahnungen.")
     reminder: Optional[NextReminderOut] = Field(None, description="Die nächste Stufe; leer = keine mehr bzw. "
                                                 "nichts offen.")
     may_remind: bool = False
     remind_why: Optional[str] = Field(None, description="Warum (noch) keine Mahnung geht – mit dem Datum.")
+    paused_until: Optional[date] = Field(None, description="Bis und mit diesem Tag wird sie nicht gemahnt; leer = "
+                                         "sie wird gemahnt.")
+    pause_reason: Optional[str] = Field(None, description="Warum sie nicht gemahnt wird.")
+    may_pause: bool = Field(False, description="«Nicht mahnen bis» lässt sich setzen (offen, «Büro»).")
     may_collect: bool = Field(False, description="Dreimal gemahnt, Frist vorbei, noch offen und kein "
                               "Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).")
     collect_part: Optional[str] = Field(None, description="Der Teil des Zahlungsbefehls im Feld "
@@ -705,6 +751,9 @@ class MoneyOut(BaseModel):
     currency_why: Optional[str] = Field(None, description="Warum sich die Währung nicht mehr ändern lässt (ein "
                                         "Papier ist freigegeben) – leer: änderbar.")
     currency_note: str = ""
+    reference: Optional[str] = Field(None, description="Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung.")
+    iban_why: Optional[str] = Field(None, description="Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht "
+                                    "hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist.")
     rate_line: Optional[str] = Field(None, description="In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder "
                                      "der Satz, dass er fehlt.")
     rate_hint: Optional[str] = Field(None, description="Woher der Kurs kommt.")
@@ -770,8 +819,9 @@ class MoneyOut(BaseModel):
     refund_amount: Optional[str] = Field(None, description="Die Überzahlung – vorbelegter Betrag.")
     refund_payee: Optional[PartyOut] = Field(None, description="Wer zuletzt bezahlt hat – vorbelegter "
                                              "Empfänger.")
-    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: «Mit Karte erstatten» an "
-                                       "der Zahlung, gebucht durch den Zahlungsdienst.")
+    refund_note: Optional[str] = Field(None, description="Zu viel bezahlt: was zu entscheiden ist (zurückzahlen "
+                                       "oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der "
+                                       "Zahlung, gebucht durch den Zahlungsdienst.")
     may_card_refund: bool = Field(False, description="«Mit Karte erstatten» geht an einer Kartenzahlung (E2).")
     card_refund_amount: Optional[str] = Field(None, description="Was sich mit Karte höchstens erstatten lässt – "
                                               "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
@@ -848,8 +898,19 @@ class CancelPreviewOut(BaseModel):
     lead: str = Field("", description="Der Satz der Mail – was beiliegt; leer, wenn kein Papier entsteht.")
 
 
+class ReplacePreviewOut(BaseModel):
+    """Die Papiere einer ersetzten Rechnung, wie sie entstünden – ohne Nummer."""
+    papers: list[PaperOut] = Field(description="Die neue Rechnung, dann die Gutschrift (keine, wenn die alte schon ganz "
+                                   "gutgeschrieben ist).")
+    old_to: list[str] = Field(description="Die Anschrift auf der alten Rechnung, Zeile für Zeile.")
+    new_to: list[str] = Field(description="Die Anschrift auf der neuen.")
+    lead: str = Field(description="Der Satz der Mail – was beiliegt und was noch zu bezahlen ist.")
+    halt: Optional[str] = Field(None, description="Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft "
+                                "fehlt, und sie fordert Geld) – sonst leer.")
+
+
 class CancelOut(BaseModel):
-    """Der Storno – die Papiere und der Abschnitt danach."""
+    """Der Storno bzw. die ersetzte Rechnung – die Papiere und der Abschnitt danach."""
     documents: list[int] = Field(default_factory=list, description="Die Objektnummern der Papiere.")
     money: MoneyOut
 

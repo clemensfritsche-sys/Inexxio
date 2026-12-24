@@ -1,8 +1,9 @@
 """►►► **Jede Sperre – EINE Stelle** (Advisory-Locks: die Räume, die Schlüssel, zwei Arten). ◄◄◄
 
 * **bis zum Ende der Transaktion** (``xact``): Start, ein Handgriff, ein Gespräch.
-* **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts, eine Aufnahme –
+* **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts –
   siehe unten.
+* **kurz** (``brief``): was am Schema schreibt (Start, Migration), wartet auf eine Tabelle nur einen Augenblick.
 * **eine Zeile** (``person``): eine Person zur Zeit – Zeiterfassung, Verträge, Personalangaben und
   Zeilen von Hand derselben Person laufen nacheinander, nie gegeneinander.
 
@@ -13,8 +14,7 @@ nebeneinander, eine neue Zahl hiesse zwei Sperren für dieselbe Sache.
 Eine Sitzung gibt ihre Verbindung beim Commit an den Pool zurück; eine Sitzungs-Sperre bliebe
 dann an einer fremden Verbindung hängen. Darum hält ``hold`` die Sperre auf einer **eigenen**
 Verbindung, bis ``let_go`` sie freigibt – und gibt eine Verbindung nie mit halber Sperre in den
-Pool zurück (dann wird sie verworfen). Leser: der Takt (``services/tick``, je Aufgabe) und das
-Abschreiben einer Aufnahme (``services/recordings``, je Aufnahme).
+Pool zurück (dann wird sie verworfen). Leser: der Takt (``services/tick``, je Aufgabe).
 """
 
 from typing import Any, Optional
@@ -23,7 +23,6 @@ from sqlalchemy import text
 
 # ─── Die Räume (zwei Schlüssel: Raum, Nummer) ────────────────────────────────────────────
 TICK = 778_899          # eine Aufgabe des Takts (``services/tick``)
-RECORDING = 778_900     # eine Aufnahme (``services/recordings``)
 HANDGRIFF = 5051        # «dieser Handgriff läuft gerade» (``services/handgriff``)
 TALK = 5052             # «die KI antwortet in diesem Gespräch» – Stream und Takt nie beide
 SPAM = 5053             # «über diese aussortierte Anfrage wird entschieden» (``services/spam``)
@@ -35,6 +34,8 @@ STEP = 5058             # die Schritte eines Auftrags: erledigen, «nicht nötig
 REMOVAL = 5059          # der Ausbau aus einem Gerät: was noch darin steckt (``services/removals``)
 BELONGS = 5060          # «gehört zu» zwischen Aufträgen, ohne Kreis (``services/orders``)
 LOOP = 5061             # eine Wiederholung: je Kette ein Schreiber (``services/loops``)
+PROPOSE = 5062          # ein Vorschlag entsteht: derselbe zweimal zugleich ist einer (``services/handgriff``)
+AUTO_MAIL = 5069        # automatische Mails an eine Adresse: zählen, dann senden (``services/auto_mail``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen
 SEAL = 778_899_003      # das Siegel des Logs (im SQL von ``domain/log``)
@@ -55,6 +56,22 @@ def xact(db: Any, space: int, number: Optional[int] = None, wait: bool = True) -
     else:
         got = db.execute(text(f"SELECT {fn}(:s, :k)"), {"s": space, "k": key(number)}).scalar()
     return True if wait else bool(got)
+
+
+#: ►► **So lange wartet, wer am Schema schreibt, auf eine Tabelle** ◄◄ (Start · Migration, ``alembic/env.py``). Kurz, weil
+#: sich hinter ihm jeder anstellt, der die Tabelle nur lesen will – und kürzer als die Suche der Datenbank nach einem
+#: Deadlock (1 s), damit er nachgibt und nie eine laufende Anfrage abbricht. Danach: alles zurück, später noch einmal.
+BRIEF = "500ms"
+
+
+def brief(db: Any) -> None:
+    """Ab hier wartet diese Transaktion auf jede Sperre höchstens ``BRIEF``."""
+    db.execute(text(f"SET LOCAL lock_timeout = '{BRIEF}'"))
+
+
+def gave_way(exc: Exception) -> bool:
+    """Scheiterte es nur an einer Sperre (Wartegrenze oder Deadlock)? – dann lohnt sich ein neuer Versuch."""
+    return getattr(getattr(exc, "orig", None), "pgcode", None) in ("55P03", "40P01")
 
 
 def person(db: Any, person_id: int) -> None:

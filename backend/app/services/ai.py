@@ -8,7 +8,7 @@
 5. **Deckel und Log:** jeder Aufruf ist ein ``ai.call`` (Handelnder ``ai`` im Namen der
    Person) mit Kosten in Franken (``chf``); der Tagesdeckel (``AI_DAILY_CAP_CHF``) zählt diese.
 6. **Lesen mit Werkzeugen** (``converse``, ``services/ai_tools``); Bedeutungs-Zahlen
-   (``embed``) und Abschreiben (``transcribe``) über Vertex AI, EINE Stelle ``_vertex``.
+   (``embed``) und Abschreiben (``transcribe``, live ``live_line``) über Vertex AI.
 
 Ohne Schlüssel, am Deckel oder bei einem Fehler gibt es keinen Vorschlag – sonst geht alles
 auch ohne KI. Warum, sagt ``problem()`` in einem Satz; ein Ausfall bleibt nie stumm.
@@ -18,14 +18,12 @@ from __future__ import annotations
 
 import base64
 import json
-import re
 import time as _time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, time, timezone
-from html import unescape
-from pathlib import Path
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, ContextManager, Iterator, Optional, TypeVar
 
 from pydantic import BaseModel
 from sqlalchemy import Float, cast, func
@@ -33,7 +31,8 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, outside
 from ..core.config import get_settings
-from ..domain import door_links
+from ..domain import door_links, file_text
+from ..domain.errors import Unavailable
 from ..models import Log, UserProfile
 from . import log
 from ..core import report
@@ -173,9 +172,9 @@ PRICES: dict[str, tuple[float, float]] = {
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00),
     "gemini-embedding-001": (0.15, 0.0),
-    # Abschreiben: Audio ist bei Gemini teurer als Text – bewusst hoch angesetzt.
-    "gemini-3.5-flash": (1.00, 6.00),
 }
+#: ►► **Was Abschreiben kostet** – USD je Minute Ton (der Anbieter rechnet nach Zeit, nicht nach Wörtern). ◄◄
+VOICE_PRICES: dict[str, float] = {"gemini-transcribe-live-1": 0.0064, "gemini-transcribe-1": 0.0032}
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50))}
 #: Franken je US-Dollar – fest; der Deckel ist ein Schutz, keine Buchhaltung.
 CHF_PER_USD = 0.80
@@ -232,23 +231,30 @@ def available(db: Session) -> bool:
 
 
 def content_of(raw: bytes, mime: str) -> Optional[dict]:
-    """**Eine Datei als Eingabe der KI** – oder ``None``, wenn sie diese Sorte nicht liest
-    (Video, STEP, Office): dann tippt der Mensch Art und Name selbst."""
+    """►► **Eine Datei als Eingabe der KI – EINE Stelle** für den Entwurf, das Gespräch und die Seiten. ◄◄ PDF und Bilder
+    sieht sie selbst, alles andere bekommt sie als Text (``domain/file_text``: Excel, Word, Mail, STEP …). ``None``:
+    diese Datei kann sie nicht lesen (``readable`` sagt warum) – dann tippt der Mensch Art und Name selbst."""
+    if mime in ("application/pdf", *IMAGE_TYPES):
+        return {"type": "document" if mime == "application/pdf" else "image", "source": {
+            "type": "base64", "media_type": mime, "data": base64.standard_b64encode(raw).decode("ascii")}}
+    text = file_text.read(raw, mime)
+    return {"type": "text", "text": text} if text else None
+
+
+def readable(raw: bytes, mime: str) -> tuple[Optional[dict], str]:
+    """►► **Die Eingabe – oder ein Satz, warum die KI diese Datei nicht lesen kann.** ◄◄ Ein PDF wird dafür geöffnet: eines
+    mit Passwort oder ein beschädigtes wiese der Anbieter ab, und im Gespräch risse es jede weitere Antwort mit."""
     if mime == "application/pdf":
-        return {"type": "document", "source": {
-            "type": "base64", "media_type": "application/pdf",
-            "data": base64.standard_b64encode(raw).decode("ascii")}}
-    if mime in IMAGE_TYPES:
-        return {"type": "image", "source": {
-            "type": "base64", "media_type": mime,
-            "data": base64.standard_b64encode(raw).decode("ascii")}}
-    if mime.startswith("text/") or mime in ("application/json", "application/xml"):
-        text = raw.decode("utf-8", "replace")
-        if mime == "text/html":
-            text = unescape(re.sub(r"<[^>]+>", " ", re.sub(
-                r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.S | re.I)))
-        return {"type": "text", "text": " ".join(text.split())[:60000]}
-    return None
+        from . import pdf
+        try:
+            if not pdf.pages(raw):
+                return None, "Das PDF ist mit einem Passwort geschützt oder beschädigt."
+        except Unavailable:             # gerade besetzt – das sagt nichts über die Datei
+            pass
+    if mime == file_text.HEIC:
+        return None, "Fotos im Format HEIC kann die KI nicht lesen – als JPEG geht es."
+    block = content_of(raw, mime)
+    return block, "" if block else "Diese Datei kann die KI nicht lesen."
 
 
 def _client(timeout: float = 90.0, retries: int = 1):
@@ -258,17 +264,48 @@ def _client(timeout: float = 90.0, retries: int = 1):
                                timeout=timeout)
 
 
+@contextmanager
+def _at_once(db: Session) -> Iterator[Session]:
+    """Eine eigene kleine Sitzung unter dem Handelnden von ``db``, sofort gespeichert (wie ``stripe_pay._note``)."""
+    from ..core.actor import act
+    from ..core.database import ACTOR_KEY, SessionLocal
+    own = SessionLocal()
+    try:
+        who = db.info.get(ACTOR_KEY) or {}
+        act(own, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
+        yield own
+        own.commit()
+    finally:
+        own.close()
+
+
+#: ►► **Wo ein ``ai.call`` gespeichert wird: sofort, in eigener Sitzung.** ◄◄ Bezahlt ist bezahlt – was ein Aufruf
+#: kostete, zählt unter dem Deckel, auch solange das Gespräch noch läuft, und auch, wenn es danach verworfen wird.
+#: (Die Tests geben hier ihre Testsitzung.)
+AT_ONCE: Callable[[Session], ContextManager[Session]] = _at_once
+
+
 def _record(db: Session, task: str, model: str, actor: Optional[UserProfile],
             usage: dict[str, Any]) -> None:
-    """Ein Aufruf ins Log – mit den Kosten in Franken (der Deckel zählt sie)."""
+    """Ein Aufruf ins Log – mit den Kosten in Franken (der Deckel zählt sie), sofort gespeichert (``AT_ONCE``). Im
+    Probelauf geht nichts hinaus und nichts wird gespeichert; geht die eigene Sitzung nicht, steht er in ``db``."""
     billed_in = (int(usage.get("in") or 0) + CACHE_READ * int(usage.get("cache_read") or 0)
                  + CACHE_WRITE * int(usage.get("cache_write") or 0))
-    chf = cost_chf(model, round(billed_in), int(usage.get("out") or 0))
+    chf = (float(usage.get("seconds") or 0) / 60 * VOICE_PRICES[model] * CHF_PER_USD if model in VOICE_PRICES
+           else cost_chf(model, round(billed_in), int(usage.get("out") or 0)))
     # **Eine Suche kostet je Abfrage** (nicht je Token) – sie zählt unter demselben Deckel.
     chf += int(usage.get("searches") or 0) * SEARCH_USD * CHF_PER_USD
     usage = {**usage, "chf": round(chf, 6)}
-    log.event(db, "ai.call", None, {"task": task, "model": model, **usage},
-              kind="ai", actor=actor.object_id if actor else None)
+    said = {"task": task, "model": model, **usage}
+    who = actor.object_id if actor else None
+    if not outside.probing():
+        try:
+            with AT_ONCE(db) as own:
+                log.event(own, "ai.call", None, said, kind="ai", actor=who)
+            return
+        except Exception as exc:                               # noqa: BLE001 – der Aufruf ist bezahlt, die Antwort gilt
+            report.warn(f"ai.call nicht sofort gespeichert – {exc!r}")
+    log.event(db, "ai.call", None, said, kind="ai", actor=who)
 
 
 def _gate() -> Optional[str]:
@@ -429,15 +466,26 @@ def _replay(content: list[Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _turn(client: Any, on_text: Optional[Callable[[str], None]], **args: Any) -> Any:
+def _turn(client: Any, on_text: Optional[Callable[[str], None]],
+          on_step: Optional[Callable[[str], None]] = None, **args: Any) -> Any:
     """Ein Zug beim Anbieter. Mit geprüfter Form (``output_format``) am Stück; Text kommt
     gestreamt, damit ihn die Person schon liest, während die KI schreibt."""
+    def web(block: Any) -> None:
+        """Der Anbieter sucht oder liest selbst: ein Schritt – was bis hier stand, war nicht die Antwort (``_texts``)."""
+        if on_step is not None and getattr(block, "type", "") == "server_tool_use":
+            on_step(SEARCH_STEP if block.name == "web_search" else WEB_STEP)
+
     if "output_format" in args:
-        return client.messages.parse(**args)
+        whole = client.messages.parse(**args)
+        for block in getattr(whole, "content", None) or []:
+            web(block)
+        return whole
     with client.messages.stream(**args) as live:
-        for piece in live.text_stream:
-            if on_text is not None and piece:
-                on_text(piece)
+        for event in live:
+            if event.type == "text" and on_text is not None and event.text:
+                on_text(event.text)
+            elif event.type == "content_block_start":
+                web(event.content_block)
         return live.get_final_message()
 
 
@@ -495,16 +543,23 @@ def _tried(turn: Callable[[float], Any], spec: "Task", deadline: float,
     return None
 
 
-def _texts(response: Any) -> str:
-    return "\n\n".join(b.text.strip() for b in getattr(response, "content", None) or []
-                       if getattr(b, "type", "") == "text" and (getattr(b, "text", "") or "").strip())
+def _texts(blocks: list[Any]) -> str:
+    """►► **Was die KI nach ihrem letzten Werkzeug sagt.** ◄◄ Davor redet sie mit sich selbst («Ergebnis ist ein
+    String; parsen»), auch wenn der Anbieter das Werkzeug in derselben Antwort ausführte (Websuche). Mit Quellen kommt
+    ein Satz in mehreren Blöcken: sie gehören ohne Lücke zusammen."""
+    out: list[str] = []
+    for b in blocks:
+        kind = getattr(b, "type", "")
+        if kind == "text":
+            out.append(getattr(b, "text", "") or "")
+        elif kind == "server_tool_use" or kind.endswith("_tool_result"):
+            out = []
+    return "".join(out).strip()
 
 
-def _spoken(response: Any, before: str) -> Optional[str]:
+def _spoken(response: Any, text: str) -> Optional[str]:
     """►► **Die Antwort an den Menschen ist, was die KI ZULETZT sagt.** ◄◄ Was sie zwischen zwei
-    Werkzeugen vor sich hin sagt, gehört nicht dazu; schweigt sie am Schluss, gilt ihr letzter Satz
-    (``before``). Eine abgebrochene Antwort sagt, dass sie abbricht."""
-    text = _texts(response) or before
+    Werkzeugen vor sich hin sagt, gehört nicht dazu; schweigt sie am Schluss, gilt ihr letzter Satz. Eine abgebrochene Antwort sagt, dass sie abbricht."""
     if response.stop_reason == "refusal" and not text:
         _PROBLEM.set("Die KI hat abgelehnt.")
     if text and response.stop_reason == "max_tokens":
@@ -542,7 +597,8 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
     extra = _options(spec, by_name, schema)
     deadline = _time.monotonic() + _left(spec.timeout)
     cached = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-    said, paused = "", ""
+    # Was seit dem letzten eigenen Werkzeug kam – über Pausen des Anbieters hinweg EINE Antwort.
+    said, blocks = "", []
     for turn in range(1, max(1, spec.rounds) + 1):
         if stopped is not None and stopped():
             _PROBLEM.set(STOPPED)
@@ -560,7 +616,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
             # Im letzten Zug gibt es keine Werkzeuge mehr – sonst endete er ohne ein Wort.
             final = {"tool_choice": {"type": "none"}} if turn == spec.rounds > 1 and "tools" in extra else {}
             response = _tried(lambda rest: _turn(
-                _client(rest, _retries(spec.retries)), on_text if schema is None else None,
+                _client(rest, _retries(spec.retries)), on_text if schema is None else None, on_step,
                 model=spec.model, max_tokens=spec.max_tokens, system=cached,
                 messages=_cached(messages), **extra, **final), spec, deadline, on_step)
             usage.update({**_tokens(response.usage), "stop": response.stop_reason, "ms": _ms(began)})
@@ -575,33 +631,28 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         usage["tools"] = [b.name for b in calls] or None
         usage["web"] = _web(getattr(response, "content", None))
         _record(db, task, spec.model, actor, usage)
-        said = _texts(response) or said
-        web = [getattr(b, "name", "") for b in getattr(response, "content", None) or []
-               if getattr(b, "type", "") == "server_tool_use"]
-        if on_step is not None and web:
-            on_step(SEARCH_STEP if "web_search" in web else WEB_STEP)
+        blocks += getattr(response, "content", None) or []
+        said = _texts(blocks) or said
         if response.stop_reason == "pause_turn":
             # Der Anbieter hat beim Lesen einer Seite pausiert: dieselbe Antwort zurück, er
             # macht dort weiter – ohne neue Nachricht (sie liefe sonst doppelt).
             messages.append({"role": "assistant", "content": _replay(response.content)})
-            paused += _texts(response) + "\n\n" if _texts(response) else ""
             continue
         if response.stop_reason == "tool_use" and calls:
-            paused = ""
+            blocks = []
             messages.append({"role": "assistant", "content": _replay(response.content)})
             messages.append({"role": "user", "content": _results(
                 by_name, calls, on_step, last=turn == spec.rounds - 1)})
             continue
         if schema is None:
-            spoken = _spoken(response, "" if paused else said)
-            return (paused + (spoken or "")).strip() or None
+            return _spoken(response, said)
         result = response.parsed_output if response.stop_reason not in ("refusal", "max_tokens") else None
         if result is None:
             _PROBLEM.set("Die KI hat abgelehnt." if response.stop_reason == "refusal"
                          else "Die Antwort der KI war unvollständig.")
         return result
     _PROBLEM.set("Die KI kam zu keinem Ergebnis (zu viel nachgeschlagen).")
-    return (paused.strip() or said or None) if schema is None else None
+    return (said or None) if schema is None else None
 
 
 # ─── Vertex AI: Bedeutungs-Zahlen und Abschreiben ────────────────────────────────────────
@@ -609,10 +660,11 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
 #: Das Hilfsmodell für Bedeutungs-Zahlen und ihre Länge (``ai_memory.embedding``).
 EMBED_MODEL = "gemini-embedding-001"
 EMBED_DIMS = 768
-#: ►► **Das Modell, das abschreibt** (Phase 4 · Sprache) – an EINER Stelle. ◄◄
-TRANSCRIBE_MODEL = "gemini-3.5-flash"
-#: Der Auftrag zum Abschreiben – wörtlich, eine Datei.
-ABSCHRIFT = (Path(__file__).resolve().parents[1] / "assets" / "ai" / "abschrift.md").read_text("utf-8")
+#: ►► **Die Modelle, die abschreiben** – live, während jemand spricht, und ein Stück Ton am Stück. ◄◄
+LIVE_MODEL = "gemini-transcribe-live-1"
+TRANSCRIBE_MODEL = "gemini-transcribe-1"
+#: Welche Sprache erwartet wird – ein Hinweis, kein Zwang (Mundart kennt der Anbieter nicht als eigene Sprache).
+VOICE_LANGUAGES = ["de-DE"]
 
 
 #: Nach einer Abweisung (nicht eingerichtet, kein Recht, Modell unbekannt) ruht ein Modell
@@ -622,12 +674,6 @@ _VERTEX_PAUSE_S = 3600.0
 _vertex_paused: dict[str, float] = {}
 #: Hat das Modell beim letzten Abschreiben den Inhalt abgelehnt (nicht: war es nicht erreichbar)?
 _REFUSED: ContextVar[bool] = ContextVar("ai_refused", default=False)
-#: Wurde beim letzten Abschreiben gefragt, und es kam nichts Brauchbares – Zeit überschritten,
-#: 5xx, 429, abgeschnitten (``MAX_TOKENS``)? Ein neuer Versuch kann helfen, aber nicht ewig.
-_FAULTED: ContextVar[bool] = ContextVar("ai_faulted", default=False)
-#: Tokens je Sekunde Audio – für die geschätzten Kosten eines Aufrufs ohne Antwort (der
-#: Deckel muss sie sehen).
-AUDIO_TOKENS_PER_SECOND = 32
 
 
 def _vertex_ready(model: str) -> bool:
@@ -639,20 +685,8 @@ def embed_ready() -> bool:
 
 
 def refused() -> bool:
-    """Hat das Modell beim letzten ``transcribe`` **den Inhalt** abgelehnt (400, blockiert, keine
-    Antwort)? Nicht: Deckel, keine Einrichtung, keine Zeit, Netz – das geht später wieder."""
+    """Hat das Modell beim letzten ``transcribe`` **den Inhalt** abgelehnt? Dann hilft kein neuer Versuch."""
     return _REFUSED.get()
-
-
-def faulted() -> bool:
-    """Wurde beim letzten ``transcribe`` gefragt, ohne brauchbare Antwort (Zeit, 5xx, 429,
-    abgeschnitten)? Nicht: abgelehnt (``refused``), nicht gefragt (Deckel, Einrichtung, Pause)."""
-    return _FAULTED.get()
-
-
-def remaining(limit: float) -> float:
-    """Wie viele Sekunden ein Aufruf jetzt noch hätte – ``limit`` oder weniger unter ``until``."""
-    return _left(limit)
 
 
 def _vertex_session():
@@ -669,7 +703,7 @@ def _vertex_problem(status: Optional[int], text: str, what: str = "Bedeutungs-Za
         return ("Vertex AI ist nicht eingerichtet oder der Dienst darf es nicht nutzen "
                 "(einmal infra/setup-vertex.sh).")
     if status == 404:
-        setting = "VERTEX_GEMINI_REGION" if model == TRANSCRIBE_MODEL else "VERTEX_REGION"
+        setting = "VERTEX_VOICE_REGION" if model in VOICE_PRICES else "VERTEX_REGION"
         return (f"Das Modell «{model}» für {what} gibt es in der Region «{region}» nicht – "
                 f"eine andere Region in {setting} setzen.")
     if status == 429:
@@ -685,34 +719,43 @@ class _VertexCall:
     data: Optional[dict[str, Any]] = None
     usage: dict[str, Any] = field(default_factory=dict)
     status: Optional[int] = None
-    #: Keine Antwort in der Zeit – die Anfrage war aber unterwegs (und kostet vermutlich).
-    timeout: bool = False
+
+
+def _vertex_blocked(db: Session, model: str, what: str) -> Optional[str]:
+    """Warum Vertex AI jetzt nicht gefragt wird (Einrichtung, Pause nach Abweisung, Deckel) – oder ``None``."""
+    if not get_settings().vertex_project:
+        return f"{what} ist nicht eingerichtet (VERTEX_PROJECT fehlt)."
+    if not _vertex_ready(model):
+        return "Vertex AI hat eben abgewiesen – in einer Stunde wieder (infra/setup-vertex.sh)."
+    cap = cap_chf()
+    if cap > 0 and spent_today(db) >= cap:
+        return "Der Tagesdeckel der KI ist erreicht – morgen wieder."
+    return None
+
+
+def _vertex_host(region: str) -> str:
+    """Eine Region hat ihre eigene Adresse; der Verbund «eu» eine andere Form."""
+    return f"aiplatform.{region}.rep.googleapis.com" if region in ("eu", "us") else f"{region}-aiplatform.googleapis.com"
 
 
 def _vertex(db: Session, *, model: str, method: str, body: dict[str, Any], limit: float,
-            least: float, what: str, region: str = "") -> _VertexCall:
+            least: float, what: str, region: str = "", version: str = "v1") -> _VertexCall:
     """►►► **Ein Aufruf an Vertex AI** (Region ``region``, sonst ``VERTEX_REGION``) – EINE Stelle für Bedeutungs-
     Zahlen und Abschreiben: Einrichtung, Pause nach Abweisung, Deckel, Zeitgrenze (``until``, kein
     zweiter Versuch), Fehler als ein Satz in ``problem()``. Ins Log schreibt der Aufrufer
     (``_record``), denn nur er kennt die Tokens. ◄◄◄"""
     outside.now("die KI")
     settings = get_settings()
-    if not settings.vertex_project:
-        _PROBLEM.set(f"{what} ist nicht eingerichtet (VERTEX_PROJECT fehlt).")
-        return _VertexCall()
-    if not _vertex_ready(model):
-        _PROBLEM.set("Vertex AI hat eben abgewiesen – in einer Stunde wieder (infra/setup-vertex.sh).")
-        return _VertexCall()
-    cap = cap_chf()
-    if cap > 0 and spent_today(db) >= cap:
-        _PROBLEM.set("Der Tagesdeckel der KI ist erreicht – morgen wieder.")
+    blocked = _vertex_blocked(db, model, what)
+    if blocked:
+        _PROBLEM.set(blocked)
         return _VertexCall()
     wait = _left(limit)
     if wait < least:
-        _PROBLEM.set(f"Keine Zeit mehr für {what} – der Takt holt es nach.")
+        _PROBLEM.set(f"Keine Zeit mehr für {what} – gleich noch einmal.")
         return _VertexCall()
     region = region or settings.vertex_region
-    url = (f"https://{region}-aiplatform.googleapis.com/v1/projects/{settings.vertex_project}"
+    url = (f"https://{_vertex_host(region)}/{version}/projects/{settings.vertex_project}"
            f"/locations/{region}/publishers/google/models/{model}:{method}")
     out = _VertexCall(asked=True)
     try:
@@ -728,7 +771,6 @@ def _vertex(db: Session, *, model: str, method: str, body: dict[str, Any], limit
     except Exception as exc:                                   # noqa: BLE001
         name = type(exc).__name__
         out.usage = {"error": name}
-        out.timeout = "timeout" in name.lower() and "connect" not in name.lower()
         _PROBLEM.set(_vertex_problem(None, str(exc), what))
         report.warn(f"ai.{method} ({model}) failed: {exc!r}")
     return out
@@ -764,70 +806,101 @@ def embed(db: Session, text: str, *, actor: Optional[UserProfile], query: bool =
     return values
 
 
-#: Was Gemini als Audio annimmt – ohne Zusätze wie ``;codecs=opus``.
-def audio_type(mime: str) -> str:
-    return (mime or "").split(";", 1)[0].strip().lower() or "audio/webm"
+# ─── Abschreiben: ein Stück Ton, oder live ─────────────────────────────────────────────────
+
+#: Nur so ist der Text ganz – jedes andere Ende (abgelehnt, abgeschnitten, unbekannt) ist keiner.
+_WHOLE = frozenset({"", "STOP"})
+#: So endet er, wenn die Aufnahme für eine Antwort zu lang war.
+_TOO_LONG = frozenset({"MAX_TOKENS", "CONTINUATION"})
 
 
-#: Ein Ende, das keinen Text bringt: Gemini hat den Inhalt abgelehnt.
-_BLOCKED = frozenset({"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII",
-                      "IMAGE_SAFETY", "OTHER"})
+def voice_config(words: list[str]) -> dict[str, Any]:
+    """Wie abgeschrieben wird – dieselbe Form live und am Stück: die Sprache und die Namen des Hauses."""
+    return {"languageCodes": VOICE_LANGUAGES, **({"customVocabulary": words} if words else {})}
 
 
-def _transcript(data: dict[str, Any]) -> tuple[Optional[str], dict[str, Any]]:
-    """Der Text und die Tokens aus der Antwort von ``generateContent`` – ``None``: abgelehnt."""
-    meta = data.get("usageMetadata") or {}
-    usage = {"in": int(meta.get("promptTokenCount") or 0),
-             "out": int(meta.get("candidatesTokenCount") or 0) + int(meta.get("thoughtsTokenCount") or 0)}
+def swiss(text: str) -> str:
+    """Schweizer Schreibweise: nie «ß» (das Modell nimmt dafür keinen Auftrag an)."""
+    return text.replace("ß", "ss").replace("ẞ", "SS")
+
+
+def _transcript(data: dict[str, Any]) -> tuple[Optional[str], str]:
+    """Der Text aus der Antwort und wie sie endete – ``None``: abgelehnt oder abgeschnitten, nie still übernommen."""
     candidates = data.get("candidates") or []
-    if (data.get("promptFeedback") or {}).get("blockReason") or not candidates:
-        return None, {**usage, "stop": (data.get("promptFeedback") or {}).get("blockReason") or "none"}
-    first = candidates[0]
-    usage["stop"] = first.get("finishReason")
-    if first.get("finishReason") in _BLOCKED or first.get("finishReason") == "MAX_TOKENS":
-        return None, usage            # abgelehnt – oder abgeschnitten: nie still übernehmen
-    parts = (first.get("content") or {}).get("parts") or []
-    text = "".join(str(p.get("text") or "") for p in parts if not p.get("thought"))
-    return text.strip(), usage
+    blocked = (data.get("promptFeedback") or {}).get("blockReason")
+    if blocked:
+        return None, str(blocked)
+    if not candidates:
+        return "", "none"                       # Stille: nichts gesagt
+    stop = str(candidates[0].get("finishReason") or "")
+    if stop not in _WHOLE:
+        return None, stop
+    parts = (candidates[0].get("content") or {}).get("parts") or []
+    said = [str(p.get("text") or (p.get("audioTranscription") or {}).get("text") or "") for p in parts]
+    return swiss("".join(said)).strip(), stop
 
 
-def transcribe(db: Session, raw: bytes, mime: str, *, actor: Optional[UserProfile],
-               seconds: float = 0.0) -> Optional[str]:
-    """►►► **Gesprochenes abschreiben** (Gemini über Vertex AI, ``VERTEX_GEMINI_REGION``,
-    leer: ``VERTEX_REGION``) – der Text (leer bei Stille) oder ``None``: ``problem()`` sagt
-    warum, ``refused()`` ob Gemini den Inhalt ablehnte (kein zweiter Versuch hilft),
-    ``faulted()`` ob ohne brauchbare Antwort (ein neuer Versuch kann helfen). Dieselbe Tür:
-    Deckel, ``until``, Pause nach Abweisung, ein ``ai.call`` – ohne Antwort mit den aus
-    ``seconds`` geschätzten Kosten. ◄◄◄"""
+def transcribe(db: Session, raw: bytes, mime: str, *, actor: Optional[UserProfile], seconds: float,
+               words: list[str]) -> Optional[str]:
+    """►►► **Ein Stück Ton abschreiben** (Google, Region ``VERTEX_VOICE_REGION``) – der Text (leer bei Stille) oder
+    ``None``: ``problem()`` sagt warum, ``refused()``, ob ein neuer Versuch nichts hilft. Dieselbe Tür wie alles:
+    Deckel, ``until``, Pause nach Abweisung, ein ``ai.call``. Gegangen wird direkt am Dienst: eine lange Tondatei darf
+    Minuten brauchen (das Hosting schnitte nach 60 s ab). ◄◄◄"""
     _PROBLEM.set("")
     _REFUSED.set(False)
-    _FAULTED.set(False)
-    settings = get_settings()
-    body = {"systemInstruction": {"parts": [{"text": ABSCHRIFT.strip()}]},
-            "contents": [{"role": "user", "parts": [
-                {"inlineData": {"mimeType": audio_type(mime),
-                                "data": base64.standard_b64encode(raw).decode("ascii")}},
-                {"text": "Schreibe diese Aufnahme ab."}]}],
-            "generationConfig": {"maxOutputTokens": 16384}}
+    body = {"contents": [{"role": "user", "parts": [
+                {"inlineData": {"mimeType": mime, "data": base64.standard_b64encode(raw).decode("ascii")}}]}],
+            "generationConfig": {"audioTranscriptionConfig": voice_config(words)}}
     began = _time.monotonic()
-    call = _vertex(db, model=TRANSCRIBE_MODEL, method="generateContent", body=body, limit=55.0,
-                   least=10.0, what="Abschreiben",
-                   region=settings.vertex_gemini_region or settings.vertex_region)
+    call = _vertex(db, model=TRANSCRIBE_MODEL, method="generateContent", body=body, limit=240.0, least=5.0,
+                   what="Abschreiben", region=get_settings().vertex_voice_region, version="v1beta1")
     if not call.asked:
         return None
     text: Optional[str] = None
-    usage = call.usage
+    usage: dict[str, Any] = dict(call.usage)
     if call.data is not None:
-        text, usage = _transcript(call.data)
+        text, usage["stop"] = _transcript(call.data)
         if text is None:
-            _REFUSED.set(usage.get("stop") != "MAX_TOKENS")
-            _FAULTED.set(usage.get("stop") == "MAX_TOKENS")
-            _PROBLEM.set(f"Gemini hat die Aufnahme nicht abgeschrieben ({usage.get('stop')}).")
+            _REFUSED.set(True)
+            _PROBLEM.set("Die Aufnahme ist zu lang – in kürzeren Teilen hochladen." if usage["stop"] in _TOO_LONG
+                         else f"Google hat die Aufnahme nicht abgeschrieben ({usage['stop']}).")
     elif call.status == 400:
         _REFUSED.set(True)
-    elif call.status not in (401, 403, 404):
-        _FAULTED.set(True)                        # Zeit, 5xx, 429, Netz
-        if call.timeout:
-            usage = {**usage, "in": int(seconds * AUDIO_TOKENS_PER_SECOND), "estimated": True}
-    _record(db, "transcribe", TRANSCRIBE_MODEL, actor, {**usage, "ms": _ms(began)})
+    _record(db, "transcribe", TRANSCRIBE_MODEL, actor, {**usage, "seconds": round(seconds, 1), "ms": _ms(began)})
     return text
+
+
+def live_blocked(db: Session) -> Optional[str]:
+    """Warum jetzt nicht live mitgeschrieben wird – oder ``None``."""
+    outside.now("die KI")
+    return _vertex_blocked(db, LIVE_MODEL, "Mitschreiben")
+
+
+def live_line(words: list[str]) -> tuple[str, dict[str, str], dict[str, Any]]:
+    """►► **Die Leitung zum Mitschreiben**: Adresse, Anmeldung und die erste Nachricht – der Rest ist
+    ``services/dictation``. ◄◄ Ohne ``sessionResumption``: sonst hielte Google die Aufnahme einen Tag."""
+    settings = get_settings()
+    region = settings.vertex_voice_region
+    session = _vertex_session()
+    if not session.credentials.valid:
+        from google.auth.transport.requests import Request
+        session.credentials.refresh(Request())
+    url = f"wss://{_vertex_host(region)}/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent"
+    model = f"projects/{settings.vertex_project}/locations/{region}/publishers/google/models/{LIVE_MODEL}"
+    setup = {"setup": {"model": model, "generationConfig": {"responseModalities": ["TEXT"]},
+                       "inputAudioTranscription": voice_config(words)}}
+    return url, {"Authorization": f"Bearer {session.credentials.token}"}, setup
+
+
+def live_refused(status: Optional[int]) -> str:
+    """Google liess uns nicht herein – der Satz dazu; nach einer Abweisung ruht das Modell eine Stunde (und meldet sich
+    einmal: die Sicherheitskopie deckte es sonst still zu)."""
+    if status in (401, 403, 404):
+        _vertex_paused[LIVE_MODEL] = _time.monotonic() + _VERTEX_PAUSE_S
+        report.error(f"Diktieren live: Google weist ab ({status}) – eine Stunde Pause, solange am Stück.")
+    return _vertex_problem(status, "", "Mitschreiben", LIVE_MODEL, get_settings().vertex_voice_region)
+
+
+def live_done(db: Session, actor: UserProfile, usage: dict[str, Any]) -> None:
+    """Ein Diktat ist zu Ende – sein ``ai.call`` (Sekunden, Kosten, wie lange bis zum ersten Wort und zum Schluss)."""
+    _record(db, "dictation", LIVE_MODEL, actor, usage)

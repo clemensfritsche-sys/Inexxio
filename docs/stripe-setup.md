@@ -43,7 +43,7 @@ restricted key** genau diese Rechte setzen, alles andere «None»:
 
 | Bereich | Recht | wofür |
 |---|---|---|
-| Checkout Sessions | **Write** | `stripe.checkout.Session.create` (`stripe_pay.checkout`) und `retrieve` (`returned`) – Write schliesst Read ein |
+| Checkout Sessions | **Write** | `stripe.checkout.Session.create` (`stripe_pay.checkout`) und `retrieve` (`returned`), `expire` (`_close`: das frühere Zahlfeld) – Write schliesst Read ein |
 | Charges | **Read** | was eine Zahlung ist, lesen (Erstattungen einer Zahlung) |
 | Refunds | **Write** | «Mit Karte erstatten» (`stripe.Refund.create`, `stripe_pay.card_refund`) und die Erstattungen einer Zahlung lesen (`Refund.list` im Webhook) |
 
@@ -228,12 +228,14 @@ gebuchten Zahlung – Meldung `error`, nichts gebucht) · `reported` (Anfechtung
 > derselbe Dialog erstattet nie zweimal) und schreibt `money.refund_sent` (`re_…`) bzw. bei einem Fehler
 > `money.refund_failed`; ein Fehler des Dienstes ist ein deutscher Satz am Betrag (auch `idempotency_error`),
 > ein verbrauchter Schlüssel wird abgewiesen (`key`) – die Oberfläche zieht einen neuen. Fehlt `sent`, verknüpft
-> der Webhook die Erstattung über `metadata.key`. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
+> der Webhook die Erstattung über `metadata.key`. Antwortet der Dienst nicht, bleibt sie ausgelöst; derselbe Dialog fragt mit demselben Schlüssel noch einmal, ein neuer sieht zuerst mit `Refund.list` nach. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
 > **Gebucht wird nur durch `charge.refunded` bzw. `charge.refund.updated`** – dieselbe Quelle wie für eine
 > Erstattung, die jemand im Dashboard auslöst (das geht weiterhin). Ein Endpoint, der diese zwei Ereignisse nicht
 > hört, lässt die Rechnung «überzahlt» und die Erstattung «ausgelöst» stehen. Jedes andere
 Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
 brächte Stripe nur dazu, es endlos erneut zuzustellen.
+**Eine Ausnahme:** unser Geld, das sich (noch) nicht buchen liess (`unbooked`, z. B. die Erstattung vor ihrer Zahlung),
+antwortet `500` – Stripe stellt dieselbe Meldung später noch einmal zu.
 
 > **Bis der Endpoint steht, ist die Zahlung eine Einbahnstrasse**: die Karte kassiert, aber
 > die Buchung entsteht erst mit der Rückmeldung — der Vorgang bliebe auf «offen» stehen.
@@ -316,7 +318,8 @@ nicht (`stripe_pay.offer` gibt `None`).
    Zahlung ist eingegangen und wird verbucht.»; der Knopf ist weg.
 5. Der **Webhook** bucht – nicht der Browser: am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz.
    Bleibt sie aus, im Dashboard unter Webhooks nachsehen (§3).
-6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da.
+6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da. Ein Zahlfeld gilt 30 Minuten;
+   ein neues schliesst das vorige derselben Rechnung.
 7. Mit `?lang=fr` geöffnet spricht das Zahlfeld Französisch, und die Rückkehr bleibt französisch.
 
 ## Was es bewusst NICHT gibt

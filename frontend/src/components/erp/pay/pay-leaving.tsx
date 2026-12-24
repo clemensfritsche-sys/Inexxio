@@ -15,10 +15,11 @@
  */
 import { type ReactNode, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FilePlus2, FileSignature, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, FilePlus2, FileSignature, ShieldCheck } from 'lucide-react';
 import { TodoChip } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { useErpNav } from '@/components/erp/obj-id';
 import { ActionButton } from '@/components/erp/ui/action';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
@@ -115,9 +116,15 @@ function TaskRow({ item, title, text, action, tip }: {
   );
 }
 
+/** **Freigegeben wird an der Gesellschaft** – der Knopf öffnet dort den Lohnlauf. */
+function ToRun({ company }: { company: number | null }) {
+  const nav = useErpNav();
+  return nav && company != null ? <ActionButton icon={ArrowRight} label="Zum Lohnlauf" onClick={() => nav(company, 'lohn')} /> : null;
+}
+
 /** **Eine Aufgabe des Austritts** – je Art ihr Satz und, wo es eine gibt, ihre Handlung. */
-function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
-  item: TodoItem; person: number; funds: Funds;
+function LeavingTask({ item, person, company, funds, death, onFile, onCompose }: {
+  item: TodoItem; person: number; company: number | null; funds: Funds;
   death?: { months: number; amount: string } | null;
   onFile: (f: Filing) => void; onCompose: () => void;
 }) {
@@ -130,9 +137,11 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
   }
   switch (art) {
     case 'pay-final': return <TaskRow item={item} title="Schlussabrechnung"
-      text="Im Lohnlauf der Gesellschaft freigeben und mit eigener Zahlungsdatei auszahlen – freigebbar ab dem Zahltag." />;
-    case 'pay-late': return <TaskRow item={item} title="Nachlauf offen"
-      text="Die Schlussabrechnung rechnet heute anders als in der Zahlungsdatei – von Hand richtigstellen; der Lohnausweis wartet darauf." />;
+      text="Im Lohnlauf der Gesellschaft freigeben und mit eigener Zahlungsdatei auszahlen – freigebbar ab dem Zahltag."
+      action={<ToRun company={company} />} />;
+    case 'pay-late': return <TaskRow item={item} title="Nachlauf"
+      text={`Die Schlussabrechnung rechnet heute anders als ausbezahlt – im Lohnlauf ${item.name ?? 'der Gesellschaft'} den Nachlauf freigeben und auszahlen; der Lohnausweis wartet darauf.`}
+      action={<ToRun company={company} />} />;
     case 'pay-void': return <TaskRow item={item} title="Kündigung nichtig"
       text={<>Neu kündigen ab <span className="ix-tnum">{day(item.since)}</span> – als «Ändern ab …» an der Kündigung.</>}
       tip="Eine Sperrfrist (Krankheit, Unfall, Militär …) wurde nachgetragen: die Kündigung fiel hinein und ist nichtig (OR 336c Abs. 2)." />;
@@ -188,7 +197,7 @@ export function PayLeaving({ person, me, facts, time, todo }: {
     <Sect title="Austritt" info="Aus der Kündigung folgt der Austrittstag – an ihm endet die Anstellung; danach, was beim Austritt zu tun ist – jede Aufgabe geht, sobald sie erledigt ist.">
       <ExitDay person={person} facts={facts} />
       {tasks.map((i) => (
-        <LeavingTask key={i.key} item={i} person={person} funds={funds} death={pay.data?.death_pay}
+        <LeavingTask key={i.key} item={i} person={person} company={company} funds={funds} death={pay.data?.death_pay}
           onFile={setFiling} onCompose={() => setCompose(true)} />
       ))}
       {filing && (

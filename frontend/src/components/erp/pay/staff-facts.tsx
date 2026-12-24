@@ -20,6 +20,8 @@ import { Check, CircleSlash, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ACT_H, ActionButton, RowActions } from '@/components/erp/ui/action';
+import { IbanField } from '@/components/erp/iban-field';
+import { IdentText } from '@/components/erp/ident-text';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
 import { currentLang, useT, useWords } from '@/lib/lang';
@@ -34,6 +36,7 @@ import { Pill, QuietButton } from '../time/time-ui';
 import { NoticePreview, noticeShows, noticeValue, useNoticePreview } from './pay-notice';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 import { SEP } from '@/lib/words';
+import { groupIban } from '@/lib/ident';
 
 type Kind = StaffFactKind;
 /** Die Felder einer Art – je Art aus dem Schema; fehlt eine Art dort, baut es nicht. */
@@ -85,8 +88,9 @@ function summary(kind: Kind, v: Record<string, unknown> | null, t: ReturnType<ty
     const x = v[f.key];
     if (x == null || x === '' || f.pick === 'document') return [];
     if (kind === 'child' && (f.key === 'first_name' || f.key === 'last_name')) return [];   // steht im Titel
-    if (f.key === 'iban') return [String(x).replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ')];
+    if (f.key === 'iban') return [groupIban(String(x))];
     if (f.type === 'boolean') return x ? [title(w, kind, f.key)] : kind === 'church' ? [t('kein Mitglied')] : [];
+    if (f.type === 'number') return [`${title(w, kind, f.key)} ${x}`];
     if (f.type === 'date') return [`${f.key === 'born' ? '' : `${title(w, kind, f.key)} `}${dayText(String(x))}`.trim()];
     if (f.pick === 'country') return [(Array.isArray(x) ? x : [x]).map((c) => country(String(c))).join(', ')];
     if ('enum' in f) return [choice(w, kind, f.key, String(x))];
@@ -155,7 +159,7 @@ function FactField({ kind, f, factKey, d, set, fe, docs }: {
   const l = title(w, kind, f.key);
   const v = String(d[f.key] ?? '');
   if (f.type === 'boolean') {
-    return <YesNo label={l} info={f.description} value={d[f.key] as boolean | null}
+    return <YesNo label={l} info={f.description} value={d[f.key] as boolean | null} optional={f.key === 'deduct_ok'}
       onChange={(x) => set(f.key, x)} error={fe(name)} />;
   }
   if (f.type === 'date') {
@@ -183,6 +187,10 @@ function FactField({ kind, f, factKey, d, set, fe, docs }: {
       : ('enum' in f ? f.enum : []).map((o) => ({ value: o, label: choice(w, kind, f.key, o) }));
     return <SelectField name={name} label={l} info={f.description} value={v} required={f.required}
       onChange={(x) => set(f.key, x)} error={fe(name)} options={[{ value: '', label: t('Wählen …') }, ...opts]} />;
+  }
+  if (f.key === 'iban') {
+    return <IbanField name={name} label={l} info={f.description} value={v} required={f.required}
+      onChange={(x) => set(f.key, x)} error={fe(name)} />;
   }
   return <Field name={name} label={l} info={f.description} value={v} required={f.required}
     onChange={(x) => set(f.key, x)} error={fe(name)}
@@ -313,8 +321,8 @@ function FactRow({ kind, title: name, chain, missing, admin, open, error, onOpen
   const meta = !head ? undefined : gone ? t('gibt es nicht mehr')
     : `${summary(kind, head.value ?? null, t, w, country)}${head.correction ? `${SEP}${t('berichtigt')}` : ''}`;
   return (
-    <div style={{ display: 'grid', gap: 4 }} data-where-kind={`staff.${kind}`}>
-      <FactLine title={name} value={meta} state={state}
+    <div style={{ display: 'grid', gap: 4, scrollMarginTop: 120 }} data-where-kind={`staff.${kind}`} data-todo={`staff.${kind}`}>
+      <FactLine title={name} value={meta && <IdentText text={meta} />} state={state}
         date={head ? t('ab {tag}', { tag: dayText(head.valid_from) }) : undefined}
         actions={head && !open ? (
           <RowActions>

@@ -15,8 +15,11 @@ Die KI fragt mit dem Akteur, für den sie arbeitet – sie sieht nie mehr als er
 
 from __future__ import annotations
 
-from sqlalchemy import and_, exists, or_
-from sqlalchemy.orm import Query, aliased
+import re
+from typing import Any, Iterable
+
+from sqlalchemy import and_, any_, exists, func, literal, not_, or_
+from sqlalchemy.orm import Query, Session, aliased
 
 from ..domain import documents as dd
 from ..models import Document, DocumentRef, UserProfile
@@ -28,6 +31,12 @@ from . import viewers as lock
 #: sie hängt, und der Admin (``policy`` «private»). Ein Teil, der hier nicht steht, gehört zu
 #: einem Datensatz, den jedes Personal sieht. ◄◄◄
 PRIVATE = frozenset(dd.PRIVATE_PARTS)
+_SIGNED = re.compile(dd.SIGNED_PART)
+
+
+def _by_name(part: str, viewer: UserProfile, viewers: list[int] | None) -> bool:
+    """Der Zahlungsauftrag der Löhne (``dd.SIGNED_PART``) – für die Person, die in seinem Schloss steht."""
+    return viewer.object_id in (viewers or ()) and _SIGNED.match(part or "") is not None
 
 
 def may(viewer: UserProfile | None, refs: list[DocumentRef], *,
@@ -36,9 +45,24 @@ def may(viewer: UserProfile | None, refs: list[DocumentRef], *,
     if not policy.is_staff(viewer) or not lock.sees(viewer, viewers):
         return False
     for ref in refs:
-        if dd.part_kind(ref.part) in PRIVATE and not policy.may(viewer, "private", ref.object_id):
+        if (dd.part_kind(ref.part) in PRIVATE and not policy.may(viewer, "private", ref.object_id)
+                and not _by_name(ref.part, viewer, viewers)):
             return False
     return True
+
+
+def closed(db: Session, docs: Iterable[Any]) -> set[int]:
+    """►► **Welche Dokumente sind vertraulich?** – mit Schloss, oder mit einer aktiven Referenz an einem privaten
+    Teil (``docs``: Dokumente oder Zeilen mit ``id`` und ``viewers``). ◄◄ ``record_labels`` nennt ihren Namen nicht,
+    ihre Datei hat nur eine befristete Adresse (``attachments.sealed_url``). Gibt die ``id`` der betroffenen zurück."""
+    docs = list(docs)
+    out = {d.id for d in docs if d.viewers is not None}
+    rest = {d.id for d in docs} - out
+    if rest:
+        out |= {i for (i,) in db.query(DocumentRef.document_id).filter(
+            DocumentRef.document_id.in_(rest), DocumentRef.is_active.is_(True),
+            or_(*[DocumentRef.part.like(f"{kind}:%") for kind in PRIVATE]))}
+    return out
 
 
 def visible(query: Query, viewer: UserProfile | None) -> Query:
@@ -55,5 +79,7 @@ def visible(query: Query, viewer: UserProfile | None) -> Query:
         ref.is_active.is_(True),
         or_(*[ref.part.like(f"{kind}:%") for kind in PRIVATE]),
         ref.object_id != (viewer.object_id or 0),
+        not_(and_(ref.part.op("~")(dd.SIGNED_PART),
+                  func.coalesce(literal(viewer.object_id or 0) == any_(Document.viewers), False))),
     )).correlate(Document)
     return query.filter(~forbidden)

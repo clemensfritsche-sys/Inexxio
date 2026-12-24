@@ -11,7 +11,7 @@
 | Umgebung | Branch    | GCP-/Firebase-Projekt | Adresse                       | Freigabe |
 |----------|-----------|-----------------------|-------------------------------|----------|
 | dev      | `develop` | `inexxio-dev`         | https://inexxio-dev.web.app   | Push     |
-| prod     | `main`    | `inexxio-prod`        | https://inexxio-prod.web.app  | Push + Freigabe (Environment `production`) |
+| prod     | `main`    | `inexxio-prod`        | https://inexxio-prod.web.app  | Start von Hand (Actions → «Deploy → Production» → `main`) |
 
 Je Umgebung, alles in **europe-west6 (Zürich)**:
 
@@ -23,13 +23,11 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
   `backend`), angebunden über den Unix-Socket (`--add-cloudsql-instances`).
 - **Dateien**: Bucket `<projekt>-files` (privat, `FILES_BUCKET`, `docs/dokumente.md`; Soft
   Delete bleibt dort – für Dokumente).
-- **Aufnahmen**: eigener Bucket `<projekt>-recordings` (privat, **ohne Soft Delete**, Lebensdauer
-  1 Tag, `RECORDINGS_BUCKET`, `infra/setup-sprache.sh`) – Audio liegt nie im Datei-Bucket.
 - **Secrets**: Secret Manager, als Umgebungsvariablen eingebunden. Pflicht: `DATABASE_URL`;
   dev ausserdem `FIREBASE_PROJECT_ID` (prod setzt es als Wert). Optional – auf beiden Seiten
   dieselbe Liste, eingebunden nur, wenn es sie gibt: `GOOGLE_CLIENT_ID`/`_SECRET` (Gmail),
   `ANTHROPIC_API_KEY` (KI), `GOOGLE_MAPS_API_KEY` (Adress-Suche), `LINK_SECRET` (signierte
-  Links), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ONSHAPE_ACCESS_KEY`/`ONSHAPE_SECRET_KEY`
+  Links; ohne es lassen sich Claude und Postfächer nicht verbinden), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ONSHAPE_ACCESS_KEY`/`ONSHAPE_SECRET_KEY`
   (Onshape, API-Schlüssel des Unternehmenskontos); `STRIPE_PUBLISHABLE_KEY` auf prod als
   Secret, auf dev als Wert im Workflow (kein Geheimnis). Ein Name bleibt bei seiner Form:
   Cloud Run weist es ab, wenn eine Variable von «Secret» auf «Wert» wechselt. Welche es
@@ -41,16 +39,20 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
 ## Der Ablauf
 
 1. **Das Gate** (`quality.yml`) – auch auf jedem Push eines Feature-Branches und jedem Pull
-   Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, pytest gegen PostgreSQL –
-   das Schema bauen die Migrationen –, generierte Dateien) und Website (Tests, Astro,
+   Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, generierte
+   Dateien), Backend-Tests in zwei Teilen (pytest gegen PostgreSQL, das Schema bauen die Migrationen) und Website (Tests, Astro,
    Abdrucke, Build) laufen parallel. Aus dem Deploy aufgerufen baut es nicht selbst.
-2. Prod: **Freigabe** (Environment `production`).
+2. Prod: **Start von Hand** auf `main`; ein anderer Branch wird abgewiesen. Der Merge allein rollt nichts aus.
 3. **Build** (`deploy.yml`): Website und Frontend mit den Werten der Umgebung, zusammengeführt
    zur Hosting-Ausgabe (Artefakt); dev mit `X-Robots-Tag: noindex`, prod mit dem
    `/api/**`-Rewrite auf den Prod-Dienst. Scheitert er, ist nichts ausgerollt.
 4. **Backend**: Bild bauen (die GeoIP-Tabelle je Monat aus dem Cache), Cloud Run, danach
    **steht die Datenbank auf dem Stand des Codes?** (`scripts/check-schema.sh` liest
    `/health` → `schema`, `revision`, `head`). Sonst rot.
+   **Ein Deploy hält das laufende ERP nicht an**: Migration und Start warten auf eine gesperrte Tabelle je Versuch nur eine
+   halbe Sekunde (`core/locks.BRIEF`) und versuchen es rund eine Minute lang wieder. Wird sie nicht frei, ist der Deploy rot
+   und die bisherige Revision läuft weiter: später noch einmal starten.
+   Dafür braucht es PostgreSQL ab 14 (`CREATE OR REPLACE TRIGGER`).
 5. **Hosting**: genau die Ausgabe aus 3 nach Firebase Hosting.
 6. **Takt** (neben dem Hosting, nach dem Backend): der Cloud-Scheduler-Job `inexxio-tick`
    angelegt oder nachgeführt (siehe «Der Takt»). Scheitert er, geht das Hosting trotzdem
@@ -116,6 +118,23 @@ gcloud secrets versions access latest --secret DATABASE_URL --project inexxio-de
 gcloud run services update inexxio-backend-dev --region europe-west6 --project inexxio-dev \
   --update-labels=rotated=$(date +%s)
 ```
+
+### Nach einer Wiederherstellung (von Hand, bevor wieder jemand arbeitet)
+
+Eine wiederhergestellte Datenbank kennt nicht, was nach ihrem Stand geschah. Kunden, Stripe und die Bank kennen es. Darum möglichst auf
+die Minute vor dem Schaden zurück, nicht auf die Sicherung der Nacht. Dann, in dieser Reihenfolge:
+
+1. **Die Zeit dazwischen feststellen** (Stand der Datenbank bis jetzt) und niemanden Papiere stellen lassen, bis Punkt 2 erledigt ist.
+2. **Nummern nicht zweimal vergeben.** Die Objektnummern laufen ab dem alten Stand weiter. Eine Rechnung, die in der Zwischenzeit
+   hinausging, trüge sonst dieselbe Nummer wie ein neues Ding. Die höchste Nummer suchen, die schon aussen ist (Ordner «Gesendet» der
+   Postfächer), und den Zähler darüber setzen: `SELECT setval('object_id_seq', <höchste Nummer aussen + 100>)`. Lücken sind erlaubt, eine doppelte Nummer nicht.
+3. **Papiere der Zwischenzeit nacherfassen.** Eine Rechnung, die beim Kunden liegt, im ERP aber fehlt: neu stellen (sie bekommt eine neue
+   Nummer), dem Kunden sagen, dass sie die alte ersetzt, und die alte Mail als Dokument an den Auftrag legen.
+4. **Kartenzahlungen nachholen.** Gebucht wird nur durch die Meldung von Stripe. Im Stripe-Dashboard unter Entwickler, Webhooks, die
+   Ereignisse der Zwischenzeit (`checkout.session.completed`, `charge.refunded`) erneut senden; schon Gebuchtes bucht das ERP nicht doppelt.
+5. **Bankdateien neu einlesen.** Alle Auszüge ab dem Stand der Datenbank noch einmal: was schon da ist, wird erkannt.
+6. **Prüfen.** An der Gesellschaft unter «Bank» und «Bücher»: Kontostand gleich Auszug, kein Hinweis auf eine Prüfsumme. Fehlt eine Datei im
+   Speicher, meldet sie der Takt (nächster Abschnitt). Was die Zeiterfassung und der Lohn in der Zwischenzeit hatten, tragen die Personen nach.
 
 ### Belege schützen (einmal je Umgebung – noch nicht ausgeführt)
 
@@ -234,29 +253,13 @@ Es schaltet Vertex AI ein und gibt `cloudrun-backend@` die Rolle `roles/aiplatfo
 das geht alles – nur die ähnlichen Fälle fehlen; nach einer Abweisung fragt das Backend eine
 Stunde lang nicht mehr (kein Fehlversuch je Takt im Log). Kosten: Rappen im Monat.
 
-## Sprache (Phase 4): Aufnahmen abschreiben
+## Diktieren
 
-Gesprochenes wird Text (`docs/konzept/phase4-bauplan.md`): der Browser schickt die Aufnahme in
-Stücken (alle 30 s) an das Backend, das legt sie in einem **eigenen Bucket**
-`<projekt>-recordings` unter `recordings/<Aufnahme>/<Abschnitt>-<Stück>` ab (`RECORDINGS_BUCKET`,
-setzt der Deploy); **Gemini** (`gemini-3.5-flash`) schreibt über **Vertex AI** im eigenen Projekt
-ab (dieselbe Einrichtung wie oben, `infra/setup-vertex.sh`; Eingaben nicht zum Training; Region
-`VERTEX_GEMINI_REGION`, leer = `VERTEX_REGION`), derselbe Deckel in Franken. Vom Gesprochenen
-bleibt nur der Text: das Backend löscht die Stücke nach der Abschrift und im Takt (spätestens
-nach einem Tag). Einmal je Projekt in Cloud Shell:
-
-```bash
-bash infra/setup-sprache.sh inexxio-dev
-```
-
-Es legt `<projekt>-recordings` an (europe-west6, privat, **ohne Soft Delete** – gelöschtes Audio
-ist wirklich weg), setzt die Lebensdauer-Regel «nach 1 Tag löschen» als Netz darunter und gibt
-`cloudrun-backend@` `roles/storage.objectAdmin` **nur auf diesem Bucket**; eine frühere Regel
-«`recordings/`» im Datei-Bucket entfernt es. **Warum ein eigener Bucket:** der Datei-Bucket hält
-gelöschte Objekte per Soft Delete eine Woche wiederherstellbar – richtig für Dokumente, falsch für
-Audio, das nach einem Tag weg sein muss. Fehlt der Bucket (noch), liegen die Stücke in der
-Datenbank (`recording_chunks.data`) – nie verloren, nie im Datei-Bucket. Kosten: Rappen je Stunde
-Gesprochenes (Audio-Tokens, Preis in `backend/app/services/ai.py`, `PRICES`).
+Einrichtung wie oben (`infra/setup-vertex.sh`), sonst nichts: der Ton geht durch das Backend an Vertex AI im EU-Verbund
+(`VERTEX_VOICE_REGION`, `eu`) und wird nirgends gespeichert. Die Leitung ist ein WebSocket direkt am Cloud-Run-Dienst: darum
+`--timeout 900s` (sie zählt als eine Anfrage) und `wss://` des eigenen Dienstes in der CSP (setzt der Deploy). Kosten: gut ein halber
+Rappen je Minute, unter dem Tagesdeckel. Die früheren Buckets `<projekt>-recordings` liest niemand mehr – sie sind leer und können
+von Hand weg.
 
 ## Anmeldung der Deploys ohne Schlüssel (Workload Identity)
 
@@ -324,6 +327,18 @@ Funktionen und Trigger des Logs. Nach Migration 167 (die alten Tabellen sind weg
 `alembic downgrade 165` über beide: 167 legt sie leer an, 166 schreibt die Prozess-Ereignisse
 aus dem Log hinein.
 
+## Das Repository privat stellen (einmal, durch den Inhaber)
+
+Erst **nachdem** der Start von Hand auf `main` steht (`deploy-prod.yml` mit `workflow_dispatch`) und einmal so ausgerollt wurde:
+
+1. GitHub → Settings → Billing: Plan «Pro» und ein Zahlungsmittel. Ohne Zahlungsmittel stehen die Läufe still, sobald die
+   Gratis-Minuten weg sind, auch der Deploy.
+2. Repository → Settings → General → «Danger Zone» → «Change visibility» → privat.
+3. Settings → Rules → Rulesets: `main` und `develop` gegen Löschen und gegen Überschreiben (Force-Push) sperren.
+4. Einmal auf Dev ausrollen und prüfen. Secrets und die Anmeldung bei Google bleiben (sie hängen am Namen, nicht an der Sichtbarkeit).
+
+Die Pflicht-Freigabe von `production` fällt damit weg: wer schreiben darf, darf dann auch ausrollen.
+
 ## Laufende Kosten
 
 > **Die Regel: was nicht auf null skaliert, kostet rund um die Uhr.** Cloud Run tut es
@@ -343,7 +358,7 @@ Grössenordnungen in **europe-west6 (Zürich)** — der teuersten EU-Region, ca.
 | Cloud SQL `db-custom-2-7680` (2 vCPU/7,5 GB) | ~100       |
 | Cloud SQL `db-g1-small`                  | ~35            |
 | Cloud SQL `db-f1-micro`                  | ~10            |
-| Cloud Run, `--min-instances 1`, je Dienst | ~7–9          |
+| Cloud Run, `--min-instances 1`, je Dienst | ~16           |
 | Cloud Run, `--min-instances 0`, im Leerlauf | ~0          |
 | Artifact Registry                        | ~0,2 (1,8 GB)  |
 | Firebase Hosting, Secret Manager, GCS    | ~1–2           |

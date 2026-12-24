@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { Network } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderStatus } from '@/lib/record-status';
@@ -38,7 +39,7 @@ export function OrderParts({ order }: { order: Order }) {
   const parts = order.parts ?? [];
   if (!parts.length) return null;
   return (
-    <Card title="Gehört dazu" jump fold={{ line: `${parts.length} ${parts.length === 1 ? 'Auftrag' : 'Aufträge'}` }}
+    <Card title="Gehört dazu" icon={Network} jump fold={{ line: `${parts.length} ${parts.length === 1 ? 'Auftrag' : 'Aufträge'}` }}
       info="Aufträge, die zu diesem gehören – ihre Stunden und Kosten zählen hier mit.">
       {parts.map((p) => (
         <div key={p.object_id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}>

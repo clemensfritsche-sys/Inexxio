@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
+import { useBack } from '@/lib/use-back';
 
 /** Was in einem Dialog den Fokus nehmen kann. */
 const FOCUSABLE = 'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), '
@@ -15,7 +16,8 @@ const FOCUSABLE = 'input:not([disabled]), textarea:not([disabled]), select:not([
  * - **Fokus hinein** – auf das erste Bedienelement (`focus: 'first'`), sonst auf den Dialog
  *   selbst; `focus: 'self'` lässt ihn am Dialog (Scannen mit laufender Kamera: keine Tastatur),
  *   `'none'` überlässt ihn dem Dialog.
- * - **Fokus zurück** beim Schliessen – dorthin, wo er vorher war.
+ * - **Fokus zurück** beim Schliessen – dorthin, wo er vorher war (ausser er steht inzwischen bewusst anderswo).
+ * - **«Zurück» des Handys schliesst ihn wie Escape** (`lib/use-back`, U56).
  * - **Escape schliesst** (`onClose`; ohne `onClose` ist der Dialog gerade nicht schliessbar, z. B.
  *   während einer Aufnahme) – **nur den obersten**: liegt ein Dialog über einem anderen (der
  *   Scanner über dem Entwurf), schliesst Escape den, der zuletzt aufging.
@@ -33,6 +35,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
   const close = useRef(onClose);
   close.current = onClose;
   const focus = opts.focus ?? 'first';
+  useBack(true, () => close.current?.());
 
   useEffect(() => {
     const me = close;
@@ -51,7 +54,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
     return () => {
       open.splice(open.indexOf(me), 1);
       window.removeEventListener('keydown', onKey);
-      if (before && document.contains(before)) before.focus?.();
+      const at = document.activeElement;
+      if (before && document.contains(before) && (!at || at === document.body || node?.contains(at))) before.focus?.();
     };
   }, [focus]);
 

@@ -9,6 +9,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..domain import money, order_states
 from ..domain import template as tpl
 from ..models import Cancellation, MoneyEvent, Order, Voucher
@@ -25,6 +26,7 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
         Voucher.order_id.in_(ids), Voucher.direction == money.IN)} if ids else {}
     mine = {o.id: vouchers.get((o.id, o.party_object_id)) for o in orders}
     vids = [v.id for v in mine.values() if v is not None]
+    reading.expect("voucher", vids)
     gone = {n for (n,) in db.query(Cancellation.voucher_id).filter(Cancellation.voucher_id.in_(vids))} if vids else set()
     final = {n for (n,) in db.query(MoneyEvent.voucher_id).filter(
         MoneyEvent.voucher_id.in_(vids), MoneyEvent.kind == money.INVOICE)} if vids else set()

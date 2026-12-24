@@ -213,6 +213,12 @@ def book_value(db: Session, company: int) -> Decimal:
     return cost - sum((done + away for done, away in have.values()), Decimal(0))
 
 
+def value_at(db: Session, company: int, day: date) -> Decimal:
+    """Der Buchwert aller Anlagen in Betrieb an einem Stichtag."""
+    return sum((da.book_value([p for p in a.posts if p.start <= day], day) for a in of_company(db, company)
+                if any(p.start <= day for p in a.posts) and (a.end is None or a.end > day)), Decimal(0))
+
+
 def _steps(rows: list[Asset], closed: Optional[date], until: date) -> list[date]:
     """Die Stichtage, zu denen gebucht wird: jedes Jahresende dazwischen und ``until`` – kein Jahr trägt den Aufwand
     eines anderen."""

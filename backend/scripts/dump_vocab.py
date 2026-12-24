@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import conformity, template  # noqa: E402
-from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
+from app.domain import article, assets, audio, checks, finish, loop, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
@@ -209,8 +209,8 @@ def build() -> str:
                    "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
                    "WriteoffReason")
     lines += _map("COST_KINDS", "Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – "
-                  "Schlüssel → Wort, Hover und ob stillgelegt.",
-                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired} for k, c in cost_kinds.KINDS.items()},
+                  "Schlüssel → Wort, Hover, ob stillgelegt und ob MWST darauf stehen kann.",
+                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired, "vat": c.vat} for k, c in cost_kinds.KINDS.items()},
                   "CostKind")
     lines += _map("PURCHASE_CODES", "Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`).",
                   money.PURCHASE_CODES, "PurchaseCode")
@@ -233,6 +233,9 @@ def build() -> str:
                   "AssetClass")
     lines += ["/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */",
               f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
+    lines += _list("AUDIO_ENDINGS", "Eine Tondatei, die sich abschreiben lässt (`audio.ENDINGS`).", list(audio.ENDINGS), "AudioEnding")
+    lines += ["/** So gross darf eine Tondatei sein, in MB (`audio.MAX_MB`). */",
+              f"export const AUDIO_MAX_MB = {audio.MAX_MB};", ""]
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

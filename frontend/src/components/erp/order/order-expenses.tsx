@@ -11,7 +11,6 @@ import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
 import { findOrders, findPeople, type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
-import { TodoAt } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { DocLink } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -19,11 +18,12 @@ import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { SearchSelect } from '@/components/erp/search-select';
+import { readOn } from './bill-seed';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { HAND_METHODS, HOME, chfInfo } from './order-payments';
+import { ASKED, HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 
@@ -31,7 +31,7 @@ import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, Ord
  * ►►► **Geld geht hinaus – der Teil «Ausgaben»** (E6-1, Bau-Soll e5b-e6 §4.7). ◄◄◄ Am Auftrag unter den
  * Einnahmen, an der Gesellschaft je Kostenart (`company-expenses`): oben die Papiere «Lieferantenrechnung», die
  * hier auf das Buchen warten (mit «Buchen»; das Zeichen der Aufgaben «buchen» und «bezahlen» trägt der ganze Teil,
- * `TodoAt` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
+ * `Card.anchor` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
  * offen, Etikett offen · fällig · bezahlt –, aufklappbar zu seinen Rechnungen, Zahlungen und Handlungen. Der Knopf
  * «Lieferantenrechnung buchen» ist leise: ohne wartendes Papier legt er es zuerst ab (Entwurf). Rot nie. E6-2: die
  * Veranlagungsverfügungen, die warten, stehen ebenso da (mit «Buchen» → `ImportSheet`), daneben der leise Knopf
@@ -106,15 +106,13 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
   const x = money.expenses;
   if (!x) return null;
   return (
-    <TodoAt part={EXPENSES_PART} objectId={order.object_id}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
-          order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
-          mayBook={!!x.may_book} />
-        <Elsewhere rows={x.elsewhere ?? []} />
-        {x.landed && <LandedTable landed={x.landed} />}
-      </div>
-    </TodoAt>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
+        order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
+        mayBook={!!x.may_book} />
+      <Elsewhere rows={x.elsewhere ?? []} />
+      {x.landed && <LandedTable landed={x.landed} />}
+    </div>
   );
 }
 
@@ -123,10 +121,10 @@ function Elsewhere({ rows }: { rows: NonNullable<NonNullable<Money['expenses']>[
   if (!rows.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span className="ix-micro is-quiet" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
+      <span className="ix-micro" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
         Aus Rechnungen an anderen Aufträgen</span>
       {rows.map((r) => (
-        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} mono={false} /> {r.text}</span>}
+        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} /> {r.text}</span>}
           meta={joined([r.party.name, r.number ? `Rechnung ${r.number}` : null])} amount={<Amount value={r.chf} currency={HOME} />} />
       ))}
     </div>
@@ -146,7 +144,7 @@ function WaitingDoc({ doc, may, onBook }: { doc: OpenBillDoc; may: boolean; onBo
             <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Noch nicht gebucht</span>
             <DocLink objectId={doc.object_id} label={doc.name} />
           </span>}
-          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.billed_on ? `vom ${day(r.billed_on)}` : null])}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, readOn(r.billed_on)])}
           amount={r.amount ? <Amount value={r.amount} currency={r.currency ?? HOME} /> : null} />
       </div>
       {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}
@@ -167,7 +165,7 @@ function WaitingImport({ doc, may, onBook }: { doc: OpenImportDoc; may: boolean;
             <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Einfuhr nicht gebucht</span>
             <DocLink objectId={doc.object_id} label={doc.name} />
           </span>}
-          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.date ? `vom ${day(r.date)}` : null])}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, readOn(r.date)])}
           amount={r.import_tax ? <Amount value={r.import_tax} currency={HOME} /> : null} />
       </div>
       {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}
@@ -202,7 +200,7 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
           <BillRow key={b.id} v={v} lines={b.lines} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
-              {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
+              {b.document_object_id != null && <ObjId value={b.document_object_id} />}
             </span>}
             meta={joined([`Journal ${b.journal_no}`, b.due_on ? `fällig ${day(b.due_on)}` : null,
               b.pay_reference ? `Ref. ${b.pay_reference}` : null, b.reason, b.rate_line, b.acquisition])}
@@ -250,7 +248,7 @@ function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
   const move = async (order: number | null) => { if (await run(() => api.moveBillLine(v.voucher, l.line, order))) setOpen(false); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 16 }}>
-      <LedgerRow ident={l.text} meta={l.order ? <>zu <ObjId value={l.order.object_id} mono={false} /></> : l.word}
+      <LedgerRow ident={l.text} meta={l.order ? <>zu <ObjId value={l.order.object_id} /></> : l.word}
         actions={v.may_move && !open ? (
           <button type="button" className="erp-linkbtn" data-tip="Nur die Kosten wandern – Rechnung und Zahlung bleiben hier"
             onClick={() => setOpen(true)}>Anderer Auftrag</button>) : undefined}
@@ -321,11 +319,11 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const { busy, run } = useAction('Nicht gebucht.');
   const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
   const foreign = v.currency !== HOME;
-  const save = async () => {
+  const save = async (sure = false) => {
     setRefusal(null);
     const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: method === 'private' ? payer : null,
       reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
-      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
+      pays: pays ? Number(pays) : null, sure }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) onDone();
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
@@ -362,6 +360,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || (method === 'private' && !payer)}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
+        {refusal?.field === ASKED && <PayAnyway busy={busy} onClick={() => void save(true)} />}
         <BackButton onClick={onDone} />
       </div>
     </div>

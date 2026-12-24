@@ -53,7 +53,7 @@ def leave_in(db: Session, person: UserProfile, book: time_book.Book, rows, compa
     if n is None:
         return None
     c = time_book.contract_on(book, n.day)
-    if not time_book.wage_at(book, c, company):
+    if not time_book.wage_at(book, c, company, n.day):
         return None
     return Leave(n.day, n.notice.by, n.notice.immediate, bool(n.value.get("deduct_ok")))
 
@@ -67,8 +67,8 @@ def closing(book: time_book.Book, day: date, now: Optional[datetime] = None) -> 
     """►► **Der Schlussstand am Ende von A** – (Stundenkonto, Ferien) in Minuten. ◄◄ Ferien
     ausdrücklich **Übertrag + Anspruch anteilig bis A − bezogen** (``time_ledger.vacation_until``) –
     nie der Stand des Kontos, der den ganzen Jahresanspruch trägt. Das Stundenkonto: ist A vorbei,
-    der Stand am Anfang von A + 1; sonst die Vorschau – der Stand von heute und die Buchungen bis A
-    (gearbeitet wird nach Plan). Ändert sich danach etwas, ist es ein Nachlauf (``Korrektur nötig``)."""
+    der Stand am Anfang von A + 1; sonst die Vorschau – der Stand von heute, die Buchungen bis A und
+    die geplante Kompensation bis A (sonst gearbeitet nach Plan). Ändert sich danach etwas, ist es ein Nachlauf (``services/payroll_late``)."""
     now = now or clock.utcnow()
     today = clock.local_day(now)
     after = day + timedelta(days=1)
@@ -78,15 +78,14 @@ def closing(book: time_book.Book, day: date, now: Optional[datetime] = None) -> 
         return led.opening[after][0], vac
     acc = led.opening[today][0] + sum(r.minutes or 0 for r in book.live
                                       if r.kind == "booking" and today <= r.day <= day)
-    return acc, vac
+    return acc - time_ledger.planned_comp(book, today, day), vac
 
 
 def final_in(book: time_book.Book, leave: Leave) -> pr.FinalIn:
     """►► **Was die Schlussabrechnung weiss** – Schlussstand und Vertrag am Tag A (ein Plus im
     Stundenkonto wird mit 125 % ausbezahlt). ◄◄"""
     c = time_book.contract_on(book, leave.day)
-    first = time_book.first_of(book, c) or c
-    start = first.service_from or first.valid_from
+    start = (time_book.first_of(book, c) or c).valid_from     # nie service_from: es zählt der Lohn, nicht das Dienstjahr
     acc, vac = closing(book, leave.day)
     return pr.FinalIn(leave.day, leave.by, vac, acc, Decimal(c.monthly_wage), c.weekly_minutes,
                       bool(c.thirteenth), max(start, date(leave.day.year, 1, 1)),
@@ -99,8 +98,7 @@ def time_until(book: time_book.Book, company: int, month: date, day: date,
     Monate, sonst zählte das Budget doppelt), die Auszahlungen von M bis A dazu. ◄◄"""
     if t is None:
         return None
-    now = [dataclasses.replace(a, days=tuple(x for x in a.days if x.day <= day))
-           for a in payroll_time.absence_days(book, company, month)]
+    now = [dataclasses.replace(a, days=tuple(x for x in a.days if x.day <= day)) for a in t.current]
     merged = {a.id: a for a in t.absences}
     for a in now:
         if not a.days:
@@ -109,7 +107,8 @@ def time_until(book: time_book.Book, company: int, month: date, day: date,
         merged[a.id] = a if old is None else dataclasses.replace(old, days=old.days + a.days,
                                                                  end=a.end)
     pays = [p for p in payroll_time.payouts(book, company, month) if p.day <= day]
-    return dataclasses.replace(t, absences=list(merged.values()), payouts=t.payouts + pays)
+    return dataclasses.replace(t, absences=list(merged.values()), payouts=t.payouts + pays,
+                               special=t.special + tuple(time_ledger.special_work(book, month, day)))
 
 
 # ─── Ferienkürzung (OR 329b, Soll §2) ──────────────────────────────────────────────────────

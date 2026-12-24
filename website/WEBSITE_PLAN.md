@@ -43,7 +43,7 @@
 - **49 · Dev wird nie indexiert** (`X-Robots-Tag` im Dev-Deploy); unabhängig davon sperrt der
   Modus `preview` per `noindex` auf jeder Seite (robots.txt sperrt nur `/api/`, sonst sähe Google das `noindex` nicht). **86 · DEV-Eckband** nur bei `SITE_ENV=dev`.
 - **48/66 · Das «+» für Personal** (ersetzt die Testnotizen, November 2026): angemeldetes Personal
-  sieht unten rechts dasselbe «+» wie im ERP – `src/scripts/capture.ts` öffnet `/erp/erfassen` in
+  sieht als rote Wölbung am rechten Rand (unter dem Körper mit Menü und Anrufen) dasselbe «+» wie im ERP (dieselbe Form `lib/wave.PLUS`, fest zur Höhe ohne Browserleisten) – es geht sofort auf, zeigt eine graue Form, und `src/scripts/capture.ts` öffnet `/erp/erfassen` in
   einem Rahmen (eigene Anmeldung, gleicher Ursprung; CSP `frame-src 'self'`). Die Stecknadel
   zeigt auf die Website; Rückmeldungen werden Notizen am Artikel «Website». Seit Phase 5 ist es
   der Assistent: das Gespräch (auch Foto und Datei) läuft im Rahmen, «Neu anlegen» und «Entwurf
@@ -146,7 +146,7 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   Steht EINMAL in `site.areas` (Kopf, Mobil-Menü, Fuss, JSON-LD, llms.txt) und gleich in
   `start.areas.order` (Karten der Startseite, schmal beginnt das Karussell links) und `lib/pages.ts`.
 - **134 · Ruhiger, sachlicher** (Entscheid 18.11.2026, nach Vergleich mit Stripe und Porsche):
-  Rundungen 6 px (Knöpfe, Felder, Etiketten) und 8 px (Karten, Flächen, Bilder, Kopf), Kreise
+  Rundungen seit 23.12.2026 überall 4 px (`--r`, wie der Kopf), Kreise
   bleiben rund, keine Pillen; im Inhalt kein Glas und keine Schatten (weiss mit feiner Linie,
   `.plate`); Überschriften immer links, im Seitenkopf bleibt das grosse graue Wort; Fragen als Liste
   mit Linien neben dem Bild; Dropdown mit Spalten bis an den Rand, «Alles zu …» hellgrau. Der Ablauf

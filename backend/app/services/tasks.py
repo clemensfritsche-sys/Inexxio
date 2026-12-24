@@ -24,12 +24,12 @@ from typing import Callable, Iterable, Optional
 
 from sqlalchemy import any_, event, func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..core import clock, locks, report
 from ..core.database import SessionLocal
 from ..domain import competences as comp
-from ..domain import policy, task_order
+from ..domain import policy, task_order, task_words
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import CompanySettings, ObjectRef, TaskFocus, TimeContract, UserProfile
 from ..schemas.tasks import TaskMark, TasksOut
@@ -59,6 +59,8 @@ class Task:
     second: bool = False
     #: Was der Auftrag über die Zeit sagt (Termin, «Fertig bis») – nur für die Reihenfolge (``domain/task_order``).
     timing: Optional[task_order.Timing] = None
+    #: Wie die Sache heisst, wo die Art allein es nicht sagt: der Schritt, die Angabe (``domain/task_words``).
+    name: Optional[str] = None
 
     @property
     def shared(self) -> bool:
@@ -145,13 +147,17 @@ def _unfiled(db: Session) -> list[Task]:
     nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht.
 
     Eine abgelöste Fassung (die alte AGB) hängt am neuen Dokument – eine Referenz wie jede
-    andere, dann ist sie keine Aufgabe (T3 Nr. 37)."""
+    andere, dann ist sie keine Aufgabe (T3 Nr. 37). Und der unterschriebene Scan ist zugeordnet durch das Papier, das er ablöst: steht es in
+    einem Pflichtfeld (die Jahresrechnung), bleibt das Feld dort und der Scan trägt selbst keine Referenz (``documents.replace``)."""
     from ..models import Document, DocumentRef
     hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
                                                DocumentRef.is_active.is_(True)).exists())
+    under, held = aliased(DocumentRef), aliased(DocumentRef)
+    replaces = (db.query(under.id).join(held, held.document_id == under.document_id).filter(
+        under.object_id == Document.object_id, under.is_active.is_(True), held.is_active.is_(True), held.field.isnot(None)).exists())
     rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
             .join(UserProfile, UserProfile.id == Document.created_by)
-            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())
+            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging, ~replaces).all())
     return [Task(key=f"unfiled:{oid}", object_id=oid, part="referenz", since=at, competence=None,
                  only=by, viewers=tuple(v) if v is not None else None)
             for oid, by, at, v in rows]
@@ -169,19 +175,21 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     for person in staff:
         oid = person.object_id
         if oid in with_contract:
-            for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now):
-                out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
-                                part="zeiterfassung", since=start_of(day), competence=None, only=oid))
-                # Kurz bevor der Tag abschliesst, sieht ihn auch der Admin – er kann ihn bis
-                # dahin noch selbst richtigstellen; danach ginge er still verloren.
-                if (kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS
-                        and not policy.is_admin(person)):
+            admin = policy.is_admin(person)
+            for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now, late=True):
+                late = tk.closed(day, today) and kind != "proof"    # nur der Admin kann noch
+                if admin or not late:
+                    out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
+                                    part="zeiterfassung", since=start_of(day), competence=None, only=oid))
+                # Ab dem 5. Tag sieht ihn auch der Admin – er kann ihn bis zur Lohnabrechnung
+                # richtigstellen; sonst ginge er still verloren.
+                if kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS and not admin:
                     out.append(Task(key=f"time-admin:{oid}:{kind}:{day.isoformat()}",
                                     object_id=oid, part="zeiterfassung", since=start_of(day),
                                     competence=None, rule="admin"))
         for m in people.missing_fields(person):
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid, part=m["section"],
-                            since=person.created_at, competence=None, only=oid))
+                            since=person.created_at, competence=None, only=oid, name=m["label"]))
     return out
 
 
@@ -209,15 +217,18 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
             if m["by"] == sf.ADMIN:
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
-                                rule="admin"))
+                                rule="admin", name=m["label"]))
                 continue
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid,
-                            part=staff_facts.SECTION, since=since, competence=None, only=oid))
+                            part=staff_facts.SECTION, since=since, competence=None, only=oid, name=m["label"]))
             if (today - clock.local_day(since)).days >= tk.ESCALATE_DAYS \
                     and not policy.is_admin(person):
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
-                                rule="admin"))
+                                rule="admin", name=m["label"]))
+        if staff_facts.pk_open(person, contract, staff_facts.rows_of(db, oid), today, book):
+            out.append(Task(key=f"pay-pk-in:{oid}", object_id=oid, part=staff_facts.SECTION, since=since,
+                            competence=None, rule="pay.admin"))
         out += [Task(key=f"pay-contract:{c.id}", object_id=oid, part=staff_facts.SECTION,
                      since=c.created_at, competence=None, rule="admin")
                 for c in _unsigned(db, book, today)]
@@ -288,6 +299,15 @@ def _payroll(db: Session) -> list[Task]:
                  competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_qst.due(db)]
 
 
+def _pay_order(db: Session) -> list[Task]:
+    """►► **Der Zahlungsauftrag wartet** – nur auf die zweite Person, am Papier selbst, ohne Beträge
+    (``pay_journal.waiting``); sie braucht dafür keine Rechte am Lohn. ◄◄"""
+    from . import pay_journal
+    return [Task(key=f"pay-order:{w.company}:{w.month}", object_id=w.document, part="unterschriften", since=w.since,
+                 competence=None, only=w.checker, viewers=w.viewers,
+                 timing=task_order.deadline(w.execution)) for w in pay_journal.waiting(db)]
+
+
 def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
     """Die Zeit im Lohn (2b) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge: EO
     anmelden, Unfall der Suva melden, bei der Quellensteuer anmelden, Spesen bestätigen
@@ -303,7 +323,8 @@ def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
     Ferienkürzung (``payroll_exit.due``)."""
     from . import payroll_exit, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=start_of(d.day),
-                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_exit.due(db, staff)]
+                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due), name=d.name)
+            for d in payroll_exit.due(db, staff)]
 
 
 def staff_of(db: Session) -> list[UserProfile]:
@@ -341,6 +362,7 @@ source(_pay)
 source(lambda db, staff, now: _companies(db))
 source(lambda db, staff, now: _ai_cap(db))
 source(lambda db, staff, now: _payroll(db))
+source(lambda db, staff, now: _pay_order(db))
 source(lambda db, staff, now: _pay_time(db, staff))
 source(lambda db, staff, now: _leaving(db, staff))
 
@@ -575,6 +597,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     for t, why, mine, offered, orphan, has in shown:
         record = names.get(t.object_id)
         out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since, why=why,
+                            what=task_words.word(t.key, t.part, t.name), what_many=task_words.many(t.key, t.part),
                             type=record.type if record else None,
                             name=record.name if record else None,
                             mine=mine, offered=offered, orphan=orphan, holders=has,

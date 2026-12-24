@@ -13,7 +13,7 @@ from app.core import clock
 from app.domain import payroll as pr
 from app.domain import payroll_time as pt
 
-from tests.test_lohn_d2a_rechnung import RATES, amounts, employer, month
+from tests.test_lohn_d2a_rechnung import RATES, amounts, employer, month, sec
 
 D = Decimal
 BVG = (D("312.40"), D("368.15"))
@@ -35,6 +35,7 @@ def absence(art, a, b, grade="1", id=1, **kw):
 
 
 def time_in(prev: date, *absences, **kw) -> pt.TimeIn:
+    kw.setdefault("sections", [sec(prev, clock.month_end(prev), WAGE)])
     return pt.TimeIn(month=prev, absences=list(absences), **kw)
 
 
@@ -393,7 +394,7 @@ def test_negative_payout_still_halts():
     t = time_in(date(2027, 4, 1), absence("unbezahlt", date(2027, 4, 1), date(2027, 4, 30)))
     with pytest.raises(pr.Halt) as e:
         slip(date(2027, 5, 1), t)
-    assert e.value.sentence == "Die Auszahlung wäre negativ."
+    assert e.value.sentence.startswith("Die Auszahlung wäre negativ, es fehlen CHF 312.40. Ausweg: ")
 
 
 # ═══ Katalog und Zählung (§1.0, §1.10) ════════════════════════════════════════════════════

@@ -130,14 +130,14 @@ function hintBar(doc: Document, onCancel: () => void): HTMLElement {
   bar.setAttribute('role', 'status');
   bar.style.cssText = ['position:fixed', 'left:50%', 'bottom:calc(16px + env(safe-area-inset-bottom,0px))',
     'transform:translateX(-50%)', 'z-index:2147483647', 'display:flex', 'align-items:center', 'gap:12px',
-    'padding:10px 10px 10px 16px', 'border-radius:999px', `background:${PIN_INK}`, 'color:#fff',
+    'padding:10px 10px 10px 16px', 'border-radius:var(--r,4px)', `background:${PIN_INK}`, 'color:#fff',
     'font:500 14px/1.2 Inter,system-ui,sans-serif', 'box-shadow:0 10px 30px rgba(0,0,0,.3)', 'cursor:default'].join(';');
   const text = doc.createElement('span');
   text.textContent = 'Auf die Stelle tippen';
   const cancel = doc.createElement('button');
   cancel.type = 'button';
   cancel.textContent = 'Abbrechen';
-  cancel.style.cssText = 'border:0;border-radius:999px;padding:7px 12px;background:rgba(255,255,255,.14);'
+  cancel.style.cssText = 'border:0;border-radius:var(--r,4px);padding:7px 12px;background:rgba(255,255,255,.14);'
     + 'color:#fff;font:600 13px/1 Inter,system-ui,sans-serif;cursor:pointer';
   cancel.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onCancel(); });
   bar.append(text, cancel);

@@ -12,7 +12,7 @@ import { ErrorText } from '@/components/erp/hints';
 const typed = new Map<number, string>();
 
 /**
- * ►►► **Eine Notiz an diesem Datensatz – ein Feld, ein Knopf.** ◄◄◄ Unter dem Verlauf jedes Datensatzes, der keine
+ * ►►► **Eine Notiz an diesem Datensatz – ein Feld, ein Knopf.** ◄◄◄ Über dem Verlauf jedes Datensatzes, der keine
  * Eingabe hat (alles ausser der Person). Kein Betreff, keine Empfänger: sie geht nie hinaus und wartet auf nichts.
  * Enter ist eine neue Zeile, Ctrl+Enter speichert.
  */

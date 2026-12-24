@@ -16,14 +16,15 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
 * **Strukturierte Referenz**: ``RmtInf/Strd/CdtrRefInf/Ref`` (``RF…`` oder QR-Referenz), wie in der Datei.
 * **Zahler** (Gutschrift) bzw. **Empfänger** (Belastung): der Name aus ``RltdPties/Dbtr`` bzw. ``RltdPties/Cdtr``
   (``…/Nm`` bis .04, ``…/Pty/Nm`` ab .08).
-* ►► **Die Referenz der Bank** (``key``, wird ``money_events.reference``) – sie macht dieselbe
-  Gutschrift beim zweiten Einlesen wiedererkennbar und muss darum je Gutschrift fest sein:
-  ``TxDtls/Refs/AcctSvcrRef`` (die Bank kennzeichnet die einzelne Gutschrift), sonst
-  ``Ntry/AcctSvcrRef`` + «-» + Stelle der Zeile in der Buchung (ab 1); fehlt beides, eine Prüfsumme über Seite, Datum,
-  Betrag, Referenz, Zahler, ``NtryRef`` und die wievielte gleiche Zeile es in der Datei ist (``#…``). Die Stelle
-  hängt immer an, auch bei einer einzigen Zeile – so bleibt der Schlüssel gleich, ob die Bank die
-  Buchung als Sammel- oder Einzelgutschrift liefert. ``NtryRef`` allein ist **kein** Schlüssel: dort steht bei
-  Sammelgutschriften die QR-IBAN (Handbuch der SIX 2.3, 4.1.4) – jeden Tag dieselbe. ◄◄
+* ►► **Der Schlüssel einer Buchung** (``key``, wird ``money_events.reference`` und ``bank_lines.key``) – vergeben an EINER
+  Stelle (``numbered``), für die Zahlung und die Bankzeile. Er hängt **nur an der Buchung selbst**, nie an der Datei, ihrer
+  Reihenfolge oder daran, was sonst darin steht: die Referenz der Bank (``TxDtls/Refs/AcctSvcrRef``, sonst
+  ``Ntry/AcctSvcrRef``), «~» und eine Prüfsumme über Richtung, Buchungstag und Betrag. So bleiben zwei Zahlungen mit derselben
+  Referenz zwei, und dieselbe gibt in Tagesauszug, Monatsauszug und Anzeige (camt.054) denselben Schlüssel. Ohne jede
+  Referenz zählen auch Valuta, Zahlungsreferenz, Name und Konto – nie ``NtryRef``: dort steht bei Sammelgutschriften die
+  QR-IBAN (Handbuch der SIX 2.3, 4.1.4) oder die laufende Nummer in DIESER Datei. Zwei Zeilen, die auch darin gleich sind, zählen je Auszug
+  («-2»): ein Auszug nennt keine Buchung zweimal, zwei überlappende schon. Der Betrag steht nie im Klartext darin (Log).
+  Nennt die Bank dieselbe Referenz später mit anderem Tag oder Betrag, fragt ``services/bank_file`` nach. ◄◄
 
 Gelesen wird **unabhängig vom Namensraum** (auf den lokalen Namen): camt.054.001.04 · .08 und
 camt.053 gehen gleich. **Sicher**: höchstens ``MAX_BYTES``, keine Datei mit ``<!DOCTYPE`` oder
@@ -33,9 +34,9 @@ camt.053 gehen gleich. **Sicher**: höchstens ``MAX_BYTES``, keine Datei mit ``<
 from __future__ import annotations
 
 import hashlib
+import re
 import xml.etree.ElementTree as ET
-from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Iterator, Optional
@@ -146,12 +147,14 @@ def date_in(el: Optional[ET.Element], *places: str) -> Optional[date]:
 
 
 def amount_in(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
+    """Betrag und Währung – ``None``, wenn dort keine endliche Zahl steht."""
     if el is None:
         return None
     try:
-        return Decimal((el.text or "").strip()), (el.get("Ccy") or "").upper()
+        amount = Decimal((el.text or "").strip())
     except InvalidOperation:
         return None
+    return (amount, (el.get("Ccy") or "").upper()) if amount.is_finite() else None
 
 
 def party_of(tx: Optional[ET.Element], role: str) -> Optional[str]:
@@ -168,19 +171,51 @@ def is_reversal(entry: ET.Element) -> bool:
     return (text(entry, "RvslInd") or "").lower() in ("true", "1")
 
 
-def key_of(entry: ET.Element, tx: Optional[ET.Element], index: int, facts: tuple[object, ...],
-           seen: Counter[str]) -> str:
-    """Die Referenz der Bank – siehe Modultext. ``seen`` zählt gleiche Zeilen ohne Referenz in dieser Datei."""
-    own = text(tx, "Refs", "AcctSvcrRef")
-    if own:
-        return own
-    base = text(entry, "AcctSvcrRef")
-    if base:
-        return f"{base}-{index}"
-    parts = (*facts, text(entry, "NtryRef"))
-    digest = hashlib.sha256("|".join(str(f) for f in parts).encode()).hexdigest()[:20]
-    seen[digest] += 1
-    return f"#{digest}-{seen[digest]}"
+#: Trennt im Schlüssel die Referenz der Bank von der Prüfsumme.
+MARK = "~"
+_NUMBER = re.compile("(" + MARK + r"[0-9a-f]{12,20})-\d+$")
+_CHECKSUM = re.compile(MARK + r"[0-9a-f]{12,20}(-[0-9A-Z]+)*$")
+
+
+def key_of(entry: ET.Element, tx: Optional[ET.Element], row: Credit | Debit, account: Optional[str]) -> str:
+    """Der Schlüssel einer Zeile, noch ohne «die wievielte gleiche» (``numbered``) – siehe Modultext."""
+    own = text(tx, "Refs", "AcctSvcrRef") or text(entry, "AcctSvcrRef")
+    facts: list[object] = [text(entry, "CdtDbtInd"), date_in(entry, "BookgDt", "ValDt"), f"{row.amount:.2f}", row.currency]
+    if own is None:
+        facts += [row.day, row.reference, party_name(row), account]
+    digest = hashlib.sha256("|".join(str(f) for f in facts).encode()).hexdigest()
+    return f"{own}{MARK}{digest[:12]}" if own else f"{MARK}{digest[:20]}"
+
+
+def shown_key(key: Optional[str]) -> Optional[str]:
+    """Der Schlüssel, wie ihn ein Mensch liest: die Referenz der Bank ohne Prüfsumme – ohne Referenz nichts. Eine von Hand
+    getippte Referenz bleibt, wie sie ist."""
+    return _CHECKSUM.sub("", key) or None if key else None
+
+
+def unnumbered(key: str) -> str:
+    """Der Schlüssel ohne «die wievielte gleiche» – was die Buchung selbst sagt, in jeder Reihenfolge."""
+    return _NUMBER.sub(r"\1", key)
+
+
+def party_name(row: Credit | Debit) -> Optional[str]:
+    return row.creditor if isinstance(row, Debit) else row.debtor
+
+
+def numbered(part: ET.Element) -> list[tuple[ET.Element, list[Credit | Debit]]]:
+    """►►► **Die Buchungen eines Auszugs (bzw. einer Anzeige) mit ihren Zeilen und deren Schlüsseln** ◄◄◄ – die einzige Stelle, die einen
+    Schlüssel vergibt. Gleiche Zeilen werden nach Zahlungsreferenz und Name gezählt, nicht nach ihrer Reihenfolge in der Datei."""
+    booked = [e for e in children(part, "Ntry") if is_booked(e) and text(e, "CdtDbtInd") in SIDES]
+    out = [(e, list(rows_of(e, text(part, "Acct", "Id", "IBAN")))) for e in booked]
+    same: dict[tuple[str, bool], list[tuple[int, int]]] = {}
+    for i, (entry, rows) in enumerate(out):
+        for k, row in enumerate(rows):
+            same.setdefault((row.key, is_reversal(entry)), []).append((i, k))
+    for places in same.values():
+        places.sort(key=lambda at: str((out[at[0]][1][at[1]].reference, party_name(out[at[0]][1][at[1]]), text(out[at[0]][0], "Amt"))))
+        for n, (i, k) in enumerate(places[1:], start=2):
+            out[i][1][k] = replace(out[i][1][k], key=f"{out[i][1][k].key}-{n}")
+    return out
 
 
 def details(entry: ET.Element) -> list[ET.Element]:
@@ -188,41 +223,33 @@ def details(entry: ET.Element) -> list[ET.Element]:
     return [tx for d in children(entry, "NtryDtls") for tx in children(d, "TxDtls")]
 
 
-def rows_of(entry: ET.Element, side: str, seen: Counter[str]) -> Iterator[Credit | Debit]:
-    """Je ``TxDtls`` eine Zeile – ``Credit`` (``CRDT``) bzw. ``Debit`` (``DBIT``), dieselben Stellen gelesen."""
+def rows_of(entry: ET.Element, account: Optional[str]) -> Iterator[Credit | Debit]:
+    """Je ``TxDtls`` eine Zeile – ``Credit`` (``CRDT``) bzw. ``Debit`` (``DBIT``), dieselben Stellen gelesen. Bei einem Storno ist die
+    Gegenpartei die der ursprünglichen Buchung – also der anderen Seite."""
+    side = text(entry, "CdtDbtInd") or ""
+    if is_reversal(entry):
+        side = "DBIT" if side == "CRDT" else "CRDT"
     role, word = SIDES[side]
     txs: list[Optional[ET.Element]] = [*details(entry)] or [None]
     day = date_in(entry, "ValDt", "BookgDt")
     if day is None:
         raise Invalid(f"Eine {word} der Bankdatei hat kein Datum (ValDt bzw. BookgDt).", field="file")
-    for index, tx in enumerate(txs, start=1):
+    for tx in txs:
         found = (amount_in(child(tx, "Amt")) or amount_in(child(tx, "AmtDtls", "TxAmt", "Amt"))
                  or (amount_in(child(entry, "Amt")) if len(txs) == 1 else None))
         if found is None:
             raise Invalid(f"Eine {word} vom {clock.day(day)} in der Bankdatei hat keinen lesbaren "
                           f"Betrag.", field="file")
         amount, currency = found
-        ref = text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref")
-        party = party_of(tx, role)
-        key = key_of(entry, tx, index, (side, day, amount, currency, ref, party), seen)
+        ref, party = text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref"), party_of(tx, role)
         instructed = amount_in(child(tx, "AmtDtls", "InstdAmt", "Amt"))
-        if side == "DBIT":
-            yield Debit(key=key, day=day, amount=amount, currency=currency, reference=ref, creditor=party,
-                        instructed=instructed)
-        else:
-            yield Credit(key=key, day=day, amount=amount, currency=currency, reference=ref, debtor=party,
-                         instructed=instructed)
-
-
-def _side(root: ET.Element, side: str) -> list[Credit | Debit]:
-    seen: Counter[str] = Counter()
-    return [row for entry in every(root, "Ntry")
-            if text(entry, "CdtDbtInd") == side and is_booked(entry) and not is_reversal(entry)
-            for row in rows_of(entry, side, seen)]
+        row: Credit | Debit = (Debit if side == "DBIT" else Credit)("", day, amount, currency, ref, party, instructed)
+        yield replace(row, key=key_of(entry, tx, row, account))
 
 
 def both(raw: bytes) -> tuple[list[Credit], list[Debit]]:
-    """Gutschriften und Belastungen derselben Datei – einmal gelesen."""
+    """Gutschriften und Belastungen derselben Datei – jede Buchung einmal, auch wenn zwei Auszüge der Datei sie nennen."""
     root = parse(raw)
-    return ([r for r in _side(root, "CRDT") if isinstance(r, Credit)],
-            [r for r in _side(root, "DBIT") if isinstance(r, Debit)])
+    found = {row.key: row for word in ("Ntfctn", "Stmt") for part in every(root, word)
+             for entry, rows in numbered(part) if not is_reversal(entry) for row in rows}
+    return ([r for r in found.values() if isinstance(r, Credit)], [r for r in found.values() if isinstance(r, Debit)])

@@ -5,7 +5,7 @@
  * Der Server sagt, was ich sehe: meine Aufgabe, jede, die ich nehmen kann (frei, ich darf und
  * kann sie), beim Admin jede, bei allen die verwaisten («!»). Hier steht nur, wie es sich zeigt:
  * das rote Zeichen am Symbol (Feed und Kopf), an der Stelle (`data-todo` = `part`) und der
- * Sprung dorthin. Kein Satz – was zu tun ist, sieht man an der Stelle.
+ * Sprung dorthin. Was zu tun ist, sagt der Server in einem Wort (`what`, `domain/task_words`).
  */
 import { createContext, useContext } from 'react';
 import type { Todo, TodoItem } from '@/types';
@@ -43,8 +43,26 @@ export function todoTip(items: TodoItem[]): string {
   return joined(['Zu tun', who.length ? `genommen von ${who.join(', ')}` : items[0]?.why]);
 }
 
+/** Dieselbe Sache: gleiche Art und gleiches Wort – «Gehen» nachtragen ist nicht Zeit nachtragen. */
+export const todoKind = (i: TodoItem) => `${i.key.split(':')[0]}:${i.what_many}`;
+
+/** Was an einem Datensatz zu tun ist – die erste Sache (die dringendste), gezählt («3 Rechnungen bezahlen»), dazu wie viele andere. */
+export function todoWord(items: TodoItem[]): string {
+  const first = items[0];
+  const same = items.filter((i) => todoKind(i) === todoKind(first)).length;
+  const others = items.length - same;
+  return joined([same > 1 ? `${same} ${first.what_many}` : first.what, others ? `+${others}` : null]);
+}
+
+/** Die eine Personalangabe, die eine Aufgabe meint (`staff.<Art>`) – sonst gilt ihr Abschnitt. */
+export const factOf = (i: TodoItem): string | null =>
+  i.key.startsWith('pay-pk-in:') ? 'staff.bvg' : i.key.match(/^(?:field|pay-admin):\d+:(staff\.\w+)$/)?.[1] ?? null;
+
+/** Wohin eine Aufgabe führt: zuerst zur Angabe selbst, sonst zum Abschnitt. */
+export const placesOf = (i: TodoItem): string[] => [factOf(i), i.part].filter((p): p is string => !!p);
+
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */
 export function jumpToTodo(items: TodoItem[]): void {
   const sorted = [...items].sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  jumpToPart(...sorted.map((i) => i.part));
+  jumpToPart(...sorted.flatMap(placesOf));
 }

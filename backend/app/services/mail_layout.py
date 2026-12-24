@@ -26,14 +26,14 @@ Die übrigen Regeln:
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
-* **Leicht** (Richtung E): eine weisse Karte mit 8 px Radius und Haarlinie auf hellem Grau,
+* **Leicht** (Richtung E): eine weisse Karte mit 4 px Radius und Haarlinie auf hellem Grau,
   kein Kasten im Kasten; unter dem Briefkopf eine Haarlinie, so breit wie der Text.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
 * **Unten ein Bild, randlos** (``letter.promo`` in ``website/src/config/inquiry.mjs``): Stichwort
   und Titel stehen **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt im dunklen
   Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
   ganze Bild ist der Link; der Satz steht im ``alt`` und in der Textfassung.
-* **Der Absendername folgt daraus**: «Clemens Fritsche | INEXXIO» bzw. «INEXXIO».
+* **Der Absendername folgt daraus**: «Lea Muster | INEXXIO» bzw. «INEXXIO».
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
   Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``); Gmail kehrt selbst um und
@@ -88,8 +88,8 @@ class Firm:
     """Wer schreibt – die eigene Gesellschaft hinter dem Postfach."""
     name: str
     address: list[str] = field(default_factory=list)
-    phone: str = ""             # zur Anzeige («+41 79 505 83 02»)
-    tel: str = ""               # zum Wählen («+41795058302»)
+    phone: str = ""             # zur Anzeige («+41 79 000 00 00»)
+    tel: str = ""               # zum Wählen («+41790000000»)
     email: str = ""
     city: str = ""              # der Ort im Gruss («Beste Grüsse aus Tuttwil»)
 
@@ -270,7 +270,7 @@ GAP, PAD = 16, 40
 #: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
 #: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
 AIR = 16
-#: ►► **Ecken wie der Kopf der Website** (Inhaber 13.12.2026 bzw. 20.12.2026): Karte und Knopf 4 px. ◄◄
+#: ►► **Ecken wie überall** (`--r` im Token-Blatt, Inhaber 23.12.2026; fest, weil Mail keine Tokens kennt): Karte und Knopf 4 px. ◄◄
 #: Die Bilder oben und unten tragen die Ecke selbst (``_EDGE``) – Gmail schneidet mit ``overflow`` nicht
 #: überall ab, sonst stünde eine eckige Bildkante über der runden Haarlinie.
 CARD_R, BTN_R = 4, 4

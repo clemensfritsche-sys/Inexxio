@@ -47,7 +47,7 @@ export function SignatureCard() {
         ) : image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt={t('Meine Unterschrift')}
-            style={{ width: '100%', maxWidth: 300, aspectRatio: '3 / 1', objectFit: 'contain', borderRadius: 8, background: '#fff' }} />
+            style={{ width: '100%', maxWidth: 300, aspectRatio: '3 / 1', objectFit: 'contain', borderRadius: 'var(--r)', background: '#fff' }} />
         ) : (
           <div className="kt-card-text">
             {query.isPending ? '' : t('Keine Unterschrift hinterlegt')}

@@ -24,8 +24,9 @@ Endpunkt mit ``503`` – das Formular zeigt dann Telefon und den vorausgefüllte
 mailto-Link –, und die Anfrage steht vollständig (ohne Fotos) im Log (``INQUIRY_UNSENT``).
 Nie ein stilles «Danke».
 
-**Spam erzeugt nichts**: Honigtopf, Mindestausfüllzeit und die Begrenzung je IP stehen
-**vor** dem ersten Zugriff auf die Datenbank – keine Person, keine Nachricht.
+**Spam erzeugt nichts**: Honigtopf, Mindestausfüllzeit und die Begrenzung je Absender stehen
+**vor** dem ersten Zugriff auf die Datenbank – keine Person, keine Nachricht. Die Grenze über alle
+Absender weist niemanden ab (``spam.crowded``).
 """
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from ..core.actor import public
+from ..core.body_limit import body_max
 from ..core.database import DB
 from ..services import inquiry as svc, site_stats, spam, visitor
 from ..domain.errors import Rejected
@@ -107,8 +109,8 @@ _PAGE_CSS = (
     "color:#6E6E73;margin-left:8px;font-size:.9em}h1{color:#0A0A0B;font-size:32px;line-height:1.15;"
     "letter-spacing:-.02em;margin:0 0 16px}ul{padding-left:1.2em}a{color:#0A0A0B}"
     ".btn{display:inline-block;margin:8px 12px 8px 0;padding:12px 20px;border:1px solid #0A0A0B;"
-    "border-radius:2px;font-weight:600;text-decoration:none}.btn--red{background:#E51A14;border-color:#E51A14;"
-    "color:#fff}.box{background:#fff;border:1px solid #D7D4CC;border-left:3px solid #E51A14;padding:20px 24px}"
+    "border-radius:4px;font-weight:600;text-decoration:none}.btn--red{background:#E51A14;border-color:#E51A14;"
+    "color:#fff}.box{background:#fff;border:1px solid #D7D4CC;border-left:3px solid #E51A14;border-radius:4px;padding:20px 24px}"
 )
 
 
@@ -164,7 +166,8 @@ def _done(inq: Inquiry, wants_json: bool) -> Response:
 
 # ------------------------------------------------------------------ Endpunkt
 
-@router.post("", summary="Anfrage der Website (Formular, multipart)", dependencies=[public("web")])
+@router.post("", summary="Anfrage der Website (Formular, multipart)", dependencies=[public("web")],
+             openapi_extra=body_max(MAX_BODY))
 async def submit_inquiry(request: Request, db: Session = DB) -> Response:
     """Eine Anfrage von der Website – sie wird eine offene Nachricht im Postfach der Gesellschaft zum Land des Besuchers."""
     wants_json = "application/json" in request.headers.get("accept", "")
@@ -194,23 +197,24 @@ async def submit_inquiry(request: Request, db: Session = DB) -> Response:
     inq, errors = svc.read(form_data, await _files(form_data.getlist("photos")), lang)
     if errors:
         return _invalid(errors, inq, wants_json, lang)
-    if not visitor.allow_send("contact", request, RATE_LIMIT):
+    if not visitor.allow_sender("contact", request, RATE_LIMIT):
         report.info(f"INQUIRY rate limited ip={ip}")
         return _failed(inq, 429, said["tooMany"].replace("{phone}", VOCAB["phone"]["display"]), wants_json, lang)
     return await run_in_threadpool(_store, db, inq, visitor.country(request), wants_json,
-                                   site_stats.who(request))
+                                   site_stats.who(request), crowded=not visitor.allow_all("contact"))
 
 
 def _store(db: Session, inq: Inquiry, country: str | None, wants_json: bool,
-           who: site_stats.Who | None = None) -> Response:
+           who: site_stats.Who | None = None, *, crowded: bool = False) -> Response:
     """Ins ERP – und erst wenn das steht, «Danke». Scheitert es, sagt die Seite es mit
     Telefon und mailto; die Anfrage steht dann im Log.
 
     **Zuerst liest die KI** (``services/spam``): Spam wird aussortiert – keine Person, keine
     Nachricht, keine Bestätigung, aber «Danke» (ein Bot erfährt nichts, ein Mensch, den die KI
     verwechselt, auch nicht: er steht unter «Aussortiert» und bekommt seine Bestätigung mit
-    «Kein Spam»)."""
-    finding = spam.screen(db, inq)
+    «Kein Spam»). Kommen gerade sehr viele (``crowded``), wird niemand abgewiesen: die Anfrage steht
+    ungeprüft unter «Aussortiert» – ohne KI, ohne Bestätigung."""
+    finding = spam.crowded(db, inq) if crowded else spam.screen(db, inq)
     try:
         if finding:
             held = spam.hold(db, inq, country, finding)

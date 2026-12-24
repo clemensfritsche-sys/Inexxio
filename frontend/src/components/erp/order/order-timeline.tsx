@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Ban, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Send, Undo2 } from 'lucide-react';
+import { Ban, BellOff, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Replace, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
 import { MONEY_EVENT_WORDS, PAYMENT_METHODS, REJECT_REASONS, lookup } from '@/lib/vocab';
 import { StatusBadge } from '@/components/erp/fields';
@@ -11,7 +11,8 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { useMoneyForm } from './order-form';
 import { useSendReceipt } from './order-paper';
 import { CardRefund, ConfirmPayment, Reverse } from './order-payments';
-import { CollectSheet, CreditForm, ReminderForm, invoiceCfg } from './order-correct';
+import { CollectSheet, CreditForm, PauseForm, Paused, ReminderForm, invoiceCfg } from './order-correct';
+import { ReplaceForm } from './order-replace';
 import { mainKey } from './order-next';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/types';
@@ -66,7 +67,7 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
   if (!items.length) return null;
   return (
     <div className="erp-tl" style={{ display: 'flex', flexDirection: 'column' }}>
-      <span className="ix-micro is-quiet" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
+      <span className="ix-micro" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
       <div style={{ borderTop: '1px solid var(--border-1)' }}>
         {items.map((it) => {
           if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} money={money} o={it.o} />;
@@ -95,7 +96,7 @@ export function Row({ word, nr, badge, date, amount, meta, struck, children }: {
         <span className="erp-tl-left">
           <ChevronRight size={13} className="erp-tl-chev" aria-hidden style={able ? undefined : { visibility: 'hidden' }} />
           <span className="erp-tl-word">{word}</span>
-          {nr != null && <span className="erp-tl-nr"><ObjId value={nr} mono={false} /></span>}
+          {nr != null && <span className="erp-tl-nr"><ObjId value={nr} /></span>}
           {badge && <StatusBadge cfg={badge} size={10} />}
         </span>
         <span className="erp-tl-right">
@@ -164,11 +165,11 @@ function AcceptRow({ yes }: { yes: Acceptance }) {
       date={yes.at.slice(0, 10)} meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> {yes.via_word}</>}>
       {extra && (
         <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'baseline' }}>
-          {yes.document_object_id != null && <span>Beleg <ObjId value={yes.document_object_id} mono={false} /></span>}
+          {yes.document_object_id != null && <span>Beleg <ObjId value={yes.document_object_id} /></span>}
           {/* Welche AGB galten: die Fassung, die die angenommene Offerte nannte (Inhaber 20.12.2026). */}
           {yes.agb_object_id != null && (
             <span data-tip="Die AGB, die die angenommene Offerte nannte">
-              AGB vom {day(yes.agb_valid_from)} <ObjId value={yes.agb_object_id} mono={false} /></span>
+              AGB vom {day(yes.agb_valid_from)} <ObjId value={yes.agb_object_id} /></span>
           )}
         </span>
       )}
@@ -239,7 +240,7 @@ function EventBody({ order, money, e, undo, meta }: {
   return (
     <>
       {meta.length > 0 && <span>{meta.join(SEP)}</span>}
-      {receipt != null && <span>Quittung <ObjId value={receipt} mono={false} /></span>}
+      {receipt != null && <span>Quittung <ObjId value={receipt} /></span>}
       {e.confirmed_at && !undone && <span>Bestätigung gesendet am {day(e.confirmed_at)}</span>}
       {undo && <span>Gegengebucht am {day(undo.doc_date)}{undo.reason ? ` – «${undo.reason}»` : ''}</span>}
       {e.card_pending && (
@@ -279,6 +280,7 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
   // Was als Hauptknopf «Als Nächstes» steht (z. B. «2. Mahnung»), steht hier nicht noch einmal (C2).
   const main = mainKey(money);
   const next = inv.reminder && main !== key('remind') ? inv.reminder : null;
+  const pause = inv.may_pause && !inv.paused_until;
   const collect = inv.may_collect && !!inv.collect_part && main !== key('collect');
   return (
     <>
@@ -288,15 +290,20 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
         {owed && inv.open !== inv.gross && <span>offen <Amount value={inv.open} currency={cur} size={12.5} weight={500} /></span>}
         {Number(inv.credited ?? 0) > 0 && <span>gutgeschrieben <Amount value={inv.credited} currency={cur} size={12.5} weight={500} /></span>}
       </span>
+      {inv.replaced_by && <span>Ersetzt durch die Rechnung <ObjId value={Number(inv.replaced_by)} /></span>}
+      {inv.replaces && <span>Ersetzt die Rechnung <ObjId value={Number(inv.replaces)} /></span>}
       {(inv.reminders ?? []).map((r) => (
         <span key={r.level} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
           <Mail size={12} aria-hidden style={{ alignSelf: 'center', color: 'var(--fg-3)' }} />
-          {r.word} {r.document_object_id != null && <ObjId value={r.document_object_id} mono={false} />}
+          {r.word} {r.document_object_id != null && <ObjId value={r.document_object_id} />}
           <span style={{ color: 'var(--fg-3)' }}>neue Frist bis {day(r.pay_until)}</span>
         </span>
       ))}
-      {next && !inv.may_remind && inv.remind_why && <Quiet>{inv.remind_why}</Quiet>}
-      {!mine && (inv.may_credit || (next && inv.may_remind) || collect) && (
+      {inv.paused_until && <Paused order={order} inv={inv} />}
+      {next && !inv.paused_until && !inv.may_remind && inv.remind_why && <Quiet>{inv.remind_why}</Quiet>}
+      {/* Bezahlt oder ausgebucht: niemand will sie ersetzen – dann kein Satz. */}
+      {!inv.may_replace && inv.replace_why && inv.state !== 'settled' && !money.cancelled && <Quiet>{inv.replace_why}</Quiet>}
+      {!mine && (inv.may_replace || inv.may_credit || (next && inv.may_remind) || collect || pause) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {next && inv.may_remind && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('remind'), 'row')}>
@@ -307,6 +314,16 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
               data-tip="Dreimal gemahnt, die Frist ist vorbei – den Zahlungsbefehl scannen oder als Datei ablegen">
               <Gavel size={13} /> Zahlungsbefehl ablegen</button>
           )}
+          {pause && (
+            <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('pause'), 'row')}
+              data-tip="Zahlungsvereinbarung, Reklamation, Konkurs: bis zu einem Tag keine Mahnung und keine Betreibung">
+              <BellOff size={13} /> Nicht mahnen bis</button>
+          )}
+          {inv.may_replace && (
+            <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('replace'), 'row')}
+              data-tip="Anschrift, Firma oder Bestellnummer stimmt nicht: gutschreiben und neu stellen in einem Zug">
+              <Replace size={13} /> Ersetzen</button>
+          )}
           {inv.may_credit && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('credit'), 'row')}
               data-tip="Die Rechnung ganz oder teilweise mindern – mit Grund, als eigenes Papier">
@@ -314,8 +331,10 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
           )}
         </div>
       )}
+      {form.is(key('replace'), 'row') && inv.may_replace && <ReplaceForm order={order} money={money} inv={inv} onDone={form.close} />}
       {form.is(key('credit'), 'row') && inv.may_credit && <CreditForm order={order} money={money} inv={inv} onDone={form.close} />}
       {form.is(key('remind'), 'row') && inv.may_remind && inv.reminder && <ReminderForm order={order} inv={inv} onDone={form.close} />}
+      {form.is(key('pause'), 'row') && pause && <PauseForm order={order} inv={inv} onDone={form.close} />}
       {form.is(key('collect'), 'row') && <CollectSheet order={order} inv={inv} onDone={form.close} />}
     </>
   );

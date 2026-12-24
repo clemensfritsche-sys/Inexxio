@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Banknote, CreditCard, MailCheck, Redo2, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
@@ -93,7 +93,11 @@ export function CardRefund({ order, money, event, onDone }: { order: number; mon
   const go = async () => {
     setRefusal(null);
     const res = await run(() => api.cardRefund(order, { payment: event.id, amount: amount.trim(), key }),
-      (e) => { setRefusal(refusalOf(e, 'Nicht gebucht.')); setKey(dialogKey()); });
+      (e) => {
+        setRefusal(refusalOf(e, 'Nicht erstattet.'));
+        // Keine Antwort des Dienstes ist keine Abweisung: derselbe Schlüssel fragt noch einmal, nie doppelt.
+        if (!(e instanceof ApiError && e.code === 'unsure')) setKey(dialogKey());
+      });
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (
@@ -141,8 +145,17 @@ export const HOME = 'CHF';
 export function chfInfo(method: string, way: 'in' | 'out'): string {
   if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb, wie auf dem Auszug. Eine Vorauszahlung mit MWST rechnet zum Kurs der ESTV.'
     : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
+  if (method === 'card' && way === 'out') return 'Der Betrag in Franken auf der Kartenabrechnung – mit ihm stimmt die Firmenkarte auf den Rappen; leer = Monatskurs.';
   if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
   return 'Freiwillig – leer gilt der Monatskurs.';
+}
+
+/** Das Feld der Rückfrage «vielleicht schon erfasst» (`payments.twin_question`) – beantwortet mit «Trotzdem buchen». */
+export const ASKED = 'sure';
+
+/** **«Trotzdem buchen»** – steht neben «Zahlung buchen», sobald der Server nachfragt. */
+export function PayAnyway({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return <button type="button" className="erp-actbtn" disabled={busy} onClick={onClick}>Trotzdem buchen</button>;
 }
 
 /** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst, privat bezahlt ist nur eine Lieferantenrechnung. */
@@ -167,11 +180,11 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
   const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
   const party = order.party;
   const foreign = money.currency !== HOME;
-  const save = async () => {
+  const save = async (sure = false) => {
     setRefusal(null);
     const res = await run(() => api.recordPayment(order.object_id, {
       amount: amount.trim(), day: when || null, method,
-      payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
+      payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null, sure,
     }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
@@ -193,14 +206,10 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
         <Segmented value={method} onChange={setMethod} options={HAND_METHODS} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
-      <div>
-        <Label>Bezahlt von</Label>
-        <ObjectSelect<Choice> value={payer ?? party.object_id}
-          selected={payer == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
-          find={findPayers} placeholder="Person oder Firma – Nummer oder Name"
-          onChange={(id) => setPayer(id == null || id === party.object_id ? null : id)} />
-        {at('payer') && <ErrorText msg={at('payer')!} />}
-      </div>
+      <ObjectSelect<Choice> label="Bezahlt von" value={payer ?? party.object_id}
+        selected={payer == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
+        find={findPayers} placeholder="Nummer oder Name"
+        onChange={(id) => setPayer(id == null || id === party.object_id ? null : id)} error={at('payer')} />
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()}
         info="Die Referenz der Gutschrift – eine Referenz gehört zu genau einer Zahlung." />
@@ -209,6 +218,7 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
+        {refusal?.field === ASKED && <PayAnyway busy={busy} onClick={() => void save(true)} />}
         <BackButton onClick={onDone} />
       </div>
     </div>
@@ -285,14 +295,10 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
         <Segmented value={method} onChange={setMethod} options={HAND_METHODS} tip={CARD_REFUND} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
-      <div>
-        <Label>An</Label>
-        <ObjectSelect<Choice> value={payee ?? preset.object_id}
-          selected={payee == null ? { object_id: preset.object_id, name: preset.name ?? '' } : undefined}
-          find={findPayers} placeholder="Person oder Firma – Nummer oder Name"
-          onChange={(id) => setPayee(id == null || id === preset.object_id ? null : id)} />
-        {at('payee') && <ErrorText msg={at('payee')!} />}
-      </div>
+      <ObjectSelect<Choice> label="An" value={payee ?? preset.object_id}
+        selected={payee == null ? { object_id: preset.object_id, name: preset.name ?? '' } : undefined}
+        find={findPayers} placeholder="Nummer oder Name"
+        onChange={(id) => setPayee(id == null || id === preset.object_id ? null : id)} error={at('payee')} />
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
       {refusal && !['amount', 'chf', 'day', 'method', 'payee', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}

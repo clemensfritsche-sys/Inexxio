@@ -8,16 +8,16 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_user, require_admin, require_employee
-from ..core import clock
+from ..core import clock, reading
 from ..core.database import DB
 from ..domain import policy
 from ..domain import staff_facts as sf_domain
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, CheckerIn, DocumentOut, PersonRefOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, CheckerIn, DocumentOut, PersonRefOut, ExpenseConfirmIn, LateSettleIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                CertificateIn, YearListIn, YearPaperOut,
                                StaffFactIn, StaffFactsView, VoidIn)
-from ..services import (leaving, pay_journal, pay_rates, payroll, payroll_exit, payroll_qst, payroll_time, payroll_view,
+from ..services import (leaving, pay_journal, pay_rates, payroll, payroll_exit, payroll_late, payroll_qst, payroll_time, payroll_view,
                         payroll_year, people, sites, staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
@@ -126,7 +126,8 @@ _RUN = "/pay/companies/{object_id}/runs/{month}"
 def read_run(object_id: int, month: str, db: Session = DB,
              actor: UserProfile = Depends(require_admin)):
     """Der Lohnlauf eines Monats (JJJJ-MM): je Person die Abrechnung, wie sie jetzt wäre, oder warum sie anhält – speichert nichts, nur Admin."""
-    return payroll_view.run(db, actor, object_id, payroll.month_of(month))
+    with reading.once():
+        return payroll_view.run(db, actor, object_id, payroll.month_of(month))
 
 
 @router.post(_RUN + "/release", response_model=RunView, openapi_extra=_PRIVATE)
@@ -135,6 +136,16 @@ def release_run(object_id: int, month: str, data: ReleaseIn, db: Session = DB,
     """Die gezeigten Abrechnungen eines Monats prüfen und freigeben (nur Admin) – je Person ein Papier mit ihrem Schloss; geändert seit der Vorschau → 409."""
     m = payroll.month_of(month)
     payroll.release(db, actor, object_id, m, data.people)
+    db.flush()
+    return payroll_view.run(db, actor, object_id, m)
+
+
+@router.post(_RUN + "/late/{person}/settle", response_model=RunView, openapi_extra=_PRIVATE)
+def settle_late(object_id: int, month: str, person: int, data: LateSettleIn, db: Session = DB,
+                actor: UserProfile = Depends(require_admin)):
+    """Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen."""
+    m = payroll.month_of(month)
+    payroll_late.settle(db, actor, object_id, m, _person(db, actor, person), data.digest, data.reason)
     db.flush()
     return payroll_view.run(db, actor, object_id, m)
 
@@ -167,9 +178,9 @@ def set_pay_checker(object_id: int, data: CheckerIn, db: Session = DB,
 @router.post(_RUN + "/paid", response_model=RunView, openapi_extra=_PRIVATE)
 def mark_paid(object_id: int, month: str, data: PaidIn, db: Session = DB,
               actor: UserProfile = Depends(require_admin)):
-    """Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin)."""
+    """Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin)."""
     m = payroll.month_of(month)
-    payroll.paid(db, actor, object_id, m, data.day)
+    payroll.paid(db, actor, object_id, m, data.day, data.msg_id)
     return payroll_view.run(db, actor, object_id, m)
 
 
@@ -184,8 +195,8 @@ def report_qst(object_id: int, data: QstReportIn, db: Session = DB,
 @router.post("/pay/companies/{object_id}/akonto", status_code=204, openapi_extra=_PRIVATE)
 def akonto_paid(object_id: int, data: AkontoIn, db: Session = DB,
                 actor: UserProfile = Depends(require_admin)):
-    """Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409."""
-    payroll_qst.akonto(db, actor, object_id, data.period, Decimal(data.amount))
+    """Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt."""
+    payroll_qst.akonto(db, actor, object_id, data.period, Decimal(data.amount), data.correction)
 
 
 # ─── Durchlauf 3: das Jahresende ────────────────────────────────────────────────────────────

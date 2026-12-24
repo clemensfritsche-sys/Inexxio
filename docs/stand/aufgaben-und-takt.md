@@ -11,7 +11,7 @@
   meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
   (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
   Gesellschaft) · eigene Vorschläge der KI · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine
-  abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
+  abgelöste Fassung hängt man ans neue Dokument, und der Scan, der ein Papier in einem Pflichtfeld ablöst, ist damit zugeordnet) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
   Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis»
   daneben gibt es nicht).
@@ -28,7 +28,8 @@
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
   Rechtliches nur der Admin), **was heute nötig ist, zuerst** (EINE Reihenfolge `domain/task_order` für
   Feed und «Jetzt», mit Grund im Hover; fehlt die Dauer, zählt das Datum; eine **Frist** – MWST, Lohn, Jahresende – steht als `task_order.deadline`, 14 Tage
-  davor «heute nötig»; das Datum der Aufgabe ist der erste Tag, an dem es geht, nie die Frist). **Wer eine nimmt,
+  davor «heute nötig»; das Datum der Aufgabe ist der erste Tag, an dem es geht, nie die Frist). Den Zahlungsauftrag der Löhne
+  (`pay-order`) bekommt nur die hinterlegte zweite Person, ohne Betrag. **Wer eine nimmt,
   hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe**
   (`task_focus`). An einem Schritt (`step:…`) dürfen mehrere sein («Mitmachen», auch ohne die Fähigkeit; allein nehmen nicht),
   an jeder anderen Aufgabe eine Person (Teilindex, Migration 249). Wer mitmachte, prüft den Schritt nicht. «Erledigt» ohne
@@ -46,6 +47,9 @@
   **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
+- **Was eine Aufgabe heisst, steht einmal** (`domain/task_words`, Wächter `tests/test_task_words.py`): je Art ein Wort für eine und für
+  mehrere, die Antwort trägt `what` und `what_many`; ein Schritt heisst wie der Schritt, eine Angabe trägt ihren Namen (`Task.name`).
+  Liste, «Jetzt» und die Kacheln «Zu tun» (`overview-ui.TodoTiles`) lesen nur das.
 - **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung
   (`money-next`), «gestellt, aber
   nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.
@@ -66,9 +70,10 @@
 
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
-(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · fällige
-Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · Aufnahmen
-(`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete,
+(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg, dazu die
+Zähler der automatischen Mails) · Zugang nach einem Austritt beenden (`leave`, `leaving.end_access`: ab dem Folgetag,
+einmal je Austritt) · fällige
+Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · die KI (Gespräche nachholen, auf die sie nicht antwortete,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s,
 `ai.until`) · Siegel des Logs nachrechnen (`seals`, `services/log_check`, jedes einmal im Monat; stimmt eines nicht → Fehlermeldung) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg →
 Fehlermeldung). Je Aufgabe eigene Sitzung

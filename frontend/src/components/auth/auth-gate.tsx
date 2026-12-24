@@ -8,7 +8,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthChange } from '@/lib/firebase';
-import { api } from '@/lib/api';
+import { api, loginEnded } from '@/lib/api';
+import { toLogin } from '@/lib/login-target';
 import { isStaff } from '@/lib/record-status';
 import { cachedRole, rememberRole } from '@/lib/account-cache';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -28,14 +29,15 @@ export function AuthGate({ staffOnly = false, children }: {
     return onAuthChange(async (user) => {
       if (!user) {
         checked = null;
-        router.replace(`/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        toLogin(router.replace);
         return;
       }
       if (checked === user.uid) return;
       checked = user.uid;
-      if (staffOnly && !(await mayEnter())) {
-        router.replace('/konto');
-        return;
+      if (staffOnly) {
+        const enter = await mayEnter();
+        if (enter === 'ended') return;      // wird gerade abgemeldet – dann geht es zur Anmeldung
+        if (!enter) { router.replace('/konto'); return; }
       }
       setLoading(false);
     });
@@ -53,15 +55,15 @@ export function AuthGate({ staffOnly = false, children }: {
 
 /**
  * ►►► **Ins ERP darf, wer im Haus arbeitet** – zwei Rollen, wie im Backend. Ohne Antwort gilt
- * der letzte bekannte Stand; ein unbekannter ist keiner.
+ * der letzte bekannte Stand; ein unbekannter ist keiner. `ended`: die Anmeldung gilt nicht mehr.
  */
-async function mayEnter(): Promise<boolean> {
+async function mayEnter(): Promise<boolean | 'ended'> {
   try {
     const { role } = await api.getMe();
     rememberRole(role);
     return isStaff(role);
-  } catch {
-    return isStaff(cachedRole());
+  } catch (e) {
+    return loginEnded(e) ? 'ended' : isStaff(cachedRole());
   }
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, Coins, FileText, Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -10,7 +10,7 @@ import { day, dayWritten } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import type { VatLine, VatReturn } from '@/types';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
@@ -51,22 +51,29 @@ export function CompanyVat({ company }: { company: number }) {
     void qc.invalidateQueries();
   };
   return (
-    <Card title="MWST" jump wide anchor="mwst" info="Nur für den Admin. Gerechnet aus den Belegen in Franken. Eingereicht wird im ESTV-Portal, von dir.">
-      {!r ? <Skeleton lines={8} /> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Segmented value={r.quarter} onChange={setQuarter}
-            options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
-          <Owed r={r} />
-          {r.missing.length > 0 && <Missing rows={r.missing} />}
-          <VatRelease r={r} company={company} onDone={released} />
-          <div>{r.lines.map((l) => <BoxRow key={`${r.quarter}:${l.box}`} line={l} company={company} quarter={r.quarter} onDone={took} />)}</div>
-          {adding
-            ? <ByHand company={company} quarter={r.quarter} onDone={took} onCancel={() => setAdding(false)} />
-            : <div><button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAdding(true)}>
-                <Plus size={14} />Vorsteuer von Hand</button></div>}
-        </div>
+    <>
+      <SectionSep label="MWST" icon={Coins} jump anchor="mwst" />
+      {!r ? <Card title="Quartal" icon={CalendarDays}><Skeleton lines={8} /></Card> : (
+        <TileRow cols="5-7">
+          <Card title="Was zu bezahlen ist" icon={CalendarDays} wide info="Nur für den Admin. Gerechnet aus den Belegen in Franken. Eingereicht wird im ESTV-Portal, von dir.">
+            <Segmented value={r.quarter} onChange={setQuarter}
+              options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
+            <Owed r={r} />
+            {r.missing.length > 0 && <Missing rows={r.missing} word="Was noch fehlt" info="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." />}
+            {r.early.length > 0 && <Missing rows={r.early} word="Zahlung vor der Rechnung"
+              info="Das Geld kam in einem früheren Quartal, eingelesen wurde es erst nach der Rechnung. Die Steuer gehörte schon in jenes Quartal und steht hier: bei einem grossen Betrag jenes Quartal bei der ESTV berichtigen." />}
+            <VatRelease r={r} company={company} onDone={released} />
+          </Card>
+          <Card title="Formular der ESTV" icon={FileText} wide info="Je Ziffer Umsatz und Steuer, wie im Portal. Ein Klick zeigt die Papiere dahinter.">
+            <div>{r.lines.map((l) => <BoxRow key={`${r.quarter}:${l.box}`} line={l} company={company} quarter={r.quarter} onDone={took} />)}</div>
+            {adding
+              ? <ByHand company={company} quarter={r.quarter} onDone={took} onCancel={() => setAdding(false)} />
+              : <div><button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAdding(true)}>
+                  <Plus size={14} />Vorsteuer von Hand</button></div>}
+          </Card>
+        </TileRow>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -85,11 +92,11 @@ function Owed({ r }: { r: VatReturn }) {
   );
 }
 
-/** Was noch fehlt – wird freigegeben, ohne darauf zu warten, kommt es ins nächste Quartal. */
-function Missing({ rows }: { rows: VatReturn['missing'] }) {
+/** Papiere, die man vor der Freigabe ansieht: was fehlt, und Geld, das vor seiner Rechnung kam. */
+function Missing({ rows, word, info }: { rows: VatReturn['missing']; word: string; info: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span className="ix-micro is-quiet">Was noch fehlt<InfoHint text="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." /></span>
+      <span className="ix-micro">{word}<InfoHint text={info} /></span>
       {rows.map((m) => (
         <div key={`${m.word}:${m.object_id}:${m.name}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>
           <ObjId value={m.object_id} /><span>{m.word}</span>
@@ -117,7 +124,7 @@ function BoxRow({ line: l, company, quarter, onDone }: {
     <span className="ix-tnum" style={CELL}>{l.shows !== 'tax' ? formatAmount(l.net) : ''}</span>
     <span className="ix-tnum" style={CELL}>{l.shows !== 'net' ? formatAmount(l.tax) : ''}</span>
   </>;
-  const grid = { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) minmax(min(100%, 72px), auto) minmax(min(100%, 72px), auto)', gap: 12, alignItems: 'baseline',
+  const grid = { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) minmax(min(100%, 72px), auto) minmax(min(100%, 72px), auto)', gap: 12, alignItems: 'center',
     width: '100%', textAlign: 'left', padding: '8px 0', fontSize: 13, fontWeight: strong ? 600 : 400, color: 'var(--fg-1)' } as const;
   return (
     <div style={{ borderBottom: '1px solid var(--border-1)' }}>
@@ -171,7 +178,7 @@ const BOXES = [
   { value: '420', label: 'Kürzung', tip: 'Ziffer 420 – z. B. wegen Subventionen; mindert die Vorsteuer.' },
 ];
 
-const KINDS = (Object.keys(COST_KINDS) as CostKind[]).filter((k) => !COST_KINDS[k].retired).map((k) => ({ value: k, label: COST_KINDS[k].word }));
+const KINDS = (Object.keys(COST_KINDS) as CostKind[]).filter((k) => !COST_KINDS[k].retired && COST_KINDS[k].vat).map((k) => ({ value: k, label: COST_KINDS[k].word }));
 
 /** Was das ERP nicht aus Belegen kennt: Ziffer, Betrag, Grund, wofür und das Dokument, das ihn zeigt. */
 function ByHand({ company, quarter, onDone, onCancel }: {

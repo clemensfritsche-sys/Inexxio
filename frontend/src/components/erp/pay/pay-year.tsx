@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { CalendarCheck, Check } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -291,7 +291,7 @@ export function PayYearEnd({ company, todo }: { company: number; todo: TodoItem[
   const meta = KINDS.find((x) => x.value === kind) ?? KINDS[0];
   const mark = (v: Kind) => todo.filter((i) => i.key.endsWith(`-${v}`));
   return (
-    <Card title="Jahresende" wide info="Die Listen an AHV-Kasse, Suva und Pensionskasse – gerechnet aus den freigegebenen Abrechnungen; freigebbar, sobald jede in einer Zahlungsdatei steht."
+    <Card title="Jahresende" icon={CalendarCheck} wide info="Die Listen an AHV-Kasse, Suva und Pensionskasse – gerechnet aus den freigegebenen Abrechnungen; freigebbar, sobald jede in einer Zahlungsdatei steht."
       extra={<TodoChip items={todo} />}>
       <div style={{ display: 'grid', gap: 14 }}>
         <div className="kt-grid2">

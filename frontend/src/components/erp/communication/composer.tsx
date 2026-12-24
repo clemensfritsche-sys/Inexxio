@@ -19,7 +19,9 @@ import { MAIL_OFFERED, paperBody, staysHome, takeMail, type InvoiceDraft, type R
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
-import { greetingFor, openGap, withoutGreeting } from '@/lib/mail-draft';
+import { greetingFor, openGap, takeAsk, withoutGreeting } from '@/lib/mail-draft';
+import { useNarrow } from '@/lib/use-narrow';
+import { ComposeFrame } from '@/components/erp/communication/compose-frame';
 import { SEP } from '@/lib/words';
 import { when, whenTitle } from '@/lib/when';
 
@@ -48,7 +50,7 @@ function SendButton({ mode, verb, problem, busy, held }: {
     // Die Blase hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
     <span data-tip={tip} style={{ display: 'inline-flex' }}>
       <button type="submit" aria-label={tip} disabled={off}
-        style={{ width: 40, height: 40, borderRadius: 999, border: 0, flex: 'none',
+        style={{ width: 40, height: 40, borderRadius: 'var(--r)', border: 0, flex: 'none',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           cursor: off ? 'not-allowed' : 'pointer', color: off ? 'var(--fg-4)' : 'var(--fg-on-red)',
           background: off ? 'var(--bg-3)' : 'var(--inexxio-red)' }}>
@@ -82,7 +84,7 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
           <span key={k.key} style={{ display: 'inline-flex', alignItems: 'center' }}>
             <button type="button" role="radio" aria-checked={on} aria-label={k.label}
               data-tip={on ? k.tip : `${k.label} – ${k.tip}`} onClick={() => onPick(k)}
-              style={{ border: 0, height: 30, padding: on ? '0 12px 0 10px' : '0 8px', borderRadius: 999,
+              style={{ border: 0, height: 30, padding: on ? '0 12px 0 10px' : '0 8px', borderRadius: 'var(--r)',
                 font: 'inherit', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center',
                 gap: 6, cursor: 'pointer', transition: 'background .12s, color .12s',
                 background: on ? 'var(--fg-1)' : 'transparent', color: on ? 'var(--bg-1)' : 'var(--fg-3)' }}>
@@ -106,7 +108,7 @@ function Greeting({ to }: { to: Person[] }) {
       fontSize: 14, lineHeight: '20px', cursor: 'default', userSelect: 'none' }}>
       <span>{GREETING}</span>
       <span data-tip={to.length ? `Wird je Person eingesetzt:\n${names}` : 'Wird je Person eingesetzt'}
-        style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 4, padding: '0 6px' }}>
+        style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 'var(--r)', padding: '0 6px' }}>
         Vorname Name</span>
     </div>
   );
@@ -172,7 +174,7 @@ type Set<T> = (v: T) => void;
  *  Newsletter nur an Angemeldete, mit Abmeldelink. Keine eigene Maske – dieselbe Eingabe. ◄◄◄ */
 function Spread({ delivery, setDelivery }: { delivery: Delivery; setDelivery: Set<Delivery> }) {
   const single = delivery !== 'mail';
-  const seg = (on: boolean) => ({ border: 0, height: 26, padding: '0 12px', borderRadius: 999,
+  const seg = (on: boolean) => ({ border: 0, height: 26, padding: '0 12px', borderRadius: 'var(--r)',
     fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: on ? 600 : 400,
     background: on ? 'var(--bg-1)' : 'transparent', color: on ? 'var(--fg-1)' : 'var(--fg-3)',
     boxShadow: on ? 'var(--shadow-sm)' : 'none' }) as const;
@@ -180,7 +182,7 @@ function Spread({ delivery, setDelivery }: { delivery: Delivery; setDelivery: Se
     <ComposerRow label="Versand">
       <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 28 }}>
         <span role="radiogroup" aria-label="Versand" style={{ display: 'inline-flex', padding: 2, gap: 2,
-          borderRadius: 999, background: 'var(--bg-3)' }}>
+          borderRadius: 'var(--r)', background: 'var(--bg-3)' }}>
           <button type="button" role="radio" aria-checked={!single} onClick={() => setDelivery('mail')}
             data-tip="Eine Mail – im «An» und «Cc» sehen alle einander" style={seg(!single)}>Alle sehen einander</button>
           <button type="button" role="radio" aria-checked={single}
@@ -206,13 +208,13 @@ function LaterRow({ mode, later, setLater }: { mode: Mode; later: string; setLat
     <ComposerRow label={mode === 'phone' ? 'Zeitpunkt' : mode === 'internal' ? 'Erinnern' : 'Senden'}>
       <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {isExact(later) && (
-          <span className="tabular-nums" data-tip={when(later)} style={{ height: 26, padding: '0 10px', borderRadius: 13, fontSize: 13,
+          <span className="tabular-nums" data-tip={when(later)} style={{ height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
             display: 'inline-flex', alignItems: 'center', background: 'var(--fg-1)', color: 'var(--bg-1)' }}>
             {whenTitle(later)}</span>
         )}
         {LATER.map((l) => (
           <button key={l.key} type="button" onClick={() => setLater(l.key)}
-            style={{ border: 0, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 13,
+            style={{ border: 0, height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
               cursor: 'pointer', background: later === l.key ? 'var(--fg-1)' : 'var(--bg-3)',
               color: later === l.key ? 'var(--bg-1)' : 'var(--fg-1)' }}>{l.label}</button>
         ))}
@@ -277,12 +279,12 @@ function Fields(p: {
           {mode === 'phone' ? chip(incoming ? me : person) : contact}
           {/* Cc und Bcc wie in Gmail: ein Klick klappt das Feld auf, leer verlassen klappt es zu. */}
           {mode === 'email' && !single && (!showCc || !showBcc) && (
-            <span style={{ display: 'inline-flex', gap: 8, flex: 'none' }}>
+            <span style={{ display: 'inline-flex', gap: 20, flex: 'none' }}>
               {/* Kein Fokuswechsel beim Drücken: sonst klappte ein leeres Feld schon zu, und der
                   Klick träfe den Knopf, der dabei an seine Stelle rückt. */}
-              {!showCc && <button type="button" onMouseDown={(e) => e.preventDefault()}
+              {!showCc && <button type="button" className="erp-reach" onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowCc(true)} style={link}>Cc</button>}
-              {!showBcc && <button type="button" onMouseDown={(e) => e.preventDefault()}
+              {!showBcc && <button type="button" className="erp-reach" onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowBcc(true)} style={link}>Bcc</button>}
             </span>
           )}
@@ -435,6 +437,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   useEffect(() => {
     const take = () => {
       const m = takeMail(person.object_id);
+      // «Schreiben» aus der Liste: die Eingabe geht auf, wie sie ist.
+      if (!m && takeAsk(person.object_id)) { setOpen(true); setTimeout(() => jumpTo(textRef.current, 'nearest'), 0); }
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
       round.current += 1;
@@ -688,31 +692,37 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   useEffect(() => () => sendingRef.current(null), []);
   useEffect(() => { if (open) textRef.current?.focus(); }, [open]);
 
-  if (!open && !body && !held) {
-    const hint = reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
+  // **Am Handy schreibt man in einem Blatt** (U56); zu heisst dort zu – der Entwurf bleibt und steht als Zeile da.
+  const narrow = useNarrow();
+  const close = () => {
+    setOpen(false);
+    // Nur die Anrede, die von selbst kam, ist kein Entwurf.
+    if (to.length === 1 && !withoutGreeting(body, to[0].name).trim()) patch({ body: '' });
+  };
+  if (!open && (narrow || (!body && !held))) {
+    const hint = held ? 'Wird gesendet …' : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
     return (
-      <button type="button" data-compose="" onClick={() => setOpen(true)}
-        style={{ marginTop: 12, width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 48,
-          padding: '0 8px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--border-1)',
-          borderRadius: 24, cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
+      <button type="button" data-compose="" disabled={!!held} onClick={() => setOpen(true)}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
+          padding: '0 10px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--field-line-empty)',
+          borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
         {reply?.topic && <span style={{ flex: 'none', fontSize: 13, fontWeight: 600,
           color: topicColor(reply.topic) }}>{reply.topic}</span>}
         <span className="truncate" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--fg-3)' }}>{hint}</span>
-        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 999, flex: 'none',
+        <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flex: 'none',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          background: 'var(--bg-3)', color: 'var(--fg-3)' }}><Send size={15} /></span>
+          background: 'var(--bg-dark)', color: '#fff' }}><Send size={16} /></span>
       </button>
     );
   }
 
-  return (
-    <>
+  const form = (
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
-      style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
-        padding: '12px 16px 14px', marginTop: 12 }}>
+      style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
+        padding: '12px 16px 14px' }}>
       {/* Wartet eine Mail ihre drei Sekunden, ist die Eingabe gesperrt – «Rückgängig» holt
           sie hierher zurück, und eine zweite Nachricht stünde dabei im Weg. */}
       <fieldset disabled={!!held} style={{ border: 0, margin: 0, padding: 0, minWidth: 0,
@@ -763,6 +773,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
+        className="erp-compose-text"
         // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; der
         // Gruss am Schluss steht darunter, ebenso änderbar (`Closing`).
         onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: greetingFor(to[0].name) }); }}
@@ -770,7 +781,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
         style={{ width: '100%', border: 0, outline: 'none', resize: 'vertical', font: 'inherit',
-          fontSize: 14, padding: '10px 0', minHeight: 64, maxHeight: '50vh', background: 'transparent',
+          fontSize: 14, padding: '10px 0', minHeight: 64, background: 'transparent',
           // Das Feld wächst mit dem Text – ein Entwurf steht ganz da.
           fieldSizing: 'content' }} />
       {mode === 'email' && channel?.mail && (
@@ -783,11 +794,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           {meta.newsletter.footer} <span style={{ textDecoration: 'underline' }}>{meta.newsletter.unsubscribe}</span></p>
       )}
       {(error || writer.error) && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, margin: '0 0 8px' }}>{error || writer.error}</p>}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="erp-compose-acts" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" aria-label={mode === 'internal' ? 'Erinnerung' : 'Später'}
           data-tip={mode === 'internal' ? 'Erinnerung' : 'Später senden'}
           onClick={() => setLater(later ? null : 'tomorrow')}
-          style={{ width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+          style={{ width: 36, height: 36, borderRadius: 'var(--r)', border: 0, cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             background: later ? 'var(--fg-1)' : 'transparent', color: later ? 'var(--bg-1)' : 'var(--fg-3)' }}>
           <Clock size={16} />
@@ -817,6 +828,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       </div>
       </fieldset>
     </form>
+  );
+  return (
+    <>
+    {narrow ? <ComposeFrame title={reply ? `Antwort an ${reply.sender.name}` : `Nachricht an ${person.name}`} onClose={close}>{form}</ComposeFrame> : form}
     {preview !== null && <MailPreview html={preview.html} papers={preview.papers} onClose={() => setPreview(null)} />}
     </>
   );
@@ -848,20 +863,21 @@ function Closing({ value, signature, onChange }: {
 }
 
 /** **Die Papiere der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4), Gutschrift,
- *  Mahnung und – beim Storno – alle seine Papiere (E5a). */
+ *  Mahnung und – beim Storno und beim Ersetzen – alle ihre Papiere (E5a). */
 async function paperPreview(i: InvoiceDraft): Promise<string[]> {
-  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, reminder } = paperBody(i);
+  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, replace, reference, reminder } = paperBody(i);
   const nr = i.order.object_id;
   if (paper === 'cancel' && cancel) return ((await api.cancelPreview(nr, cancel)).papers ?? []).map((p) => p.html);
+  if (paper === 'replace' && replace) return (await api.replacePreview(nr, replace)).papers.map((p) => p.html);
   const one = paper === 'offer' ? api.offerPreview(nr, { valid_until })
-    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to })
+    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to, reference })
       : paper === 'credit' && credit ? api.creditPreview(nr, credit)
         : paper === 'reminder' && reminder ? api.reminderPreview(nr, reminder)
-          : api.invoicePreview(nr, { service_from, service_to });
+          : api.invoicePreview(nr, { service_from, service_to, reference });
   return [(await one).html];
 }
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
-const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+const TOOL = { width: 36, height: 36, borderRadius: 'var(--r)', border: 0, cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
   background: 'transparent', color: 'var(--fg-3)' } as const;

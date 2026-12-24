@@ -20,8 +20,8 @@ export const qk = {
   documentsOf: (id: number) => key('documentsOf', id),
   /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
   model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
-  /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
-  history: (objectId: number, changes = false) => key('history', objectId, changes),
+  /** Je Filter (alles, Nachrichten, Dokumente, Änderungen) eine Abfrage – der Server gibt nur, was gezeigt wird. */
+  history: (objectId: number, kind: string | null = null) => key('history', objectId, kind),
   /** Unter `history`: eine neue oder zurückgenommene Nachricht lädt auch die Suche neu. */
   messageHits: (q: string) => key('history', 'search', q),
   senders: () => key('senders'),
@@ -83,6 +83,8 @@ export const qk = {
   timeOrders: (person: number, period: string) => key('time', person, 'orders', period),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
+  /** «Rechnung ersetzen»: beide Anschriften, je Rechnung und Wahl Firma oder privat. */
+  replacing: (id: number, invoice: string, business: boolean | null) => key('order', id, 'money', 'replacing', invoice, business),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */
   period: (company: number) => key('company', company, 'period'),
   /** Die offenen Posten einer eigenen Gesellschaft (E3, seitenweise) – unter der Gesellschaft. */
@@ -94,12 +96,10 @@ export const qk = {
   rates: () => key('company', 'rates'),
   /** Das Angeheftete eines Datensatzes (offene Handgriffe, Wissen). */
   pins: (objectId: number) => key('pins', objectId),
-  /** Meine offenen Gespräche (die Zahl am «+»). */
-  openTalks: () => key('talks', 'open'),
+  /** Meine Gespräche (die offenen: die Zahl am «+»). */
+  talks: () => key('talks', 'mine'),
   /** Ein Gespräch. */
   talk: (id: number) => key('talks', id),
-  /** Meine Aufnahmen, die noch nicht fertig sind (Phase 4). */
-  openRecordings: () => key('recordings', 'open'),
   /** Die Zeiterfassung einer Person (ein Monat) und einer Gesellschaft (Feiertage, Regeln). */
   time: (person: number, month?: string) => key('time', person, month ?? null),
   companyTime: (company: number, year: number) => key('time', 'company', company, year),

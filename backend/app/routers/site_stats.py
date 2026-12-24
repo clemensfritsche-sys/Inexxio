@@ -16,7 +16,7 @@ router = APIRouter(tags=["site-stats"])
 #: Meldungen je Absender und Stunde – grosszügig (eine Seite meldet bis zu sechs Dinge).
 PER_SENDER = 600
 #: Meldungen insgesamt je Stunde und Instanz.
-TOTAL = 30_000
+TOTAL = 2_000
 
 
 @router.post("/api/v1/public/page", status_code=204, dependencies=[public("web")])

@@ -169,9 +169,20 @@ class VoidIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300, description="Warum die Zeile falsch war.")
 
 
+class LateSettleIn(BaseModel):
+    """►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄"""
+    digest: str = Field(min_length=64, max_length=64, description="Welcher Unterschied: die Prüfsumme aus dem Lauf "
+                                                                  "(``people[].settle``).")
+    reason: str = Field(min_length=1, max_length=300, description="Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, "
+                                                                  "Brief vom 3.3.» – ohne Beträge.")
+
+
 class PaidIn(BaseModel):
-    """►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄"""
-    day: date = Field(description="Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft.")
+    """►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄"""
+    day: date = Field(description="Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der "
+                                  "Datei (``files[].execution``).")
+    msg_id: Optional[str] = Field(None, max_length=60, description="Welche Datei: ihre Nummer aus dem Lauf "
+                                  "(``files[].msg_id``); leer = die älteste noch offene des Monats.")
 
 
 class QstReportIn(BaseModel):
@@ -189,6 +200,9 @@ class AkontoIn(BaseModel):
     amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description=(
         "Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – "
         "Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich."))
+    correction: bool = Field(False, description=(
+        "true = der gemeldete Betrag dieser Periode war falsch: dieser ersetzt ihn (der alte bleibt im Log); false = "
+        "erste Meldung, ein zweites Mal 409."))
 
 
 class CertificateIn(BaseModel):
@@ -255,17 +269,27 @@ class PayLineOut(BaseModel):
 class RunPersonOut(BaseModel):
     object_id: int
     name: str
+    kind: Literal["regular", "final", "late"] = Field("regular", description=(
+        "regular = der Monat · final = Schlussabrechnung · late = Nachlauf zur Schlussabrechnung (nur der "
+        "Unterschied). Dieselbe Person kann im Monat zweimal dastehen (final bezahlt und late)."))
     #: Die Abrechnung, wie sie jetzt wäre (Rappen als Text) – leer, wenn sie anhält.
     slip: Optional[dict[str, Any]] = None
     checksum: Optional[str] = None
     #: Warum die Person anhält (je ein Satz) – dann kein Freigeben.
     halts: list[str] = []
     released: Optional[SlipOut] = None
-    #: Freigegeben, aber die Rechnung ist heute anders – neu freigeben.
+    #: Freigegeben, in keiner Zahlungsdatei, und die Rechnung ist heute anders – neu freigeben.
     changed: bool = False
     lines: list[PayLineOut] = []
-    early: Optional[str] = Field(None, description="Eine Schlussabrechnung vor ihrem Zahltag: der "
-                                 "Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)")
+    early: Optional[str] = Field(None, description="Warum die Person jetzt nicht mit dem Lauf geht: eine "
+                                 "Schlussabrechnung vor ihrem Zahltag, der Vormonat ist noch nicht freigegeben – "
+                                 "sie wird nicht mitgeschickt, die übrigen gehen")
+    drift: Optional[str] = Field(None, description="Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat "
+                                 "ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied "
+                                 "und wie man ihn korrigiert – ein Hinweis, kein Halt")
+    settle: Optional[str] = Field(None, description="Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit "
+                                  "Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin "
+                                  "ihn als von Hand geregelt")
 
 
 class RunFileOut(BaseModel):
@@ -273,7 +297,10 @@ class RunFileOut(BaseModel):
     document: int
     created: str
     paid: Optional[str] = None
-    final: bool = Field(False, description="Die Datei enthält Schlussabrechnungen (eigene Datei, "
+    execution: date = Field(description="Der Tag, an dem die Bank zahlen soll – vorher lässt sich die Datei nicht als "
+                                        "bezahlt melden")
+    url: Optional[str] = Field(None, description="Link zum Herunterladen der Datei (für das E-Banking)")
+    final: bool = Field(False, description="Die Datei enthält Schlussabrechnungen oder Nachläufe (eigene Datei, "
                                            "ausgeführt am Tag der Datei)")
     journal_no: Optional[int] = Field(None, description="Die Journalnummer des Geldereignisses «Zahlungsdatei» "
                                       "(E7; ältere Dateien: leer)")
@@ -301,6 +328,7 @@ class RunAkontoOut(BaseModel):
     due: date
     #: Wann es als bezahlt gemeldet wurde – leer: noch nicht.
     reported_at: Optional[datetime] = None
+    amount: Optional[str] = Field(None, description="Der gemeldete Betrag in CHF (nach einer Berichtigung der neue)")
     #: Warum es sich nicht (mehr) melden lässt (``payroll_qst.akonto_problem``).
     problem: Optional[str] = None
 
@@ -333,6 +361,9 @@ class RunView(BaseModel):
     file: Optional[RunFileOut] = None
     #: Jede Zahlungsdatei des Monats, älteste zuerst – eine Abrechnung steht in genau einer.
     files: list[RunFileOut] = []
+    left_out: list[str] = Field([], description="Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum "
+                                "(Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein "
+                                "Satz mit dem Namen; die übrigen werden bezahlt")
     #: Je Kanton der Sätze im Monat: Tarifdatei, Abrechnung, Grund.
     qst: list[RunQstOut] = []
     akonto: Optional[RunAkontoOut] = None
@@ -340,10 +371,10 @@ class RunView(BaseModel):
     checker: Optional[PersonRefOut] = None
     #: Der jüngste Zahlungsauftrag des Monats (nur mit zweiter Person und offener Auszahlung).
     order: Optional[RunOrderOut] = None
-    file_problem: Optional[str] = Field(None, description="Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – "
-                                        "leer: sie entsteht")
+    file_problem: Optional[str] = Field(None, description="Warum die Zahlungsdatei jetzt nicht entsteht – Lohnkonto "
+                                        "oder Anschrift der Gesellschaft fehlt, die zweite Person hat nicht "
+                                        "unterschrieben (Tor T11); leer: sie entsteht")
     journal_no: list[int] = Field([], description="Die Journalnummern der Lohnläufe dieses Monats (E7)")
-    #: Wessen Anmeldung bei der Quellensteuer heute offen ist.
 
 
 class ExpenseReadOut(BaseModel):

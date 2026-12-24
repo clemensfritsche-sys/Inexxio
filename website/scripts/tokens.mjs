@@ -39,6 +39,9 @@ const MAP = {
   '--border-1': '--line',
   '--border-2': '--line-2',
   '--border-on-dark': '--line-dark',
+  // Das Feld: gefüllt leise, leer deutlich – dieselben Linien wie im ERP.
+  '--field-line': '--field-line',
+  '--field-line-empty': '--field-line-empty',
   '--success': '--ok',
   '--warning': '--amber',
   // Zeichnungen der Kran-Szenen auf der Startseite (Heu, Stahl): Stufen der Grundskala.
@@ -47,8 +50,7 @@ const MAP = {
   '--amber-500': '--amber-500',
   '--danger-bg': '--red-bg',
   '--font-mono': '--font-mono',
-  '--r-md': '--r-md',
-  '--r-lg': '--r-lg',
+  '--r': '--r',
   '--shadow-lg': '--shadow-lg',
   '--shadow-red': '--shadow-red',
   '--dur-fast': '--t-fast',
@@ -57,7 +59,6 @@ const MAP = {
   '--tracking-tight': '--tracking-tight',
   '--tracking-snug': '--tracking-snug',
   '--tracking-overline': '--tracking-overline',
-  '--r-xl': '--r-xl',
   // Glas (nur der Kopf der Website, `Header.astro`).
   '--glass-light': '--glass-light',
   '--glass-light-rim': '--glass-light-rim',

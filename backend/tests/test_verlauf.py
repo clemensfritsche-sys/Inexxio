@@ -387,25 +387,53 @@ def test_the_events_of_the_ai_have_their_own_place_not_the_history(world):
     assert not {"talk", "handgriff"} & set(events)
 
 
-def test_without_changes_a_page_holds_only_what_is_shown(world):
-    """►►► **Geblättert wird nur durch, was gezeigt wird.** ◄◄◄ Ohne «Änderungen zeigen» fragt
-    die Oberfläche ``changes=False`` – dann kommt keine Änderung, und jede Seite ist voll von
-    Sichtbarem. Bug-Form: an einer Gesellschaft (das Postfach schreibt bei jedem Abgleich)
-    bestanden die Seiten aus lauter verborgenen Änderungen; die Oberfläche lud Seite um Seite,
-    ohne dass etwas erschien, und «Lädt …» zuckte."""
+
+
+def test_a_filter_fills_the_page_with_only_what_is_shown(world):
+    """►►► **Geblättert wird nur durch, was gezeigt wird.** ◄◄◄ Die Oberfläche filtert mit ``kind`` – dann ist jede Seite
+    voll von dieser Art. Bug-Form: gefiltert im Browser bestanden die Seiten einer Gesellschaft aus lauter Verborgenem;
+    die Oberfläche lud Seite um Seite, ohne dass etwas erschien."""
     db, staff = world
     order = new_firm(db, "Seitenweise")
     _note(db, staff, [order.object_id], subject="Eins")
     _note(db, staff, [order.object_id], subject="Zwei")
     db.flush()
-    pages, before, kinds = 0, None, []
-    while True:
-        p = history.page(db, order.object_id, staff, before=before, limit=1, changes=False)
-        pages += 1
-        kinds += [e.kind for e in p.entries]
-        if not p.before:
-            break
-        before = p.before
-    assert kinds == ["message", "message"] and pages == 2
-    every = [e.kind for e in _all(db, order.object_id, staff, 1)]
-    assert "change" in every and len(every) > 2, "mit Änderungen kommen sie dazu"
+
+    def kinds(kind):
+        out, before, pages = [], None, 0
+        while True:
+            p = history.page(db, order.object_id, staff, before=before, limit=1, kind=kind)
+            pages += 1
+            out += [e.kind for e in p.entries]
+            if not p.before:
+                return out, pages
+            before = p.before
+
+    assert kinds("message") == (["message", "message"], 2)
+    changes, _ = kinds("change")
+    assert changes and set(changes) == {"change"}
+    assert len(kinds(None)[0]) == len(changes) + 2, "ohne Filter kommt beides"
+
+
+def test_the_quiet_history_hides_the_machine_but_not_the_person(world):
+    """Der Abgleich des Postfachs schreibt alle fünf Minuten: im Verlauf (``quiet``) steht er nicht. Was ein Mensch am
+    Postfach tut (verbinden, trennen), steht da. Bug-Form: der Verlauf der Gesellschaft ist voller Abgleiche – oder
+    niemand sieht, wer das Postfach getrennt hat."""
+    from app.core.actor import act
+    from app.models import Mailbox
+    db, staff = world
+    firm = new_firm(db, "Postfach AG")
+    act(db, "person", staff.object_id, "ui")
+    box = Mailbox(channel=f"c{firm.object_id}", address=f"m{firm.object_id}@example.test", owner_object_id=staff.object_id, token="x")
+    db.add(box)
+    db.flush()
+    act(db, "system", None, "job")
+    box.synced_at = datetime.now(timezone.utc)
+    db.flush()
+
+    def rows(quiet):
+        return [r.action for e in history.page(db, firm.object_id, staff, kind="change", quiet=quiet).entries
+                if e.change for r in e.change.rows if r.table == "mailboxes"]
+
+    assert rows(False).count("update") == 1
+    assert rows(True) == ["insert"]

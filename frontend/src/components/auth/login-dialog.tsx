@@ -3,7 +3,8 @@
 /**
  * **Die Anmeldung ist ein Pop-up, keine Seite.**
  *
- * Gestaltung: Glas-Karte ohne ✕ (Klick daneben/`Esc`), auf dem Handy ein Blatt von unten –
+ * Gestaltung: Glas-Karte ohne ✕ (Klick daneben/`Esc`), auf dem Handy ein Blatt von unten, das sich
+ * am oberen Teil (Griff, Bild, Titel) nach unten wegwischen lässt (`lib/use-pull-down`) –
  * Stile in `app/globals.css` («Anmeldung»).
  *
  * Wer sich anmelden will, verlässt die Seite nicht, auf der er ist: der Dialog liegt über dem,
@@ -15,7 +16,7 @@
  * nur heisst «daneben klicken» dort «zur Startseite», weil hinter ihr nichts steht.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Fingerprint, Mail } from 'lucide-react';
 import type { FirebaseError } from 'firebase/app';
 import { prepareSignIn, sendMagicLink, signInWithGoogle } from '@/lib/firebase';
@@ -23,11 +24,13 @@ import {
   loginWithPasskey, loginWithPasskeyAutofill, cancelPasskeyAutofill,
   passkeySupported, passkeyAutofillSupported, isPasskeyCancellation,
 } from '@/lib/passkey';
+import { FieldFrame, Input } from '@/components/form/field';
 import { api } from '@/lib/api';
-import { goTo, loginTarget, rememberFrom } from '@/lib/login-target';
+import { goTo, loginAgain, loginTarget, rememberFrom } from '@/lib/login-target';
 import { cachedRole, rememberName, rememberRole } from '@/lib/account-cache';
 import { errorText } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
+import { usePullDown } from '@/lib/use-pull-down';
 import { t as tr, useT, withLang } from '@/lib/lang';
 
 type Step = 'input' | 'loading' | 'sent';
@@ -61,6 +64,29 @@ function getGoogleErrorMessage(code: string): string {
   }
 }
 
+/** **Das E-Mail-Feld der Anmeldung** – die Form jedes Feldes (`form/field`), der rote Pfeil sitzt darin; auch in
+ *  `/login/verify`. Während des Sendens ist nur der Pfeil gesperrt, nie das Feld. */
+export function EmailField({ id, value, onChange, autoComplete, busy, send }: {
+  id: string; value: string; onChange: (v: string) => void; autoComplete: string; busy?: boolean;
+  /** Was der Pfeil tut – für den Vorleser. */
+  send: string;
+}) {
+  const t = useT();
+  return (
+    <FieldFrame id={id} label={t('E-Mail-Adresse')}>
+      {(fid) => (
+        <div className="ix-login-field">
+          <Input id={fid} name="email" type="email" value={value} onChange={onChange} required autoFocus
+            autoComplete={autoComplete} placeholder="name@firma.ch" className="kt-input" />
+          <button type="submit" className="ix-login-go" disabled={busy || !value.trim()} aria-label={send}>
+            {busy ? <span className="ix-spinner" /> : <ArrowRight aria-hidden />}
+          </button>
+        </div>
+      )}
+    </FieldFrame>
+  );
+}
+
 /** Nach der Anmeldung: `?from=` · das gemerkte Ziel · der Startplatz der Rolle
  *  (`login-target`) – nie «/», dort steht die Website. */
 export function LoginDialog({ onClose }: {
@@ -81,11 +107,15 @@ export function LoginDialog({ onClose }: {
     prepareSignIn();   // «Google» muss das Pop-up im selben Klick öffnen können (Safari/iOS)
     // `?from=` merken: der Magic Link kommt oft in einem neuen Tab zurück, ohne Parameter.
     rememberFrom();
+    if (loginAgain()) setError(tr('Bitte neu anmelden.'));
   }, []);
 
   // **Esc schliesst**, Fokus zurück, Tab im Kreis – das eine Verhalten (`lib/use-dialog`); den
   // Fokus setzt das E-Mail-Feld selbst (Passkey-Autofill).
   const dialog = useDialog(onClose, { focus: 'none' });
+  const card = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  usePullDown(head, () => card.current, onClose, true);
 
   // Passkey-Autofill (Conditional UI): still im Hintergrund starten, sobald der Browser es
   // unterstützt. Der Passkey erscheint dann direkt im Autofill-Dropdown des E-Mail-Feldes –
@@ -143,7 +173,7 @@ export function LoginDialog({ onClose }: {
 
   async function handleMagicLink(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (!email.trim() || step === 'loading') return;
     setError('');
     setStep('loading');
     try {
@@ -201,17 +231,31 @@ export function LoginDialog({ onClose }: {
          schliesst nicht (Textauswahl über den Rand hinaus). */
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="ix-login-card" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={card} className="ix-login-card" onMouseDown={(e) => e.stopPropagation()}>
+        <div ref={head} className="ix-login-head">
+          <i className="ix-login-grip" aria-hidden />
+          {step === 'sent' ? (
+            <>
+              <div className="ix-success-icon" aria-hidden>
+                <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                  <circle className="ix-success-circle" cx="60" cy="60" r="56" fill="#fff" stroke="rgba(229,26,20,.18)" strokeWidth="2" />
+                  <polyline className="ix-success-line" points="38,62 53,77 84,44" fill="none" stroke="var(--inexxio-red)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h2>{t('Schauen Sie in Ihr Postfach.')}</h2>
+              <p className="ix-login-sub">{t('Ein Klick auf den Link – und Sie sind angemeldet.')}</p>
+            </>
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/anmelden.webp" alt="" className="ix-login-art" />
+              <h1>{t('Anmelden')}</h1>
+              <p className="ix-login-sub">{t('Ohne Passwort. Wir schicken Ihnen einen Link.')}</p>
+            </>
+          )}
+        </div>
         {step === 'sent' ? (
           <>
-            <div className="ix-success-icon" aria-hidden>
-              <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-                <circle className="ix-success-circle" cx="60" cy="60" r="56" fill="#fff" stroke="rgba(229,26,20,.18)" strokeWidth="2" />
-                <polyline className="ix-success-line" points="38,62 53,77 84,44" fill="none" stroke="var(--inexxio-red)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <h2>{t('Schauen Sie in Ihr Postfach.')}</h2>
-            <p className="ix-login-sub">{t('Ein Klick auf den Link – und Sie sind angemeldet.')}</p>
             <span className="ix-login-mail"><Mail aria-hidden />{sentEmail}</span>
             <a
               href={getMailUrl(sentEmail)}
@@ -227,34 +271,11 @@ export function LoginDialog({ onClose }: {
           </>
         ) : (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/anmelden.webp" alt="" className="ix-login-art" />
-            <h1>{t('Anmelden')}</h1>
-            <p className="ix-login-sub">{t('Ohne Passwort. Wir schicken Ihnen einen Link.')}</p>
-
             {/* Das Feld und der rote Pfeil sind EIN Formular. Ein Passkey erscheint direkt im
                 Autofill des Feldes (`webauthn`) – darum braucht es keinen Hinweis mehr. */}
-            <form onSubmit={handleMagicLink} className="ix-login-field">
-              <label htmlFor="email" className="sr-only">{t('E-Mail-Adresse')}</label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t('E-Mail-Adresse')}
-                required
-                autoComplete="email webauthn"
-                autoFocus
-                disabled={step === 'loading'}
-              />
-              <button
-                type="submit"
-                className="ix-login-go"
-                disabled={step === 'loading' || !email.trim()}
-                aria-label={step === 'loading' ? t('Wird gesendet') : t('Anmeldelink senden')}
-              >
-                {step === 'loading' ? <span className="ix-spinner" /> : <ArrowRight aria-hidden />}
-              </button>
+            <form onSubmit={handleMagicLink} className="ix-login-form">
+              <EmailField id="email" value={email} onChange={setEmail} autoComplete="email webauthn"
+                busy={step === 'loading'} send={step === 'loading' ? t('Wird gesendet') : t('Anmeldelink senden')} />
             </form>
 
             {error && <p key={error} className="ix-login-error" role="alert">{error}</p>}

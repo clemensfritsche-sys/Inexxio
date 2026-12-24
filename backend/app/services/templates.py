@@ -15,7 +15,6 @@ wie **seine** Fassung.
 
 from __future__ import annotations
 
-import re
 from typing import Any, Optional
 
 from sqlalchemy import func, select
@@ -36,9 +35,6 @@ NAME = func.coalesce(
     select(Version.name).where(Version.thing_object_id == Template.object_id)
     .order_by(Version.n.desc()).limit(1).correlate(Template).scalar_subquery(),
     Template.name)
-
-#: «100000202-2» – eine bestimmte Fassung (R4); gesucht wird dann die Vorlage.
-_VERSION_NR = re.compile(r"^\s*(\d+)\s*-\s*\d+\s*$")
 
 
 def _name(raw: Any) -> str:
@@ -67,9 +63,7 @@ def name_of(db: Session, found: Template) -> str:
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Template]:
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was die Nummer oder den Namen trifft
     («100000202-2» sucht die Vorlage 100000202)."""
-    hit = _VERSION_NR.match(q or "")
-    return (db.query(Template).filter(lookup.matches(hit.group(1) if hit else q,
-                                                     Template.object_id, NAME))
+    return (db.query(Template).filter(lookup.matches(q, Template.object_id, NAME))
             .order_by(Template.id.desc()).offset(offset).limit(limit).all())
 
 
@@ -129,27 +123,10 @@ def draft(db: Session, found: Template) -> dict[str, Any]:
 
 # ─── Tor T9: eine geänderte Prüfung gilt erst mit der zweiten Person (R22, E11) ────────────────────
 
-def confirmed_ids(db: Session, version_ids: list[int]) -> dict[int, int]:
-    """Fassung (``versions.id``) → wer bestätigte (``user_profiles.id``)."""
-    if not version_ids:
-        return {}
-    return {c.version_id: c.confirmed_by for c in
-            db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(version_ids))}
-
-
-def _confirmed_of(db: Session, ids: list[int]) -> dict[Any, set[int]]:
-    """Je Vorlage die bestätigten Fassungen (``versions.id``) – eine Abfrage."""
-    out: dict[Any, set[int]] = {}
-    for nr, v in db.query(Version.thing_object_id, Version.id).join(
-            VersionConfirmation, VersionConfirmation.version_id == Version.id).filter(Version.thing_object_id.in_(ids)):
-        out.setdefault(nr, set()).add(v)
-    return out
-
-
 def states(db: Session, object_id: int) -> dict[int, str]:
     """►► **Der Zustand jeder Fassung einer Vorlage** – abgeleitet (``template.version_states``). ◄◄"""
     rows = versions.of(db, object_id)
-    ok = reading.one("thing", "confirmed", object_id, lambda ids: _confirmed_of(db, ids)) or set()
+    ok = versions.confirmations(db, object_id)
     return tpl.version_states(objects.obj_nr(object_id),
                               [(v.n, versions.cleaned(v.content), v.id in ok) for v in rows])
 
@@ -216,12 +193,13 @@ def _confirm_tasks(db: Session) -> list:
     rows = db.query(Version).filter(Version.thing_object_id.in_(db.query(multi))).order_by(Version.n).all()
     if not rows:
         return []
-    ok = confirmed_ids(db, [v.id for v in rows])
     by_thing: dict[int, list[Version]] = {}
     for v in rows:
         by_thing.setdefault(v.thing_object_id, []).append(v)
     waiting: list[Version] = []
+    reading.expect("thing", by_thing)
     for object_id, vs in by_thing.items():
+        ok = versions.confirmations(db, object_id)
         got = tpl.version_states(objects.obj_nr(object_id),
                                  [(v.n, versions.cleaned(v.content), v.id in ok) for v in vs])
         waiting += [v for v in vs if got[v.n] == "waiting"]

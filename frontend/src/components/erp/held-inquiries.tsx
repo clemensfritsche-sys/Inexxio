@@ -7,14 +7,14 @@
  * Bestätigung. Sie stehen hier, in der Kommunikation der Gesellschaft, die sie bekommen hätte –
  * getrennt vom Verlauf und als Aufgabe («zu tun»), bis jemand entscheidet.
  *
- * **Je Absender eine Karte** (Name + Firma, ohne Firma die E-Mail – ein Bot schickt hunderte):
+ * **Je Absender eine Karte** (Name + Firma, ohne Firma und bei einer Person im ERP die E-Mail – ein Bot schickt hunderte):
  * beide Entscheide gelten für den Absender. **Spam** – alle seine offenen Anfragen, und was danach
- * von ihm kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
+ * von derselben E-Mail kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
  * angelegt wie eben gekommen, je samt Bestätigung, und er wird nicht mehr von selbst aussortiert.
  * Ohne Aussortiertes steht hier nichts.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Check, ShieldAlert, Trash2 } from 'lucide-react';
+import { Check, ShieldAlert, ShieldQuestion, Trash2 } from 'lucide-react';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { api } from '@/lib/api';
@@ -34,9 +34,9 @@ export function HeldInquiries({ company }: { company: number }) {
   if (!groups.length) return null;
   return (
     <TodoAt part="aussortiert" objectId={company}>
-      <Card title="Aussortiert" info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
+      <Card title="Aussortiert" icon={ShieldQuestion} info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
         + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
-        + 'für den Absender – auch für alles, was später von ihm kommt. «Kein Spam» gilt ebenso für '
+        + 'für den Absender – auch für alles, was später von derselben E-Mail kommt. «Kein Spam» gilt ebenso für '
         + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '
         + 'Person.'}>
         <div style={{ display: 'grid', gap: 16 }}>
@@ -74,15 +74,15 @@ function Group({ g, last }: { g: HeldGroup; last: boolean }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
         <button type="button" className="kt-add" disabled={busy}
           data-tip={many
-            ? `Alle ${g.count} Anfragen dieses Absenders anlegen wie eben gekommen – je mit Bestätigung an die Person.`
+            ? `Alle ${g.count} Anfragen dieses Absenders anlegen wie eben gekommen – mit Bestätigung an die Person.`
             : 'Die Anfrage anlegen wie eben gekommen – mit Bestätigung an die Person.'}
           onClick={() => void run(() => api.releaseHeld(h.id))}>
           <Check size={16} aria-hidden />{many ? `Kein Spam (alle ${g.count})` : 'Kein Spam'}
         </button>
         <button type="button" className="kt-add" disabled={busy}
           data-tip={many
-            ? `Alle ${g.count} Anfragen dieses Absenders sind entschieden – und was später von ihm kommt, wird still verworfen. Alles bleibt im Log.`
-            : 'Entschieden – und was später von diesem Absender kommt, wird still verworfen. Alles bleibt im Log.'}
+            ? `Alle ${g.count} Anfragen dieses Absenders sind entschieden – und was später von derselben E-Mail kommt, wird still verworfen. Alles bleibt im Log.`
+            : 'Entschieden – und was später von dieser E-Mail kommt, wird still verworfen. Alles bleibt im Log.'}
           onClick={() => void run(() => api.discardHeld(h.id))}>
           <Trash2 size={16} aria-hidden />{many ? `Spam (alle ${g.count})` : 'Spam'}
         </button>

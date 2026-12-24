@@ -9,6 +9,10 @@ gibt, mit dem Satz, woher (``why``). Der Reihe nach, der erste eindeutige Treffe
 
 Passen mehrere, gibt es keinen Vorschlag. Eine Firma mit einer anderen MWST-Nummer als der gelesenen ist es nie, eine
 unserer Gesellschaften auch nicht. Nur ein Vorschlag: gebucht wird, was der Mensch in der Maske stehen lässt.
+
+**Das Konto** (``account_note``): trägt die Rechnung ein Konto, das auf keiner gebuchten Rechnung dieses Lieferanten stand, sagt es
+die Maske – mehrere Konten (IBAN und QR-IBAN) gelten alle. Nie eine Sperre; verglichen wird das gelesene Konto, den QR-Code
+selbst liest das ERP nicht.
 """
 
 from __future__ import annotations
@@ -50,6 +54,22 @@ def cost_kind_before(db: Session, company: int, party: int) -> Optional[str]:
     return found if found in ck.KINDS and not ck.KINDS[found].retired else None
 
 
+#: Der Satz, wenn der Lieferant bisher andere Konten hatte – und der ruhige, wenn noch keines bekannt ist.
+OTHER_ACCOUNT = "Anderes Konto als bisher | zuerst anrufen, Nummer aus dem Adressbuch, nicht von der Rechnung"
+FIRST_ACCOUNT = "Von diesem Lieferanten ist noch kein Konto bekannt."
+
+
+def account_note(db: Session, party: int, account: Optional[str]) -> Optional[dict[str, Any]]:
+    """►►► **Ist das Konto auf dieser Rechnung neu?** ◄◄◄ – ``changed`` und der Satz; ``None``, wenn es auf einer gebuchten
+    Rechnung dieses Lieferanten schon stand oder keines gelesen ist. Es zählt jede, auch eine verschlossene: der Satz nennt sie nicht."""
+    if not account:
+        return None
+    known = {_read_account(said) for _, said in _accounts(db).filter(MoneyEvent.party_object_id == party)} - {None}
+    if account in known:
+        return None
+    return {"changed": bool(known), "text": OTHER_ACCOUNT if known else FIRST_ACCOUNT}
+
+
 def _out(db: Session, nr: int, why: str) -> dict[str, Any]:
     label = record_labels.labels(db, [nr]).get(nr)
     return {"object_id": nr, "name": label.name if label else str(nr), "why": why}
@@ -67,11 +87,20 @@ def _by_iban(db: Session, account: Optional[str], viewer: Optional[UserProfile])
     """Wessen gebuchte Rechnungen trugen dieses Konto?"""
     if not account:
         return []
-    facts = Document.facts["IBAN"].astext
-    seen = access.visible(db.query(Document.id), viewer).filter(facts.isnot(None))
-    rows = (db.query(MoneyEvent.party_object_id, facts).join(Document, Document.id == MoneyEvent.document_id)
-            .filter(MoneyEvent.kind == money.SUPPLIER_INVOICE, Document.id.in_(seen)).distinct())
-    return sorted({party for party, said in rows if reading.clean({"IBAN": said}).get("iban") == account})
+    seen = access.visible(db.query(Document.id), viewer)
+    return sorted({party for party, said in _accounts(db).filter(Document.id.in_(seen)) if _read_account(said) == account})
+
+
+def _accounts(db: Session) -> Any:
+    """Je gebuchte Lieferantenrechnung mit gelesenem Konto: (Lieferant, das Konto, wie es in den Angaben steht)."""
+    said = Document.facts["IBAN"].astext
+    return (db.query(MoneyEvent.party_object_id, said).join(Document, Document.id == MoneyEvent.document_id)
+            .filter(MoneyEvent.kind == money.SUPPLIER_INVOICE, said.isnot(None)).distinct())
+
+
+def _read_account(said: str) -> Optional[str]:
+    """Das Konto in der Form der Maske, geprüft (``reading.clean``)."""
+    return reading.clean({"IBAN": said}).get("iban")
 
 
 def _by_name(db: Session, name: Optional[str]) -> list[int]:

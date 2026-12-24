@@ -15,7 +15,7 @@ Was er tut, steht **an dieser einen Stelle**: ``TASKS``, eine Liste von Aufgaben
 * **ein Fehlschlag hält die übrigen nicht auf** – er wird gemeldet (Antwort und Cloud
   Logging), die nächste Aufgabe läuft;
 * **ein kaputter Eintrag auch nicht** – jede Schleife über Einträge (Mails, Gespräche, Seiten,
-  Bedeutungs-Zahlen, Aufnahmen) läuft durch ``each``: je Eintrag gespeichert,
+  Bedeutungs-Zahlen) läuft durch ``each``: je Eintrag gespeichert,
   eine Ausnahme kostet nur diesen Eintrag und wird gezählt – nach ein paar Versuchen gibt er auf,
   statt jeden Lauf wieder vorne zu stehen.
 
@@ -159,6 +159,15 @@ def _seal(db, deadline: float) -> dict[str, int]:
     return {"days": log.seal_due(db)}
 
 
+def _leave(db, deadline: float) -> dict[str, int]:
+    """**Wer ausgetreten ist, hat ab dem Folgetag keinen Zugang mehr zum ERP** (``leaving.end_access``)."""
+    from . import leaving, pay_slips, people
+    todo = [p for p in sorted(pay_slips.noticed(db)) if not gave_up(db, "leave", p)]
+    ran = each(db, todo, lambda s, p: leaving.end_access(s, people.get(s, p)), deadline, what="leave",
+               failed=item_failed("leave"))
+    return {"ended": sum(ran.done), "failed": ran.failed}
+
+
 def _loop(db, deadline: float) -> dict[str, int]:
     """Die Wiederholungen (E15): der nächste Auftrag, wenn sein Tag gekommen ist (``loops.run_due``)."""
     from . import loops
@@ -180,8 +189,8 @@ MEMORY_PER_RUN = 20
 def _ai(db, deadline: float) -> dict[str, int]:
     """**Die KI im Takt** (Phase 5): Gespräche nachholen, auf die sie nicht antwortete · die
     Seiten gescannter PDF abschreiben
-    (``pages``) · fehlende Bedeutungs-Zahlen (Fälle,
-    Notizen, Dokumente – «im Wissen suchen»; braucht nur Vertex). Jeder Schritt speichert für
+    (``pages``) · fehlende Bedeutungs-Zahlen (Notizen, Dokumente – «im Wissen
+    suchen»; braucht nur Vertex). Jeder Schritt speichert für
     sich – ein Ausfall der KI nimmt das Getane nicht zurück."""
     import time as _t
     from . import ai
@@ -203,39 +212,12 @@ def _ai_steps(db, deadline: float) -> dict[str, int]:
     return {k: v for k, v in done.items() if v}
 
 
-#: So viele Aufnahmen schaut ein Lauf höchstens an (jede nur, solange Zeit ist).
-VOICE_PER_RUN = 10
-
-
-def _voice(db, deadline: float) -> dict[str, int]:
-    """**Aufnahmen ohne Browser zu Ende bringen** (Phase 4): zuerst aufräumen (braucht keine KI,
-    läuft immer – kein Audio bleibt länger als einen Tag), dann gestoppte oder abgebrochene
-    Aufnahmen abschreiben und erfassen, solange Zeit ist (``recordings.advance`` committet je
-    Schritt). Eine, die wirft, hält die übrigen nicht auf; nach einem Tag räumt ``sweep`` sie
-    mit Grund weg."""
-    import time as _t
-    from . import ai, recordings
-
-    def step(db, rid: int) -> int:
-        recordings.advance(db, rid)
-        return int(recordings.load(db, rid).end is not None)
-
-    done = recordings.sweep(db)
-    db.commit()
-    with ai.until(deadline - _t.monotonic() + FINISH_WITHIN - START_WITHIN):
-        ran = each(db, recordings.due(db, VOICE_PER_RUN), step, deadline, what="voice")
-    if sum(ran.done):
-        done["finished"] = sum(ran.done)
-    if ran.failed:
-        done["errors"] = ran.failed        # «failed» zählt schon ``sweep`` (nach einem Tag)
-    return done
-
-
 def _site(db, deadline: float) -> dict[str, int]:
     """**Website-Statistik aufräumen** (``site_stats.prune``): der Schlüssel vergangener Tage
-    geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch."""
-    from . import site_stats
-    return site_stats.prune(db)
+    geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch; dazu die
+    Zähler der automatischen Mails (``auto_mail.prune``)."""
+    from . import auto_mail, site_stats
+    return {**site_stats.prune(db), "auto_mails": auto_mail.prune(db)}
 
 
 def _seals(db, deadline: float) -> dict[str, int]:
@@ -252,18 +234,16 @@ def _files(db, deadline: float) -> dict[str, int]:
 
 #: ►► **Die Aufgaben des Takts, in dieser Reihenfolge.** Das Siegel zuerst: es dauert
 #:    Millisekunden und darf nie hinter einem langsamen Postfach warten; ebenso das Aufräumen der
-#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die Aufnahmen
-#:    (``voice``): eine eigene Aufgabe mit eigener Sperre – das Aufräumen läuft auch, wenn die KI
-#:    scheitert, und ein Mensch wartet auf seinen Text; vor der KI, weil ein langes Ablegen oder
-#:    Folgen sonst jeden Lauf die Zeit nähme. Dann die KI: sie braucht am längsten, wartet auf
-#:    die Mails, die der Abgleich eben holte, und legt ab, was ``voice`` eben erfasste. Zuletzt der Vergleich der
+#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg) und der Zugang nach einem Austritt
+#:    (``leave``). Dann die KI: sie braucht am
+#:    längsten und wartet auf die Mails, die der Abgleich eben holte. Zuletzt der Vergleich der
 #:    Siegel (``seals``) und der Prüfsummen (``files``): beide haben den ganzen Monat Zeit.
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
+    Task("leave", _leave),
     Task("loop", _loop),
     Task("mail", _mail),
-    Task("voice", _voice),
     Task("ai", _ai),
     Task("seals", _seals),
     Task("files", _files),

@@ -25,6 +25,7 @@ import { site, onErpPath } from '../src/config/site.mjs';
 import { newsletter } from '../src/config/newsletter.mjs';
 import { isLive } from '../src/lib/text.mjs';
 import { languages, SOURCE } from '../src/config/languages.mjs';
+import { menuProblems } from './menu-rules.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -272,8 +273,8 @@ function checkHeadings(p) {
   }
   const kranbahn = (p.html.match(/data-kranbahn/g) ?? []).length;
   if (kranbahn > 3) fail(p.path, `${kranbahn} Kranbahn-Linien (höchstens 3)`);
-  // Die mobile Aktionsleiste erscheint, sobald der Seitenkopf aus dem Bild ist (mobilebar.ts).
-  // Markiert war einmal der ganze Artikel – dann kam sie erst am Seitenende.
+  // Der Körper am rechten Rand: der Seitenkopf lässt ihm Platz bzw. gibt ihn auf der Startseite frei (scripts/rim.ts).
+  // Markiert war einmal der ganze Artikel – dann kam er erst am Seitenende.
   const heroes = [...p.html.matchAll(/<([a-z0-9]+)\b[^>]*\sdata-hero(?=[\s>=])/g)];
   if (heroes.length === 1) checkHeroImages(p, heroes[0]);
   if (heroes.length !== 1) fail(p.path, `${heroes.length} Seitenköpfe (data-hero) statt genau einem`);
@@ -633,6 +634,16 @@ function checkFooterMatchesHeader() {
   else if (a !== b) fail('/', `Fuss und Kopf nennen andere Punkte:\n    Kopf: ${a}\n    Fuss: ${b}`);
 }
 
+/**
+ * ►►► Das Menü am Handy ist `navigation` und nichts anderes (MobileMenu.astro, U61). ◄◄◄
+ * Dieselben Seiten wie der Kopf; hinein gleitet nur ein Bereich MIT Unterseiten (früher führte
+ * «Service» in ein Untermenü mit einer einzigen Karte); Anrufen steht im Körper und im Menü; die
+ * Bilder laden erst mit dem Öffnen. Gegenprobe: scripts/menu.test.mjs.
+ */
+function checkMobileMenu(p) {
+  for (const problem of menuProblems(p.html)) fail(p.path, problem);
+}
+
 function checkRobots() {
   const txt = read('robots.txt');
   if (!LIVE) {
@@ -814,6 +825,7 @@ for (const p of pages) {
   checkHeadings(p);
   checkLinks(p);
   checkUseRefs(p);
+  checkMobileMenu(p);
   checkJsonLd(p);
   checkWords(p.path, visibleText(p.html));
   checkDot(p.path, decode(p.html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')));

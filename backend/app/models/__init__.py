@@ -13,13 +13,13 @@ from .newsletter import NewsletterConsent
 from .timekeeping import Holiday, TimeContract, TimeEntry
 from .payroll import PayAkonto, PayLine, PayRate, StaffFact, WageSlip
 from .ai_memory import AiMemory
-from .recording_chunk import RecordingChunk
 from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
+from .auto_mail import AutoMail
 from .process import Article, Order, OrderLoop, Template, Version, VersionConfirmation
 from .piece import OrderFinish, OrderPiece, Piece, PieceMark, PieceMove, PieceRemoval, PieceAsset, AssetBooking
 from .step import CheckAnswer, OrderDeviation, StepDate, StepFact, StepUse, TaskTake
-from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder, Withdrawal,
+from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder, ReminderPause, Withdrawal,
                     Voucher, VoucherLine, VoucherLinePiece)
 from .vat import VatEntry, VatRelease
 from .ledger import LedgerClosing, LedgerMove, LedgerPost, YearEntry
@@ -32,8 +32,8 @@ __all__ = ["ConformityEntry", "LedgerClosing", "LedgerMove", "LedgerPost", "Year
     "WebAuthnCredential", "WebAuthnChallenge",
     "Log", "LogSeal", "ObjectRef",
     "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
-    "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
-    "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
+    "TimeContract", "TimeEntry", "Holiday", "AiMemory", "TaskFocus",
+    "SiteHit", "SiteSalt", "AutoMail", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
     "Template", "Version", "Article", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
-    "CreditLine", "Cancellation", "Reminder", "Rejection", "Withdrawal", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece", "StepFact", "TaskTake", "CheckAnswer", "OrderDeviation", "StepUse", "OrderFinish", "VoucherLinePiece",
+    "CreditLine", "Cancellation", "Reminder", "ReminderPause", "Rejection", "Withdrawal", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece", "StepFact", "TaskTake", "CheckAnswer", "OrderDeviation", "StepUse", "OrderFinish", "VoucherLinePiece",
 ]

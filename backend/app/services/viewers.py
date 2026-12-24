@@ -6,7 +6,8 @@
   Treffer. **Auch Personen von aussen dürfen darin stehen** (Senden U20, Entscheid 9): im ERP sieht
   ohnehin nur Personal (``sees``), nach aussen öffnet sich ein vertrauliches Dokument nur, wer
   angemeldet ist und darin steht (``may_open``) – auch nachträglich: wer herausgenommen wird,
-  dessen Link öffnet es nicht mehr.
+  dessen Link öffnet es nicht mehr. Seine Datei öffnet nur eine befristete, signierte Adresse
+  (``attachments.sealed_url``).
 * **Die KI liest genau als die Person, für die sie arbeitet** (Inhaber 06.12.2026): ihre Werkzeuge
   bekommen diese Person ausdrücklich als ``viewer`` (``ai_tools.tools_for``) – im «+» wem das
   Gespräch gehört, in Claude über MCP wer angemeldet ist, bei einer Mail wer das Postfach verbunden

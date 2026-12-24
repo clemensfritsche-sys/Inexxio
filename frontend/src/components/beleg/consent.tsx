@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
-import { TextArea } from '@/components/form/field';
+import { Field } from '@/components/form/field';
 import css from './beleg.module.css';
 
 const SPIN = <Loader2 size={18} className="animate-spin" />;
@@ -29,9 +29,10 @@ export function Consent({ verb, name, busy, reason, onAgree, onReject }: {
     return (
       <div className={css.acts}>
         {reason ? (
-          <TextArea name="reason" value={why} onChange={setWhy} maxLength={300} rows={3}
-            placeholder="Warum lehnen Sie ab?" aria-label="Grund"
-            style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--border-2)', font: 'inherit' }} />
+          <div style={{ width: '100%', maxWidth: 460, textAlign: 'left' }}>
+            <Field name="reason" label="Grund" value={why} onChange={setWhy} maxLength={300} rows={3} required
+              placeholder="Warum lehnen Sie ab?" />
+          </div>
         ) : <p className={css.ask}>Möchten Sie wirklich ablehnen?</p>}
         <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy || (reason && !why.trim())}
           onClick={() => onReject(why.trim())}>

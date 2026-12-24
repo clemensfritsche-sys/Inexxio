@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { AlertCircle, Info } from 'lucide-react';
 import { onTap } from '@/lib/use-outside';
+import { IdentText } from '@/components/erp/ident-text';
 
 // ►►► **Was erklärt oder meldet** – Hover-Blase (`data-tip`), ⓘ (`InfoHint`),
 // Fehlerzeile (`ErrorText`), leiser Satz (`Quiet`). Erklärungen gehören in den Hover, nicht in die Fläche. ◄◄◄
@@ -123,7 +124,7 @@ function Bubble({ at, onGone }: { at: Element; onGone: () => void }) {
   if (!text.trim()) return null;
   const list = at.hasAttribute('data-tip-list');
   return createPortal(
-    <div ref={box} role="tooltip" className="ix-tip" data-list={list || undefined}>{text}</div>,
+    <div ref={box} role="tooltip" className="ix-tip" data-list={list || undefined}><IdentText text={text} /></div>,
     document.body,
   );
 }
@@ -166,14 +167,14 @@ export function InfoHint({ text }: { text: string }) {
 
 /** **Ein leiser Satz, wo sonst nichts steht** («Keine Buchungen.», «Noch kein Vertrag …»). */
 export function Quiet({ children }: { children: ReactNode }) {
-  return <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: 0 }}>{children}</p>;
+  return <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: 0 }}>{typeof children === 'string' ? <IdentText text={children} /> : children}</p>;
 }
 
 /** **Ein Fehler als Zeile** – rot mit Zeichen, der Satz des Servers. */
 export function ErrorText({ msg }: { msg: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, fontSize: 11, color: 'var(--danger)' }}>
-      <AlertCircle size={11} /> {msg}
+      <AlertCircle size={11} style={{ flex: 'none' }} /> <IdentText text={msg} />
     </div>
   );
 }

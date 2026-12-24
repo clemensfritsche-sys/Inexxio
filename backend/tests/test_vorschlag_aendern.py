@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 
 from app.core import locks
-from app.domain.errors import Conflict, Forbidden, Invalid, Unavailable
+from app.domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from app.models import CompanySettings, ObjectRef, Order, UserProfile, Voucher, VoucherLine
 from app.services import address_book, ai, ai_tools, handgriff, proposal_view, talk, templates
 from tests.factories import new_person
@@ -113,14 +113,14 @@ def test_dropping_waits_no_longer_than_the_limit(db, house, monkeypatch):  # noq
 
 
 def test_the_ai_changes_only_its_own(db, house):  # noqa: F811
-    """``aendern`` nimmt nur einen Vorschlag aus derselben Quelle – und sagt, was noch fehlt."""
+    """``aendern`` nimmt nur einen Vorschlag derselben Person – und sagt, was noch fehlt."""
     boss, staff, firm = house
     tools = {t.name: t for t in ai_tools.erp_tools(db, staff, home=firm.object_id, source=("mcp", 5))}
     mine, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=5)
-    other, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=6)
+    other, _ = _prepare(db, boss, MESSAGES, _note(firm.object_id), mcp=6)
     said = tools["aendern"].run({"handgriff": mine, "werte_json": '{"body": "Neu"}'})
     assert said.startswith(f"Geändert als Vorschlag {mine}.")
-    with pytest.raises(Forbidden, match="stammt nicht von hier"):
+    with pytest.raises((Forbidden, NotFound)):
         tools["aendern"].run({"handgriff": other, "werte_json": '{"body": "Neu"}'})
     assert not tools["aendern"].reads
     with pytest.raises(ai.ToolFailed, match="unknown_field|gibt es"):
@@ -134,7 +134,7 @@ def test_a_person_brings_her_new_firm(db, house):  # noqa: F811
     (c) eine gewählte und eine genannte zugleich – still gewann eine."""
     boss, *_ = house
     name = f"Neu {uuid.uuid4().hex[:8]}"
-    body = {"first_name": "Jana", "last_name": "Ronner", "email": f"{uuid.uuid4().hex[:8]}@example.test",
+    body = {"first_name": "Jana", "last_name": "Muster", "email": f"{uuid.uuid4().hex[:8]}@example.test",
             "new_company": {"company_name": name, "legal_form": "AG"}}
     hid, out = _prepare(db, boss, RECORDS, body)
     assert hid and out.ok, out.detail
@@ -236,7 +236,7 @@ def test_the_open_list_asks_for_no_current_values(db, house, monkeypatch):  # no
     tid = talk.say(db, staff, "Notiz bitte.")
     _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=None, talk=tid)
     monkeypatch.setattr(handgriff, "current", lambda *a, **k: pytest.fail("kein Abruf für die Liste"))
-    assert [t.id for t in talk.open_list(db, staff)] == [tid]
+    assert [t.id for t in talk.mine(db, staff)] == [tid]
 
 
 # ─── Der Entwurf einer Mail und die Aufträge eines Kunden ──────────────────────────────
@@ -317,3 +317,33 @@ def test_every_value_of_a_card_has_a_word():
     assert not bare, sorted(bare)
     line = {"kind": "service", "text": "Kran prüfen", "quantity": "2", "unit": "h", "price": "140", "tax_code": None}
     assert proposal_view.shown([line], {}) == "2 h Kran prüfen, 140, Art: Arbeit"
+
+
+# ─── Die Rückfrage ─────────────────────────────────────────────────────────────────────
+
+def test_the_card_shows_the_question_the_person_confirms(db, house, monkeypatch):  # noqa: F811
+    """Bug-Form (24.12.2026): die KI setzte ``sure`` selbst, die Karte sagte «Rückfrage bestätigt: Ja» – was gefragt war, sah niemand.
+    Und: ist die Frage beim Übernehmen eine andere, gilt das Ja nicht mehr."""
+    boss, _staff, firm = house
+    now = {"ask": "In den Büchern stehen CHF 12'000.00, an den Stücken CHF 0.00."}
+    ran = []
+
+    def call(_person, _method, _path, body=None, *, probe, **_kw):
+        if now["ask"] and not body.get("sure"):
+            return handgriff.Outcome(409, detail=now["ask"], code="ask")
+        ran.append(probe)
+        return handgriff.Outcome(200, data={})
+    monkeypatch.setattr(handgriff, "call", call)
+    path = f"/api/v1/erp/companies/{firm.object_id}/year/2027/paper"
+    assert _prepare(db, boss, path, {})[0] is None, "ohne Ja liest die KI die Frage"
+    hid, out = _prepare(db, boss, path, {"sure": True})
+    asked = lambda: next(v.after for v in _card(db, hid, boss).values if v.field == "sure")  # noqa: E731
+    assert out.ok and now["ask"] in asked()
+    ran.clear()
+    now["ask"] = "In den Büchern stehen CHF 90'000.00, an den Stücken CHF 0.00."
+    with pytest.raises(Conflict) as no:
+        handgriff.run(db, boss, hid)
+    assert (no.value.code, no.value.field) == ("stale", "sure") and "90'000.00" in no.value.detail and ran == []
+    assert _prepare(db, boss, path, {"sure": True})[0] == hid and now["ask"] in asked()
+    handgriff.run(db, boss, hid)
+    assert ran[-1] is False

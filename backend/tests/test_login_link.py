@@ -5,6 +5,7 @@ sind Ersatz, der festhält, was hinausginge. Jede Prüfung nennt die Regel, die 
 """
 
 import random
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import get_args
 
@@ -12,11 +13,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import clock
 from app.core.database import get_db
-from app.models import UserProfile
+from app.models import AutoMail, UserProfile
 from app.routers import auth as router
 from app.schemas.admin import Language
-from app.services import login_link, visitor
+from app.services import auto_mail, login_link, visitor
 from app.services import mailbox as mb
 from app.services import newsletter as nl
 from tests.factories import quiet_outbox
@@ -72,6 +74,14 @@ def test_without_a_mailbox_the_answer_says_so(world, monkeypatch):
     assert res.json() == {"sent": False} and world.out == [] and world.asked == []
 
 
+def test_without_a_mailbox_staff_gets_the_same_answer(world, monkeypatch, make_person):
+    """Ohne Postfach ist die Antwort auch für Personal ``sent=false`` (der Browser schickt den Link)."""
+    monkeypatch.setattr(nl, "sending_channel", lambda _db, _c=None: None)
+    monkeypatch.setattr(login_link, "by_firebase", lambda *_a: True)
+    res = world.client.post("/api/v1/auth/link", json={"email": make_person("employee").email})
+    assert res.json() == {"sent": False}
+
+
 def test_a_failing_firebase_or_gmail_falls_back(world, monkeypatch):
     """Erzeugt Firebase keinen Link oder weist Gmail ab: ``sent=false`` statt eines Fehlers."""
     def broken(_email, _lang="de"):
@@ -117,3 +127,76 @@ def test_every_language_has_every_word():
     assert set(login_link.WORDS) == set(get_args(Language))
     for lang, words in login_link.WORDS.items():
         assert words.keys() == login_link.WORDS["de"].keys() and all(v.strip() for v in words.values()), lang
+
+
+@pytest.mark.parametrize("who", ["employee", "admin", "first"])
+def test_staff_gets_the_link_from_firebase_and_nobody_can_tell(world, monkeypatch, make_person, who):
+    """Für Personal (und die Adresse des ersten Admins) geht der Link nicht durch das Postfach der
+    Gesellschaft; die Antwort ist dieselbe wie für alle. Geht er nicht hinaus, sagt sie es – dann
+    schickt ihn der Browser. Bug-Form: er ging über das Postfach der Gesellschaft."""
+    from app.core import auth
+    if who == "first":
+        email = _email()
+        monkeypatch.setattr(auth.settings, "initial_admin_email", email)
+    else:
+        email = make_person(who).email
+    sent: list = []
+    monkeypatch.setattr(login_link, "by_firebase", lambda e, lang="de": sent.append((e, lang)) or True)
+    res = world.client.post("/api/v1/auth/link", json={"email": email, "lang": "it"})
+    assert res.json() == {"sent": True} and sent == [(email, "it")]
+    assert world.out == [] and world.asked == []
+    monkeypatch.setattr(login_link, "by_firebase", lambda e, lang="de": False)
+    assert world.client.post("/api/v1/auth/link", json={"email": email}).json() == {"sent": False}
+    assert world.out == []
+
+
+def test_firebase_sends_the_link_itself(monkeypatch):
+    """Der Aufruf verlangt den Link nicht zurück (sonst verschickt Firebase nichts) und nennt Sprache und Rückweg."""
+    import firebase_admin
+    from google.auth.transport import requests as gr
+    from app.core import auth
+    calls: list = []
+
+    class Http:
+        def __init__(self, _cred): pass
+        def __enter__(self): return self
+        def __exit__(self, *_a): return False
+
+        def post(self, url, json, headers, timeout):
+            calls.append((url, json, headers))
+            return SimpleNamespace(raise_for_status=lambda: None)
+    monkeypatch.setattr(auth, "_init_firebase", lambda: None)
+    monkeypatch.setattr(firebase_admin, "get_app", lambda: SimpleNamespace(
+        project_id="haus", credential=SimpleNamespace(get_credential=lambda: None)))
+    monkeypatch.setattr(gr, "AuthorizedSession", Http)
+    assert login_link.by_firebase("a@x.ch", "fr") is True
+    (url, body, headers), = calls
+    assert url.endswith("/projects/haus/accounts:sendOobCode") and headers["X-Firebase-Locale"] == "fr"
+    assert body["requestType"] == "EMAIL_SIGNIN" and body["continueUrl"].endswith("lang=fr")
+    assert "returnOobLink" not in body
+    monkeypatch.setattr(Http, "post", lambda *_a, **_k: 1 / 0)
+    assert login_link.by_firebase("a@x.ch") is False
+
+
+def test_an_address_gets_only_a_few_links_then_firebase_takes_over(world, monkeypatch):
+    """Höchstens 3 je Zieladresse und Stunde, 10 je Tag – von wem auch immer verlangt, über Neustarts hinweg; darüber
+    ``sent=false`` (die Oberfläche schickt den Link über Firebase). Eine andere Adresse bekommt ihren weiter."""
+    email, at = _email(), clock.utcnow()
+    monkeypatch.setattr(auto_mail.clock, "utcnow", lambda: at)
+
+    def ask(to=email):
+        visitor.reset()
+        return world.client.post("/api/v1/auth/link", json={"email": to}).json()["sent"]
+    assert [ask() for _ in range(4)] == [True, True, True, False]
+    assert ask(_email())
+    got = 3
+    for _ in range(4):
+        at += timedelta(minutes=61)
+        got += sum(ask() for _ in range(4))
+    assert got == 10
+    row = world.db.query(AutoMail).order_by(AutoMail.id.desc()).first()
+    assert email not in row.recipient and len(row.recipient) == 32
+    at += timedelta(days=1)
+    assert ask()
+    auto_mail.prune(world.db)
+    assert world.db.query(AutoMail).filter(AutoMail.recipient == row.recipient).count() == 1

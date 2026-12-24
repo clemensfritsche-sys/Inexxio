@@ -18,9 +18,9 @@ from ..core import clock
 from ..domain import payroll as pr
 from ..domain import policy
 from ..domain.errors import Invalid
-from ..models import Document, DocumentRef, StaffFact, UserProfile
+from ..models import Document, DocumentRef, UserProfile
 from . import (address_book, documents, leaving, pay_slips, payroll, payroll_docs, payroll_final,
-               payroll_time, people, sites, staff_facts, time_book)
+               payroll_late, payroll_time, people, sites, staff_facts, time_book)
 
 
 # ─── Aufgaben des Austritts (Soll ``d3_soll.md`` §5) ──────────────────────────────────────
@@ -34,6 +34,8 @@ class Due:
     day: date
     #: Bis wann es sein muss – ``None``: keine Frist (``task_order.deadline``).
     due: Optional[date] = None
+    #: Der Lohnlauf, in dem es steht (Nachlauf) – das Wort des Monats.
+    name: Optional[str] = None
 
 
 #: Unter 8 h je Woche keine Nichtberufsunfall-Versicherung, also keine Abredeversicherung.
@@ -71,7 +73,7 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
     today = today or clock.today()
     out: list[Due] = []
     everyone = {p.object_id: p for p in staff}
-    for oid in sorted(_with_exit(db) | set(everyone)):
+    for oid in sorted(pay_slips.noticed(db) | set(everyone)):
         person = everyone.get(oid) or people.by_object_id(db, oid)
         if person is None:
             continue
@@ -108,23 +110,9 @@ def death_paid(db: Session, person: int) -> bool:
 
 
 def correction_open(db: Session, person: UserProfile, year: int) -> bool:
-    """►► **Ist für diese Person und dieses Jahr ein Nachlauf offen?** ◄◄ Eine Schlussabrechnung des
-    Jahres steht in einer Zahlungsdatei, rechnet heute aber anders (eine Zeile von Hand, eine
-    Buchung, eine Absenz kam danach) – oder hält heute an. Der Lohnausweis des Jahres wartet darauf;
-    die Aufgabe «Nachlauf» an der Person (``pay-late``). Den Nachlauf als Differenz rechnet das ERP
-    noch nicht (Soll §5) – heute heisst offen: von Hand richtigstellen."""
-    for s in pay_slips.slips(db, person=person.object_id, year=year):
-        if s.kind != "final" or s.id not in pay_slips.filed_slips(db, s.company_object_id, s.month):
-            continue
-        if payroll.compute(db, person, s.company_object_id, s.month).checksum != s.checksum:
-            return True
-    return False
-
-
-def _with_exit(db: Session) -> set[int]:
-    """Wer eine Kündigung hat – auch wer nach dem Austritt nicht mehr Personal ist."""
-    return {o for (o,) in db.query(StaffFact.person_object_id).filter(
-        StaffFact.kind == "notice").distinct().all()}
+    """►► **Ist für diese Person und dieses Jahr ein Nachlauf offen?** ◄◄ Der Lohnausweis des Jahres wartet darauf;
+    die Aufgabe «Nachlauf freigeben» an der Person (``pay-late``). Die Regel steht in ``payroll_late.open_in``."""
+    return payroll_late.open_in(db, person, year)
 
 
 def _cut_due(book: time_book.Book, oid: int, a: Optional[date], today: date) -> list[Due]:
@@ -135,17 +123,21 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
 ) -> list[Due]:
     oid = person.object_id
     c = time_book.contract_on(book, a)
-    company = time_book.company_id(person) if c is not None else None
+    company = time_book.employer(book, a) if c is not None else None
     out: list[Due] = []
     month = a.replace(day=1)
     if company is not None:
-        valid = pay_slips.slips(db, company=company, person=oid, month=month)
-        filed = pay_slips.filed_slips(db, company, month)
-        if not valid or valid[-1].kind != "final" or valid[-1].id not in filed:
+        own = next((s for s in reversed(pay_slips.slips(db, company=company, person=oid, month=month))
+                    if s.kind != pay_slips.LATE), None)
+        late = own is not None and pay_slips.closed(db, own)
+        # Eine Schlussabrechnung ohne Auszahlung steht in keiner Datei – sie ist mit der Freigabe erledigt.
+        done = late or (own is not None and own.kind == "final" and Decimal(own.slip["payout"]) <= 0)
+        if not done or (not late and correction_open(db, person, a.year)):
             pay = payroll_final.Leave(a, "").payday(pay_slips.holidays_of(db, company, a.year))
             out.append(Due(f"pay-final:{oid}:{month:%Y-%m}", oid, pay, due=pay))
-        elif correction_open(db, person, a.year):
-            out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a))
+        elif late and correction_open(db, person, a.year):
+            run = payroll_late.exit_of(db, person).target      # in diesem Lauf steht er
+            out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a, name=payroll_docs.month_word(run)))
     done = payroll_time.registered(db, oid)
     year = [r for r in rows if r.valid_from <= a and r.confirmed_by is not None]
     if any(r.kind == "bvg" and r.value and Decimal(str(r.value.get("employee") or 0)) > 0 for r in year) \
@@ -162,7 +154,8 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
         out.append(Due(f"pay-uvg:{oid}", oid, a))
     if _held_by(db, oid):
         out.append(Due(f"pay-return:{oid}", oid, a))
-    if today > a and policy.is_staff(person):
+    # Der Takt beendet ihn selbst (``leaving.end_access``) – offen bleibt es nur beim letzten Admin.
+    if today > a and policy.is_staff(person) and not leaving.access_ended(db, person, a):
         out.append(Due(f"pay-access:{oid}", oid, a + timedelta(days=1)))
     n = leaving.announced(db, person, book=book, rows=rows)
     if n is not None and n.notice.by == "death":
@@ -178,7 +171,7 @@ def uvg_until(db: Session, person: UserProfile, book: time_book.Book, a: date) -
     Hälfte, H4), sonst A + 31 (``pr.nbu_until``, EINE Regel). ◄◄"""
     c = time_book.contract_on(book, a)
     if c is not None:
-        pm = payroll.compute(db, person, time_book.company_id(person), a.replace(day=1))
+        pm = payroll.compute(db, person, time_book.employer(book, a), a.replace(day=1))
         n = ((pm.slip or {}).get("sums") or {}).get("nbu_until")
         if n:
             return date.fromisoformat(n)
@@ -199,7 +192,7 @@ def uvg_paper(db: Session, actor: UserProfile, person: UserProfile):
     if c is None or c.weekly_minutes < NBU_MINUTES:
         raise Invalid(f"«{person.display_name}» arbeitet am Austritt unter 8 Stunden je Woche – ohne "
                       f"Nichtberufsunfall-Versicherung gibt es keine Abredeversicherung.", field="object_id")
-    firm = sites.by_object_id(db, time_book.company_id(person))
+    firm = sites.by_object_id(db, time_book.employer(book, a))
     owner = sites.legal_name(firm)
     home = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
     lines = [person.display_name] + ([home.street1, f"{home.zip} {home.city}".strip()] if home else [])

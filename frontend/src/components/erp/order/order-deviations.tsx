@@ -7,12 +7,14 @@ import { useAction, fieldOf } from '@/lib/use-action';
 import { CHECK_WORDS, MONEY_UNITS, lookup, type MoneyUnit } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
+import { formatObjectId } from '@/lib/utils';
 import { Field } from '@/components/form/field';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { SearchSelect } from '@/components/erp/search-select';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { IdentText } from '@/components/erp/ident-text';
 import type { OrderSteps as Steps } from '@/types';
 
 type Deviation = Steps['deviations'][number];
@@ -116,11 +118,11 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
   const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
   const w = formatWhen(d.at);
   const line = joined([lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
-    point ? point.ask : null, d.piece != null ? String(d.piece).padStart(9, '0') : null, d.money ? 'mit Geld' : null, d.by]);
+    point ? point.ask : null, d.piece != null ? formatObjectId(d.piece) : null, d.money ? 'mit Geld' : null, d.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-        <span style={{ color: d.withdrawn_by ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: d.withdrawn_by ? 'line-through' : undefined }}>{line}</span>
+        <span style={{ color: d.withdrawn_by ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: d.withdrawn_by ? 'line-through' : undefined }}><IdentText text={line} /></span>
         <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
         {d.may_confirm && (
           <ActionButton icon={ShieldCheck} label="Bestätigen" worded disabled={act.busy}
@@ -158,8 +160,7 @@ function OtherForm({ order, data, onDone }: { order: number; data: Steps; onDone
         <Label missing={money === null}>Kostet es den Kunden etwas?</Label>
         <div style={{ display: 'flex', gap: 6 }}>
           {([true, false] as const).map((v) => (
-            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-actbtn erp-actbtn-neutral"
-              style={money === v ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-seg"
               onClick={() => setMoney(v)}
               data-tip={v ? 'Dann fragt das Büro «Verrechnen?» – mit Preis oder als Kulanz.' : undefined}>
               {v ? 'Ja, mit Geld' : 'Nein'}
@@ -201,8 +202,7 @@ function BillForm({ order, d, onDone }: { order: number; d: Deviation; onDone: (
         </div>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {(Object.keys(MONEY_UNITS) as MoneyUnit[]).map((u) => (
-            <button key={u} type="button" aria-pressed={unit === u} className="erp-actbtn erp-actbtn-neutral"
-              style={unit === u ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+            <button key={u} type="button" aria-pressed={unit === u} className="erp-seg"
               data-tip={MONEY_UNITS[u].word} onClick={() => setUnit(u)}>{u}</button>
           ))}
         </div>
@@ -236,7 +236,7 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
   return (
     <div className="erp-box">
       <span style={{ fontSize: 13 }}>
-        <strong>Neue Fassung {p.version_nr}</strong>{` ${p.name}`}{data.version_nr ? ` – dieser Auftrag läuft nach ${data.version_nr}.` : ''}
+        <strong>Neue Fassung <IdentText text={p.version_nr} /></strong>{` ${p.name}`}{data.version_nr && <IdentText text={` – dieser Auftrag läuft nach ${data.version_nr}.`} />}
       </span>
       <Quiet>Grund: {p.reason}{p.checks_changed ? ' | die Prüfungen sind anders' : ''}</Quiet>
       <Steady>
@@ -277,7 +277,7 @@ export function AnswerLines({ order, answers, onCorrect }: {
 }
 
 function shownValues(a: Answer): string | null {
-  if (a.form === 'photo') return a.document != null ? `Foto ${String(a.document).padStart(9, '0')}` : null;
+  if (a.form === 'photo') return a.document != null ? `Foto ${formatObjectId(a.document)}` : null;
   if (!a.values.length) return null;
   return a.values.map((v) => (v === true ? 'Ja' : v === false ? 'Nein' : String(v))).join(', ');
 }
@@ -286,12 +286,12 @@ function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a:
   const [open, setOpen] = useState(false);
   const verdict = a.good === true ? 'gut' : a.good === false ? 'nicht gut' : null;
   const line = joined([a.ask, shownValues(a), a.soll ? `Soll ${a.soll}` : null, verdict, a.remote ? 'am Foto' : null,
-    a.tool != null ? `Prüfmittel ${String(a.tool).padStart(9, '0')}` : null, a.second ? 'zweite Person' : null, a.by]);
+    a.tool != null ? `Prüfmittel ${formatObjectId(a.tool)}` : null, a.second ? 'zweite Person' : null, a.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12 }}>
         <span style={{ color: a.replaced ? 'var(--fg-3)' : a.good === false ? 'var(--danger)' : 'var(--fg-2)',
-          textDecoration: a.replaced ? 'line-through' : undefined }}>{line}</span>
+          textDecoration: a.replaced ? 'line-through' : undefined }}><IdentText text={line} /></span>
         {a.may_correct && <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'schliessen' : 'berichtigen'}</button>}
       </div>
       {a.reason && <Quiet>Berichtigt: {a.reason}</Quiet>}

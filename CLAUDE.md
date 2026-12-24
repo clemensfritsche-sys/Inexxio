@@ -39,7 +39,7 @@ DB:        PostgreSQL (Cloud SQL), universeller 9-stelliger Nummernkreis
 Auth:      Firebase Authentication (Magic Link · Google SSO · Passkeys/WebAuthn)
 Dateien:   Cloud Storage, je Umgebung ein Bucket (inexxio-dev-files · inexxio-prod-files,
            privat, FILES_BUCKET vom Deploy); ohne Bucket in der DB. Eine Stelle:
-           services/attachments, ausgeliefert über einen unerratbaren Token
+           services/attachments, ausgeliefert über einen unerratbaren Token (vertrauliche: signiert, befristet)
 Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgebung aus dem
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
@@ -59,17 +59,17 @@ E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versan
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
            Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), Spam-Prüfung (Haiku 5.5), Deckel
            10 CHF je Tag, jeder Aufruf im Log (Kosten, Dauer); im Gespräch Websuche und Lesen
-           von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Abschreiben: Gemini über
-           Vertex AI; Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
-           bleibt das Gespräch Text; ohne Vertex fehlen Abschreiben und Suche nach Bedeutung
+           von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Diktieren live und Tondateien:
+           Google Transcribe über Vertex AI (EU); Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
+           bleibt das Gespräch Text; ohne Vertex fehlen Diktieren und Suche nach Bedeutung
            (`docs/stand/assistent.md`)
 Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.js
            ausgeliefert, geladen erst beim Scannen)
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager). services/onshape liest ein Teil und holt seine STEP-Datei
-           (GET /erp/onshape · POST /erp/onshape/step); am Artikel (E8): Teil wählen, «STEP holen»
+           Manager). services/onshape liest ein Teil (GET /erp/onshape) und holt seine
+           STEP-Datei (POST /erp/articles/{nr}/step); am Artikel (E8): Teil wählen, «STEP holen»
            als Dokument «3D-Modell», nach der Freigabe schreibt articles die Artikelnummer ans Teil
            (onshape.write_number nach dem Speichern; scheitert es, steht es im Verlauf). Der
            Schlüssel braucht dafür das Recht «Write»
@@ -137,8 +137,8 @@ Das eine Log für alles, die eine Ablage für jede Datei, die Vertraulichkeit.
 
 ### CRM, Kommunikation, Mail, Newsletter → `docs/stand/crm-und-mail.md`
 Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft, Rundschreiben und Newsletter.
-- **Die Rolle ist der Zugang** (`domain/policy.RULES`; im Frontend nur `isStaff()` und `isAdmin()`); Admin wird nur
-  `initial_admin_email`.
+- **Die Rolle ist der Zugang** (`domain/policy.RULES`; im Frontend nur `isStaff()` und `isAdmin()`); von selbst Admin wird nur
+  `initial_admin_email`, solange es keinen gibt.
 - **Jede Mail des Hauses geht durch `services/outbox`**, wird beim Anlegen gebaut und geht genau einmal hinaus.
 - **Eine Firma entsteht nur über `sites.resolve`** (Schlüssel UID bzw. Name), eine Person über `people.ensure` oder die Anlegemaske.
 - **Newsletter nur mit Einwilligung als Nachweis** (append-only); das ERP meldet niemanden an.
@@ -150,12 +150,16 @@ Das «+» als Gespräch mit der KI, Vorschläge, Sprache, Wissen, Claude über M
 - **Sie schlägt nur vor, was der Mensch ganz sieht** (`handgriff.opens`); eine Mail sendet und ein Papier stellt immer ein Mensch.
 - **Ein Vorschlag ist die echte Route** mit den Rechten der Person; kein zweiter Weg, keine gepflegte Liste.
 - **Die KI liest genau als die Person, für die sie arbeitet**, mit deren Schloss; was alle sehen, liest als `ai_tools.reader`.
+  Dem Admin nennt sie auch die Zahlen aus Bank und Buchhaltung (`handgriff.BOOKS`), nie den Lohnlauf.
+- **Ton wird nie gespeichert**: ein Diktat wird live Text im Feld, gesendet von der Person.
 - Eine Tür `services/ai.py`, Deckel in Franken je Tag. Ohne KI geht alles andere weiter.
 
 ### Zeiterfassung → `docs/stand/zeiterfassung.md`, `docs/zeiterfassung-spezifikation.md`
 Stempel, Absenzen, Stundenkonto, Ferien, Verträge.
 - **Gespeichert wird nur Eingegebenes, append-only**; Konto, Ferien und Hinweise sind Ableitungen (`time_ledger.ledger`).
-- **Eine Schreibstelle** `time_entries.record`; abgeschlossene Tage ändert niemand, auch der Admin nicht.
+- **Eine Schreibstelle** `time_entries.record`: Stempel ändert die Person 7 Tage zurück, der Admin bis zur Lohnabrechnung
+  (Absenzen beide bis dahin); danach korrigiert eine Buchung.
+- **Ein Wisch wird nie von selbst wiederholt**: ohne Antwort zeigt die Seite, was der Server wirklich hat.
 - Sichtbar nur für die Person selbst und den Admin.
 
 ### Lohn → `docs/stand/lohn.md`
@@ -274,7 +278,7 @@ Oberfläche und Dienst garantiert dasselbe.
 - DB-Felder snake_case, Englisch · API `/api/v1/{resource}` · Timestamps UTC in der DB.
 - **Speichern am Ende der Anfrage** (`core/database.DB`, `scope="function"`): kein Router und
   kein Dienst einer Anfrage ruft `commit` (`flush` genügt für eine Nummer; Wächter
-  `test_handgriff`); Hintergrundarbeit (Takt, Abgleich, Abschreiben) speichert je Einheit.
+  `test_handgriff`); Hintergrundarbeit (Takt, Abgleich, Diktieren) speichert je Einheit.
 - **Soft-Delete**: nie hard delete, nur `is_active=false` – und `is_active` gibt es **nur, wo
   wirklich gelöscht wird** (`models/base.SoftDeleteMixin`: Adressen, Referenzen, Feiertage,
   Postfächer, Nachrichten, Passkeys, Firmen). Append-only-Tabellen,
@@ -304,13 +308,12 @@ Artefakt «INEXXIO Design System» zeigt dasselbe zum Anschauen und folgt dem Co
 `frontend/src/styles/design-system/colors_and_type.css` (zwei Schichten: Skalen → Rollen; die
 Website generiert ihre daraus); **jedes Token wird gelesen** (Wächter `design.test.mjs`).
 Farbe = Bedeutung: **kühle, neutrale Grautöne** (v4) tragen die Fläche, **Rot (`inexxio`) ist
-der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise Stimme**. Radien 6 px
-(Bedienelemente) · 8 px (Karten, Flächen, Dialoge). Website: eine Überschrift-Form, Rot nur für die
-Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), nie im ERP. Wörter: kein
+der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise Stimme**. **Ein Radius,
+4 px, überall** (`--r`). Website: eine Überschrift-Form, Rot nur für die
+Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der Kachelseite. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
-Schatten), **ein Datensatz ist eine weisse Seite aus denselben Abschnitten wie das Konto** (`Card` =
-`.kt-sec`, Felder grau ohne Rahmen; keine Reiter, die Sprungleiste des Kontos mittig darüber), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
-gewählte Feed-Zeile), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
+Schatten), **jeder Datensatz ist eine Seite aus hellgrauen Kacheln auf Weiss, mit schwarzen Symbolen und einer schwarzen Kachel mit Foto** (`DetailBody tiles`, README §7;
+Felder weiss mit der Beschriftung in der Linie, keine Reiter, eine Sprungleiste darüber); links die Liste, rechts das «+»; Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.
 Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinsehen, nicht nur bauen.
@@ -330,9 +333,9 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
   (`log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
-  nicht kennt, hält den Start an), den Betreiber als Datensatz
+  nicht kennt, hält den Start an; geschrieben wird nur, was nicht genau so dasteht), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
-  – Admin wird nur `initial_admin_email`, beim Login (`core/auth`).
+  – von selbst Admin wird nur `initial_admin_email`, beim Login, solange es keinen gibt (`core/auth`).
 - **Neue Tabelle** = voller Spaltensatz in der Migration (inkl. geerbter `is_active`,
   `created_at`, `updated_at`); Datenänderungen stehen in der Migration selbst.
   **Zwei-Deploy-Regel für Drops**: erst das Mapping weg, im Folge-Deploy die Spalte (Liste in
@@ -343,8 +346,9 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 ## Tests und CI
 - Das Gate steht **einmal** in `.github/workflows/quality.yml`: auf jedem Push eines
   Feature-Branches und vor Dev- **und** Prod-Deploy (nicht auf Pull Requests – der Release-PR
-  wäre ein dritter Lauf desselben Codes); drei Jobs parallel
-  (mit pip-/npm-Cache). Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
+  wäre ein dritter Lauf desselben Codes); die Jobs laufen parallel
+  (mit pip-/npm-Cache), die Backend-Tests in zwei Teilen mit je eigener Datenbank – welche Datei wo läuft,
+  rechnet `tests/parts.py` aus der Dateiliste. Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
   nur über `lib/when`, Rollen nur über `isStaff`, kein `disabled={busy}` an Feldern) ·
   `npm test` · Build; Backend `ruff check` (nur F-Regeln, `backend/ruff.toml`), `pytest
   tests/ -rs` mit `INEXXIO_REQUIRE_DB=1` (ohne DB ein Fehler, kein stiller Skip; das Schema
@@ -370,13 +374,13 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 Adressen – Anmeldung, Karten; `connect-src` nennt den eigenen Cloud-Run-Dienst genau, der Deploy
 setzt ihn statt `*.a.run.app` ein – dort läuft das Gespräch mit der KI live; `unsafe-inline`/
 `unsafe-eval` bleiben, solange Next-Export, Google Maps und der Scanner sie brauchen); Firebase-Anmeldung,
-Passkeys serverseitig (`services/passkey.py`); Secrets nur im Google Secret Manager. **Jede
+Passkeys serverseitig (`services/passkey.py`), eine Anmeldung läuft ab (`core/auth.assert_login`); Secrets nur im Google Secret Manager. **Jede
 Änderung** steht im Log (`log`, von der Datenbank selbst geschrieben, mit Handelndem und
 Vorgang), jeder KI-Aufruf auch (`ai.call`, Handelnder `ai` im Namen der Person); geöffnete
 Dokumente (`document.read`, `document.viewed`) ebenso. Das Log ist
 unveränderlich und je Tag versiegelt; Schwärzen (Datenschutz) nur über `log.redact`. Hochgeladene Dateien, die nicht Bild oder PDF sind, kommen mit
 `Content-Security-Policy: sandbox`.
-**Vorgemerkt, nicht gebaut:** TOTP-MFA für Admins, Session-Timeout, Brute-Force-Sperre.
+**Vorgemerkt, nicht gebaut:** TOTP-MFA für Admins, Brute-Force-Sperre.
 CH DSG + DSGVO: **keine Cookies, kein Einwilligungs-Dialog**; die **eigene Statistik der Website**
 speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). Buchungsbelege unveränderlich (10 Jahre).
 
@@ -406,7 +410,8 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
 7. **Zwei Stufen, ein Weg nach oben** (entschieden 21.11.2026): `develop` = **Staging**
    (inexxio-dev, jeder Push), `main` = **Produktion** (inexxio-prod). Ein **Release** ist ein Pull
    Request `develop` → `main`, eröffnet erst, wenn ein Stand live gehen soll, gemergt **nur mit
-   Freigabe des Inhabers**, danach noch einmal die Freigabe im Environment `production`. Nie direkt
+   Freigabe des Inhabers**. Der Merge rollt nichts aus: live geht es erst mit dem Start von Hand (Actions → «Deploy →
+   Production» → «Run workflow» → `main`), **auch der nur durch den Inhaber oder auf sein ausdrückliches Wort**. Nie direkt
    auf `main` committen; kein PR, der offen liegen bleibt. **Ein Release = ein Lauf in Actions**
    («Deploy → Production»). `develop` bleibt nach dem Merge bestehen (GitHub löscht ihn nicht mehr,
    «Automatically delete head branches» ist aus, 28.11.2026); nach dem Release nichts auf `develop`
@@ -418,18 +423,16 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
    Cloud-Umgebung nicht pushen und sind auf dem Remote nicht nachweisbar.
 
 ## Lokale Entwicklung
+Schritt für Schritt, auch was die Anmeldung lokal braucht: `README.md`. Kurz:
 ```bash
-# Backend
-cd backend && pip install --require-hashes -r requirements.lock
-uvicorn app.main:app --reload --port 8000
+docker compose up -d                          # PostgreSQL 16 mit pgvector (Migration 170), Datenbank inexxio_local
+cp .env.example backend/.env                  # gelesen wird backend/.env
+cd backend && pip install --require-hashes -r requirements.lock && alembic upgrade head
+cd backend && uvicorn app.main:app --reload --port 8000
 
 # Website, danach Frontend (ohne Website-Build sind Kopf/Fuss Platzhalter)
 cd website && npm install && npm run build
 cd frontend && npm install && npm run dev
-
-# Datenbank
-createdb inexxio_local
-cd backend && alembic upgrade head
 ```
 
 ## Deployment
@@ -437,10 +440,10 @@ cd backend && alembic upgrade head
   Artefakt **gleichzeitig** → erst wenn beide grün: Backend nach Cloud Run + `check-schema.sh` →
   Hosting genau dieses Artefakts); `deploy-dev.yml` und `deploy-prod.yml` rufen ihn nur mit den
   Werten ihrer Umgebung auf (Prod nach der Freigabe). Die umgerechneten Bilder der Website liegen
-  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Rund 4–5 Minuten.
+  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Wie lange er dauert, bestimmen die Backend-Tests.
 - **Staging (Dev)**: Push auf `develop`. Cloud Run `inexxio-backend-dev` (europe-west6, min 0 / max 2),
   Firebase Hosting `inexxio-dev` → https://inexxio-dev.web.app; nie indexiert (X-Robots-Tag).
-- **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann manuelle Freigabe (Environment `production`); setzt den
+- **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann Start von Hand auf `main` (`workflow_dispatch`); setzt den
   `/api/**`-Rewrite per `jq` auf den Prod-Dienst und bricht sonst ab (min 0 / max 2 bis zum
   Go-live; mehr Instanzen erst ab Cloud SQL `db-g1-small`).
 - Erster Besuch nach einem Deploy: einmal Hard-Refresh (Ctrl+Shift+R).

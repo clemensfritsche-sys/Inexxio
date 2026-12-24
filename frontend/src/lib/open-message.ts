@@ -64,6 +64,7 @@ async function invoiceOf(raw: Record<string, unknown>): Promise<InvoiceDraft | u
     paper: (text('paper') || 'invoice') as PaperKind, valid_until: text('valid_until'),
     percent: raw.percent == null ? null : Number(raw.percent), amount: raw.amount == null ? null : String(raw.amount),
     credit: (raw.credit ?? null) as InvoiceDraft['credit'], cancel: (raw.cancel ?? null) as InvoiceDraft['cancel'],
+    replace: (raw.replace ?? null) as InvoiceDraft['replace'], reference: text('reference'),
     reminder: reminder?.invoice ?? null,
   };
 }

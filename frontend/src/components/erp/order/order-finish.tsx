@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
+import { Check, FileText, Flag, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
+import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -11,13 +12,15 @@ import { joined } from '@/lib/words';
 import { finishTarget, finishText } from '@/lib/step-work';
 import { day } from '@/lib/when';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { formatObjectId } from '@/lib/utils';
+import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
 import type { FinishUnit, OrderFinish } from '@/types';
@@ -47,21 +50,20 @@ export function useOrderFinish(order: number) {
 export function OrderFinishCard({ order }: { order: number }) {
   const q = useOrderFinish(order);
   const data = q.data;
+  const todo = useTodoAt('schluss', order);
   if (data && !data.applies) return null;
   const good = data?.good && data.good in TEMPLATE_WORDS.good
     ? TEMPLATE_WORDS.good[data.good as keyof typeof TEMPLATE_WORDS.good] : null;
   return (
-    <Card title="Schluss" jump fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss'] }}
+    <Card title="Schluss" icon={Flag} jump anchor="schluss" extra={<TodoChip items={todo} />} fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss'] }}
       info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
       {!data ? <Skeleton lines={3} /> : (
-        <TodoAt part="schluss" objectId={order}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
-            {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
-            <Findings order={order} data={data} />
-            <Papers order={order} data={data} />
-          </div>
-        </TodoAt>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
+          {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+          <Findings order={order} data={data} />
+          <Papers order={order} data={data} />
+        </div>
       )}
     </Card>
   );
@@ -77,7 +79,7 @@ function UnitRow({ order, u }: { order: number; u: FinishUnit }) {
     <div style={{ borderTop: '1px solid var(--border-2)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <ObjId value={u.piece} />
-        <span style={{ fontSize: 13 }}>{u.label}</span>
+        <span style={{ fontSize: 13 }}><IdentText text={u.label} /></span>
         {u.blocked && <StatusBadge cfg={{ label: 'gesperrt', ...TONE.danger }} />}
         {done && <StatusBadge cfg={{ label: joined([targetWord(u.target), u.day ? day(u.day) : null]), ...TONE.done }} />}
         {(u.conformity_needed || u.conformity !== 'none') && <StatusBadge cfg={KE_CFG[u.conformity]} />}
@@ -205,7 +207,7 @@ function Finding({ order, f }: { order: number; f: OrderFinish['findings'][numbe
   const [reason, setReason] = useState('');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontSize: 13 }}>{joined([`${f.step}. ${f.what}`, f.piece != null ? String(f.piece).padStart(9, '0') : null, f.by])}</span>
+      <span style={{ fontSize: 13 }}><IdentText text={joined([`${f.step}. ${f.what}`, f.piece != null ? formatObjectId(f.piece) : null, f.by])} /></span>
       <Field name="reason" label="Warum es trotzdem gut ist" value={reason} onChange={setReason} maxLength={500} />
       <Steady>
         <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy || !reason.trim()}

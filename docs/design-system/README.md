@@ -84,10 +84,9 @@ eine Skala nur in Zeichnungen (Kran-Szenen) und für einzelne Grautöne.
 
 ## 5. Form, Schatten, Bewegung
 
-- **Radien:** Bedienelemente (Knopf, Feld, Etikett, Menüpunkt) **6 px** (`--r-sm`/`--r-md`,
-  `rounded-ds-md`) · Karten, Flächen, Bilder, Dialoge **8 px** (`--r-lg`/`--r-xl`,
-  `rounded-ds-lg`) · **im Kopf (Website, Konto, ERP) alles 4 px** – Karte, Kacheln, Knöpfe, Mobil-Menü;
-  `Header.astro` setzt die Radien dort einmal (Inhaber 13.12.2026). Der offene Menüpunkt wird nur
+- **Radius: EINER, 4 px, überall** (Token `--r`, `rounded-ds`; Inhaber 23.12.2026) – Knopf, Feld, Etikett, Karte, Bild,
+  Dialog, Kopf; Website, Konto, ERP, Mail. Was in einer Fläche als dünner Balken oder Strich liegt, trägt 2 px. Keine Grösse je
+  Bauteil, kein zweites Token (Wächter `design.test.mjs`, Regel 8). Der offene Menüpunkt wird nur
   **fett**, keine Fläche darum – ebenso Sprache und Konto (Striche des Symbols dicker, Kürzel fett).
   Beim Zeigen auf das Logo zeichnet sich der rote Schwung neu (14.12.2026). Kreise bleiben rund. **Keine Pillen-Knöpfe**, keine festen Radien in Bausteinen.
 - **Schatten** `--shadow-sm` … `-xl` nur für Schwebendes; `--shadow-red` nur beim Zeigen auf den
@@ -110,15 +109,14 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Überschrift – eine Form:** `.v4-h2` (Inter Tight 600, 48 px, mobil 32 px, −0.03 em), darunter
   höchstens ein grauer Satz `.v4-sub` (17 / 16 px, `--ink-3`). **Immer linksbündig.** Keine Kicker,
   keine roten Wörter, kein Mono, keine gesperrte Schrift (`SectionHead.astro`).
-- **Knöpfe** (`.btn`, 40 px, gross 48 px, 6 px Radius): **Rot nur für die Anfrage** («Anfrage
-  stellen», «Weiter», «Anfrage senden», «Aufgabe schildern»). Abschnitts-Links hellgrau
+- **Knöpfe** (`.btn`, 40 px, gross 48 px): **Rot nur für die Anfrage** («Anfrage
+  stellen», «Weiter», «Anfrage senden», «Aufgabe schildern») – unter 1200 px heisst Rot im Körper am Rand und im Menü **Anrufen**. Abschnitts-Links hellgrau
   (`.btn--grey`). Auf Bildkarten der runde Pfeil `.garrow` (44 px, hell auf Foto, `--ink` auf Grau).
-- **Karten:** 8 px, Foto randlos, Text direkt auf dem Bild über einem dunklen Verlauf oder auf der
+- **Karten:** Foto randlos, Text direkt auf dem Bild über einem dunklen Verlauf oder auf der
   dunklen Fläche `.plate--dark`. **Kein Kasten im Kasten** – Text und Knopf nie gemeinsam in einem
   Rahmen. Flächen im Inhalt sind weiss mit feiner Linie (`.plate`), ohne Schatten.
 - **Glas nur, wo etwas über der Seite schwebt:** die Kopfleiste (`Header.astro`, Tokens `--glass-*`,
-  nur unter `html[data-site]` – im ERP und Konto ist derselbe Kopf deckend weiss), die Leiste unten am
-  Handy (`MobileBar`) und kleine Knöpfe auf Fotos (Telefon und Pause auf der Bühne, der runde Pfeil
+  nur unter `html[data-site]` – im ERP und Konto ist derselbe Kopf deckend weiss) und kleine Knöpfe auf Fotos (Telefon und Pause auf der Bühne, der runde Pfeil
   `.garrow`). Kein Glas im Inhalt: keine Glaskarten, keine Glasfelder, kein Glas-Akkordeon.
 - **Beim Überfahren:** ein Foto in einem Rahmen zoomt langsam um 5 % (1.4 s, `.zoom-on-hover` am
   Rahmen) – überall gleich, ob Link oder nicht. Freigestellte Bilder und Zeichnungen heben sich nur,
@@ -160,7 +158,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `ContactSection` · `InquiryForm` · `ContactPanel` | Die Anfrage auf der Standortkarte, in zwei Schritten (erst ein Feld, dann Kontakt); darunter der direkte Kontakt. |
 | `CallPanel` | Dunkle Karte für den direkten Weg (Notfall, Bewerbung). |
 | `Footer` | Dunkel: Logo oben links, je Menüpunkt eine Spalte, unten der grosse Schriftzug. |
-| `MobileBar` | Schmal unten: «Anrufen» · «Anfrage», sobald der Kopf aus dem Bild ist. |
+| `MobileMenu` | Unter 1200 px: Menü-Symbol im Kopf und (nur Website) der Körper am rechten Rand mit Mail, Menü und Anrufen im roten Fuss; auf Unterseiten immer da (der Seitenkopf lässt rechts 56 px frei), auf der Startseite nach der Bühne. Innen liegt ein Bereich mit Unterseiten wie ein Blatt über der ersten Ebene, zuoberst «Alles zu …» als Kachel. |
 | `Media` · `Photo` · `Icon` · `Logo` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` (`wordmark` · `ehemals`, Ton `light` · `dark`) – Grösse nur über `--logo-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/logo.test.mjs`). |
 
 ## 7. Konto und ERP
@@ -168,7 +166,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Konto** sieht aus wie die Website (Kopf, Fuss, Schrift, Radien), ohne Glas; der Name als
   grosses Wort im Kopf, Karten `.kt-*`.
 - **ERP – dicht, 14 px:** Struktur vor Fläche, Haarlinien statt Kartenrahmen mit Schatten, 8-px-Raster,
-  Infotexte im Hover, Objektnummer als Kennung (`.erp-objid`), Zahlen tabellarisch. Rot nur aktiv
+  Infotexte im Hover, Zahlen tabellarisch. **Eine Nummer, die sich öffnen lässt, ist eine graue Marke** (`ObjId`) in
+  Dreiergruppen, eine IBAN steht in Vierergruppen (`lib/ident`); der Abstand ist CSS, kopiert wird ohne. Rot nur aktiv
   und «zu tun», Slate für Info und Links. Der Kopf ist der der Website.
 - **Ein Datensatz ist eine weisse Seite aus Abschnitten – dieselben wie im Konto** (November 2026):
   links der Titel (28 px, ohne Untertitel, daneben ⓘ und «zu tun»), rechts die Sache, eine Haarlinie
@@ -182,10 +181,30 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. **Neben der Liste schliesst ein ✕ im Kopf den Datensatz**
-  (ab 768 px, `DetailClose`; am Handy «Zurück»); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
+  (ab 768 px, `DetailClose`; am Handy die Wölbung oder die Zurück-Geste); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
+- **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23. und 24.12.2026: **jeder Datensatz** samt Entwurf und Lade-Form; `RecordPane tiles` ·
+  `DetailBody tiles`, Klassen `.erp-tiles`, Breite 1240 px): dieselben Abschnitte (`Card`), jeder als Kachel.
+  - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Felder, Zeilen und innere Flächen (`.erp-cell`) weiss.
+  - **Schwarz:** vor jedem Titel ein Lucide-Symbol weiss auf schwarzem Kästchen (36 px, `Card icon` · `SectionSep icon` →
+    `TileIcon`), auf der schwarzen Kachel umgekehrt. Gewählt in einer Reihe (`.erp-seg`, Filter) = schwarz.
+  - **Foto:** **genau eine schwarze Kachel** (`Card dark`, der Überblick) mit einem echten Bild (`public/brand/
+    ueberblick-stahlbau-<Prüfsumme>.webp`, neue Fassung = neuer Name) unter einem dunklen Schleier, darauf Felder aus Glas
+    (`.erp-go`). Text darauf ist weiss oder Grau-200.
+  - **Glas** gibt es im ERP nur an zwei Orten: diese Felder und die Sprungleiste der Kachelseite (`.erp-glassnav`, klebt oben,
+    der Inhalt gleitet darunter durch). Ohne Unterstützung des Browsers ist die Leiste fast deckend weiss.
+  - Nebeneinander in `TileRow` («5-7», «7-5», «8-4», «4-8», «6-6», «4-4-4»; ohne Angabe eine Spalte, schmal untereinander),
+    mehrere in einer Spalte `TileStack`; ein Bereichstitel `SectionSep` (28 px) mit Symbol über seinen Kacheln. Gestrichelt
+    (`Card dashed`), wo etwas fehlt und angeboten wird.
+  - **Rot ist hier auch Akzent**: der eine Hauptknopf, Fortschritt, Ring – nie in einer Überschrift; was überfällig ist, trägt
+    immer sein Wort. Zahlen gross in ganzen Franken, die Rappen stehen im Abschnitt. Kein Dunkelmodus.
+  - Der Anfang der Seite (`company-overview` · `user-overview` · `document-overview` · `article-overview` · `order-overview` · `piece-overview` · `template-overview`, gemeinsam
+    `overview-ui`: `Go` · `Jump` · `TodoTiles`) ist nur Auskunft: jede Zahl aus der Abfrage ihres Abschnitts, ein Klick springt
+    dorthin.
+  - **Zwischen den Kacheln 32 px Weiss** (`--tile-gap`, Reihen, Spalten, Stapel; Inhaber 24.12.2026): man sieht, wo ein Abschnitt endet, auch
+    wenn die Seite länger wird. Eng (14 px) steht nur, was zusammengehört: die Aufgaben. Nie ein eigener Abstand zwischen Kacheln.
 - **Der Auftrag: zuerst die Arbeit** (Klickprüfung H15, Inhaber 22.12.2026): Schritte, Stücke, Schluss, Geld, Ausgaben,
   Kosten, dann das Nachschlagen; ist jeder Schritt fertig, rückt der Schluss nach oben, danach das Geld
-  (`lib/order-sections`). Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.
+  (`lib/order-sections`); am PC steht die Arbeit rechts neben dem Überblick, was sie kostet und zu wem sie gehört links. Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.
 - **Zuklappen – EINE Stelle** (`Card fold`, `useFold`; heute nur der Auftrag): am Handy steht nur der Abschnitt der
   Arbeit offen, jeder andere ist eine Zeile mit seinem Stand und seinem roten Zeichen; ein Schritt, an dem gerade nichts
   zu tun ist, ist überall eine Zeile. Der Kopf ist ein Knopf (`aria-expanded`), zugeklappt ist nur Darstellung: der Inhalt
@@ -204,21 +223,41 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
   Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
   Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
-- **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
-  Tippen weiss mit dunkler Linie; **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
+- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die Fläche ist weiss, die
+  Beschriftung sitzt in der oberen Linie. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
+  schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
-- **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
-  erinnert an Rot): im Symbol, in der Überschrift des Kopfs und als Ton der gewählten Zeile im Feed.
-  Der Kopf selbst bleibt weiss.
-- **Feed ohne Kästen:** Suche als graue Fläche (Scan als Symbol darin), Filter nur als Symbole,
-  Zeilen über die ganze Breite; «+» links unten. Der Kopf des Feeds ist so hoch wie der Kopf eines
-  Datensatzes (`ERP_HEAD_H`) – die Linien treffen sich.
-- **Verlauf:** Nachrichten, Notizen, Dokumente; die Änderungen aus dem Log nur mit «Änderungen
-  zeigen» (standardmässig aus).
+- **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
+- **Links die Datensätze, rechts der Assistent** (Inhaber 24.12.2026): das «+» (`capture/plus`) ist auf jeder Breite und auf der Website eine
+  rote Wölbung am **rechten Rand** (43 px, Mitte auf 80 % der Höhe, tiefer als die Liste), das Blatt kommt von rechts (höchstens 460 px), in der
+  Richtung des Fingers. Jede Wölbung trägt dieselbe helle Haarlinie (1 px, im Kern `lib/wave`). Auf dem Blatt zieht nur der Finger, die Maus markiert Text. Darin Grau-50-Kacheln mit schwarzem Kästchen, unten immer das weisse Feld.
+- **Die Liste: «Zu tun» in einer Kachel, der Rest offen auf Weiss** (Inhaber 23.12.2026, gleich am Handy und am PC): oben ein graues
+  Suchfeld, darunter der Filter als **Symbole**, gleich breit, das gewählte schwarz mit einem Strich (Name und Anzahl im Hover). Zuoberst
+  der eigene Datensatz, dann die Kachel «Zu tun» (Grau-50, `.erp-feed-do`, höchstens drei Zeilen, `feed.TODO_ROWS`; rechts, wie viele Datensätze
+  warten), dann «Alle». Wo etwas zu tun ist, sagt die Zeile **was und seit wann** statt der Nummer (`what` vom Server, `lib/todo.todoWord`); beim
+  Suchen und Filtern steht überall die Nummer. **Ein roter Punkt** heisst «zu tun», sonst keine Farbe; die gewählte Zeile ist nur grau; ein
+  Zustand steht nur bei der Ausnahme (`use-feed-lists.rowNote`).
+- **Die Hülle am Handy** (unter 768 px, `globals.css` «Die Hülle des ERP»; Inhaber 23.12.2026): es steht immer ein Datensatz da, die
+  Liste liegt davor oder hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss; sie ragt 43 px herein, weil die äussersten rund 20 px der
+  Zurück-Geste des Handys gehören), das «+» in einer
+  roten rechts. **Vom Start an gleich** (Inhaber 24.12.2026): er beginnt mit offener Liste, dahinter der eigene Datensatz bei «Zeit»; eine Liste
+  über die ganze Seite gibt es nicht. **Eine Form für alle Wölbungen**: `lib/wave` (ERP `ui/wave-sheet`, Website
+  `scripts/menu.ts`). Senkrecht scrollt **eine** Fläche (`.erp-scroll`), das ERP hat keinen Fuss, Schreiben öffnet ein Blatt über
+  den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`); eine angefangene Anlage fragt vorher (`erp/page.leave`), eine
+  unberührte nicht. **Gewählt ist überall schwarz** (`.erp-seg`, `.erp-pick`, `.erp-choice-tile`; nur die Zeile der Liste ist hellgrau). Gesten sind immer der zweite Weg, Tippen genügt:
+  Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen (`lib/use-pull-down`, auch die Anmeldung). **Ein Griff
+  steht nur, wo sich das Blatt wirklich ziehen lässt.**
+- **Einen Schritt erledigt die Bahn mit Ziel** (`ui/slide-rail`): den Griff bis zum Haken schieben oder den Haken antippen; fehlt
+  etwas, ist sie gesperrt und sagt es. Kommen und Gehen nutzen dieselbe Grundlage (`lib/use-slide`).
+- **Karten sind randlos:** kein Kasten, kein Meer, Länder ohne Daten hellgrau.
+- **Verlauf – EIN Baustein an jedem Datensatz** (`history.tsx`, Inhaber 23.12.2026): oben die Filter «Nachrichten |
+  Dokumente | Änderungen | Alles» (Vorgabe: Nachrichten), darunter die Eingabe, dann je Tag eine Linie mit Datum und je Eintrag dieselbe Zeile (`timeline.Entry`):
+  Kästchen mit Symbol, fett was, grau wer, rechts Nummer und Uhrzeit, darunter der Inhalt. Eine Haarlinie verbindet die
+  Kästchen. Eine Änderung steht technisch darunter (`feld: alt → neu`, Festbreite), auf drei Zeilen gekürzt mit «n weitere».
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
-  `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
-  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
-  (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
+  `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `TileIcon`, `TileRow`, `DETAIL_PANE`, `DetailBody`,
+  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`) · `controls.tsx`
+  (`Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
   · `hints.tsx` (die eine Hover-Blase) · `ui/` (`ActionButton`, `LedgerRow`,
   `Amount`) · `module-ui.tsx` (`ValueBar`) · `object-select.tsx` (jedes Referenzfeld) · `form/field.tsx` (jedes
   Eingabefeld: `Field` · `SelectField` · `DayField`) · `fields.tsx` `MoreButton` (mehr laden) · `hints.tsx` `ErrorText` · `Quiet` · Klasse `.ix-micro` (Kleinschrift, Token `--micro`) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
@@ -241,7 +280,7 @@ unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
 der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
-Logo. Knöpfe 6 px in Ink; Links öffnen ein neues Fenster.
+Logo. Knöpfe in Ink; Links öffnen ein neues Fenster.
 **Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail
 ihre dunkle Fassung; Gmail kehrt selbst um und lässt Bilder stehen – darum sind Briefkopf (weisses
 Band, Inhaber 07.12.2026) und Schrift unten Bilder. **Outlook am PC**: feste 600 px, kein verstecktes Bild. Gruss und Bild stehen

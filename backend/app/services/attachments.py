@@ -10,25 +10,26 @@ nur Name, Sorte, Grösse. Ohne Bucket (lokal, Tests) oder wenn er gerade nicht s
 bleiben sie in der Zeile (``data``) – eine Datei geht nie verloren, weil der Speicher hakt.
 Gelesen wird beides gleich. Die Verbraucher kennen nur die URL ``/api/v1/attachments/{token}``.
 
-**Benannte Objekte** (``put_object`` · ``get_object`` · ``drop_objects``): Bytes, die keine Datei
-des Korbs sind – die Stücke einer Aufnahme (``services/recordings``). Sie liegen in einem
-**eigenen** Bucket (``RECORDINGS_BUCKET``: ohne Soft Delete, Lebensdauer 1 Tag), **nie** im
-Datei-Bucket – dort hielte Soft Delete gelöschtes Audio noch eine Woche. Ohne diesen Bucket oder
-wenn er hakt, hält der Aufrufer die Bytes in seiner Zeile – verloren geht nichts.
+**Die Datei eines vertraulichen Dokuments** (Schloss oder privater Teil, ``access.closed``) hat keine feste
+Adresse: ``sealed_url`` gibt sie signiert und befristet aus – nach der Leseprüfung, ``documents.file_urls`` –,
+und ``assert_seal`` prüft sie bei jedem Abruf.
 """
 
+import hashlib
 import io
 import secrets
+import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import outside
+from ..core import outside, signed
 from ..core.config import get_settings
 from ..models import Attachment
-from ..domain.errors import Invalid, NotFound, Rejected, TooLarge, Unavailable
+from ..domain.errors import Gone, Invalid, NotFound, Rejected, TooLarge, Unavailable
 from ..core import report
 
 _MAX_EDGE = 1600          # längste Kante in px (für eine Foto-Doku reicht das dicke)
@@ -51,6 +52,42 @@ def _flatten_to_rgb(img):
     return img.convert("RGB")
 
 
+_ONE = threading.Lock()
+#: So lange wartet ein Bild, bis das vorige fertig ist (Sekunden).
+_WAIT = 40
+
+
+@contextmanager
+def one_picture():
+    """►► **Nur ein Bild zugleich** – ein Foto braucht entpackt hunderte MB. ◄◄"""
+    if not _ONE.acquire(timeout=_WAIT):
+        raise Unavailable("Es werden gerade viele Bilder verarbeitet – bitte gleich noch einmal.")
+    try:
+        yield
+    finally:
+        _ONE.release()
+
+
+def open_picture(raw: bytes):
+    """Ein Bild öffnen – höchstens ``_MAX_PIXELS`` Punkte, geprüft vor dem Entpacken."""
+    from PIL import Image
+    img = Image.open(io.BytesIO(raw))
+    if img.width * img.height > _MAX_PIXELS:
+        raise TooLarge("Bildauflösung zu hoch")
+    return img
+
+
+def _shrink(img):
+    """**Zuerst verkleinern, dann drehen und Transparenz auflösen** – so liegt das Bild nie mehrmals in voller Grösse im
+    Speicher. Pillow rechnet Transparenz beim Verkleinern mit ein, die Ränder einer Unterschrift bleiben sauber; nur
+    eine Farbtabelle muss vorher aufgelöst sein (sie liesse sich bloss grob verkleinern)."""
+    from PIL import ImageOps
+    if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+    img.thumbnail((_MAX_EDGE, _MAX_EDGE))
+    return _flatten_to_rgb(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
+
+
 def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
     """Rohes Bild normalisieren (EXIF/Grösse/JPEG) und als ``Attachment`` ablegen (flush,
     kein commit – der Aufrufer schliesst ab). Wirft 400 bei ungültigem Bild, 413 zu gross.
@@ -62,17 +99,10 @@ def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
         raise Invalid("Leere Datei")
     if len(raw) > _MAX_UPLOAD_BYTES:
         raise TooLarge("Datei zu gross (max. 20 MB)")
-    from PIL import Image, ImageOps
     try:
-        img = Image.open(io.BytesIO(raw))
-        w, h = img.size
-        if w * h > _MAX_PIXELS:
-            raise TooLarge("Bildauflösung zu hoch")
-        img = ImageOps.exif_transpose(img)   # Handy-Fotos korrekt drehen
-        img = _flatten_to_rgb(img)           # Transparenz auf WEISS (sonst schwarzer Balken)
-        img.thumbnail((_MAX_EDGE, _MAX_EDGE))
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
+        with one_picture():
+            buf = io.BytesIO()
+            _shrink(open_picture(raw)).save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
         data = buf.getvalue()
     except Rejected:
         raise
@@ -143,9 +173,43 @@ def public_url_of(token: str) -> str:
     return f"/api/v1/attachments/{token}"
 
 
-#: Was der Browser direkt zeigen darf. Alles andere (HTML, SVG, Office …) geht mit einer
-#: Sandbox hinaus: eine hochgeladene Datei darf auf unserer Adresse nie ein Skript ausführen.
+#: ►► **Die Adresse einer vertraulichen Datei** gilt zwei Abschnitte weit: 8 bis 16 Stunden – ein Arbeitstag mit
+#: offener Seite. ◄◄ Das Ende liegt auf einem festen Raster: innerhalb eines Abschnitts ist die Adresse dieselbe,
+#: ein neu gelesener Datensatz lädt das Papier nicht neu.
+SEAL_STEP = 8 * 60 * 60
+_SEAL = "file"
+
+
+def _lock_mark(viewers: Optional[Iterable[int]]) -> str:
+    """Das Schloss als kurze Prüfsumme: ändert es sich, gilt keine frühere Adresse mehr."""
+    return hashlib.sha256(repr(None if viewers is None else sorted(viewers)).encode()).hexdigest()[:12]
+
+
+def sealed_url(att_id: int, token: str, viewers: Optional[Iterable[int]]) -> str:
+    """Die befristete Adresse einer vertraulichen Datei – nur für den, der das Dokument eben sehen durfte."""
+    now = int(time.time())
+    ttl = (now // SEAL_STEP + 2) * SEAL_STEP - now
+    return f"{public_url_of(token)}?s={signed.sign({'f': att_id, 'v': _lock_mark(viewers)}, _SEAL, ttl)}"
+
+
+def assert_seal(seal: str, att: Attachment, viewers: Optional[Iterable[int]]) -> None:
+    """Gehört ``seal`` zu dieser Datei, zu ihrem heutigen Schloss, und ist es noch gültig? Sonst 410."""
+    try:
+        if signed.read(seal, _SEAL) == {"f": att.id, "v": _lock_mark(viewers)}:
+            return
+    except signed.BadLink:
+        pass
+    raise Gone("Diese Adresse gilt nicht mehr. Bitte das Dokument neu öffnen.")
+
+
+#: Was der Browser direkt zeigen darf. Alles andere (SVG, XML, Office …) wird heruntergeladen (``attachment``).
+#: Eingebettet (Bild, Video, 3D-Modell) lädt die Oberfläche es trotzdem.
 INLINE_SAFE = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
+#: ►► **Ein Papier in HTML öffnet sich, aber nie mit Skripten.** ◄◄ So liegen die Papiere des ERP ab (Rechnung,
+#: Lohnabrechnung) und die AGB auf der Website; heruntergeladen wären sie für die Kundschaft weg. Die Sperre
+#: setzt am Dienst die Sandbox; über unsere Adresse ersetzt Firebase Hosting sie durch die eigene Regel für
+#: ``/api/v1/attachments/**`` (``firebase.json``, ohne ``script-src``; Wächter ``frontend/scripts/hosting.test.mjs``).
+PAPER = "text/html"
 
 
 #: ►►► **Eine Datei ist privat** – wer den Link hat, sieht sie; ein geteilter Zwischenspeicher
@@ -153,22 +217,36 @@ INLINE_SAFE = ("image/jpeg", "image/png", "image/webp", "image/gif", "applicatio
 #: öffentlich ist (die Rechtstexte der Website, ``documents.is_public_file``).
 PRIVATE_CACHE = "private, max-age=86400"
 PUBLIC_CACHE = "public, max-age=31536000, immutable"
+#: Vertraulich: auch der eigene Browser behält sie nicht.
+CLOSED_CACHE = "private, no-store"
 
 
-def serve_headers(att: Attachment, *, public: bool = False) -> dict[str, str]:
-    headers = {"Cache-Control": PUBLIC_CACHE if public else PRIVATE_CACHE,
+def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False) -> dict[str, str]:
+    headers = {"Cache-Control": CLOSED_CACHE if closed else PUBLIC_CACHE if public else PRIVATE_CACHE,
                "X-Content-Type-Options": "nosniff"}
+    shown = att.mime in INLINE_SAFE or att.mime == PAPER
     if att.mime not in INLINE_SAFE:
         headers["Content-Security-Policy"] = "sandbox"
-    if att.filename:
+    if att.filename or not shown:
         from urllib.parse import quote
-        headers["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(att.filename)}"
+        name = f"; filename*=UTF-8''{quote(att.filename)}" if att.filename else ""
+        headers["Content-Disposition"] = ("inline" if shown else "attachment") + name
     return headers
 
 
 # ---------------------------------------------------------------------------
 # Wo die Bytes liegen – Cloud Storage, sonst die Zeile
 # ---------------------------------------------------------------------------
+
+#: So lange darf der Speicher schweigen (Sekunden, samt Wiederholung). Danach greift der Ausweg: beim Ablegen bleibt
+#: die Datei in der Zeile, beim Lesen sagt es ein Satz. Eine Handlung hält dabei Sperren (Rechnung stellen).
+_PATIENCE = 10
+
+
+def _patience() -> dict:
+    from google.cloud.storage.retry import DEFAULT_RETRY
+    return {"timeout": _PATIENCE, "retry": DEFAULT_RETRY.with_timeout(_PATIENCE)}
+
 
 _client = None
 #: In einem Lauf, der zurückgerollt wird (Vorschau eines Belegs, Probelauf eines Handgriffs),
@@ -209,7 +287,7 @@ def keep(att: Attachment, raw: bytes) -> None:
     target = None if _here() else bucket()
     if target is not None:
         try:
-            target.blob(att.token).upload_from_string(raw, content_type=att.mime)
+            target.blob(att.token).upload_from_string(raw, content_type=att.mime, **_patience())
             att.data = None
             return
         except Exception as exc:                                   # noqa: BLE001
@@ -225,84 +303,12 @@ def bytes_of(att: Attachment) -> bytes:
     if target is None:
         raise Unavailable("Die Datei liegt im Speicher, der hier nicht eingerichtet ist.")
     try:
-        return target.blob(att.token).download_as_bytes()
+        return target.blob(att.token).download_as_bytes(**_patience())
     except Exception as exc:                                       # noqa: BLE001
         if type(exc).__name__ == "NotFound":
             raise NotFound("Diese Datei gibt es nicht mehr.")
         report.warn(f"Cloud Storage nicht lesbar ({exc!r})")
         raise Unavailable("Die Datei ist gerade nicht erreichbar – bitte gleich noch einmal.")
-
-
-# ---------------------------------------------------------------------------
-# Benannte Objekte – Bytes, die keine Datei des Korbs sind (die Stücke einer Aufnahme)
-# ---------------------------------------------------------------------------
-
-#: So viele Löschungen gehen in EINE Anfrage an Cloud Storage (Grenze einer Batch-Anfrage: 100).
-DROP_BATCH = 100
-
-
-def recordings_bucket():
-    """►► **Der Bucket der Aufnahmen** (``RECORDINGS_BUCKET``) – oder ``None``. Nie der
-    Datei-Bucket: fehlt dieser hier, bleiben die Bytes in der Datenbank. ◄◄"""
-    name = get_settings().recordings_bucket
-    if not name:
-        return None
-    global _client
-    if _client is None:
-        from google.cloud import storage
-        _client = storage.Client()
-    return _client.bucket(name)
-
-
-def put_object(name: str, raw: bytes, mime: str) -> bool:
-    """**Bytes unter einem Namen in den Bucket der Aufnahmen** – ``True``, wenn sie dort liegen.
-    ``False`` (kein Bucket, ein Lauf zum Zurückrollen, Bucket fehlt oder hakt): dann hält der
-    Aufrufer sie in seiner Zeile – verloren geht nichts."""
-    target = None if _here() else recordings_bucket()
-    if target is None:
-        return False
-    try:
-        target.blob(name).upload_from_string(raw, content_type=mime)
-        return True
-    except Exception as exc:                                       # noqa: BLE001
-        report.warn(f"Cloud Storage nicht schreibbar ({exc!r}) – {name} bleibt in der DB.")
-        return False
-
-
-def get_object(name: str) -> Optional[bytes]:
-    """Die Bytes unter einem Namen – oder ``None`` (kein Bucket, nicht mehr da). Ein Speicher,
-    der gerade nicht antwortet, ist 503 (der Aufrufer versucht es später wieder)."""
-    target = recordings_bucket()
-    if target is None:
-        return None
-    try:
-        return target.blob(name).download_as_bytes()
-    except Exception as exc:                                       # noqa: BLE001
-        if type(exc).__name__ == "NotFound":
-            return None
-        report.warn(f"Cloud Storage nicht lesbar ({exc!r})")
-        raise Unavailable(f"«{name}» ist gerade nicht erreichbar – gleich noch einmal.")
-
-
-def drop_objects(db: Session, prefix: str) -> None:
-    """**Alle Objekte unter einem Präfix löschen** – erst nach dem Commit (rollt die
-    Transaktion zurück, sind sie noch da), **gebündelt** (je ``DROP_BATCH`` eine Anfrage: drei
-    Stunden Stücke ziehen die Anfrage nicht über 60 s). Ein Fehlschlag ist eine Warnung: die
-    Lebensdauer-Regel des Buckets räumt spätestens nach einem Tag (``infra/setup-sprache.sh``)."""
-    target = recordings_bucket()
-    if target is None or not prefix:
-        return
-
-    def _drop() -> None:
-        try:
-            names = [b.name for b in target.list_blobs(prefix=prefix)]
-            for i in range(0, len(names), DROP_BATCH):
-                with target.client.batch(raise_exception=False):
-                    for name in names[i:i + DROP_BATCH]:
-                        target.blob(name).delete()
-        except Exception as exc:                                   # noqa: BLE001
-            report.warn(f"Objekte unter {prefix} nicht gelöscht ({exc!r})")
-    outside.after(db, _drop)
 
 
 def discard(db: Session, att: Attachment) -> None:
@@ -313,7 +319,7 @@ def discard(db: Session, att: Attachment) -> None:
 
         def _drop() -> None:
             try:
-                bucket().blob(name).delete()
+                bucket().blob(name).delete(**_patience())
             except Exception as exc:                               # noqa: BLE001
                 report.warn(f"Objekt {name} nicht gelöscht ({exc!r})")
         outside.after(db, _drop)

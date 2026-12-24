@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { EmailField } from '@/components/auth/login-dialog';
 import { completeMagicLink } from '@/lib/firebase';
 import { api } from '@/lib/api';
 import { goTo, loginTarget } from '@/lib/login-target';
@@ -110,21 +111,8 @@ export default function VerifyPage() {
             <p className="ix-login-sub">
               {t('Bitte geben Sie Ihre E-Mail-Adresse ein, um die Anmeldung abzuschliessen.')}
             </p>
-            <form onSubmit={handleEmailSubmit} className="ix-login-field">
-              <label htmlFor="verify-email" className="sr-only">{t('E-Mail-Adresse')}</label>
-              <input
-                id="verify-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t('E-Mail-Adresse')}
-                autoComplete="email"
-                autoFocus
-              />
-              <button type="submit" className="ix-login-go" disabled={!email.trim()} aria-label={t('Anmelden')}>
-                <ArrowRight aria-hidden />
-              </button>
+            <form onSubmit={handleEmailSubmit} className="ix-login-form">
+              <EmailField id="verify-email" value={email} onChange={setEmail} autoComplete="email" send={t('Anmelden')} />
             </form>
           </>
         )}

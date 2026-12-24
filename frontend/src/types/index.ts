@@ -71,6 +71,8 @@ export type IssuedInvoice = components['schemas']['IssuedOut'];
 /** Eine Gutschrift bzw. ein Storno, wie der Dienst sie nimmt (E5a) – auch in der Mail. */
 export type CreditIn = components['schemas']['CreditIn'];
 export type CancelIn = components['schemas']['CancelIn'];
+export type ReplaceIn = components['schemas']['ReplaceIn'];
+export type ReplacePreview = components['schemas']['ReplacePreviewOut'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
@@ -92,6 +94,7 @@ export type ImportIn = components['schemas']['CompanyImportIn'];
 export type Landed = components['schemas']['LandedOut'];
 export type BillIn = components['schemas']['CompanyBillIn'];
 export type BillPreview = components['schemas']['BillPreviewOut'];
+export type AccountNote = components['schemas']['AccountNoteOut'];
 export type Payable = components['schemas']['PayableOut'];
 /** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
 export type RateMonth = components['schemas']['RateMonthOut'];
@@ -199,10 +202,6 @@ export type TalkFile = components['schemas']['FileRef'];
 export type HandgriffValue = Pick<components['schemas']['Value'], 'field' | 'word'> & Partial<components['schemas']['Value']>;
 export type Handgriff = components['schemas']['HandgriffOut'];
 export type Pinned = components['schemas']['PinnedOut'];
-
-/** Eine **Aufnahme** (Phase 4): Nummer = Log-Id von `recording.start`; `talk`, sobald der Text
- *  im Gespräch steht (`docs/konzept/phase4-bauplan.md`). */
-export type Recording = components['schemas']['Recording'];
 
 /** **Der Schluss** (E13) – je Stück wohin, Papiere, Befunde ohne Nachweis. */
 export type OrderFinish = components['schemas']['FinishOut'];

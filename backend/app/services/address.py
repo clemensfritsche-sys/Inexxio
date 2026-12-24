@@ -108,12 +108,13 @@ def lines(a: Optional[dict]) -> list[str]:
 
     **Leeres fällt weg, und der Gedankenstrich mit** – ``make`` setzt für eine fehlende
     Strasse ein ``—``, damit das *Feld* belegt ist; auf einem Beleg wäre er eine Zeile,
-    die nichts sagt.
+    die nichts sagt. **Das Land steht mit seinem Namen** («Deutschland», nicht «DE»); ein Code ohne Namen bleibt.
     """
     if not a:
         return []
+    country = _txt(a.get("country"))
     out = [
         _txt(a.get("street1")), _txt(a.get("street2")),
-        _join(a.get("zip"), a.get("city")), _txt(a.get("country")),
+        _join(a.get("zip"), a.get("city")), countries.NAMES.get(country, country),
     ]
     return [line for line in out if line and line != DASH]

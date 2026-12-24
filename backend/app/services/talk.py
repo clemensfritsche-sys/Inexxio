@@ -7,8 +7,8 @@ Gespräch (ihre Id); jede weitere nennt es (``talk``). Was die KI vorbereitet, s
 (``services/handgriff``) mit derselben ``talk``.
 
 * **Privat:** ein Gespräch sieht nur, wer es führt, und der Admin.
-* **Offen**, solange darin ein Handgriff offen ist oder die KI noch nicht geantwortet hat –
-  sonst abgeschlossen und nicht mehr gezeigt (im Log bleibt alles).
+* **Offen**, solange darin ein Handgriff offen ist oder die KI noch nicht geantwortet hat. Erreichbar
+  bleibt es darüber hinaus ein paar Tage (``mine``); im Log bleibt alles.
 * **Die KI** liest, was jedes Personal sehen darf (``ai_tools.reader``), schlägt Handlungen nach
   (``handgriff.find``), bereitet vor (Probelauf mit den Rechten der Person) und führt nur aus,
   wenn die Person es sagt. Fällt sie aus, bleibt das Gespräch Text; der Takt antwortet nach.
@@ -16,7 +16,6 @@ Gespräch (ihre Id); jede weitere nennt es (``talk``). Was die KI vorbereitet, s
 
 from __future__ import annotations
 
-import base64
 import json
 import queue
 import threading
@@ -30,17 +29,16 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
-from . import ai, handgriff, log, people, proposal_view, record_labels
-from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
+from . import ai, documents, handgriff, log, people, proposal_view, record_labels
+from ..domain.errors import Invalid, NotFound, Rejected
 from ..domain import communication as dc
 from ..domain import policy
 from ..core import report
 
 #: Der Auftrag an die KI – wörtlich, eine Datei.
 AUFTRAG = (Path(__file__).resolve().parents[1] / "assets" / "ai" / "auftrag.md").read_text("utf-8")
-#: So lang darf eine getippte Nachricht sein; eine abgeschriebene Aufnahme länger.
-MAX_TEXT = 20000
-MAX_SPOKEN = 200_000
+#: So lang darf eine Antwort der KI sein (eine Nachricht der Person begrenzt ``TalkIn``).
+MAX_REPLY = 20000
 #: So viele Gespräche holt der Takt je Lauf nach – und so lange und so oft.
 CATCH_UP = 3
 CATCH_UP_DAYS = 7
@@ -148,16 +146,29 @@ SELECT t.id FROM log t
  ORDER BY t.id DESC LIMIT :n""")
 
 
+#: So lange und so viele Gespräche bleiben erreichbar, auch wenn nichts offen ist (die KI fragte etwas zurück).
+RECENT_DAYS, RECENT = 7, 5
+_RECENT = text(f"""
+SELECT t.id FROM log t
+ WHERE t.event = 'talk' AND t.payload ->> 'talk' IS NULL AND t.actor_id = :me
+   AND (t.at > now() - interval '{RECENT_DAYS} days'
+        OR EXISTS (SELECT 1 FROM log m WHERE m.event = 'talk' AND (m.payload ->> 'talk')::bigint = t.id
+                     AND m.at > now() - interval '{RECENT_DAYS} days'))
+ ORDER BY t.id DESC LIMIT {RECENT}""")
+
+
 def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
     """Meine offenen Gespräche – die neuesten zuerst (die Zahl am «+»)."""
     return [r.id for r in db.execute(_OPEN, {"me": viewer.object_id or 0, "n": limit})]
 
 
-def open_list(db: Session, viewer: UserProfile) -> list[TalkOut]:
-    """►►► **Was im «+» offen ist** – meine offenen Gespräche, die neuesten zuerst (die Zahl am
-    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz und
-    als meine Aufgabe (``tasks._proposals``). ◄◄◄"""
-    return [view(db, t, fresh=False) for t in open_ids(db, viewer)]
+def mine(db: Session, viewer: UserProfile) -> list[TalkOut]:
+    """►►► **Meine Gespräche im «+»** – die offenen (``open``: sie zählen), dazu die letzten paar Tage: ein Gespräch
+    verschwindet nicht, nur weil gerade nichts offen ist. ◄◄◄ Ein Vorschlag aus Claude steht nicht hier, sondern am
+    Datensatz und als meine Aufgabe (``tasks._proposals``)."""
+    ids = open_ids(db, viewer)
+    ids += [r.id for r in db.execute(_RECENT, {"me": viewer.object_id or 0}) if r.id not in ids]
+    return [view(db, t, fresh=False) for t in ids]
 
 
 # ---------------------------------------------------------------------------
@@ -165,23 +176,12 @@ def open_list(db: Session, viewer: UserProfile) -> list[TalkOut]:
 # ---------------------------------------------------------------------------
 
 def say(db: Session, person: UserProfile, body: str, *, talk: Optional[int] = None,
-        hint: Optional[int] = None, files: Optional[list[FileRef]] = None,
-        recordings: Optional[list[int]] = None) -> int:
+        hint: Optional[int] = None, files: Optional[list[FileRef]] = None) -> int:
     """►►► **Die Person sagt etwas** – eine Nachricht ``talk``, sofort. Ohne ``talk`` beginnt ein
-    Gespräch (am offenen Datensatz ``hint``, sonst an der Person). ``recordings`` = die Aufnahmen,
-    deren Text darin steht (erst jetzt gelten sie als gesendet). Gibt das Gespräch zurück. ◄◄◄"""
-    recordings = sorted(set(recordings or []))
+    Gespräch (am offenen Datensatz ``hint``, sonst an der Person). Gibt das Gespräch zurück. ◄◄◄"""
     body = clean(body).strip()
     if not body and not files:
         raise Invalid("Eine Nachricht braucht Text oder eine Datei.")
-    limit = MAX_SPOKEN if recordings else MAX_TEXT
-    if len(body) > limit:
-        raise Invalid(f"Die Nachricht ist zu lang ({len(body)} Zeichen).")
-    if recordings:
-        from . import recordings as spoken
-        for rid in recordings:
-            if spoken.load(db, rid).actor_id != person.object_id:
-                raise Forbidden(f"Aufnahme «{rid}» ist nicht deine.")
     if talk is not None:
         first = assert_may(db, talk, person)
         home = first.object_id
@@ -189,21 +189,19 @@ def say(db: Session, person: UserProfile, body: str, *, talk: Optional[int] = No
         if hint is not None and record_labels.labels(db, [hint]).get(hint) is None:
             raise Invalid(f"Datensatz «{hint}» gibt es nicht.")
         home = hint or person.object_id
-    payload: dict[str, Any] = {"by": "person", "text": body[:limit]}
+    payload: dict[str, Any] = {"by": "person", "text": body}
     if talk is not None:
         payload["talk"] = talk
     else:
         payload["hint"] = hint
     if files:
         payload["files"] = [f.model_dump() for f in files]
-    if recordings:
-        payload["recordings"] = recordings
     mid = log.event(db, "talk", home, payload, kind="person", actor=person.object_id)
     return talk or mid
 
 
 def _reply(db: Session, person: UserProfile, talk_id: int, body: str, home: int) -> None:
-    log.event(db, "talk", home, {"talk": talk_id, "by": "ai", "text": body.strip()[:MAX_TEXT]},
+    log.event(db, "talk", home, {"talk": talk_id, "by": "ai", "text": body.strip()[:MAX_REPLY]},
               kind="ai", actor=person.object_id)
 
 
@@ -232,27 +230,24 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
         blocks.append({"type": "text", "text": f"{who} ({m.at:%d.%m. %H:%M}): {m.text}"})
         for f in m.files:
             try:
-                raw = attachments.bytes_of(attachments.get_by_token(db, f.token))
+                raw = attachments.bytes_of(documents.basket_file(db, f.token))
             except Rejected:
                 raw = b""
             if not raw or len(raw) > READ_LIMIT:
                 blocks.append({"type": "text", "text": f"[Datei {f.name}: nicht lesbar]"})
-            elif f.mime.startswith("image/"):
-                blocks.append({"type": "image", "source": {"type": "base64", "media_type": f.mime,
-                                                           "data": base64.b64encode(raw).decode()}})
-            elif f.mime == "application/pdf":
-                blocks.append({"type": "document", "source": {"type": "base64",
-                               "media_type": "application/pdf",
-                               "data": base64.b64encode(raw).decode()}})
+            else:
+                mime = documents.sniff(raw, f.mime)
+                block, why = ai.readable(raw, mime)
+                blocks.append({"type": "text", "text": f"[Datei {f.name}: {why}]"} if why else block)
             blocks.append({"type": "text", "text": f"[Datei «{f.name}» – Schlüssel {f.token}]"})
     if t.handgriffe:
         lines = ["Vorschläge in diesem Gespräch:"]
-        lines += [_proposal_line(db, h) for h in t.handgriffe]
+        lines += [proposal_line(db, h) for h in t.handgriffe]
         blocks.append({"type": "text", "text": "\n".join(lines)})
     return blocks
 
 
-def _proposal_line(db: Session, h: Any) -> str:
+def proposal_line(db: Session, h: Any) -> str:
     """Ein Vorschlag, wie die KI ihn liest – mit seinen Werten (sonst rät sie, was sie selbst
     schrieb), dem, was fehlt, und woran «Übernehmen» zuletzt scheiterte."""
     line = f"- [{h.id}] {_STATE.get(h.state, h.state)}: {h.line} ({h.method} {h.path})"
