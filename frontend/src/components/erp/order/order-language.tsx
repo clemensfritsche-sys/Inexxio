@@ -4,12 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { LANGUAGES, type Language } from '@/components/erp/languages';
+import { LANGUAGES, LANGUAGE_OPTIONS, type Language } from '@/lib/languages';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import type { OrderMoney as Money } from '@/types';
-
-const OPTIONS = (Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }));
 
 /** Die Sprache in einem Wort – `null`, wenn sie Deutsch ist (dann steht sie nirgends). */
 export const languageWord = (money: Money): string | null =>
@@ -30,7 +28,7 @@ export function LanguageChoice({ order, money }: { order: number; money: Money }
   return (
     <div>
       <Label>Sprache der Papiere</Label>
-      <Segmented value={money.language} disabled={busy} onChange={(v) => void pick(v)} options={OPTIONS}
+      <Segmented value={money.language} disabled={busy} onChange={(v) => void pick(v)} options={LANGUAGE_OPTIONS}
         tip="Gilt für das nächste Papier und seine Mail. Ausgestellte bleiben, wie sie sind." />
       {error && <ErrorText msg={error} />}
     </div>
