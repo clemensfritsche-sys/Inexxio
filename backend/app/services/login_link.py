@@ -6,6 +6,9 @@ von einer fremden Adresse, im Kleid von Google. Hier schickt ihn **das Haus**: d
 (``mail_layout.compose``), aus dem Postfach der Gesellschaft zum Land des Besuchers
 (``newsletter.sending_channel``).
 
+**Für Personal schickt ihn Firebase** (``by_firebase``): direkt an die Adresse der Person, ohne Kopie im
+Postfach der Gesellschaft, das mehrere lesen. Der Server stösst es an, die Antwort bleibt für alle dieselbe.
+
 **Nichts scheitert still, nichts hängt daran**: ist kein Postfach verbunden oder geht die Mail
 nicht hinaus, sagt ``send`` ``False`` – dann schickt die Oberfläche den Link wie bisher über
 Firebase (``frontend/src/lib/firebase.sendMagicLink``). Angelegt wird nichts: kein Verlauf, keine
@@ -19,7 +22,11 @@ from sqlalchemy.orm import Session
 
 from ..core import report
 from ..core.config import get_settings
-from . import mail_layout
+from ..domain import policy
+from . import mail_layout, people
+
+#: So lange darf Firebase für den Versand brauchen (Sekunden).
+TIMEOUT = 20
 
 WORDS = {
     # ►► Kurz und nett, nur was man wissen muss (Inhaber 10.12.2026): keine Stunde, kein «ohne
@@ -68,6 +75,33 @@ def make_link(email: str, lang: str = "de") -> str:
     return firebase_auth.generate_sign_in_with_email_link(email, settings)
 
 
+def for_staff(db: Session, email: str) -> bool:
+    """Gehört die Adresse zum Personal – oder ist sie die des ersten Admins?"""
+    from ..core.auth import is_initial_admin
+    return is_initial_admin(email) or policy.is_staff(people.by_email(db, email))
+
+
+def by_firebase(email: str, lang: str = "de") -> bool:
+    """►► **Firebase verschickt den Link selbst** – derselbe Aufruf wie ``make_link``, nur kommt der Link
+    nicht zurück, sondern geht an die Adresse. ◄◄ ``False``: nicht hinausgegangen, dann macht dasselbe
+    der Browser (``frontend/src/lib/firebase.sendMagicLink``)."""
+    import firebase_admin
+    from google.auth.transport.requests import AuthorizedSession
+    from ..core.auth import _init_firebase
+    try:
+        _init_firebase()
+        app = firebase_admin.get_app()
+        with AuthorizedSession(app.credential.get_credential()) as http:
+            http.post(f"https://identitytoolkit.googleapis.com/v1/projects/{app.project_id}/accounts:sendOobCode",
+                      json={"requestType": "EMAIL_SIGNIN", "email": email, "continueUrl": continue_url(lang),
+                            "canHandleCodeInApp": True},
+                      headers={"X-Firebase-Locale": lang}, timeout=TIMEOUT).raise_for_status()
+        return True
+    except Exception as exc:  # nicht erreichbar oder abgewiesen – der Browser versucht es
+        report.warn(f"LOGIN link not sent by Firebase: {type(exc).__name__}")
+        return False
+
+
 def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layout.Mail:
     """Die Mail: Überschrift, ein Satz, ein Knopf – unterschrieben von der Gesellschaft."""
     from . import outbox
@@ -80,7 +114,9 @@ def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layo
 def send(db: Session, email: str, country: str | None = None, lang: str = "de") -> bool:
     """►► Den Anmeldelink im Kleid des Hauses schicken. ``False`` = nicht hinausgegangen
     (kein Postfach, Firebase oder Gmail nicht erreichbar) – die Oberfläche nimmt dann den Weg
-    über Firebase. ◄◄"""
+    über Firebase. ◄◄ Personal bekommt ihn von Firebase (``by_firebase``)."""
+    if for_staff(db, email):
+        return by_firebase(email, lang)
     from . import mailbox
     from .newsletter import sending_channel
     channel = sending_channel(db, country)

@@ -117,3 +117,52 @@ def test_every_language_has_every_word():
     assert set(login_link.WORDS) == set(get_args(Language))
     for lang, words in login_link.WORDS.items():
         assert words.keys() == login_link.WORDS["de"].keys() and all(v.strip() for v in words.values()), lang
+
+
+@pytest.mark.parametrize("who", ["employee", "admin", "first"])
+def test_staff_gets_the_link_from_firebase_and_nobody_can_tell(world, monkeypatch, make_person, who):
+    """Für Personal (und die Adresse des ersten Admins) geht der Link nicht durch das Postfach der
+    Gesellschaft; die Antwort ist dieselbe wie für alle. Geht er nicht hinaus, sagt sie es – dann
+    schickt ihn der Browser. Bug-Form: er lag im gemeinsamen Postfach."""
+    from app.core import auth
+    if who == "first":
+        email = _email()
+        monkeypatch.setattr(auth.settings, "initial_admin_email", email)
+    else:
+        email = make_person(who).email
+    sent: list = []
+    monkeypatch.setattr(login_link, "by_firebase", lambda e, lang="de": sent.append((e, lang)) or True)
+    res = world.client.post("/api/v1/auth/link", json={"email": email, "lang": "it"})
+    assert res.json() == {"sent": True} and sent == [(email, "it")]
+    assert world.out == [] and world.asked == []
+    monkeypatch.setattr(login_link, "by_firebase", lambda e, lang="de": False)
+    assert world.client.post("/api/v1/auth/link", json={"email": email}).json() == {"sent": False}
+    assert world.out == []
+
+
+def test_firebase_sends_the_link_itself(monkeypatch):
+    """Der Aufruf verlangt den Link nicht zurück (sonst verschickt Firebase nichts) und nennt Sprache und Rückweg."""
+    import firebase_admin
+    from google.auth.transport import requests as gr
+    from app.core import auth
+    calls: list = []
+
+    class Http:
+        def __init__(self, _cred): pass
+        def __enter__(self): return self
+        def __exit__(self, *_a): return False
+
+        def post(self, url, json, headers, timeout):
+            calls.append((url, json, headers))
+            return SimpleNamespace(raise_for_status=lambda: None)
+    monkeypatch.setattr(auth, "_init_firebase", lambda: None)
+    monkeypatch.setattr(firebase_admin, "get_app", lambda: SimpleNamespace(
+        project_id="haus", credential=SimpleNamespace(get_credential=lambda: None)))
+    monkeypatch.setattr(gr, "AuthorizedSession", Http)
+    assert login_link.by_firebase("a@x.ch", "fr") is True
+    (url, body, headers), = calls
+    assert url.endswith("/projects/haus/accounts:sendOobCode") and headers["X-Firebase-Locale"] == "fr"
+    assert body["requestType"] == "EMAIL_SIGNIN" and body["continueUrl"].endswith("lang=fr")
+    assert "returnOobLink" not in body
+    monkeypatch.setattr(Http, "post", lambda *_a, **_k: 1 / 0)
+    assert login_link.by_firebase("a@x.ch") is False
