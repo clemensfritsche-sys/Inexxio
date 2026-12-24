@@ -30,7 +30,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { todoChanged } from '@/lib/todo';
+import { factOf, todoChanged } from '@/lib/todo';
 import type { PersonPayView, StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Contracts } from '../time/time-contracts';
 import { HR } from '../time/time-ui';
@@ -102,7 +102,10 @@ export function PayCard({ person, me, todo }: {
       return e;
     }
   };
-  const extra = todo?.length ? <TodoChip items={todo} /> : undefined;
+  // Jedes Zeichen steht, wo es zu tun ist: was eine Personalangabe meint, bei den Personalangaben.
+  const onFacts = (i: TodoItem) => !!factOf(i) || i.key.startsWith('pay-confirm:');
+  const mark = (items: TodoItem[] | undefined) => (items?.length ? <TodoChip items={items} /> : undefined);
+  const extra = mark(todo?.filter((i) => !onFacts(i)));
   const failed = time.error ?? facts.error;
   const head = <SectionSep label="Lohn" icon={Banknote} jump anchor="lohn" />;
   if (!time.data || !facts.data) {
@@ -142,7 +145,7 @@ export function PayCard({ person, me, todo }: {
             </Card>
           )}
         </TileStack>
-        <Card title="Personalangaben" icon={IdCard} info={INFO}>
+        <Card title="Personalangaben" icon={IdCard} info={INFO} extra={mark(todo?.filter(onFacts))}>
           {!factsShown ? (
             // Ohne Vertrag braucht der Lohn nichts: eine Zeile statt lauter leerer Angaben.
             <Quiet>Personalangaben, Abrechnungen, Spesen und Lohnausweis beginnen mit dem ersten Vertrag.{' '}

@@ -164,3 +164,10 @@ def test_a_hyphen_is_a_break_in_a_narrow_column():
     name = "Anna Müller-Hohenstein"
     room = a4._width("Anna Müller-", 10, 400) + 1
     assert a4_flow._rows(name, 10, 400, room) == 2 and a4_flow._rows("Hohenstein-Meier-Wetter", 10, 400, room) >= 2
+
+
+def test_a_deduction_that_comes_back_has_no_double_minus():
+    """Der Nachlauf gibt Abzüge zurück (Betrag unter 0). Bug-Form: «−−172.15»."""
+    assert docs.deducted("172.15") == "−172.15"
+    assert docs.deducted("-172.15") == "172.15"
+    assert docs.deducted("0.00") == "0.00"

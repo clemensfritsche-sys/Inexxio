@@ -29,11 +29,14 @@ from .words import joined
 
 FIVE = Decimal("0.05")
 CENT = Decimal("0.01")
+#: So genau zählt ein Zwischenwert – was dahinter steht, ist Rechenrest.
+EXACT = Decimal("1e-12")
 
 
 def round5(x: Decimal) -> Decimal:
-    """Auf 0.05 gerundet (kaufmännisch) – die eine Rundung des Lohns."""
-    return ((Decimal(x) / FIVE).quantize(Decimal(1), rounding=ROUND_HALF_UP) * FIVE).quantize(CENT)
+    """Auf 0.05 gerundet (kaufmännisch) – die eine Rundung des Lohns. Der Rest einer Teilung zählt nicht: eine
+    Summe von Tagesteilen ist sonst 3'306.12499… statt 3'306.125 und fiele 5 Rappen zu tief."""
+    return ((Decimal(x).quantize(EXACT) / FIVE).quantize(Decimal(1), rounding=ROUND_HALF_UP) * FIVE).quantize(CENT)
 
 
 def is_multiple_of_5(x: Decimal) -> bool:
@@ -647,7 +650,7 @@ class FinalIn:
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    #: Der erste Tag der Anstellung im Jahr – für die Zeile des 13. («anteilig Jan–März»).
+    #: Der erste Tag der Anstellung im Jahr – ab da ist der 13. verdient («anteilig Jan–März», Quellensteuer).
     since: date = date(2027, 1, 1)
     #: Fristlos (``notice.immediate``) – nach einer fristlosen Entlassung darf abgezogen werden.
     immediate: bool = False
@@ -788,6 +791,9 @@ class Line:
     #: Der Teil, der den 13. trägt, wo er vom Vertrag abhängt (Grundlohn eines Abschnitts ohne 13.,
     #: «Lohn entfällt» an Tagen ohne 13.) – ``None``: die Lohnart sagt es (``_base_13``). Nicht im JSON.
     base13: Optional[Decimal] = None
+    #: Der Teil, der zum Vormonat gehört («Lohn entfällt», Unfalltaggeld): im Teilmonat rechnet ihn die
+    #: Quellensteuer nicht auf 30 Tage hoch (``_rate_income``). Nicht im JSON.
+    earlier: Decimal = Decimal(0)
 
     def json(self) -> dict:
         out = {"kind": self.kind, "word": self.word or WAGE_KINDS[self.kind].word, "note": self.note,
@@ -804,19 +810,21 @@ def _full(m: MonthIn) -> bool:
     return len(s) == 1 and s[0].start == m.month and s[0].end == clock.month_end(m.month)
 
 
+def section_wage(s: Section, month: date) -> Decimal:
+    """►► **Der Lohn eines Abschnitts** – der ganze Monat genau der Monatslohn, sonst nach Kalendertagen
+    (``round5``). ◄◄ EINE Stelle für die Zeile und den Deckel von «Lohn entfällt» (``payroll_time``)."""
+    length, n = calendar.monthrange(month.year, month.month)[1], (s.end - s.start).days + 1
+    return _cents(Decimal(s.wage) if n == length else round5(Decimal(s.wage) * n / length))
+
+
 def _wages(m: MonthIn) -> list[Line]:
     """►► **Grundlohn je Abschnitt** nach Kalendertagen (Soll §1.2 Schritt 2); ganzer Monat ohne
     Wechsel genau der Monatslohn. Ein Abschnitt ohne 13. trägt ihn nicht (``Line.base13``). ◄◄"""
-    days = calendar.monthrange(m.month.year, m.month.month)[1]
     out = []
     for s in m.sections:
-        if _full(m):
-            amount, note = Decimal(s.wage), ""
-        else:
-            amount = round5(Decimal(s.wage) * ((s.end - s.start).days + 1) / days)
-            note = _span(s.start, s.end)
-        out.append(Line("wage", _cents(amount), note,
-                        base13=_cents(amount) if s.thirteenth else Decimal(0)))
+        amount = section_wage(s, m.month)
+        out.append(Line("wage", amount, "" if _full(m) else _span(s.start, s.end),
+                        base13=amount if s.thirteenth else Decimal(0)))
     return out
 
 
@@ -925,14 +933,25 @@ def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
             "retired_due": retired_due, "retired_base": retired_base}
 
 
-def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal,
-                 other: int) -> Decimal:
-    """►► **Satzbestimmendes Einkommen** (Soll §1.8 Schritt 5): periodisch, im Teilmonat auf 30
-    Tage hochgerechnet, mit weiterer Stelle auf den Gesamtgrad (er darf über 100 liegen, FAQ zu
-    KS 45 Ziffer 7.3.2), dann die aperiodischen Teile unverändert. ◄◄"""
+def period_days(since: date, until: date) -> int:
+    """Die Tage 30/360 über mehrere Monate eines Jahres (KS 45 Ziffer 6.6: 1.1.–15.6. = 165)."""
+    if (since.year, since.month) == (until.year, until.month):
+        return days_360(since, until)
+    return (days_360(since, clock.month_end(since)) + 30 * (until.month - since.month - 1)
+            + days_360(until.replace(day=1), until))
+
+
+def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal, other: int, *,
+                 earlier: Decimal = Decimal(0), thirteenth: Decimal = Decimal(0),
+                 period: Optional[int] = None) -> Decimal:
+    """►►► **Satzbestimmendes Einkommen** (Soll d2a §1.8 Schritt 5, KS 45 Ziffer 6.6). ◄◄◄ Periodisch, im Teilmonat
+    auf 30 Tage hochgerechnet – nie, was zum Vormonat gehört (``earlier``). Der 13. am Austritt auf ein Jahr
+    (``period``: die Tage, für die er bezahlt ist; Beispiele 2, 6, 7). Beides mit weiterer Stelle auf den Gesamtgrad
+    (er darf über 100 liegen, FAQ zu KS 45 Ziffer 7.3.2), dann die aperiodischen Teile unverändert."""
     x = periodic
     if 0 < days < 30:
         x = x * 30 / days
+    x += earlier + (thirteenth * 360 / period if period else thirteenth)
     if other > 0 and own > 0:
         x = x * (own + other) / own
     return _cents(x + aperiodic)
@@ -948,7 +967,10 @@ def _qst(m: MonthIn, lines: list[Line], days: int) -> Optional[tuple[Line, dict]
     aperiodic = sum((ln.amount for ln in lines if WAGE_KINDS[ln.kind].qst == "A"), Decimal(0))
     allowances = sum((ln.amount for ln in lines if ln.kind.startswith("allowance_")), Decimal(0))
     own = pensum(m.sections[-1].minutes, m.rates.normal_weekly_minutes)
-    income = _rate_income(periodic, aperiodic, days, own, q.other_pct)
+    earlier = sum((ln.earlier for ln in lines if WAGE_KINDS[ln.kind].qst == "P"), Decimal(0))
+    paid13 = sum((ln.amount for ln in lines if ln.kind == "thirteenth"), Decimal(0))
+    income = _rate_income(periodic - earlier, aperiodic - paid13, days, own, q.other_pct, earlier=earlier,
+                          thirteenth=paid13, period=period_days(m.final.since, m.final.exit_day) if m.final else None)
     try:
         row, tax = q.tariff.tax(q.code, periodic + aperiodic, income)
     except Invalid as e:

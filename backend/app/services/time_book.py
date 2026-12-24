@@ -165,7 +165,25 @@ def _bare(db: Session, person: UserProfile) -> Book:
         announced = ends(db, book)
         book.ends = tuple(a.day for a in announced)
         book.fixed = tuple(a.day for a in announced if a.notice.by == "fixed_end")
+        gone = lapsed(contracts, book.ends)
+        book.contracts = [c for c in contracts if c not in gone]
     return book
+
+
+def lapsed(contracts: list[TimeContract], ends) -> list[TimeContract]:
+    """►►► **Welche Verträge fallen mit der Kündigung weg?** ◄◄◄ – eine schon eingetragene Änderung (Lohn, Pensum) mit
+    Stichtag nach dem Austritt. Sie gehört zum beendeten Arbeitsverhältnis: ohne diese Regel liefe der Lohn dort weiter,
+    als wäre es ein Wiedereintritt. Den erkennt man an ``service_from`` (am ersten Vertrag Pflicht, sonst verboten).
+    Abgeleitet: fällt die Kündigung weg, gilt der Vertrag wieder."""
+    out: list[TimeContract] = []
+    prev: Optional[TimeContract] = None
+    for c in sorted(contracts, key=lambda c: c.valid_from):
+        end = next((e for e in sorted(ends) if e >= prev.valid_from), None) if prev is not None else None
+        if end is not None and end < c.valid_from and c.service_from is None:
+            out.append(c)
+        else:
+            prev = c
+    return out
 
 
 PROOF_PART = "time:"
@@ -567,7 +585,9 @@ def ends(db: Session, book: Book, rows=None, today: Optional[date] = None) -> li
         pending = None
         if not r.value:
             continue
-        part = dataclasses.replace(book, ends=tuple(a.day for a in out))
+        over = tuple(a.day for a in out)
+        off = lapsed(book.contracts, over)
+        part = dataclasses.replace(book, ends=over, contracts=[c for c in book.contracts if c not in off])
         inp = inputs(db, part, rows, r.valid_from)
         if inp is None:
             continue

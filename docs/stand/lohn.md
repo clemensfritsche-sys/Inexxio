@@ -20,7 +20,8 @@
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
   Anstellung endet an A aus der Kündigung von selbst (`time_book.ends` → `Book.ends`, `contract_on` danach
-  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`time_book.starts_anew`); alte
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`time_book.starts_anew`).
+  **Eine schon eingetragene Vertragsänderung nach dem Austritt fällt mit der Kündigung weg** (`time_book.lapsed`); alte
   Austrittsverträge (0 h) und Verträge ohne Lohn entfernte Migration 215. **Nach dem Gesetz, ohne Wahl**:
   Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
   (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
@@ -115,7 +116,8 @@
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
   **Mutterschaft** ein Halt (die alte Art `eltern` entfernte Migration 215); unbezahlter Urlaub mindert Lohn
   und 13. – um die Sollminuten × Stundensatz ohne 13. (`payroll_time._unpaid_line`), je Kalendermonat EINE
-  Zeile, höchstens der Monatslohn (im Austrittsmonat höchstens der Lohn bis A); **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
+  Zeile. **Alle Zeilen «Lohn entfällt» eines Kalendermonats zusammen sind höchstens der verdiente Lohn dieses Monats** (ab
+  Eintritt, bis Austritt); **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
   Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR
   329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
@@ -145,10 +147,13 @@
   überbrückt –, Vaterschaft, befristet, Aufhebung, Tod; Hinweise statt Halt: fehlt das Schreiben «Zugang der
   Kündigung beweisen», Missbrauch, Freistellung). **A kommt nur aus der Kündigung** (`leaving.exit_day`): dort
   endet die Anstellung, danach gibt es keinen Vertrag, keinen Stempel und keine Abrechnung mehr (ein Wiedereintritt
-  ausgenommen); arbeitet eine befristet Angestellte weiter, berichtigt der Admin die Befristung.
+  ausgenommen; er beginnt frühestens am 1. des Folgemonats, `employment._reentry_problem`, und seine erste Abrechnung liest den
+  Austrittsmonat nicht noch einmal); arbeitet eine befristet Angestellte weiter, berichtigt der Admin die Befristung.
   **Schlussabrechnung** (`services/payroll_final`, `wage_slips.kind = final`): Abschnitte bis A, Zeit M−1 und M bis
-  A, Ferien ± (Übertrag + Anspruch pro rata bis A − bezogen) und Stundenkonto ± am Ende von A (Überzeit
-  darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
+  A (auch im Januar 2027), Ferien ± (Übertrag + Anspruch pro rata bis A − bezogen) und Stundenkonto ± am Ende von A (Überzeit
+  darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`). Quellensteuer
+  am Austritt: der 13. zählt auf ein Jahr umgerechnet (KS 45 Ziffer 6.6), Zeilen des Vormonats werden nicht hochgerechnet; mit
+  weiterer Stelle wird auch der 13. auf den Gesamtgrad umgerechnet. Dazu
   13. anteilig; **ein Abzug nur, wenn die Person kündigt oder fristlos entlassen wird, und erst mit «Abzug
   bestätigt»** (sonst ein Vorschlag in den Warnungen, `pr.PROPOSE`); freigegeben ab dem Zahltag A (409 `early`,
   am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn die Ferienkürzung offen ist. Lohn unter der Hälfte vor A → Warnung, N = Tag 31 danach

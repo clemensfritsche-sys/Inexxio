@@ -209,7 +209,11 @@ Siehe §2 für die Quellenlage. Ablauf je QST-Person und Monat:
    - periodische Teile; im **Teilmonat** (Ein-/Austritt) `× 30 ÷ days_360` (hochgerechnet auf 30 Tage);
    - **nur mit weiterer Stelle** (`other_employment.pensum + replacement_pensum > 0`):
      `× Gesamtgrad ÷ eigenes Pensum` (Gesamtgrad = eigenes + andere, **auch über 100** [Q] FAQ zu KS 45, Ziffer 7.3.2 [R3b]);
-   - danach **+ aperiodische Teile unverändert** (13., Bonus, Nachzahlungen, Überstunden, Ferienentschädigung,
+   - der **13.** wird wie ein periodischer Teil auf den Gesamtgrad umgerechnet: Dezember 2'600 + 13. 2'600 bei 50 %
+     hier und 40 % anderswo → `5'200 ÷ 50 × 90 =` **9'360**; am Austritt zuerst auf ein Jahr (d3 §1.7) [Q] KS 45
+     Ziffer 6.6 Beispiele 2, 6, 7. **Offen**: Dezember nach einem Eintritt im Jahr ohne Austritt – kein Beispiel im
+     Kreisschreiben; der 13. zählt unverändert (nicht auf das Jahr hochgerechnet), Frage an das Steueramt;
+   - danach **+ aperiodische Teile unverändert** (Bonus, Nachzahlungen, Überstunden, Ferienentschädigung,
      Minusstunden) [Q] KS 45 Ziffer 6.6. Beispiele dort: Austritt 16.3., Lohn 3'500, Ferien 1'000, Abgang 5'000 →
      `3'500 ÷ 16 × 30 + 6'000 =` **12'562.50**; 40 % hier, 50 % anderswo, periodisch hochgerechnet 4'000 →
      `4'000 ÷ 40 × 90 =` **9'000**.

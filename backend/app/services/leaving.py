@@ -93,6 +93,9 @@ def preview(db: Session, person: UserProfile, value: dict, received: date) -> di
         hints.insert(0, lv.HINTS["proof"])
     if not n.immediate and n.by != "death":
         hints.append(FREE)
+    if e.day is not None:
+        hints += [f"Der Vertrag ab {lv.short(c.valid_from)} fällt damit weg."
+                  for c in time_book.lapsed(book.contracts, (*book.ends, e.day))]
     why = notice_problem(db, person, value, received, rows)
     return {"day": e.day, "steps": [{"day": s.day, "text": s.text, "source": s.source}
                                     for s in e.steps],
