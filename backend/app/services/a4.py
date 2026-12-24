@@ -86,6 +86,7 @@ table.pos td{padding:11px 0;border-top:1px solid var(--line);vertical-align:top}
 table.pos th:not(:last-child),table.pos td:not(:last-child){padding-right:12px}
 table.fit{table-layout:fixed;margin-top:0}
 table.fit th{line-height:1.25;padding-bottom:5px;vertical-align:bottom}
+table.fit td.t{overflow-wrap:anywhere}
 table.fit .sub{font-size:.9em;margin-top:0}
 .sub{font-size:11.5px;color:var(--fg-3);margin-top:2px}
 .part{color:var(--fg-1)}

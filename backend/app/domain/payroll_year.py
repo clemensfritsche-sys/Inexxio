@@ -225,6 +225,7 @@ def _allowance_rows(people: list[PersonYear]) -> list[dict]:
     """Der Block «Ausbezahlte Familienzulagen» – je Person, Kind und Art: Monate und Betrag."""
     rows: dict[tuple, dict] = {}
     for p in people:
+        gone = payroll_late.undone(p.slips)
         for s in p.slips:
             for ln in s["earnings"]:
                 if not ln["kind"].startswith("allowance_"):
@@ -235,7 +236,8 @@ def _allowance_rows(people: list[PersonYear]) -> list[dict]:
                                             "kind": ln["kind"],
                                             "word": pr.WAGE_KINDS[ln["kind"]].word,
                                             "months": 0, "amount": ZERO})
-                row["months"] += 0 if s.get("late") else 1      # ein Nachlauf ist kein weiterer Monat
+                # Ein Nachlauf ist kein weiterer Monat, ein zurückgenommener keiner.
+                row["months"] += 0 if s.get("late") or s["month"] in gone else 1
                 row["amount"] += Decimal(ln["amount"])
     return [{**r, "amount": _s(r["amount"])} for r in rows.values()]
 

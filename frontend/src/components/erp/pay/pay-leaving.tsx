@@ -132,7 +132,7 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
     case 'pay-final': return <TaskRow item={item} title="Schlussabrechnung"
       text="Im Lohnlauf der Gesellschaft freigeben und mit eigener Zahlungsdatei auszahlen – freigebbar ab dem Zahltag." />;
     case 'pay-late': return <TaskRow item={item} title="Nachlauf"
-      text="Die Schlussabrechnung rechnet heute anders als ausbezahlt – im Lohnlauf der Gesellschaft den Nachlauf freigeben und auszahlen; der Lohnausweis wartet darauf." />;
+      text={`Die Schlussabrechnung rechnet heute anders als ausbezahlt – im Lohnlauf ${item.name ?? 'der Gesellschaft'} den Nachlauf freigeben und auszahlen; der Lohnausweis wartet darauf.`} />;
     case 'pay-void': return <TaskRow item={item} title="Kündigung nichtig"
       text={<>Neu kündigen ab <span className="ix-tnum">{day(item.since)}</span> – als «Ändern ab …» an der Kündigung.</>}
       tip="Eine Sperrfrist (Krankheit, Unfall, Militär …) wurde nachgetragen: die Kündigung fiel hinein und ist nichtig (OR 336c Abs. 2)." />;

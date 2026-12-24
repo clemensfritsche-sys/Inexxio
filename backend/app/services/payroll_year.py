@@ -189,7 +189,7 @@ def eo_days(db: Session, person: UserProfile, company: int, year: int) -> int:
         d, last = max(a.day, date(year, 1, 1)), min(a.until or a.day, date(year, 12, 31))
         while d <= last:
             c = time_book.contract_on(book, d)
-            if time_book.covering(book, d) is a and time_book.wage_at(book, c, company):
+            if time_book.covering(book, d) is a and time_book.wage_at(book, c, company, d):
                 days.add(d)
             d = date.fromordinal(d.toordinal() + 1)
     return len(days)
@@ -222,7 +222,7 @@ def _pk(db: Session, out: py.PersonYear, person: UserProfile, company: int, year
     book = time_book.load(db, person)
     nxt = date(year + 1, 1, 1)
     c = time_book.contract_on(book, nxt)
-    if time_book.wage_at(book, c, company):
+    if time_book.wage_at(book, c, company, nxt):
         rates = pay_rates.at(db, company, nxt) or pay_rates.at(db, company, date(year, 12, 1))
         out.pensum = pr.pensum(c.weekly_minutes, rates.normal_weekly_minutes) if rates else None
         out.yearly = Decimal(c.monthly_wage) * (13 if c.thirteenth else 12)
@@ -499,7 +499,7 @@ def _cert_due(db: Session, c: int, year: int) -> list:
         if certificate_problem(db, person, c, year) is not None:
             continue
         slips = pay_slips.slips(db, company=c, person=person.object_id, year=year)
-        end = max(date.fromisoformat(s.slip["to"]) for s in slips)
+        end = payroll_late.span([s.slip for s in slips])[1]
         last = _released(db, "pay.certificate", person.object_id, year=year, company=c)
         if last is not None and _same(last, _stamp(slips, _cert_head(db, person, end))):
             continue
@@ -527,7 +527,7 @@ def _list_due(db: Session, c: int, year: int, kind: str, day: date) -> list:
 
 def employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
     return [p for p in staff_of(db, c, day.year - 1)
-            if (lambda b: time_book.wage_at(b, time_book.contract_on(b, day), c))(
+            if (lambda b: time_book.wage_at(b, time_book.contract_on(b, day), c, day))(
                 time_book.load(db, p))]
 
 

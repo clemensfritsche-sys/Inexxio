@@ -2199,6 +2199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Late
+         * @description Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen.
+         */
+        post: operations["settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
         parameters: {
             query?: never;
@@ -11395,6 +11415,22 @@ export interface components {
              */
             landed: string;
         };
+        /**
+         * LateSettleIn
+         * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
+         */
+        LateSettleIn: {
+            /**
+             * Digest
+             * @description Welcher Unterschied: die Prüfsumme aus dem Lauf (``people[].settle``).
+             */
+            digest: string;
+            /**
+             * Reason
+             * @description Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, Brief vom 3.3.» – ohne Beträge.
+             */
+            reason: string;
+        };
         /** LatestOut */
         LatestOut: {
             /**
@@ -16390,6 +16426,11 @@ export interface components {
              * @description Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied und wie man ihn korrigiert – ein Hinweis, kein Halt
              */
             drift?: string | null;
+            /**
+             * Settle
+             * @description Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin ihn als von Hand geregelt
+             */
+            settle?: string | null;
         };
         /**
          * RunQstOut
@@ -16440,6 +16481,12 @@ export interface components {
              * @default []
              */
             files: components["schemas"]["RunFileOut"][];
+            /**
+             * Left Out
+             * @description Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum (Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein Satz mit dem Namen; die übrigen werden bezahlt
+             * @default []
+             */
+            left_out: string[];
             /**
              * Qst
              * @default []
@@ -23213,6 +23260,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+                person: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateSettleIn"];
             };
         };
         responses: {

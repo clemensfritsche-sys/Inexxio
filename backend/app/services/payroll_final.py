@@ -53,7 +53,7 @@ def leave_in(db: Session, person: UserProfile, book: time_book.Book, rows, compa
     if n is None:
         return None
     c = time_book.contract_on(book, n.day)
-    if not time_book.wage_at(book, c, company):
+    if not time_book.wage_at(book, c, company, n.day):
         return None
     return Leave(n.day, n.notice.by, n.notice.immediate, bool(n.value.get("deduct_ok")))
 

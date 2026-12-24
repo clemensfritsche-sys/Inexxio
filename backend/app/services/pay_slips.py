@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain.errors import Conflict
-from ..models import Holiday, Log, PayLine, UserProfile, WageSlip
+from ..models import Holiday, Log, PayLine, StaffFact, UserProfile, WageSlip
 
 
 #: Der Nachlauf nach dem Austritt (``services/payroll_late``): er zählt zu den Summen des Jahres, schliesst aber keinen
@@ -30,10 +30,38 @@ def slips(db: Session, *, company: Optional[int] = None, person: Optional[int] =
     """►► **Die gültigen Abrechnungen** – keine ersetzte (``replaces_id``). ◄◄ Im Lesedurchgang
     (``core/reading``) je Frage einmal."""
     return reading.cached(("slips", company, person, month, year),
-                          lambda: _slips(db, company, person, month, year))
+                          lambda: _living(db, _standing(db, company, person, month, year)))
 
 
-def _slips(db: Session, company: Optional[int], person: Optional[int], month: Optional[date],
+def _living(db: Session, rows: list[WageSlip]) -> list[WageSlip]:
+    """►►► **Ohne die Abrechnungen von Monaten nach dem Austritt**, die noch in keiner Zahlungsdatei stehen. ◄◄◄ Wird ein
+    Austritt erst erfasst, wenn spätere Monate schon freigegeben sind, gibt es für sie keinen Lohn mehr: sie werden nie
+    bezahlt und zählen nirgends. Gelesen, nicht gelöscht – fällt die Kündigung weg, gelten sie wieder. Was schon in einer
+    Datei steht, bleibt und wird im Nachlauf verrechnet."""
+    left = noticed(db)
+    after = [r for r in rows if r.kind != LATE and r.person_object_id in left]
+    filed = _filed_ids(db, after) if after else set()
+    after = [r for r in after if r.id not in filed]
+    if not after:
+        return rows
+    from . import people, time_book
+    gone = {r.id for r in after if (who := people.by_object_id(db, r.person_object_id)) is not None
+            and time_book.ended(db, who, r.month)}
+    return [r for r in rows if r.id not in gone]
+
+
+def noticed(db: Session) -> set[int]:
+    """Wer eine Kündigung hat – auch wer nicht mehr Personal ist."""
+    return reading.cached(("noticed",), lambda: {o for (o,) in db.query(StaffFact.person_object_id).filter(
+        StaffFact.kind == "notice").distinct().all()})
+
+
+def firms_of(db: Session, person: int) -> dict[date, int]:
+    """Monat → die Gesellschaft, die ihn abrechnete."""
+    return {s.month: s.company_object_id for s in _standing(db, None, person, None, None) if s.kind != LATE}
+
+
+def _standing(db: Session, company: Optional[int], person: Optional[int], month: Optional[date],
            year: Optional[int]) -> list[WageSlip]:
     q = db.query(WageSlip)
     if company is not None:
@@ -56,6 +84,37 @@ def hand_lines(db: Session, person: int, month: date, until: Optional[date] = No
                                      PayLine.month <= (until or month)).order_by(PayLine.id).all())
     voided = {r.voids_id for r in rows if r.voids_id}
     return [r for r in rows if r.voids_id is None and r.id not in voided]
+
+
+def used_lines(db: Session, s: WageSlip) -> set[int]:
+    """►►► **Welche Zeilen von Hand in dieser Abrechnung stehen** – in ihr eingefroren (``slip["lines"]``). ◄◄◄ Eine
+    ältere nennt sie nicht: es sind die ihres Monats (nach dem Austritt auch die späteren), die es bei der Freigabe
+    schon gab."""
+    if "lines" in s.slip:
+        return {int(i) for i in s.slip["lines"]}
+    q = db.query(PayLine.id).filter(PayLine.person_object_id == s.person_object_id, PayLine.voids_id.is_(None),
+                                    PayLine.created_at <= s.created_at)
+    if s.kind == "regular":
+        q = q.filter(PayLine.month == s.month)
+    else:
+        q = q.filter(PayLine.month >= date.fromisoformat(s.slip["from"]).replace(day=1))
+    return {i for (i,) in q.all()}
+
+
+def open_lines(db: Session, person: int, since: date, until: date, own: list[WageSlip]) -> list[PayLine]:
+    """►►► **Die Zeilen von Hand für eine Abrechnung** – die der Monate ``since`` bis ``until``, die noch in keiner anderen
+    gültigen stehen. ◄◄◄ Jede Zeile wird genau einmal abgerechnet. ``own``: die Abrechnungen, die gerade neu gerechnet
+    werden – was in ihnen steht, bleibt dabei."""
+    mine = {s.id for s in own}
+    keep = {i for s in own for i in used_lines(db, s)}
+    gone = {i for s in slips(db, person=person) if s.id not in mine for i in used_lines(db, s)}
+    return [x for x in hand_lines(db, person, date.min, date.max)
+            if x.id in keep or (since <= x.month <= until and x.id not in gone)]
+
+
+def holder(db: Session, line: PayLine) -> Optional[WageSlip]:
+    """Die gültige Abrechnung, in der diese Zeile steht – ``None``: noch in keiner."""
+    return next((s for s in slips(db, person=line.person_object_id) if line.id in used_lines(db, s)), None)
 
 
 def lines_with_voids(db: Session, person: int) -> list[tuple[PayLine, Optional[PayLine]]]:
@@ -166,14 +225,21 @@ def lock_lines(db: Session, person: UserProfile, company: Optional[int]) -> None
 
 
 def not_filed(db: Session, person: UserProfile, month: date) -> None:
-    """Weist ab, wenn sich eine Abrechnung des Monats der Person nicht mehr ändert (``closed``) – eine
-    Zeile von Hand gehört dann in einen späteren Monat; hier würde sie nie ausbezahlt."""
-    word = f"{clock.MONTHS[month.month - 1]} {month.year}"
+    """Weist ab, wenn sich die Abrechnung des Monats der Person nicht mehr ändert (``closed``) – eine
+    Zeile von Hand gehört dann in einen späteren Monat; hier würde sie nie ausbezahlt. Ein Nachlauf schliesst keinen
+    Monat."""
     for s in slips(db, person=person.object_id, month=month):
-        if s.id in filed_slips(db, s.company_object_id, month):
-            raise Conflict(f"{word} steht schon in einer Zahlungsdatei – die Zeile gehört in einen "
-                           f"späteren Monat.", code="filed", field="month")
-        after = later_released(db, person.object_id, s.company_object_id, month)
-        if after is not None:
-            raise Conflict(f"{word} ist abgeschlossen: {clock.MONTHS[after.month - 1]} {after.year} ist schon "
-                           f"freigegeben – die Zeile gehört in einen späteren Monat.", code="later", field="month")
+        if s.kind != LATE:
+            assert_open(db, s)
+
+
+def assert_open(db: Session, s: WageSlip) -> None:
+    """Weist ab, wenn sich diese Abrechnung nicht mehr ändert (``closed``)."""
+    word = f"{clock.MONTHS[s.month.month - 1]} {s.month.year}"
+    if is_filed(db, s) or (s.kind == LATE and closed(db, s)):
+        raise Conflict(f"{word} steht schon in einer Zahlungsdatei – die Zeile gehört in einen "
+                       f"späteren Monat.", code="filed", field="month")
+    after = later_released(db, s.person_object_id, s.company_object_id, s.month) if s.kind != LATE else None
+    if after is not None:
+        raise Conflict(f"{word} ist abgeschlossen: {clock.MONTHS[after.month - 1]} {after.year} ist schon "
+                       f"freigegeben – die Zeile gehört in einen späteren Monat.", code="later", field="month")

@@ -14,7 +14,8 @@
   Stelle `time_book.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
   wer einen Vertrag hat oder Personal ist, zeigt auf eine unserer Gesellschaften (`people.employment_problem`
   ↔ `assert_employment`, am Feld `company_object_id`, auch für den Vertrag). Wechselt sie, rechnet der Lohn ab
-  da mit der neuen; freigegebene Abrechnungen behalten ihre (`wage_slips.company_object_id`). **Jeder
+  da mit der neuen; freigegebene Abrechnungen behalten ihre (`wage_slips.company_object_id`): der Monat bleibt bei ihr
+  (`time_book.employer`), steht in ihrem Lauf und wird von ihr bezahlt, ebenso Schlussabrechnung und Nachlauf. **Jeder
   Vertrag trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur Wochenstunden (das Pensum ist
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
@@ -76,13 +77,15 @@
   (100 %, dann 50 %) ist ein Fall (`time_book.case_of`): eine Suva-Meldung, kein Rückfall; gearbeitete Tage dazwischen machen
   einen neuen. **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file` je Datei `pay:<Monat>-<n>`, je Datei
   eine neue MsgId, EndToEndId je Person und Monat fest) → `pay.file`: **nur Abrechnungen, die noch in keiner
-  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), wessen Abrechnung inzwischen anhält, wird nicht bezahlt, die übrigen schon (409
+  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), wessen Abrechnung inzwischen anhält oder wessen Konto oder Anschrift die Bank nicht
+  nimmt, wird nicht bezahlt und mit Grund genannt (`RunView.left_out`), die übrigen schon; das Lohnkonto ist das vom Tag der Ausführung (409
   `halt` nur, wenn sonst niemand offen ist); 409 `stale`, solange
   eine freigegebene Abrechnung anders rechnet und sich noch neu freigeben lässt; ist ein späterer Monat schon freigegeben, gilt sie wie
   freigegeben, und der Unterschied steht als Hinweis (`drift`). Die Ausführung liegt nie in der Vergangenheit. **Bezahlt** nennt
   die Datei (`msg_id`) und geht erst ab ihrem Ausführungstag → `pay.paid`.
   Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
-  `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
+  `locks.PAYROLL`; **jede wird genau einmal abgerechnet** – die Abrechnung nennt ihre Zeilen (`slip.lines`, `pay_slips.used_lines` ·
+  `open_lines`; eine ältere ohne Liste: die ihres Monats), und zurücknehmen lässt sich eine, solange sich diese Abrechnung noch ändert. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
   Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0),
   **erst nach dem Ende der Periode** (`report_problem` ↔ `assert_report`).
   Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
@@ -155,8 +158,12 @@
   abgerechnet ist** – je Lohnart, auf den Rappen; auch gegen eine gewöhnliche Abrechnung, wenn jemand fristlos in einem schon
   bezahlten Monat geht. **Nie von selbst**: Aufgabe `pay-late`, Vorschau, Freigabe, eigene Datei am selben Tag. Monat = heute,
   höchstens Dezember des Austrittsjahrs (OR 339). Verglichen werden nur Beträge, nie Texte (`payroll_exit.correction_open`). Halt:
-  Quellensteuer mit einer Lohnzeile, Tod, Rückforderung ohne Zeile «Vorschuss / Rückzahlung». Nach einem Wiedereintritt korrigiert
-  eine Zeile im laufenden Monat. Aufgaben am Austritt (nur Admin,
+  Quellensteuer mit einer Lohnzeile (Spesen und Pensionskasse gehen), Tod, Rückforderung ohne Zeile «Vorschuss / Rückzahlung». Die
+  ersten zwei zahlt das ERP nie: der Admin meldet sie im Lauf als **«Von Hand geregelt»** (`payroll_late.settle`, Ereignis
+  `pay.late_settled` mit Grund und Prüfsumme genau dieses Unterschieds, ohne Beträge); ein neuer Unterschied macht den Nachlauf wieder
+  offen. Nach einem Wiedereintritt korrigiert eine Zeile im laufenden Monat; was seit dem Austritt stand und nie abgerechnet wurde,
+  kommt in die erste Abrechnung danach. **Austritt spät erfasst**: freigegebene Monate danach ohne Datei gelten nicht (nie bezahlt, in
+  keiner Summe, `pay_slips._living`), schon bezahlte verrechnet der Nachlauf (`late.undone`). Aufgaben am Austritt (nur Admin,
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
   Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E9 meldet sich `pieces` dort an) ·
@@ -193,6 +200,7 @@
 - **Pensionskasse** (`Angabe bvg`): der Betrag je Monat gilt am Monatsende; kommt oder ändert er rückwirkend, holt die nächste
   Abrechnung jeden schon abgerechneten Monat **desselben Jahres** nach (eigene Zeile «Nachtrag Januar–März», auch negativ, Person
   und Firma); ein anderes Jahr nie. Fehlt der Betrag über der Eintrittsschwelle, steht die Aufgabe `pay-pk-in` (0 = nicht versichert).
+  Nach einem Wiedereintritt gilt die Angabe von vor dem Austritt nicht mehr (`staff_facts.bvg_rows`).
 - **Papiere** (Abrechnung, Lohnausweis, Quellensteuer, Jahreslisten) brechen über `services/a4_flow` um: Tabellenkopf je Seite, keine leere
   Seite, richtige Seitenzahl. Ein freigegebenes Papier bleibt, wie es war.
 - Noch nicht gebaut: Mutterschaft, Quellensteuer im Nachlauf, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».

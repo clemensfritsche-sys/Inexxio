@@ -138,10 +138,11 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
             "changed": pm.released is not None and not pm.closed and pm.checksum is not None
                        and pm.released.checksum != pm.checksum,
             "lines": [_line_out(x) for x in pay_slips.hand_lines(db, pm.person.object_id, month)],
-            "early": pm.wait(today), "drift": pm.drift,
+            "early": pm.wait(today), "drift": pm.drift, "settle": pm.settle,
         } for pm in rows],
         "file": current,
         "files": out,
+        "left_out": payroll.left_out(db, company, month),
         "qst": _qst(db, company, month, rates, today),
         "akonto": _akonto(db, company, month, rates),
         "journal_no": [e.payload["journal_no"] for e in pay_slips.events(db, company, "pay.released", month)

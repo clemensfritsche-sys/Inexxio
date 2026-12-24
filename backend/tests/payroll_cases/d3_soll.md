@@ -149,8 +149,13 @@ liest nur den Saldo am Ende von A.
 | Austritt nach der Datei des Monats | Ist der Monat schon als gewöhnliche Abrechnung bezahlt (fristlos, spät erfasst), ist diese die Grundlage: der Nachlauf trägt den Unterschied, die Tage werden negativ, der Lohn endet auf Lohnausweis und Listen am Austrittstag. | [E] |
 | Monat | der **laufende Monat** (auch der Austrittsmonat selbst), höchstens **Dezember des Austrittsjahrs**: jede Forderung ist mit dem Austritt fällig (OR 339) – eine Korrektur im Januar gehört in das alte Jahr, sein Lohnausweis und seine Listen. Mehrere je Monat sind möglich; solange einer in keiner Datei steht, wird er ersetzt. Freigebbar jederzeit, Zahltag = Tag der Datei. *(Früher: frühestens der Monat nach A, einer je Monat, nicht über das Jahr.)* | [E] OR 339 |
 | Zeilen von Hand | nach A nur im Monat des Nachlaufs (bzw. in der noch offenen Schlussabrechnung); jeder andere Monat wird abgewiesen und nennt den richtigen. | [E] |
-| Wiedereintritt | ab dem ersten neuen Arbeitstag kein Nachlauf mehr: eine Korrektur ist eine Zeile im laufenden Monat. | [E] |
-| Grenzen | Halt (§6): QST-pflichtige Zeile (Spesen allein gehen) · Rückforderung (Auszahlung < 0) ohne ausgleichende Zeile · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
+| Jede Zeile einmal | Jede Abrechnung hält fest, welche Zeilen von Hand sie abrechnete; was in einer gültigen steht, kommt in keine andere. Zurücknehmen geht, solange sich diese Abrechnung noch ändert oder der Nachlauf ausgleicht. *(Prüfung 24.12.2026)* | [E] |
+| Wiedereintritt | ab dem ersten neuen Arbeitstag kein Nachlauf mehr: eine Korrektur ist eine Zeile im laufenden Monat. Eine Zeile aus der Zeit dazwischen, die nie abgerechnet wurde, kommt in die erste Abrechnung danach. Ein freigegebener Nachlauf ohne Datei wird bezahlt, wie er ist. | [E] |
+| Austritt spät erfasst | Freigegebene Monate nach A, die in keiner Datei stehen, gelten nicht: nie bezahlt, in keiner Summe, auf keinem Ausweis. Schon bezahlte verrechnet der Nachlauf; der Lohn endet auf Lohnausweis und Listen trotzdem an A, und sie zählen nicht als Monate einer Kinderzulage. Fall: Jan–März bezahlt, April und Mai nur freigegeben, A = 31.3., erfasst 24.5. → Nachlauf **+3'072.45**. | [E] |
+| Gesellschaft | die, die den Austrittsmonat abrechnete – auch wenn die Person heute bei einer anderen steht. | [E] |
+| Lohnkonto | das am Tag der Zahlung gilt (für jede Abrechnung). | [E] |
+| Von Hand geregelt | Was das ERP nie auszahlt (Lohn mit Quellensteuer, Tod), meldet der Admin mit Grund als geregelt: genau dieser Unterschied ist erledigt, der Lohnausweis geht mit dem, was abgerechnet ist. Ein neuer Unterschied macht ihn wieder offen. Was sich auszahlen oder mit einer Zeile ausgleichen lässt, geht diesen Weg nicht. | [E] |
+| Grenzen | Halt (§6): Bruttolohn oder QST einer Person mit Quellensteuer (Spesen und Pensionskasse gehen: sie ändern die QST nicht) · Rückforderung (Auszahlung < 0) ohne ausgleichende Zeile · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
 | Lohnausweis | Ist er schon freigegeben, macht ein Nachlauf die Aufgabe «Lohnausweis» wieder offen; Neu-Freigeben ist das **Rektifikat** (§3.6). | [Q] Rz 66a |
 
 ### 1.11 Katalog – Stand nach 3 (nur die Änderungen)
@@ -386,7 +391,7 @@ periodisch; 3, 4, 5 aperiodisch); neu `death_pay` (4, aperiodisch). Die Rechnung
 | AHV-Abmeldung | **keine eigene** – der Austritt steht in der Lohnbescheinigung | – | – | [E]; [Frage 3] |
 | QST-Abmeldung | **keine eigene** – Mutation A in der QST-Abrechnung | – | – | [E] |
 | Ferienkürzung <Jahr> prüfen | §2 | 31.12. bzw. A | Buchung `vacation_cut` | [P §8.13] |
-| Nachlauf freigeben | §1.10 | sofort | Nachlauf freigegeben (danach die Aufgabe «Zahlungsdatei»); eine Zeile zurückgenommen, wenn kein Betrag mehr abweicht | [P] |
+| Nachlauf freigeben | §1.10 | sofort | Nachlauf freigegeben (danach die Aufgabe «Zahlungsdatei»); eine Zeile zurückgenommen, wenn kein Betrag mehr abweicht; «Von Hand geregelt» | [P] |
 | Lohnausweis <Person> <Jahr> | §3.6 | 31.1. J+1 | `pay.certificate` freigegeben | [P][Q] |
 | AHV-Lohnbescheinigung <Jahr> | Datei Dezember | **30.1.** J+1 | `pay.year` `pay:<JJJJ>-ahv` | [Q] Merkblatt 2.01 |
 | Suva-Lohnsummen <Jahr> | Datei Dezember | **31.1.** J+1 | `pay:<JJJJ>-suva` | [Q] Suva |

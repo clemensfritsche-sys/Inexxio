@@ -169,6 +169,14 @@ class VoidIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300, description="Warum die Zeile falsch war.")
 
 
+class LateSettleIn(BaseModel):
+    """►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄"""
+    digest: str = Field(min_length=64, max_length=64, description="Welcher Unterschied: die Prüfsumme aus dem Lauf "
+                                                                  "(``people[].settle``).")
+    reason: str = Field(min_length=1, max_length=300, description="Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, "
+                                                                  "Brief vom 3.3.» – ohne Beträge.")
+
+
 class PaidIn(BaseModel):
     """►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄"""
     day: date = Field(description="Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der "
@@ -279,6 +287,9 @@ class RunPersonOut(BaseModel):
     drift: Optional[str] = Field(None, description="Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat "
                                  "ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied "
                                  "und wie man ihn korrigiert – ein Hinweis, kein Halt")
+    settle: Optional[str] = Field(None, description="Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit "
+                                  "Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin "
+                                  "ihn als von Hand geregelt")
 
 
 class RunFileOut(BaseModel):
@@ -350,6 +361,9 @@ class RunView(BaseModel):
     file: Optional[RunFileOut] = None
     #: Jede Zahlungsdatei des Monats, älteste zuerst – eine Abrechnung steht in genau einer.
     files: list[RunFileOut] = []
+    left_out: list[str] = Field([], description="Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum "
+                                "(Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein "
+                                "Satz mit dem Namen; die übrigen werden bezahlt")
     #: Je Kanton der Sätze im Monat: Tarifdatei, Abrechnung, Grund.
     qst: list[RunQstOut] = []
     akonto: Optional[RunAkontoOut] = None

@@ -179,7 +179,8 @@ class Pool:
 
     def payroll_of(self, line: BankLine, day_lines: list[BankLine]) -> Optional[tuple[PayFile, list[int]]]:
         """►► **Gehört diese Zeile zu einer Lohndatei?** ◄◄ Dann diese Datei und alle ihre Zeilen. Der Betrag entscheidet, bei
-        gleichen Beträgen (jeden Monat derselbe Lohn) die Datei, deren Tag am nächsten liegt."""
+        gleichen Beträgen (jeden Monat derselbe Lohn) die jüngste, die am Tag der Buchung schon ausgeführt war – eine von
+        später nur, wenn keine passt."""
         if line.amount > 0:
             return None
         entries: dict[str, list[tuple[int, Decimal]]] = defaultdict(list)
@@ -187,7 +188,7 @@ class Pool:
             if x.booked_on == line.booked_on and x.account_id == line.account_id and x.amount < 0 and x.id in self.open:
                 entries[x.entry].append((x.id, x.amount))
         near = [f for f in self.pay_files if -bw.NEAR_DAYS <= (line.booked_on - f.day).days <= bw.PAYROLL_DAYS]
-        for f in sorted(near, key=lambda f: (abs((f.day - line.booked_on).days), f.event)):
+        for f in sorted(near, key=lambda f: (f.day > line.booked_on, abs((f.day - line.booked_on).days), f.event)):
             hit = bw.payroll_lines(f.payouts, entries)
             if hit and line.id in hit:
                 return f, hit

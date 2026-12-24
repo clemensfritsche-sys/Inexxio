@@ -834,6 +834,12 @@ class ApiClient {
       { path: { object_id: company, month }, body: { people } });
   }
 
+  /** Ein Nachlauf, den das ERP nie auszahlt, ist von Hand geregelt – genau dieser Unterschied (`people[].settle`). */
+  settleLate(company: number, month: string, person: number, digest: string, reason: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle',
+      { path: { object_id: company, month, person }, body: { digest, reason } });
+  }
+
   /** Die Zahlungsdatei (pain.001) eines Monats – ein Dokument an der Gesellschaft. */
   payFile(company: number, month: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/file',

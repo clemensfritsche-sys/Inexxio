@@ -17,7 +17,7 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, Check, ChevronDown, ChevronUp, Download, FileDown, Receipt, UserCheck, Users } from 'lucide-react';
+import { Banknote, Check, CheckCheck, ChevronDown, ChevronUp, Download, FileDown, Receipt, UserCheck, Users } from 'lucide-react';
 import { Card, SectionSep, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
@@ -25,7 +25,7 @@ import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
-import { DayField, SelectField } from '@/components/form/field';
+import { DayField, Field, SelectField } from '@/components/form/field';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -95,8 +95,32 @@ function PersonState({ p }: { p: PayRunPerson }) {
   return <Pill tone="neutral" label="Vorschau" />;
 }
 
+/** **Von Hand geregelt** – ein Nachlauf, den das ERP nie auszahlt (`settle`: genau dieser Unterschied), mit Grund. */
+function SettleLate({ p, digest, company, month }: { p: PayRunPerson; digest: string; company: number; month: string }) {
+  const qc = useQueryClient();
+  const { busy, error, run: act } = useAction();
+  const [reason, setReason] = useState<string | null>(null);
+  if (reason === null) {
+    return <div><ActionButton icon={CheckCheck} label="Von Hand geregelt" onClick={() => setReason('')} /></div>;
+  }
+  const go = () => act(async () => {
+    qc.setQueryData(qk.payRun(company, month), await api.settleLate(company, month, p.object_id, digest, reason.trim()));
+  }, () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, month) }); });
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <Field name="reason" label="Wie ist es geregelt?" required maxLength={300} value={reason} onChange={setReason}
+        info="Gilt für genau diesen Unterschied – ändert er sich, ist der Nachlauf wieder offen. Abrechnungen und Lohnausweis bleiben, wie sie sind." />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !reason.trim()} onClick={go}><CheckCheck size={15} />Von Hand geregelt</button>
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setReason(null)}>Abbrechen</button>
+      </div>
+      {error && <ErrorText msg={error} />}
+    </div>
+  );
+}
+
 /** **Eine Person im Lauf** – Zeile mit den Summen, darunter Halt, Hinweise und auf Wunsch die Zeilen. */
-function PersonRun({ p }: { p: PayRunPerson }) {
+function PersonRun({ p, company, month }: { p: PayRunPerson; company: number; month: string }) {
   const [open, setOpen] = useState(false);
   const c = p.slip ? calcOf(p.slip) : null;
   return (
@@ -112,6 +136,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
           <Amount value={c.payout} currency="CHF" tip="Auszahlung" />
         </> : undefined} />
       {p.halts.map((h, i) => <ErrorText key={i} msg={h} />)}
+      {p.settle && <SettleLate p={p} digest={p.settle} company={company} month={month} />}
       {p.early && <Quiet>{p.early}</Quiet>}
       {p.drift && <Quiet><span style={{ color: 'var(--warning)' }}>{p.drift}</span></Quiet>}
       {c?.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
@@ -238,6 +263,7 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
           onClick={() => make.run(() => api.payFile(company, run.month), reload)}>
           <FileDown size={15} />{leaving ? 'Zahlungsdatei Austritt' : files.length ? 'Weitere Zahlungsdatei' : 'Zahlungsdatei erstellen'}</button></div>
       )}
+      {run.left_out?.map((why) => <ErrorText key={why} msg={why} />)}
       {make.error && <ErrorText msg={make.error} />}
     </Sect>
   );
@@ -249,7 +275,7 @@ function RunBody({ run, company }: { run: PayRunView; company: number }) {
       <Quiet>Zahltag {day(run.payday)}{SEP}Ausführung {day(run.execution)}
         {run.journal_no.length > 0 && <>{SEP}Journal {run.journal_no.join(', ')}</>}</Quiet>
       {run.people.length
-        ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={`${p.object_id}:${p.kind}:${p.released?.id ?? 0}`} p={p} />)}</div>
+        ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={`${p.object_id}:${p.kind}:${p.released?.id ?? 0}`} p={p} company={company} month={run.month} />)}</div>
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
       <Release run={run} company={company} />
       {run.file_problem && !run.order && <GateLock sentence={run.file_problem} />}

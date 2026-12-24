@@ -34,6 +34,8 @@ class Due:
     day: date
     #: Bis wann es sein muss – ``None``: keine Frist (``task_order.deadline``).
     due: Optional[date] = None
+    #: Der Lohnlauf, in dem es steht (Nachlauf) – das Wort des Monats.
+    name: Optional[str] = None
 
 
 #: Unter 8 h je Woche keine Nichtberufsunfall-Versicherung, also keine Abredeversicherung.
@@ -71,7 +73,7 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
     today = today or clock.today()
     out: list[Due] = []
     everyone = {p.object_id: p for p in staff}
-    for oid in sorted(payroll_late.with_notice(db) | set(everyone)):
+    for oid in sorted(pay_slips.noticed(db) | set(everyone)):
         person = everyone.get(oid) or people.by_object_id(db, oid)
         if person is None:
             continue
@@ -121,7 +123,7 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
 ) -> list[Due]:
     oid = person.object_id
     c = time_book.contract_on(book, a)
-    company = time_book.company_id(person) if c is not None else None
+    company = time_book.employer(book, a) if c is not None else None
     out: list[Due] = []
     month = a.replace(day=1)
     if company is not None:
@@ -134,7 +136,8 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
             pay = payroll_final.Leave(a, "").payday(pay_slips.holidays_of(db, company, a.year))
             out.append(Due(f"pay-final:{oid}:{month:%Y-%m}", oid, pay, due=pay))
         elif late and correction_open(db, person, a.year):
-            out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a))
+            run = payroll_late.exit_of(db, person).target      # in diesem Lauf steht er
+            out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a, name=payroll_docs.month_word(run)))
     done = payroll_time.registered(db, oid)
     year = [r for r in rows if r.valid_from <= a and r.confirmed_by is not None]
     if any(r.kind == "bvg" and r.value and Decimal(str(r.value.get("employee") or 0)) > 0 for r in year) \
@@ -167,7 +170,7 @@ def uvg_until(db: Session, person: UserProfile, book: time_book.Book, a: date) -
     Hälfte, H4), sonst A + 31 (``pr.nbu_until``, EINE Regel). ◄◄"""
     c = time_book.contract_on(book, a)
     if c is not None:
-        pm = payroll.compute(db, person, time_book.company_id(person), a.replace(day=1))
+        pm = payroll.compute(db, person, time_book.employer(book, a), a.replace(day=1))
         n = ((pm.slip or {}).get("sums") or {}).get("nbu_until")
         if n:
             return date.fromisoformat(n)
@@ -188,7 +191,7 @@ def uvg_paper(db: Session, actor: UserProfile, person: UserProfile):
     if c is None or c.weekly_minutes < NBU_MINUTES:
         raise Invalid(f"«{person.display_name}» arbeitet am Austritt unter 8 Stunden je Woche – ohne "
                       f"Nichtberufsunfall-Versicherung gibt es keine Abredeversicherung.", field="object_id")
-    firm = sites.by_object_id(db, time_book.company_id(person))
+    firm = sites.by_object_id(db, time_book.employer(book, a))
     owner = sites.legal_name(firm)
     home = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
     lines = [person.display_name] + ([home.street1, f"{home.zip} {home.city}".strip()] if home else [])

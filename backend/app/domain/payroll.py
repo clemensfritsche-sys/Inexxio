@@ -546,7 +546,8 @@ class QstIn:
 
 def sums_of(slip: dict) -> dict:
     """►► **Die Jahressummen einer Abrechnung.** ◄◄ Eine ältere sagt noch nicht, für welchen Monat die Pensionskasse
-    abgezogen ist – dann ist es ihr eigener (sonst zöge der nächste Monat sie noch einmal ab)."""
+    abgezogen ist – dann ist es ihr eigener (sonst zöge der nächste Monat sie noch einmal ab) – und nicht, wie viel
+    13. Monatslohn sie auszahlte: das steht in ihren Zeilen."""
     sums = dict(slip["sums"])
     month = str(slip["from"])[:7]
     if "bvg_ee" not in sums:
@@ -555,6 +556,9 @@ def sums_of(slip: dict) -> dict:
     if "bvg_er" not in sums:
         er = Decimal(slip["employer"].get("bvg") or 0)
         sums["bvg_er"] = {month: str(er)} if er else {}
+    if "thirteenth" not in sums:
+        sums["thirteenth"] = str(sum((Decimal(ln["amount"]) for ln in slip["earnings"] if ln["kind"] == "thirteenth"),
+                                     Decimal(0)))
     return sums
 
 
