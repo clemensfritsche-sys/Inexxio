@@ -22,7 +22,7 @@ import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { CODES, answers, doubtsLeft, seeded, spot, withKind, withParty, type BillForm, type LineDraft } from './bill-seed';
 import { HOME, findPayers } from './order-payments';
-import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
+import type { AccountNote, BillIn, BillPreview, OpenBillDoc } from '@/types';
 
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
 export interface BillPlace { objectId: number; label: string; order: boolean }
@@ -117,7 +117,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
           <DocPreview nr={doc.object_id} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
-            <BillHead place={place} form={form} change={change} at={at} doc={doc} doubt={doubts.currency} hint={shown?.party_hint} />
+            <BillHead place={place} form={form} change={change} at={at} doc={doc} doubt={doubts.currency} hint={shown?.party_hint} shown={shown} />
             <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} doubt={doubts.lines} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
@@ -158,9 +158,24 @@ function Doubt({ msg }: { msg?: string | null }) {
   return msg ? <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{msg}</p> : null;
 }
 
-function BillHead({ place, form, change, at, doc, doubt, hint }: {
+/**
+ * **Das gelesene Konto** – und ob es bei diesem Lieferanten neu ist: rot, wenn er bisher andere hatte, leise beim ersten; ist es
+ * bekannt, steht nur das Konto da. Der Satz kommt vom Server, zum gewählten Lieferanten (Vorschau) bzw. zum vorgeschlagenen.
+ */
+function BillAccount({ iban, note }: { iban?: string | null; note?: AccountNote | null }) {
+  if (!iban) return null;
+  return (
+    <div data-at="account">
+      <span data-tip="Dasselbe Konto muss im E-Banking stehen, auch nach dem Scannen des QR-Codes">
+        <Quiet>{`Konto auf der Rechnung: ${iban}`}</Quiet></span>
+      {note && (note.changed ? <ErrorText msg={note.text} /> : <Quiet>{note.text}</Quiet>)}
+    </div>
+  );
+}
+
+function BillHead({ place, form, change, at, doc, doubt, hint, shown }: {
   place: BillPlace; form: BillForm; change: (p: Partial<BillForm>) => void; at: (f: string) => string | null;
-  doc: OpenBillDoc; doubt?: string; hint?: string | null;
+  doc: OpenBillDoc; doubt?: string; hint?: string | null; shown: BillPreview | null;
 }) {
   const [party, setParty] = useState<Choice | null>(doc.supplier ?? null);
   const suggested = !!doc.supplier && form.party === doc.supplier.object_id;
@@ -178,6 +193,7 @@ function BillHead({ place, form, change, at, doc, doubt, hint }: {
         {at('party') && <ErrorText msg={at('party')!} />}
         <Doubt msg={hint} />
       </div>
+      <BillAccount iban={doc.read.iban} note={shown ? shown.account_note : suggested ? doc.account_note : null} />
       {!place.order && (
         <div data-at="cost_kind">
           <SearchSelect label="Kostenart" required value={form.costKind} options={COST_OPTIONS}

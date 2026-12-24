@@ -472,6 +472,7 @@ def _bill_out(db: Session, bill: Bill) -> dict[str, Any]:
     acquisition = money.acquisition_words(taken[0][1], Decimal(taken[0][0]["rate"])) if taken else None
     return {"rows": bill.rows, **totals, "currency": code, "hints": hints, "due_on": bill.due_on,
             "party_hint": country_hint(db, bill.party),
+            "account_note": bill_supplier.account_note(db, bill.party, read.get("iban")),
             "acquisition": acquisition,
             "rate_line": money.rate_line(code, bill.rate.rate, bill.rate.source, bill.rate.day) if bill.rate else None,
             "chf": cur.money(total, money.HOME_CURRENCY) if bill.rate else None}
@@ -710,12 +711,13 @@ def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: st
 
 def _proposed(db: Session, place: int, facts: dict[str, Any], viewer: Optional[UserProfile]) -> dict[str, Any]:
     """►► **Die Vorbelegung der Maske** – das nachgerechnete Gelesene, je Feld der Satz, was zu prüfen ist, der
-    vorgeschlagene Lieferant mit seiner Herkunft und an der Gesellschaft die Kostenart wie beim letzten Mal. Gebucht
+    vorgeschlagene Lieferant mit seiner Herkunft, ob sein Konto neu ist, und an der Gesellschaft die Kostenart wie beim letzten Mal. Gebucht
     wird nie von selbst. ◄◄"""
     read = reading.bill_checked(facts)
     party = bill_supplier.suggest(db, read.values, viewer)
     kind = bill_supplier.cost_kind_before(db, place, party["object_id"]) if party else None
-    return {"read": read.values, "doubts": read.doubts, "supplier": party, "cost_kind": kind}
+    note = bill_supplier.account_note(db, party["object_id"], read.values.get("iban")) if party else None
+    return {"read": read.values, "doubts": read.doubts, "supplier": party, "cost_kind": kind, "account_note": note}
 
 
 def _bill_tasks(db: Session) -> list[tasks.Task]:

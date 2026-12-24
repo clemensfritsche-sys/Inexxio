@@ -94,6 +94,7 @@ export type ImportIn = components['schemas']['CompanyImportIn'];
 export type Landed = components['schemas']['LandedOut'];
 export type BillIn = components['schemas']['CompanyBillIn'];
 export type BillPreview = components['schemas']['BillPreviewOut'];
+export type AccountNote = components['schemas']['AccountNoteOut'];
 export type Payable = components['schemas']['PayableOut'];
 /** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
 export type RateMonth = components['schemas']['RateMonthOut'];

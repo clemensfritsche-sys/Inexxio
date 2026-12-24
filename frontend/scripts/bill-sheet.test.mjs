@@ -108,3 +108,20 @@ test('eine Vorschau von vor der Änderung schaltet nichts frei', async () => {
   await React.act(async () => answer(SHOWN));
   assert.equal(globalThis.__bookable, false);
 });
+
+test('das gelesene Konto steht da, ein neues des Lieferanten rot, ein erstes leise, ein bekanntes ohne Satz', async () => {
+  const read = { ...DOC.read, iban: 'CH93 0076 2011 6238 5295 7' };
+  const line = 'Konto auf der Rechnung: CH93 0076 2011 6238 5295 7';
+  for (const [note, red, quiet] of [[{ changed: true, text: 'Anderes Konto' }, true, false], [{ changed: false, text: 'Erstes Konto' }, false, true], [null, false, false]]) {
+    // Mit Zweifel bleibt die Vorschau beim Öffnen aus: der Satz kommt vom vorgeschlagenen Lieferanten …
+    await open(async () => SHOWN, { read, account_note: note, doubts: { currency: 'Bitte prüfen: …' } });
+    const said = () => [globalThis.__errors.includes(note?.text), globalThis.__said.includes(note?.text)];
+    assert.ok(globalThis.__said.includes(line));
+    assert.deepEqual(said(), [red, quiet]);
+    // … sonst von der Vorschau, zum gewählten.
+    await open(async () => ({ ...SHOWN, account_note: note }), { read });
+    assert.deepEqual(said(), [red, quiet]);
+  }
+  await open(async () => SHOWN);
+  assert.ok(!globalThis.__said.some((s) => String(s).startsWith('Konto')), 'ohne gelesenes Konto keine Zeile');
+});

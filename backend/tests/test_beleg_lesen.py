@@ -276,3 +276,40 @@ def test_a_rejection_counts_for_the_page_only_when_it_is_about_the_image(monkeyp
     assert not pages._page_fault(1.0)
     monkeypatch.setattr(ai, "problem", lambda: said + "Could not process image")
     assert pages._page_fault(1.0)
+
+
+# ─── 4. Das Konto des Lieferanten ────────────────────────────────────────────
+
+QR_IBAN = "CH44 3199 9123 0008 8901 2"
+OTHER = "CH66 0076 2011 6238 5295 8"
+
+
+def _waits(db, staff, firm, name, account):  # noqa: F811
+    """Eine gelesene Rechnung von ``firm``, die auf das Buchen wartet: (die Maske beim Öffnen, ihre Vorschau)."""
+    home, kind = _home(db), next(iter(expenses.ck.KINDS))
+    doc = _paper(db, home, name=name, facts={"MWST-Nummer": UID, **({"IBAN": account} if account else {})})
+    view = CompanyExpensesOut.model_validate(expenses.company_view(db, home, staff))
+    shown = expenses.preview(db, staff, home, _bill(doc, firm.object_id, number=name, cost_kind=kind), at_order=False)
+    return next(d for d in view.documents if d.object_id == doc.object_id), shown
+
+
+def test_a_new_account_of_a_known_supplier_is_said(db, staff):  # noqa: F811
+    """Die MWST-Nummer stimmt, das Konto ist ein anderes als auf allen gebuchten Rechnungen: die Warnung, ohne Sperre."""
+    firm, kind = new_firm(db, "Konto Bekannt", uid=UID), next(iter(expenses.ck.KINDS))
+    sites._rekey(firm)
+    db.flush()
+    first, shown = _waits(db, staff, firm, "K-0", IBAN)
+    assert first.supplier.object_id == firm.object_id and not first.account_note.changed and not shown["account_note"]["changed"]
+    papers = [_booked(db, staff, firm, kind, "K-1", IBAN=IBAN.replace(" ", "")), _booked(db, staff, firm, kind, "K-2", IBAN=QR_IBAN)]
+    for account in (IBAN, QR_IBAN, None):
+        same, shown = _waits(db, staff, firm, f"K-3 {account}", account)
+        assert same.supplier.object_id == firm.object_id and same.account_note is None and shown["account_note"] is None, account
+    papers[0].viewers = [firm.object_id]                     # ein verschlossenes Papier: das Konto ist trotzdem bekannt
+    db.flush()
+    assert _waits(db, staff, firm, "K-4", IBAN)[0].account_note is None
+    new, shown = _waits(db, staff, firm, "K-5", OTHER)
+    assert new.supplier.why.startswith("gleiche MWST-Nummer") and new.read.iban == OTHER
+    assert new.account_note.model_dump() == shown["account_note"] == {"changed": True, "text": bill_supplier.OTHER_ACCOUNT}
+    assert "zuerst anrufen" in bill_supplier.OTHER_ACCOUNT
+    _booked(db, staff, firm, kind, "K-6", IBAN=OTHER)         # gebucht ist es bekannt
+    assert _waits(db, staff, firm, "K-7", OTHER)[0].account_note is None
