@@ -1398,7 +1398,7 @@ export interface paths {
         put?: never;
         /**
          * Accept
-         * @description **Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+         * @description **Offerte zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
          *     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).
          */
         post: operations["accept_api_v1_public_document__token___nr__accept_post"];
@@ -1515,6 +1515,26 @@ export interface paths {
          * @description Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz).
          */
         get: operations["list_channels_api_v1_erp_messages_channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Letter
+         * @description Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht.
+         */
+        get: operations["mail_letter_api_v1_erp_messages_letter_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12584,6 +12604,27 @@ export interface components {
             kind: "risk" | "manual";
         };
         /**
+         * MailLetterOut
+         * @description Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail.
+         */
+        MailLetterOut: {
+            /**
+             * Language
+             * @description Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die Personen im «An» verschiedene Sprachen, Deutsch.
+             */
+            language: string;
+            /**
+             * Hello
+             * @description Das Wort der Anrede («Guten Tag»).
+             */
+            hello: string;
+            /**
+             * Closing
+             * @description Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»).
+             */
+            closing: string;
+        };
+        /**
          * MailOut
          * @description Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt.
          */
@@ -12839,7 +12880,7 @@ export interface components {
             invoice?: components["schemas"]["InvoiceIn"] | null;
             /**
              * Closing
-             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.
+             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten.
              */
             closing?: string | null;
             /**
@@ -15745,7 +15786,7 @@ export interface components {
         PublicOffer: {
             /**
              * State
-             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
+             * @description 'open' (annehmbar: Knopf «Offerte zahlungspflichtig annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
              */
             state: string;
             /**
@@ -22457,6 +22498,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelOut"][];
+                };
+            };
+        };
+    };
+    mail_letter_api_v1_erp_messages_letter_get: {
+        parameters: {
+            query: {
+                /** @description Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels. */
+                channel: string;
+                /** @description Objektnummern der Personen im «An». */
+                to?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

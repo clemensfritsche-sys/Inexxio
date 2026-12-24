@@ -999,7 +999,7 @@ def _mime(db: Session, mb: Mailbox, msg: Message, parent: Optional[Message]) -> 
         mime["References"] = " ".join(m.rfc_id for m in _thread(db, msg) if m.rfc_id)
     # Gebaut beim Anlegen (``outbox.build``): ``html`` geht hinaus, ``body`` ist sein Inhalt.
     mime.set_content(layout.text(msg.subject or "", msg.body or "",
-                                 outbox.firm(db, msg.channel), signer))
+                                 outbox.firm(db, msg.channel), signer, lang=layout.language_of(msg.html)))
     mime.add_alternative(msg.html or "", subtype="html")
     return mime
 

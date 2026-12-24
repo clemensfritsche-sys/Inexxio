@@ -3597,7 +3597,7 @@
           "public"
         ],
         "summary": "Accept",
-        "description": "**Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,\nunveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).",
+        "description": "**Offerte zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,\nunveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).",
         "operationId": "accept_api_v1_public_document__token___nr__accept_post",
         "security": [
           {
@@ -3922,6 +3922,71 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/messages/letter": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Mail Letter",
+        "description": "Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht.",
+        "operationId": "mail_letter_api_v1_erp_messages_letter_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels.",
+              "title": "Channel"
+            },
+            "description": "Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Objektnummern der Personen im «An».",
+              "default": [],
+              "title": "To"
+            },
+            "description": "Objektnummern der Personen im «An»."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailLetterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/erp/messages/mailboxes": {
@@ -31937,6 +32002,33 @@
         "title": "MachineIn",
         "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
       },
+      "MailLetterOut": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die Personen im «An» verschiedene Sprachen, Deutsch."
+          },
+          "hello": {
+            "type": "string",
+            "title": "Hello",
+            "description": "Das Wort der Anrede («Guten Tag»)."
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing",
+            "description": "Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "hello",
+          "closing"
+        ],
+        "title": "MailLetterOut",
+        "description": "Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail."
+      },
       "MailOut": {
         "properties": {
           "to": {
@@ -32405,7 +32497,7 @@
               }
             ],
             "title": "Closing",
-            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten."
+            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten."
           },
           "viewers": {
             "anyOf": [
@@ -38233,7 +38325,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert)."
+            "description": "'open' (annehmbar: Knopf «Offerte zahlungspflichtig annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert)."
           },
           "number": {
             "type": "string",

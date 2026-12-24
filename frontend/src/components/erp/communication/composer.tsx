@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, Sparkles, X } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
@@ -98,15 +99,15 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
 }
 
 /** ►►► **Die Anrede steht IN der Nachricht, wie sie hinausgeht** – fest, nicht änderbar. ◄◄◄
- *  Der Name ist ein Platzhalter, je Person eingesetzt (``domain.greeting``); im Hover die
+ *  Der Name ist ein Platzhalter, je Person eingesetzt (``inquiry.hello``, in der Sprache der Mail); im Hover die
  *  echten Anreden. */
-function Greeting({ to }: { to: Person[] }) {
-  const names = to.slice(0, 4).map((p) => `${GREETING} ${p.name}`).join('\n')
+function Greeting({ to, hello }: { to: Person[]; hello: string }) {
+  const names = to.slice(0, 4).map((p) => `${hello} ${p.name}`).join('\n')
     + (to.length > 4 ? `\n… und ${to.length - 4} weitere` : '');
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', paddingTop: 10,
       fontSize: 14, lineHeight: '20px', cursor: 'default', userSelect: 'none' }}>
-      <span>{GREETING}</span>
+      <span>{hello}</span>
       <span data-tip={to.length ? `Wird je Person eingesetzt:\n${names}` : 'Wird je Person eingesetzt'}
         style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 'var(--r)', padding: '0 6px' }}>
         Vorname Name</span>
@@ -422,6 +423,17 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const channel = mode === 'email'
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
     : channels.find((c) => c.kind === mode && !c.mail);
+  // ►► Anrede und Gruss stehen in der Sprache da, in der die Mail hinausgeht (`mail_link.language_of`). ◄◄
+  const lettered = mode === 'email' && !!channel?.mail;
+  const reach = to.map((p) => p.object_id);
+  const { data: ends } = useQuery({ queryKey: ['mail-letter', channel?.key, ...reach], enabled: lettered,
+    queryFn: () => api.mailLetter(channel?.key ?? '', reach), placeholderData: keepPreviousData });
+  const hello = ends?.hello ?? GREETING;
+  // Stand die deutsche Anrede schon allein da, bevor die Antwort kam, folgt sie nach.
+  useEffect(() => {
+    setDraft((d) => (hello !== GREETING && d.to.length === 1 && d.body && !withoutGreeting(d.body, d.to[0].name).trim()
+      ? { ...d, body: greetingFor(d.to[0].name, hello) } : d));
+  }, [hello]);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
   // keinen, wird er getippt. Eine Mail, die ein Papier stellt, heisst wie das Papier («Rechnung
   // 100000207») – den Betreff setzt der Server mit der Nummer (Inhaber 20.12.2026).
@@ -499,7 +511,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     setDraft((d) => ({
       ...d, mode: k.key, incoming: false, delivery: 'mail',
       // Die vorbelegte Anrede gehört zur Mail – in einer Notiz oder einem Anruf stünde sie sonst mit.
-      body: k.key !== 'email' && d.to.length === 1 ? withoutGreeting(d.body, d.to[0].name) : d.body,
+      body: k.key !== 'email' && d.to.length === 1 ? withoutGreeting(d.body, d.to[0].name, hello) : d.body,
       to: !d.reply ? (k.key === 'internal' ? [] : [person]) : k.key === 'internal' ? [] : d.to,
     }));
   };
@@ -635,7 +647,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         ? [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])] : [],
       subject: theSubject.trim() || null,
       // Ein Rundschreiben setzt die Anrede je Person selbst – eine getippte fällt weg.
-      body: kind === 'mail' ? body : body.replace(new RegExp(`^${GREETING} [^\n]*\n+`), ''),
+      body: kind === 'mail' ? body : body.replace(new RegExp(`^(${hello}|${GREETING}) [^\n]*\n+`), ''),
       at: later ? laterAt(later) : null,
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
@@ -697,7 +709,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const close = () => {
     setOpen(false);
     // Nur die Anrede, die von selbst kam, ist kein Entwurf.
-    if (to.length === 1 && !withoutGreeting(body, to[0].name).trim()) patch({ body: '' });
+    if (to.length === 1 && !withoutGreeting(body, to[0].name, hello).trim()) patch({ body: '' });
   };
   if (!open && (narrow || (!body && !held))) {
     const hint = held ? 'Wird gesendet …' : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
@@ -770,13 +782,13 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           <LockPeople value={viewers} onChange={(v) => patch({ viewers: v })} creator={me.object_id} />
         </ComposerRow>
       )}
-      {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
+      {mode === 'email' && kind !== 'mail' && <Greeting to={to} hello={hello} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
         className="erp-compose-text"
         // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; der
         // Gruss am Schluss steht darunter, ebenso änderbar (`Closing`).
-        onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: greetingFor(to[0].name) }); }}
+        onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: greetingFor(to[0].name, hello) }); }}
         placeholder={held ? 'Wird gesendet …' : mode === 'phone' ? 'Was wurde besprochen?'
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
@@ -785,7 +797,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           // Das Feld wächst mit dem Text – ein Entwurf steht ganz da.
           fieldSizing: 'content' }} />
       {mode === 'email' && channel?.mail && (
-        <Closing value={closing ?? channel.closing ?? ''} signature={channel.signature ?? []}
+        <Closing value={closing ?? ends?.closing ?? channel.closing ?? ''} signature={channel.signature ?? []}
           onChange={(v) => patch({ closing: v })} />
       )}
       {/* Der Fuss eines Newsletters – fest, wie er hinausgeht (der Link ist je Person). */}

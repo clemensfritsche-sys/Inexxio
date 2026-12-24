@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..domain import communication as dc
 from ..domain.words import joined
 from ..models import Document, Message, MessageParty, UserProfile
-from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
+from ..schemas.communication import ChannelOut, MailLetterOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
@@ -79,6 +79,15 @@ def channels(db: Session, actor: Optional[UserProfile] = None) -> list[ChannelOu
         if c.mail:
             c.closing, c.signature = _letter_end(db, c.key, actor)
     return out
+
+
+def letter(db: Session, channel: str, to: list[int]) -> MailLetterOut:
+    """►► **Womit eine Mail an diese Personen beginnt und endet** – Sprache, Anrede, Gruss, wie ``outbox.build`` sie setzt. ◄◄"""
+    from . import inquiry, mail_layout as layout, mail_link, outbox
+    if not dc.is_mail(channel):
+        raise Invalid("Anrede und Gruss gibt es nur für eine E-Mail.", field="channel")
+    lang = mail_link.language_of(db, to)
+    return MailLetterOut(language=lang, hello=inquiry.hello("", lang).strip(), closing=layout.closing(outbox.firm(db, channel), lang))
 
 
 def _letter_end(db: Session, key: str, actor: Optional[UserProfile]) -> tuple[str, list[str]]:
@@ -298,13 +307,16 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
     zeigen auf die erste (``group_id``). Hinaus gehen sie über den Abgleich
     (``mailbox.send_due``, je Lauf eine Handvoll), nicht in dieser Anfrage: hundert Mails
     in einem Klick hielten ihn sonst minutenlang fest. Gibt die erste zurück."""
+    from . import mail_link
+    from .inquiry import hello
     ids = _assert_group(db, data, actor, body)
+    lang = mail_link.language_of(db, ids)          # EIN Text, EINE Sprache – auch für Anrede und Fuss
     people = _people(db, ids)
     at = _aware(data.at) if data.at else clock.utcnow()
     first: Optional[Message] = None
     for oid in ids:
         msg = Message(sender_object_id=actor.object_id, channel=data.channel, subject=subject,
-                      body=f"{dc.greeting(people[oid].display_name)}\n\n{body}", at=at,
+                      body=f"{hello(people[oid].display_name, lang)}\n\n{body}", at=at,
                       created_by=actor.id, newsletter=data.delivery == "newsletter",
                       group_id=first.id if first else None,
                       viewers=lock.clean(db, data.viewers, actor.object_id))
@@ -312,7 +324,7 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
         write(db, msg, roles)
         if first is None:
             first, msg.group_id = msg, msg.id
-        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data))
+        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data), lang=lang)
     assert first is not None
     return first
 
@@ -425,7 +437,7 @@ def retract(db: Session, message_id: int, who: UserProfile) -> None:
 
 
 def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
-                     now: bool = True, extra: Any = None) -> None:
+                     now: bool = True, extra: Any = None, lang: Optional[str] = None) -> None:
     """**Eine Mail von uns nach aussen geht hinaus** – über das Postfach ihres Kanals. Das
     Postfach ist Pflicht: eine Mail, die das ERP als «verschickt» zeigt und die nie
     hinausging, wäre schlimmer als eine Ablehnung. Einen Modus «nur erfassen» gibt es nicht."""
@@ -438,7 +450,7 @@ def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
     sender = _people(db, [msg.sender_object_id]).get(msg.sender_object_id)
     mailbox.assert_may_send(db, msg.channel, sender)
     msg.outgoing = True
-    outbox.build(db, msg, extra=extra)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
+    outbox.build(db, msg, extra=extra, lang=lang)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
     if now:
         mailbox.send_after(db)
 

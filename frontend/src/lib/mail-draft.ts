@@ -10,10 +10,13 @@
 import type { CancelIn, CreditIn, ReplaceIn } from '@/types';
 import { GREETING } from '@/lib/vocab';
 
-/** **Die vorbelegte Anrede einer Mail** – und der Text ohne sie: nur genau diese geht weg, nie, was jemand selbst schrieb. */
-export const greetingFor = (name: string) => `${GREETING} ${name}\n\n`;
-export const withoutGreeting = (body: string, name: string) =>
-  (body.startsWith(greetingFor(name).trimEnd()) ? body.slice(greetingFor(name).trimEnd().length).trimStart() : body);
+/** **Die vorbelegte Anrede einer Mail** (`hello`: in ihrer Sprache, `api.mailLetter`) – und der Text ohne sie: nur genau diese
+ *  oder die deutsche geht weg, nie, was jemand selbst schrieb. */
+export const greetingFor = (name: string, hello: string = GREETING) => `${hello} ${name}\n\n`;
+export const withoutGreeting = (body: string, name: string, hello: string = GREETING) => {
+  const set = [hello, GREETING].map((h) => greetingFor(name, h).trimEnd()).find((g) => body.startsWith(g));
+  return set ? body.slice(set.length).trimStart() : body;
+};
 
 /** ►► **Die Werte der Offerte – EINE Stelle** für Vorschau, «Ohne Mail stellen» und die Mail (R1 Punkt 4): der
  *  Rumpf der Route (`OfferIn`) und der Entwurf der Mail entstehen aus denselben Eingaben. ◄◄ */

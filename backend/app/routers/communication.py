@@ -13,7 +13,7 @@ from ..core.config import get_settings
 from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageHit, MessageIn, MessageOut,
+from ..schemas.communication import (ChannelOut, MailboxOut, MailLetterOut, MailPreview, MessageHit, MessageIn, MessageOut,
                                      LatestOut, MailWriteIn, MailWriteOut, ViewersIn)
 from ..services import communication as svc
 from ..services import mail_layout, mail_write, mailbox, message_search
@@ -30,6 +30,14 @@ def list_channels(db: Session = DB,
                   me: UserProfile = Depends(require_employee)):
     """Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz)."""
     return svc.channels(db, me)
+
+
+@router.get("/letter", response_model=MailLetterOut)
+def mail_letter(channel: str = Query(description="Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels."),
+                to: list[int] = Query(default=[], description="Objektnummern der Personen im «An»."),
+                db: Session = DB, _: UserProfile = Depends(require_employee)):
+    """Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht."""
+    return svc.letter(db, channel, to)
 
 
 @router.get("/mailboxes", response_model=list[MailboxOut])

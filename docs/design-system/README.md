@@ -268,7 +268,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein weisses Band, randlos**
-(EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
+(EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`, je weitere Sprache `briefkopf-<sprache>-…`): links INEXXIO mit Unterzeile
 «Kranbau | Fahrzeugbau | Service» (`inexxio-horizontal-tagline-light`, 28 px hoch), rechts «ehemals HS
 Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
@@ -320,8 +320,8 @@ Rechteck. **Nie umfärben, verzerren, nachbauen** – eine Änderung geht über 
 | Datei | Wo |
 |---|---|
 | `inexxio-horizontal-light` · `-dark` | **Wortmarke allein:** Website-Kopf und Mobil-Menü (30 px, auch über dem Bild in Weiss; `Logo.astro`, Kopie `website/public/logo/inexxio-horizontal-*.svg`), Anmeldung (28 px, Kopie `frontend/public/brand/`), Suchmaschinen (`inexxio-horizontal-light.png`, JSON-LD), Laufkatze der Kran-Szenen, Schriftzug im Fuss (`schriftzug-fuss.svg`). |
-| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). |
-| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). |
+| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). `-light` auch auf Französisch, Englisch und Italienisch (`generator/make_taglines.py`). |
+| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). `-light` in allen vier Sprachen. |
 | `inexxio-symbol-red` | **Favicon** (Website `favicon.svg`, ERP `app/icon.svg`, PNG-Abzüge `make-assets.mjs`). |
 | `inexxio-*-mono` | Einfarbig Ink: Gravur, Typenschild, Stempel. |
 | `inexxio-*-red`, `inexxio-symbol-on-red` | Auf Logo-Rot. |

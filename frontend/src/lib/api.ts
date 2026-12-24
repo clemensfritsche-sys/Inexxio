@@ -996,6 +996,11 @@ class ApiClient {
       { path: { object_id: company }, query: { year }, body });
   }
 
+  /** Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede, Gruss, wie sie hinausgeht. */
+  mailLetter(channel: string, to: number[]) {
+    return this.call('get', '/api/v1/erp/messages/letter', { query: { channel, to } });
+  }
+
   messageChannels(req?: Req) {
     return this.call('get', '/api/v1/erp/messages/channels', {}, req);
   }
@@ -2001,7 +2006,7 @@ class ApiClient {
     return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
   }
 
-  /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
+  /** **Offerte zahlungspflichtig annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
   acceptDocument(token: string, nr: number, name: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
   }

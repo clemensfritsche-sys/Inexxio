@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.domain import tongue
-from app.services import a4
+from app.services import a4, mail_link
 
 APP = Path(__file__).resolve().parent.parent / "app"
 OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
@@ -20,7 +20,7 @@ OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
 
 def _tables() -> set[str]:
     """Was über eine Variable gesagt wird (``say(word)``): die Listen der Fachschicht, aus denen das Wort kommt."""
-    out: set[str] = set()
+    out: set[str] = set(mail_link.BUTTONS)
     return out
 
 

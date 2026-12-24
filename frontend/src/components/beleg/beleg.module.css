@@ -35,6 +35,10 @@
 .btn:hover:not(:disabled) { opacity: 0.9; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .agree { background: var(--success); color: var(--bg-1); }
+/* Die Zusage heisst in jeder Sprache lang («… avec obligation de paiement»): am Handy zwei Zeilen, dort ohne Symbol. */
+.pledge { height: auto; min-height: 52px; padding: 10px 24px; line-height: 1.3; text-wrap: balance; }
+.pledge svg { flex: none; }
+@media (max-width: 719px) { .pledge svg { display: none; } }
 .decline { background: var(--bg-1); color: var(--danger); border: 1.5px solid var(--danger); }
 .main { background: var(--fg-1); color: var(--bg-1); }
 .quiet { background: var(--bg-3); color: var(--fg-1); }

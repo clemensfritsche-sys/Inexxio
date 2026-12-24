@@ -39,6 +39,14 @@ class ChannelOut(BaseModel):
     signature: list[str] = []
 
 
+class MailLetterOut(BaseModel):
+    """Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail."""
+    language: str = Field(description="Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die "
+                                      "Personen im «An» verschiedene Sprachen, Deutsch.")
+    hello: str = Field(description="Das Wort der Anrede («Guten Tag»).")
+    closing: str = Field(description="Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»).")
+
+
 class MailPreview(BaseModel):
     """Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."""
     html: str
@@ -122,7 +130,7 @@ class MessageIn(BaseModel):
     #: ►►► **Das Schloss** (``services/viewers``) – wer die Nachricht sehen darf. ◄◄◄
     documents: list[int] = Field(default_factory=list, max_length=20, description="Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.")
     invoice: Optional[InvoiceIn] = Field(None, description="Nur E-Mail ('mail'): «Freigeben und senden» – das Papier dieses Auftrags (`paper`: Rechnung, Offerte, Anzahlungs- oder Teilrechnung) wird mit der Mail gestellt (Nummer, Papier, bei Rechnungen das Geldereignis) und geht als Dokument hinaus; der Auftrag steht als «Betrifft» an der Mail. In der Vorschau der Mail nur das Papier ohne Nummer.")
-    closing: Optional[str] = Field(None, max_length=80, description="Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.")
+    closing: Optional[str] = Field(None, max_length=80, description="Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten.")
     viewers: Optional[list[int]] = Field(None, description="Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.")
 
 
