@@ -17,6 +17,7 @@ Spalte da (``messages.topic``, aus dem Betreff, der sich nie ändert) – so ist
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy import func, text
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Session
 from ..domain import communication as dc
 from ..domain.words import joined
 from ..models import Document, Message, MessageParty, UserProfile
-from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
+from ..schemas.communication import ChannelOut, MailLetterOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
@@ -79,6 +80,18 @@ def channels(db: Session, actor: Optional[UserProfile] = None) -> list[ChannelOu
         if c.mail:
             c.closing, c.signature = _letter_end(db, c.key, actor)
     return out
+
+
+def letter(db: Session, channel: str, to: list[int], documents: list[int], order: Optional[int],
+           actor: UserProfile) -> MailLetterOut:
+    """►► **Womit eine Mail an diese Personen beginnt und endet** – Sprache (``sending.mail_language``: auch die Dokumente und
+    das Papier, das sie stellt, zählen), Anrede, Gruss, wie ``outbox.build`` sie setzt. ◄◄"""
+    from . import inquiry, mail_layout as layout, outbox
+    if not dc.is_mail(channel):
+        raise Invalid("Anrede und Gruss gibt es nur für eine E-Mail.", field="channel")
+    stated = SimpleNamespace(order=order) if order is not None else None
+    lang = sending.mail_language(db, to, sending.documents_of(db, documents, actor), stated)
+    return MailLetterOut(language=lang, hello=inquiry.hello("", lang).strip(), closing=layout.closing(outbox.firm(db, channel), lang))
 
 
 def _letter_end(db: Session, key: str, actor: Optional[UserProfile]) -> tuple[str, list[str]]:
@@ -206,7 +219,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         _assert_mail(data, roles)
     docs, papers = _documents(db, data, actor, roles)
     if papers:                                # die Mail heisst wie ihr (erstes) Papier: «Rechnung 100000207»
-        subject = sending.paper_subject(papers[0])
+        subject = sending.paper_subject(papers[0], sending.language_at(db, data.invoice))
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),
@@ -216,8 +229,9 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     order = [data.invoice.order] if data.invoice is not None else []
     write(db, msg, {**roles, "about": [*roles["about"], *order,
                                        *(d.object_id for d in docs if d.object_id is not None)]})
-    extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
-    _hand_to_mailbox(db, msg, roles, extra=extra)
+    lang = sending.mail_language(db, roles["to"], docs, data.invoice)
+    extra = _closed(sending.attach(db, msg, docs, roles, lang) if docs else None, data)
+    _hand_to_mailbox(db, msg, roles, extra=extra, lang=lang)
     return msg
 
 
@@ -298,13 +312,16 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
     zeigen auf die erste (``group_id``). Hinaus gehen sie über den Abgleich
     (``mailbox.send_due``, je Lauf eine Handvoll), nicht in dieser Anfrage: hundert Mails
     in einem Klick hielten ihn sonst minutenlang fest. Gibt die erste zurück."""
+    from . import mail_link
+    from .inquiry import hello
     ids = _assert_group(db, data, actor, body)
+    lang = mail_link.language_of(db, ids)          # EIN Text, EINE Sprache – auch für Anrede und Fuss
     people = _people(db, ids)
     at = _aware(data.at) if data.at else clock.utcnow()
     first: Optional[Message] = None
     for oid in ids:
         msg = Message(sender_object_id=actor.object_id, channel=data.channel, subject=subject,
-                      body=f"{dc.greeting(people[oid].display_name)}\n\n{body}", at=at,
+                      body=f"{hello(people[oid].display_name, lang)}\n\n{body}", at=at,
                       created_by=actor.id, newsletter=data.delivery == "newsletter",
                       group_id=first.id if first else None,
                       viewers=lock.clean(db, data.viewers, actor.object_id))
@@ -312,7 +329,7 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
         write(db, msg, roles)
         if first is None:
             first, msg.group_id = msg, msg.id
-        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data))
+        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data), lang=lang)
     assert first is not None
     return first
 
@@ -425,7 +442,7 @@ def retract(db: Session, message_id: int, who: UserProfile) -> None:
 
 
 def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
-                     now: bool = True, extra: Any = None) -> None:
+                     now: bool = True, extra: Any = None, lang: Optional[str] = None) -> None:
     """**Eine Mail von uns nach aussen geht hinaus** – über das Postfach ihres Kanals. Das
     Postfach ist Pflicht: eine Mail, die das ERP als «verschickt» zeigt und die nie
     hinausging, wäre schlimmer als eine Ablehnung. Einen Modus «nur erfassen» gibt es nicht."""
@@ -438,7 +455,7 @@ def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
     sender = _people(db, [msg.sender_object_id]).get(msg.sender_object_id)
     mailbox.assert_may_send(db, msg.channel, sender)
     msg.outgoing = True
-    outbox.build(db, msg, extra=extra)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
+    outbox.build(db, msg, extra=extra, lang=lang)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
     if now:
         mailbox.send_after(db)
 

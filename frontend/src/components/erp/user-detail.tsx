@@ -9,6 +9,7 @@ import { nn, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
+import { LANGUAGES, type Language } from '@/lib/languages';
 import { api } from '@/lib/api';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TileRow, TileStack, TodoAt, TodoChip } from '@/components/erp/detail-frame';
@@ -69,8 +70,6 @@ function EmailField({ record }: { record: UserProfile }) {
 // ─── Formular (Spiegel des Profils + ERP-Extras) ───────────────────────────────
 
 /** Die Sprache, in der wir der Person schreiben – automatische Mails folgen ihr. */
-export type Language = NonNullable<ErpAdminUpdate['language']>;
-export const LANGUAGES: Record<Language, string> = { de: 'Deutsch', fr: 'Französisch', en: 'Englisch', it: 'Italienisch' };
 
 interface ERPForm {
   role: UserRole;

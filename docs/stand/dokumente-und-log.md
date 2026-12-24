@@ -50,6 +50,9 @@
   Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe; die
   Unterschrift selbst ist nur Tinte, eng zugeschnitten, bis 16 mm hoch (eine breite begrenzt die Spalte), sitzt mit
   dem Datum davor auf der Linie und deckt sie nie (`lib/signature-ink.paperSignature`).
+- **Sprache und Übersetzung**: `documents.language` (leer = Deutsch bzw. unbekannt beim Scan), gewählt beim Verfassen, sonst von der
+  Person, an die es geht; eine Übersetzung ist ein eigenes Dokument, das am Original hängt und es nennt (`services/translating`).
+  Einzelheiten: `docs/dokumente.md`.
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personen, auch von aussen; `NULL` = offen). Abgeschlossen sehen
   es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet

@@ -8,7 +8,7 @@ import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook, addressGaps } from '@/components/erp/address-book';
 import { CompanyField, CompanyFields, namesCompany } from '@/components/erp/company-field';
 import { Segmented } from '@/components/erp/controls';
-import { LANGUAGES, type Language } from '@/components/erp/user-detail';
+import { LANGUAGES, type Language } from '@/lib/languages';
 import { Who, userInitials } from '@/components/erp/user-overview';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';

@@ -2,8 +2,8 @@
 /**
  * Das Logo der Website, aus dem Logo-Satz des Design-Systems (`docs/design-system/README.md` §10):
  * - `wordmark` – die Wortmarke allein (Kopf, Mobil-Menü; Kopie `public/logo/inexxio-horizontal-light.svg`)
- * - `ehemals` – Wortmarke mit Unterzeile «Kranbau · Fahrzeugbau · Service» und «ehemals HS
- *   Steiner» (Fuss; `public/logo/inexxio-horizontal-tagline-ehemals-light.svg`)
+ * - `ehemals` – Wortmarke mit Unterzeile «Kranbau | Fahrzeugbau | Service» und «ehemals HS
+ *   Steiner», in der Sprache der Seite (Fuss; `public/logo/inexxio-horizontal-tagline-ehemals-light[-<sprache>].svg`)
  *
  * ►►► **Jede Zeichnung steht EINMAL auf der Seite** (`<symbol id="ix-logo">` bzw.
  * `ix-logo-ehemals`); jedes weitere Zeichen derselben Art verweist mit `<use>` darauf. ◄◄◄ Das
@@ -16,7 +16,14 @@
 import { site } from '../config/site.mjs';
 import { plain } from '../lib/text.mjs';
 import wordmark from '../../public/logo/inexxio-horizontal-light.svg?raw';
-import ehemals from '../../public/logo/inexxio-horizontal-tagline-ehemals-light.svg?raw';
+import { SOURCE, currentLang } from '../config/languages.mjs';
+
+/** Das Logo mit Unterzeile in der Sprache der Seite (Design System, generator/make_taglines.py). */
+const taglines: Record<string, string> = import.meta.glob('../../public/logo/inexxio-horizontal-tagline-ehemals-light*.svg',
+  { query: '?raw', import: 'default', eager: true });
+const lang = currentLang().code;
+const ehemals = taglines[`../../public/logo/inexxio-horizontal-tagline-ehemals-light${lang === SOURCE ? '' : `-${lang}`}.svg`];
+if (!ehemals) throw new Error(`Logo: public/logo/ hat kein Logo mit Unterzeile für «${lang}» (generator/make_taglines.py).`);
 
 interface Props {
   variant?: 'wordmark' | 'ehemals';

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { useT } from '@/lib/lang';
 import { printFrame } from '@/lib/print-paper';
 import css from './beleg.module.css';
 
@@ -51,6 +52,7 @@ export function Paper({ html, label, printable = true, payable = true }: {
   /** `false`: ohne Zahlteil – eine ersetzte Rechnung auf der Seite des Links. */
   payable?: boolean;
 }) {
+  const t = useT();
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Eine A4-Seite als Platz von Anfang an – der Inhalt verschiebt beim Laden nichts darunter.
   const [height, setHeight] = useState(1180);
@@ -81,7 +83,7 @@ export function Paper({ html, label, printable = true, payable = true }: {
       <div className={css.paper}>
         {printable && (
           <button type="button" className={css.dl} onClick={print}
-            aria-label="Als PDF speichern" data-tip="Als PDF speichern" data-tip-pos="left">
+            aria-label={t('Als PDF speichern')} data-tip={t('Als PDF speichern')} data-tip-pos="left">
             <Download size={22} strokeWidth={1.75} />
           </button>
         )}

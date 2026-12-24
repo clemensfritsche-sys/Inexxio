@@ -28,6 +28,10 @@
   der Mappe. Jede Norm, Zahl und Bezeichnung, die in keiner Quelle steht (Angaben, Dokumente, was der Mensch
   schreibt), wird zu «[prüfen: …]», ein fehlender Teil zu «[fehlt: …]»; so ein Papier kommt nicht in die Mappe.
   Einordnen und Beantworten ist keine Handlung der KI. Der Entwurf liegt im Browser (`lib/machine-draft`).
+- **Sprache**: die Erklärung entsteht in der beim Erstellen gewählten Sprache (Vorschlag Deutsch); übersetzt sind nur die festen Sätze,
+  nach der amtlichen Fassung der Verordnung (EU) 2023/1230, Angaben und Normen stehen wie in der Mappe. Die Betriebsanleitung steht
+  in der Amtssprache am Einsatzort (PrSV Art. 8 Abs. 1), in der EU in der Sprache, die der Staat verlangt; ihre Warnhinweise in der
+  Schweiz auf Deutsch, Französisch und Italienisch oder als klare Symbole (Abs. 2).
 - Von einem gleichen Stück übernehmen: jede Antwort danach einzeln bestätigen. Das ERP sagt nie «in Ordnung», nur
   «vollständig». Ob jemand von aussen nachrechnet,
   entscheidet der Inhaber, das ERP hält dort nicht an.

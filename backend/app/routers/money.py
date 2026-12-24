@@ -14,7 +14,7 @@ from ..core import clock
 from ..schemas.money import (
     AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, ConfirmIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PauseIn, PaymentIn, PeriodIn,
-    PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReplaceIn, ReplacePreviewOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
+    PeriodOut, CurrencyIn, LanguageIn, RateIn, RatesOut, RefundIn, ReminderIn, ReplaceIn, ReplacePreviewOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
 from ..services import bank_file, credits, expenses, fx, invoices, ledger_close, money, offers, payments, periods, reminders, replacing, sites, stripe_pay
@@ -90,6 +90,14 @@ def set_currency(object_id: int, data: CurrencyIn, db: Session = DB,
                  user: UserProfile = Depends(require_employee)):
     """Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet."""
     money.set_currency(db, object_id, data.currency)
+    return money.view(db, object_id, user)
+
+
+@router.put("/orders/{object_id}/money/language", response_model=MoneyOut)
+def set_language(object_id: int, data: LanguageIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Die Sprache der Papiere und Mails eines Auftrags an die Partei setzen (Offerte, Rechnung, Gutschrift, Mahnung, Quittung) – vorbelegt mit der Sprache der Person, jederzeit änderbar; was ausgestellt ist, bleibt, wie es ist."""
+    money.set_language(db, object_id, data.language)
     return money.view(db, object_id, user)
 
 

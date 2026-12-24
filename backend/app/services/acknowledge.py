@@ -56,7 +56,7 @@ def send(db: Session, what: str, *, channel: str, to: Optional[int], nr: str, na
     who = people.by_object_id(db, to) if to is not None else None
     if who is None or not people.is_email((who.email or "").strip()):
         return
-    lang = mail_link.language_of(db, [who.object_id]) or "de"
+    lang = mail_link.language_of(db, [who.object_id])
     day, _, time = clock.stamp(at).partition(" ")
     lead = TEXT[what][lang].format(nr=nr, art=art, day=day, time=time, name=name) + "\n\n" + WRONG[lang]
     try:

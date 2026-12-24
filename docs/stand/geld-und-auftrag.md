@@ -42,6 +42,21 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   (`a4.Agb.liability`; `offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers
   «<Wort> <Nr> <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
 
+### In der Sprache der Partei
+**Jeder Beleg trägt eine Sprache** (`vouchers.language`: de, fr, en, it; Migration 272), vorbelegt mit der Sprache der Person des
+Auftrags, eine Wiederholung erbt sie. Geändert wird sie unter «Bedingungen» (`PUT …/money/language`,
+`money.set_language`, `order/order-language.tsx`), **auch nach Offerte, Zusage und Rechnung**: Ausgestelltes bleibt, das nächste
+Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur da, wenn sie nicht Deutsch ist.
+- **Jedes Papier an die Partei** (Offerte, Rechnung jeder Art, Proforma, Gutschrift, Storno, Stornogebühr, Mahnung, Quittung und
+  Gutschrift dazu) baut ein Builder mit `@money.spoken`; jeder Satz geht durch `tongue.say`, das Wörterbuch ist
+  `assets/papiere/<sprache>/geld.json`. Vorschau und Freigabe sind derselbe Weg.
+- **Im ERP bleibt alles Deutsch**: Art, Name und Felder des Dokuments, das Log, der Fingerabdruck. Zahlen und Tage bleiben schweizerisch.
+- **Betreff und Text der Mail** kommen vom Server in dieser Sprache (`MoneyOut.mail`, `domain/papers.MAIL_LEADS`,
+  `sending.paper_subject`), der Mensch ändert sie in der Eingabe.
+- **Freies übersetzt das ERP nicht**: ist die Sprache nicht Deutsch, steht über den Positionen «Positionen bitte auf Französisch
+  schreiben.» (`language_hint`); die KI erfährt es am Feld.
+- Wächter `tests/test_geld_sprachen.py` (jede Art in jeder Sprache, Bühne `tests/papers_every_kind.py`): kein deutsches Wort, dieselben Beträge.
+
 ## Der Ablauf und das Geld im Auftrag
 
 - Der Schritt mit Start und Schluss (Zielbild Teil 5) trägt den Ablauf. Die fünf Module des alten Kerns

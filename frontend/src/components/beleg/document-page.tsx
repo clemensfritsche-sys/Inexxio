@@ -347,7 +347,7 @@ function AcceptOffer({ token, view, name, onMail }: {
       <Field name="name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
         autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
       <p className={`${css.total} ix-tnum`}><span>{t('Total')}</span><span>{sum}</span></p>
-      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
+      <button type="button" className={`${css.btn} ${css.agree} ${css.pledge}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
         <Handshake size={18} strokeWidth={2.25} />{t('Zahlungspflichtig annehmen')}
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}

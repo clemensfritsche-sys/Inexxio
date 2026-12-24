@@ -40,16 +40,20 @@ def upload_attachment(
 def serve_attachment(
     token: str,
     s: str = Query("", max_length=400, description="Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."),
+    nr: int | None = Query(None, description="Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."),
     db: Session = DB,
 ):
     """Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
-    über die befristete Adresse, die das Dokument ausgibt."""
+    über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
+    Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts."""
     from ..services import documents as docs
     att = attachments_svc.get_by_token(db, token)
     doc = docs.of_file(db, att.id)
     closed = doc is not None and bool(access.closed(db, [doc]))
     if closed:
         attachments_svc.assert_seal(s, att, doc.viewers)
+    name = docs.download_name(doc, closed=closed) if doc is not None and doc.object_id == nr else None
     return Response(content=attachments_svc.bytes_of(att), media_type=att.mime,
                     headers=attachments_svc.serve_headers(
-                        att, public=not closed and docs.is_public_file(db, att.id), closed=closed))
+                        att, public=not closed and docs.is_public_file(db, att.id), closed=closed,
+                        filename=name))

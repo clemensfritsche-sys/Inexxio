@@ -212,7 +212,9 @@ def to_us(*, channel_key: str, inbound: bool, to_staff: bool) -> bool:
 _GREETING = re.compile(
     r"^(mit )?(freundlichen|herzlichen|besten|lieben|liebe|beste|viele|schöne|"
     r"freundliche|herzliche)?\s*(grüsse|grüße|gruss|gruß|grüssen|grüßen)\b|"
-    r"^(best|kind|warm) (regards|wishes)\b|^regards\b", re.I)
+    r"^(best|kind|warm) (regards|wishes)\b|^regards\b|"
+    r"^((meilleures|cordiales|sincères) )?salutations\b|^(bien )?cordialement\b|"
+    r"^((cordiali|distinti|migliori) )?saluti\b", re.I)
 #: Was eine fremde Mail sonst noch abschliesst – nur für die Signatur, nie für den Gruss.
 _THANKS = re.compile(r"^(best|cheers|thanks|danke|merci)\b", re.I)
 

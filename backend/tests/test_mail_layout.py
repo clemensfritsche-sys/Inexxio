@@ -170,7 +170,7 @@ def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
     card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
     im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
-                    / layout.HEAD.lstrip("/")).convert("RGBA")
+                    / layout.HEAD["de"].lstrip("/")).convert("RGBA")
     assert im.width == 3 * layout.HEAD_W and im.height == 3 * layout.HEAD_H, "dreifach: scharf am Handy"
     for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
         assert im.getpixel(xy) == (255, 255, 255, 255), "weiss und deckend bis an den Rand"
@@ -215,12 +215,13 @@ def test_the_letterhead_carries_the_brand_and_the_former_name():
     top = html.split("<h1", 1)[0]
     img = re.search(r'<td style="padding:0;font-size:0;line-height:0;[^"]*"><a href="([^"]+)"[^>]*><img [^>]*>', top)
     assert img and img[1].startswith("http"), "ein Klick führt zur Website"
-    assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
+    alt = layout.head_alt("de")
+    assert img and layout.HEAD["de"] in img[0] and f'alt="{alt}"' in img[0]
     assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
-    assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT
+    assert "Kranbau" in alt and "ehemals HS Steiner" in alt
     assert "ix-logo" not in html and "-dark.png" not in html
     # Unter dem Kopf eine Haarlinie, so breit wie der Text (im Innenabstand, nicht bis zum Rand).
-    between = top.split(layout.HEAD, 1)[1]
+    between = top.split(layout.HEAD["de"], 1)[1]
     assert f"border-top:1px solid {layout.RULE}" in between and f"padding:0 {layout.PAD}px" in between
     assert '<!--[if mso]><table role="presentation" width="600"' in html
 

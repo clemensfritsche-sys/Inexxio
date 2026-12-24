@@ -96,7 +96,7 @@ jobs:
         env:
           SITE_MODE: ${{ inputs.site_mode }}
           SITE_URL: ${{ inputs.site_url }}
-          SITE_API: ${{ inputs.site_url }}            # Telefon und E-Mail ins HTML, aus dem ERP
+          SITE_API: ${{ inputs.site_url }}            # Telefon, Anschrift, Öffnungszeiten … ins HTML, aus dem ERP
           SITE_ENV: ${{ inputs.site_env }}
         run: npm run build
 
@@ -168,6 +168,7 @@ jobs:
           path: |
             firebase.json
             frontend/out
+            website/scripts/indexnow.mjs
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -384,5 +385,19 @@ jobs:
           jq -e --arg u "$url" --arg w "wss://${url#https://}" '[.hosting.headers[] | select(.source == "**") | .headers[] | select(.key == "Content-Security-Policy") | .value] | length == 1 and all(contains($u) and contains($w))' firebase.json
           jq -e '[.hosting.headers[].headers[].value | contains("*.a.run.app")] | any | not' firebase.json
 
+      # Neue Seiten sofort an Bing (IndexNow, nur Produktion): die Sitemap vor dem Deploy merken, danach melden, was neu,
+      # geändert oder entfallen ist. Nie ein Grund für einen roten Lauf – die Website steht dann schon.
+      - name: IndexNow – Sitemap vor dem Deploy merken
+        if: ${{ inputs.env_name == 'prod' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node website/scripts/indexnow.mjs merken "${{ inputs.site_url }}" "$RUNNER_TEMP/sitemap-vorher.xml"
+
       - name: Deploy to Firebase Hosting
         run: firebase deploy --only hosting --project "${{ inputs.gcp_project }}" --non-interactive
+
+      - name: IndexNow – geänderte Seiten melden
+        if: ${{ inputs.env_name == 'prod' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node website/scripts/indexnow.mjs melden "${{ inputs.site_url }}" "$RUNNER_TEMP/sitemap-vorher.xml" frontend/out/sitemap.xml

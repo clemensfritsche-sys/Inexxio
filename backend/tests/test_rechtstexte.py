@@ -7,10 +7,12 @@ from datetime import date
 
 import pytest
 
+from app.domain import tongue
 from app.domain import withdrawal as dw
 from app.services import a4, documents, legal, offers, sites
 from tests.test_offerte_schluss import db, http, staff  # noqa: F401
 
+OTHERS = [lang for lang in tongue.LANGUAGES if lang != tongue.SOURCE]
 #: Ab dieser Fassung gibt es jeden Text in jeder Sprache.
 FIRST = date(2026, 12, 24)
 NEW = [(kind, day) for kind in legal.KINDS for day in legal.versions(kind) if day >= FIRST]
@@ -30,7 +32,7 @@ def test_every_kind_has_the_new_version():
     assert {k for k, _ in NEW} == set(legal.KINDS)
 
 
-@pytest.mark.parametrize("lang", legal.WORDS)
+@pytest.mark.parametrize("lang", OTHERS)
 @pytest.mark.parametrize("kind, day", NEW)
 def test_a_translation_has_the_same_shape(kind, day, lang):
     """Gleich viele Abschnitte, Absätze und Punkte, dieselben Platzhalter an derselben Stelle."""
@@ -75,9 +77,9 @@ def test_the_page_speaks_the_language_of_the_visitor(db, http):  # noqa: F811
     """Die Übersetzung mit ihrem Titel und ihren Wörtern; Deutsch und Unbekanntes sind deutsch."""
     _own(db, FIRST, {"template": FIRST.isoformat(), "valid_from": FIRST.isoformat()})
     for kind in ("agb", "impressum"):
-        for lang in legal.WORDS:
+        for lang in OTHERS:
             out = _get(http, kind, lang)
-            assert out["lang"] == lang and out["word"] == legal.WORDS[lang][kind]
+            assert out["lang"] == lang and out["word"] == tongue.book(lang)[legal.KINDS[kind][0]]
             assert f'<html lang="{lang}">' in out["html"] and "Seite 1 von" not in out["html"]
         for lang in (None, "de", "xx", "../agb/2026-12-24.fr"):
             out = _get(http, kind, lang)

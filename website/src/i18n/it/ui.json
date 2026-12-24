@@ -89,5 +89,13 @@
   "Zurück zur Stelle {n}": "Torna al richiamo {n}",
   "Anfrage": "Richiesta",
   "Konto": "Conto",
-  "Sprache": "Lingua"
+  "Sprache": "Lingua",
+  "Öffnungszeiten": "Orari d'apertura",
+  "Mo": "Lun",
+  "Di": "Mar",
+  "Mi": "Mer",
+  "Do": "Gio",
+  "Fr": "Ven",
+  "Sa": "Sab",
+  "So": "Dom"
 }

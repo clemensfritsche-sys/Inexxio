@@ -149,9 +149,10 @@ def confirm(db: Session, link: Link) -> int:
     return link.person
 
 
-def footer(oid: int) -> mail_layout.Unsubscribe:
-    """Der Abmeldelink im Fuss eines Newsletters an diese Person."""
-    return mail_layout.Unsubscribe(text=WORDS["footer"], label=WORDS["unsubscribe"],
+def footer(oid: int, lang: str = "de") -> mail_layout.Unsubscribe:
+    """Der Abmeldelink im Fuss eines Newsletters an diese Person – in der Sprache der Mail."""
+    w = said(lang)
+    return mail_layout.Unsubscribe(text=w["footer"], label=w["unsubscribe"],
                                    url=unsubscribe_url(oid))
 
 

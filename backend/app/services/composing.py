@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..core import clock
+from ..domain import policy, tongue
 from ..domain.errors import Invalid
 from ..models import UserProfile
 from . import ai, a4, conformity, legal, people, sites
@@ -51,7 +52,10 @@ class Paper(BaseModel):
     """Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."""
     reply: str = Field("", description="Ein bis drei Sätze an den Menschen: was du geschrieben oder "
                                    "geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.")
-    art: str = Field(description="Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»")
+    art: str = Field(description="Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man "
+                                 "es im ERP")
+    word: str = Field("", max_length=80, description="Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. "
+                                                     "«Contrat» – sie steht gross im Kopf")
     name: str = Field(description="Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»")
     title: str = Field(description=(
         "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es "
@@ -80,7 +84,7 @@ def title_problem(paper: Paper) -> Optional[str]:
     title, art = " ".join(paper.title.split()), " ".join(paper.art.split())
     if not title:
         return "Das Papier braucht einen Titel: worum es geht, z. B. «Arbeitsvertrag mit Lea Muster»."
-    if title.casefold() == art.casefold():
+    if title.casefold() in (art.casefold(), " ".join(paper.word.split()).casefold()):
         return (f"Der Titel sagt nur die Art «{art}» – sie steht schon im Kopf. Er sagt, worum es "
                 f"geht, z. B. «{art} mit …».")
     return None
@@ -101,9 +105,20 @@ class Turn(BaseModel):
     text: str = Field(max_length=4000)
 
 
+#: ►► **Wie das Papier je Sprache geschrieben wird.** ◄◄
+WRITE = {
+    "de": "Deutsch (Schweiz: «ss» statt «ß», Anrede «Sie»)",
+    "fr": "Französisch (Schweiz, Anrede «vous», Guillemets «…» ohne Abstand innen, Zahlen wie 1'200)",
+    "en": "Englisch (britisch, Zahlen wie 1'200)",
+    "it": "Italienisch (Schweiz, Anrede «Lei», Guillemets «…», Zahlen wie 1'200)",
+}
+#: Dazu, sobald das Papier nicht deutsch ist: was trotzdem deutsch bleibt.
+FOREIGN = ("\n\nDas ganze Papier steht in dieser Sprache, auch Titel, Abschnitte, Partei und Funktion; die Art in seiner Sprache steht "
+           "im Feld word. Deutsch bleiben nur die Felder art, name und reply. Das Gespräch führt der Mensch auf Deutsch.")
+
 SYSTEM = (
     "Du schreibst Geschäftsdokumente für {firma}, ein Schweizer Maschinenbau-KMU. Schreibe "
-    "auf Deutsch (Schweiz: «ss» statt «ß», Anrede «Sie»), klar, kurz und vollständig – wie ein "
+    "auf {sprache}, klar, kurz und vollständig – wie ein "
     "erfahrener Sachbearbeiter. Erfinde keine Beträge, Daten oder Namen, die der Mensch nicht "
     "genannt hat; fehlt etwas Wesentliches, frage im Feld reply nach und lasse eine Lücke "
     "«[…]». Kein Briefkopf, keine Unterschriftszeilen, kein Datum – das setzt die Vorlage. "
@@ -111,12 +126,32 @@ SYSTEM = (
 )
 
 
+def system_for(firm: str, lang: str) -> str:
+    """Der Auftrag an die KI – an die Sprache des Papiers gebunden."""
+    return SYSTEM.format(firma=firm, sprache=WRITE[lang]) + ("" if lang == tongue.SOURCE else FOREIGN)
+
+
+def language_for(chosen: Optional[str], about: list[UserProfile], *, german: bool = False) -> str:
+    """►► **In welcher Sprache?** ◄◄ Die gewählte; sonst die der ersten Person von aussen, an die es geht (Unterzeichner, dann
+    Referenzen); sonst Deutsch. ``german``: Arbeitsvertrag und Arbeitszeugnis sind immer deutsch (ihre Vorlage) – eine
+    Übersetzung ist eine Lesehilfe (``translating``)."""
+    if german:
+        if chosen not in (None, tongue.SOURCE):
+            raise Invalid("Arbeitsvertrag und Arbeitszeugnis entstehen auf Deutsch. Danach lässt sich das Dokument übersetzen.",
+                          field="language")
+        return tongue.SOURCE
+    if chosen:
+        return tongue.of(chosen)
+    return next((tongue.of(u.language) for u in about if not policy.is_staff(u)), tongue.SOURCE)
+
+
 def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
             current: Optional[Paper], chosen: list[UserProfile],
-            facts: Optional[str] = None, machine: Optional["conformity.Draft"] = None) -> Optional[Paper]:
+            facts: Optional[str] = None, machine: Optional["conformity.Draft"] = None,
+            lang: str = tongue.SOURCE) -> Optional[Paper]:
     """Eine Runde: Verlauf + letzter Stand rein, das neue Papier raus – oder ``None`` (keine
     KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es und
-    nimmt niemanden dazu."""
+    nimmt niemanden dazu. ``lang``: die Sprache des Papiers (``language_for``)."""
     firm = legal.values_of(sites.find_operator(db)).get("firma") or "INEXXIO"
     talk = "\n".join(f"{'Mensch' if t.who == 'user' else 'Du'}: {t.text}" for t in turns[-20:])
     content = [{"type": "text", "text": f"Das Gespräch bisher:\n{talk}"}]
@@ -129,7 +164,7 @@ def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
         + "; ".join(_person_line(db, u) for u in chosen)) if chosen else (
         "Im Feld «Unterschreiben» steht niemand – signers bleibt leer. Soll jemand unterschreiben, "
         "sag dem Menschen, er trage die Person dort ein.")})
-    system = SYSTEM.format(firma=firm)
+    system = system_for(firm, lang)
     if facts is not None:     # Arbeitsvertrag oder -zeugnis: die Vorgabe und die Fakten der Anstellung
         system += "\n\n" + (REFERENCE if facts.startswith(REFERENCE_HEAD) else CONTRACT)
         content.insert(0, {"type": "text", "text": facts})
@@ -348,16 +383,17 @@ def who_signs(paper: Paper, chosen: list[UserProfile]) -> list[dict]:
     return out
 
 
-def render(db: Session, paper: Paper, signers: list[dict]) -> str:
-    """Das Papier als A4-HTML in der Vorlage – mit dem Block jedes Unterzeichners
-    (``who_signs``)."""
+def render(db: Session, paper: Paper, signers: list[dict], lang: str = tongue.SOURCE, note: str = "") -> str:
+    """Das Papier als A4-HTML in der Vorlage, in seiner Sprache – mit dem Block jedes Unterzeichners
+    (``who_signs``). ``note``: ein Satz zuoberst (die Übersetzung nennt ihr Original)."""
     values = legal.values_of(sites.find_operator(db))
     w = a4.Writing(
-        word=paper.art.strip() or "Dokument", title=paper.title.strip() or paper.name,
-        day=clock.day(clock.today()), intro=[p for p in paper.intro if p.strip()],
+        word=paper.word.strip() or paper.art.strip() or "Dokument", title=paper.title.strip() or paper.name,
+        day=clock.day(clock.today()), intro=[p for p in (note, *paper.intro) if p.strip()],
         sections=[legal.Section(title=s.title, blocks=[("p", p) for p in s.paragraphs if p.strip()]
                                 + [("li", b) for b in s.bullets if b.strip()])
                   for s in paper.sections])
-    return a4.written(w, sender=legal.sender_line(values), signers=[
-        a4.Sign(object_id=x["object_id"], name=x["name"], party=x.get("party", ""),
-                firm=x.get("firm", ""), function=x.get("function", "")) for x in signers])
+    with tongue.speaking(lang):
+        return a4.written(w, sender=legal.sender_line(values), signers=[
+            a4.Sign(object_id=x["object_id"], name=x["name"], party=x.get("party", ""),
+                    firm=x.get("firm", ""), function=x.get("function", "")) for x in signers])

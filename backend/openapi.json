@@ -739,7 +739,7 @@
           "website"
         ],
         "summary": "Public Contact",
-        "description": "Telefon, E-Mail und Anschrift der Gesellschaft zum Land des Besuchers (sonst des Betreibers).",
+        "description": "Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (sonst des Betreibers).",
         "operationId": "public_contact_api_v1_public_contact_get",
         "parameters": [
           {
@@ -2107,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt.",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2131,6 +2131,24 @@
               "title": "S"
             },
             "description": "Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."
+          },
+          {
+            "name": "nr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen.",
+              "title": "Nr"
+            },
+            "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."
           }
         ],
         "responses": {
@@ -3597,7 +3615,7 @@
           "public"
         ],
         "summary": "Accept",
-        "description": "**Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,\nunveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).",
+        "description": "**Zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,\nunveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).",
         "operationId": "accept_api_v1_public_document__token___nr__accept_post",
         "security": [
           {
@@ -3938,6 +3956,104 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/messages/letter": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Mail Letter",
+        "description": "Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht.",
+        "operationId": "mail_letter_api_v1_erp_messages_letter_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels.",
+              "title": "Channel"
+            },
+            "description": "Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Objektnummern der Personen im «An».",
+              "default": [],
+              "title": "To"
+            },
+            "description": "Objektnummern der Personen im «An»."
+          },
+          {
+            "name": "documents",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Objektnummern der Dokumente, die sie trägt.",
+              "default": [],
+              "title": "Documents"
+            },
+            "description": "Objektnummern der Dokumente, die sie trägt."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Objektnummer des Auftrags, dessen Papier sie stellt.",
+              "title": "Order"
+            },
+            "description": "Objektnummer des Auftrags, dessen Papier sie stellt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailLetterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/erp/messages/mailboxes": {
@@ -15025,7 +15141,7 @@
           "finish"
         ],
         "summary": "Make Conformity",
-        "description": "Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt\nerst unterschrieben.",
+        "description": "Die Konformitätserklärung eines Stücks erstellen – in der gewählten Sprache, mit einem Block für die bevollmächtigte Person; sie gilt\nerst unterschrieben.",
         "operationId": "make_conformity_api_v1_erp_orders__object_id__finish_conformity_post",
         "security": [
           {
@@ -15048,7 +15164,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__schemas__finish__PieceIn"
+                "$ref": "#/components/schemas/ConformityIn"
               }
             }
           }
@@ -17045,6 +17161,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CurrencyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/language": {
+      "put": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Set Language",
+        "description": "Die Sprache der Papiere und Mails eines Auftrags an die Partei setzen (Offerte, Rechnung, Gutschrift, Mahnung, Quittung) – vorbelegt mit der Sprache der Person, jederzeit änderbar; was ausgestellt ist, bleibt, wie es ist.",
+        "operationId": "set_language_api_v1_erp_orders__object_id__money_language_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageIn"
               }
             }
           }
@@ -22374,6 +22548,18 @@
             ],
             "title": "Replaces",
             "description": "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm."
+          },
+          "translates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translates",
+            "description": "Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original."
           }
         },
         "type": "object",
@@ -23670,6 +23856,28 @@
             ],
             "title": "Phone"
           },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
           "website": {
             "type": "string",
             "title": "Website",
@@ -23858,6 +24066,38 @@
             ],
             "title": "Phone",
             "description": "Telefon der eigenen Gesellschaft."
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours",
+            "description": "Öffnungszeiten, wie sie auf der Website stehen – «Mo–Fr 07:30–17:00» oder «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»; leer = keine. Nur eigene Gesellschaft.",
+            "examples": [
+              "Mo–Fr 07:30–17:00"
+            ]
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url",
+            "description": "Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.",
+            "examples": [
+              "https://maps.app.goo.gl/AbC123"
+            ]
           },
           "is_own": {
             "anyOf": [
@@ -24063,6 +24303,38 @@
               }
             ],
             "description": "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch."
+          },
+          "translate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translate",
+            "description": "Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei."
           }
         },
         "type": "object",
@@ -24121,6 +24393,26 @@
             "type": "array",
             "title": "Signers",
             "default": []
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "Die Sprache dieses Papiers.",
+            "default": "de"
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differences",
+            "description": "Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz."
           }
         },
         "type": "object",
@@ -24139,6 +24431,35 @@
         "type": "object",
         "title": "ConfirmIn",
         "description": "**Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung."
+      },
+      "ConformityIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.",
+            "default": "de"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "ConformityIn",
+        "description": "Eine Konformitätserklärung: für welches Stück, in welcher Sprache."
       },
       "ConformityOut": {
         "properties": {
@@ -25050,7 +25371,7 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Reason",
-            "description": "Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier."
+            "description": "Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier; frei Geschriebenes in der Sprache des Belegs (`language`), die Beispiele übersetzt das ERP."
           }
         },
         "type": "object",
@@ -25922,6 +26243,17 @@
             ],
             "title": "Lock"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "stamp": {
             "anyOf": [
               {
@@ -26112,6 +26444,16 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "may_translate": {
+            "type": "boolean",
+            "title": "May Translate",
+            "default": false
+          },
+          "confidential": {
+            "type": "boolean",
+            "title": "Confidential",
+            "default": false
           }
         },
         "type": "object",
@@ -26330,6 +26672,17 @@
               }
             ],
             "title": "Lock"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -27794,7 +28147,7 @@
               }
             ],
             "title": "Text",
-            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung»."
+            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung», in der Sprache des Belegs (`language`)."
           },
           "net": {
             "type": "string",
@@ -27953,6 +28306,17 @@
               }
             ],
             "title": "Lock"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "stamp": {
             "anyOf": [
@@ -28144,6 +28508,16 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "may_translate": {
+            "type": "boolean",
+            "title": "May Translate",
+            "default": false
+          },
+          "confidential": {
+            "type": "boolean",
+            "title": "Confidential",
+            "default": false
           },
           "values": {
             "additionalProperties": true,
@@ -30005,6 +30379,27 @@
         "title": "LandedRowOut",
         "description": "Der Einstand einer Ware in Franken."
       },
+      "LanguageIn": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "Die Sprache der nächsten Papiere und ihrer Mails: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Ausgestellte Papiere bleiben. Das ERP übersetzt nur seine eigenen Wörter – die Positionen schreibst du in dieser Sprache."
+          }
+        },
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "title": "LanguageIn",
+        "description": "**Die Sprache der Papiere eines Auftrags** – vorbelegt mit der Sprache der Person, jederzeit änderbar."
+      },
       "LateSettleIn": {
         "properties": {
           "digest": {
@@ -30738,7 +31133,7 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Text",
-            "description": "Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen)."
+            "description": "Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht."
           },
           "quantity": {
             "type": "string",
@@ -31211,7 +31606,7 @@
               }
             ],
             "title": "Text",
-            "description": "Die Bezeichnung (1–500 Zeichen)."
+            "description": "Die Bezeichnung (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht."
           },
           "quantity": {
             "anyOf": [
@@ -31958,6 +32353,33 @@
         "title": "MachineIn",
         "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
       },
+      "MailLetterOut": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die Personen im «An» verschiedene Sprachen, Deutsch."
+          },
+          "hello": {
+            "type": "string",
+            "title": "Hello",
+            "description": "Das Wort der Anrede («Guten Tag»)."
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing",
+            "description": "Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "hello",
+          "closing"
+        ],
+        "title": "MailLetterOut",
+        "description": "Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail."
+      },
       "MailOut": {
         "properties": {
           "to": {
@@ -32021,6 +32443,36 @@
         ],
         "title": "MailPreview",
         "description": "Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."
+      },
+      "MailWordsOut": {
+        "properties": {
+          "hello": {
+            "type": "string",
+            "title": "Hello",
+            "description": "Die Anrede mit dem Namen («Bonjour Anne Dupont»)."
+          },
+          "receipt": {
+            "type": "string",
+            "title": "Receipt",
+            "description": "Das Wort «Quittung» für den Betreff."
+          },
+          "leads": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Leads",
+            "description": "Der erste Satz je Papier; {name} ist der Auftrag, {invoice} die Rechnung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hello",
+          "receipt",
+          "leads"
+        ],
+        "title": "MailWordsOut",
+        "description": "**Womit eine Mail zu einem Papier beginnt** – in der Sprache des Belegs; die Person ändert es in der Eingabe."
       },
       "MailWriteIn": {
         "properties": {
@@ -32362,7 +32814,7 @@
             "type": "string",
             "maxLength": 20000,
             "title": "Body",
-            "description": "Der Text.",
+            "description": "Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.",
             "default": ""
           },
           "at": {
@@ -32426,7 +32878,7 @@
               }
             ],
             "title": "Closing",
-            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten."
+            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten."
           },
           "viewers": {
             "anyOf": [
@@ -32985,6 +33437,46 @@
           "due_days": {
             "type": "integer",
             "title": "Due Days"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "Die Sprache der Papiere an die Partei (de, fr, en, it) – neue Positionen (`text`) in dieser Sprache schreiben; das ERP übersetzt sie nicht.",
+            "default": "de"
+          },
+          "language_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Hint",
+            "description": "Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist."
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailWordsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Womit eine Mail zu einem Papier dieses Auftrags beginnt."
+          },
+          "receipt_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailWordsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dasselbe für die Mail mit der Quittung – in deren Sprache."
           },
           "lines": {
             "items": {
@@ -34847,6 +35339,36 @@
         ],
         "title": "OpenSumOut"
       },
+      "OpeningSpan": {
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Wochentage, 1 = Montag bis 7 = Sonntag."
+          },
+          "opens": {
+            "type": "string",
+            "title": "Opens",
+            "description": "Beginn, z. B. «07:30»."
+          },
+          "closes": {
+            "type": "string",
+            "title": "Closes",
+            "description": "Ende, z. B. «17:00»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "opens",
+          "closes"
+        ],
+        "title": "OpeningSpan",
+        "description": "Offen an diesen Tagen von … bis."
+      },
       "OrderHoursOut": {
         "properties": {
           "object_id": {
@@ -35735,7 +36257,14 @@
           "art": {
             "type": "string",
             "title": "Art",
-            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»"
+            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man es im ERP"
+          },
+          "word": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Word",
+            "description": "Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. «Contrat» – sie steht gross im Kopf",
+            "default": ""
           },
           "name": {
             "type": "string",
@@ -37992,6 +38521,39 @@
         ],
         "title": "ProposedRef"
       },
+      "PublicAddress": {
+        "properties": {
+          "street": {
+            "type": "string",
+            "title": "Street",
+            "description": "Strasse und Hausnummer."
+          },
+          "zip": {
+            "type": "string",
+            "title": "Zip",
+            "description": "Postleitzahl."
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "description": "Ort."
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Land als ISO-Code mit 2 Buchstaben."
+          }
+        },
+        "type": "object",
+        "required": [
+          "street",
+          "zip",
+          "city",
+          "country"
+        ],
+        "title": "PublicAddress",
+        "description": "Die Anschrift in Teilen – für die Angaben der Website an Suchmaschinen."
+      },
       "PublicContact": {
         "properties": {
           "country": {
@@ -38059,6 +38621,35 @@
             },
             "type": "array",
             "title": "Address Lines"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningSpan"
+            },
+            "type": "array",
+            "title": "Opening Hours",
+            "default": []
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
           }
         },
         "type": "object",

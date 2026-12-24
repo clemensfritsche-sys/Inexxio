@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Handgriff } from '@/types';
 import type { Creatable } from '@/components/erp/feed-panel';
+import { languageOf } from '@/lib/languages';
 import type { ComposeSeed } from '@/components/erp/compose-chat';
 import { leftOver, lockOf, numbersOf, plain, proposalOf, type Proposal } from '@/lib/proposal';
 
@@ -59,9 +60,11 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
     .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
     .map(([k, v]) => [k, String(v)]));
   const compose = h.path === COMPOSE ? {
-    turns: (Array.isArray(body.turns) ? body.turns : []) as ComposeSeed['turns'],
+    turns: turnsOf(body),
     current: (body.current && typeof body.current === 'object' ? body.current : null) as ComposeSeed['current'],
     ...(Array.isArray(body.signers) ? { signers: numbersOf(body.signers) } : {}),
+    language: languageOf(body.language),
+    ...(typeof body.translate === 'number' ? { translate: body.translate } : {}),
   } : undefined;
   // Das Schloss wie die Referenzen: als Liste oder als JSON-Text (so nimmt es die Form) – nie still offen (`lockOf`).
   const refs = numbersOf(body.refs);
@@ -72,9 +75,15 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
   return { kind, values, proposal, refs, handgriff: h.id, compose, viewers: lockOf(body.viewers), lost };
 }
 
+/** Das Gespräch eines Vorschlags; eine Übersetzung ohne Worte beginnt mit dem Auftrag, zu übersetzen. */
+function turnsOf(body: Record<string, unknown>): ComposeSeed['turns'] {
+  if (Array.isArray(body.turns) && body.turns.length) return body.turns as ComposeSeed['turns'];
+  return body.translate && !body.current ? [{ who: 'user', text: 'Bitte übersetzen.' }] : [];
+}
+
 /** Was der Dokument-Entwurf zeigt – mit Datei bzw. verfasst. (`source` ist nur, woher die Datei kommt.) */
 const FILED = ['file', 'art', 'name', 'refs', 'viewers', 'source'];
-const COMPOSED = [...FILED, 'turns', 'current', 'signers'];
+const COMPOSED = [...FILED, 'turns', 'current', 'signers', 'language', 'translate'];
 
 function listed(raw: unknown): number {
   let list = raw;

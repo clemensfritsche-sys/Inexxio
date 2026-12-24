@@ -354,7 +354,7 @@ export interface paths {
         };
         /**
          * Public Contact
-         * @description Telefon, E-Mail und Anschrift der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
+         * @description Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
          */
         get: operations["public_contact_api_v1_public_contact_get"];
         put?: never;
@@ -849,7 +849,8 @@ export interface paths {
         /**
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
-         *     über die befristete Adresse, die das Dokument ausgibt.
+         *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -1398,7 +1399,7 @@ export interface paths {
         put?: never;
         /**
          * Accept
-         * @description **Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+         * @description **Zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
          *     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).
          */
         post: operations["accept_api_v1_public_document__token___nr__accept_post"];
@@ -1516,6 +1517,26 @@ export interface paths {
          * @description Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz).
          */
         get: operations["list_channels_api_v1_erp_messages_channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Letter
+         * @description Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht.
+         */
+        get: operations["mail_letter_api_v1_erp_messages_letter_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5170,7 +5191,7 @@ export interface paths {
         put?: never;
         /**
          * Make Conformity
-         * @description Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt
+         * @description Die Konformitätserklärung eines Stücks erstellen – in der gewählten Sprache, mit einem Block für die bevollmächtigte Person; sie gilt
          *     erst unterschrieben.
          */
         post: operations["make_conformity_api_v1_erp_orders__object_id__finish_conformity_post"];
@@ -5791,6 +5812,26 @@ export interface paths {
          * @description Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet.
          */
         put: operations["set_currency_api_v1_erp_orders__object_id__money_currency_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Language
+         * @description Die Sprache der Papiere und Mails eines Auftrags an die Partei setzen (Offerte, Rechnung, Gutschrift, Mahnung, Quittung) – vorbelegt mit der Sprache der Person, jederzeit änderbar; was ausgestellt ist, bleibt, wie es ist.
+         */
+        put: operations["set_language_api_v1_erp_orders__object_id__money_language_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8062,6 +8103,11 @@ export interface components {
              * @description Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm.
              */
             replaces?: number | null;
+            /**
+             * Translates
+             * @description Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original.
+             */
+            translates?: number | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -8695,6 +8741,10 @@ export interface components {
             email: string;
             /** Phone */
             phone: string | null;
+            /** Opening Hours */
+            opening_hours?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
             /**
              * Website
              * @default
@@ -8788,6 +8838,18 @@ export interface components {
              */
             phone?: string | null;
             /**
+             * Opening Hours
+             * @description Öffnungszeiten, wie sie auf der Website stehen – «Mo–Fr 07:30–17:00» oder «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»; leer = keine. Nur eigene Gesellschaft.
+             * @example Mo–Fr 07:30–17:00
+             */
+            opening_hours?: string | null;
+            /**
+             * Maps Url
+             * @description Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.
+             * @example https://maps.app.goo.gl/AbC123
+             */
+            maps_url?: string | null;
+            /**
              * Is Own
              * @description Eine unserer Gesellschaften? Nur ein Admin setzt das.
              */
@@ -8856,6 +8918,16 @@ export interface components {
             reference?: components["schemas"]["ReferenceIn"] | null;
             /** @description Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe. */
             machine?: components["schemas"]["MachineIn"] | null;
+            /**
+             * Language
+             * @description Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch.
+             */
+            language?: ("de" | "fr" | "en" | "it") | null;
+            /**
+             * Translate
+             * @description Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei.
+             */
+            translate?: number | null;
         };
         /**
          * ComposeOut
@@ -8893,6 +8965,18 @@ export interface components {
              * @default []
              */
             signers: components["schemas"]["SignerOut"][];
+            /**
+             * Language
+             * @description Die Sprache dieses Papiers.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+            /**
+             * Differences
+             * @description Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz.
+             */
+            differences?: string[];
         };
         /**
          * ConfirmIn
@@ -8905,6 +8989,24 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * ConformityIn
+         * @description Eine Konformitätserklärung: für welches Stück, in welcher Sprache.
+         */
+        ConformityIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Language
+             * @description Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
         };
         /**
          * ConformityOut
@@ -9288,7 +9390,7 @@ export interface components {
             rates?: components["schemas"]["CreditRateIn"][];
             /**
              * Reason
-             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier.
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier; frei Geschriebenes in der Sprache des Belegs (`language`), die Beispiele übersetzt das ERP.
              */
             reason: string;
         };
@@ -9733,6 +9835,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -9791,6 +9895,16 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
         };
         /**
          * DocumentEntry
@@ -9873,6 +9987,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
         };
         /**
          * DoorOut
@@ -10539,7 +10655,7 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung».
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung», in der Sprache des Belegs (`language`).
              */
             text?: string | null;
             /**
@@ -10612,6 +10728,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -10670,6 +10788,16 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
             /**
              * Values
              * @default {}
@@ -11604,6 +11732,18 @@ export interface components {
             landed: string;
         };
         /**
+         * LanguageIn
+         * @description **Die Sprache der Papiere eines Auftrags** – vorbelegt mit der Sprache der Person, jederzeit änderbar.
+         */
+        LanguageIn: {
+            /**
+             * Language
+             * @description Die Sprache der nächsten Papiere und ihrer Mails: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Ausgestellte Papiere bleiben. Das ERP übersetzt nur seine eigenen Wörter – die Positionen schreibst du in dieser Sprache.
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+        };
+        /**
          * LateSettleIn
          * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
          */
@@ -11996,7 +12136,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen).
+             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text: string;
             /**
@@ -12199,7 +12339,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung (1–500 Zeichen).
+             * @description Die Bezeichnung (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text?: string | null;
             /**
@@ -12591,6 +12731,27 @@ export interface components {
             kind: "risk" | "manual";
         };
         /**
+         * MailLetterOut
+         * @description Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail.
+         */
+        MailLetterOut: {
+            /**
+             * Language
+             * @description Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die Personen im «An» verschiedene Sprachen, Deutsch.
+             */
+            language: string;
+            /**
+             * Hello
+             * @description Das Wort der Anrede («Guten Tag»).
+             */
+            hello: string;
+            /**
+             * Closing
+             * @description Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»).
+             */
+            closing: string;
+        };
+        /**
          * MailOut
          * @description Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt.
          */
@@ -12626,6 +12787,29 @@ export interface components {
         MailPreview: {
             /** Html */
             html: string;
+        };
+        /**
+         * MailWordsOut
+         * @description **Womit eine Mail zu einem Papier beginnt** – in der Sprache des Belegs; die Person ändert es in der Eingabe.
+         */
+        MailWordsOut: {
+            /**
+             * Hello
+             * @description Die Anrede mit dem Namen («Bonjour Anne Dupont»).
+             */
+            hello: string;
+            /**
+             * Receipt
+             * @description Das Wort «Quittung» für den Betreff.
+             */
+            receipt: string;
+            /**
+             * Leads
+             * @description Der erste Satz je Papier; {name} ist der Auftrag, {invoice} die Rechnung.
+             */
+            leads: {
+                [key: string]: string;
+            };
         };
         /**
          * MailWriteIn
@@ -12815,7 +12999,7 @@ export interface components {
             subject?: string | null;
             /**
              * Body
-             * @description Der Text.
+             * @description Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.
              * @default
              */
             body: string;
@@ -12846,7 +13030,7 @@ export interface components {
             invoice?: components["schemas"]["InvoiceIn"] | null;
             /**
              * Closing
-             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.
+             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten.
              */
             closing?: string | null;
             /**
@@ -13151,6 +13335,21 @@ export interface components {
             rate_hint?: string | null;
             /** Due Days */
             due_days: number;
+            /**
+             * Language
+             * @description Die Sprache der Papiere an die Partei (de, fr, en, it) – neue Positionen (`text`) in dieser Sprache schreiben; das ERP übersetzt sie nicht.
+             * @default de
+             */
+            language: string;
+            /**
+             * Language Hint
+             * @description Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist.
+             */
+            language_hint?: string | null;
+            /** @description Womit eine Mail zu einem Papier dieses Auftrags beginnt. */
+            mail?: components["schemas"]["MailWordsOut"] | null;
+            /** @description Dasselbe für die Mail mit der Quittung – in deren Sprache. */
+            receipt_mail?: components["schemas"]["MailWordsOut"] | null;
             /**
              * Lines
              * @default []
@@ -14107,6 +14306,27 @@ export interface components {
             count: number;
         };
         /**
+         * OpeningSpan
+         * @description Offen an diesen Tagen von … bis.
+         */
+        OpeningSpan: {
+            /**
+             * Days
+             * @description Wochentage, 1 = Montag bis 7 = Sonntag.
+             */
+            days: number[];
+            /**
+             * Opens
+             * @description Beginn, z. B. «07:30».
+             */
+            opens: string;
+            /**
+             * Closes
+             * @description Ende, z. B. «17:00».
+             */
+            closes: string;
+        };
+        /**
          * OrderHoursOut
          * @description Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe.
          */
@@ -14515,9 +14735,15 @@ export interface components {
             reply: string;
             /**
              * Art
-             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»
+             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man es im ERP
              */
             art: string;
+            /**
+             * Word
+             * @description Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. «Contrat» – sie steht gross im Kopf
+             * @default
+             */
+            word: string;
             /**
              * Name
              * @description Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»
@@ -15659,6 +15885,32 @@ export interface components {
             /** Field */
             field?: string | null;
         };
+        /**
+         * PublicAddress
+         * @description Die Anschrift in Teilen – für die Angaben der Website an Suchmaschinen.
+         */
+        PublicAddress: {
+            /**
+             * Street
+             * @description Strasse und Hausnummer.
+             */
+            street: string;
+            /**
+             * Zip
+             * @description Postleitzahl.
+             */
+            zip: string;
+            /**
+             * City
+             * @description Ort.
+             */
+            city: string;
+            /**
+             * Country
+             * @description Land als ISO-Code mit 2 Buchstaben.
+             */
+            country: string;
+        };
         /** PublicContact */
         PublicContact: {
             /** Country */
@@ -15675,6 +15927,14 @@ export interface components {
             email: string | null;
             /** Address Lines */
             address_lines: string[];
+            address?: components["schemas"]["PublicAddress"] | null;
+            /**
+             * Opening Hours
+             * @default []
+             */
+            opening_hours: components["schemas"]["OpeningSpan"][];
+            /** Maps Url */
+            maps_url?: string | null;
         };
         /**
          * PublicDocument
@@ -21397,6 +21657,8 @@ export interface operations {
             query?: {
                 /** @description Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments. */
                 s?: string;
+                /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
+                nr?: number | null;
             };
             header?: never;
             path: {
@@ -22465,6 +22727,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelOut"][];
+                };
+            };
+        };
+    };
+    mail_letter_api_v1_erp_messages_letter_get: {
+        parameters: {
+            query: {
+                /** @description Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels. */
+                channel: string;
+                /** @description Objektnummern der Personen im «An». */
+                to?: number[];
+                /** @description Objektnummern der Dokumente, die sie trägt. */
+                documents?: number[];
+                /** @description Objektnummer des Auftrags, dessen Papier sie stellt. */
+                order?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -28823,7 +29123,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__schemas__finish__PieceIn"];
+                "application/json": components["schemas"]["ConformityIn"];
             };
         };
         responses: {
@@ -29988,6 +30288,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CurrencyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_language_api_v1_erp_orders__object_id__money_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageIn"];
             };
         };
         responses: {

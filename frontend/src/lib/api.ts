@@ -567,10 +567,11 @@ class ApiClient {
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
                   signers?: number[], contract?: number,
                   reference?: In<'post', '/api/v1/erp/documents/compose'>['reference'],
-                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine']) {
-    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine };
-    // Risikobeurteilung und Anleitung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
-    if (machine && turns?.length) {
+                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine'],
+                  more: Pick<In<'post', '/api/v1/erp/documents/compose'>, 'language' | 'refs' | 'translate'> = {}) {
+    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine, ...more };
+    // Ein Papier für die Maschine und eine Übersetzung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
+    if ((machine || more.translate) && turns?.length) {
       return this.talkDoor().then((base) => this.request<Res<'post', '/api/v1/erp/documents/compose'>>(
         '/api/v1/erp/documents/compose', { method: 'POST', body: JSON.stringify(body) }, 'json', base));
     }
@@ -995,6 +996,11 @@ class ApiClient {
   setTimeRules(company: number, body: In<'put', '/api/v1/erp/time/companies/{object_id}/rules'>, year: number) {
     return this.call('put', '/api/v1/erp/time/companies/{object_id}/rules',
       { path: { object_id: company }, query: { year }, body });
+  }
+
+  /** Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede, Gruss, wie sie hinausgeht. */
+  mailLetter(channel: string, to: number[], documents: number[], order?: number) {
+    return this.call('get', '/api/v1/erp/messages/letter', { query: { channel, to, documents, order } });
   }
 
   messageChannels(req?: Req) {
@@ -1533,8 +1539,8 @@ class ApiClient {
   }
 
   /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */
-  makeConformity(objectId: number, piece: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece } });
+  makeConformity(objectId: number, piece: number, language: Lang) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece, language } });
   }
 
   /** **Befund ohne Nachweis bestätigen** (R47) – nie, wer es machte. */
@@ -1725,6 +1731,11 @@ class ApiClient {
   /** **Die Währung des Belegs** (E5b-1) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben Zahlen. */
   setOrderCurrency(objectId: number, currency: 'CHF' | 'EUR') {
     return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
+  }
+
+  /** **Die Sprache der Papiere** eines Auftrags – immer änderbar; ausgestellte bleiben. */
+  setOrderLanguage(objectId: number, language: 'de' | 'fr' | 'en' | 'it') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/language', { path: { object_id: objectId }, body: { language } });
   }
 
   /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */
@@ -2084,6 +2095,8 @@ class ApiClient {
     viewers?: number[] | null;
     /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
     replaces?: number | null;
+    /** Übersetzt dieses Dokument: es hängt danach an ihm und erbt dessen Schloss, wenn keines gesagt ist. */
+    translates?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -2098,6 +2111,7 @@ class ApiClient {
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
     if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
     if (data.replaces) form.append('replaces', String(data.replaces));
+    if (data.translates) form.append('translates', String(data.translates));
     return this.upload('/api/v1/erp/documents', form);
   }
 

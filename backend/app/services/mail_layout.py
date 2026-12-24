@@ -52,20 +52,22 @@ from urllib.parse import quote, urlparse
 
 from ..core.config import get_settings
 from ..domain import communication as dc
+from ..domain import tongue
+from ..domain.tongue import say
 from ..domain.words import joined
 
 BRAND = "INEXXIO"
 #: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
 #: «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner» (``inexxio-horizontal-tagline-*``,
-#: Design System) – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
+#: Design System), je Sprache der Mail ein eigenes – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
 #: Modus die Farben um, Bilder nicht: so bleiben die Logos in jedem Modus lesbar, ohne helle und
 #: dunkle Fassung. ◄◄ Ältere Bilder (``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = "/mail/briefkopf-f2c607d3.png"
+HEAD = {"de": "/mail/briefkopf-f2c607d3.png", "fr": "/mail/briefkopf-fr-5059135c.png",
+        "en": "/mail/briefkopf-en-6687aa6e.png", "it": "/mail/briefkopf-it-b1e67334.png"}
 HEAD_W, HEAD_H = 600, 64
-HEAD_ALT = "INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner"
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -418,12 +420,18 @@ def _rule() -> str:
             f'height:{AIR}px">&nbsp;</td></tr></table>')
 
 
-def _letterhead(base: str) -> str:
+def head_alt(lang: str) -> str:
+    """Was der Briefkopf sagt – wo ein Programm keine Bilder zeigt."""
+    with tongue.speaking(lang):
+        return say("INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner")
+
+
+def _letterhead(base: str, lang: str) -> str:
     """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
     in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
     return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["top"]}"><a href="{escape(base)}"{NEW} '
-            f'style="display:block"><img src="{base}{HEAD}" '
-            f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
+            f'style="display:block"><img src="{base}{HEAD[tongue.of(lang)]}" '
+            f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;width:100%;'
             f'max-width:{HEAD_W}px;height:auto;border:0;{_EDGE["top"]}"></a></td></tr>')
 
 
@@ -446,6 +454,15 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
     return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
             f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
             f'{FOOT_SEP.join(parts)}{off}</td></tr>')
+
+
+_LANG = re.compile(r'<html lang="(\w+)"')
+
+
+def language_of(html: Optional[str]) -> str:
+    """Die Sprache einer gebauten Mail – sie steht in ihr selbst (``<html lang>``)."""
+    found = _LANG.search(html or "")
+    return tongue.of(found.group(1) if found else None)
 
 
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
@@ -480,6 +497,6 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         '<table role="presentation" class="ix-card ix-line" width="100%" cellpadding="0" '
         f'cellspacing="0" style="background:#FFFFFF;border:1px solid {LINE};'
         f'border-radius:{CARD_R}px;border-collapse:separate;overflow:hidden">'
-        f'{_letterhead(base)}{body}{_promo(lang)}'
+        f'{_letterhead(base, lang)}{body}{_promo(lang)}'
         f'</table></td></tr>{_footer(firm, unsubscribe)}</table><!--[if mso]></td></tr></table><![endif]-->'
         '</td></tr></table></body></html>')

@@ -128,6 +128,8 @@ interface OrgForm {
   uid_number: string;
   vat_number: string;
   phone: string;
+  opening_hours: string;
+  maps_url: string;
   iban: string;
 }
 
@@ -144,6 +146,8 @@ function buildForm(s: CompanySettings): OrgForm {
     uid_number: s.uid_number ?? '',
     vat_number: s.vat_number ?? '',
     phone: s.phone ?? '',
+    opening_hours: s.opening_hours ?? '',
+    maps_url: s.maps_url ?? '',
     iban: s.iban ?? '',
   };
 }
@@ -201,6 +205,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
           street: v.street, street_nr: nn(v.street_nr),
           zip_code: v.zip_code, city: v.city, country: v.country,
           vat_number: nn(v.vat_number), phone: nn(v.phone),
+          opening_hours: nn(v.opening_hours), maps_url: nn(v.maps_url),
           iban: nn(v.iban), currency: v.currency,
         });
       }
@@ -386,6 +391,13 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
                   placeholder="+41 44 000 00 00" required onEnter={saveNow} />
               )}
             </div>
+            {/* Beides liest die Website: für Besucher und für Google und Bing (`domain/opening`). */}
+            <Field name="opening_hours" label="Öffnungszeiten" value={form.opening_hours} onChange={str('opening_hours')}
+              placeholder="Mo–Fr 07:30–17:00" onEnter={saveNow}
+              info="So stehen sie auf der Website. Mehrere Zeiten mit Komma: «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»." />
+            <Field name="maps_url" label="Google-Maps-Profil" value={form.maps_url} onChange={str('maps_url')} type="url"
+              placeholder="https://maps.app.goo.gl/…" onEnter={saveNow}
+              info="In Google Maps das Profil öffnen, «Teilen», «Link kopieren». Daran erkennen Google und Bing, dass Website und Profil dieselbe Firma sind – mit der nächsten Auslieferung der Website." />
             {/* Website: abgeleitet aus dem Deployment, nicht editierbar. */}
             {own && <ReadField label="Website" link={base.website ?? undefined} value={base.website ? undefined : NOTHING} />}
           </Card>}

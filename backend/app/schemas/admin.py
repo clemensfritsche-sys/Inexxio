@@ -3,6 +3,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from ..domain import opening
+
 
 class CompanySettingsUpdate(BaseModel):
     """Änderbare Felder einer Firma. Die Kontakt-E-Mail einer eigenen Gesellschaft schreibt
@@ -26,6 +28,8 @@ class CompanySettingsUpdate(BaseModel):
     vat_number: Optional[str] = Field(None, description="MWST-Nummer – nur eigene Gesellschaft.")
     iban: Optional[str] = Field(None, description="IBAN für Zahlungen an uns – nur eigene Gesellschaft.")
     phone: Optional[str] = Field(None, description="Telefon der eigenen Gesellschaft.")
+    opening_hours: Optional[str] = Field(None, max_length=200, description=f"Öffnungszeiten, wie sie auf der Website stehen – {opening.EXAMPLE}; leer = keine. Nur eigene Gesellschaft.", examples=["Mo–Fr 07:30–17:00"])
+    maps_url: Optional[str] = Field(None, max_length=1000, description="Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.", examples=["https://maps.app.goo.gl/AbC123"])
     #: «Eigenes Unternehmen» – setzt nur ein Admin (``sites.apply_update``).
     is_own: Optional[bool] = Field(None, description="Eine unserer Gesellschaften? Nur ein Admin setzt das.")
 
@@ -173,6 +177,8 @@ class CompanySettingsResponse(BaseModel):
     iban: Optional[str] = None
     email: str
     phone: Optional[str]
+    opening_hours: Optional[str] = None
+    maps_url: Optional[str] = None
     # **Abgeleitet, nicht gepflegt**: die Adresse dieser Installation (``FRONTEND_BASE_URL``).
     website: str = ""
     #: Wer zu dieser Firma gehört – abgeleitet aus der Zuordnung an der Person.

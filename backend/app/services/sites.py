@@ -25,19 +25,19 @@ from ..models import CompanySettings, CompanyTerritory
 from . import geography
 from .objects import next_object_id
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
-from ..domain import countries
+from ..domain import countries, opening
 from ..domain import uid as uid_fmt
 
 # Was JEDE Gesellschaft selbst trägt (eine juristische Einheit, auch EIN/Steuer/Bank der
 # US-Gesellschaft). Feldnamen = DB-Spalten. Nur, was ein Beleg, das Impressum oder eine
-# Regel nennt – darum dürfen alle **Pflicht** sein; Zahlungsfrist und Skonto gehören in
+# Regel nennt – darum dürfen alle **Pflicht** sein (ausser den zwei letzten: sie zeigt nur die Website); Zahlungsfrist und Skonto gehören in
 # die Offerte. ``website`` ist abgeleitet (``website_url``).
 ENTITY_FIELDS = (
     "company_name", "legal_form",
     "street", "street_nr", "zip_code", "city", "country",
     "currency",
     "uid_number", "vat_number",
-    "phone",
+    "phone", "opening_hours", "maps_url",
 )
 # ``email`` fehlt bewusst: die Kontakt-E-Mail einer eigenen Gesellschaft IST ihr Postfach
 # (gesetzt beim Verbinden, geleert beim Trennen, ``services/mailbox``).
@@ -355,6 +355,10 @@ def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> N
             # International, wie überall (``services/phone.tidy``) – mit dem Land der Gesellschaft.
             from . import phone as tel
             value = tel.tidy(value, data.get("country") or company.country)
+        if key == "opening_hours":
+            value = opening.tidy(value)
+        if key == "maps_url":
+            value = opening.maps_link(value)
         if key == "iban":
             # Eine Stelle für jede IBAN (``domain/iban``): Form und Prüfziffer. Eine QR-IBAN nimmt
             # sie an, der Einzahlungsschein aber nicht (``qrbill.problem``: er trägt die Creditor

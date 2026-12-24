@@ -15,7 +15,7 @@ die heute schon jedes Bild trägt. ``file_id`` zeigt darauf; nach dem Löschen i
 from datetime import date, datetime
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, text
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +25,7 @@ from .base import SoftDeleteMixin, TimestampMixin
 
 class Document(Base, TimestampMixin):
     __tablename__ = "documents"
+    __table_args__ = (CheckConstraint("language IN ('de', 'fr', 'en', 'it')", name="ck_documents_language"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     object_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True, nullable=False)
@@ -50,6 +51,8 @@ class Document(Base, TimestampMixin):
     facts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     #: E13 (R47): «gültig bis» – eine Angabe am Dokument (Zeugnis, Kalibrierschein); leer = ohne Frist.
     valid_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    #: Die Sprache (``domain/tongue``) – leer = Deutsch, bei einem Scan unbekannt. Gezeigt wird sie nur, wenn nicht Deutsch.
+    language: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
     #: Wer freigegeben hat (``user_profiles.id``).
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     #: ►►► **Das Schloss** (``services/viewers``): wer es sehen darf – Objektnummern von

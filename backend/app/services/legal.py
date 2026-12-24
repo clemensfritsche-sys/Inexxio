@@ -32,7 +32,9 @@ from typing import Any, Optional
 
 from ..core import clock
 from . import address, sites
+from ..domain import tongue
 from ..domain.errors import Invalid, NotFound
+from ..domain.tongue import say
 
 DIR = Path(__file__).resolve().parent.parent / "assets" / "legal"
 
@@ -43,17 +45,6 @@ KINDS: dict[str, tuple[str, str]] = {
     "impressum": ("Impressum", "Impressum"),
 }
 AGB = "agb"
-
-#: ►► **Die Übersetzungen** – je Sprache das grosse Wort und was die Vorlage sonst um den Text setzt. ◄◄
-#: Der Titel steht in der Übersetzung selbst. Dieselben Wörter wie im Fuss der Website.
-WORDS: dict[str, dict[str, str]] = {
-    "fr": {"agb": "CG", "datenschutz": "Protection des données", "impressum": "Mentions légales",
-           "from": "Valable dès le", "as_of": "État au", "page": "Page {page} sur {of}"},
-    "it": {"agb": "CG", "datenschutz": "Protezione dei dati", "impressum": "Colophon",
-           "from": "Valido dal", "as_of": "Stato al", "page": "Pagina {page} di {of}"},
-    "en": {"agb": "Terms", "datenschutz": "Privacy", "impressum": "Legal notice",
-           "from": "Valid from", "as_of": "As of", "page": "Page {page} of {of}"},
-}
 
 _SLOT = re.compile(r"\{\{\s*([a-z]+)\s*\}\}")
 
@@ -72,7 +63,8 @@ class Text:
     title: str
     intro: list[str] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
-    lang: str = "de"
+    #: In dieser Sprache steht der Text da – die Wörter um ihn herum sagt ``domain/tongue``.
+    lang: str = tongue.SOURCE
 
     @property
     def key(self) -> str:
@@ -85,18 +77,14 @@ class Text:
 
     @property
     def word(self) -> str:
-        return WORDS[self.lang][self.kind] if self.lang in WORDS else KINDS[self.kind][0]
+        with tongue.speaking(self.lang):
+            return say(KINDS[self.kind][0])
 
     @property
     def date_label(self) -> str:
         """AGB gelten ab einem Tag; Datenschutz und Impressum haben einen Stand."""
-        if self.lang in WORDS:
-            return WORDS[self.lang]["from" if self.kind == AGB else "as_of"]
-        return "Gültig ab" if self.kind == AGB else "Stand"
-
-    @property
-    def page_label(self) -> str:
-        return WORDS[self.lang]["page"] if self.lang in WORDS else "Seite {page} von {of}"
+        with tongue.speaking(self.lang):
+            return say("Gültig ab") if self.kind == AGB else say("Stand")
 
 
 def versions(kind: str) -> list[date]:
@@ -108,6 +96,12 @@ def versions(kind: str) -> list[date]:
         except ValueError:
             continue
     return sorted(out)
+
+
+def page_url(kind: str) -> str:
+    """Die Seite eines Rechtstexts auf der Website, in der Sprache des Papiers, das sie nennt: «…/agb», «…/agb?lang=fr»."""
+    lang = tongue.current()
+    return f"{sites.website_url()}/{kind}" + ("" if lang == tongue.SOURCE else f"?lang={lang}")
 
 
 def current(kind: str = AGB, on: Optional[date] = None,
@@ -123,7 +117,7 @@ def current(kind: str = AGB, on: Optional[date] = None,
 
 def translation(kind: str, version: Any, lang: Optional[str]) -> Optional[str]:
     """Die Übersetzung **dieser** Fassung – oder ``None`` (Deutsch, unbekannte Sprache, eine ältere Fassung)."""
-    if lang not in WORDS or version not in versions(kind):
+    if lang == tongue.SOURCE or lang not in tongue.LANGUAGES or version not in versions(kind):
         return None
     path = DIR / kind / f"{version.isoformat()}.{lang}.md"
     return path.read_text(encoding="utf-8") if path.exists() else None
@@ -142,7 +136,7 @@ def fill(text: str, values: dict[str, str]) -> str:
 
 def parse(kind: str, valid_from: date, text: str, lang: Optional[str] = None) -> Text:
     """Markdown in Einleitung und Abschnitte – nur die Formen, die die Dateien kennen."""
-    doc = Text(kind=kind, valid_from=valid_from, title=KINDS[kind][1], lang=lang or "de")
+    doc = Text(kind=kind, valid_from=valid_from, title=KINDS[kind][1], lang=lang or tongue.SOURCE)
     section: Optional[Section] = None
     for raw in text.splitlines():
         line = raw.strip()

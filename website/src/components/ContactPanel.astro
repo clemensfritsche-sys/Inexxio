@@ -2,18 +2,20 @@
 /**
  * Direkter Kontakt unter dem Formular (v4): links der Ansprechpartner – freigestellt, wie überall
  * auf der Website, kein runder Ausschnitt –, rechts eine
- * Liste aus Haarlinien – Telefon, E-Mail, Anschrift mit «Route öffnen».
+ * Liste aus Haarlinien – Telefon, Öffnungszeiten, E-Mail, Anschrift mit «Route öffnen».
  * Alles aus dem ERP (scripts/contact.ts tauscht die Vorgabe dieses Builds); die Route öffnet
  * Google Maps in einem NEUEN Tab – die Website bleibt offen (#1145).
  */
 import { site, contactEmail } from '../config/site.mjs';
 import { plain } from '../lib/text.mjs';
+import { hourLines } from '../lib/hours.mjs';
 import { kontakt } from '../content/kontakt';
 import Icon from './Icon.astro';
 import { t } from '../i18n/t.mjs';
-const T = t('ui', { route: 'Route öffnen' });
+const T = t('ui', { route: 'Route öffnen', hours: 'Öffnungszeiten', days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] });
 import Photo from './Photo.astro';
 const a = site.address;
+const hours = hourLines(site.hours, T.days);
 const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${a.street}, ${a.zip} ${a.city}`)}`;
 ---
 <div class="cpanel">
@@ -25,6 +27,10 @@ const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURICom
     <li>
       <Icon name="phone" size={18} />
       <span><a class="cpanel__strong tnum" href={`tel:${site.phone.e164}`}>{site.phone.display}</a><span class="cpanel__hint">{kontakt.person.text}</span></span>
+    </li>
+    <li hidden={!hours.length} data-erp="hours" data-days={JSON.stringify(T.days)}>
+      <Icon name="clock" size={18} />
+      <span><span class="cpanel__hours tnum">{hours.map((line) => <span>{line}</span>)}</span><span class="cpanel__hint">{T.hours}</span></span>
     </li>
     <li>
       <Icon name="mail" size={18} />
@@ -51,6 +57,8 @@ const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURICom
   .cpanel__name span { color: var(--ink-3); }
   .cpanel__list { list-style: none; padding: 0; border-bottom: 1px solid var(--line); }
   .cpanel__list li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; color: var(--ink); }
+  .cpanel__hours { font-weight: 600; }
+  .cpanel__hours > :global(span) { display: block; }
   .cpanel__list li > :global(.icon) { flex: none; margin-top: 2px; }
   .cpanel__list li > span { min-width: 0; overflow-wrap: anywhere; }
   .cpanel__strong { font-weight: 600; color: var(--ink); text-decoration: none; }

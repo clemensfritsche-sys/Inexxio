@@ -320,10 +320,10 @@
   "Diese Offerte ist am {tag} abgelaufen.": "Questa offerta è scaduta il {tag}.",
   "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "Questa offerta non è più valida – ne verrà emessa una nuova.",
   "Angenommen von {name} am {tag}": "Accettata da {name} il {tag}",
-  "Bitte rufen Sie uns an:": "Vi preghiamo di chiamarci:",
-  "Mit Ihrem Namen nehmen Sie die Offerte {nr} an.": "Con il vostro nome accettate l’offerta {nr}.",
+  "Bitte rufen Sie uns an:": "La preghiamo di chiamarci:",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} an.": "Indicando il suo nome accetta l’offerta {nr}.",
   "Gültig bis {tag}.": "Valida fino al {tag}.",
-  "Ihr Name": "Il vostro nome",
+  "Ihr Name": "Il suo nome",
   "Zahlungspflichtig annehmen": "Ordine con obbligo di pagare",
   "Abgelehnt von {name} am {tag}": "Rifiutata da {name} il {tag}",
   "Preis": "Prezzo",
@@ -348,5 +348,6 @@
   "Übersetzung. Massgebend ist die deutsche Fassung.": "Traduzione. Fa fede la versione tedesca.",
   "Deutsche Fassung": "Versione tedesca",
   "Der Text lässt sich gerade nicht laden.": "Al momento il testo non può essere caricato.",
-  "Bitte laden Sie die Seite in einem Moment neu.": "Ricarichi la pagina tra un momento."
+  "Bitte laden Sie die Seite in einem Moment neu.": "Ricarichi la pagina tra un momento.",
+  "Als PDF speichern": "Salvare come PDF"
 }

@@ -56,13 +56,18 @@ _CUSTOMS_HELP = ("Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit
                  "Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.")
 
 
+#: Das ERP übersetzt keinen freien Text (Mensch und KI lesen es am Feld).
+_LANGUAGE_HELP = (", in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der "
+                  "Person) – das ERP übersetzt sie nicht.")
+
+
 class LineIn(BaseModel):
     """**Eine Position** am Beleg des Auftrags – Ware oder Arbeit."""
 
     kind: LineKind = Field(description=_KIND_HELP)
     work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: str = Field(min_length=1, max_length=500, description="Die Bezeichnung, wie sie auf "
-                      "der Rechnung steht (1–500 Zeichen).")
+                      "der Rechnung steht (1–500 Zeichen)" + _LANGUAGE_HELP)
     quantity: str = Field("1", max_length=20, description="Die Menge, grösser als 0, höchstens "
                           "drei Nachkommastellen («1», «2.5», «1'000»).")
     unit: Optional[str] = Field(None, max_length=20, description=(
@@ -86,7 +91,7 @@ class LinePatch(BaseModel):
     kind: Optional[LineKind] = Field(None, description=_KIND_HELP)
     work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: Optional[str] = Field(None, min_length=1, max_length=500,
-                                description="Die Bezeichnung (1–500 Zeichen).")
+                                description="Die Bezeichnung (1–500 Zeichen)" + _LANGUAGE_HELP)
     quantity: Optional[str] = Field(None, max_length=20,
                                     description="Die Menge, grösser als 0 («1», «2.5»).")
     unit: Optional[str] = Field(None, max_length=20, description=(
@@ -216,7 +221,7 @@ class CreditIn(BaseModel):
                                       "Betrag brutto.")
     reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description=(
         f"Der Grund (Pflicht, höchstens {_m.REASON_MAX} Zeichen), z. B. {', '.join(_m.CREDIT_REASONS)} – er "
-        "steht auf dem Papier."))
+        "steht auf dem Papier; frei Geschriebenes in der Sprache des Belegs (`language`), die Beispiele übersetzt das ERP."))
 
 
 class FeeIn(BaseModel):
@@ -224,7 +229,7 @@ class FeeIn(BaseModel):
 
     text: Optional[str] = Field(None, min_length=1, max_length=500, description=(
         f"Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «{_m.FEE_TEXT}» bzw. bei der "
-        f"Annullierungsentschädigung «{_m.FEE_KINDS[_m.FEE_DAMAGES]}»."))
+        f"Annullierungsentschädigung «{_m.FEE_KINDS[_m.FEE_DAMAGES]}», in der Sprache des Belegs (`language`)."))
     net: str = Field(max_length=20, description="Der Betrag NETTO in der Währung des Belegs, grösser als 0 "
                      "(«500.00»).")
     kind: Optional[str] = Field(None, max_length=20, description=(
@@ -335,6 +340,23 @@ class CurrencyIn(BaseModel):
     currency: Literal["CHF", "EUR"] = Field(description="CHF oder EUR (der QR-Zahlteil kennt nur sie). Die Preise "
                                             "bleiben Zahlen – sie werden nicht umgerechnet. Fest ab dem ersten Papier "
                                             "(Offerte, Rechnung, Quittung).")
+
+
+class LanguageIn(BaseModel):
+    """**Die Sprache der Papiere eines Auftrags** – vorbelegt mit der Sprache der Person, jederzeit änderbar."""
+
+    language: Literal["de", "fr", "en", "it"] = Field(description=(
+        "Die Sprache der nächsten Papiere und ihrer Mails: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. "
+        "Ausgestellte Papiere bleiben. Das ERP übersetzt nur seine eigenen Wörter – die Positionen schreibst du in dieser "
+        "Sprache."))
+
+
+class MailWordsOut(BaseModel):
+    """**Womit eine Mail zu einem Papier beginnt** – in der Sprache des Belegs; die Person ändert es in der Eingabe."""
+
+    hello: str = Field(description="Die Anrede mit dem Namen («Bonjour Anne Dupont»).")
+    receipt: str = Field(description="Das Wort «Quittung» für den Betreff.")
+    leads: dict[str, str] = Field(description="Der erste Satz je Papier; {name} ist der Auftrag, {invoice} die Rechnung.")
 
 
 class RateIn(BaseModel):
@@ -758,6 +780,11 @@ class MoneyOut(BaseModel):
                                      "der Satz, dass er fehlt.")
     rate_hint: Optional[str] = Field(None, description="Woher der Kurs kommt.")
     due_days: int
+    language: str = Field("de", description="Die Sprache der Papiere an die Partei (de, fr, en, it) – neue Positionen (`text`) "
+                          "in dieser Sprache schreiben; das ERP übersetzt sie nicht.")
+    language_hint: Optional[str] = Field(None, description="Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist.")
+    mail: Optional[MailWordsOut] = Field(None, description="Womit eine Mail zu einem Papier dieses Auftrags beginnt.")
+    receipt_mail: Optional[MailWordsOut] = Field(None, description="Dasselbe für die Mail mit der Quittung – in deren Sprache.")
     lines: list[LineOut] = []
     #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag) – Schlüssel die Art,
     #: bei der Arbeit «work:workshop» bzw. «work:site».

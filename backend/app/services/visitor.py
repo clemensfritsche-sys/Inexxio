@@ -9,7 +9,7 @@ EINE Stelle für alle Türen ohne Anmeldung (Anfrage, Newsletter, Passkey-Anmeld
   aus**: darüber fällt nur das Teure weg (Anfrage: ohne KI und Bestätigung; Anmeldelink: über Firebase),
   oder sie liegt so hoch, dass sie nur die Datenbank schützt (Passkey).
 * ``allow_send`` – beides zusammen. Gezählt wird nur im Arbeitsspeicher dieser Instanz.
-* ``allow_link`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link, z. B. «Offerte
+* ``allow_link`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link, z. B. «Zahlungspflichtig
   annehmen»), dazu ``allow_all`` – das erst, wenn der Link gilt.
 * ``country`` – das Land des Besuchers (``geoip``), für die Gesellschaft, die ihm antwortet.
 """

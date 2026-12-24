@@ -6,6 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ..domain import finish as _f
+from .admin import Language
 
 _NR = "9-stellige Objektnummer"
 Target = Literal[tuple(_f.TARGETS)]  # type: ignore[valid-type]
@@ -33,6 +34,12 @@ class FinishUndoIn(BaseModel):
 class PieceIn(BaseModel):
     """Ein Stück – für ein Papier am Stück oder eine Position."""
     piece: int = Field(ge=100_000_001, le=999_999_999, description=f"{_NR} des Stücks.")
+
+
+class ConformityIn(PieceIn):
+    """Eine Konformitätserklärung: für welches Stück, in welcher Sprache."""
+    language: Language = Field("de", description="Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' "
+                                                 "Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.")
 
 
 class ProofConfirmIn(BaseModel):

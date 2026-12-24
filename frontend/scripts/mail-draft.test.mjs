@@ -35,6 +35,7 @@ test('die vorbelegte Anrede bleibt nicht in der Notiz – eine selbst geschriebe
   assert.equal(withoutGreeting(greetingFor('Kim Probe'), 'Kim Probe'), '');
   assert.equal(withoutGreeting(`${greetingFor('Kim Probe')}Liefert nur dienstags`, 'Kim Probe'), 'Liefert nur dienstags');
   assert.equal(withoutGreeting('Guten Tag zusammen', 'Kim Probe'), 'Guten Tag zusammen');
+  assert.equal(withoutGreeting(greetingFor('Kim Probe', 'Bonjour'), 'Kim Probe', 'Bonjour'), '');   // in der Sprache der Mail
 });
 
 test('was die KI nicht wusste, hält die Mail auf', () => {

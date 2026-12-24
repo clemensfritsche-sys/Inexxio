@@ -25,7 +25,7 @@ from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
-from ..services import conformity, pages, pieces, requirements as reqs, unsent
+from ..services import conformity, pages, pieces, requirements as reqs, translating, unsent
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
@@ -47,7 +47,7 @@ def summary(doc: Document, status: str, q: str = "") -> DocumentSummary:
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            snippet=docs.snippet(doc, q) if q else None,
-                           locked=doc.viewers is not None,
+                           locked=doc.viewers is not None, language=doc.language,
                            lock=list(doc.viewers) if doc.viewers is not None else None)
 
 
@@ -94,7 +94,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     base = summary(doc, docs.status_of(doc, sigs, at, blocks))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
-        file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
+        file_url=docs.erp_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
         pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
@@ -110,6 +110,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
         stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until, unsent_to=_unsent_to(db, doc),
+        may_translate=translating.translate_problem(doc) is None, confidential=bool(access.closed(db, [doc])),
     )
 
 
@@ -198,6 +199,9 @@ def file_document(
         "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand "
         "unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach "
         "an ihm.")),
+    translates: Optional[int] = Form(None, description=(
+        "Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das "
+        "Original.")),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
@@ -216,6 +220,12 @@ def file_document(
         raise Invalid(f"Das Feld «{aim.field}» setzt man hier nicht.", field="target.field")
     if came is not None and lock_ids is None:
         lock_ids = communication.readable(db, came[0], user).viewers
+    source_of = docs.readable(db, translates, user) if translates is not None else None
+    if source_of is not None:
+        translating.assert_original(source_of)
+        wanted = [*wanted, docs.RefIn(object_id=source_of.object_id)]
+        said = {**(said or {}), translating.ORIGINAL: source_of.object_id}
+        lock_ids = translating.locked(db, source_of, lock_ids, user)
     raw, mime, filename = _upload(files)
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
@@ -298,39 +308,64 @@ def compose(data: ComposeIn, db: Session = DB,
     """**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
     Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``)."""
-    if not data.turns and data.current is None:
+    if not data.turns and data.current is None and data.translate is None:
         raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
     # Referenz und Schloss gehören dem Entwurf – geprüft wie beim Freigeben, gespeichert erst dort.
     docs.check_refs(db, [docs.RefIn(object_id=i) for i in data.refs], field="refs")
     lock.clean(db, data.viewers, user.object_id)
+    if sum(x is not None for x in (data.contract, data.reference, data.machine, data.translate)) > 1:
+        raise Invalid("Nur eine Vorgabe: Arbeitsvertrag, Arbeitszeugnis, ein Papier für eine Maschine oder eine Übersetzung.",
+                      field="reference")
+    if data.translate is not None:
+        return _translation(db, user, data)
     # Das Feld «Unterschreiben» ist der Meister; ohne Feld (ein Vorschlag) die Nummern im Papier.
     chosen = (composing.chosen(db, data.signers, field="signers") if data.signers is not None
               else composing.chosen(db, [s.object_id for s in data.current.signers] if data.current else [],
                                     field="current"))
+    about = [*chosen, *(u for i in data.refs if (u := people.by_object_id(db, i)) is not None)] if data.turns else []
+    lang = composing.language_for(data.language, about, german=data.contract is not None or data.reference is not None)
     if not data.turns:
         paper = data.current
         composing.assert_title(paper, field="current.title")
     else:
-        if sum(x is not None for x in (data.contract, data.reference, data.machine)) > 1:
-            raise Invalid("Nur eine Vorgabe: Arbeitsvertrag, Arbeitszeugnis oder ein Papier für eine Maschine.",
-                          field="reference")
         machine = (conformity.draft(db, user, pieces.get(db, data.machine.piece), data.machine.kind)
                    if data.machine is not None else None)
         facts = (composing.employment_facts(db, user, data.contract) if data.contract is not None
                  else composing.reference_facts(db, user, data.reference.person, data.reference.sort)
                  if data.reference is not None else None)
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current, chosen=chosen, facts=facts, machine=machine)
+                                  current=data.current, chosen=chosen, facts=facts, machine=machine, lang=lang)
     db.flush()
     if paper is None:
-        return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
-            "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
+        return _no_paper(db, data.language or lang)
     signers = composing.who_signs(paper, chosen)
     # Schreibt die KI keinen Titel, sagt die Antwort es – die Person nennt ihn in der nächsten Runde.
     missing = composing.title_problem(paper) if data.turns else None
     return ComposeOut(reply=" ".join(x for x in (paper.reply, missing) if x), paper=paper.model_dump(),
-                      art=paper.art, name=paper.name, html=composing.render(db, paper, signers),
+                      art=paper.art, name=paper.name, html=composing.render(db, paper, signers, lang), language=lang,
                       signers=[SignerOut(**x) for x in signers])
+
+
+def _no_paper(db: Session, lang: str) -> ComposeOut:
+    return ComposeOut(ai=ai.available(db), language=lang, reply=ai.problem() or (
+        "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
+
+
+def _translation(db: Session, user: UserProfile, data: ComposeIn) -> ComposeOut:
+    """**Eine Übersetzung** (``services/translating``): der Text aus dem Original, der Satz mit seiner Nummer zuoberst, kein
+    Unterschriftsblock – und was beim Nachzählen abweicht."""
+    doc = docs.readable(db, data.translate, user)
+    lang = translating.assert_translate(doc, data.language)
+    source, paper = translating.original(db, doc), data.current
+    if data.turns or paper is None:
+        paper = translating.translate(db, actor=user, source=source, lang=lang, current=data.current,
+                                      turns=[composing.Turn(**t.model_dump()) for t in data.turns])
+        db.flush()
+    if paper is None:
+        return _no_paper(db, lang)
+    return ComposeOut(reply=" ".join(x for x in (paper.reply, composing.title_problem(paper)) if x), paper=paper.model_dump(),
+                      art=paper.art, name=paper.name, language=lang, differences=translating.differences(source, paper),
+                      html=composing.render(db, paper, [], lang, translating.note(doc, lang)))
 
 
 @router.post("/template", response_model=DocumentDetail)

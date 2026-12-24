@@ -40,8 +40,9 @@ from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import camt, gates, money, number, pay_reference, policy, vat_return
+from ..domain import camt, gates, money, number, pay_reference, policy, tongue, vat_return
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
+from ..domain.tongue import say
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, fx, journal, log, objects, periods, qrbill, record_labels, sites
 from . import money as beleg
@@ -1134,16 +1135,18 @@ def receipt_for(db: Session, voucher: Voucher) -> tuple[str, Optional[str]]:
     rows = beleg.lines_of(db, voucher)
     what = rows[0].text.strip() if rows else ""
     more = len(rows) - 1
-    if more > 0:
-        what += f" und {more} weitere Position" + ("en" if more > 1 else "")
+    if more == 1:
+        what = say("{what} und 1 weitere Position", what=what)
+    elif more > 1:
+        what = say("{what} und {more} weitere Positionen", what=what, more=more)
     if not what:
-        what = f"Auftrag {objects.obj_nr(place_of(db, voucher))}"
+        what = say("Auftrag {number}", number=objects.obj_nr(place_of(db, voucher)))
     yes = offers.acceptance_of(db, voucher)
     offer = db.get(Offer, yes.offer_id) if yes is not None else offers.current(db, voucher)
     if offer is None:
         return what, None
     nr = offers.number_of(db, offer.id)
-    return f"{what} gemäss Offerte {nr} vom {clock.day(offer.created_at)}", nr
+    return say("{what} gemäss Offerte {number} vom {day}", what=what, number=nr, day=clock.day(offer.created_at)), nr
 
 
 def shows_tax(day: date) -> bool:
@@ -1158,45 +1161,14 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     die Steuer darin ausgewiesen, «Erhalten am»), als Dokument am Auftrag (Feld ``money.receipt``,
     je Quittung ein Teil ``money:receipt-<Nummer>`` – es kann mehrere geben)
     und an der Partei; eingefroren wie die Rechnung (``documents.FROZEN``). ◄◄"""
-    from . import invoices
     order_nr = place_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
-    company = sites.require_own(db, voucher.company_object_id)
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)
     code = voucher.currency
     gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
-    for_line, offer = receipt_for(db, voucher)
-    facts = [("Für", for_line), ("Erhalten am", clock.day(day)), ("Weg", money.METHODS[method])]
-    # Der rote Faden: der Auftrag, die Offerte (angenommen, sonst die jüngste) und die jüngste Rechnung.
-    refs = [("Auftrag", objects.obj_nr(order_nr))]
-    if offer is not None:
-        refs.append(("Offerte", offer))
-    billed = beleg.billed(db, voucher)
-    if billed:
-        last = invoices.issued_out(db, billed[-1])
-        if last["number"]:
-            refs.append((last["word"], last["number"]))
-    if payer != voucher.party_object_id:
-        named = record_labels.labels(db, [payer]).get(payer)
-        facts.append(("Bezahlt von", named.name if named else objects.obj_nr(payer)))
-    # Ausfuhr, Lieferung im Ausland, Reverse Charge: keine Steuer – nur der Pflichtsatz (G).
-    taxed = [r for r in rows if Decimal(r["rate"]) != 0]
-    shows = shows_tax(day)
-    sums = [(f"darin MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
-             cur.shown(Decimal(r["tax"]), code)) for r in taxed if shows]
-    notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
-    if taxed and not shows:
-        notes.append("Diese Quittung weist keine MWST aus. Die MWST steht auf der Rechnung.")
-    notes += invoices.place_notes(rows, bill, voucher) + invoices.rate_notes(voucher, rate, rows)
-    html = a4.render(a4.Doc(
-        word=RECEIPT_ART, number=number, day=clock.day(day), refs=refs, facts=facts,
-        to=beleg.addressee(bill),
-        letter=(f"<p>Wir bestätigen, am {clock.written(day)} {code} {cur.shown(gross, code)} als "
-                f"Vorauszahlung für den Auftrag {objects.obj_nr(order_nr)} erhalten zu haben. "
-                f"Herzlichen Dank.</p>"),
-        currency=code, sums=sums, notes=notes, total=cur.shown(gross, code),
-        total_label="Erhalten", sender=invoices.sender_of(company)))
+    with tongue.speaking(voucher.language):
+        html = _receipt_paper(db, voucher, number, bill, day=day, method=method, payer=payer, rows=rows, rate=rate)
     doc, _ = documents.file(
         db, raw=html.encode("utf-8"), filename=f"Quittung-{number}.html", mime="text/html",
         art=RECEIPT_ART,
@@ -1207,6 +1179,47 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
         facts={"Quittung": number, "Auftrag": objects.obj_nr(order_nr),
                "Erhalten am": clock.day(day), "Total": f"{code} {cur.shown(gross, code)}"})
     return doc
+
+
+def _receipt_paper(db: Session, voucher: Voucher, number: str, bill: dict[str, Any], *, day: date, method: str,
+                   payer: int, rows: list[dict[str, str]], rate: Optional[fx.Fx]) -> str:
+    """Das Papier der Quittung – in der Sprache des Belegs."""
+    from . import invoices
+    order_nr = place_of(db, voucher)
+    company = sites.require_own(db, voucher.company_object_id)
+    code = voucher.currency
+    gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
+    for_line, offer = receipt_for(db, voucher)
+    facts = [(say("Für"), for_line), (say("Erhalten am"), clock.day(day)), (say("Weg"), say(money.METHODS[method]))]
+    # Der rote Faden: der Auftrag, die Offerte (angenommen, sonst die jüngste) und die jüngste Rechnung.
+    refs = [(say("Auftrag"), objects.obj_nr(order_nr))]
+    if offer is not None:
+        refs.append((say("Offerte"), offer))
+    billed = beleg.billed(db, voucher)
+    if billed:
+        last = invoices.issued_out(db, billed[-1])
+        if last["number"]:
+            refs.append((say(last["word"]), last["number"]))
+    if payer != voucher.party_object_id:
+        named = record_labels.labels(db, [payer]).get(payer)
+        facts.append((say("Bezahlt von"), named.name if named else objects.obj_nr(payer)))
+    # Ausfuhr, Lieferung im Ausland, Reverse Charge: keine Steuer – nur der Pflichtsatz (G).
+    taxed = [r for r in rows if Decimal(r["rate"]) != 0]
+    shows = shows_tax(day)
+    sums = [(say("darin MWST {word} {rate} % auf {net}", word=say(r["word"]), rate=f"{Decimal(r['rate']):.1f}",
+                 net=cur.shown(Decimal(r["net"]), code)), cur.shown(Decimal(r["tax"]), code)) for r in taxed if shows]
+    notes = invoices.law_notes(rows)
+    if taxed and not shows:
+        notes.append(say("Diese Quittung weist keine MWST aus. Die MWST steht auf der Rechnung."))
+    notes += invoices.place_notes(rows, bill, voucher) + invoices.rate_notes(voucher, rate, rows)
+    return a4.render(a4.Doc(
+        word=say(RECEIPT_ART), number=number, day=clock.day(day), refs=refs, facts=facts,
+        to=beleg.addressee(bill),
+        letter="<p>" + say("Wir bestätigen, am {day} {amount} als Vorauszahlung für den Auftrag {order} erhalten zu haben. "
+                           "Herzlichen Dank.", day=beleg.written(day), amount=f"{code} {cur.shown(gross, code)}",
+                           order=objects.obj_nr(order_nr)) + "</p>",
+        currency=code, sums=sums, notes=notes, total=cur.shown(gross, code),
+        total_label=say("Erhalten"), sender=invoices.sender_of(company)))
 
 
 #: Das Papier einer Rückzahlung vor der Rechnung (A2) – die Gutschrift zur Quittung, im Feld der Gutschrift.
@@ -1221,35 +1234,17 @@ def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher,
     Vorauszahlung mit Quittung korrigiert: Netto und Steuer je Satz (anteilig wie die Quittung), Faden
     «Auftrag | Quittung», Dokument am Auftrag (Feld ``money.credit``, Teil ``money:credit-<Nr>``) und an
     der Partei; eingefroren wie jede Gutschrift. ◄◄"""
-    from . import invoices
     order_nr = place_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
-    company = sites.require_own(db, voucher.company_object_id)
     paper_of = db.get(Document, receipt.document_id)
     receipt_nr = objects.obj_nr(paper_of.object_id) if paper_of is not None else ""
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)
     code = voucher.currency
-    net = sum((Decimal(r["net"]) for r in rows), Decimal(0))
     gross = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
-    # Wie die Quittung (G): ein Code ohne Steuer (Ausfuhr, Lieferung im Ausland …) trägt nur seinen Pflichtsatz.
-    taxed = [r for r in rows if Decimal(r["rate"]) != 0] if shows_tax(receipt.doc_date) else []
-    sums = [("Netto", cur.shown(net, code))] + [
-        (f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
-         cur.shown(Decimal(r["tax"]), code)) for r in taxed] if taxed else []
-    notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
-    notes += invoices.rate_notes(voucher, rate, rows, chf)
-    lines = [a4.Line(qty="", name=f"Rückzahlung zu Satz {r['word']}"
-                     + (f" {Decimal(r['rate']):.1f} %" if Decimal(r["rate"]) != 0 else ""), sub="",
-                     price="", amount=cur.shown(Decimal(r["net"]), code)) for r in rows]
-    facts = [("Quittung vom", clock.day(receipt.doc_date)), ("Zurückbezahlt am", clock.day(day)),
-             ("Weg", money.METHODS[method])]
-    html = a4.render(a4.Doc(
-        word=RECEIPT_CREDIT_ART, number=number, day=clock.day(day),
-        refs=[("Auftrag", objects.obj_nr(order_nr)), (RECEIPT_ART, receipt_nr)], facts=facts,
-        to=beleg.addressee(bill), lead=receipt_credit_lead(receipt_nr, receipt.doc_date),
-        lines=lines, currency=code, sums=sums, notes=notes, total=cur.shown(gross, code),
-        total_label="Gutschrift total", sender=invoices.sender_of(company)))
+    with tongue.speaking(voucher.language):
+        html = _receipt_credit_paper(db, voucher, number, bill, receipt, receipt_nr, day=day, method=method, rows=rows,
+                                     rate=rate, chf=chf)
     doc, _ = documents.file(
         db, raw=html.encode("utf-8"), filename=f"Gutschrift-{number}.html", mime="text/html",
         art=RECEIPT_CREDIT_ART,
@@ -1262,9 +1257,37 @@ def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher,
     return doc
 
 
+def _receipt_credit_paper(db: Session, voucher: Voucher, number: str, bill: dict[str, Any], receipt: MoneyEvent,
+                          receipt_nr: str, *, day: date, method: str, rows: list[dict[str, str]],
+                          rate: Optional[fx.Fx], chf: Optional[list[tuple[Decimal, Decimal]]]) -> str:
+    """Das Papier der Gutschrift zur Quittung – in der Sprache des Belegs."""
+    from . import invoices
+    order_nr = place_of(db, voucher)
+    company = sites.require_own(db, voucher.company_object_id)
+    code = voucher.currency
+    net = sum((Decimal(r["net"]) for r in rows), Decimal(0))
+    gross = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
+    # Wie die Quittung (G): ein Code ohne Steuer (Ausfuhr, Lieferung im Ausland …) trägt nur seinen Pflichtsatz.
+    taxed = [r for r in rows if Decimal(r["rate"]) != 0] if shows_tax(receipt.doc_date) else []
+    sums = [(say("Netto"), cur.shown(net, code)), *(invoices.tax_line(r, code) for r in taxed)] if taxed else []
+    notes = invoices.law_notes(rows)
+    notes += invoices.rate_notes(voucher, rate, rows, chf)
+    lines = [a4.Line(qty="", name=say("Rückzahlung zu Satz {word}", word=say(r["word"]))
+                     + (f" {Decimal(r['rate']):.1f} %" if Decimal(r["rate"]) != 0 else ""), sub="",
+                     price="", amount=cur.shown(Decimal(r["net"]), code)) for r in rows]
+    facts = [(say("Quittung vom"), clock.day(receipt.doc_date)), (say("Zurückbezahlt am"), clock.day(day)),
+             (say("Weg"), say(money.METHODS[method]))]
+    return a4.render(a4.Doc(
+        word=say(RECEIPT_CREDIT_ART), number=number, day=clock.day(day),
+        refs=[(say("Auftrag"), objects.obj_nr(order_nr)), (say(RECEIPT_ART), receipt_nr)], facts=facts,
+        to=beleg.addressee(bill), lead=receipt_credit_lead(receipt_nr, receipt.doc_date),
+        lines=lines, currency=code, sums=sums, notes=notes, total=cur.shown(gross, code),
+        total_label=say("Gutschrift total"), sender=invoices.sender_of(company)))
+
+
 def receipt_credit_lead(receipt_nr: str, day: date) -> str:
     """Die erste Zeile des Papiers: «Gutschrift zur Quittung <Nr> vom <Datum>»."""
-    return f"Gutschrift zur Quittung {receipt_nr} vom {clock.written(day)}"
+    return say("Gutschrift zur Quittung {number} vom {day}", number=receipt_nr, day=beleg.written(day))
 
 
 def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
@@ -1507,7 +1530,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
 
 def _confirm_row(db: Session, e: MoneyEvent, sent: dict[int, Any], allowed: bool) -> dict[str, Any]:
     """«Bestätigung senden» an einer Zahlung oder Rückzahlung: wann zuletzt, ob es geht und warum nicht."""
-    if not allowed or e.kind not in CONFIRM_SUBJECT or e.reverses_id is not None:
+    if not allowed or e.kind not in CONFIRMABLE or e.reverses_id is not None:
         return {}
     why = confirm_problem(db, e, again=e.id in sent)
     return {"confirmed_at": sent.get(e.id), "can_confirm": why is None, "confirm_why": why}
@@ -1619,23 +1642,36 @@ def voucher_of_event(db: Session, event: MoneyEvent) -> Voucher:
 
 #: Das Ereignis je gesendeter Bestätigung (``payload``: Beleg, Geldereignis, automatisch oder von Hand).
 CONFIRMED = "money.confirmed"
-#: Die Betreffe – nie «Quittung», nie eine Steuer (eine Quittung mit MWST gibt es nur vor jeder Rechnung).
-CONFIRM_SUBJECT = {money.PAYMENT: "Zahlung erhalten – {about}", money.REFUND: "Rückzahlung – {about}"}
+#: Was bestätigt wird – eine Zahlung oder eine Rückzahlung.
+CONFIRMABLE = (money.PAYMENT, money.REFUND)
 
 _CONFIRMED_SQL = text("SELECT payload ->> 'event', max(at) FROM log WHERE event = :name AND object_id = :place "
                       "AND payload ->> 'voucher' = :voucher GROUP BY 1")
 
 
-def confirm_lead(name: str, *, kind: str, amount: str, order: str, day: str, invoice: Optional[str] = None,
-                 card: bool = False) -> str:
-    """►► **Der Text der Bestätigung** – ein Satz, wie man schreibt: Betrag, Tag, Auftrag (und Rechnung). Ohne
-    Steuer, ohne «Quittung» – die Rechnung ist der Beleg (MWSTG Art. 26; OR 88: auf Verlangen). ◄◄"""
+def confirm_subject(kind: str, *, order: str, invoice: Optional[str] = None) -> str:
+    """Der Betreff der Bestätigung in der Sprache der Mail (``tongue``) – nie «Quittung», nie eine Steuer (eine Quittung mit
+    MWST gibt es nur vor jeder Rechnung)."""
     if kind == money.REFUND:
-        body = f"wir haben Ihnen am {day} {amount} zurückbezahlt (Auftrag {order})."
-        return f"{dc.greeting(name)}\n\nGerne bestätigen wir: {body}"
-    what = f"für die Rechnung {invoice} (Auftrag {order})" if invoice else f"für den Auftrag {order}"
-    way = " mit Karte" if card else ""
-    return f"{dc.greeting(name)}\n\nIhre Zahlung von {amount} {what} ist am {day}{way} bei uns eingegangen. Vielen Dank!"
+        return say("Rückzahlung – Rechnung {nr}", nr=invoice) if invoice else say("Rückzahlung – Auftrag {nr}", nr=order)
+    return say("Zahlung erhalten – Rechnung {nr}", nr=invoice) if invoice else say("Zahlung erhalten – Auftrag {nr}", nr=order)
+
+
+def confirm_lead(kind: str, *, amount: str, order: str, day: str, invoice: Optional[str] = None, card: bool = False) -> str:
+    """►► **Der Satz der Bestätigung** in der Sprache der Mail (``tongue``) – wie man schreibt: Betrag, Tag, Auftrag (und
+    Rechnung). Ohne Steuer, ohne «Quittung» – die Rechnung ist der Beleg (MWSTG Art. 26; OR 88: auf Verlangen). ◄◄"""
+    v = {"amount": amount, "order": order, "day": day}
+    if kind == money.REFUND:
+        return say("Gerne bestätigen wir: wir haben Ihnen am {day} {amount} zurückbezahlt (Auftrag {order}).", **v)
+    if invoice and card:
+        return say("Ihre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist am {day} mit Karte bei uns "
+                   "eingegangen. Vielen Dank!", invoice=invoice, **v)
+    if invoice:
+        return say("Ihre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist am {day} bei uns eingegangen. "
+                   "Vielen Dank!", invoice=invoice, **v)
+    if card:
+        return say("Ihre Zahlung von {amount} für den Auftrag {order} ist am {day} mit Karte bei uns eingegangen. Vielen Dank!", **v)
+    return say("Ihre Zahlung von {amount} für den Auftrag {order} ist am {day} bei uns eingegangen. Vielen Dank!", **v)
 
 
 def confirmed(db: Session, voucher: Optional[Voucher]) -> dict[int, Any]:
@@ -1652,7 +1688,7 @@ def confirm_problem(db: Session, event: MoneyEvent, *, again: bool = False) -> O
     Rückzahlung, nicht gegengebucht, die Partei hat eine E-Mail, das Postfach der Gesellschaft kann senden; schon
     bestätigt nur mit «Neu senden» (``again``). ↔ ``assert_confirm``. ◄◄"""
     from . import mailbox, people
-    if event.kind not in CONFIRM_SUBJECT or event.reverses_id is not None:
+    if event.kind not in CONFIRMABLE or event.reverses_id is not None:
         return "Bestätigt wird eine Zahlung oder eine Rückzahlung."
     if voucher_of_event(db, event).direction == money.OUT:
         return "Eine Zahlung an einen Lieferanten bestätigt man nicht – die Bestätigung ist für unsere Kunden."
@@ -1706,7 +1742,7 @@ def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, aga
     ``outbox.deliver``, **ohne Papier und ohne MWST**; der Knopf führt zur Rechnung, wenn sie ohne Schloss ist.
     Genau einmal je Geldereignis (``money.confirmed``, unter der Sperre des Belegs), ein zweites Mal nur mit
     ``again``. ◄◄◄"""
-    from . import outbox, people
+    from . import inquiry, mail_link, outbox, people
     if actor is not None:
         policy.require(actor, "money.payment")
     voucher = voucher_of_event(db, event)
@@ -1720,14 +1756,15 @@ def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, aga
         _invoice_of_payment(db, voucher, event) if event.kind == money.PAYMENT else None)
     code = voucher.currency
     amount = f"{code} {cur.shown(_gross_of(db, event), code)}"
-    lead = confirm_lead(who.display_name or "", kind=event.kind, amount=amount,
-                        order=objects.obj_nr(order), day=clock.written(event.doc_date),
-                        invoice=objects.obj_nr(paper.object_id) if paper is not None else None,
-                        card=event.method == money.ONLINE)
     docs = [paper] if paper is not None and paper.viewers is None else []
-    about = f"Rechnung {objects.obj_nr(paper.object_id)}" if paper is not None else f"Auftrag {objects.obj_nr(order)}"
-    outbox.deliver(db, channel=dc.company(voucher.company_object_id), to=[who.object_id],
-                   subject=CONFIRM_SUBJECT[event.kind].format(about=about), lead=lead,
+    lang = mail_link.language_of(db, [who.object_id])
+    about = {"order": objects.obj_nr(order), "invoice": objects.obj_nr(paper.object_id) if paper is not None else None}
+    with tongue.speaking(lang):
+        subject = confirm_subject(event.kind, **about)
+        lead = confirm_lead(event.kind, amount=amount, day=clock.written(event.doc_date, lang),
+                            card=event.method == money.ONLINE, **about)
+    outbox.deliver(db, channel=dc.company(voucher.company_object_id), to=[who.object_id], subject=subject,
+                   lead=f"{inquiry.hello(who.display_name or '', lang)}\n\n{lead}", lang=lang,
                    author=actor, documents=docs, word="Rechnung", about=[order])
     log.event(db, CONFIRMED, order, {"voucher": voucher.id, "event": event.id, "again": again,
                                      "auto": actor is None})

@@ -87,6 +87,17 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;
   jeder Block nennt seine Partei, auch wer für sich selbst unterschreibt. **Keine Überschrift** über den
   Blöcken (Inhaber 09.12.2026): 12 mm Abstand trennen sie vom Text.
+- **Die Sprache** (`documents.language`, Migration 273; de, fr, en, it): ein Papier hat genau eine, fest ab Freigabe. Beim
+  Verfassen wählt man sie; ohne Wahl gilt die der ersten Person von aussen, die unterschreibt oder in der Referenz steht, sonst
+  Deutsch (`composing.language_for`). Ihr folgen der Auftrag an die KI, Kopf, Beschriftung, Silbentrennung und «Datum, Unterschrift»;
+  Art und Name bleiben deutsch. Arbeitsvertrag und Arbeitszeugnis entstehen immer deutsch. Ein Papier aus unserer Vorlage bringt
+  seine Sprache selbst mit (`a4.written_in`); ein Scan hat keine, niemand muss sie angeben. Im ERP steht sie nur, wenn sie nicht
+  Deutsch ist.
+- **Übersetzen** (`services/translating`, Knopf am Dokument): nur für Verfasstes, nie für eine Übersetzung. Die KI schreibt aus dem
+  eingefrorenen Papier einen Entwurf, ein Mensch liest und gibt ihn frei. Das neue Dokument nennt zuoberst das Original
+  («Übersetzung. Massgebend ist Dokument Nr. …»), hängt an ihm (Regel 4), trägt keine Unterschriftsblöcke und ist nie offener als
+  das Original (`lock_of`). Der Code zählt nach: jede Ziffernfolge so oft wie im Original, gleich viele Abschnitte, Absätze und
+  Punkte; was abweicht, steht vor der Freigabe da (`differences`).
 - **Ein Pflichtfeld** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
@@ -138,6 +149,13 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   Bei einem Prüfpunkt der Form «Unterschrift» wird sie nicht angeboten – dort unterschreibt oft
   jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
   elektronische Signatur.
+
+## Dateiname
+
+**Beim Herunterladen aus dem ERP heisst die Datei nach dem Dokument**: «100000149 Rechnung Hydro AG.pdf» (Nummer, Art, Name;
+`documents.download_name`, gesetzt vom Server über `?nr=` in der Adresse, `documents.erp_url`). Ein vertrauliches heisst nur
+nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
+sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
 
 ## KI (optional)
 

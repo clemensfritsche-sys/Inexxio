@@ -42,7 +42,14 @@
   Newsletter, `people.ensure(language=…)`); das öffentliche Formular ändert eine bestehende nie. Die
   Person ändert sie im Konto (die Sprachwahl dort merkt sie sich), das Personal im ERP (Stammdaten,
   «Sprache»). Automatische Mails mit übersetztem Text folgen ihr (Bestätigung und Newsletter-Bitte in
-  der Sprache der Seite bzw. der Person); Belege und Antworten von Hand sind noch deutsch.
+  der Sprache der Seite bzw. der Person, die Zahlungsbestätigung in der der Person).
+- **Eine Mail spricht genau eine Sprache** (`sending.mail_language`, für Entwurf, Vorschau und Versand dieselbe): die des Papiers,
+  das sie stellt; sonst die unserer Papiere, die sie trägt; sonst die der Personen (`mail_link.language_of`): sprechen alle im
+  «An» dieselbe, ist es diese; sprechen sie verschiedene, Deutsch. Cc und Bcc zählen nicht. Ihr folgen Briefkopf
+  (`mail_layout.HEAD`, je Sprache ein Bild), Knopf (`mail_link.BUTTONS`; eine frei gewählte Art heisst fremdsprachig «Dokument
+  ansehen»), Gruss, Fuss, Link und der Nur-Text-Teil. Ein Rundschreiben hat EINEN Text, also eine Sprache, auch für Anrede und
+  Abmeldefuss. Der Entwurf zeigt Anrede und Gruss in dieser Sprache (`GET /erp/messages/letter`). Was ein Mensch schreibt,
+  bleibt, wie er es schrieb. Wörterbuch: `backend/app/assets/papiere/<sprache>/mail.json`.
 - **Es bestellt immer eine Person**; die Firma ist höchstens Rechnungsempfänger «z. H.». Personal einer eigenen
   Gesellschaft bestellt privat (`people.buying_firm`: nur eine fremde Firma bestellt mit).
   **Eine fremde Firma ist ihre Identität** – Name, Rechtsform, UID (`sites.EXTERNAL_FIELDS`).

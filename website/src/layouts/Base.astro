@@ -11,7 +11,7 @@ import displayFontUrl from '../assets/fonts/inter-tight-latin-wght-600-700.woff2
 import earlyUrl from '../scripts/early.js?url';
 import { site, contactEmail } from '../config/site.mjs';
 import { plain, siteMode } from '../lib/text.mjs';
-import { abs, breadcrumbs as breadcrumbNode, graph, organization, webPage, website } from '../lib/seo.mjs';
+import { abs, breadcrumbs as breadcrumbNode, graph, ogPath, organization, webPage, website } from '../lib/seo.mjs';
 import { isListed, pageOf } from '../lib/pages';
 import { hostingCsp } from '../lib/csp.mjs';
 import type { OgImage } from '../content/types';
@@ -62,7 +62,7 @@ if (noindex && isListed(path)) {
 const canonical = abs(siteUrl, path);
 const fullTitle = plain(titleFull ?? `${title} | ${site.brand.name}`);
 const desc = plain(description);
-const ogImage = `${siteUrl}/og/${og}.png`;
+const ogImage = `${siteUrl}/${ogPath(og)}`;
 const indexable = mode === 'live' && !noindex && currentLang().status === 'live';
 
 // Sprache: html lang, og:locale, hreflang – hreflang nur auf indexierten Seiten (Modus «live», Seite

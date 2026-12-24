@@ -89,5 +89,13 @@
   "Zurück zur Stelle {n}": "Back to reference {n}",
   "Anfrage": "Enquiry",
   "Konto": "Account",
-  "Sprache": "Language"
+  "Sprache": "Language",
+  "Öffnungszeiten": "Opening hours",
+  "Mo": "Mon",
+  "Di": "Tue",
+  "Mi": "Wed",
+  "Do": "Thu",
+  "Fr": "Fri",
+  "Sa": "Sat",
+  "So": "Sun"
 }

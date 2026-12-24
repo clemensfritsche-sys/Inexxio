@@ -692,7 +692,7 @@ def test_a_required_proof_is_a_task_and_goes_with_the_upload(world):
     assert _kinds(after) == []
     assert len(after.rows) == rows, "Der Nachweis ist nur das Dokument – kein Eintrag daneben."
     from app.services import documents
-    assert time_book.proof_url(after, a) == documents.file_url(db, doc)
+    assert time_book.proof_url(after, a) == documents.erp_url(db, doc)
 
 
 def test_the_proof_stays_when_the_end_changes(world):
