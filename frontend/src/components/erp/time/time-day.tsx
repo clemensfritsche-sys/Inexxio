@@ -52,12 +52,14 @@ export interface Capture {
 /** Die Absenz, die einen Unfalltag trägt (`domain/timekeeping.ACCIDENT`). */
 const ACCIDENT = 'unfall';
 
-/** **Bis zum letzten Tag** (Soll Lohn 2b §1.0.3): im Lohn zählen Kalendertage – bei diesen Arten
- *  gehört das Wochenende am Ende dazu, wenn es im Zeugnis bzw. in der Abmachung steht. */
-const UNTIL_HINT: Record<string, string> = {
+/** **Ein Satz je Art** (Soll Lohn 2b §1.0.3): im Lohn zählen Kalendertage – bei Krankheit,
+ *  Unfall und unbezahltem Urlaub gehört das Wochenende am Ende dazu, wenn es im Zeugnis bzw. in der Abmachung
+ *  steht. Bei der bezahlten Absenz: wofür sie auch da ist (OR 329h, 329i – keine eigenen Arten). */
+const HINT: Record<string, string> = {
   krank: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
   unfall: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
   unbezahlt: 'Bis zum letzten Tag laut Abmachung, auch wenn es ein Sonntag ist.',
+  bezahlt: 'Auch für ein krankes Kind (höchstens 3 Tage je Fall) und den Betreuungsurlaub – ihn meldet das Büro bei der Ausgleichskasse an.',
 };
 
 type Preview = EntryPreview;
@@ -273,7 +275,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
                 info="Der Tag, an dem der Unfall geschah – nie nach dem Beginn. Ein Unfall am Samstag, Absenz ab Montag: der Samstag. Die Wartetage im Lohn zählen ab ihm." />
             )}
           </div>
-          {UNTIL_HINT[art.key] && <Quiet>{UNTIL_HINT[art.key]}</Quiet>}
+          {HINT[art.key] && <Quiet>{HINT[art.key]}</Quiet>}
           {problem && <ErrorText msg={problem} />}
           {preview && !preview.problem && (
             <div style={{ display: 'grid', gap: 6 }}>

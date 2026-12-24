@@ -209,6 +209,11 @@ export function nextMonthFirst(now: Date = new Date()): string {
   return today(new Date(now.getFullYear(), now.getMonth() + 1, 1));
 }
 
+/** **Der Erste dieses Monats** als «JJJJ-MM-TT» – der Vorschlag für die ersten Sätze und den ersten Vertrag. */
+export function monthFirst(now: Date = new Date()): string {
+  return today(new Date(now.getFullYear(), now.getMonth(), 1));
+}
+
 /** «Oktober 2026» aus «2026-10». */
 export function monthTitle(month: string): string {
   const [y, m] = month.split('-').map(Number);
