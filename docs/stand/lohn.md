@@ -55,16 +55,21 @@
   `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
 - **Der Lohnlauf** (Durchlauf 2a, Soll `backend/tests/payroll_cases/d2a_soll.md`): **keine Lauf-Tabelle,
   kein Objekttyp**. Gerechnet wird rein in `domain/payroll.calc` (Lohnarten `WAGE_KINDS`, Teilmonat nach
-  Kalendertagen, 13. nur im Dezember – seine Basis jede Zeile, deren Lohnart ihn trägt (`_base_13`: Grundlohn, Lohn
+  Kalendertagen, 13. im Dezember, bestimmt von der Basis des Jahres, nicht vom Vertrag im Dezember (was ein Austritt im selben Jahr schon zahlte, geht ab) – seine Basis jede Zeile, deren Lohnart ihn trägt (`_base_13`: Grundlohn, Lohn
   entfällt, Nachzahlung laufendes Jahr, Korrektur; nicht Vorjahr, Bonus, Ferienentschädigung) –, Plafonds kumuliert,
   QST über `domain/qst_tariff` – die ESTV-Tarifdatei
   als Dokument im Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-<Jahr>`, Bezugsprovision aus der
-  Datei; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
-  (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person); **Freigeben** ab dem 8. unter
+  Datei; aperiodisch sind auch Überstunden, Ferienentschädigung und Minusstunden (KS 45 Ziffer 6.6), der Gesamtgrad darf über
+  100 % liegen; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
+  (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person; wäre die Auszahlung negativ, nennt er den Betrag und die
+  Zeile, die ihn löst). **Wer noch nicht mitgehen kann, bleibt allein zurück** (`early`: ein Vormonat fehlt, der Monat gehört
+  einer anderen Gesellschaft, die Schlussabrechnung ist vor ihrem Zahltag), die übrigen gehen; fehlt Konto oder Anschrift der
+  Gesellschaft, sagt es schon die Vorschau (`file_problem`); **Freigeben** ab dem 8. unter
   `locks.PAYROLL` mit der Prüfsumme der Vorschau (409 `stale` · `halt` · `filed`) schreibt `wage_slips`
   (append-only, Neu-Freigeben ersetzt über `replaces_id` und `documents.replace`) und das Papier
   «Lohnabrechnung» (`services/payroll_docs`, A4, Feld `pay.slip`, Schloss der Person, keine Beträge in den
   Angaben), Ereignis `pay.released`. Zeilen von Hand `pay_lines` (append-only, Rücknahme = Gegenzeile).
+  **Eine Zeile, die nie ausbezahlt würde, wird abgewiesen** (abgeschlossener Monat, kein Vertrag; Feld `month`).
   Freigeben und Datei sperren nach dem Lohn auch jede Person
   (`_hold_people`): keine Absenz kommt zwischen Prüfung und Zahlung. **Sonntag, Feiertag, Nacht** stehen als Satz in der
   Abrechnung, ohne Betrag (`domain/payroll_time._special`): den Zuschlag bucht ein Mensch. **Ein Unfall in mehreren Absenzen**
@@ -73,7 +78,9 @@
   eine neue MsgId, EndToEndId je Person und Monat fest) → `pay.file`: **nur Abrechnungen, die noch in keiner
   Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), wessen Abrechnung inzwischen anhält, wird nicht bezahlt, die übrigen schon (409
   `halt` nur, wenn sonst niemand offen ist); 409 `stale`, solange
-  eine freigegebene Abrechnung anders rechnet; **bezahlt** (die älteste offene Datei) → `pay.paid`.
+  eine freigegebene Abrechnung anders rechnet und sich noch neu freigeben lässt; ist ein späterer Monat schon freigegeben, gilt sie wie
+  freigegeben, und der Unterschied steht als Hinweis (`drift`). Die Ausführung liegt nie in der Vergangenheit. **Bezahlt** nennt
+  die Datei (`msg_id`) und geht erst ab ihrem Ausführungstag → `pay.paid`.
   Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
   `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
   Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0),
@@ -82,11 +89,13 @@
   QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel des Wohnkantons im
   Monat hält an (`payroll.moved_in`), ein Umzug im selben Kanton nicht. **Familienzulage je ganzer Monat** (`payroll_time.month_claim`, über die ganze
   Kette; Ende aus dem Geburtsdatum `staff_facts.allowance_end`; anteilig nur bei Ein- oder Austritt). **AHV-Akonto**
-  bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
+  bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`), ein falscher Betrag wird
+  berichtigt (`correction`, eine neue Zeile);
   **QST-Anmeldung** = ein Dokument im Feld `staff.registration`, Teil `staff:qst-in` (wie EO und Suva; offen:
   `payroll_time.registrations_open`, EINE Lesart).
   Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei · bezahlt ·
-  QST-Abrechnung · AHV-Akonto; die QST-Anmeldung (Beginn der Pflicht + 8 Tage) steht an der Person. Ansichten
+  QST-Abrechnung · AHV-Akonto · Lohn-Sätze (ein Lohnvertrag, aber keine Sätze) – **12 Monate zurück, damit nichts vergessen geht**;
+  die QST-Anmeldung (Beginn der Pflicht + 8 Tage) steht an der Person. Ansichten
   `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
   je Kanton, AHV-Akonto der Periode, offene Anmeldungen; Person mit zurückgenommenen Zeilen samt Grund; Lohnzahlungen);
   die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENT_PREFIX`).
@@ -102,8 +111,8 @@
   Migration 210, `time_entries.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
   **Mutterschaft** ein Halt (die alte Art `eltern` entfernte Migration 215); unbezahlter Urlaub mindert Lohn
-  und 13. – um die Sollminuten × Stundensatz ohne 13. (`payroll_time._unpaid_line`), ein ganzer Monat um den
-  Monatslohn, nie mehr; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
+  und 13. – um die Sollminuten × Stundensatz ohne 13. (`payroll_time._unpaid_line`), je Kalendermonat EINE
+  Zeile, höchstens der Monatslohn (im Austrittsmonat höchstens der Lohn bis A); **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
   Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR
   329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
@@ -139,11 +148,15 @@
   darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
   13. anteilig; **ein Abzug nur, wenn die Person kündigt oder fristlos entlassen wird, und erst mit «Abzug
   bestätigt»** (sonst ein Vorschlag in den Warnungen, `pr.PROPOSE`); freigegeben ab dem Zahltag A (409 `early`,
-  am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn der Monat schon in einer Datei
-  steht oder die Ferienkürzung offen ist. Lohn unter der Hälfte vor A → Warnung, N = Tag 31 danach
+  am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn die Ferienkürzung offen ist. Lohn unter der Hälfte vor A → Warnung, N = Tag 31 danach
   (`pr.nbu_until`). **Ferienkürzung** OR 329b als Aufgabe (Buchungsart `vacation_cut`, `payroll_final.cut`).
-  **Nachlauf offen** = eine abgelegte Schlussabrechnung rechnet heute anders (`payroll_exit.correction_open`,
-  Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
+  **Nachlauf = die Nachzahlung nach dem Austritt** (`services/payroll_late`, `domain/payroll_late`, `kind = late`, Soll `d3_soll.md`
+  §1.10): die Schlussabrechnung heute neu gerechnet (samt Zeilen von Hand nach A) **minus alles, was für den Austrittsmonat schon
+  abgerechnet ist** – je Lohnart, auf den Rappen; auch gegen eine gewöhnliche Abrechnung, wenn jemand fristlos in einem schon
+  bezahlten Monat geht. **Nie von selbst**: Aufgabe `pay-late`, Vorschau, Freigabe, eigene Datei am selben Tag. Monat = heute,
+  höchstens Dezember des Austrittsjahrs (OR 339). Verglichen werden nur Beträge, nie Texte (`payroll_exit.correction_open`). Halt:
+  Quellensteuer mit einer Lohnzeile, Tod, Rückforderung ohne Zeile «Vorschuss / Rückzahlung». Nach einem Wiedereintritt korrigiert
+  eine Zeile im laufenden Monat. Aufgaben am Austritt (nur Admin,
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
   Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E9 meldet sich `pieces` dort an) ·
@@ -173,7 +186,13 @@
   zeigt auf ihr Ereignis (`wage_slips.money_event_id`). **Die zweite Person** (Tor T11, R69; Inhaber 21.12.2026: wählbar)
   hinterlegt der Admin an der Gesellschaft (`company_settings.pay_checker_object_id`, mit E-Mail, auch von aussen,
   `PUT /erp/pay/companies/{nr}/checker`); **hinterlegt = nie allein**: vor jeder Datei der Zahlungsauftrag (Papier mit
-  jeder Auszahlung, Feld `pay.order`, `POST …/runs/{JJJJ-MM}/order`), unterschrieben von ihr – veraltet, sobald sich die
-  Abrechnungen oder die Person ändern; wer sie ist, macht die Datei nie selbst (`domain/pay_check.second_problem`, 409
+  jeder Auszahlung, Feld `pay.order`, `POST …/runs/{JJJJ-MM}/order`), unterschrieben von ihr – veraltet, sobald sich
+  Abrechnungen, Name, Konto, Betrag oder die Person ändern (Prüfsumme). Sie braucht keine Rechte: vom Lohn sieht sie nur dieses
+  Papier (volle IBAN) und hat die Aufgabe `pay-order`; wer sie ist, macht die Datei nie selbst (`domain/pay_check.second_problem`, 409
   `gate_T11`); **niemand hinterlegt = allein** wie bisher. Oberfläche `pay/pay-second.tsx` im Lohnlauf.
-- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
+- **Pensionskasse** (`Angabe bvg`): der Betrag je Monat gilt am Monatsende; kommt oder ändert er rückwirkend, holt die nächste
+  Abrechnung jeden schon abgerechneten Monat **desselben Jahres** nach (eigene Zeile «Nachtrag Januar–März», auch negativ, Person
+  und Firma); ein anderes Jahr nie. Fehlt der Betrag über der Eintrittsschwelle, steht die Aufgabe `pay-pk-in` (0 = nicht versichert).
+- **Papiere** (Abrechnung, Lohnausweis, Quellensteuer, Jahreslisten) brechen über `services/a4_flow` um: Tabellenkopf je Seite, keine leere
+  Seite, richtige Seitenzahl. Ein freigegebenes Papier bleibt, wie es war.
+- Noch nicht gebaut: Mutterschaft, Quellensteuer im Nachlauf, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
