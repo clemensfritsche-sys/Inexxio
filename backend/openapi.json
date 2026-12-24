@@ -709,7 +709,8 @@
               }
             }
           }
-        }
+        },
+        "x-body-max": 11534336
       }
     },
     "/api/v1/public/contact": {
@@ -7404,7 +7405,7 @@
           "communication"
         ],
         "summary": "Discard Held",
-        "description": "Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,\nwas danach von ihm kommt, wird still verworfen; alles bleibt im Log.",
+        "description": "Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,\nwas danach von derselben E-Mail kommt, wird still verworfen; alles bleibt im Log.",
         "operationId": "discard_held_api_v1_erp_inquiries_held__held_id__discard_post",
         "security": [
           {
@@ -35681,7 +35682,7 @@
           "title": {
             "type": "string",
             "title": "Title",
-            "description": "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"
+            "description": "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Lea Muster», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"
           },
           "intro": {
             "items": {
