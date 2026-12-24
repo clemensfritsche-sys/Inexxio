@@ -275,6 +275,25 @@ def _months_employed(book: time_book.Book, company: int, year: int) -> int:
     return sum(1 for m in range(1, 13) if sections(book, company, date(year, m, 1)))
 
 
+def _bvg_amount(rows, day: date) -> Optional[tuple[Decimal, Decimal]]:
+    bvg = staff_facts.value_at(rows, "bvg", day)
+    return (Decimal(bvg["employee"]), Decimal(bvg["employer"])) if bvg else None
+
+
+def _bvg_past(db: Session, person: UserProfile, rows, company: int, month: date) -> list[pr.BvgMonth]:
+    """►► **Die schon abgerechneten Monate des Jahres mit dem PK-Betrag von heute** – gab ihn die Kasse erst später
+    bekannt, holt diese Abrechnung die Monate davor nach (``pr._bvg_open``). ◄◄ Der Monat, seine Tage und sein letzter
+    Tag aus den eingefrorenen Abrechnungen (``from`` · ``to``): was denselben Monat berichtigt, zählt zu ihm."""
+    days: dict[date, int] = {}
+    last: dict[date, date] = {}
+    for s in pay_slips.slips(db, company=company, person=person.object_id, year=month.year):
+        if s.month < month:
+            m = date.fromisoformat(s.slip["from"]).replace(day=1)
+            days[m] = days.get(m, 0) + int(s.slip["sums"]["days"])
+            last[m] = date.fromisoformat(s.slip["to"])
+    return [pr.BvgMonth(m, n, _bvg_amount(rows, last[m])) for m, n in sorted(days.items())]
+
+
 def _month_in(db: Session, person: UserProfile, rows, book, company: int, month: date,
               rates: pr.Rates, secs: list[pr.Section], leave=None
               ) -> tuple[Optional[pr.MonthIn], list[str]]:
@@ -289,7 +308,6 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
     halts += why
     if halts:
         return None, halts
-    bvg = staff_facts.value_at(rows, "bvg", last.end)
     car = staff_facts.value_at(rows, "company_car", last.end)
     sex = (staff_facts.value_at(rows, "sex", last.end) or {}).get("sex")
     la = payroll_time.la_of_lines(db, person.object_id)
@@ -305,7 +323,7 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
         allowances = [dataclasses.replace(a, end=min(a.end, leave.day)) for a in allowances]
     return pr.MonthIn(month=month, rates=rates, sections=secs, born=person.date_of_birth,
                       sex=sex, allowances=allowances, hand=hand,
-                      bvg=(Decimal(bvg["employee"]), Decimal(bvg["employer"])) if bvg else None,
+                      bvg=_bvg_amount(rows, last.end), bvg_past=_bvg_past(db, person, rows, company, month),
                       qst=qst, year=year_of(db, person.object_id, company, month),
                       time=time, final=final, car=Decimal(str(car["price"])) if car else None), []
 

@@ -116,7 +116,11 @@ Tag (Zeiterfassung: an freien Tagen und Feiertagen 0, eine Teilabsenz mit ihren 
 `payroll.hourly(Lohn, Wochenstunden, ohne 13.)`, ungerundet, einmal `round5` [A4] [E] – ohne Rechnung würde die
 Firma den Urlaub bezahlen. **× 12, nicht × 13**: «Lohn entfällt» trägt den 13. (Katalog), der 13. sinkt also von
 selbst um seinen Anteil; mit × 13 fiele er doppelt weg. **Ein ganzer Kalendermonat** ganz unbezahlt = genau der
-Monatslohn (wie 1.0.2), und **nie mehr als der Monatslohn** (ein Monat mit 23 Arbeitstagen hätte sonst 7'112.30).
+Monatslohn (wie 1.0.2), und **nie mehr als der Monatslohn** (ein Monat mit 23 Arbeitstagen hätte sonst 7'112.30). **[C2]** (24.12.2026): Deckel und ganzer Monat
+gelten **je Kalendermonat, nicht je Eintrag** – alle Einträge eines Monats geben **eine** Zeile (mehrere Spannen mit
+Komma). Zwei Einträge 1.–15.3. und 16.–31.3. = −6'700.00 (nicht −7'112.30); in der Schlussabrechnung per 30.6. mit
+Urlaub 1.5.–30.6. zwei Zeilen zu −6'700.00 (nicht eine). Im Austrittsmonat ist der Deckel der Lohn bis A: Austritt
+20.6., 1.–20.6. unbezahlt = −4'466.65, genau der Lohn.
 Wirkung auf 13. und Ferien wie bisher (die Tage ohne Lohn zählen je Kalendertag, §1.0.3). Über 31 Tage:
 NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 ·
 42:30 h × 36.3801».
@@ -257,7 +261,7 @@ bezahlt/entfällt). Keine Beträge darin, die nicht oben als Zeile stehen.
 | Unfalltag mehr als 7 Tage vor Beginn der Absenz | «Unfall vom 2.1.2027, Absenz ab 20.1.2027: Rückfall oder Spätfolge – im Lohn nicht gebaut.» |
 | Absenz `unfall` bei weniger als 8 h je Woche | «Unfall bei weniger als 8 h je Woche: nur ein Berufsunfall ist versichert – im Lohn nicht gebaut.» |
 | ~~Krankheit im Dienstjahr, das den 1.1.2027 enthält, Übernahme ohne `sick_days_taken`~~ | entfällt (16.12.2026, Migration 215) |
-| Auszahlung negativ (z. B. ganzer Monat ohne Lohn, BVG-Abzug läuft) | «Die Auszahlung wäre negativ.» (2a) |
+| Auszahlung negativ (z. B. ganzer Monat ohne Lohn, BVG-Abzug läuft) | «Die Auszahlung wäre negativ, es fehlen CHF 312.40. Ausweg: …» (2a §5.2) |
 
 **Abweisungen beim Eingeben** (kein Halt, 422 mit Feld): Auszahlung über dem Stundenkonto · Auszahlung
 von Ferien · `event_day` nach `day` oder ohne Unfall · Spesen ohne Betrag oder Art.

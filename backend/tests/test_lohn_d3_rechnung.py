@@ -144,13 +144,13 @@ def test_h5_qst_person_leaving():
     year = pr.Year()
     for n in (1, 2, 3):
         year.add(pr.calc(month(date(2027, n, 1), wage=wage, bvg=bvg, year=year, qst=q))["sums"])
-    # Gegenrechnung 15.12.2026: Aufhebung (gegenseitiges Einvernehmen); Ferienentschädigung ist
-    # periodisch (KS 45 FAQ 2026), nur der 13. aperiodisch → satzbestimmend 7'178.875.
+    # Ferienentschädigung und 13. sind aperiodisch (KS 45 Ziffer 6.6) → satzbestimmend 7'048.875. Bug-Form:
+    # die Ferien wurden im Teilmonat hochgerechnet (7'178.88, 605.45).
     s = schluss(date(2027, 4, 20), "mutual", vacation=510, wage=wage, bvg=bvg, year=year, qst=q)
     assert earned(s) == {"wage": D("3466.65"), "holiday_pay": D("260.00"), "thirteenth": D("1588.90")}
-    assert amounts(s)["ded_qst"] == D("605.45") and s["qst"]["income"] == "7178.88"
-    assert s["qst"]["aperiodic"] == "1588.90"
-    check(s, "5315.55", "1162.05", "4153.50", "656.53")
+    assert amounts(s)["ded_qst"] == D("596.95") and s["qst"]["income"] == "7048.88"
+    assert s["qst"]["aperiodic"] == "1848.90"
+    check(s, "5315.55", "1153.55", "4162.00", "656.53")
 
 
 def test_the_exit_pays_the_account_with_125_percent():
