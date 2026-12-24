@@ -147,12 +147,14 @@ def date_in(el: Optional[ET.Element], *places: str) -> Optional[date]:
 
 
 def amount_in(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
+    """Betrag und Währung – ``None``, wenn dort keine endliche Zahl steht."""
     if el is None:
         return None
     try:
-        return Decimal((el.text or "").strip()), (el.get("Ccy") or "").upper()
+        amount = Decimal((el.text or "").strip())
     except InvalidOperation:
         return None
+    return (amount, (el.get("Ccy") or "").upper()) if amount.is_finite() else None
 
 
 def party_of(tx: Optional[ET.Element], role: str) -> Optional[str]:
