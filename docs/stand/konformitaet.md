@@ -6,7 +6,7 @@
 
 ## Konformität (Variante B, Inhaber 22.12.2026, U49 – `docs/konzept/konformitaet.md`)
 
-- **Die Mappe am Stück** (`domain/conformity` rein, `services/conformity`, `piece/piece-conformity.tsx`,
+- **Die Mappe am Stück** (eine Kachel, mit offenen Punkten über die ganze Breite; `domain/conformity` rein, `services/conformity`, `piece/piece-conformity.tsx`,
   `conformity_entries` append-only, Migration 257): einordnen
   (selbst gebaut, umgebaut mit den drei Fragen des Gesetzes, fertige Maschine eines anderen, Reparatur, Baugruppe,
   keine Maschine) → Angaben → je Punkt ein Dokument oder ein

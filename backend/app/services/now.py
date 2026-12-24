@@ -75,7 +75,7 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
             continue
         done, total = prog.count()
         rec = names.get(order.object_id)
-        out.append(NowTaskOut(key=f"order:{order.object_id}", object_id=order.object_id, part="steps",
+        out.append(NowTaskOut(key=f"order:{order.object_id}", object_id=order.object_id, part="schritte",
                               type=rec.type if rec else "order", name=rec.name if rec else None,
                               since=order.created_at, count=f"{done}/{total}"))
     return out

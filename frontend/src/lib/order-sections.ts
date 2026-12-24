@@ -30,3 +30,17 @@ export function orderSections(s: OrderStage): { order: OrderSection[]; lead: Ord
   const first: OrderSection[] = lead === 'finish' && s.billed ? ['finish', 'money'] : [lead];
   return { order: [...first, ...work.filter((k) => !first.includes(k)), ...BELOW], lead };
 }
+
+/** Die Arbeit selbst – alles andere sagt, was sie kostet oder zu wem sie gehört. */
+const WORK: OrderSection[] = ['steps', 'pieces', 'finish', 'money'];
+
+/**
+ * **Dieselbe Reihenfolge als Kacheln** (Kachelseite): `main` ist die Arbeit, rechts neben dem Überblick; `side` steht unter dem
+ * Überblick; `below` darunter in eigenen Reihen. Mit Schritten ist die Arbeit lang, da passen auch Kunde, Ablauf und Wiederholung daneben, ohne
+ * stehen sie darunter – so enden beide Spalten etwa gleich. Hintereinander gelesen ist es immer genau `order`: so steht es am Handy untereinander.
+ */
+export function orderBlocks(order: OrderSection[], long: boolean): Record<'main' | 'side' | 'below', OrderSection[]> {
+  const at = order.findIndex((k) => !WORK.includes(k));
+  const end = order.indexOf(long ? 'data' : BELOW[0]);
+  return { main: order.slice(0, at), side: order.slice(at, end), below: order.slice(end) };
+}

@@ -1,10 +1,10 @@
 'use client';
 
 import { useId } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ListOrdered, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { CHECK_WORDS, COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
 import { Label } from '@/components/erp/controls';
-import { useFold } from '@/components/erp/detail-frame';
+import { Card, useFold } from '@/components/erp/detail-frame';
 import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { UsesEditor } from './template-uses';
@@ -28,7 +28,7 @@ export function StartChoice({ value, onChange, may }: { value: string; onChange:
   return (
     <div>
       <Label>Start</Label>
-      <div className="erp-choice" role="group" aria-label="Start">
+      <div className="erp-choice is-four" role="group" aria-label="Start">
         {PIECES_ORDER.map((k) => {
           const Icon = PIECES_ICONS[k];
           return (
@@ -97,48 +97,48 @@ function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: 
     ...step, who: COMPETENCES.filter((x) => (x === c ? !step.who.includes(x) : step.who.includes(x))),
   });
   return (
-    <div style={{ display: 'grid', gap: 10, padding: '12px 0', borderTop: '1px solid var(--border-1)' }} data-where-step={i + 1} data-field={at}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-        <span className="ix-tnum" style={{ font: '600 13px var(--font-body)', color: 'var(--fg-3)', paddingBottom: 10 }}>{i + 1}</span>
-        <div style={{ flex: 1 }}>
-          <Field name={`${at}.what`} label="Was" value={step.what} onChange={(what) => onChange({ ...step, what })}
-            maxLength={120} required readOnly={!may} error={msg('what')}
-            info="Ein Verb und was – so heisst der Knopf «‹Schritt› erledigen» in der Halle, z. B. «Demontieren»." />
-        </div>
+    <div className="erp-tstep" data-where-step={i + 1} data-field={at}>
+      <div className="erp-tstep-h">
+        <span className="erp-ic ix-tnum" aria-hidden>{i + 1}</span>
+        <Field name={`${at}.what`} label="Was" value={step.what} onChange={(what) => onChange({ ...step, what })}
+          maxLength={120} required readOnly={!may} error={msg('what')}
+          info="Ein Verb und was – so heisst der Knopf «‹Schritt› erledigen» in der Halle, z. B. «Demontieren»." />
         {may && (
-          <div style={{ display: 'flex', gap: 4, paddingBottom: 4 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
             <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Nach oben" disabled={i === 0} onClick={() => onMove(i - 1)}><ArrowUp size={14} /></button>
             <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Nach unten" disabled={i === count - 1} onClick={() => onMove(i + 1)}><ArrowDown size={14} /></button>
             <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Schritt entfernen" onClick={onRemove}><Trash2 size={14} /></button>
           </div>
         )}
       </div>
-      <Field name={`${at}.text`} label="Anleitung" value={step.text} onChange={(text) => onChange({ ...step, text })}
-        rows={2} maxLength={4000} readOnly={!may} error={msg('text')} />
-      <div>
-        <Label missing={step.who.length === 0}>Wer kann das?</Label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {COMPETENCES.map((c) => <Pick key={c} on={step.who.includes(c)} label={c} may={may} onClick={() => toggle(c)} />)}
-        </div>
-        {msg('who') && <ErrorText msg={msg('who')!} />}
-      </div>
-      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+      <div className="erp-tstep-how">
+        <Field name={`${at}.text`} label="Anleitung" value={step.text} onChange={(text) => onChange({ ...step, text })}
+          rows={2} maxLength={4000} readOnly={!may} error={msg('text')} />
         <div>
-          <Label>Wo</Label>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {WHERE_ORDER.map((w) => <Pick key={w} on={step.where === w} label={TEMPLATE_WORDS.where[w]} may={may}
-              onClick={() => onChange({ ...step, where: w })} />)}
+          <Label missing={step.who.length === 0}>Wer kann das?</Label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {COMPETENCES.map((c) => <Pick key={c} on={step.who.includes(c)} label={c} may={may} onClick={() => toggle(c)} />)}
           </div>
+          {msg('who') && <ErrorText msg={msg('who')!} />}
         </div>
-        <div>
-          <Label missing={step.sometimes === null}>Immer oder manchmal?</Label>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <Pick on={step.sometimes === false} label={TEMPLATE_WORDS.sometimes.false} may={may}
-              onClick={() => onChange({ ...step, sometimes: false })} tip="Jedes Stück durchläuft diesen Schritt." />
-            <Pick on={step.sometimes === true} label={TEMPLATE_WORDS.sometimes.true} may={may}
-              onClick={() => onChange({ ...step, sometimes: true })} tip="In der Halle gibt es «Nicht nötig» mit Grund." />
+        <div style={{ display: 'flex', gap: '16px 24px', flexWrap: 'wrap' }}>
+          <div>
+            <Label>Wo</Label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {WHERE_ORDER.map((w) => <Pick key={w} on={step.where === w} label={TEMPLATE_WORDS.where[w]} may={may}
+                onClick={() => onChange({ ...step, where: w })} />)}
+            </div>
           </div>
-          {msg('sometimes') && <ErrorText msg={msg('sometimes')!} />}
+          <div>
+            <Label missing={step.sometimes === null}>Immer oder manchmal?</Label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Pick on={step.sometimes === false} label={TEMPLATE_WORDS.sometimes.false} may={may}
+                onClick={() => onChange({ ...step, sometimes: false })} tip="Jedes Stück durchläuft diesen Schritt." />
+              <Pick on={step.sometimes === true} label={TEMPLATE_WORDS.sometimes.true} may={may}
+                onClick={() => onChange({ ...step, sometimes: true })} tip="In der Halle gibt es «Nicht nötig» mit Grund." />
+            </div>
+            {msg('sometimes') && <ErrorText msg={msg('sometimes')!} />}
+          </div>
         </div>
       </div>
       <UsesEditor at={at} uses={step.uses} may={may} error={error} onChange={(uses) => onChange({ ...step, uses })} />
@@ -157,7 +157,7 @@ function ChecksEditor({ at, checks, may, error, onChange }: {
 }) {
   if (!may && !checks.length) return null;
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div className={checks.length ? 'erp-tstep-checks is-full' : 'erp-tstep-checks'}>
       <Label>Prüfpunkte</Label>
       {checks.map((c, j) => {
         const base = `${at}.checks.${j}`;
@@ -291,14 +291,14 @@ function NumberSoll({ c, base, may, msg, set }: {
   c: CheckForm; base: string; may: boolean; msg: Msg; set: (p: Partial<CheckForm>) => void;
 }) {
   const cell = (key: 'nominal' | 'minus' | 'plus' | 'unit', label: string, info?: string) => (
-    <div style={{ width: key === 'unit' ? 100 : 120 }}>
+    <div>
       <Field name={`${base}.${key}`} label={label} value={c[key]} onChange={(v) => set({ [key]: v })}
         readOnly={!may} error={msg(key)} info={info} required={key === 'unit'}
         maxLength={key === 'unit' ? 20 : 30} />
     </div>
   );
   return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))', gap: '16px 8px', maxWidth: 520 }}>
       {cell('nominal', 'Soll', 'Ohne Soll wird nur festgehalten, nie «nicht gut».')}
       {cell('minus', 'Toleranz −')}
       {cell('plus', 'Toleranz +')}
@@ -321,7 +321,7 @@ function Row({ label, missing, children }: { label: string; missing?: boolean; c
  * Fähigkeiten (eine genügt), Ort und «immer oder manchmal» (Pflicht, ohne Vorbelegung). Die Prüfung macht der
  * Server beim Freigeben (T1); sein Satz steht am Feld (`content.steps.{i}.…`). ◄◄◄
  */
-export function StepsEditor({ steps, onChange, may, error }: {
+export function TemplateSteps({ steps, onChange, may, error }: {
   steps: StepForm[]; onChange: (s: StepForm[]) => void; may: boolean;
   error: { field: string | null; msg: string | null };
 }) {
@@ -333,20 +333,18 @@ export function StepsEditor({ steps, onChange, may, error }: {
     onChange(next);
   };
   return (
-    <div>
-      <Label>Schritte</Label>
-      {steps.length === 0 && <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: '0 0 8px' }}>
-        Ohne Schritte läuft ein Auftrag von Start bis Schluss.</p>}
+    <Card title="Schritte" icon={ListOrdered} jump anchor="schritte" dashed={!steps.length}
+      info="Der Reihe nach – sie gelten erst mit der nächsten Fassung.">
+      {steps.length === 0 && <span className="erp-lab">Ohne Schritte läuft ein Auftrag von Start bis Schluss.</span>}
       {steps.map((s, i) => (
         <StepEditor key={i} i={i} step={s} count={steps.length} may={may} onChange={(x) => set(i, x)}
           onMove={(to) => move(i, to)} onRemove={() => onChange(steps.filter((_, j) => j !== i))} error={error} />
       ))}
       {may && (
-        <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ marginTop: 8 }}
-          onClick={() => onChange([...steps, emptyStep()])}>
-          <Plus size={14} aria-hidden /> Schritt
+        <button type="button" className="kt-add" style={{ justifySelf: steps.length ? 'start' : 'center' }} onClick={() => onChange([...steps, emptyStep()])}>
+          <Plus size={16} aria-hidden /> Schritt
         </button>
       )}
-    </div>
+    </Card>
   );
 }

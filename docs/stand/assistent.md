@@ -63,7 +63,7 @@
   solange ein Handgriff offen ist oder die KI nicht geantwortet hat; abgeschlossen wird es nicht
   mehr gezeigt. Was die KI selbst weglegt (einen Handgriff ersetzt), steht nicht im Gespräch –
   die Person sieht nur das Ergebnis. Diese Ereignisse stehen nicht im Verlauf (`domain/log.EVENTS_HIDDEN`, EINE Liste).
-- **Das «+»** (`components/erp/capture/plus.tsx` · `capture-sheet.tsx`) wächst auf jeder Breite aus der roten Wölbung, auch im Rahmen der Website (der meldet `close` erst, wenn sie zu ist); Übersicht: Offene Gespräche, Neu anlegen, Zuletzt. Eingabe wie bei Claude – **das Feld
+- **Das «+»** (`components/erp/capture/plus.tsx` · `capture-sheet.tsx`) kommt auf jeder Breite aus der roten Wölbung am rechten Rand, auch im Rahmen der Website (der meldet `close` erst, wenn sie zu ist); Übersicht: Offene Gespräche, Neu anlegen, Zuletzt. Eingabe wie bei Claude – **das Feld
   bleibt immer stehen** (Stecknadel und Anhänge als Chips darin; Dateien auch mit Ctrl+V oder
   hineinziehen); **vor dem Senden gibt es nichts am Server**, was im Feld steht, ist der Entwurf
   (`lib/draft`, nur im Browser, bleibt beim Schliessen). Darüber das Gespräch (Blasen, die Antwort

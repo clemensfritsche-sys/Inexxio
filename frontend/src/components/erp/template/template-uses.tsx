@@ -31,18 +31,20 @@ function UseLine({ base, u, may, error, onChange, onRemove }: {
           placeholder="Nummer oder Name" error={msg('article') ?? msg('')}
           onChange={(id) => onChange({ ...u, article: id })} />
       </div>
-      {/* Steht an einem Betriebsmittel noch eine Menge, bleibt das Feld – sonst liesse sie sich nicht leeren. */}
-      {tool && !u.quantity ? (
-        <span style={{ width: 150, fontSize: 12.5, color: 'var(--fg-3)', alignSelf: 'center' }}>Betriebsmittel – ohne Menge</span>
-      ) : (
-        <div style={{ width: 150 }}>
-          <Field name={`${base}.quantity`} label={unit ? `Menge je Stück (${unit})` : 'Menge je Stück'} value={u.quantity}
-            readOnly={!may} maxLength={20} onChange={(quantity) => onChange({ ...u, quantity })} error={msg('quantity')}
-            info="In der Einheit des Artikels. Leer bei einem Betriebsmittel – es wird belegt, nicht verbraucht." />
-        </div>
-      )}
-      {may && <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Eintrag entfernen"
-        onClick={onRemove} style={{ marginBottom: 4 }}><Trash2 size={14} /></button>}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+        {/* Steht an einem Betriebsmittel noch eine Menge, bleibt das Feld – sonst liesse sie sich nicht leeren. */}
+        {tool && !u.quantity ? (
+          <span style={{ fontSize: 13, color: 'var(--fg-3)', alignSelf: 'center' }}>Betriebsmittel – ohne Menge</span>
+        ) : (
+          <div style={{ width: 190 }}>
+            <Field name={`${base}.quantity`} label={unit ? `Menge je Stück (${unit})` : 'Menge je Stück'} value={u.quantity}
+              readOnly={!may} maxLength={20} onChange={(quantity) => onChange({ ...u, quantity })} error={msg('quantity')}
+              info="In der Einheit des Artikels. Leer bei einem Betriebsmittel – es wird belegt, nicht verbraucht." />
+          </div>
+        )}
+        {may && <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Eintrag entfernen"
+          onClick={onRemove} style={{ marginBottom: 4 }}><Trash2 size={14} /></button>}
+      </div>
     </div>
   );
 }
@@ -58,7 +60,7 @@ export function UsesEditor({ at, uses, may, error, onChange }: {
 }) {
   if (!may && !uses.length) return null;
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, alignContent: 'start' }}>
       <Label>Womit</Label>
       {uses.map((u, j) => (
         <UseLine key={j} base={`${at}.uses.${j}`} u={u} may={may} error={error}

@@ -312,8 +312,8 @@ der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise St
 4 px, überall** (`--r`). Website: eine Überschrift-Form, Rot nur für die
 Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der Kachelseite. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
-Schatten), **ein Datensatz ist eine weisse Seite aus denselben Abschnitten wie das Konto** (`Card` =
-`.kt-sec`, Felder weiss mit der Beschriftung in der Linie; keine Reiter, die Sprungleiste des Kontos mittig darüber); **Unternehmen, Benutzer, Dokument und Artikel sind eine Seite aus hellgrauen Kacheln auf Weiss, mit schwarzen Symbolen und einer schwarzen Kachel mit Foto** (`DetailBody tiles`, README §7), Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
+Schatten), **jeder Datensatz ist eine Seite aus hellgrauen Kacheln auf Weiss, mit schwarzen Symbolen und einer schwarzen Kachel mit Foto** (`DetailBody tiles`, README §7;
+Felder weiss mit der Beschriftung in der Linie, keine Reiter, eine Sprungleiste darüber); links die Liste, rechts das «+»; Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.
 Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinsehen, nicht nur bauen.

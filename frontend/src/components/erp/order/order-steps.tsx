@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Check, ChevronDown, PenLine, ShieldCheck, Undo2, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ListChecks, PenLine, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { feedKey } from '@/lib/feed';
@@ -51,6 +51,9 @@ const UNIT_CFG: Record<keyof typeof STEP_WORDS.state, StatusCfg> = {
   blocked: { label: STEP_WORDS.state.blocked, ...TONE.danger },
 };
 
+/** **Das Sprungziel des Abschnitts «Schritte»** (`data-todo`). */
+export const ORDER_STEPS_PART = 'schritte';
+
 /** Die Schritte als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */
 export function useOrderSteps(order: number) {
   return useQuery({
@@ -81,7 +84,7 @@ export function OrderStepsCard({ order }: { order: number }) {
   if (data && !data.steps.length) return null;
   const lead = data ? leadStep(data.steps) : null;
   return (
-    <Card title="Schritte" jump fold={{ line: data ? progressText(data) : 'wird geladen', parts: stepParts(data) }}
+    <Card title="Schritte" icon={ListChecks} jump anchor={ORDER_STEPS_PART} fold={{ line: data ? progressText(data) : 'wird geladen', parts: stepParts(data) }}
       info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, hat ihn; seine Zeit läuft auf diesen Auftrag.">
       {!data ? <Skeleton lines={3} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

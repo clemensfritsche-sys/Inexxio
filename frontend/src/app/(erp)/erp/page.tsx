@@ -76,8 +76,8 @@ export default function ErpPage() {
   const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, proposal: null });
   /** Das «+» (Erfassen) – offen oder zu. */
   const [capture, setCapture] = useState(false);
-  /** Am Handy: liegt die Liste gerade über dem Datensatz? */
-  const [listOpen, setListOpen] = useState(false);
+  /** Am Handy: liegt die Liste gerade über dem Datensatz? So beginnt es – dahinter der eigene Datensatz. */
+  const [listOpen, setListOpen] = useState(true);
   const narrow = useNarrow();
   const scan = useScan();
 
@@ -88,6 +88,14 @@ export default function ErpPage() {
   const touched = useRef(false);
   const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
   const leave = (go: () => void) => { if (creating && touched.current) setLeaving({ go }); else go(); };
+  /** ►► **Der eigene Datensatz** – am Handy steht er immer da, wo sonst nichts offen ist: es gibt keine zweite Form der Liste. ◄◄ */
+  const own = me?.object_id ?? null;
+  const home = !creating && sel?.type === 'user' && sel.objectId === own;
+  useEffect(() => {
+    if (!narrow || sel || creating || own == null) return;
+    setSel({ type: 'user', objectId: own });
+    jumpWhenThere('stempeln');
+  }, [narrow, sel, creating, own]);
   const open = (type: ErpRecordType, objectId: number) => leave(() => {
     openedAt.current = Date.now();
     setCreating(null);
@@ -203,7 +211,8 @@ export default function ErpPage() {
   }
 
   // ►►► **Erfassen** – der offene Datensatz ist der erste Hinweis (nur seine Nummer). ◄◄◄
-  const hint: CaptureHint | null = sel ? {
+  // Der eigene Datensatz hinter der offenen Liste (Start am Handy) ist nicht gewählt – der Assistent bezieht sich nicht darauf.
+  const hint: CaptureHint | null = sel && !(narrow && home && listOpen) ? {
     objectId: sel.objectId,
     label: (activeRow && rowTitle(activeRow)) || TYPE_META[sel.type]?.label || '',
   } : null;
@@ -274,14 +283,14 @@ export default function ErpPage() {
     onOpen: select,
     onTouch: () => { touched.current = true; },
     onClose: () => leave(handlers.onReset),
-    onReset: () => { setSel(null); setCreating(null); setListOpen(false); },
+    onReset: () => { if (!(narrow && home)) setSel(null); setCreating(null); setListOpen(true); },
   };
-  // **Eine Spalte am Handy**: ohne offenen Datensatz ist die Liste die Seite, mit einem liegt sie hinter der Wölbung.
-  // «Zurück» nimmt erst die Liste weg, dann den Datensatz (`lib/use-back`).
+  // **Eine Spalte am Handy**: ein Datensatz, die Liste am linken Rand – hin und her, vom Start an gleich (Inhaber 24.12.2026).
+  // Zuhause ist die offene Liste über dem eigenen Datensatz: «Zurück» führt dorthin, von dort hinaus (`lib/use-back`).
   const shown = !!sel || !!creating;
   useBackHost();
-  useBack(shown, handlers.onClose);
-  useBack(narrow && shown && listOpen, () => setListOpen(false));
+  useBack(shown && !(narrow && home && listOpen), handlers.onClose);
+  useBack(narrow && shown && !home && listOpen, () => setListOpen(false));
 
   return (
     <ErpNavContext.Provider value={(id, part) => void openByObjectId(id).then(() => { if (part) jumpWhenThere(part); })}>
@@ -290,7 +299,7 @@ export default function ErpPage() {
         {/* 100dvh statt 100vh: am Handy zählt die Browser-Leiste mit – sonst läge das Ende unter ihr. */}
         <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h, 64px))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
-            <WaveSheet shape={LIST_WAVE} active={narrow && shown} open={listOpen} onOpen={setListOpen} label="Liste"
+            <WaveSheet shape={LIST_WAVE} active={narrow} still open={listOpen} onOpen={setListOpen} label="Liste"
               icon={<List size={20} aria-hidden />} className="erp-listcol" style={LIST_COLORS}>
             <FeedPanel narrow={narrow} search={search} query={query} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
@@ -301,18 +310,16 @@ export default function ErpPage() {
                 if (r.objectId == null) return;
                 const here = !creating && sel?.type === r.type && sel.objectId === r.objectId;
                 if (here && narrow) setListOpen(false);
-                else if (rowClick(here, openedAt.current, Date.now()) === 'close') handlers.onClose();
-                else {
-                  open(r.type, r.objectId);
-                  // Der eigene Datensatz steht zuoberst, weil dort gestempelt wird – er öffnet bei «Zeit».
-                  if (r.type === 'user' && r.objectId === me?.object_id) jumpWhenThere('stempeln');
-                }
+                else if (rowClick(here, openedAt.current, Date.now()) === 'close') { handlers.onClose(); return; }
+                else open(r.type, r.objectId);
+                // Der eigene Datensatz steht zuoberst, weil dort gestempelt wird – er öffnet bei «Zeit».
+                if (r.type === 'user' && r.objectId === own) jumpWhenThere('stempeln');
               }}
               todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
               onWrite={(r) => { if (r.objectId != null) { open(r.type, r.objectId); askCompose(r.objectId); } }} />
             </WaveSheet>
-            <DetailPane show={shown} behind={narrow && listOpen} creating={creating} sel={sel} activeRow={activeRow}
+            <DetailPane narrow={narrow} behind={narrow && listOpen} creating={creating} sel={sel} activeRow={activeRow}
               seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
           </div>
         </div>

@@ -11,7 +11,6 @@ import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
 import { findOrders, findPeople, type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
-import { TodoAt } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { DocLink } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -31,7 +30,7 @@ import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, Ord
  * ►►► **Geld geht hinaus – der Teil «Ausgaben»** (E6-1, Bau-Soll e5b-e6 §4.7). ◄◄◄ Am Auftrag unter den
  * Einnahmen, an der Gesellschaft je Kostenart (`company-expenses`): oben die Papiere «Lieferantenrechnung», die
  * hier auf das Buchen warten (mit «Buchen»; das Zeichen der Aufgaben «buchen» und «bezahlen» trägt der ganze Teil,
- * `TodoAt` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
+ * `Card.anchor` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
  * offen, Etikett offen · fällig · bezahlt –, aufklappbar zu seinen Rechnungen, Zahlungen und Handlungen. Der Knopf
  * «Lieferantenrechnung buchen» ist leise: ohne wartendes Papier legt er es zuerst ab (Entwurf). Rot nie. E6-2: die
  * Veranlagungsverfügungen, die warten, stehen ebenso da (mit «Buchen» → `ImportSheet`), daneben der leise Knopf
@@ -106,15 +105,13 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
   const x = money.expenses;
   if (!x) return null;
   return (
-    <TodoAt part={EXPENSES_PART} objectId={order.object_id}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
-          order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
-          mayBook={!!x.may_book} />
-        <Elsewhere rows={x.elsewhere ?? []} />
-        {x.landed && <LandedTable landed={x.landed} />}
-      </div>
-    </TodoAt>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
+        order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
+        mayBook={!!x.may_book} />
+      <Elsewhere rows={x.elsewhere ?? []} />
+      {x.landed && <LandedTable landed={x.landed} />}
+    </div>
   );
 }
 

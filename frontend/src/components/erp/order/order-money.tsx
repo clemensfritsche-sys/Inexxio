@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { HandCoins, Receipt } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAutosaveValue } from '@/lib/use-autosave';
@@ -50,8 +51,8 @@ export function OrderMoney({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
   const todo = useTodoAt(ORDER_MONEY_PART, order.object_id);
   return (
-    <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART} extra={<TodoChip items={todo} />}
-      fold={{ line: money ? moneyText(money) : 'wird geladen' }}
+    <Card title={WORDS.voucher} icon={Receipt} jump anchor={ORDER_MONEY_PART} extra={<TodoChip items={todo} />}
+      fold={{ line: money ? moneyText(money) : 'wird geladen', parts: [ORDER_MONEY_PART] }}
       info="Was der Kunde uns zahlt: Offerte, Rechnungen, Zahlungen. Was der Auftrag uns kostet, steht unter «Ausgaben».">
 
       {!money ? <Skeleton lines={4} /> : (
@@ -83,9 +84,10 @@ export function OrderMoney({ order }: { order: Order }) {
  */
 export function OrderSpend({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
+  const todo = useTodoAt(EXPENSES_PART, order.object_id);
   if (money && !money.expenses) return null;
   return (
-    <Card title="Ausgaben" jump info={SPEND_INFO} fold={{ line: spendText(money), parts: [EXPENSES_PART] }}>
+    <Card title="Ausgaben" icon={HandCoins} jump anchor={EXPENSES_PART} extra={<TodoChip items={todo} />} info={SPEND_INFO} fold={{ line: spendText(money), parts: [EXPENSES_PART] }}>
       {!money ? <Skeleton lines={2} /> : <OrderExpenses order={order} money={money} />}
     </Card>
   );

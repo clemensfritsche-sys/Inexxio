@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -8,22 +8,24 @@ import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
 import { WORDS, SEP, joined } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, RecordPane, TodoAt } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, RecordPane, TileRow, TodoChip } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ErrorText } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/ui/action';
 import { useAction } from '@/lib/use-action';
 import { CHECK_WORDS, lookup } from '@/lib/vocab';
 import { TONE } from '@/lib/status-tone';
-import { ShieldCheck } from 'lucide-react';
-import { Field } from '@/components/form/field';
+import { Layers, ShieldCheck } from 'lucide-react';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
-import { TemplateFlow } from './template-flow';
+import { TodoTiles } from '@/components/erp/overview-ui';
+import { TodoContext, sectionItems } from '@/lib/todo';
+import { TemplateFlow, TemplateRelease, useRefused } from './template-flow';
+import { TemplateOverview, TemplateStart } from './template-overview';
+import { TemplateSteps } from './template-steps';
 import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
 import { useVersionDraft } from '@/lib/use-version-draft';
-import { DraftBadge } from '@/components/erp/version-draft-note';
 import type { Template, TemplateVersion } from '@/types';
 
 /**
@@ -43,12 +45,13 @@ export function TemplateDetail({ objectId, initial }: {
   if (!query.data) {
     return query.error
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
-      : <DetailSkeleton />;
+      : <DetailSkeleton tiles />;
   }
   return <TemplatePage key={objectId} template={query.data} />;
 }
 
-/** Die Seite: Kopf (Name, Nummer, jüngste Fassung), Ablauf (mit dem Namen), Fassungen, Verlauf. */
+/** Die Seite: Überblick und Ablauf nebeneinander, darunter **die Schritte in voller Breite** – sie sind die Vorlage –, dann das
+ *  Freigeben neben den Fassungen, der Verlauf. **Vor der ersten Fassung steht der Ablauf vorne**, und die schwarze Kachel sagt, was fehlt. */
 function TemplatePage({ template }: { template: Template }) {
   const qc = useQueryClient();
   const id = template.object_id;
@@ -75,6 +78,10 @@ function TemplatePage({ template }: { template: Template }) {
   const waiting = template.versions.find((v) => v.state === 'waiting');
   const shown = free ? form.name.trim() : template.name;
   const released = (t: Template) => { put(t); draft.reset(formOf(t), t.versions.length); };
+  const { refused, setRefused } = useRefused();
+  const todos = useContext(TodoContext).get(id);
+  const todo = todos?.items ?? [];
+  const flow = <TemplateFlow template={template} form={form} setForm={setForm} draft={draft} free={free} refused={refused} />;
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
@@ -87,17 +94,22 @@ function TemplatePage({ template }: { template: Template }) {
             {joined([valid ? `${WORDS.version} ${valid.n}` : null, waiting ? `${WORDS.version} ${waiting.n} wartet` : null])}
           </span>
         )} />
-      <RecordPane>
-        <DetailBody>
-          <Card title="Ablauf" jump info="Name, Start, Verrechnung und Schritte – gilt erst mit der nächsten Fassung."
-            right={draft.dirty && <DraftBadge base={draft.base} latest={count} />}>
-            <TemplateFlow template={template} form={form} setForm={setForm} draft={draft} onReleased={released}
-              onName={free ? <Field name="name" label="Name" required value={form.name} maxLength={200}
-                onChange={(n) => setForm({ ...form, name: n })} /> : undefined} />
-          </Card>
-          <Card title={`${WORDS.version}en`} jump>
-            <TodoAt part="fassungen" objectId={id}><Versions objectId={id} versions={template.versions} /></TodoAt>
-          </Card>
+      <RecordPane tiles>
+        <DetailBody tiles>
+          {count > 0
+            ? <TileRow cols="5-7"><TemplateOverview template={template} dirty={draft.dirty} />{flow}</TileRow>
+            : <TileRow cols="7-5">{flow}<TemplateStart name={form.name} form={form} /></TileRow>}
+          <TodoTiles items={todo} />
+          <TemplateSteps steps={form.steps} onChange={(steps) => setForm({ ...form, steps })} may={template.may_release} error={refused} />
+          <TileRow cols={count > 0 && draft.dirty && template.may_release ? '5-7' : undefined}>
+            <TemplateRelease template={template} form={form} draft={draft} onReleased={released} onRefused={setRefused} />
+            {count > 0 && (
+              <Card title={`${WORDS.version}en`} icon={Layers} jump anchor="fassungen"
+                extra={<> <TodoChip items={sectionItems(todos, 'fassungen')} size={20} /></>}>
+                <Versions objectId={id} versions={template.versions} />
+              </Card>
+            )}
+          </TileRow>
           <HistoryCard objectId={id} />
         </DetailBody>
       </RecordPane>
@@ -126,18 +138,16 @@ function VersionState({ objectId, v }: { objectId: number; v: TemplateVersion })
 
 /** **Die Fassungen** – die jüngste zuoberst: «Fassung n» (an der Vorlage nur die Zahl), ihr Name, Grund, wer, wann. Eingefroren (R19). */
 function Versions({ objectId, versions }: { objectId: number; versions: TemplateVersion[] }) {
-  if (!versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr kann ein Auftrag nach dieser Vorlage laufen.</Quiet>;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
+    <div className="erp-lines">
       {[...versions].reverse().map((v) => {
         const w = formatWhen(v.released_at);
         return (
-          <div key={v.n} style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 12px', padding: '10px 0',
-            borderBottom: '1px solid var(--border-1)', minWidth: 0 }}>
-            <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>
+          <div key={v.n} style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 12px', minWidth: 0 }}>
+            <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 14, color: 'var(--fg-1)' }}>
               {WORDS.version} {v.n}
             </span>
-            <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+            <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 14, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
               <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
             </span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>

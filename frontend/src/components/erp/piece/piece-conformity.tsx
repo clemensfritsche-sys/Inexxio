@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CircleAlert, CircleCheck, Copy, FilePlus2, PenLine, Sparkles, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, CircleAlert, CircleCheck, Copy, FilePlus2, PenLine, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -23,6 +23,7 @@ import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton, ACT_H, Steady as InRow } from '@/components/erp/ui/action';
 import { Field, SelectField } from '@/components/form/field';
 import type { PieceConformity } from '@/types';
+import { useConformity } from './piece-overview';
 import { findPiece } from './piece-ui';
 
 type Point = PieceConformity['points'][number];
@@ -32,8 +33,7 @@ type Entry = Point['entry'];
 /** Was gerade offen ist: Einordnung, Angaben, Übernehmen oder ein Punkt. */
 type Open = 'case' | 'data' | 'take' | `p:${string}` | null;
 
-const BOX = { display: 'flex', flexDirection: 'column', gap: 12, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' } as const;
-const LINE = { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 } as const;
+const LINE = { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 14 } as const;
 const STATE: Record<PieceConformity['state'], StatusCfg | null> = {
   none: null,
   waiting: { label: 'Erklärung wartet auf Unterschrift', ...TONE.pending },
@@ -65,9 +65,7 @@ function useRefusal() {
  */
 export function PieceConformityCard({ piece, name }: { piece: number; name: string }) {
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: qk.conformity(piece), queryFn: ({ signal }) => api.pieceConformity(piece, { signal }), meta: { what: 'Konformität' },
-  });
+  const q = useConformity(piece);
   const [open, setOpen] = useState<Open>(null);
   const c = q.data;
   if (!c || (c.locked && !c.case)) return null;      // geliefert und nie eingeordnet: hier gibt es nichts mehr zu tun
@@ -75,9 +73,11 @@ export function PieceConformityCard({ piece, name }: { piece: number; name: stri
   const put = (next: PieceConformity) => { qc.setQueryData(qk.conformity(piece), next); setOpen(null); };
   const row = { piece, may, onOpen: setOpen, onDone: put };
   return (
-    <Card title="Konformität" jump info="Nur für Maschinen. Die Mappe sammelt die technischen Unterlagen nach der Maschinenverordnung (ab 20.1.2027). Vollständig heisst nicht richtig: Ob die Unterlagen stimmen, prüft der Mensch, der unterschreibt.">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Head c={c} />
+    <Card title="Konformität" icon={ShieldCheck} jump anchor="konformitaet" info="Nur für Maschinen. Die Mappe sammelt die technischen Unterlagen nach der Maschinenverordnung (ab 20.1.2027). Vollständig heisst nicht richtig: Ob die Unterlagen stimmen, prüft der Mensch, der unterschreibt.">
+      <div className="erp-pair">
+        <div style={{ gridColumn: '1 / -1' }}>
+          <Head c={c} />
+        </div>
         {!c.case && open !== 'case' && open !== 'take' && may && (
           <Steady>
             <ActionButton icon={PenLine} label="Einordnen" worded onClick={() => setOpen('case')} />
@@ -94,17 +94,17 @@ export function PieceConformityCard({ piece, name }: { piece: number; name: stri
           <Summary label="Angaben" text={c.data ? dataText(c.data) : 'Fehlen noch'} entry={c.data_entry} missing={!c.data} point="data" {...row} />
         )}
         {open === 'data' && <DataForm piece={piece} name={name} given={c.data ?? null} norms={c.norms} onDone={put} onClose={() => setOpen(null)} />}
-        {c.points.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {c.points.map((p) => (
-              <div key={p.key} style={{ borderTop: '1px solid var(--border-1)', padding: '10px 0' }}>
-                {open === `p:${p.key}` ? <PointForm piece={piece} name={name} p={p} data={c.data ?? null} onDone={put} onClose={() => setOpen(null)} />
-                  : <PointRow p={p} {...row} />}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
+      {c.points.length > 0 && (
+        <div className="erp-pair is-lines">
+          {c.points.map((p) => (
+            <div key={p.key}>
+              {open === `p:${p.key}` ? <PointForm piece={piece} name={name} p={p} data={c.data ?? null} onDone={put} onClose={() => setOpen(null)} />
+                : <PointRow p={p} {...row} />}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }
@@ -115,7 +115,7 @@ function Head({ c }: { c: PieceConformity }) {
   if (!c.case) return <Quiet>Ist dieses Stück eine Maschine, ein Kran oder ein Umbau? Dann hier einordnen. Sonst braucht es nichts.</Quiet>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontSize: 13 }}>{c.sentence}</span>
+      <span style={{ fontSize: 14 }}>{c.sentence}</span>
       {(badge || c.paper_doc != null) && (
         <span style={LINE}>{badge && <StatusBadge cfg={badge} />}{c.paper_doc != null && <ObjId value={c.paper_doc} />}</span>
       )}
@@ -190,9 +190,9 @@ function PointRow({ p, piece, may, onOpen, onDone }: {
           <span style={{ fontWeight: 600 }} data-tip={p.hint}>{p.word}</span>
           <By entry={p.entry ?? null} />
         </div>
-        {(p.documents ?? []).map((d) => <span key={d.object_id} style={{ fontSize: 13 }}><ObjId value={d.object_id} /> {d.name}</span>)}
-        {(p.note || loads.some(Boolean)) && <span style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{joined([...loads, p.note])}</span>}
-        {p.problem && <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{p.entry ? p.problem : p.hint}</span>}
+        {(p.documents ?? []).map((d) => <span key={d.object_id} style={{ fontSize: 14 }}><ObjId value={d.object_id} /> {d.name}</span>)}
+        {(p.note || loads.some(Boolean)) && <span style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{joined([...loads, p.note])}</span>}
+        {p.problem && <span style={{ fontSize: 14, color: 'var(--fg-3)' }}>{p.entry ? p.problem : p.hint}</span>}
       </div>
       {may && <Acts piece={piece} point={p.key} entry={p.entry ?? null} open={`p:${p.key}`} label={p.entry ? 'Ändern' : 'Eintragen'}
         onOpen={onOpen} onDone={onDone} />}
@@ -236,7 +236,7 @@ function CaseForm({ piece, given, asksBefore, onDone, onClose }: Form & { given:
   const change = f.kind === 'change';
   const minor = change && [f.unforeseen, f.risk, f.measure].includes(false);
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <SelectField name="kind" label="Was ist es?" value={f.kind} required onChange={(kind) => set({ kind })} error={no.at('kind')}
         options={[...(f.kind ? [] : [{ value: '', label: 'Bitte wählen' }]), ...Object.entries(CONFORMITY_WORDS.kind).map(([value, label]) => ({ value, label }))]} />
       {change && (Object.entries(CONFORMITY_WORDS.change) as [keyof typeof CONFORMITY_WORDS.change, string][]).map(([k, w]) => (
@@ -274,7 +274,7 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
     ...f, norms: lines(normText), more_acts: lines(moreText), capacity_kg: f.lifts ? f.capacity_kg : null, moment_nm: f.lifts ? f.moment_nm : null,
   })), no.catch);
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <Field name="product" label="Bezeichnung auf der Erklärung" value={f.product} maxLength={200} required onChange={(product) => set({ product })}
         placeholder="Säulenschwenkkran" error={no.at('product')} />
       <Field name="description" label="Was sie tut und wofür sie gedacht ist" value={f.description} rows={3} maxLength={2000} required
@@ -321,7 +321,7 @@ function TakeOver({ piece, onDone, onClose }: Form) {
   const [from, setFrom] = useState<number | null>(null);
   const act = useAction('Nicht übernommen.');
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <ObjectSelect label="Von welchem Stück?" value={from} find={findPiece} kind="object" required placeholder="Nummer oder Artikel" onChange={setFrom} />
       <Quiet>Übernommen werden Einordnung, Angaben und gemeinsame Unterlagen. Probe, Schild und Prüfungen gehören zu jedem Stück selbst. Jeden Punkt danach ansehen und bestätigen.</Quiet>
       <Foot busy={act.busy} disabled={from == null} label="Übernehmen" error={act.error} onClose={onClose}
@@ -361,8 +361,8 @@ function PointForm({ piece, name, p, data, onDone, onClose }: Form & { name: str
     onDone(next);
   }, no.catch);
   return (
-    <div style={BOX}>
-      <div><span style={{ fontWeight: 600, fontSize: 13 }}>{p.word}</span><Quiet>{p.hint}</Quiet></div>
+    <div className="erp-box">
+      <div><span style={{ fontWeight: 600, fontSize: 14 }}>{p.word}</span><Quiet>{p.hint}</Quiet></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {docs.map((d) => (
           <div key={d.object_id} style={LINE}><ObjId value={d.object_id} /> {d.name}

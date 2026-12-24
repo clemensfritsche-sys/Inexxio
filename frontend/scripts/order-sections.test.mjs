@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calls, find, load, parse, ts } from './lib/source.mjs';
 
-const { orderSections } = await load('lib/order-sections.ts', {});
+const { orderBlocks, orderSections } = await load('lib/order-sections.ts', {});
 const w = await load('lib/step-work.ts', {});
 const ALL = ['buyer', 'costs', 'data', 'finish', 'flow', 'history', 'loop', 'money', 'parts', 'pieces', 'spend', 'steps'];
 const at = (any, finished, applies, open, billed = true) => orderSections({ steps: { any, finished }, finish: { applies, open }, billed });
@@ -39,6 +39,19 @@ test('in jedem Stand steht jeder Abschnitt genau einmal da, der offene zuoberst'
     assert.deepEqual([...p.order].sort(), ALL);
     assert.equal(p.order[0], p.lead);
   }
+});
+
+test('als Kacheln steht jeder Abschnitt in derselben Reihenfolge, die Arbeit neben dem Überblick', () => {
+  for (let i = 0; i < 64; i += 1) {
+    const p = at(...[1, 2, 4, 8, 16].map((b) => !!(i & b)));
+    const b = orderBlocks(p.order, !!(i & 32));
+    assert.deepEqual([...b.main, ...b.side, ...b.below], p.order);
+    assert.equal(b.main[0], p.lead);
+    assert.deepEqual([...b.main].sort(), ['finish', 'money', 'pieces', 'steps']);
+  }
+  const { order } = at(true, false, true, true);
+  assert.deepEqual(orderBlocks(order, true).below, ['data', 'history']);
+  assert.deepEqual(orderBlocks(order, false).side, ['spend', 'costs']);      // ohne Schritte bliebe die Arbeit daneben kurz
 });
 
 test('die Reihenfolge wird EINMAL bestimmt – ein Neuladen ordnet nicht um', () => {

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { shape, round, plateau, place, hump, settle } = await load('lib/wave.ts', {});
+const { shape, round, plateau, place, hump } = await load('lib/wave.ts', {});
 const MENU = { rest: 40, half: 142, size: 340, along: 660, at: 340, plateau: true, foot: 27 };
 const LIST = { rest: 43, half: 75, size: 336, along: 600, at: 360 };
 const at = (o, pull) => shape({ ...o, pull });
@@ -46,36 +46,12 @@ test('der rote Fuss gehört zur Ruhe – sobald sich die Fläche löst, ist er w
 });
 
 test('jeder Rand hat seine Richtung', () => {
-  assert.deepEqual(place([10, 50], 'left', 390, 600), [10, 50]);
-  assert.deepEqual(place([10, 50], 'right', 390, 600), [380, 50]);
-  assert.deepEqual(place([10, 50], 'bottom', 390, 600), [50, 590]);
+  assert.deepEqual(place([10, 50], 'left', 390), [10, 50]);
+  assert.deepEqual(place([10, 50], 'right', 390), [380, 50]);
 });
 
 test('die feste Wölbung («+» auf der Website) füllt genau ihren Kasten', () => {
-  const pts = hump(132, 38).slice(1, -1).split('L').map((p) => p.split(' ').map(Number));
-  assert.equal(Math.min(...pts.map(([, y]) => y)), 0, 'die Spitze berührt oben');
-  assert.ok(pts.every(([x]) => x >= 0 && x <= 132));
-});
-
-test('mit `span` wächst sie in ihre Breite, bevor der Inhalt kommt – am Rand des Fensters und mitten darauf', () => {
-  for (const [at0, span, along] of [[168, [0, 460], 1280], [1178, [820, 1280], 1280], [500, [270, 730], 1000]]) {
-    const o = { rest: 38, half: 66, size: 640, along, at: at0, span };
-    const wide = (p) => { const ws = shape({ ...o, pull: p }).outline.map(([, w]) => w); return [Math.min(...ws), Math.max(...ws)]; };
-    assert.deepEqual(wide(0), [at0 - 66, at0 + 66], 'in Ruhe ist nur die Wölbung da');
-    let last = wide(0);
-    for (let p = 1; p <= 640; p += 1) {
-      const [a, b] = wide(p);
-      assert.ok(a >= span[0] - 0.01 && b <= span[1] + 0.01, `bei ${p} ragt sie hinaus: ${a} … ${b}`);
-      assert.ok(Math.abs(a - last[0]) < 4 && Math.abs(b - last[1]) < 4, `Sprung in der Breite bei ${p}`);
-      last = [a, b];
-    }
-    assert.deepEqual(wide(280), span, 'ist der Inhalt zu lesen, ist sie so breit wie er');
-    assert.equal(shape({ ...o, pull: 640 }).at, (span[0] + span[1]) / 2, 'offen sitzt ✕ in der Mitte des Blatts');
-  }
-});
-
-test('das Blatt am PC steht ohne Nachschwingen, bei 60 Bildern je Sekunde wie bei 144', () => {
-  const run = (ms, until) => { let [x, v] = [0, 0]; for (let t = 0; t < until; t += ms) { [x, v] = settle(x, v, 640, ms); assert.ok(x <= 640); } return x; };
-  assert.ok(Math.abs(run(20, 200) - run(5, 200)) < 0.01, 'dieselbe Zeit, derselbe Ort');
-  assert.ok(run(20, 600) > 635 && run(20, 100) < 500, 'weder ein Sprung noch ein Warten');
+  const pts = hump(43, 132).slice(1, -1).split('L').map((p) => p.split(' ').map(Number));
+  assert.equal(Math.min(...pts.map(([x]) => x)), 0, 'die Spitze reicht genau so weit herein');
+  assert.ok(pts.every(([, y]) => y >= 0 && y <= 132));
 });

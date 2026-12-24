@@ -10,7 +10,10 @@
 
 ## E8 – Artikel mit Fassung
 
-- **Eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
+- **Stück und Vorlage sind Kachelseiten.** Stück (`piece/piece-overview`): Überblick neben Ort, Fristen, Abteilen, Sperren; dann Angaben,
+  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben dem Ablauf, die Schritte in voller Breite, «Fassung n
+  freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
+- **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
 - der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
   sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt

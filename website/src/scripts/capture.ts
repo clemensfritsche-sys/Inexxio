@@ -2,8 +2,8 @@
  * ►►► **Das «+» auf der Website – nur für Personal.** ◄◄◄
  *
  * Wer als Mitarbeiter oder Admin angemeldet ist (`html[data-account="staff"]`, der
- * Anzeige-Cache aus scripts/early.js), sieht dasselbe «+» wie im ERP: eine rote Wölbung aus dem unteren Rand (`lib/wave.hump`),
- * am Handy in der Mitte, am PC rechts. Es ist kein
+ * Anzeige-Cache aus scripts/early.js), sieht dasselbe «+» wie im ERP: eine rote Wölbung aus dem rechten Rand (`lib/wave.hump`),
+ * unter dem Körper mit Menü und Anrufen (in einem Fenster unter 520 px Höhe fehlt es: kein Platz). Es ist kein
  * Nachbau: ein Tipp öffnet die ERP-Seite `/erp/erfassen` in einem Rahmen über der Seite – mit
  * ihrer eigenen Anmeldung und Prüfung (wer kein Personal ist, kommt dort nicht hinein). Die
  * Stecknadel zeigt von dort aus auf diese Seite (gleicher Ursprung); das Gespräch mit dem
@@ -21,7 +21,7 @@ import { hump } from '../../../frontend/src/lib/wave';
 
 const FRAME_ID = 'ix-capture-frame';
 const FAB_ID = 'ix-capture-fab';
-const HUMP = { w: 132, h: 38 };
+const HUMP = { w: 43, h: 132 };
 const SOURCE = 'inexxio-capture';
 /** So lange darf die eingebettete Seite brauchen, bis sie bereit ist – auch nach einem
  *  Kaltstart des Dienstes (der beim Start erst die Datenbank prüft). */

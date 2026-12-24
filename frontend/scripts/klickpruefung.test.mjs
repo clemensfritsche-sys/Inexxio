@@ -21,7 +21,7 @@ const stubs = {
   '@/components/erp/capture/capture-context': 'export const useCapture = () => null;',
   '@/components/erp/detail-frame': `
     export const Card = ({ children }) => children; export const TodoAt = ({ children }) => children;
-    export const TileRow = ({ children }) => children; export const SectionSep = ({ label }) => label;`,
+    export const TodoChip = () => null; export const TileRow = ({ children }) => children; export const SectionSep = ({ label }) => label;`,
   '@/components/erp/object-select': 'export const ObjectSelect = () => null;',
   '@/components/erp/obj-id': 'export const ObjId = ({ value }) => value; export const useErpNav = () => null;',
   '@/components/erp/time/time-ui': 'export const hm = (m) => String(m);',
@@ -98,7 +98,9 @@ test('die Sätze einer Freigabe stehen auch beim Knopf', () => {
 test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
   const source = (rel) => parse(rel).text;
   // G18: der rote Hauptknopf im Kopf stand auch da, wenn seine Stufe nicht ging.
-  assert.match(source('components/erp/order/order-detail.tsx').split('function MainButton')[1], /if \(!may\) return null;/);
+  const order = source('components/erp/order/order-detail.tsx');
+  assert.match(order.split('function useMainStep')[1], /return may\[key\] \? key : null;/);
+  assert.match(order.split('function MainButton')[1], /const key = useMainStep\(order\);\s+if \(!money \|\| !key\) return null;/);
   // Die Bankdatei bot jedem Personal «einlesen» an; der Server wies ab.
   assert.match(source('components/erp/company-books.tsx'), /const bankFile = mayBook && \([\s\S]{0,300}<BankFile/);
   // G10: das Papier der KI ersetzte Art und Name, die die Person eben getippt hatte.

@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Hand, Undo2 } from 'lucide-react';
+import { Boxes, Hand, Undo2 } from 'lucide-react';
+import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -24,6 +25,7 @@ export function OrderPieces({ order }: { order: number }) {
     queryFn: ({ signal }) => api.orderPieces(order, { signal }),
     meta: { what: 'Stücke im Auftrag' },
   });
+  const todo = useTodoAt('stuecke', order);
   const [piece, setPiece] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [needsReason, setNeedsReason] = useState(false);
@@ -34,9 +36,8 @@ export function OrderPieces({ order }: { order: number }) {
     setPiece(null); setReason(''); setNeedsReason(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
-    <Card title="Stücke" jump fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
+    <Card title="Stücke" icon={Boxes} jump anchor="stuecke" extra={<TodoChip items={todo} />} fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
       info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
-      <TodoAt part="stuecke" objectId={order}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
@@ -64,7 +65,6 @@ export function OrderPieces({ order }: { order: number }) {
         {grip.error && <ErrorText msg={grip.error} />}
         {loose.error && <ErrorText msg={loose.error} />}
       </div>
-      </TodoAt>
     </Card>
   );
 }

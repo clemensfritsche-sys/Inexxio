@@ -41,8 +41,8 @@ const wordOf = (items: TodoItem[]) => (items.length === 1 ? items[0].what : `${i
 const SHOWN = 8;
 
 /** ►► **«Zu tun»** – je Sache eine Kachel, in der Reihenfolge des Servers (heute nötig zuerst); die erste trägt den einen
- *  roten Knopf. Wie sie heisst, sagt der Server (`what`). Ohne Aufgabe steht nichts da. ◄◄ */
-export function TodoTiles({ items }: { items: TodoItem[] }) {
+ *  roten Knopf (`calm`: den trägt schon der Kopf). Wie sie heisst, sagt der Server (`what`). Ohne Aufgabe steht nichts da. ◄◄ */
+export function TodoTiles({ items, calm }: { items: TodoItem[]; calm?: boolean }) {
   const [more, setMore] = useState(false);
   const byKind = new Map<string, TodoItem[]>();
   for (const i of items) { const k = `${todoKind(i)}:${i.part}`; byKind.set(k, [...(byKind.get(k) ?? []), i]); }
@@ -51,7 +51,7 @@ export function TodoTiles({ items }: { items: TodoItem[] }) {
   return (
     <section aria-label="Zu tun" className="erp-todos">
       {(more ? groups : groups.slice(0, SHOWN)).map((g, n) => (
-          <div key={g[0].key} className={n === 0 ? 'erp-todo is-first' : n === 1 ? 'erp-todo is-second' : 'erp-todo'}>
+          <div key={g[0].key} className={n === 0 && !calm ? 'erp-todo is-first' : n === (calm ? 0 : 1) ? 'erp-todo is-second' : 'erp-todo'}>
             <div className="erp-todo-h">
               <TileIcon icon={iconOf(g[0])} />
               <span className="erp-chip">{g[0].why}</span>

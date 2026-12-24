@@ -1,7 +1,6 @@
 'use client';
 
 import { type SyntheticEvent, useEffect, useState } from 'react';
-import { cn } from '@/lib/utils';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
 import { Now } from '@/components/erp/now';
 import type { Row } from '@/lib/use-feed-lists';
@@ -23,17 +22,14 @@ const UserDetail = dynamic(() => import('@/components/erp/user-detail').then((m)
 const NewCompany = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewCompany), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const NewPerson = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewPerson), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const DocumentDetail = dynamic(() => import('@/components/erp/document-detail').then((m) => m.DocumentDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
-const TemplateDetail = dynamic(() => import('@/components/erp/template/template-detail').then((m) => m.TemplateDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton />, ssr: false });
-const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
+const TemplateDetail = dynamic(() => import('@/components/erp/template/template-detail').then((m) => m.TemplateDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton tiles />, ssr: false });
-const PieceDetail = dynamic(() => import('@/components/erp/piece/piece-detail').then((m) => m.PieceDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const PieceDetail = dynamic(() => import('@/components/erp/piece/piece-detail').then((m) => m.PieceDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton tiles />, ssr: false });
-
-/** Was schon auf Kacheln steht – die graue Lade-Form ist dann dieselbe. */
-const TILED: readonly ErpRecordType[] = ['user', 'organization', 'document', 'article'];
 
 /** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
 const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article', 'piece'];
@@ -57,9 +53,9 @@ export interface DetailHandlers {
  * Oberfläche: der Boundary zeigt eine erholbare Meldung und setzt sich beim Wechsel der
  * Auswahl zurück. Im Entwurf führt keine Nummer weg – er lebt nur im Browser.
  */
-export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAdmin, me, todos, h }: {
-  /** Am Handy: ist etwas offen? Sonst ist die Liste die ganze Seite. */
-  show: boolean;
+export function DetailPane({ narrow, behind, creating, sel, activeRow, seeds, isAdmin, me, todos, h }: {
+  /** Am Handy steht immer ein Datensatz da – «Jetzt» zeigt dort die Liste. */
+  narrow: boolean;
   /** Die Liste liegt gerade darüber – dann ist hier nichts zu bedienen. */
   behind: boolean;
   creating: Creatable | null;
@@ -96,7 +92,7 @@ export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAd
     if (e.type !== 'click' || (at.closest?.('button') && !at.closest('.erp-head-close, .erp-head-jump'))) h.onTouch();
   };
   return (
-    <div id={DETAIL_HOST} inert={behind} onInput={touch} onChange={touch} onClick={touch} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
+    <div id={DETAIL_HOST} inert={behind} onInput={touch} onChange={touch} onClick={touch} className="relative flex flex-1 flex-col overflow-hidden">
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
        <DetailClose.Provider value={h.onClose}>
         <ErpNavContext.Provider value={null}>
@@ -153,8 +149,8 @@ export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAd
             todo={todoOf(row.data.object_id)} />
         )}
         {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
-        {!hasDetail && sel && <DetailSkeleton tiles={TILED.includes(sel.type)} />}
-        {!hasDetail && !sel && (
+        {!hasDetail && (sel || narrow) && <DetailSkeleton tiles />}
+        {!hasDetail && !sel && !narrow && (
           // Mittig, solange es Platz hat (`my-auto`) – mit `justify-center` stünde bei viel Inhalt der Anfang über dem Rand.
           <div className="erp-scroll flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">
             <div className="my-auto w-full flex flex-col items-center"><Now /></div>

@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ClipboardList, LayoutDashboard, Receipt } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, fieldsOf } from '@/lib/use-action';
-import { NOTHING } from '@/lib/when';
+import { dayInText, NOTHING } from '@/lib/when';
 import { qk } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, HeaderAction, TileRow, TileStack, TILES_PANE } from '@/components/erp/detail-frame';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DayField, Field } from '@/components/form/field';
@@ -19,6 +20,7 @@ import { Removals } from './new-order-removals';
 import { FIRST_UNIT, NewOrderLines } from './new-order-lines';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { IdentText } from '@/components/erp/ident-text';
+import { joined } from '@/lib/words';
 import { leftOver, type Proposal } from '@/lib/proposal';
 import { findArticles, findOrders, findPeople, type Choice as Found } from '@/lib/find';
 import type { Order } from '@/types';
@@ -114,63 +116,89 @@ export function NewOrder({ initial, proposal, onSaved }: {
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />
-      <div style={DETAIL_PANE}>
-        <DetailBody>
+      <div style={TILES_PANE}>
+        <DetailBody tiles>
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={lost} missing={missing} />
           {deadline && <Quiet>Für die Frist aus dem Dokument <IdentText text={formatObjectId(deadline)} /> – solange der Auftrag läuft, ruht sie.</Quiet>}
-          <Card title="Auftrag">
-            <div className="kt-grid2">
-              <ObjectSelect<Choice> label="Vorlage" value={template} find={findTemplates} required
-                placeholder="Nummer oder Name" onChange={(id) => setTemplate(id)} />
-              <ObjectSelect<Choice> label="Für" value={party} find={findPeople} kind="user" scanLabel="Person" required
-                placeholder="Nummer oder Name" onChange={(id) => setParty(id)} />
-              <Field name="title" label="Titel" value={title} onChange={setTitle} maxLength={200}
-                placeholder="Kran Halle 2 prüfen" />
-              <DayField name="due" label="Fertig bis" value={due} onChange={setDue} />
-              {initial?.not_before && <DayField name="not_before" label="Nicht vor" value={notBefore} onChange={setNotBefore} />}
-              {initial?.business && (
-                <div>
-                  <Label>Bestellt</Label>
-                  <Segmented value={business} onChange={setBusiness}
-                    options={[{ value: 'true', label: 'Für die Firma' }, { value: 'false', label: 'Privat' }]} />
+          <TileRow cols="5-7">
+            <DraftOverview title={title} due={due} missing={missing} flow={last?.version_nr ?? null} />
+            <TileStack>
+              <Card title="Auftrag" icon={ClipboardList}>
+                <div className="kt-grid2">
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <ObjectSelect<Choice> label="Vorlage" value={template} find={findTemplates} required
+                      placeholder="Nummer oder Name" onChange={(id) => setTemplate(id)} />
+                  </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <ObjectSelect<Choice> label="Für" value={party} find={findPeople} kind="user" scanLabel="Person" required
+                      placeholder="Nummer oder Name" onChange={(id) => setParty(id)} />
+                  </div>
+                  <Field name="title" label="Titel" value={title} onChange={setTitle} maxLength={200}
+                    placeholder="Kran Halle 2 prüfen" />
+                  <DayField name="due" label="Fertig bis" value={due} onChange={setDue} />
+                  {initial?.not_before && <DayField name="not_before" label="Nicht vor" value={notBefore} onChange={setNotBefore} />}
+                  {initial?.business && (
+                    <div>
+                      <Label>Bestellt</Label>
+                      <Segmented value={business} onChange={setBusiness}
+                        options={[{ value: 'true', label: 'Für die Firma' }, { value: 'false', label: 'Privat' }]} />
+                    </div>
+                  )}
+                  {initial?.belongs_to && (
+                    <ObjectSelect<Choice> label="Gehört zu" value={belongs} find={findOrders} emptyOption="Keinem Auftrag"
+                      placeholder="Nummer oder Name" onChange={(id) => setBelongs(id)} />
+                  )}
+                  {initial?.company && (
+                    <ObjectSelect<Choice> label="Unsere Gesellschaft" value={company} find={findOwn} emptyOption="Meine Gesellschaft"
+                      placeholder="Nummer oder Name" onChange={(id) => setCompany(id)} />
+                  )}
+                  {makes && (
+                    <ObjectSelect<Choice> label="Artikel" value={article} find={findArticles} required
+                      placeholder="Nummer oder Name" onChange={(id) => setArticle(id)} />
+                  )}
+                  {makes && (
+                    <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
+                      info="So viele Stücke entstehen mit dem Auftrag am Artikel (1–500) – Herkunft «Im Auftrag entstanden»." />
+                  )}
+                  {(takes || from) && (
+                    <ObjectSelect<Choice> label={from ? 'Gerät' : 'Stück'} value={piece} find={findPiece} kind="object" scanLabel="Stück" required={from}
+                      placeholder="Nummer oder Name" emptyOption={from ? undefined : 'Später am Auftrag greifen'}
+                      onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
+                  )}
                 </div>
+                {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}
+              </Card>
+              {lines.length > 0 && (
+                <Card title="Positionen" icon={Receipt}>
+                  <div style={{ marginBottom: 16 }}>
+                    <Label>Währung der Preise</Label>
+                    <Segmented value={currency} onChange={(v) => setCurrency(v === 'EUR' ? 'EUR' : 'CHF')} options={CURRENCIES} />
+                  </div>
+                  <NewOrderLines lines={lines} onChange={setLines} currency={currency} refused={refused} />
+                </Card>
               )}
-              {initial?.belongs_to && (
-                <ObjectSelect<Choice> label="Gehört zu" value={belongs} find={findOrders} emptyOption="Keinem Auftrag"
-                  placeholder="Nummer oder Name" onChange={(id) => setBelongs(id)} />
-              )}
-              {initial?.company && (
-                <ObjectSelect<Choice> label="Unsere Gesellschaft" value={company} find={findOwn} emptyOption="Meine Gesellschaft"
-                  placeholder="Nummer oder Name" onChange={(id) => setCompany(id)} />
-              )}
-              {makes && (
-                <ObjectSelect<Choice> label="Artikel" value={article} find={findArticles} required
-                  placeholder="Nummer oder Name" onChange={(id) => setArticle(id)} />
-              )}
-              {makes && (
-                <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
-                  info="So viele Stücke entstehen mit dem Auftrag am Artikel (1–500) – Herkunft «Im Auftrag entstanden»." />
-              )}
-              {(takes || from) && (
-                <ObjectSelect<Choice> label={from ? 'Gerät' : 'Stück'} value={piece} find={findPiece} kind="object" scanLabel="Stück" required={from}
-                  placeholder="Nummer oder Name" emptyOption={from ? undefined : 'Später am Auftrag greifen'}
-                  onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
-              )}
-            </div>
-            {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}
-          </Card>
-          {lines.length > 0 && (
-            <Card title="Positionen">
-              <div style={{ marginBottom: 16 }}>
-                <Label>Währung der Preise</Label>
-                <Segmented value={currency} onChange={(v) => setCurrency(v === 'EUR' ? 'EUR' : 'CHF')} options={CURRENCIES} />
-              </div>
-              <NewOrderLines lines={lines} onChange={setLines} currency={currency} refused={refused} />
-            </Card>
-          )}
+            </TileStack>
+          </TileRow>
         </DetailBody>
       </div>
     </div>
+  );
+}
+
+/** Der Überblick des Entwurfs: was bis «Anlegen» noch fehlt – am Handy gibt es keinen Hover am Knopf. */
+function DraftOverview({ title, due, missing, flow }: { title: string; due: string; missing: string[]; flow: string | null }) {
+  return (
+    <Card title="Überblick" icon={LayoutDashboard} dark>
+      <div className="erp-who"><div>
+        <b>{title.trim() || 'Neuer Auftrag'}</b>
+        <span className="erp-lab"><IdentText text={joined([flow ? `nach ${flow}` : null, due ? `fertig bis ${dayInText(due)}` : null])} /></span>
+      </div></div>
+      <div className="erp-nums">
+        <div><span className="erp-big">{missing.length || 'Bereit'}</span>
+          <span className="erp-lab">{missing.length ? `${missing.length === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} noch: ${missing.join(', ')}`
+            : 'zum Anlegen'}</span></div>
+      </div>
+    </Card>
   );
 }

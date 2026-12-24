@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useVisualFrame } from '@/lib/use-visual-frame';
@@ -8,17 +8,19 @@ import { createWave, onPull, type Wave, type WaveOptions } from '@/lib/wave';
 
 /**
  * ►►► **Eine Fläche, die aus dem Rand fliesst** – die React-Hülle um den einen Kern `lib/wave` (U56–U58). ◄◄◄
- * Im ERP zweimal: die Liste (links, schwarz, nur am Handy) und das «+» (unten, rot, überall – am PC ein Blatt unten links;
+ * Im ERP zweimal: die Liste (links, schwarz, nur am Handy) und das «+» (rechts, rot, überall;
  * auch im Rahmen auf der Website, `erp/erfassen`).
  *
  * **`active: false` heisst: keine Wölbung** – dann ist `children` ein gewöhnlicher Block an seinem Platz. Es ist immer
  * dasselbe Element: die Liste behält Scrollstand und Suche, ob sie die ganze Seite ist oder hinter dem Rand liegt.
  */
-export function WaveSheet({ shape, active = true, open, onOpen, hold = false, away = false, lazy = false, focus, onGone, label, tip,
+export function WaveSheet({ shape, active = true, still = false, open, onOpen, hold = false, away = false, lazy = false, focus, onGone, label, tip,
   icon, count = 0, className, style, children }: {
   /** Form und Rand – fest, ausserhalb des Bauteils angelegt. */
-  shape: Pick<WaveOptions, 'side' | 'rest' | 'half' | 'at' | 'size' | 'span'>;
+  shape: Pick<WaveOptions, 'side' | 'rest' | 'half' | 'at' | 'size'>;
   active?: boolean;
+  /** Zu Beginn offen: gleich da, statt hereinzugleiten. */
+  still?: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;
   /** Gerade nicht schliessbar (eine Aufnahme läuft). */
@@ -47,17 +49,18 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
   const wave = useRef<Wave | null>(null);
   const id = useId();
   const [seen, setSeen] = useState(false);
-  const now = useRef({ open, onOpen, hold, focus, onGone });
-  now.current = { open, onOpen, hold, focus, onGone };
+  const now = useRef({ open, onOpen, hold, focus, onGone, still });
+  now.current = { open, onOpen, hold, focus, onGone, still };
 
-  useEffect(() => {
+  // Vor dem ersten Bild: sonst stünde sie einen Augenblick als ganze Seite da.
+  useLayoutEffect(() => {
     const el = root.current;
     if (!el || !active) return undefined;
     // Sie wächst aus dem Rand, statt einfach dazustehen – ausser sie geht gleich auf.
     const w = createWave(el, { ...shape, rest: 0, hold: () => now.current.hold, onChange: (o) => now.current.onOpen(o) });
     wave.current = w;
     w.rest(shape.rest, now.current.open);
-    if (now.current.open) w.set(true);
+    if (now.current.open) w.set(true, null, now.current.still);
     return () => {
       w.destroy();
       wave.current = null;
@@ -109,14 +112,13 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
     view.addEventListener('resize', look);
     return () => view.removeEventListener('resize', look);
   }, [active, open, shape]);
-  useVisualFrame(root, active && open && shape.side === 'bottom');
+  useVisualFrame(root, active && open);
 
   return (
     <div ref={root} className={cn('erp-wave', `is-${shape.side}`, away && 'is-away', className)} style={style}>
       <div data-wave-scrim="" />
       <svg aria-hidden><path data-wave-body="" /></svg>
       <div data-wave-sheet="" id={id} tabIndex={-1}>
-        {shape.side === 'bottom' && <div data-wave-handle="" className="erp-pullbar" aria-hidden><i /></div>}
         {(!lazy || open || seen) && children}
       </div>
       <button type="button" data-wave-grip="" aria-controls={id} data-tip={open ? undefined : tip}

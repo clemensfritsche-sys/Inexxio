@@ -31,7 +31,7 @@ description: >-
   (`fields.StatusDot`). **Icons nur Lucide**, kein Emoji.
 - **ERP-Datensatz = Abschnitte wie im Konto** (`detail-frame.Card` = `.kt-sec`, weiss, keine Karte
   in der Karte); Felder weiss mit Beschriftung in der Linie (`form/field`); Symbole schwarz, keine Farbe je Art.
-- **Unternehmen, Benutzer, Dokument, Artikel sind Kachelseiten** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50, Felder weiss,
+- **Jeder Datensatz ist eine Kachelseite** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50, Felder weiss,
   Symbol weiss auf Schwarz vor jedem Titel, EINE schwarze Kachel mit Foto und Glasfeldern, die Sprungleiste aus Glas.
 - **Der Verlauf ist EIN Baustein** (`history.tsx`, `timeline.Entry`) an jedem Datensatz – nie eine eigene Liste daneben.
 - **Zahlen tabellarisch** (`.ix-tnum`), Schweizer Formate, Datum nur über `lib/when.ts`.

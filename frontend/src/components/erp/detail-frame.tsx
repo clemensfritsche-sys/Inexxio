@@ -395,7 +395,7 @@ export function TodoAt({ part, objectId, children }: {
   return (
     <div data-todo={part} style={{ position: 'relative', scrollMarginTop: 16 }}>
       {items.length > 0 && (
-        <span style={{ position: 'absolute', top: -8, right: -8, zIndex: 2 }}>
+        <span className="erp-todo-at">
           <TodoChip items={items} size={20} />
         </span>
       )}

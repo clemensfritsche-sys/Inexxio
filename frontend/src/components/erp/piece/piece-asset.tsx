@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, LogOut, PenLine, Plus, Trash2, X } from 'lucide-react';
+import { Check, LineChart, LogOut, PenLine, Plus, Trash2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -21,7 +21,6 @@ import type { PieceAsset } from '@/types';
 type Row = PieceAsset['rows'][number];
 type Open = { kind: 'enter'; row: Row | null } | { kind: 'retire' } | { kind: 'void'; id: number } | null;
 
-const BOX = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' } as const;
 const amount = (v: string): string | null => v.trim().replace(/['’\s]/g, '').replace(',', '.') || null;
 
 /**
@@ -37,12 +36,12 @@ export function PieceAssetCard({ piece }: { piece: number }) {
   if (!a || (a.problem && !a.rows.length)) return null;
   const close = () => setOpen(null);
   return (
-    <Card title="Anlage" jump info={`Nur für den Admin. Ein Betriebsmittel ab CHF ${ASSET_LIMIT} netto wird über die Jahre abgeschrieben, darunter ist es Aufwand. Linear vom Anschaffungswert, höchstens zum halben Satz des Merkblatts der Steuerverwaltung.`}>
+    <Card title="Anlage" icon={LineChart} jump anchor="anlage" info={`Nur für den Admin. Ein Betriebsmittel ab CHF ${ASSET_LIMIT} netto wird über die Jahre abgeschrieben, darunter ist es Aufwand. Linear vom Anschaffungswert, höchstens zum halben Satz des Merkblatts der Steuerverwaltung.`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!a.rows.length && <Quiet>Keine Anlage – der Kauf ist Aufwand.</Quiet>}
         {a.rows.map((r) => (
-          <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <span>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
+          <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
+            <span style={{ flex: '1 1 200px', minWidth: 0 }}>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
               r.opening != null ? `Buchwert am Stichtag CHF ${formatAmount(r.opening)}` : null, r.reason])}</span>
             <Steady>
               <ActionButton icon={PenLine} label="Berichtigen" onClick={() => setOpen({ kind: 'enter', row: r })} />
@@ -51,15 +50,15 @@ export function PieceAssetCard({ piece }: { piece: number }) {
           </div>
         ))}
         {a.rows.length > 0 && <Values a={a} />}
-        <Steady>
-          {!open && !a.problem && a.end == null && <ActionButton icon={Plus} label={a.rows.length ? 'Investition eintragen' : 'Als Anlage eintragen'}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!open && !a.problem && a.end == null && <ActionButton icon={Plus} label={a.rows.length ? 'Investition eintragen' : 'Als Anlage eintragen'} worded
             tip={a.rows.length ? 'Nur, was den Wert erhöht oder die Nutzung verlängert. Eine Reparatur ist Aufwand.' : undefined}
             onClick={() => setOpen({ kind: 'enter', row: null })} />}
-          {!open && a.rows.length > 0 && a.end == null && <ActionButton icon={LogOut} label="Abgang eintragen"
+          {!open && a.rows.length > 0 && a.end == null && <ActionButton icon={LogOut} label="Abgang eintragen" worded
             tip="Verkauft oder weggegeben. Verschrotten bucht den Abgang selbst." onClick={() => setOpen({ kind: 'retire' })} />}
           {open && <ActionButton icon={X} label="Schliessen" worded onClick={close} />}
-          {!open && a.out != null && <ActionButton icon={Trash2} label="Abgang entfernen" onClick={() => setOpen({ kind: 'void', id: a.out! })} />}
-        </Steady>
+          {!open && a.out != null && <ActionButton icon={Trash2} label="Abgang entfernen" worded onClick={() => setOpen({ kind: 'void', id: a.out! })} />}
+        </div>
         {open?.kind === 'enter' && <EnterForm key={open.row?.id ?? 0} piece={piece} a={a} row={open.row} onDone={close} />}
         {open?.kind === 'retire' && <RetireForm piece={piece} onDone={close} />}
         {open?.kind === 'void' && <VoidForm key={open.id} piece={piece} id={open.id} onDone={close} />}
@@ -104,7 +103,7 @@ function EnterForm({ piece, a, row, onDone }: { piece: number; a: PieceAsset; ro
     onDone();
   }, (e) => setRefused(e instanceof ApiError ? { field: e.field ?? null, msg: e.message } : null));
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <div>
         <Label missing={!kind}>Klasse</Label>
         <Segmented value={kind} onChange={(k) => { setKind(k); setRate(''); }}
@@ -139,7 +138,7 @@ function RetireForm({ piece, onDone }: { piece: number; onDone: () => void }) {
   const [on, setOn] = useState(today());
   const [proceeds, setProceeds] = useState('');
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <div className="kt-grid2">
         <DayField name="day" label="Abgang am" value={on} onChange={setOn} info="In diesem Monat wird nicht mehr abgeschrieben." />
         <Field name="proceeds" label="Erlös" value={proceeds} onChange={setProceeds} decimals={2} currency="CHF" required
@@ -162,7 +161,7 @@ function VoidForm({ piece, id, onDone }: { piece: number; id: number; onDone: ()
   const act = useAction('Nicht entfernt.');
   const [reason, setReason] = useState('');
   return (
-    <div style={BOX}>
+    <div className="erp-box">
       <Field name="reason" label="Warum entfernen?" value={reason} onChange={setReason} maxLength={500} required
         info="Was in abgeschlossenen Büchern steht, bleibt; die Korrektur kommt mit dem nächsten Abschluss." />
       <Steady>

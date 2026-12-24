@@ -8,6 +8,12 @@
 > `PROCESS_CORE.md`, die Regeln als prüfbare Sätze in `SYSTEM_LOGIC.md`. Artikel, Stück, Schritte: `stueck-und-artikel.md`.
 > E7 «Lohn als Geldereignis» steht in `lohn.md`.
 
+## Die Seite des Auftrags
+Eine Kachelseite (`order/order-overview`, `lib/order-sections.orderBlocks`): links der Überblick (für wen, offen, Schritte, Termin), darunter Ausgaben,
+Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schritte, Stücke, Schluss, Geld – die Reihenfolge nach dem Stand
+(`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
+(`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
+
 ## E2 – Rechnung stellen
 
 - Vorlage mit Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`,

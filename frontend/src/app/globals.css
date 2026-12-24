@@ -433,13 +433,17 @@ textarea.kt-cell { min-height: 38px; padding: 8px 12px; }
    Unternehmen (Inhaber 23.12.2026). Der Abschnitt bleibt derselbe (`Card`), nur seine Form ist eine andere. */
 .erp-ic { display: none; }
 :is(.erp-tiles, .erp-capture-in, .erp-hg) .erp-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r); background: var(--bg-dark); color: #fff; }
-.erp-tiles { display: flex; flex-direction: column; gap: 14px; }
-.erp-tiles fieldset, .erp-tilestack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.erp-tilerow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* Zwischen den Kacheln viel Weiss: man sieht, wo ein Abschnitt endet (Inhaber 24.12.2026). Was zusammengehört (die Aufgaben), steht eng. */
+.erp-tiles { --tile-gap: 32px; display: flex; flex-direction: column; gap: var(--tile-gap); }
+.erp-tiles fieldset, .erp-tilestack { display: flex; flex-direction: column; gap: var(--tile-gap); min-width: 0; }
+.erp-tilerow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tile-gap); }
 .erp-tilerow > * { min-width: 0; }
 /* Eine Kachel in einer Hülle (`TodoAt`) füllt sie – sonst stünde sie kürzer als ihre Nachbarin. */
 .erp-tilerow > [data-todo]:not(.erp-sec) { display: grid; grid-template-columns: minmax(0, 1fr); }
 .erp-tilestack > :last-child { flex: 1; }
+/* Das rote Zeichen an einer Stelle hängt an ihrer Ecke; an einer ganzen Kachel steht es in ihrem Kopf. */
+.erp-todo-at { position: absolute; top: -8px; right: -8px; z-index: 2; }
+.erp-tiles .erp-todo-at:has(+ .erp-sec) { top: 26px; right: 22px; }
 .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-top: 0;
   border-radius: var(--r); background: var(--gray-50); min-width: 0; box-sizing: border-box; --bg-2: var(--bg-1); --bg-3: var(--bg-1); --fg-4: var(--fg-3); }
 /* Auf der weissen Fläche in der Kachel ist leise wieder grau – sonst stünde Weiss auf Weiss. */
@@ -490,7 +494,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 @container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { padding: 18px; } }
 /* Dokument und Entwurf (`document-detail.DocGrid`): am Handy Kopf, Papier, Rest untereinander; breiter Kopf und Rest nebeneinander,
    das Papier darunter in lesbarer Breite; erst wo beides Platz hat, das Papier links. Ein 3D-Modell behält die ganze Breite. */
-.erp-docgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.erp-docgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tile-gap); }
 .erp-docgrid > * { min-width: 0; }
 .erp-docgrid > .erp-tilestack:first-child > :first-child { flex: 1; }
 .erp-docgrid > .erp-tilestack:first-child > :last-child:not(:first-child) { flex: none; }
@@ -514,6 +518,26 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   /* Neben einem langen Papier bleibt der Rest stehen – nur, wenn er ganz ins Fenster passt (höchstens zwei Kacheln). Tiefer als die
      Marke der Sprungleiste (96 px): sonst gälte er dort als erreicht. */
   .erp-docgrid:not(.is-model) > .erp-tilestack:last-child:not(:has(> :nth-child(3))) { align-self: start; position: sticky; top: 100px; }
+}
+/* Der Auftrag (`order/order-detail.OrderTiles`): links der Überblick, darunter die übrige Arbeit; rechts über beide, woran gearbeitet wird.
+   Was kürzer ist, endet früher – kein leeres Grau. Am Handy sind die Abschnitte Zeilen zum Aufklappen, in derselben Kachel. */
+.erp-tilestack:empty { display: none; }
+.erp-tilerow > .erp-tilestack:empty + .erp-tilestack { grid-column: 1 / -1; }
+.erp-tilerow:is(.is-work, .is-free) > .erp-tilestack > :last-child { flex: none; }
+.erp-tilerow.is-work .kt-grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+@container (min-width: 761px) {
+  .erp-tilerow.is-work { grid-template-rows: auto minmax(0, 1fr); }
+  .erp-tilerow.is-work > :nth-child(2) { grid-area: 1 / 2 / span 2; }
+}
+.erp-figure { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.erp-figure:hover .erp-lab { text-decoration: underline; text-underline-offset: 3px; }
+.erp-order-lock { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; }
+.erp-order-lock > svg { flex: none; margin-top: 2px; }
+@media (max-width: 767px) {
+  .erp-tiles .erp-sec[data-fold] { gap: 0; padding: 0 18px; }
+  .erp-tiles .erp-sec[data-fold='open'] { padding-bottom: 18px; }
+  .erp-tiles .erp-sec[data-fold] > .kt-sec-h { margin-inline: -18px; padding-inline: 18px; min-height: 64px; }
+  .erp-tiles .erp-sec[data-fold] > .kt-sec-h h2 { flex: 0 1 auto; min-width: 0; }
 }
 /* Womit etwas beginnt – eine Kachel, die ein Knopf ist. */
 .erp-way { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 18px; border: 0; border-radius: var(--r); background: var(--gray-50);
@@ -597,6 +621,50 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--fg-1); }
 .erp-key.is-out { background: var(--gray-400); }
 .erp-key.is-over { background: var(--inexxio-red); }
+/* Stück und Vorlage. Kacheln, die es nur manchmal gibt: eine allein füllt die Reihe, keine nimmt keinen Platz. */
+.erp-tilerow.is-fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.erp-tilerow.is-fit:empty { display: none; }
+.erp-tilerow.is-wide > :first-child, .erp-tilerow.is-wide > :nth-child(2):last-child { grid-column: 1 / -1; }
+/* Angaben zum Lesen, so viele Spalten, wie die Kachel trägt. */
+.erp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr)); gap: 16px 20px; }
+/* Zu zweit in einer breiten Kachel (die Mappe), was offen ist, über beide; als Zeilen je mit einer Haarlinie darüber. */
+.erp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px 40px; }
+.erp-pair > .erp-box { grid-column: 1 / -1; }
+.erp-pair.is-lines { row-gap: 0; }
+.erp-pair.is-lines > * { padding: 12px 0; border-top: 1px solid var(--border-1); }
+/* Zeilen mit einer Haarlinie dazwischen, oben und unten keine. */
+.erp-lines { display: flex; flex-direction: column; min-width: 0; }
+.erp-lines > * { padding: 12px 0; }
+.erp-lines > * + * { border-top: 1px solid var(--border-1); }
+.erp-lines > :first-child { padding-top: 0; }
+.erp-lines > :last-child { padding-bottom: 0; }
+/* Ein Schritt der Vorlage: Nummer und Name, darunter links, wie und wer, rechts, womit und was geprüft wird. */
+.erp-tstep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 40px; padding-bottom: 26px; }
+.erp-tstep + .erp-tstep { padding-top: 24px; border-top: 1px solid var(--border-2); }
+.erp-tstep-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px 14px; }
+.erp-tstep-h > * + * + * { padding-top: 8px; }
+.erp-tstep-h > .erp-ic { margin-top: 8px; width: 44px; height: 44px; font: 600 17px/1 var(--font-display); }
+/* Die Prüfpunkte stehen nebeneinander über die ganze Breite; ohne einen bleibt nur der Knopf neben der Anleitung. */
+.erp-tstep-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.erp-tstep-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(340px, 40%)), 1fr)); gap: 16px 40px; align-content: start; }
+.erp-tstep-checks > :not(.erp-box) { grid-column: 1 / -1; }
+/* Vier zur Wahl: zwei und zwei, nie drei und eines. */
+.erp-choice.is-four { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(200px, 40%)), 1fr)); }
+/* In der schwarzen Kachel neben einer höheren: die Sprünge unten. */
+.erp-goes.is-end { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.erp-goes.is-end > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.erp-facts > .is-two, .erp-facts > :first-child { grid-column: span 2; }
+.erp-tiles .erp-sec--dark > .kt-body:has(> .erp-goes.is-end) { display: flex; flex-direction: column; }
+.erp-tstep .erp-box { padding-left: 14px; border-left: 2px solid var(--border-2); border-radius: 0; }
+@container (min-width: 761px) {
+  .erp-facts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+  .erp-facts > :first-child { grid-column: auto; }
+  .erp-tstep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .erp-tstep-how { grid-row: span 2; }
+  .erp-tstep-checks.is-full { grid-column: 1 / -1; }
+  .erp-tstep-h { grid-column: 1 / -1; }
+}
+@container (max-width: 560px) { .erp-tstep-h { grid-template-columns: auto minmax(0, 1fr); } .erp-tstep-h > :nth-child(3) { grid-column: 1 / -1; justify-self: end; } }
 /* Schritte der Reihe nach: der jetzige rot, was vorbei ist schwarz. */
 .erp-steps { display: grid; margin: auto 0 0; padding: 0; list-style: none; }
 .erp-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 14.5px; color: var(--fg-3); }
@@ -1498,20 +1566,24 @@ body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
 .erp-wave:not([data-wave]) > :is([data-wave-scrim], svg, [data-wave-grip]) { display: none; }
 .erp-wave:not([data-wave]) > [data-wave-sheet] { height: 100%; }
 .erp-wave.is-left[data-wave] { top: var(--site-header-h, 64px); bottom: 0; left: env(safe-area-inset-left, 0px); right: 0; width: auto; height: auto; z-index: 45; }
-.erp-wave.is-bottom { position: fixed; inset: 0; z-index: 46; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.erp-wave.is-bottom:not([data-wave='rest']) { z-index: 58; }
+.erp-wave.is-right { position: fixed; top: var(--site-header-h, 64px); bottom: 0; left: 0; right: env(safe-area-inset-right, 0px); z-index: 46; }
+html[data-embed] .erp-wave.is-right { top: 0; }
+.erp-wave.is-right:not([data-wave='rest']) { z-index: 58; }
+/* Weisser Saum: über einem roten Knopf am rechten Rand einer Kachel bleibt das «+» ein eigenes Ding. */
+.erp-wave.is-right > svg path { stroke: var(--bg-1); stroke-width: 3px; }
 .erp-wave > [data-wave-scrim] { background: var(--bg-dark) !important; }
 .erp-wave.is-away { visibility: hidden; }
 .erp-wave.is-away * { visibility: hidden !important; pointer-events: none !important; }
 .erp-wave > [data-wave-grip]:focus-visible { outline: 2px solid var(--wave-paper); outline-offset: -8px; border-radius: var(--r); }
-/* Das «+» ruht als kleine Wölbung: man trifft, was rot ist, nicht nur die Mitte; unter der Maus wird es dunkler. */
-.erp-wave.is-bottom[data-wave='rest'] > [data-wave-grip]::before { content: ''; position: absolute; inset: 14px -14px 0; }
+/* Unter der Maus wird das «+» dunkler. */
 @media (hover: hover) {
-  .erp-wave.is-bottom[data-wave='rest'] > [data-wave-grip] { cursor: pointer; }
-  .erp-wave.is-bottom[data-wave='rest']:has(> [data-wave-grip]:hover) { --wave-ink: var(--inexxio-red-hover) !important; }
+  .erp-wave.is-right[data-wave='rest'] > [data-wave-grip] { cursor: pointer; }
+  .erp-wave.is-right[data-wave='rest']:has(> [data-wave-grip]:hover) { --wave-ink: var(--inexxio-red-hover) !important; }
 }
-.erp-wave.is-bottom > [data-wave-sheet] { display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.erp-wave-n { position: absolute; margin: -20px 0 0 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+/* Quer gehört der Finger der Fläche, auch wo darin gescrollt wird – sonst nähme ihn der Browser (Android: «Zurück»). */
+.erp-wave.is-right :is(.erp-capture-body, .erp-capture-foot, textarea) { touch-action: pan-y; overscroll-behavior: contain; }
+.erp-wave.is-right > [data-wave-sheet] { display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.erp-wave-n { position: absolute; margin: -44px 0 0 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
   background: var(--bg-1); color: var(--inexxio-red-deep); font: 700 11px/1 var(--font-body); }
 
 .erp-feed { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-1); }
@@ -1589,8 +1661,6 @@ div.erp-tile { cursor: default; }
 .erp-sheet.is-page { position: fixed; padding-top: env(safe-area-inset-top, 0px); }
 @media (max-width: 767px) { .erp-sheet { position: fixed; z-index: 57; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); } }
 .erp-pullbar { display: none; }
-.erp-wave .erp-pullbar { display: grid; }
-@media (hover: hover) and (min-width: 768px) { .erp-wave .erp-pullbar { height: 12px; visibility: hidden; } }
 @media (hover: none) { .erp-pullbar { display: grid; } }
 .erp-pullbar { flex: none; place-items: center; height: 24px; touch-action: none; cursor: grab; }
 .erp-pullbar i { width: 36px; height: 4px; border-radius: 999px; background: var(--border-2); }

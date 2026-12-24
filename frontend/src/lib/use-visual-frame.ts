@@ -10,10 +10,15 @@ export function useVisualFrame(ref: RefObject<HTMLElement | null>, on: boolean):
     const el = ref.current;
     const view = window.visualViewport;
     if (!on || !el || !view) return undefined;
+    const clear = () => { for (const p of ['top', 'bottom', 'height']) el.style.removeProperty(p); };
     const fit = () => {
-      el.style.setProperty('top', `${view.offsetTop}px`);
+      clear();
+      // Nie höher als sein eigener Platz: unter dem Kopf der Seite bleibt es unter ihm.
+      const own = el.getBoundingClientRect();
+      const top = Math.max(own.top, view.offsetTop);
+      el.style.setProperty('top', `${top}px`);
       el.style.setProperty('bottom', 'auto');
-      el.style.setProperty('height', `${view.height}px`);
+      el.style.setProperty('height', `${Math.min(own.bottom, view.offsetTop + view.height) - top}px`);
     };
     fit();
     view.addEventListener('resize', fit);
@@ -21,7 +26,7 @@ export function useVisualFrame(ref: RefObject<HTMLElement | null>, on: boolean):
     return () => {
       view.removeEventListener('resize', fit);
       view.removeEventListener('scroll', fit);
-      for (const p of ['top', 'bottom', 'height']) el.style.removeProperty(p);
+      clear();
     };
   }, [ref, on]);
 }
