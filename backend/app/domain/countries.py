@@ -96,6 +96,8 @@ TAX_IDS_DEFAULT = TaxIds(TaxId("Steuernummer", ""), TaxId("USt-Nummer (optional)
 # Schweiz (Steuersatz, Währung, Gebiet). Die Wahl IST die Quelle, nie eine zweite Liste.
 ALIASES.update({c.name.lower(): c.iso2 for c in COMPANY_COUNTRIES})
 ALIASES.update({c.iso2.lower(): c.iso2 for c in COMPANY_COUNTRIES})
+#: Der Klarname je Code – so steht das Land auf Papier und in der Mail («Deutschland», nie «DE»).
+NAMES: dict[str, str] = {c.iso2: c.name for c in COMPANY_COUNTRIES}
 
 
 #: ►► **Die Länder (ISO-2) je Region** – umfassend über die realistisch relevanten Länder; die

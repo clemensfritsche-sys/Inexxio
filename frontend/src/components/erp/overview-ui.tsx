@@ -30,7 +30,7 @@ export function Jump({ to, value, word, icon: Icon }: { to: string; value: strin
 
 /** Das Symbol je Art – nach dem Anfang des Schlüssels, der genauere zuerst; sonst die Liste. */
 const ICONS: [string, LucideIcon][] = [
-  ['money-import', Truck], ['money-rate', ArrowLeftRight], ['money-', Receipt], ['bank-', Landmark], ['vat-return', Coins], ['books-year', BookOpen],
+  ['money-import', Truck], ['money-rate', ArrowLeftRight], ['money-', Receipt], ['bank-', Landmark], ['vat-', Coins], ['books-', BookOpen],
   ['pay-', Banknote], ['time', Clock], ['holidays', CalendarDays], ['deadline', CalendarDays], ['legal', Scale], ['msg', Mail], ['unfiled', FileText],
   ['ai-cap', Sparkles], ['proposal', Sparkles], ['held', ShieldQuestion],
 ];

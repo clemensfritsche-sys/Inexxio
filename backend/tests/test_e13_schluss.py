@@ -402,7 +402,7 @@ def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     paper = db.get(Attachment, doc.file_id)
     html = attachments.bytes_of(paper).decode()
     for part in beleg.billing(db, order)["delivery_address"]:
-        assert escape(part) in html
+        assert escape(part) in html or part in beleg.HOME_LINES, "im Inland steht das Land nicht auf dem Papier"
 
 
 def test_an_invoice_line_names_its_pieces():

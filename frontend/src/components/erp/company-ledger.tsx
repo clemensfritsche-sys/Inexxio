@@ -17,6 +17,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { Books } from './company-books';
+import { MovePreview } from './company-move-preview';
 import { YearEndPart } from './company-year-end';
 
 const PARTS: Record<LedgerPart['key'], { word: string; sum: string; icon: LucideIcon }> = {
@@ -63,7 +64,9 @@ export function CompanyLedger({ company }: { company: number }) {
           <Card title="Jahresabschluss" icon={CalendarCheck} wide><YearEndPart company={company} /></Card>
         </TodoAt>
         <TileRow cols="6-6">
-          <Writing r={r} company={company} />
+          <TodoAt part="buecher" objectId={company}>
+            <Writing r={r} company={company} />
+          </TodoAt>
           <Card title={`Umgebucht ${r.month.slice(0, 4)}`} icon={ArrowLeftRight} wide><Moves r={r} company={company} /></Card>
         </TileRow>
       </>}
@@ -246,28 +249,29 @@ function MoveRow({ move: m, company }: { move: LedgerMove; company: number }) {
 }
 
 function Rebook({ r, company, onDone }: { r: Ledger; company: number; onDone: () => void }) {
-  const [form, setForm] = useState({ day: today(), credit: '', debit: '', amount: '', reason: '' });
+  const [form, setForm] = useState({ day: today(), origin: '', to: '', amount: '', reason: '' });
   const [fields, setFields] = useState<Record<string, string>>({});
   const { busy, error, run } = useAction('Nicht umgebucht.');
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const accounts = [{ value: '', label: 'Bitte wählen' }, ...r.accounts.map((a) => ({ value: String(a.account), label: a.name }))];
   const go = async () => {
     setFields({});
-    const got = await run(() => api.rebookLedger(company, { day: form.day, credit: Number(form.credit), debit: Number(form.debit),
+    const got = await run(() => api.rebookLedger(company, { day: form.day, origin: Number(form.origin), to: Number(form.to),
       amount: form.amount.trim(), reason: form.reason.trim() }),
       (e) => setFields(fieldsOf(e)));
     if (got) onDone();
   };
-  const ready = form.day && form.credit && form.debit && form.amount.trim() && form.reason.trim();
+  const ready = form.day && form.origin && form.to && form.amount.trim() && form.reason.trim();
   return (
     <div style={{ display: 'grid', gap: 12, padding: '4px 0 4px 16px', borderLeft: '1px solid var(--border-1)', maxWidth: 560 }}>
-      <SelectField name="credit" label="Von" value={form.credit} onChange={set('credit')} options={accounts} required error={fields.credit ?? null}
-        info="Hier geht der Betrag weg." />
-      <SelectField name="debit" label="Auf" value={form.debit} onChange={set('debit')} options={accounts} required error={fields.debit ?? null}
-        info="Hier kommt er dazu. Bank, offene Rechnungen und MWST lassen sich nicht umbuchen – sie folgen den Belegen." />
+      <SelectField name="origin" label="Von" value={form.origin} onChange={set('origin')} options={accounts} required error={fields.origin ?? null}
+        info="Wo der Betrag heute steht. Unten steht, was sich ändert." />
+      <SelectField name="to" label="Auf" value={form.to} onChange={set('to')} options={accounts} required error={fields.to ?? null}
+        info="Wo er hingehört. Bank, offene Rechnungen und MWST lassen sich nicht umbuchen – sie folgen den Belegen." />
       <Field name="amount" label="Betrag" value={form.amount} onChange={set('amount')} decimals={2} currency="CHF" required error={fields.amount ?? null} />
       <DayField name="day" label="Datum" value={form.day} onChange={set('day')} error={fields.day ?? null} />
       <Field name="reason" label="Grund" value={form.reason} onChange={set('reason')} required maxLength={200} error={fields.reason ?? null} />
+      <MovePreview company={company} origin={form.origin} to={form.to} amount={form.amount} day={form.day} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !ready} onClick={() => void go()}>Umbuchen</button>
         <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onDone}>Abbrechen</button>
@@ -302,13 +306,17 @@ function Writing({ r, company }: { r: Ledger; company: number }) {
 
 function Export({ r, company }: { r: Ledger; company: number }) {
   const { busy, error, run } = useAction('Nicht heruntergeladen.');
-  const year = Number(r.month.slice(0, 4));
+  const [own, setOwn] = useState<string | null>(null);
+  const year = Number(own ?? r.export_years[0]);
   const go = async () => {
     const file = await run(() => api.ledgerExport(company, year));
     if (file) saveFile(file, `Buchhaltung-${year}.zip`);
   };
   return (
-    <div style={stack(4)}>
+    <div style={stack(8)}>
+      {r.export_years.length > 1 && <div style={{ width: 240, maxWidth: '100%' }}>
+        <SelectField name="export-year" label="Geschäftsjahr" value={String(year)} onChange={setOwn}
+          options={r.export_years.map((n) => ({ value: String(n), label: String(n) }))} /></div>}
       <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={() => void go()}
         data-tip="Alle Buchungen mit Soll und Haben, Salden, Jahresabschluss, offene Rechnungen, Anlagen und jeder Beleg"><Download size={14} />Für den Treuhänder {year}</button></div>
       {error && <ErrorText msg={error} />}

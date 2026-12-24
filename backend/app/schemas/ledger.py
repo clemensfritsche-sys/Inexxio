@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..domain import accounts as _ac
 
 _HAND = ", ".join(f"{n} = {_ac.ACCOUNTS[n].name}" for n in _ac.HAND)
+AMOUNT = r"^[0-9]+(\.[0-9]{1,2})?$"
 
 
 class LedgerAccountOut(BaseModel):
@@ -70,6 +71,7 @@ class LedgerOut(BaseModel):
     unclear: int = Field(description="So viele Bankzeilen bis dahin haben noch keine Erklärung.")
     differences: list[str] = Field(description="Kontrollen, die nicht aufgehen – je ein Satz.")
     moves: list[LedgerMoveOut]
+    export_years: list[int] = Field(description="Die Geschäftsjahre fürs Paket an den Treuhänder, zuerst das, das jetzt abzuschliessen ist.")
     accounts: list[LedgerChoiceOut]
     closed: Optional[date] = Field(None, description="Abgeschlossen bis.")
     written: Optional[date] = Field(None, description="Festgeschrieben bis.")
@@ -100,10 +102,24 @@ class LedgerMoveIn(BaseModel):
     """Umbuchen: ein Betrag von einem Konto auf ein anderes."""
     model_config = ConfigDict(extra="forbid")
     day: date = Field(description="Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen.")
-    debit: int = Field(description=f"Auf dieses Konto (Soll). Möglich: {_HAND}.")
-    credit: int = Field(description="Von diesem Konto (Haben). Dieselben Konten wie bei «debit».")
-    amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description="Der Betrag in CHF, über 0, z. B. 120.50.")
+    origin: int = Field(description=f"Von diesem Konto: hier geht der Betrag weg. Möglich: {_HAND}.")
+    to: int = Field(description="Auf dieses Konto: hier kommt er dazu. Dieselben Konten wie bei «origin»; Soll und Haben bestimmt das ERP.")
+    amount: str = Field(max_length=16, pattern=AMOUNT, description="Der Betrag in CHF, über 0, z. B. 120.50.")
     reason: str = Field(max_length=200, description="Warum, höchstens 200 Zeichen.")
+
+
+class LedgerMoveLine(BaseModel):
+    """Eine der zwei Zeilen einer Umbuchung, mit dem Vorzeichen, mit dem sie unter «Bilanz und Gewinn» steht."""
+    account: int
+    name: str
+    before: Decimal = Field(description="Der Stand ohne die Umbuchung.")
+    after: Decimal = Field(description="Der Stand mit ihr.")
+
+
+class LedgerMovePreview(BaseModel):
+    """Vorher und nachher."""
+    month: str = Field(description="Am Ende dieses Monats, JJJJ-MM – dort zählt sie.")
+    lines: list[LedgerMoveLine]
 
 
 class LedgerReasonIn(BaseModel):

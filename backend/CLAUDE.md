@@ -174,7 +174,7 @@ Ein neuer Zustand eines Dokuments ist **eine Zeile in `document_states.CATALOG`*
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **306 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **307 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 

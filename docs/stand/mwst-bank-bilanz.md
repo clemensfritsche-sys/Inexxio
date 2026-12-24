@@ -24,11 +24,14 @@
   (`vat.submitted`, nur die letzte, genau einmal). Rechnet das Quartal danach anders, gibt man neu frei; war die
   vorige eingereicht, ist es eine
   **Korrekturabrechnung mit allen Zahlen** (ersetzt ganz, nie eine Differenz).
-- Aufgabe `vat-return:<Gesellschaft>:<Quartal>` (Admin, Teil `mwst`, Frist der ESTV) bis «Eingereicht»; ohne Wahl
+- Aufgabe `vat-return:<Gesellschaft>:<Quartal>` (Admin, Teil `mwst`, Frist der ESTV) bis «Eingereicht», danach
+  `vat-pay:<Gesellschaft>:<Quartal>` bis zur Bankzeile «MWST bezahlt oder erhalten» (`vat_release.unpaid`: die Zahlungen decken die
+  Quartale der Reihe nach, unter CHF 1 ist nichts offen). Die Datei für die ESTV lädt man an der Freigabe direkt herunter; ohne Wahl
   zeigt die Ansicht das älteste
   offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen;
   Löhne ohne Betrag, Fehlendes heisst «fehlt».
-- Noch nicht gebaut: Jahresabstimmung, Zahlung an die ESTV.
+- Noch nicht gebaut: Jahresabstimmung.
+- **Zahlung vor der Rechnung, danach eingelesen**: nur ein Hinweis (`early`) – die Steuer gehörte ins Quartal der Zahlung (MWSTG 40).
 
 ## Bank (Buchhaltung 2a · 2b – Plan `docs/konzept/buchhaltung-start.md` §5)
 
@@ -90,13 +93,16 @@
   Bank, eigenes Geld; darunter Gruppen → Konto → Buchungen → Beleg, ohne Soll und Haben. Was fehlt (Lager, Ferien,
   13., Steuern), nicht aufgeht oder nach
   OR 725a/b warnt, steht als Satz da. Eine zweite Gewinnrechnung gibt es nicht («Stunden im Jahr» zeigt nur Stunden und Arbeitssatz).
-- **Umbuchen** (`ledger_moves`, Ereignis `rebook`, append-only): von Zeile zu Zeile mit Grund, nie an Bank, offenen Rechnungen oder MWST
+- **Umbuchen** (`ledger_moves`, Ereignis `rebook`, append-only): «Von» (wo der Betrag heute steht) «Auf» (wo er hingehört), was Soll und Haben ist, sagt
+  `accounts.hand_sides`; vorher zeigt der Server je Zeile «vorher → nachher» (`ledger_view.preview_move`), auch bei der Buchung des
+  Treuhänders. Mit Grund, nie an Bank, offenen Rechnungen oder MWST
   (`accounts.hand_problem`); zurück nur mit Gegenbuchung.
 - **Festschreiben** (`services/ledger_close.post_due`, `ledger_closings` · `ledger_posts` append-only, Migration 254):
   mit «Abschliessen» und der MWST-Freigabe,
   Monat für Monat ohne Lücke, je Monat eine Prüfsumme über den Monat davor. **Hält nie das Abschliessen oder die MWST
   auf**; was fehlt, steht als Satz. Was
   danach kommt, steht im nächsten Monat. Halt: Bank nicht vollständig, Soll ≠ Haben, Festgeschriebenes rechnet heute anders.
+  Solange ein abgeschlossener Monat wartet, steht die Aufgabe `books-post:<Gesellschaft>` (Teil `buecher`).
 - **Der Kontenplan braucht keine Unterschrift** (Inhaber 22.12.2026). Seine Prüfsumme (`ledger_plan.checksum` über
   Konten, Tabellen und Beispielfirma; ein Test hält sie
   fest; wer nur eine Regel in `domain/ledger` ändert, zählt `RULES` hoch) steht an jedem Monat, der Plan selbst im Log
@@ -105,7 +111,8 @@
 - **EUR-Konto**: am Monatsende zum Kurs des Monats, der Unterschied auf Kursdifferenzen; der Kurs eines
   festgeschriebenen Monats bleibt, ein fehlender ist
   eine Aufgabe. **Anlagen**: weicht 161 von den Anlagen an den Stücken ab, steht es da; ist ein Kauf als Aufwand
-  gebucht, hält das Festschreiben.
+  gebucht, hält das Festschreiben (ohne
+  erfassten Kauf des Betriebs mit dem Satz «zuerst den Kauf des Betriebs erfassen»).
 - **Ein festgeschriebenes Bankkonto** wird aufgelöst statt entfernt (`bank_accounts.closed_on`, letzter Auszug mit
   Stand 0). **Zahlt ein Lieferant zurück**,
   erklärt man die Bankzeile (`payments.refund` nur aus der Bank). Eine zurückgenommene Spesenquittung lässt sich neu
@@ -127,16 +134,19 @@
   Sozialversicherungen, Garantie, unsichere Kunden,
   EUR-Kurs, Buchungen des Treuhänders, Steuern. «Stimmt» übernimmt den Vorschlag, «Ändern» nimmt einen Betrag mit
   Grund; ändern = neue Zeile mit `replaces_id`.
+  Steht in den Büchern ein Lager, ergeben die Stücke aber 0, bietet die Karte zuerst «Ändern» an (`doubt`).
   Rechnet das ERP danach anders, heisst der Punkt «Noch einmal ansehen».
 - **Jahresrechnung und Inventar** (`services/year_paper`, OR 957a bis 959c, Felder der Gesellschaft, nur Admin): erst,
   wenn alle Monate festgeschrieben, die vier
   MWST-Quartale freigegeben, das Vorjahr unterschrieben und jeder Punkt samt Anhang entschieden ist. Von Hand
-  unterschrieben (der Scan löst ab) → alles
+  unterschrieben (der Scan löst ab; im ERP und über den Link gibt es dafür kein «Unterschreiben», `documents.BY_HAND`) → alles
   gesperrt. **Unterschrieben ist ein geprüftes Ereignis** (`books.year_signed`, `documents.ON_REPLACE`), nie eine
   Referenz: nur für genau die Zahlen von
   heute; Papier und Scan bleiben für immer; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres
   Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
   Reserve; bei Kapitalverlust nur mit dem Bericht des Revisors (OR 725a).
+- **Rückfrage**: stehen Maschinen in den Büchern, die an keinem Stück als Anlage geführt sind, fragt die Jahresrechnung einmal nach
+  (`Year.ask`, 409 `ask`, weiter mit `sure`). Die Umsatzabstimmung meldet sich ab CHF 1, Gutschriften mit Vorzeichen.
 - Das erste Geschäftsjahr darf länger sein (`company_settings.first_year_start` · `_end`). Aufgabe
   `books-year:<Gesellschaft>:<Jahr>` (Admin, Teil `abschluss`).
-  Der Export des Jahres trägt Jahresabschluss, offene Rechnungen, Anlagen, MWST-Abgleich und jeden Beleg. Invariante I43.
+  Der Export (zuerst angeboten: das Jahr, das abzuschliessen ist) trägt Jahresabschluss, offene Rechnungen, Anlagen, MWST-Abgleich und jeden Beleg. Invariante I43.

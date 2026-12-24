@@ -19,6 +19,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { DocLink, NO_ERROR, rejection, YesNo, type Rejection } from '@/components/erp/pay/pay-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
+import { MovePreview } from './company-move-preview';
 import { YearNotesPart } from './company-year-notes';
 
 const stack = (gap: number) => ({ display: 'flex', flexDirection: 'column', gap }) as const;
@@ -190,11 +191,11 @@ function Decide({ card: c, year, company }: { card: YearCard; year: number; comp
         {form
           ? <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
               onClick={() => void go({ amount: amount.trim(), reason: reason.trim() })}>Übernehmen</button>
-          : (c.state !== 'done' || cutoff) && <button type="button" className={`erp-actbtn erp-actbtn-${c.state === 'done' ? 'neutral' : 'primary'}`}
+          : (c.state !== 'done' || cutoff) && <button type="button" className={`erp-actbtn erp-actbtn-${c.state === 'done' || c.doubt ? 'neutral' : 'primary'}`}
               disabled={busy || c.state === 'done'} onClick={() => void go({})}>
               {cutoff ? c.state === 'done' ? 'Geprüft' : 'Alles geprüft' : `Stimmt, CHF ${minus(c.proposal ?? '0')}`}</button>}
         {!cutoff && c.proposal != null && (
-          <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => { setOwn(!own); setBad(NO_ERROR); }}>{own ? 'Abbrechen' : 'Ändern'}</button>)}
+          <button type="button" className={`erp-actbtn erp-actbtn-${c.doubt && !own && c.state !== 'done' ? 'primary' : 'neutral'}`} onClick={() => { setOwn(!own); setBad(NO_ERROR); }}>{own ? 'Abbrechen' : 'Ändern'}</button>)}
       </div>
       {bad.msg && <ErrorText msg={bad.msg} />}
     </>
@@ -242,7 +243,7 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
   // Bei «schon bezahlt» und «schon verrechnet» gehört nur ein Teil ins neue Jahr – den sagt der Mensch, nicht die ganze Rechnung.
   const part = from?.kind === 'prepaid' || from?.kind === 'ahead';
   const [f, setF] = useState({ kind: (free ? 'free' : from?.kind ?? 'late') as Kind, amount: part ? '' : from?.amount ?? '', reason: from?.text.slice(0, 200) ?? '',
-    account: from?.account != null ? String(from.account) : '', credit: '', debit: '', back: false });
+    account: from?.account != null ? String(from.account) : '', origin: '', to: '', back: false });
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -251,11 +252,11 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
   const go = async () => {
     setBad(NO_ERROR);
     const body = { kind: f.kind, amount: f.amount.trim(), reason: f.reason.trim(), back: free && f.back,
-      ...(costs && f.account ? { account: Number(f.account) } : {}), ...(free ? { debit: Number(f.debit), credit: Number(f.credit) } : {}),
+      ...(costs && f.account ? { account: Number(f.account) } : {}), ...(free ? { origin: Number(f.origin), to: Number(f.to) } : {}),
       ...(from?.ref ? { ref: from.ref } : {}) };
     if (await run(() => api.addYearRow(company, year, body), (e) => setBad(rejection(e, 'Nicht gespeichert.')))) onDone();
   };
-  const ready = f.amount.trim() && f.reason.trim() && (!costs || f.account) && (!free || (f.credit && f.debit));
+  const ready = f.amount.trim() && f.reason.trim() && (!costs || f.account) && (!free || (f.origin && f.to));
   const at = (k: string) => bad.fields[k] ?? null;
   return (
     <div style={{ ...stack(12), padding: '4px 0 4px 16px', borderLeft: '1px solid var(--border-1)' }}>
@@ -263,16 +264,17 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
         info={f.kind === 'free' ? undefined : `Zum Beispiel: ${YEAR_ROWS[f.kind].text}`} />}
       {costs && <SelectField name="account" label="Welche Kosten" value={f.account} onChange={set('account')} options={pick(y.costs)} required error={at('account')} />}
       {free && <>
-        <SelectField name="credit" label="Von" value={f.credit} onChange={set('credit')} options={pick(y.accounts)} required error={at('credit')}
-          info="Hier geht der Betrag weg (Haben)." />
-        <SelectField name="debit" label="Auf" value={f.debit} onChange={set('debit')} options={pick(y.accounts)} required error={at('debit')}
-          info="Hier kommt er dazu (Soll)." />
+        <SelectField name="origin" label="Von" value={f.origin} onChange={set('origin')} options={pick(y.accounts)} required error={at('origin')}
+          info="Wo der Betrag heute steht. Unten steht, was sich ändert." />
+        <SelectField name="to" label="Auf" value={f.to} onChange={set('to')} options={pick(y.accounts)} required error={at('to')}
+          info="Wo er hingehört." />
         <YesNo label="Am 1. Januar zurück" value={f.back} onChange={set('back')} info="Ja bei einer Abgrenzung, die im neuen Jahr wieder aufgeht. Eine Rückstellung bleibt: Nein." />
       </>}
       <Field name="amount" label={f.kind === 'prepaid' || f.kind === 'ahead' ? 'Davon gilt fürs neue Jahr, ohne MWST' : 'Betrag ohne MWST'}
         info={part && from?.amount ? `${from.ref?.startsWith('y') ? 'Im Vorjahr waren es' : 'Die ganze Rechnung ist'} CHF ${minus(from.amount)}.` : undefined}
         value={f.amount} onChange={set('amount')} decimals={2} currency="CHF" required error={at('amount')} />
       <Field name="reason" label="Was ist es genau" value={f.reason} onChange={set('reason')} required maxLength={200} error={at('reason')} />
+      {free && <MovePreview company={company} origin={f.origin} to={f.to} amount={f.amount} year={year} />}
       <div style={line}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !ready} onClick={() => void go()}>Hinzufügen</button>
         <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onDone}>Abbrechen</button>
@@ -303,6 +305,8 @@ function Result({ y, open }: { y: YearEnd; open: boolean }) {
 
 function PaperPart({ y, year, company, ready }: Part & { ready: boolean }) {
   const make = useAction('Nicht erstellt.');
+  const [asked, setAsked] = useState(false);
+  const go = () => (y.ask && !asked ? setAsked(true) : void make.run(() => api.makeYearPaper(company, year, { sure: asked })));
   const p = y.paper;
   if (!p) return null;
   const papers = <span style={line}>
@@ -322,8 +326,12 @@ function PaperPart({ y, year, company, ready }: Part & { ready: boolean }) {
       </div>}
       {word && <span style={{ fontSize: 13, color: p.state === 'changed' ? 'var(--warning)' : 'var(--fg-2)' }}>{word}</span>}
       {p.state === 'waiting' && papers}
-      {ready && p.state !== 'waiting' && <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={make.busy}
-        onClick={() => void make.run(() => api.makeYearPaper(company, year))}><FilePen size={15} />Jahresrechnung {year} erstellen</button></div>}
+      {ready && p.state !== 'waiting' && asked && y.ask && <span style={{ fontSize: 13, color: 'var(--warning)' }}>{y.ask}</span>}
+      {ready && p.state !== 'waiting' && <div style={line}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={make.busy} onClick={go}><FilePen size={15} />
+          {asked && y.ask ? 'Stimmt so, trotzdem erstellen' : `Jahresrechnung ${year} erstellen`}</button>
+        {asked && y.ask && <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAsked(false)}>Abbrechen</button>}
+      </div>}
       {make.error && <ErrorText msg={make.error} />}
     </div>
   );

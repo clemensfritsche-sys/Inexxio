@@ -59,7 +59,9 @@ export function CompanyVat({ company }: { company: number }) {
             <Segmented value={r.quarter} onChange={setQuarter}
               options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
             <Owed r={r} />
-            {r.missing.length > 0 && <Missing rows={r.missing} />}
+            {r.missing.length > 0 && <Missing rows={r.missing} word="Was noch fehlt" info="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." />}
+            {r.early.length > 0 && <Missing rows={r.early} word="Zahlung vor der Rechnung"
+              info="Das Geld kam in einem früheren Quartal, eingelesen wurde es erst nach der Rechnung. Die Steuer gehörte schon in jenes Quartal und steht hier: bei einem grossen Betrag jenes Quartal bei der ESTV berichtigen." />}
             <VatRelease r={r} company={company} onDone={released} />
           </Card>
           <Card title="Formular der ESTV" icon={FileText} wide info="Je Ziffer Umsatz und Steuer, wie im Portal. Ein Klick zeigt die Papiere dahinter.">
@@ -90,11 +92,11 @@ function Owed({ r }: { r: VatReturn }) {
   );
 }
 
-/** Was noch fehlt – wird freigegeben, ohne darauf zu warten, kommt es ins nächste Quartal. */
-function Missing({ rows }: { rows: VatReturn['missing'] }) {
+/** Papiere, die man vor der Freigabe ansieht: was fehlt, und Geld, das vor seiner Rechnung kam. */
+function Missing({ rows, word, info }: { rows: VatReturn['missing']; word: string; info: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span className="ix-micro">Was noch fehlt<InfoHint text="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." /></span>
+      <span className="ix-micro">{word}<InfoHint text={info} /></span>
       {rows.map((m) => (
         <div key={`${m.word}:${m.object_id}:${m.name}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>
           <ObjId value={m.object_id} /><span>{m.word}</span>

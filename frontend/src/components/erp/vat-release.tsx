@@ -31,6 +31,8 @@ export function VatRelease({ r, company, onDone }: { r: VatReturn; company: numb
         ? <Quiet>{r.problem}</Quiet>
         : <Free key={r.checksum} r={r} company={company} onDone={onDone} />)}
       {last && !again && !last.submitted && <Submit release={last} company={company} onDone={onDone} />}
+      {r.to_pay != null && <Quiet>Eingereicht, aber noch nicht bezahlt: CHF {formatAmount(r.to_pay)} bis {dayWritten(r.due)}. Erledigt ist es, sobald die
+        Bankzeile «MWST bezahlt oder erhalten» heisst.</Quiet>}
       {r.releases.length > 0 && <div>
         {r.releases.map((x) => <ReleaseRow key={x.id} release={x} company={company} old={x !== last} />)}
       </div>}
@@ -76,7 +78,8 @@ function Submit({ release, company, onDone }: { release: Release; company: numbe
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <Quiet>Jetzt die Datei im ESTV-Portal hochladen und einreichen, danach hier den Tag vermerken.</Quiet>
+      <Quiet>Jetzt die Datei herunterladen, im ESTV-Portal hochladen und einreichen, danach hier den Tag vermerken.</Quiet>
+      <div><a href={release.url} download={release.filename} className="erp-actbtn erp-actbtn-neutral"><Download size={14} />Datei herunterladen</a></div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ flex: '0 1 180px' }}><DayField name="day" label="Eingereicht am" value={on} onChange={setOn} /></div>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !on} onClick={() => void go()}>Eingereicht</button>

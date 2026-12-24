@@ -24,7 +24,7 @@ from typing import Callable, Iterable, Optional
 
 from sqlalchemy import any_, event, func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..core import clock, locks, report
 from ..core.database import SessionLocal
@@ -147,13 +147,17 @@ def _unfiled(db: Session) -> list[Task]:
     nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht.
 
     Eine abgelöste Fassung (die alte AGB) hängt am neuen Dokument – eine Referenz wie jede
-    andere, dann ist sie keine Aufgabe (T3 Nr. 37)."""
+    andere, dann ist sie keine Aufgabe (T3 Nr. 37). Und der unterschriebene Scan ist zugeordnet durch das Papier, das er ablöst: steht es in
+    einem Pflichtfeld (die Jahresrechnung), bleibt das Feld dort und der Scan trägt selbst keine Referenz (``documents.replace``)."""
     from ..models import Document, DocumentRef
     hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
                                                DocumentRef.is_active.is_(True)).exists())
+    under, held = aliased(DocumentRef), aliased(DocumentRef)
+    replaces = (db.query(under.id).join(held, held.document_id == under.document_id).filter(
+        under.object_id == Document.object_id, under.is_active.is_(True), held.is_active.is_(True), held.field.isnot(None)).exists())
     rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
             .join(UserProfile, UserProfile.id == Document.created_by)
-            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())
+            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging, ~replaces).all())
     return [Task(key=f"unfiled:{oid}", object_id=oid, part="referenz", since=at, competence=None,
                  only=by, viewers=tuple(v) if v is not None else None)
             for oid, by, at, v in rows]

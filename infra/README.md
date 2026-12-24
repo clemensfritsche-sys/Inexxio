@@ -115,6 +115,23 @@ gcloud run services update inexxio-backend-dev --region europe-west6 --project i
   --update-labels=rotated=$(date +%s)
 ```
 
+### Nach einer Wiederherstellung (von Hand, bevor wieder jemand arbeitet)
+
+Eine wiederhergestellte Datenbank kennt nicht, was nach ihrem Stand geschah. Kunden, Stripe und die Bank kennen es. Darum möglichst auf
+die Minute vor dem Schaden zurück, nicht auf die Sicherung der Nacht. Dann, in dieser Reihenfolge:
+
+1. **Die Zeit dazwischen feststellen** (Stand der Datenbank bis jetzt) und niemanden Papiere stellen lassen, bis Punkt 2 erledigt ist.
+2. **Nummern nicht zweimal vergeben.** Die Objektnummern laufen ab dem alten Stand weiter. Eine Rechnung, die in der Zwischenzeit
+   hinausging, trüge sonst dieselbe Nummer wie ein neues Ding. Die höchste Nummer suchen, die schon aussen ist (Ordner «Gesendet» der
+   Postfächer), und den Zähler darüber setzen: `SELECT setval('object_id_seq', <höchste Nummer aussen + 100>)`. Lücken sind erlaubt, eine doppelte Nummer nicht.
+3. **Papiere der Zwischenzeit nacherfassen.** Eine Rechnung, die beim Kunden liegt, im ERP aber fehlt: neu stellen (sie bekommt eine neue
+   Nummer), dem Kunden sagen, dass sie die alte ersetzt, und die alte Mail als Dokument an den Auftrag legen.
+4. **Kartenzahlungen nachholen.** Gebucht wird nur durch die Meldung von Stripe. Im Stripe-Dashboard unter Entwickler, Webhooks, die
+   Ereignisse der Zwischenzeit (`checkout.session.completed`, `charge.refunded`) erneut senden; schon Gebuchtes bucht das ERP nicht doppelt.
+5. **Bankdateien neu einlesen.** Alle Auszüge ab dem Stand der Datenbank noch einmal: was schon da ist, wird erkannt.
+6. **Prüfen.** An der Gesellschaft unter «Bank» und «Bücher»: Kontostand gleich Auszug, kein Hinweis auf eine Prüfsumme. Fehlt eine Datei im
+   Speicher, meldet sie der Takt (nächster Abschnitt). Was die Zeiterfassung und der Lohn in der Zwischenzeit hatten, tragen die Personen nach.
+
 ### Belege schützen (einmal je Umgebung – noch nicht ausgeführt)
 
 Belege müssen zehn Jahre unverändert da sein. Der Takt vergleicht darum jede Datei **einmal im Monat** mit ihrer
