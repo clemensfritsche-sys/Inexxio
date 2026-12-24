@@ -115,6 +115,13 @@ def _foot(slip: dict, pay: date, iban: str) -> str:
             f'{a4.joined(small)}</p>')
 
 
+def slip_word(slip: dict) -> str:
+    """Wie das Papier heisst – Lohnabrechnung, Schlussabrechnung oder ihr Nachlauf."""
+    if slip.get("late"):
+        return "Nachlauf zur Schlussabrechnung"
+    return "Schlussabrechnung" if slip.get("final") else "Lohnabrechnung"
+
+
 def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     """►►► **Die Lohnabrechnung** – Kopf, Zeilen, Auszahlung, kumulierte Löhne klein; keine
     Beiträge der Firma auf dem Papier der Person (Soll §5). ◄◄◄"""
@@ -125,11 +132,11 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     if q:
         facts += [("Quellensteuer", joined([q['canton'], f"Tarif {q['code']}", f"{q['rate']} %"])),
                   ("Satzbestimmend", chf(q["income"]))]
-    final = slip.get("final")
+    final = slip.get("final") or slip.get("late")
     if final:
         a = date.fromisoformat(final["exit_day"])
         facts.insert(1, ("Austritt", short(a)))
-    doc = a4.Doc(word="Schlussabrechnung" if final else "Lohnabrechnung", number="", numbered=True,
+    doc = a4.Doc(word=slip_word(slip), number="", numbered=True,
                  to=head.person,
                  facts=[(a, b) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
                  letter=_lines(slip) + _time(slip) + _foot(slip, pay, head.iban), sender=head.sender)

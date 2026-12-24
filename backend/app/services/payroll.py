@@ -104,12 +104,17 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
 
 # ─── Abrechnungen lesen (die gültigen) ──────────────────────────────────────────────────────
 
+def _before(db: Session, person: int, company: int, month: date) -> list[WageSlip]:
+    """Die gültigen Abrechnungen des Jahres vor ``month`` – ein Nachlauf zählt zu seinem Austrittsmonat (``from``)."""
+    return [s for s in pay_slips.slips(db, company=company, person=person, year=month.year)
+            if date.fromisoformat(s.slip["from"]).replace(day=1) < month]
+
+
 def year_of(db: Session, person: int, company: int, month: date) -> pr.Year:
     """Das Jahr bis zum Vormonat – aus den gültigen Abrechnungen bei dieser Gesellschaft."""
     y = pr.Year()
-    for s in pay_slips.slips(db, company=company, person=person, year=month.year):
-        if s.month < month:
-            y.add(s.slip["sums"])
+    for s in _before(db, person, company, month):
+        y.add(pr.sums_of(s.slip))
     return y
 
 
@@ -149,6 +154,8 @@ class PersonMonth:
     gap: Optional[str] = None
     closed: bool = False
     drift: Optional[str] = None
+    #: Ein Nachlauf (``services/payroll_late``) – nur der Unterschied, jederzeit freigebbar.
+    late: bool = False
 
     def wait(self, today: date) -> Optional[str]:
         """Warum diese Person jetzt nicht mit dem Lauf geht – die übrigen gehen."""
@@ -156,6 +163,8 @@ class PersonMonth:
 
     @property
     def kind(self) -> str:
+        if self.late:
+            return pay_slips.LATE
         return "final" if self.leave is not None else "regular"
 
     def release_problem(self, today: date) -> Optional[str]:
@@ -186,11 +195,15 @@ def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
     if not liable:
         return None, []
     canton, why = staff_facts.residence(db, person)
+    # Steht der Monat schon in einer Datei, bleibt sein Kanton: ein Umzug danach (nach dem Austritt) ändert ihn nicht.
+    fixed = next((s.slip["qst"]["canton"] for s in pay_slips.slips(db, company=company, person=person.object_id, month=month)
+                  if s.slip.get("qst") and pay_slips.is_filed(db, s)), None)
+    canton = fixed or canton
     if canton is None:
         return None, [why]
     if canton not in QST_CANTONS:
         return None, [f"Quellensteuer {canton} ist nicht gebaut – nur {', '.join(QST_CANTONS)}."]
-    moved = moved_in(db, person, month)
+    moved = None if fixed else moved_in(db, person, month)
     if moved:
         return None, [moved]
     tariff_fact = staff_facts.value_at(rows, "qst_tariff", liable[0]) or staff_facts.value_at(rows, "qst_tariff", last)
@@ -295,11 +308,10 @@ def _bvg_past(db: Session, person: UserProfile, rows, company: int, month: date)
     Tag aus den eingefrorenen Abrechnungen (``from`` · ``to``): was denselben Monat berichtigt, zählt zu ihm."""
     days: dict[date, int] = {}
     last: dict[date, date] = {}
-    for s in pay_slips.slips(db, company=company, person=person.object_id, year=month.year):
-        if s.month < month:
-            m = date.fromisoformat(s.slip["from"]).replace(day=1)
-            days[m] = days.get(m, 0) + int(s.slip["sums"]["days"])
-            last[m] = date.fromisoformat(s.slip["to"])
+    for s in _before(db, person.object_id, company, month):
+        m = date.fromisoformat(s.slip["from"]).replace(day=1)
+        days[m] = days.get(m, 0) + int(s.slip["sums"]["days"])
+        last[m] = date.fromisoformat(s.slip["to"])
     return [pr.BvgMonth(m, n, _bvg_amount(rows, last[m])) for m, n in sorted(days.items())]
 
 
@@ -308,7 +320,7 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
               ) -> tuple[Optional[pr.MonthIn], list[str]]:
     halts = _required_halts(person, rows, clock.month_end(month))
     if leave is not None:
-        halts += _final_halts(db, person, book, company, month, leave)
+        halts += _final_halts(book, leave)
     last = secs[-1]
     if pr.low_wage(last.wage, last.thirteenth, _months_employed(book, company, month.year),
                    payroll_federal.of(month.year).low_wage_year):
@@ -321,7 +333,7 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
     sex = (staff_facts.value_at(rows, "sex", last.end) or {}).get("sex")
     la = payroll_time.la_of_lines(db, person.object_id)
     hand = [pr.HandIn(h.art, Decimal(h.amount), h.reason, la=la.get(h.id))
-            for h in pay_slips.hand_lines(db, person.object_id, month)]
+            for h in _hand(db, person, book, month, leave)]
     time = payroll_time.time_in(db, book, rows, company, month, rates)
     final = None
     if leave is not None:
@@ -337,28 +349,29 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
                       time=time, final=final, car=Decimal(str(car["price"])) if car else None), []
 
 
-def _final_halts(db: Session, person: UserProfile, book, company: int, month: date,
-                 leave) -> list[str]:
-    """►► **Halt der Schlussabrechnung** (Soll §6): die Abrechnung des Monats steht schon in einer
-    Zahlungsdatei (ein echter Spätfall) · die Ferienkürzung ist nicht entschieden. ◄◄"""
-    out = []
-    regular = [s for s in pay_slips.slips(db, company=company, person=person.object_id, month=month)
-               if s.kind == "regular"]
-    if regular and regular[-1].id in pay_slips.filed_slips(db, company, month):
-        out.append(f"Die Abrechnung {clock.MONTHS[month.month - 1]} {month.year} steht schon in "
-                   f"einer Zahlungsdatei; der Austritt am {short(leave.day)} kam danach – nicht "
-                   f"gebaut.")
+def _hand(db: Session, person: UserProfile, book, month: date, leave) -> list[PayLine]:
+    """►► **Die Zeilen von Hand einer Abrechnung** – die des Monats; am Austritt auch alle danach (bis zu einem
+    Wiedereintritt): fällig ist mit dem Austritt alles (OR 339), ein späterer Monat kommt nicht mehr. ◄◄"""
+    from . import payroll_late
+    if leave is None:
+        return pay_slips.hand_lines(db, person.object_id, month)
+    again = payroll_late.rejoined(book, leave.day)
+    until = clock.prev_month(again.replace(day=1)) if again is not None else date.max
+    return pay_slips.hand_lines(db, person.object_id, month, max(month, until))
+
+
+def _final_halts(book, leave) -> list[str]:
+    """►► **Halt der Schlussabrechnung** (Soll §6): die Ferienkürzung ist nicht entschieden. ◄◄"""
     c = payroll_final.cut(book, leave.day.year, leave.day)
-    if c is not None and c.open:
-        out.append(c.sentence())
-    return out
+    return [c.sentence()] if c is not None and c.open else []
 
 
 def compute(db: Session, person: UserProfile, company: int, month: date) -> PersonMonth:
     """►►► **Eine Person im Monat** – die Abrechnung, wie sie jetzt wäre, oder die Gründe, warum
     sie anhält. Schreibt nichts. ◄◄◄"""
     out = PersonMonth(person)
-    current = pay_slips.slips(db, company=company, person=person.object_id, month=month)
+    current = [s for s in pay_slips.slips(db, company=company, person=person.object_id, month=month)
+               if s.kind != pay_slips.LATE]
     out.released = current[-1] if current else None
     out.filed = out.released is not None and out.released.id in pay_slips.filed_slips(db, company, month)
     if out.released is None and (why := _elsewhere(db, person, company, month)) is not None:
@@ -406,7 +419,7 @@ def _elsewhere(db: Session, person: UserProfile, company: int, month: date) -> O
     """►► **Schon bei einer anderen eigenen Gesellschaft abgerechnet?** ◄◄ Der ganze Monat gehört der
     Gesellschaft, die ihn abrechnete – nach einem Wechsel bezahlte sonst jede ihn einmal."""
     other = next((s for s in pay_slips.slips(db, person=person.object_id, month=month)
-                  if s.company_object_id != company), None)
+                  if s.company_object_id != company and s.kind != pay_slips.LATE), None)
     if other is None:
         return None
     firm = sites.by_object_id(db, other.company_object_id)
@@ -454,9 +467,11 @@ def require_company(db: Session, actor: UserProfile, company: int) -> CompanySet
 
 
 def preview(db: Session, actor: UserProfile, company: int, month: date) -> list[PersonMonth]:
-    """►► **Die Vorschau** – je Person mit Lohnvertrag im Monat; schreibt nichts. ◄◄"""
+    """►► **Die Vorschau** – je Person mit Lohnvertrag im Monat, dann die Nachläufe; schreibt nichts. ◄◄"""
+    from . import payroll_late
     require_company(db, actor, company)
-    return [_look(db, compute(db, p, company, month), company, month) for p in employees(db, company, month)]
+    return [_look(db, compute(db, p, company, month), company, month)
+            for p in employees(db, company, month)] + payroll_late.rows(db, company, month)
 
 
 def _look(db: Session, pm: PersonMonth, company: int, month: date) -> PersonMonth:
@@ -468,7 +483,8 @@ def _look(db: Session, pm: PersonMonth, company: int, month: date) -> PersonMont
         return pm
     pm.closed = pay_slips.closed(db, pm.released)
     if pm.closed:
-        if pm.slip is not None and pm.kind == pm.released.kind:
+        # Was sich am Austrittsmonat änderte, rechnet der Nachlauf – kein Hinweis daneben.
+        if pm.slip is not None and pm.leave is None and pm.kind == pm.released.kind:
             pm.drift = payroll_late.drift(pm.slip, pm.released.slip)
         pm.slip, pm.checksum, pm.halts = pm.released.slip, pm.released.checksum, []
     return pm
@@ -515,26 +531,28 @@ def _head(db: Session, person: UserProfile, company: CompanySettings, rows, mont
 
 
 def _paper(db: Session, actor: UserProfile, person: UserProfile, company: CompanySettings,
-           month: date, slip: dict):
+           month: date, slip: dict, old: Optional[WageSlip] = None):
     """Das Papier der Abrechnung – ein Dokument im Feld ``pay.slip`` mit dem Schloss der Person;
     in seinen Angaben nur Monat und Art (keine Beträge, ``facts`` steht im Log)."""
-    from . import documents, payroll_docs
+    from . import documents, payroll_docs, payroll_late
     rows = staff_facts.rows_of(db, person.object_id)
-    head = _head(db, person, company, rows, month, slip)
-    final = slip.get("final")
-    pay = (date.fromisoformat(final["payday"]) if final else
+    final, late = slip.get("final"), slip.get("late")
+    head = _head(db, person, company, rows, date.fromisoformat(slip["from"]).replace(day=1), slip)
+    pay = (date.fromisoformat(final["payday"]) if final else clock.today() if late else
            pr.payday(month, pay_slips.holidays_of(db, company.object_id, month.year)))
     html = payroll_docs.slip_html(slip, head, month=month, pay=pay)
-    word = "Schlussabrechnung" if final else "Lohnabrechnung"
+    word = payroll_docs.slip_word(slip)
+    kind = "final" if final else pay_slips.LATE if late else "regular"
+    part = payroll_late.part_of(db, person.object_id, slip, old) if late else slip_part(month)
     doc, _ = documents.file(
-        db, raw=html.encode("utf-8"), filename=f"{word.lower()}-{month:%Y-%m}.html",
+        db, raw=html.encode("utf-8"), filename=f"{word.split()[0].lower()}-{month:%Y-%m}.html",
         mime="text/html", art=word,
         name=f"{word} {payroll_docs.month_word(month)}", source="pay", refs=[], actor=actor,
-        facts={"month": f"{month:%Y-%m}", "kind": "final" if final else "regular"},
+        facts={"month": f"{month:%Y-%m}", "kind": kind},
         viewers=[person.object_id])
     staff_facts.lock(db, doc, person)
     documents.set_field(db, document_object_id=doc.object_id, object_id=person.object_id,
-                        part=slip_part(month), field="pay.slip")
+                        part=part, field="pay.slip")
     return doc
 
 
@@ -542,7 +560,7 @@ def _write(db: Session, actor: UserProfile, pm: PersonMonth, company: CompanySet
            month: date, event_id: Optional[int] = None) -> WageSlip:
     from . import documents
     old = pm.released
-    doc = _paper(db, actor, pm.person, company, month, pm.slip)
+    doc = _paper(db, actor, pm.person, company, month, pm.slip, old)
     row = WageSlip(person_object_id=pm.person.object_id, company_object_id=company.object_id,
                    month=month, kind=pm.kind, slip=pm.slip, checksum=pm.checksum,
                    document_id=doc.id, replaces_id=old.id if old else None, created_by=actor.id,
@@ -566,10 +584,22 @@ def order_problem(db: Session, person: UserProfile, company: int, month: date) -
     book = time_book.load(db, person)
     if prev < pr.TAKEOVER or not sections(book, company, prev):
         return None
-    if pay_slips.slips(db, person=person.object_id, month=prev):
+    if any(s.kind != pay_slips.LATE for s in pay_slips.slips(db, person=person.object_id, month=prev)):
         return None                         # auch bei der Gesellschaft davor (``_elsewhere``)
     return (f"«{person.display_name}»: zuerst {clock.MONTHS[prev.month - 1]} {prev.year} "
             f"freigeben – die Monate gehen der Reihe nach.")
+
+
+def _chosen(db: Session, person: UserProfile, company: int, month: date, checksum: str) -> PersonMonth:
+    """►► **Was mit dieser Person gemeint ist** – die Abrechnung des Monats oder ihr Nachlauf. ◄◄ Beides zugleich steht nur
+    da, wo die eine schon abgeschlossen ist; sonst entscheidet die Prüfsumme der Vorschau."""
+    from . import payroll_late
+    pm = compute(db, person, company, month)
+    late = payroll_late.current(db, person, company, month)
+    shut = pm.released is not None and pay_slips.closed(db, pm.released)
+    if late is None or (shut and pm.released.checksum == checksum):
+        return pm
+    return late if shut or pm.slip is None or late.checksum == checksum else pm
 
 
 def release(db: Session, actor: UserProfile, company: int, month: date,
@@ -594,19 +624,19 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
         person = people.by_object_id(db, oid)
         if person is None:
             raise NotFound(f"Eine Person {oid} gibt es nicht.")
-        pm = compute(db, person, company, month)
+        pm = _chosen(db, person, company, month, checksum)
         if pm.released is not None and pm.released.checksum == checksum and pay_slips.closed(db, pm.released):
             continue                        # abgeschlossen und unverändert gewählt: nichts zu tun
         if pm.halts or pm.slip is None:
             raise Conflict(f"«{person.display_name}»: {' '.join(pm.halts)}", code="halt")
-        early = pm.release_problem(clock.today()) if pm.leave is not None else why
+        early = pm.release_problem(clock.today()) if pm.leave is not None or pm.late else why
         if early is not None:
             if pm.leave is None:
                 raise Invalid(early, field="month")
             # Eine Schlussabrechnung vor ihrem Zahltag wartet – der übrige Lauf geht.
             waiting[f"«{person.display_name}»: {early}"] = "early"
             continue
-        if pm.released is None and (gap := order_problem(db, person, company, month)) is not None:
+        if pm.released is None and not pm.late and (gap := order_problem(db, person, company, month)) is not None:
             waiting[gap] = "order"          # wer noch nicht an der Reihe ist, hält die übrigen nicht auf
             continue
         if pm.checksum != checksum:
@@ -661,7 +691,7 @@ def add_line(db: Session, actor: UserProfile, person: UserProfile, month: date, 
     if month < pr.TAKEOVER:
         raise Invalid(f"Löhne vor dem {pr.TAKEOVER:%d.%m.%Y} rechnet das ERP nicht.", field="month")
     pay_slips.lock_lines(db, person, time_book.company_id(person))
-    assert_line(db, person, month, art)
+    assert_line(db, person, month)
     row = PayLine(person_object_id=person.object_id, month=month, art=art, amount=amount,
                   reason=reason, created_by=actor.id)
     db.add(row)
@@ -669,7 +699,7 @@ def add_line(db: Session, actor: UserProfile, person: UserProfile, month: date, 
     return row
 
 
-def line_problem(db: Session, person: UserProfile, month: date, art: str) -> Optional[str]:
+def line_problem(db: Session, person: UserProfile, month: date) -> Optional[str]:
     """►► **Würde eine Zeile von Hand in diesem Monat je ausbezahlt?** ◄◄ Nur, wo es eine Abrechnung gibt: ein
     Monat mit Lohnvertrag. Der Satz, sonst ``None``; zweite Form: ``assert_line``."""
     company = time_book.company_id(person)
@@ -679,10 +709,14 @@ def line_problem(db: Session, person: UserProfile, month: date, art: str) -> Opt
             f"diese Zeile würde nie ausbezahlt.")
 
 
-def assert_line(db: Session, person: UserProfile, month: date, art: str) -> None:
-    """Weist ab, was nie ausbezahlt würde – kein Vertrag im Monat, oder er ist abgeschlossen."""
+def assert_line(db: Session, person: UserProfile, month: date) -> None:
+    """Weist ab, was nie ausbezahlt würde – kein Vertrag im Monat, oder er ist abgeschlossen. Nach dem Austritt gehört
+    eine Zeile in den Nachlauf (``payroll_late.assert_line``)."""
+    from . import payroll_late
+    if payroll_late.assert_line(db, person, month):
+        return
     pay_slips.not_filed(db, person, month)
-    why = line_problem(db, person, month, art)
+    why = line_problem(db, person, month)
     if why is not None:
         raise Invalid(why, field="month")
 
@@ -697,7 +731,9 @@ def void_line(db: Session, actor: UserProfile, person: UserProfile, line_id: int
     pay_slips.lock_lines(db, person, time_book.company_id(person))
     if all(x.id != line.id for x in pay_slips.hand_lines(db, person.object_id, line.month)):
         raise Conflict("Diese Zeile ist schon zurückgenommen.", code="voided")
-    pay_slips.not_filed(db, person, line.month)
+    from . import payroll_late
+    if not payroll_late.may_void(db, person, line.month):
+        pay_slips.not_filed(db, person, line.month)
     reason = (reason or "").strip()
     if not reason or len(reason) > REASON_MAX:
         raise Invalid(f"Der Grund ist Pflicht (höchstens {REASON_MAX} Zeichen).", field="reason")
@@ -773,8 +809,7 @@ def pending(db: Session, firm: CompanySettings, month: date) -> Pending:
     company = firm.object_id
     filed = pay_slips.filed_slips(db, company, month)
     valid = [s for s in pay_slips.slips(db, company=company, month=month) if s.id not in filed]
-    now = {s.id: _as_released(s) if pay_slips.closed(db, s) else
-           compute(db, people.by_object_id(db, s.person_object_id), company, month) for s in valid}
+    now = {s.id: _now(db, s) for s in valid}
     held = [now[s.id] for s in valid if now[s.id].checksum is None and Decimal(s.slip["payout"]) > 0]
     valid = [s for s in valid if now[s.id].checksum is not None]
     todo = [s for s in valid if Decimal(s.slip["payout"]) > 0]
@@ -795,16 +830,24 @@ def pending(db: Session, firm: CompanySettings, month: date) -> Pending:
         why = pain001.address_problem(party) if party is not None else "Das Lohnkonto fehlt."
         if why is not None:
             raise Conflict(f"«{person.display_name}»: {why}", code="halt")
-        payments.append(pain001.Payment(f"LOHN-{month:%Y-%m}-{person.object_id}", party,
-                                        Decimal(s.slip["payout"])))
+        # Je Nachlauf eine eigene Nummer: im selben Monat kann die Schlussabrechnung schon bezahlt sein.
+        nr = f"LOHN-{month:%Y-%m}-{person.object_id}" + (f"-N{s.id}" if s.kind == pay_slips.LATE else "")
+        payments.append(pain001.Payment(nr, party, Decimal(s.slip["payout"])))
     # Nie ein Tag in der Vergangenheit: die Bank wiese ihn ab oder zahlte sofort.
     planned = pr.execution_day(pr.payday(month, pay_slips.holidays_of(db, company, month.year)))
     execution = pr.bank_day(clock.today() if finals else max(planned, clock.today()))
     return Pending(slips=todo, payments=payments, final=bool(finals), execution=execution)
 
 
-def _as_released(s: WageSlip) -> PersonMonth:
-    return PersonMonth(None, slip=s.slip, checksum=s.checksum, released=s)
+def _now(db: Session, s: WageSlip) -> PersonMonth:
+    """Eine freigegebene Abrechnung, wie sie heute wäre – ändert sie sich nicht mehr, wie sie ist."""
+    from . import payroll_late
+    person = people.by_object_id(db, s.person_object_id)
+    if pay_slips.closed(db, s):
+        return payroll_late.frozen(person, s)
+    if s.kind == pay_slips.LATE:
+        return payroll_late.again(db, s)
+    return compute(db, person, s.company_object_id, s.month)
 
 
 def make_file(db: Session, actor: UserProfile, company: int, month: date):
@@ -887,12 +930,16 @@ def unpaid_files(db: Session, company: int, month: date) -> list[Log]:
 
 
 def execution_of(db: Session, company: int, event: Log) -> date:
-    """Der Ausführungstag einer Zahlungsdatei – aus ihrem Ereignis (ältere: der Bankwerktag vor dem Zahltag)."""
+    """►► **Der Ausführungstag einer Zahlungsdatei** – aus ihrem Ereignis. ◄◄ Ein älteres nennt ihn nicht: eine
+    Schlussabrechnung ging am Tag der Datei, die übrigen am Bankwerktag vor dem Zahltag – nie vor dem Tag der Datei."""
     if event.payload.get("execution"):
         return date.fromisoformat(event.payload["execution"])
     month = month_of(event.payload["month"])
-    return min(pr.execution_day(pr.payday(month, pay_slips.holidays_of(db, company, month.year))),
-               clock.local_day(event.at))
+    made = clock.local_day(datetime.fromisoformat(event.payload["created"]))
+    ids = [int(i) for i in event.payload["slips"]]
+    if db.query(WageSlip.id).filter(WageSlip.id.in_(ids), WageSlip.kind != "regular").first() is not None:
+        return made
+    return max(made, pr.execution_day(pr.payday(month, pay_slips.holidays_of(db, company, month.year))))
 
 
 def paid(db: Session, actor: UserProfile, company: int, month: date, day: date,

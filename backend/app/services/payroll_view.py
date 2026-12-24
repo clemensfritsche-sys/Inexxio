@@ -218,7 +218,7 @@ def payments(db: Session, actor: UserProfile, company: int) -> dict:
         states = {state_of(db, s) for s in slips}
         state = (PAID if states == {PAID} else FILED if states <= {PAID, FILED} and states
                  else RELEASED)
-        out.append({"month": f"{month:%Y-%m}", "count": len(slips),
+        out.append({"month": f"{month:%Y-%m}", "count": len({s.person_object_id for s in slips}),
                     "payout": str(sum((Decimal(s.slip["payout"]) for s in slips), Decimal("0.00"))),
                     "state": state,
                     "payday": pr.payday(month, pay_slips.holidays_of(db, company, month.year))})

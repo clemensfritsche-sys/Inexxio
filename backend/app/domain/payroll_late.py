@@ -7,9 +7,11 @@ Verglichen wird je Lohnart, nie der Text: ein anderer Satz auf dem Papier ist ke
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence
 
+from . import payroll as pr
 from .number import grouped
 
 ZERO = Decimal(0)
@@ -53,3 +55,119 @@ def drift(now: Slip, then: Slip) -> Optional[str]:
         return (f"Diese Abrechnung ist abgeschlossen; die Beiträge der Firma rechnete das ERP heute um CHF "
                 f"{grouped(abs(firm))} anders – die Kasse gleicht es mit der Jahresabrechnung aus.")
     return None
+
+
+# ─── Der Nachlauf nach dem Austritt (Soll d3 §1.10) ─────────────────────────────────────────
+
+#: Angaben in ``sums``, die ein Tag sind – nie abgezogen, es gilt der heutige Stand.
+DAYS = ("paid_until", "nbu_until")
+WAGE_PARTS = ("earnings", "deductions")
+
+
+def _cents(x: Decimal) -> str:
+    return str(x.quantize(Decimal("0.01")))
+
+
+def _minus(new: Any, old: Any) -> Any:
+    """Ein Wert der Jahressummen: neu − schon abgerechnet; je Schlüssel, wo es eine Tabelle ist."""
+    if isinstance(new, Mapping) or isinstance(old, Mapping):
+        new, old = new or {}, old or {}
+        out = {k: Decimal(new.get(k) or 0) - Decimal(old.get(k) or 0) for k in [*new, *(k for k in old if k not in new)]}
+        return {k: str(v) for k, v in out.items() if v}
+    if isinstance(new, int) or isinstance(old, int):
+        return int(new or 0) - int(old or 0)
+    return str(Decimal(new or 0) - Decimal(old or 0))
+
+
+def _sums(now: Slip, base: Sequence[Slip]) -> dict[str, Any]:
+    out = dict(pr.sums_of(now))
+    for b in base:
+        old = pr.sums_of(b)
+        for k in out.keys() | old.keys():
+            if k not in DAYS:
+                out[k] = _minus(out.get(k), old.get(k))
+    return out
+
+
+def _joined(new: list[dict], old: list[dict]) -> dict:
+    """Eine Lohnart, die sich änderte: EINE Zeile mit dem Unterschied."""
+    amount = sum((Decimal(x["amount"]) for x in new), ZERO) - sum((Decimal(x["amount"]) for x in old), ZERO)
+    rates = {x.get("rate") for x in new + old}
+    bases = [x.get("base") for x in new + old]
+    base = (sum((Decimal(x["base"]) for x in new), ZERO) - sum((Decimal(x["base"]) for x in old), ZERO)
+            if len(rates) == 1 and all(b is not None for b in bases) else None)
+    first = (new or old)[-1]
+    out = {"kind": first["kind"], "word": first["word"], "note": "Unterschied zur bisherigen Abrechnung",
+           "base": None if base is None else _cents(base), "rate": first.get("rate") if base is not None else None,
+           "amount": _cents(amount)}
+    return {**out, "la": first["la"]} if first.get("la") is not None else out
+
+
+def _lines(now: Slip, base: Sequence[Slip], part: str) -> list[dict]:
+    """►► **Die Zeilen des Unterschieds** – was unverändert schon abgerechnet ist, fällt weg; eine neue Zeile bleibt, wie
+    sie ist; was sich änderte, wird je Lohnart (und Ziffer des Lohnausweises) eine Zeile. ◄◄ Ein Abzug mit anderer Basis
+    bleibt auch mit Betrag 0 (die Jahresliste zählt seine Basis)."""
+    def key(ln: dict) -> tuple:
+        return ln["kind"], ln.get("la") or ""
+    new, old = list(now.get(part) or ()), [ln for b in base for ln in b.get(part) or ()]
+    for ln in list(new):
+        twin = next((x for x in old if key(x) == key(ln) and x["amount"] == ln["amount"]
+                     and (x.get("note"), x.get("base")) == (ln.get("note"), ln.get("base"))), None)
+        if twin is not None:
+            new.remove(ln)
+            old.remove(twin)
+    out = []
+    for k in dict.fromkeys(key(ln) for ln in new + old):
+        mine, theirs = [x for x in new if key(x) == k], [x for x in old if key(x) == k]
+        if not theirs:
+            out += [x for x in mine if Decimal(x["amount"]) or Decimal(x.get("base") or 0)]
+            continue
+        ln = _joined(mine, theirs)
+        if Decimal(ln["amount"]) or Decimal(ln["base"] or 0):
+            out.append(ln)
+    return out
+
+
+def difference(now: Slip, base: Sequence[Slip], *, month: date, exit_day: date, ids: Sequence[int]) -> dict[str, Any]:
+    """►►► **Der Nachlauf** – die Schlussabrechnung, wie sie heute wäre, minus alles, was für den Austritt schon
+    abgerechnet ist: Zeile für Zeile, Beiträge der Firma und Jahressummen. ◄◄◄ Keine zweite Rechnung, darum gilt auf den
+    Rappen: bisherige Abrechnungen + Nachlauf = heutige Schlussabrechnung. ``from`` · ``to`` bleiben die des
+    Austrittsmonats (zu ihm zählt er), ``cum`` ist der Stand nach ihm."""
+    def left(key: str) -> str:
+        return _cents(Decimal(now[key]) - sum((Decimal(b[key]) for b in base), ZERO))
+    firm = {k: _cents(Decimal(now["employer"].get(k) or 0) - sum((Decimal(b["employer"].get(k) or 0) for b in base), ZERO))
+            for k in dict.fromkeys(k for s in (now, *base) for k in s["employer"])}
+    return {"month": month.isoformat(), "from": now["from"], "to": now["to"],
+            **{part: _lines(now, base, part) for part, _ in PARTS},
+            **{k: left(k) for k in ("gross", "total_deductions", "net", "payout")},
+            "employer": firm, "sums": _sums(now, base), "cum": now["cum"], "qst": None,
+            "ahv_from": now.get("ahv_from"), "warnings": [], "time": None,
+            "late": {"exit_day": exit_day.isoformat(), "base": list(ids)}}
+
+
+def halts(slip: Slip, *, qst: bool, death: bool) -> list[str]:
+    """►► **Was ein Nachlauf nicht rechnen kann** (Soll §6) – die Sätze, mit dem Ausweg. ◄◄"""
+    if death:
+        return ["Nach einem Todesfall zahlt das ERP keinen Nachlauf – den Unterschied mit den Hinterbliebenen von Hand "
+                "regeln."]
+    if qst and any(part in WAGE_PARTS for part, _ in amounts(slip)):
+        return ["Der Nachlauf ändert den Lohn einer Person mit Quellensteuer – das rechnet das ERP nicht. Den Unterschied "
+                "mit dem Steueramt klären; Spesen allein gehen."]
+    payout = Decimal(slip["payout"])
+    if payout < 0:
+        return [f"Der Nachlauf ergibt eine Rückforderung von CHF {grouped(-payout)}. Eine Zeile «Vorschuss / "
+                f"Rückzahlung» über +{grouped(-payout)} erfassen: dann ist die Auszahlung 0, und die Person schuldet der "
+                f"Firma diesen Betrag."]
+    return []
+
+
+def span(slips: Sequence[Slip]) -> tuple[date, date]:
+    """►► **Von wann bis wann eine Person Lohn hatte.** ◄◄ Ein Nachlauf kennt den Austritt: steht der Austrittsmonat
+    schon als ganzer Monat da (der Austritt kam erst danach), endet der Lohn am Austrittstag – nicht am Monatsende."""
+    exits = [date.fromisoformat(s["late"]["exit_day"]) for s in slips if s.get("late")]
+    a = min(date.fromisoformat(s["from"]) for s in slips)
+    b = max(date.fromisoformat(s["to"]) for s in slips)
+    starts = [date.fromisoformat(s["from"]) for s in slips if not s.get("late")]
+    if exits and not any(d > max(exits) for d in starts):
+        b = min(b, max(exits))
+    return a, b

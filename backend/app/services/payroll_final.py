@@ -68,7 +68,7 @@ def closing(book: time_book.Book, day: date, now: Optional[datetime] = None) -> 
     ausdrücklich **Übertrag + Anspruch anteilig bis A − bezogen** (``time_ledger.vacation_until``) –
     nie der Stand des Kontos, der den ganzen Jahresanspruch trägt. Das Stundenkonto: ist A vorbei,
     der Stand am Anfang von A + 1; sonst die Vorschau – der Stand von heute, die Buchungen bis A und
-    die geplante Kompensation bis A (sonst gearbeitet nach Plan). Ändert sich danach etwas, ist es ein Nachlauf (``Korrektur nötig``)."""
+    die geplante Kompensation bis A (sonst gearbeitet nach Plan). Ändert sich danach etwas, ist es ein Nachlauf (``services/payroll_late``)."""
     now = now or clock.utcnow()
     today = clock.local_day(now)
     after = day + timedelta(days=1)

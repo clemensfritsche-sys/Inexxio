@@ -365,17 +365,19 @@ def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     # Eine Schlussabrechnung hat ihre eigene Aufgabe (``payroll_exit.due``) – nicht im Lauf.
     staff = [p for p in payroll.employees(db, c, m)
              if not any(a.replace(day=1) == m for a in time_book.load(db, p).ends)]
-    released = {s.person_object_id: s for s in pay_slips.slips(db, company=c, month=m)}
-    elsewhere = {s.person_object_id for s in pay_slips.slips(db, month=m)}    # vor einem Wechsel der Gesellschaft
+    elsewhere = {s.person_object_id for s in pay_slips.slips(db, month=m) if s.kind != pay_slips.LATE}    # vor einem Wechsel der Gesellschaft
     if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
             p.object_id not in elsewhere for p in staff):
         out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
     pay = pr.payday(m, pay_slips.holidays_of(db, c, m.year))
     filed = pay_slips.filed_slips(db, c, m)
-    open_ = [s for s in released.values() if s.id not in filed and Decimal(s.slip["payout"]) > 0]
+    open_ = [s for s in pay_slips.slips(db, company=c, month=m)
+             if s.id not in filed and Decimal(s.slip["payout"]) > 0]
     if open_:
-        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, min(clock.local_day(s.created_at) for s in open_),
-                       due=pr.execution_day(pay)))
+        since = min(clock.local_day(s.created_at) for s in open_)
+        # Schlussabrechnung und Nachlauf sind mit dem Austritt fällig – nicht erst am Zahltag.
+        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, since,
+                       due=since if any(s.kind != "regular" for s in open_) else pr.execution_day(pay)))
     # Die Datei allein zahlt nichts: herunterladen, bei der Bank hochladen und freigeben – offen, bis sie als
     # bezahlt gemeldet ist (ab dem Ausführungstag).
     waiting = payroll.unpaid_files(db, c, m)

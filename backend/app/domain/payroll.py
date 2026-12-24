@@ -544,6 +544,20 @@ class QstIn:
     other_pct: int = 0
 
 
+def sums_of(slip: dict) -> dict:
+    """►► **Die Jahressummen einer Abrechnung.** ◄◄ Eine ältere sagt noch nicht, für welchen Monat die Pensionskasse
+    abgezogen ist – dann ist es ihr eigener (sonst zöge der nächste Monat sie noch einmal ab)."""
+    sums = dict(slip["sums"])
+    month = str(slip["from"])[:7]
+    if "bvg_ee" not in sums:
+        ee = sum((Decimal(ln["amount"]) for ln in slip["deductions"] if ln["kind"] == "ded_bvg"), Decimal(0))
+        sums["bvg_ee"] = {month: str(ee)} if ee else {}
+    if "bvg_er" not in sums:
+        er = Decimal(slip["employer"].get("bvg") or 0)
+        sums["bvg_er"] = {month: str(er)} if er else {}
+    return sums
+
+
 @dataclass
 class Year:
     """►► **Das Jahr bis zum Vormonat** – summiert aus den gültigen Abrechnungen dieses

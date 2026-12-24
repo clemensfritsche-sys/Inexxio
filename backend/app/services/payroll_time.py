@@ -230,7 +230,7 @@ def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,
     led = time_ledger.ledger(book, clock.month_end(prev) + timedelta(days=1), clock.utcnow())
     absences = [(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a)
                 for a in absence_days(book, company, prev)]
-    last = next((s for s in reversed(before) if s.month == prev), None)
+    last = next((s for s in reversed(before) if s.month == prev and s.kind != pay_slips.LATE), None)
     paid = next((s.slip["sums"].get("paid_until") for s in reversed(before)
                  if s.slip["sums"].get("paid_until")), None)
     return pt.TimeIn(
@@ -300,14 +300,17 @@ def la_of_lines(db: Session, person: int) -> dict[int, str]:
 def _expense_month(db: Session, person: UserProfile, today: date) -> date:
     """►► **In welche Abrechnung eine bestätigte Quittung kommt** (Soll §1.6, Prüfung K1): der
     früheste Monat ab dem Vormonat, in dem die Person einen Lohnvertrag hat und dessen Abrechnung
-    sich noch ändern lässt (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. ◄◄"""
+    sich noch ändern lässt (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. Nach dem Austritt
+    kommt sie in die Schlussabrechnung oder in den Nachlauf. ◄◄"""
     book = time_book.load(db, person)
     filed = {m for m, _ in pay_slips.settled(db, person=person.object_id)}
     now = max(today.replace(day=1), pr.TAKEOVER)
     for month in (clock.prev_month(today.replace(day=1)), now):
         if month >= pr.TAKEOVER and month not in filed and _paid_in(book, month):
             return month
-    return clock.next_month(now)
+    from . import payroll_late                # nach dem Austritt: Schlussabrechnung oder Nachlauf
+    found = payroll_late.line_month(db, person)
+    return found[0] if found is not None else clock.next_month(now)
 
 
 def _paid_in(book: time_book.Book, month: date) -> bool:
@@ -357,7 +360,8 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
-    pay_slips.not_filed(db, person, month)
+    from . import payroll
+    payroll.assert_line(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
     again = _confirmations(db, person.object_id).filter(PayLine.document_id == doc.id).count() + 1
     row = PayLine(person_object_id=person.object_id, month=month, art="expenses", booking_no=again,

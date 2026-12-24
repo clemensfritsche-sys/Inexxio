@@ -10,6 +10,7 @@ schliesst der bezahlte Lohn, ``Book.paid``), ohne den Lohnlauf zu importieren.
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -17,6 +18,11 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..domain.errors import Conflict
 from ..models import Holiday, Log, PayLine, UserProfile, WageSlip
+
+
+#: Der Nachlauf nach dem Austritt (``services/payroll_late``): er zählt zu den Summen des Jahres, schliesst aber keinen
+#: Monat – weder die Zeit noch die Reihenfolge der Freigaben hängen an ihm.
+LATE = "late"
 
 
 def slips(db: Session, *, company: Optional[int] = None, person: Optional[int] = None,
@@ -44,10 +50,10 @@ def _slips(db: Session, company: Optional[int], person: Optional[int], month: Op
     return [r for r in rows if r.id not in gone]
 
 
-def hand_lines(db: Session, person: int, month: date) -> list[PayLine]:
-    """Die Zeilen von Hand des Monats, die gelten (nicht zurückgenommen, keine Rücknahme)."""
-    rows = (db.query(PayLine).filter(PayLine.person_object_id == person, PayLine.month == month)
-            .order_by(PayLine.id).all())
+def hand_lines(db: Session, person: int, month: date, until: Optional[date] = None) -> list[PayLine]:
+    """Die Zeilen von Hand des Monats (oder bis und mit ``until``), die gelten (nicht zurückgenommen, keine Rücknahme)."""
+    rows = (db.query(PayLine).filter(PayLine.person_object_id == person, PayLine.month >= month,
+                                     PayLine.month <= (until or month)).order_by(PayLine.id).all())
     voided = {r.voids_id for r in rows if r.voids_id}
     return [r for r in rows if r.voids_id is None and r.id not in voided]
 
@@ -80,6 +86,10 @@ def filed_slips(db: Session, company: int, month: date) -> set[int]:
     return {int(i) for e in events(db, company, "pay.file", month) for i in e.payload["slips"]}
 
 
+def is_filed(db: Session, s: WageSlip) -> bool:
+    return s.id in filed_slips(db, s.company_object_id, s.month)
+
+
 def _filed_ids(db: Session, valid: list[WageSlip]) -> set[int]:
     return {int(i) for e in db.query(Log).filter(
         Log.event == "pay.file", Log.object_id.in_({s.company_object_id for s in valid}))
@@ -93,7 +103,7 @@ def settled(db: Session, *, person: Optional[int] = None, company: Optional[int]
     oder die Person für einen späteren Monat schon freigegeben ist (Neu-Freigeben wiese dann ab, 409
     ``later`` – sie bliebe sonst «veraltet» und keine Datei ginge mehr). Daraus schliesst die
     Zeiterfassung Absenzen, Verträge und Feiertage (``timekeeping.paid_until``)."""
-    valid = slips(db, person=person, company=company)
+    valid = [s for s in slips(db, person=person, company=company) if s.kind != LATE]
     if not valid:
         return []
     filed = _filed_ids(db, valid)
@@ -106,7 +116,7 @@ def settled(db: Session, *, person: Optional[int] = None, company: Optional[int]
 
 def filed_months(db: Session, person: int) -> set[date]:
     """►► **Die Monate einer Person, deren Abrechnung in einer Zahlungsdatei steht.** ◄◄"""
-    valid = slips(db, person=person)
+    valid = [s for s in slips(db, person=person) if s.kind != LATE]
     filed = _filed_ids(db, valid) if valid else set()
     return {s.month for s in valid if s.id in filed}
 
@@ -114,13 +124,17 @@ def filed_months(db: Session, person: int) -> set[date]:
 def later_released(db: Session, person: int, company: int, month: date) -> Optional[date]:
     """►► **Der erste spätere Monat, der bei dieser Gesellschaft schon freigegeben ist** – dann ändert sich
     ``month`` nicht mehr (Neu-Freigeben ginge an dessen Jahressummen vorbei). ◄◄"""
-    return min((s.month for s in slips(db, company=company, person=person) if s.month > month), default=None)
+    return min((s.month for s in slips(db, company=company, person=person) if s.month > month and s.kind != LATE),
+               default=None)
 
 
 def closed(db: Session, s: WageSlip) -> bool:
     """►► **Ändert sich diese Abrechnung nicht mehr?** – sie steht in einer Zahlungsdatei, oder ein späterer
-    Monat der Person ist freigegeben. ◄◄ Bezahlt wird sie so, wie sie freigegeben ist."""
-    return (s.id in filed_slips(db, s.company_object_id, s.month)
+    Monat der Person ist freigegeben. ◄◄ Bezahlt wird sie so, wie sie freigegeben ist. Ein Nachlauf ohne Auszahlung ist
+    mit der Freigabe erledigt."""
+    if s.kind == LATE:
+        return Decimal(s.slip["payout"]) <= 0 or is_filed(db, s)
+    return (is_filed(db, s)
             or later_released(db, s.person_object_id, s.company_object_id, s.month) is not None)
 
 

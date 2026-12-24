@@ -18,9 +18,9 @@ from ..core import clock
 from ..domain import payroll as pr
 from ..domain import policy
 from ..domain.errors import Invalid
-from ..models import Document, DocumentRef, StaffFact, UserProfile
+from ..models import Document, DocumentRef, UserProfile
 from . import (address_book, documents, leaving, pay_slips, payroll, payroll_docs, payroll_final,
-               payroll_time, people, sites, staff_facts, time_book)
+               payroll_late, payroll_time, people, sites, staff_facts, time_book)
 
 
 # ─── Aufgaben des Austritts (Soll ``d3_soll.md`` §5) ──────────────────────────────────────
@@ -71,7 +71,7 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
     today = today or clock.today()
     out: list[Due] = []
     everyone = {p.object_id: p for p in staff}
-    for oid in sorted(_with_exit(db) | set(everyone)):
+    for oid in sorted(payroll_late.with_notice(db) | set(everyone)):
         person = everyone.get(oid) or people.by_object_id(db, oid)
         if person is None:
             continue
@@ -108,23 +108,9 @@ def death_paid(db: Session, person: int) -> bool:
 
 
 def correction_open(db: Session, person: UserProfile, year: int) -> bool:
-    """►► **Ist für diese Person und dieses Jahr ein Nachlauf offen?** ◄◄ Eine Schlussabrechnung des
-    Jahres steht in einer Zahlungsdatei, rechnet heute aber anders (eine Zeile von Hand, eine
-    Buchung, eine Absenz kam danach) – oder hält heute an. Der Lohnausweis des Jahres wartet darauf;
-    die Aufgabe «Nachlauf» an der Person (``pay-late``). Den Nachlauf als Differenz rechnet das ERP
-    noch nicht (Soll §5) – heute heisst offen: von Hand richtigstellen."""
-    for s in pay_slips.slips(db, person=person.object_id, year=year):
-        if s.kind != "final" or s.id not in pay_slips.filed_slips(db, s.company_object_id, s.month):
-            continue
-        if payroll.compute(db, person, s.company_object_id, s.month).checksum != s.checksum:
-            return True
-    return False
-
-
-def _with_exit(db: Session) -> set[int]:
-    """Wer eine Kündigung hat – auch wer nach dem Austritt nicht mehr Personal ist."""
-    return {o for (o,) in db.query(StaffFact.person_object_id).filter(
-        StaffFact.kind == "notice").distinct().all()}
+    """►► **Ist für diese Person und dieses Jahr ein Nachlauf offen?** ◄◄ Der Lohnausweis des Jahres wartet darauf;
+    die Aufgabe «Nachlauf freigeben» an der Person (``pay-late``). Die Regel steht in ``payroll_late.open_in``."""
+    return payroll_late.open_in(db, person, year)
 
 
 def _cut_due(book: time_book.Book, oid: int, a: Optional[date], today: date) -> list[Due]:
@@ -139,12 +125,15 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
     out: list[Due] = []
     month = a.replace(day=1)
     if company is not None:
-        valid = pay_slips.slips(db, company=company, person=oid, month=month)
-        filed = pay_slips.filed_slips(db, company, month)
-        if not valid or valid[-1].kind != "final" or valid[-1].id not in filed:
+        own = next((s for s in reversed(pay_slips.slips(db, company=company, person=oid, month=month))
+                    if s.kind != pay_slips.LATE), None)
+        late = own is not None and pay_slips.closed(db, own)
+        # Eine Schlussabrechnung ohne Auszahlung steht in keiner Datei – sie ist mit der Freigabe erledigt.
+        done = late or (own is not None and own.kind == "final" and Decimal(own.slip["payout"]) <= 0)
+        if not done or (not late and correction_open(db, person, a.year)):
             pay = payroll_final.Leave(a, "").payday(pay_slips.holidays_of(db, company, a.year))
             out.append(Due(f"pay-final:{oid}:{month:%Y-%m}", oid, pay, due=pay))
-        elif correction_open(db, person, a.year):
+        elif late and correction_open(db, person, a.year):
             out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a))
     done = payroll_time.registered(db, oid)
     year = [r for r in rows if r.valid_from <= a and r.confirmed_by is not None]

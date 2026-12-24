@@ -22,6 +22,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable, Optional
 
 from . import payroll as pr
+from . import payroll_late
 from .payroll_federal import Federal
 
 ZERO = Decimal(0)
@@ -198,8 +199,7 @@ class PersonYear:
         return sum((Decimal(s["sums"].get(key, "0")) for s in self.slips), ZERO)
 
     def span(self) -> tuple[date, date]:
-        return (min(date.fromisoformat(s["from"]) for s in self.slips),
-                max(date.fromisoformat(s["to"]) for s in self.slips))
+        return payroll_late.span(self.slips)
 
 
 def _ded(slips: Iterable[dict], kind: str) -> Decimal:
@@ -235,7 +235,7 @@ def _allowance_rows(people: list[PersonYear]) -> list[dict]:
                                             "kind": ln["kind"],
                                             "word": pr.WAGE_KINDS[ln["kind"]].word,
                                             "months": 0, "amount": ZERO})
-                row["months"] += 1
+                row["months"] += 0 if s.get("late") else 1      # ein Nachlauf ist kein weiterer Monat
                 row["amount"] += Decimal(ln["amount"])
     return [{**r, "amount": _s(r["amount"])} for r in rows.values()]
 

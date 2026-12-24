@@ -153,6 +153,19 @@ def test_a_late_file_is_never_executed_in_the_past(db, office, clock):  # noqa: 
     assert f["execution"] == date(2027, 2, 1) and f["url"] and f["msg_id"] == msg_id
 
 
+def test_an_older_file_says_its_execution_day(db, office, clock):  # noqa: F811
+    """Eine Datei von früher nennt den Tag nicht – Bug-Form: der Tag des Eintrags in der Datenbank, vor der Datei."""
+    from types import SimpleNamespace
+    company, admin, _ = office
+    [row] = _release(db, admin, company)
+
+    def day(created, slips=(row.id,)):
+        return payroll.execution_of(db, company.object_id, SimpleNamespace(
+            at=at(2026, 12, 24), payload={"month": "2027-01", "created": created, "slips": list(slips)}))
+    assert day("2027-01-20T09:00:00+01:00") == date(2027, 1, 22)
+    assert day("2027-01-31T23:30:00+01:00") == date(2027, 1, 31)       # nie vor der Datei
+
+
 def test_paid_names_its_file(db, office, clock):  # noqa: F811
     """Bug-Form: «bezahlt» nahm immer die älteste – gemeint war die zweite."""
     company, admin, anna = office

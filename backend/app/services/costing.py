@@ -61,9 +61,11 @@ def rate(db: Session, company: int, until: date) -> costing.Rate:
         costs: dict[date, Decimal] = defaultdict(Decimal)
         months: dict[int, set[date]] = defaultdict(set)
         for s in pay_slips.slips(db, company=company):
-            if first <= s.month <= last:
-                costs[s.month] += costing.wage_cost(s.slip)
-                months[s.person_object_id].add(s.month)
+            # Ein Nachlauf gehört zu seinem Austrittsmonat – in dem hat die Person gearbeitet.
+            month = date.fromisoformat(s.slip["from"]).replace(day=1)
+            if first <= month <= last:
+                costs[month] += costing.wage_cost(s.slip)
+                months[s.person_object_id].add(month)
         minutes: dict[date, float] = defaultdict(float)
         for person in _people(db, months):
             for month, n in _stamped(db, person).items():

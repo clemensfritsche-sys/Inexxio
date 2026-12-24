@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import payroll as pr
-from ..domain import payroll_federal
+from ..domain import payroll_federal, payroll_late
 from ..domain import payroll_year as py
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Log, UserProfile, WageSlip
@@ -83,9 +83,9 @@ def open_month(db: Session, person: UserProfile, company: int, year: int) -> Opt
     Datei. ◄◄ Eine Abrechnung ohne Auszahlung braucht keine Datei. ``None``: alles bezahlt."""
     book = time_book.load(db, person)
     valid = pay_slips.slips(db, company=company, person=person.object_id, year=year)
-    have = {s.month for s in valid}
+    have = {s.month for s in valid if s.kind != pay_slips.LATE}
     gaps = [m for m in _months(year) if payroll.sections(book, company, m) and m not in have]
-    filed = {s.id for m in have for s in valid if s.id in pay_slips.filed_slips(db, company, m)}
+    filed = {s.id for s in valid if pay_slips.is_filed(db, s)}
     gaps += [s.month for s in valid if Decimal(s.slip["payout"]) > 0 and s.id not in filed]
     return min(gaps) if gaps else None
 
@@ -96,7 +96,7 @@ def _not_filed(m: date) -> str:
 
 #: Der Satz, wenn ein Nachlauf offen ist – der Lohnausweis zeigte sonst ein falsches Jahr.
 CORRECTION = ("Die Schlussabrechnung {year} von «{name}» rechnet heute anders als abgelegt – zuerst den "
-              "Nachlauf richtigstellen, dann den Lohnausweis.")
+              "Nachlauf freigeben, dann den Lohnausweis.")
 
 
 def _certificate_why(db: Session, person: UserProfile, company: int, year: int
@@ -201,7 +201,7 @@ def person_year(db: Session, person: UserProfile, company: int, year: int,
     PK den Vertrag am 1.1. des Folgejahres. ◄◄"""
     rows = staff_facts.rows_of(db, person.object_id)
     data = [s.slip for s in slips]
-    end = max(date.fromisoformat(d["to"]) for d in data) if data else date(year, 12, 31)
+    end = payroll_late.span(data)[1] if data else date(year, 12, 31)
     fact = staff_facts.at(None, 0, "ahv_nr", end, rows=rows)
     sex = staff_facts.at(None, 0, "sex", end, rows=rows)
     bvg = staff_facts.at(None, 0, "bvg", end, rows=rows)
@@ -227,7 +227,7 @@ def _pk(db: Session, out: py.PersonYear, person: UserProfile, company: int, year
         out.pensum = pr.pensum(c.weekly_minutes, rates.normal_weekly_minutes) if rates else None
         out.yearly = Decimal(c.monthly_wage) * (13 if c.thirteenth else 12)
     elif out.slips:
-        out.left_on = max(date.fromisoformat(s["to"]) for s in out.slips)
+        out.left_on = payroll_late.span(out.slips)[1]
 
 
 def _by_person(db: Session, company: int, year: int) -> list[tuple[UserProfile, list[WageSlip]]]:
@@ -307,8 +307,7 @@ def certificate(db: Session, person: UserProfile, company: int, year: int) -> Ce
         return CertificateView(person, year, [], None, None,
                                certificate_problem(db, person, company, year), released, {})
     data = [s.slip for s in slips]
-    start = min(date.fromisoformat(d["from"]) for d in data)
-    end = max(date.fromisoformat(d["to"]) for d in data)
+    start, end = payroll_late.span(data)
     head = _cert_head(db, person, end)
     rates = pay_rates.at(db, company, date(year, 12, 1)) or pay_rates.at(db, company, end)
     replaces = _replaces(done, _stamp(slips, head))
