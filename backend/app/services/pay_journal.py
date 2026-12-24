@@ -13,7 +13,7 @@
   sonst über den Link einer Mail («Anfragen» an der Liste der Unterzeichner).
 * **Tor T11** (``require_second`` → ``domain/pay_check``): die Datei entsteht nur aus dem jüngsten Auftrag des
   Monats, unterschrieben, für genau das, was die Datei jetzt zahlen würde: dieselben Abrechnungen, und je Zahlung
-  derselbe Name, dasselbe Konto, derselbe Betrag (``pay_check.payouts``).
+  derselbe Name, dasselbe Konto, derselbe Betrag, alles vom selben Konto der Gesellschaft (``pay_check.payouts``).
 * **Die zweite Person braucht keine Rechte**: sie sieht allein dieses Papier (``access``, Schloss) und hat die Aufgabe
   «Zahlungsauftrag unterschreiben» (``waiting`` → ``services/tasks``).
 """
@@ -125,8 +125,8 @@ def orders_of(db: Session, company: int, month: date) -> list:
     return pay_slips.events(db, company, "pay.order", month)
 
 
-def _payouts(payments: Iterable) -> str:
-    return pc.payouts((p.creditor.name, p.creditor.iban, p.amount) for p in payments)
+def _payouts(firm: CompanySettings, payments: Iterable) -> str:
+    return pc.payouts(((p.creditor.name, p.creditor.iban, p.amount) for p in payments), firm.iban or "")
 
 
 def _latest(db: Session, company: int, month: date, checker: Optional[int]):
@@ -147,7 +147,7 @@ def order_state(db: Session, company: int, month: date, slip_ids: list[int], che
                 payments: Optional[list] = None) -> tuple[pc.Order, Optional[Document]]:
     """►► **Der Stand des jüngsten Auftrags** für die offenen Auszahlungen – unterschrieben gilt nur, wenn die zweite Person
     von heute unterschrieben hat und der Auftrag genau diese Zahlungen zeigt: dieselben Abrechnungen, je Zahlung Name, Konto,
-    Betrag. ◄◄ ``payments`` aus ``payroll.pending``; ohne sie fragt die Funktion dort selbst. Ein Auftrag ohne Prüfsumme (von
+    Betrag, alle vom selben Konto der Gesellschaft. ◄◄ ``payments`` aus ``payroll.pending``; ohne sie fragt die Funktion dort selbst. Ein Auftrag ohne Prüfsumme (von
     früher) gilt als geändert – ein neuer, dann stimmt er."""
     from . import payroll
     found = _latest(db, company, month, checker)
@@ -156,9 +156,10 @@ def order_state(db: Session, company: int, month: date, slip_ids: list[int], che
     last, doc, mine = found
     if mine is not None and mine.declined_at is not None:
         return pc.Order("declined", doc.object_id), doc
+    firm = sites.require_own(db, company)
     if payments is None:
-        payments = payroll.pending(db, sites.require_own(db, company), month).payments
-    if (sorted(last["slips"]) != sorted(slip_ids) or last.get("payouts") != _payouts(payments)
+        payments = payroll.pending(db, firm, month).payments
+    if (sorted(last["slips"]) != sorted(slip_ids) or last.get("payouts") != _payouts(firm, payments)
             or last.get("checker") != checker):
         return pc.Order("changed", doc.object_id), doc
     if mine is not None and mine.signed_at is not None and mine.sha256 == doc.sha256:
@@ -208,7 +209,7 @@ def make_order(db: Session, actor: UserProfile, company: int, month: date) -> Do
     documents.set_field(db, document_object_id=doc.object_id, object_id=company, part=order_part(month, n),
                         field=ORDER_FIELD)
     log.event(db, "pay.order", company, {"month": f"{month:%Y-%m}", "n": n, "document": doc.object_id,
-                                         "slips": todo.slip_ids, "payouts": _payouts(todo.payments),
+                                         "slips": todo.slip_ids, "payouts": _payouts(firm, todo.payments),
                                          "checker": checker.object_id})
     return doc
 
@@ -267,7 +268,8 @@ def _order_html(db: Session, firm: CompanySettings, checker: UserProfile, month:
     w = a4.Writing(word=ORDER_ART, title=f"Lohnzahlungen {_month(month)}" + (f" ({n})" if n > 1 else ""), day=clock.day(clock.today()),
                    intro=[f"{owner} zahlt den {kind} {_month(month)} an {len(todo.payments)} "
                           f"{'Person' if len(todo.payments) == 1 else 'Personen'}, zusammen CHF "
-                          f"{payroll_docs.chf(total)}, ausgeführt am {clock.written(todo.execution)}.",
+                          f"{payroll_docs.chf(total)}, ausgeführt am {clock.written(todo.execution)}"
+                          + (f", vom Konto {ib.grouped(firm.iban)}." if firm.iban else "."),
                           "Die Zahlungsdatei entsteht erst mit der Unterschrift unten und zahlt genau, was hier "
                           "steht."],
                    sections=[legal.Section(title="Auszahlungen", blocks=rows)])

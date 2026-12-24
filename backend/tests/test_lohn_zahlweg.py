@@ -20,6 +20,7 @@ from app.domain import bank_words as bw
 from app.domain import cost_kinds as ck
 from app.domain import ledger as lg
 from app.domain import vat_return
+from app.domain import iban as ib
 from app.domain import pay_check as pc
 from app.domain.errors import Conflict, Invalid
 from app.models import Document, DocumentRef, Log
@@ -151,15 +152,34 @@ def test_another_account_after_the_signature_needs_a_new_order(db, office, thoma
     payroll.make_file(db, admin, company.object_id, JAN)
 
 
+def test_another_account_of_ours_after_the_signature_needs_a_new_order(db, office, thomas):
+    """Auch das Konto der Gesellschaft steht auf dem Auftrag; ein anderer Tag der Ausführung ändert nichts."""
+    company, admin, anna = office
+    who, order = thomas
+    assert ib.grouped(company.iban) in documents.raw_of(db, order).decode()
+    signing.sign_here(db, order, who, _png())
+    todo = payroll.pending(db, company, JAN)
+    todo.execution = date(2027, 1, 29)
+    assert pay_journal.order_state(db, company.object_id, JAN, todo.slip_ids, who.object_id, todo.payments)[0].state == "signed"
+    company.iban = OTHER_IBAN
+    db.flush()
+    with pytest.raises(Conflict, match="von welchem Konto"):
+        payroll.make_file(db, admin, company.object_id, JAN)
+    signing.sign_here(db, pay_journal.make_order(db, admin, company.object_id, JAN), who, _png())
+    payroll.make_file(db, admin, company.object_id, JAN)
+
+
 def test_the_checksum_covers_name_account_and_amount():
     base = [("Anna Muster", "CH93 0076 2011 6238 5295 7", D("5000.00")), ("Bea", "CH6600762011623852958", D("1.00"))]
-    same = pc.payouts(base)
-    assert pc.payouts(base[::-1]) == same == pc.payouts([("Anna Muster", "ch9300762011623852957", D(5000)), base[1]])
+    ours = "CH4431999123000889012"
+    same = pc.payouts(base, ours)
+    assert pc.payouts(base[::-1], "ch44 3199 9123 0008 8901 2") == same == pc.payouts(
+        [("Anna Muster", "ch9300762011623852957", D(5000)), base[1]], ours)
     for i, value in enumerate(("Anna Meier", "CH6600762011623852958", D("5000.05"))):
         row = list(base[0])
         row[i] = value
-        assert pc.payouts([tuple(row), base[1]]) != same
-    assert pc.payouts([(base[0][0], base[1][1], base[0][2]), (base[1][0], base[0][1], base[1][2])]) != same      # Konten vertauscht
+        assert pc.payouts([tuple(row), base[1]], ours) != same
+    assert pc.payouts([(base[0][0], base[1][1], base[0][2]), (base[1][0], base[0][1], base[1][2])], ours) != same      # Konten vertauscht
 
 
 def test_an_order_from_before_without_checksum_counts_as_changed(db, office, thomas):

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Iterable, Optional
 
+from . import iban as ib
 from .errors import Conflict
 from .gates import gate
 
@@ -25,17 +26,18 @@ class Order:
     """Der jüngste Zahlungsauftrag eines Monats, wie ihn die Datei sieht."""
 
     #: Keiner (none) · wartet auf die Unterschrift (waiting) · signed · declined · changed (andere
-    #: Auszahlungen als die, die er zeigt: eine andere Abrechnung, ein anderer Name, ein anderes Konto, ein anderer Betrag).
+    #: Auszahlungen als die, die er zeigt: eine andere Abrechnung, ein anderer Name, ein anderes Konto – auch das der
+    #: Gesellschaft –, ein anderer Betrag).
     state: str
     number: Optional[int] = None
 
 
-def payouts(rows: Iterable[tuple[str, str, Decimal]]) -> str:
-    """►►► **Die Prüfsumme der Auszahlungen** – je Zahlung Name, Konto (IBAN) und Betrag, in jeder Reihenfolge gleich. ◄◄◄ Sie steht am
-    Auftrag; stimmt sie bei der Datei nicht mehr, hat die zweite Person etwas anderes unterschrieben (ein getauschtes Konto). Der
-    Tag der Ausführung zählt nicht: er rückt mit dem Tag der Datei."""
-    lines = sorted([name.strip(), iban.replace(" ", "").upper(), f"{amount:.2f}"] for name, iban, amount in rows)
-    return hashlib.sha256(json.dumps(lines, ensure_ascii=False).encode()).hexdigest()
+def payouts(rows: Iterable[tuple[str, str, Decimal]], debtor: str) -> str:
+    """►►► **Die Prüfsumme der Auszahlungen** – je Zahlung Name, Konto (IBAN) und Betrag, in jeder Reihenfolge gleich, dazu das Konto
+    der Gesellschaft (``debtor``), von dem sie gehen. ◄◄◄ Sie steht am Auftrag; stimmt sie bei der Datei nicht mehr, hat die zweite
+    Person etwas anderes unterschrieben (ein getauschtes Konto). Der Tag der Ausführung zählt nicht: er rückt mit dem Tag der Datei."""
+    lines = sorted([name.strip(), ib.compact(iban), f"{amount:.2f}"] for name, iban, amount in rows)
+    return hashlib.sha256(json.dumps([ib.compact(debtor), lines], ensure_ascii=False).encode()).hexdigest()
 
 
 @gate("T11", error=Conflict)
@@ -56,6 +58,6 @@ def second_problem(checker: Optional[str], maker_is_checker: bool, order: Order)
     if order.state == "declined":
         return f"«{checker}» hat den Zahlungsauftrag{nr} abgelehnt – für eine Datei braucht es einen neuen Auftrag."
     if order.state == "changed":
-        return (f"Seit dem Zahlungsauftrag{nr} hat sich geändert, was ausbezahlt wird – für eine Datei braucht es "
-                f"einen neuen Auftrag.")
+        return (f"Seit dem Zahlungsauftrag{nr} hat sich geändert, was ausbezahlt wird oder von welchem Konto – für "
+                f"eine Datei braucht es einen neuen Auftrag.")
     return None
