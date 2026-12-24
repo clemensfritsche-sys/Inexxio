@@ -1,16 +1,17 @@
 {
   "Rechnung": "Fattura",
   "Total": "Totale",
-  "übernehmen wir": "a carico nostro",
-  "Schema: eine Rechnung, deren Hälfte zurückgeht": "Schema: una fattura di cui metà Le viene rimborsata",
+  "zurück": "rimborsato",
+  "Schema: eine Rechnung, deren Hälfte zurückgeht, bis {{promises.refundMax}} je Auftrag": "Schema: una fattura di cui metà Le viene rimborsata, fino a {{promises.refundMax}} per incarico",
   "Ohne INEXXIO 365": "Senza INEXXIO 365",
   "Mit INEXXIO 365": "Con INEXXIO 365",
   "Ihre Kosten pro Monat": "I Suoi costi al mese",
   "Prüfung": "Controllo",
   "Ausfall": "Guasto",
-  "Ausfall: zahlen wir": "Guasto: lo paghiamo noi",
+  "Reparatur: in der Rate": "Riparazione: inclusa",
   "Jeden Monat anders. Ein Ausfall wird teuer.": "Ogni mese diverso. Un guasto costa caro.",
-  "Jeden Monat gleich – alles inklusive.": "Ogni mese uguale – tutto compreso.",
-  "Schema: Kosten pro Monat ohne INEXXIO 365 unregelmässig und hoch beim Ausfall, mit INEXXIO 365 jeden Monat gleich; den Ausfall zahlen wir": "Schema: senza INEXXIO 365 costi mensili irregolari e alti in caso di guasto, con INEXXIO 365 ogni mese uguali; il guasto lo paghiamo noi",
-  "nach Mass": "su misura"
+  "Jeden Monat gleich. Umfang laut Offerte.": "Ogni mese uguale. Entità secondo l'offerta.",
+  "Schema: Kosten pro Monat ohne INEXXIO 365 unregelmässig und hoch beim Ausfall, mit INEXXIO 365 jeden Monat gleich; vereinbarte Reparaturen sind in der Rate, Umfang laut Offerte": "Schema: senza INEXXIO 365 costi mensili irregolari e alti in caso di guasto, con INEXXIO 365 ogni mese uguali; le riparazioni concordate sono incluse, entità secondo l'offerta",
+  "nach Mass": "su misura",
+  "bis {{promises.refundMax}}": "fino a {{promises.refundMax}}"
 }

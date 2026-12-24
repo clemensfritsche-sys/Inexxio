@@ -21,6 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, relative, resolve } from 'node:path';
 import { SOURCE, builtLanguages, languages } from '../src/config/languages.mjs';
 import { siteMode } from '../src/lib/text.mjs';
+import { site } from '../src/config/site.mjs';
 
 const ROOT = process.cwd();
 const DIST = resolve(ROOT, 'dist');
@@ -137,17 +138,22 @@ function audit(lang, prepare = false) {
 // ---------------------------------------------------------------- zusammenführen
 const esc = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Die öffentlichen Seiten des ERP: AGB, Datenschutz, Impressum. */
+const LEGAL = new Set(site.erpPaths.filter((p) => p.page && !p.private).map((p) => p.path));
+
 /**
  * Jeden Link einer Seite auf die Adresse der Sprache: `href="/krantechnik#x"` und volle
  * Adressen (canonical, og:url, JSON-LD). Ein Tag mit `hreflang` zeigt bewusst auf eine andere
  * Sprache (Sprachwahl, alternate) – er bleibt, wie er ist. Die Organisation und die Website im
  * JSON-LD (`/#organisation`, `/#website`) sind EINE für alle Sprachen – ihre Kennung bleibt.
- * @param {string} html @param {Record<string, string>} table
+ * Die Rechtstexte zeigt das ERP (eine Adresse für alle Sprachen): ihr Link trägt `?lang=`.
+ * @param {string} html @param {Record<string, string>} table @param {string} lang
  */
-function relink(html, table) {
+function relink(html, table, lang) {
   const map = (/** @type {string} */ p) => table[p.replace(/\/$/, '') || '/'];
   const fix = (/** @type {string} */ part) => part
     .replace(/(href=")(\/[^"#?]*)/g, (m, a, p) => (map(p) ? a + map(p) : m))
+    .replace(/(<a\b[^>]*\shref=")(\/[^"#?]*)(?=["#])/g, (m, a, p) => (LEGAL.has(p) ? `${a}${p}?lang=${lang}` : m))
     .replace(new RegExp(`${esc(SITE_URL)}(/[^"#?\\s<\\\\]*)(?!#(?:organisation|website)\\b)`, 'g'), (m, p) => (map(p) ? SITE_URL + map(p) : m));
   return html.split(/(<(?:a|link)\b[^>]*\shreflang="[^"]*"[^>]*>)/g).map((part, i) => (i % 2 ? part : fix(part))).join('');
 }
@@ -169,14 +175,14 @@ function merge(lang) {
       continue;
     }
     // Die Fehlerseite der Sprache liefert Kopf und Fuss für Konto und Anmeldung (export-shell.mjs).
-    if (rel === '404.html') { writeFileSync(join(BUILD, `shell-${lang}.html`), relink(readFileSync(file, 'utf8'), table)); continue; }
+    if (rel === '404.html') { writeFileSync(join(BUILD, `shell-${lang}.html`), relink(readFileSync(file, 'utf8'), table, lang)); continue; }
     if (!rel.endsWith('.html')) continue;
     const target = table[pathOf(rel)];
     if (!target) throw new Error(`«${pathOf(rel)}» hat keine Adresse in ${lang}/pfade.json.`);
     const to = join(DIST, `${target.slice(1)}.html`);
     if (existsSync(to)) throw new Error(`${relative(ROOT, to)} gibt es schon – zwei Seiten auf derselben Adresse.`);
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, relink(readFileSync(file, 'utf8'), table));
+    writeFileSync(to, relink(readFileSync(file, 'utf8'), table, lang));
   }
 }
 
