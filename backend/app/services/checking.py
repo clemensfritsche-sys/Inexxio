@@ -55,17 +55,27 @@ def _article_content(db: Session, piece: Optional[Piece]) -> dict[str, Any]:
     return dict(v.content or {}) if v is not None else {}
 
 
+def _document_id(db: Session, actor: UserProfile, order: Order, number: int) -> int:
+    """Das Dokument einer Antwort – nur eines, das ``actor`` sehen darf; was an diesem Auftrag schon steht, bleibt
+    gültig (auch wenn es danach vertraulich wurde)."""
+    from . import documents
+    doc = documents.by_object_id(db, number)
+    if db.query(CheckAnswer.id).filter(CheckAnswer.order_id == order.id, CheckAnswer.document_id == doc.id).first() is None:
+        documents.readable(db, number, actor)
+    return doc.id
+
+
 def _answer(db: Session, actor: UserProfile, order: Order, check: dict[str, Any], fact: Optional[StepFact],
             piece: Optional[Piece], a: Any, *, remote_ok: bool, label: str) -> CheckAnswer:
     """Eine Antwort aus der Eingabe – geprüft, beurteilt, noch nicht gespeichert (ohne ``fact``: das «erledigt»
     entsteht erst danach – geprüft wird vorher, nie ein halbes «erledigt»)."""
-    from . import documents, pieces
+    from . import pieces
     content = _article_content(db, piece)
     need = dc.values_needed(check, content.get("trace") == "lot")
     values = dc.clean_values(check, a.values, need, label)
     doc_id = None
     if a.document is not None:
-        doc_id = documents.by_object_id(db, a.document).id
+        doc_id = _document_id(db, actor, order, a.document)
     if check.get("form") == "photo" and doc_id is None:
         raise Invalid(f"{label}: das Foto fehlt.", field="answers")
     image = str(a.image or "").strip() or None

@@ -34,7 +34,7 @@ class Record:
         return self.name if self.name.startswith(word) else joined([word, self.name])
 
 
-#: Der Name eines Dokuments hinter dem Schloss.
+#: Der Name eines vertraulichen Dokuments.
 LOCKED = "vertraulich"
 
 def _named(db: Session, ids: set[int], model: type) -> dict[int, str]:
@@ -50,18 +50,27 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
                              db.query(UserProfile).filter(UserProfile.object_id.in_(ids))},
     "organization": lambda db, ids: {c.object_id: sites.legal_name(c) or "" for c in
                                      db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids))},
-    # Ein Dokument mit Schloss (``services/viewers``) nennt hier seinen Namen nicht – ein Name
-    # erscheint auch dort, wo niemand nach dem Schloss fragt (Betrifft, Log).
-    "document": lambda db, ids: {d: LOCKED if v is not None else joined([art, name])
-                                 for d, art, name, v in
-                                 db.query(Document.object_id, Document.art, Document.name,
-                                          Document.viewers)
-                                 .filter(Document.object_id.in_(ids))},
+    "document": lambda db, ids: _documents(db, ids),
     "template": lambda db, ids: _named(db, ids, Template),
     "order": lambda db, ids: _orders(db, ids),
     "article": lambda db, ids: _named(db, ids, Article),
     "piece": lambda db, ids: _pieces(db, ids),
 }
+
+
+def document_name(doc: Any) -> str:
+    """Wie ein Dokument heisst – für den, der es sehen darf."""
+    return joined([doc.art, doc.name])
+
+
+def _documents(db: Session, ids: set[int]) -> dict[int, str]:
+    """Ein vertrauliches Dokument (``access.closed``: Schloss oder privater Teil) nennt hier seinen Namen nicht – ein
+    Name erscheint auch dort, wo niemand nach dem Recht fragt (Betrifft, Log)."""
+    from . import access
+    docs = db.query(Document.id, Document.object_id, Document.art, Document.name, Document.viewers).filter(
+        Document.object_id.in_(ids)).all()
+    closed = access.closed(db, docs)
+    return {d.object_id: LOCKED if d.id in closed else document_name(d) for d in docs}
 
 
 def _pieces(db: Session, ids: set[int]) -> dict[int, str]:

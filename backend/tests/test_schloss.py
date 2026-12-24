@@ -6,6 +6,7 @@ ohne Person für alle gespeichert wird, nur Offenes; der Faden erbt.
 """
 
 import random
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +16,8 @@ from fastapi.testclient import TestClient
 from app.core.auth import require_employee
 from app.core.database import get_db
 from app.domain.errors import Rejected
-from app.models import Document
+from app.models import Document, DocumentRef
+from app.routers import attachments as file_router
 from app.routers import communication as comm_router
 from app.routers import documents as doc_router
 from app.schemas.communication import MessageIn
@@ -42,6 +44,7 @@ def w(db):
     app = FastAPI()
     app.include_router(doc_router.router)
     app.include_router(comm_router.router)
+    app.include_router(file_router.router)
     app.dependency_overrides[get_db] = lambda: db
     from app.main import rejected_handler
     app.add_exception_handler(Rejected, rejected_handler)
@@ -113,6 +116,134 @@ def test_only_the_creator_and_the_admin_change_the_lock(w):
     viewers.change(db, doc, None, w.admin)           # der Admin öffnet
     db.flush()
     assert doc.viewers is None and _visible(db, doc, w.lea)
+
+
+# ─── Die Datei, der Name, die Nummer ───────────────────────────────────────────
+
+def _private(db, w):
+    """Ein Dokument ohne Schloss an einem privaten Teil (eine Personalangabe von Lea)."""
+    return _doc(db, w.me, [docs.RefIn(w.lea.object_id, part="staff:permit")])
+
+
+def test_the_file_of_a_confidential_document_needs_its_sealed_address(w, monkeypatch):
+    """Bug-Formen: (a) die feste Adresse genügt; (b) die Adresse gilt ewig; (c) sie gilt nach einer Änderung des Schlosses
+    weiter; (d) die Adresse einer anderen Datei öffnet diese; (e) der Browser behält die Datei."""
+    from app.core import signed
+    from app.services import attachments
+    db = w.db
+    other = docs.file_url(db, _doc(db, w.me, lock=[]))
+    for doc in (_doc(db, w.me, lock=[]), _private(db, w)):
+        url = docs.file_url(db, doc)
+        plain = url.split("?")[0]
+        got = w.client.get(url)
+        assert got.status_code == 200 and got.headers["cache-control"] == "private, no-store", "(e)"
+        assert w.client.get(plain).status_code == 410, "(a)"
+        assert w.client.get(f"{plain}?s=x").status_code == 410
+        assert w.client.get(f"{plain}?{other.split('?')[1]}").status_code == 410, "(d)"
+        assert docs.file_url(db, doc) == url, "innerhalb eines Abschnitts dieselbe Adresse"
+        real = signed.time.time
+        with monkeypatch.context() as m:
+            m.setattr(signed.time, "time", lambda: real() + attachments.SEAL_STEP - 60)
+            assert w.client.get(url).status_code == 200, "ein Arbeitstag mit offener Seite"
+            m.setattr(signed.time, "time", lambda: real() + 2 * attachments.SEAL_STEP + 60)
+            assert w.client.get(url).status_code == 410, "(b)"
+        viewers.change(db, doc, [w.lea.object_id], w.admin)
+        db.flush()
+        assert w.client.get(url).status_code == 410, "(c)"
+        assert w.client.get(docs.file_url(db, doc)).status_code == 200
+
+
+def test_the_file_of_a_confidential_document_is_no_basket_file(w):
+    """Bug-Form: Gespräch und Vorschlag nahmen jeden Schlüssel – auch den der Datei eines vertraulichen Dokuments."""
+    from app.services import attachments, handgriff
+    db = w.db
+    basket = attachments.store_raw(db, b"%PDF-1.4 Korb", "korb.pdf", "application/pdf")
+    assert handgriff._file_of(db, {"file": basket.token})[0][0] == "korb.pdf"
+    for doc in (_doc(db, w.me, lock=[]), _private(db, w)):
+        token = docs.file_url(db, doc).split("?")[0].rsplit("/", 1)[1]
+        with pytest.raises(Rejected):
+            handgriff._file_of(db, {"file": token})
+
+
+def test_the_file_of_an_open_document_keeps_its_fixed_address(w):
+    doc = _doc(w.db, w.me, [docs.RefIn(w.lea.object_id)])
+    url = docs.file_url(w.db, doc)
+    assert "?" not in url and w.client.get(url).status_code == 200
+    viewers.change(w.db, doc, [], w.me)              # wird es vertraulich, gilt die feste Adresse nicht mehr
+    w.db.flush()
+    assert w.client.get(url).status_code == 410
+
+
+def test_a_document_at_a_private_part_is_named_only_to_those_who_see_it(w):
+    """Bug-Form: nur das Schloss verbarg den Namen – ein Papier an einer Personalangabe stand mit Namen im Log und unter
+    «Betrifft»."""
+    db = w.db
+    doc, public = _private(db, w), _doc(db, w.me)
+    names = {r.object_id: r.name for r in record_labels.named(db, [doc.object_id, public.object_id])}
+    assert names == {doc.object_id: record_labels.LOCKED, public.object_id: "Arbeitsvertrag | Vertrag Lea"}
+    ref = db.query(DocumentRef).filter(DocumentRef.document_id == doc.id).one()
+    ref.is_active = False
+    db.flush()
+    assert record_labels.named(db, [doc.object_id])[0].name != record_labels.LOCKED
+    ref.is_active = True
+    db.flush()
+    # Wer es sieht, findet es in der Suche bei seinem Namen; wer nicht, findet es nicht.
+    for who, name in ((w.lea, "Vertrag Lea"), (w.colleague, None)):
+        w.who["user"] = who
+        rows = [r for r in w.client.get("/api/v1/erp/documents/targets", params={"q": "Vertrag Lea"}).json()
+                if r["object_id"] == doc.object_id]
+        assert (name in rows[0]["label"]) if name else not rows
+
+
+def test_a_confidential_number_is_not_taken_from_someone_who_may_not_see_it(w):
+    """Bug-Form: Zeugnis, STEP-Datei, Antwort beim Prüfen und Frist nahmen jede Nummer, die es gibt. Was schon gesetzt
+    war, bleibt gültig."""
+    from app.domain import article as art
+    from app.models import StepFact
+    from app.schemas.step import AnswerIn
+    from app.services import articles, checking, expenses, orders, pieces
+    from tests.factories import house, new_firm
+    from tests.test_geld import make_order
+    db = w.db
+    house(db)
+    doc = _doc(db, w.me, lock=[])
+    doc.valid_until = date(2030, 1, 1)                # mit Frist – sonst nimmt der Auftrag es gar nicht
+    nr = doc.object_id
+    db.flush()
+    lot = {"unit": "Stk", "trace": "lot", "safety": False, "asset": False, "maturity": "series", "spec": ["Blech"]}
+    found = articles.create(db, w.admin, "Blech")
+    articles.release(db, w.admin, found, lot, "Erste", None, art.Change())
+    order = make_order(db, w.admin)
+    supplier = new_firm(db, "Stahl AG").object_id
+    use_up = art.Change(interchangeable="yes", previous="use_up")
+    for who in (w.me, w.colleague):
+        who.competences = ["Konstruieren"]
+
+    def certificate(who):
+        return pieces.receive(db, who, found, pieces.Incoming(origin="supplier", party=supplier, lot="L-1", certificate=nr))
+
+    def answer(who):
+        step = {"checks": [{"ask": "Naht", "form": "photo", "by": "doer", "if_bad": "block"}]}
+        return checking.prepare(db, who, order, step, None, {0: AnswerIn(point=0, document=nr)}, remote_ok=False)
+
+    takes = {"certificate": certificate,
+             "step": lambda who: articles.release(db, who, found, {**lot, "step": nr}, "Zweite", None, use_up),
+             "answer": answer,
+             "deadline": lambda who: orders._deadline(db, who, nr),
+             "bill": lambda who: expenses.assert_document(db, nr, who)}
+    for name, take in takes.items():
+        with pytest.raises(Rejected) as no:
+            take(w.colleague)
+        assert "Arbeitsvertrag" not in str(no.value.detail) and "Vertrag Lea" not in str(no.value.detail), name
+        if name != "bill":                           # die Art stimmt nicht – das erfährt erst, wer es sehen darf
+            assert take(w.me), name
+    # Schon an der jüngsten Fassung und an diesem Auftrag: es bleibt gültig.
+    articles.release(db, w.colleague, found, {**lot, "step": nr, "spec": ["Blech, verzinkt"]}, "Dritte", None, use_up)
+    fact = StepFact(order_id=order.id, step=1, kind="done", created_by=w.me.id)
+    db.add(fact)
+    db.flush()
+    checking.write_answers(db, answer(w.me), fact)
+    assert answer(w.colleague)
 
 
 # ─── Nachricht ─────────────────────────────────────────────────────────────────

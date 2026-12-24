@@ -1,8 +1,9 @@
 """Der Korb nach aussen. Hochladen (nur Personal) gibt es nur noch für ein Bild, das kein
 Dokument ist – die gezeichnete Unterschrift; jede andere Datei wird ein Dokument
-(``routers/documents``). Ausgeliefert wird über einen unerratbaren Token."""
+(``routers/documents``). Ausgeliefert wird über einen unerratbaren Token – die Datei eines vertraulichen
+Dokuments dazu nur mit gültiger Signatur (``attachments.sealed_url``)."""
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from ..core.auth import require_employee
 from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
-from ..services import attachments as attachments_svc
+from ..services import access, attachments as attachments_svc
 
 router = APIRouter(tags=["attachments"])
 
@@ -36,10 +37,19 @@ def upload_attachment(
 
 
 @router.get("/api/v1/attachments/{token}", dependencies=[public("link")])
-def serve_attachment(token: str, db: Session = DB):
-    """Ein abgelegtes Bild ausliefern – über seinen unerratbaren Schlüssel."""
+def serve_attachment(
+    token: str,
+    s: str = Query("", max_length=400, description="Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."),
+    db: Session = DB,
+):
+    """Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
+    über die befristete Adresse, die das Dokument ausgibt."""
     from ..services import documents as docs
     att = attachments_svc.get_by_token(db, token)
+    doc = docs.of_file(db, att.id)
+    closed = doc is not None and bool(access.closed(db, [doc]))
+    if closed:
+        attachments_svc.assert_seal(s, att, doc.viewers)
     return Response(content=attachments_svc.bytes_of(att), media_type=att.mime,
                     headers=attachments_svc.serve_headers(
-                        att, public=docs.is_public_file(db, att.id)))
+                        att, public=not closed and docs.is_public_file(db, att.id), closed=closed))

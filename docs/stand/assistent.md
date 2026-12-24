@@ -41,6 +41,9 @@
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Eine Rückfrage sieht die Person, bevor sie ja sagt** (`handgriff._question`): bestätigt ein Vorschlag mit `sure` eine Route, die sonst
   mit 409 `ask` zurückfragt, steht die Frage auf der Karte; lautet sie beim Übernehmen anders, wird er abgewiesen (`stale`).
+- **Rolle und Kontonummer ändert ein Mensch direkt am Datensatz** (`handgriff.by_person`): an einer bestehenden Person oder
+  Firma ändert kein Vorschlag `role`, `iban` oder das Lohnkonto (auch nicht das Bestätigen eines gemeldeten) – im «+», in
+  Claude und beim Übernehmen eines älteren. Beim Anlegen darf beides dabei sein.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
   Route. Auch eine Handlung mit Datei wird geprobt, mit der Datei aus dem Korb (`handgriff._file_of`).
@@ -142,11 +145,10 @@
   steht als «[prüfen: …]», und so geht keine Mail hinaus (`mail-draft.openGap`). Nie ein Vorschlag.
 - **«Was haben wir für … gemacht, zu welchem Preis?»**: `GET /erp/records/{nr}/orders` – die Aufträge einer Person oder Firma mit
   Positionen, Total netto und Zustand in einer Abfrage.
-- **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
-  Handgriffe (aus Gesprächen nur ausgeführte, nie eine Nachricht – die Notiz steht selbst da) bekommen
+- **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen und Dokumente bekommen
   Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
-  sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
+  sehen darf. Ein Vorschlag ist nie Wissen, auch kein ausgeführter: sein Satz gehört der Person. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
 - **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026,
   07.12.2026: wer die Antwort sieht, dessen Sicht gilt; sehen sie alle, nur Offenes): ihre
   Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
@@ -164,7 +166,8 @@
   was die KI zuletzt sagt; ein gekürztes Ergebnis und eine abgebrochene Antwort sagen es. Der Auftrag steht wörtlich
   in `backend/app/assets/ai/auftrag.md`.
   Fällt die KI aus, bleibt das Gespräch Text; der Takt antwortet nach (`talk.catch_up`).
-- **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`); ab 80 %
+- **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`): jeder Aufruf zählt sofort, auch
+  der eines laufenden oder abgebrochenen Gesprächs (`ai.AT_ONCE`, eigene Sitzung); ab 80 %
   eine Aufgabe für den Admin am Betreiber (`tasks._ai_cap`, Schlüssel `ai-cap:<Betreiber>`).
 - **Diktieren** (`services/dictation.py`, `lib/dictation.ts`, `lib/use-dictation.ts`, `capture/dictation-bar.tsx`): 🎤 im «+» –
   **der Text steht im Feld, während man spricht**. Der Browser rechnet den Ton auf 16 kHz um (`public/dictation-1.js`; die Nummer

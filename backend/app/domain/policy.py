@@ -109,9 +109,7 @@ _REC = "/api/v1/erp/records/{object_id}"
 
 #: ►►► **Eine private Route** – sie liest oder schreibt, was nur die Person und der Admin sehen
 #: (Personalangaben, Zeit und Anstellung, Lohn-Sätze). Die Route trägt die Marke
-#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``):
-#: ein
-#: ausgeführter Handgriff auf sie wird nie Wissen (``memory``), das jedes Personal findet. ◄◄◄
+#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``). ◄◄◄
 PRIVATE_ROUTE: dict[str, Any] = {"x-private": True}
 
 

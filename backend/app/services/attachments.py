@@ -9,19 +9,26 @@ im Bucket der Umgebung (``FILES_BUCKET``, Objektname = Token, privat) – die Ze
 nur Name, Sorte, Grösse. Ohne Bucket (lokal, Tests) oder wenn er gerade nicht schreibbar ist,
 bleiben sie in der Zeile (``data``) – eine Datei geht nie verloren, weil der Speicher hakt.
 Gelesen wird beides gleich. Die Verbraucher kennen nur die URL ``/api/v1/attachments/{token}``.
+
+**Die Datei eines vertraulichen Dokuments** (Schloss oder privater Teil, ``access.closed``) hat keine feste
+Adresse: ``sealed_url`` gibt sie signiert und befristet aus – nach der Leseprüfung, ``documents.file_urls`` –,
+und ``assert_seal`` prüft sie bei jedem Abruf.
 """
 
+import hashlib
 import io
 import secrets
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import outside
+from ..core import outside, signed
 from ..core.config import get_settings
 from ..models import Attachment
-from ..domain.errors import Invalid, NotFound, Rejected, TooLarge, Unavailable
+from ..domain.errors import Gone, Invalid, NotFound, Rejected, TooLarge, Unavailable
 from ..core import report
 
 _MAX_EDGE = 1600          # längste Kante in px (für eine Foto-Doku reicht das dicke)
@@ -136,8 +143,38 @@ def public_url_of(token: str) -> str:
     return f"/api/v1/attachments/{token}"
 
 
-#: Was der Browser direkt zeigen darf. Alles andere (HTML, SVG, Office …) geht mit einer
-#: Sandbox hinaus: eine hochgeladene Datei darf auf unserer Adresse nie ein Skript ausführen.
+#: ►► **Die Adresse einer vertraulichen Datei** gilt zwei Abschnitte weit: 8 bis 16 Stunden – ein Arbeitstag mit
+#: offener Seite. ◄◄ Das Ende liegt auf einem festen Raster: innerhalb eines Abschnitts ist die Adresse dieselbe,
+#: ein neu gelesener Datensatz lädt das Papier nicht neu.
+SEAL_STEP = 8 * 60 * 60
+_SEAL = "file"
+
+
+def _lock_mark(viewers: Optional[Iterable[int]]) -> str:
+    """Das Schloss als kurze Prüfsumme: ändert es sich, gilt keine frühere Adresse mehr."""
+    return hashlib.sha256(repr(None if viewers is None else sorted(viewers)).encode()).hexdigest()[:12]
+
+
+def sealed_url(att_id: int, token: str, viewers: Optional[Iterable[int]]) -> str:
+    """Die befristete Adresse einer vertraulichen Datei – nur für den, der das Dokument eben sehen durfte."""
+    now = int(time.time())
+    ttl = (now // SEAL_STEP + 2) * SEAL_STEP - now
+    return f"{public_url_of(token)}?s={signed.sign({'f': att_id, 'v': _lock_mark(viewers)}, _SEAL, ttl)}"
+
+
+def assert_seal(seal: str, att: Attachment, viewers: Optional[Iterable[int]]) -> None:
+    """Gehört ``seal`` zu dieser Datei, zu ihrem heutigen Schloss, und ist es noch gültig? Sonst 410."""
+    try:
+        if signed.read(seal, _SEAL) == {"f": att.id, "v": _lock_mark(viewers)}:
+            return
+    except signed.BadLink:
+        pass
+    raise Gone("Diese Adresse gilt nicht mehr. Bitte das Dokument neu öffnen.")
+
+
+#: Was der Browser direkt zeigen darf. Alles andere (HTML, SVG, Office …) wird heruntergeladen
+#: (``attachment``) und geht mit einer Sandbox hinaus: eine hochgeladene Datei öffnet sich auf unserer
+#: Adresse nie als Seite. Eingebettet (Bild, Video, 3D-Modell) lädt die Oberfläche sie trotzdem.
 INLINE_SAFE = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
 
 
@@ -146,16 +183,20 @@ INLINE_SAFE = ("image/jpeg", "image/png", "image/webp", "image/gif", "applicatio
 #: öffentlich ist (die Rechtstexte der Website, ``documents.is_public_file``).
 PRIVATE_CACHE = "private, max-age=86400"
 PUBLIC_CACHE = "public, max-age=31536000, immutable"
+#: Vertraulich: auch der eigene Browser behält sie nicht.
+CLOSED_CACHE = "private, no-store"
 
 
-def serve_headers(att: Attachment, *, public: bool = False) -> dict[str, str]:
-    headers = {"Cache-Control": PUBLIC_CACHE if public else PRIVATE_CACHE,
+def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False) -> dict[str, str]:
+    headers = {"Cache-Control": CLOSED_CACHE if closed else PUBLIC_CACHE if public else PRIVATE_CACHE,
                "X-Content-Type-Options": "nosniff"}
-    if att.mime not in INLINE_SAFE:
+    shown = att.mime in INLINE_SAFE
+    if not shown:
         headers["Content-Security-Policy"] = "sandbox"
-    if att.filename:
+    if att.filename or not shown:
         from urllib.parse import quote
-        headers["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(att.filename)}"
+        name = f"; filename*=UTF-8''{quote(att.filename)}" if att.filename else ""
+        headers["Content-Disposition"] = ("inline" if shown else "attachment") + name
     return headers
 
 

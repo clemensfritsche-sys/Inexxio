@@ -37,7 +37,7 @@ from ..domain import article as art
 from ..domain import number
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Article, Document, DocumentRef, Log, UserProfile, Version, VersionConfirmation
-from . import documents, log, lookup, objects, onshape, versions
+from . import access, documents, log, lookup, objects, onshape, versions
 
 NAME_MAX = 200
 STEP_FIELD = "article.step"
@@ -279,11 +279,15 @@ def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason
                  needs_second=bool(second), problem=why, problem_field=field)
 
 
-def _step_document(db: Session, content: dict[str, Any]) -> Optional[Document]:
+def _step_document(db: Session, actor: UserProfile, content: dict[str, Any], last: Optional[Version]) -> Optional[Document]:
+    """Die STEP-Datei des Entwurfs – neu gewählt nur eine, die ``actor`` sehen darf; die der jüngsten Fassung bleibt."""
     nr = content.get("step")
     if nr is None:
         return None
-    doc = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None)).one_or_none()
+    query = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None))
+    if last is None or (last.content or {}).get("step") != nr:
+        query = access.visible(query, actor)
+    doc = query.one_or_none()
     if doc is None:
         raise Invalid(f"Ein Dokument {objects.obj_nr(nr)} gibt es nicht.", field="content.step")
     return doc
@@ -299,8 +303,8 @@ def release(db: Session, actor: UserProfile, found: Article, content: Any, reaso
     clean = art.clean(content)
     given = _name(str(name or "").strip() or name_of(db, found))
     today = clock.today()
-    step = _step_document(db, clean)
     last = versions.latest(db, found.object_id)
+    step = _step_document(db, actor, clean, last)
     if last is not None and art.needs_new_number(change):
         art.assert_release(clean, reason, change, today)
         return _replace(db, actor, found, clean, reason, given, change, step)

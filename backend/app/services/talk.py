@@ -230,7 +230,7 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
         blocks.append({"type": "text", "text": f"{who} ({m.at:%d.%m. %H:%M}): {m.text}"})
         for f in m.files:
             try:
-                raw = attachments.bytes_of(attachments.get_by_token(db, f.token))
+                raw = attachments.bytes_of(documents.basket_file(db, f.token))
             except Rejected:
                 raw = b""
             if not raw or len(raw) > READ_LIMIT:

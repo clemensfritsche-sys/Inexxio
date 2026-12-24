@@ -65,8 +65,8 @@ def test_a_note_is_found_by_meaning_not_by_words(db, monkeypatch):
 
 
 def test_only_what_every_staff_may_see_is_remembered(db, monkeypatch):
-    """(b) Ein Handgriff aus einem Gespräch wird erst ein Fall, wenn er ausgeführt ist;
-    weggelegt bleibt er privat."""
+    """(b) Ein Vorschlag der KI ist nie Wissen – weder ausgeführt noch weggelegt: sein Satz gehört der Person, die ihn
+    vorbereiten liess."""
     _fake_vertex(monkeypatch)
     staff = new_person(db, "employee")
     act(db, "person", staff.object_id, "ui")
@@ -77,11 +77,8 @@ def test_only_what_every_staff_may_see_is_remembered(db, monkeypatch):
     log.event(db, "handgriff.done", staff.object_id, {"handgriff": done})
     db.flush()
     memory.catch_up(db, time.monotonic() + 30)
-    kept = {m.ref_id for m in db.query(AiMemory).filter(AiMemory.kind == "handgriff")}
-    assert done in kept
-    assert private not in kept, "(b) ein privater, nie ausgeführter Handgriff"
-    text = db.get(AiMemory, ("handgriff", done)).text
-    assert "Telefon neu" in text and "ausgeführt" in text
+    assert not db.query(AiMemory).filter(AiMemory.ref_id.in_((private, done))).count(), "(b)"
+    assert memory.KINDS == ("note", "document")
 
 
 def test_remembering_twice_is_once_and_without_vertex_nothing_fails(db, monkeypatch):

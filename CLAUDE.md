@@ -39,7 +39,7 @@ DB:        PostgreSQL (Cloud SQL), universeller 9-stelliger Nummernkreis
 Auth:      Firebase Authentication (Magic Link · Google SSO · Passkeys/WebAuthn)
 Dateien:   Cloud Storage, je Umgebung ein Bucket (inexxio-dev-files · inexxio-prod-files,
            privat, FILES_BUCKET vom Deploy); ohne Bucket in der DB. Eine Stelle:
-           services/attachments, ausgeliefert über einen unerratbaren Token
+           services/attachments, ausgeliefert über einen unerratbaren Token (vertrauliche: signiert, befristet)
 Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgebung aus dem
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle

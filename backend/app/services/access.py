@@ -16,9 +16,10 @@ Die KI fragt mit dem Akteur, für den sie arbeitet – sie sieht nie mehr als er
 from __future__ import annotations
 
 import re
+from typing import Any, Iterable
 
 from sqlalchemy import and_, any_, exists, func, literal, not_, or_
-from sqlalchemy.orm import Query, aliased
+from sqlalchemy.orm import Query, Session, aliased
 
 from ..domain import documents as dd
 from ..models import Document, DocumentRef, UserProfile
@@ -48,6 +49,20 @@ def may(viewer: UserProfile | None, refs: list[DocumentRef], *,
                 and not _by_name(ref.part, viewer, viewers)):
             return False
     return True
+
+
+def closed(db: Session, docs: Iterable[Any]) -> set[int]:
+    """►► **Welche Dokumente sind vertraulich?** – mit Schloss, oder mit einer aktiven Referenz an einem privaten
+    Teil (``docs``: Dokumente oder Zeilen mit ``id`` und ``viewers``). ◄◄ ``record_labels`` nennt ihren Namen nicht,
+    ihre Datei hat nur eine befristete Adresse (``attachments.sealed_url``). Gibt die ``id`` der betroffenen zurück."""
+    docs = list(docs)
+    out = {d.id for d in docs if d.viewers is not None}
+    rest = {d.id for d in docs} - out
+    if rest:
+        out |= {i for (i,) in db.query(DocumentRef.document_id).filter(
+            DocumentRef.document_id.in_(rest), DocumentRef.is_active.is_(True),
+            or_(*[DocumentRef.part.like(f"{kind}:%") for kind in PRIVATE]))}
+    return out
 
 
 def visible(query: Query, viewer: UserProfile | None) -> Query:

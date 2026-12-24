@@ -545,3 +545,33 @@ def test_claude_drops_only_what_belongs_to_its_person(db, house):
     assert seen.reads and f"[{ids[2]}]" in seen.run({}) and f"[{ids[1]}]" not in seen.run({})
     assert "weggelegt" in drop.run({"handgriff": ids[2]})
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0]]
+
+
+def test_what_a_call_cost_counts_at_once_and_stays(db, house, monkeypatch):
+    """Bug-Formen: (a) die Kosten eines laufenden Gesprächs zählten erst mit seiner Antwort unter dem Deckel; (b) brach es ab,
+    zählten sie nie; (c) der Eintrag nennt nicht, für wen."""
+    boss, _staff, _firm = house
+    monkeypatch.setattr(ai, "AT_ONCE", ai._at_once)     # wie im Betrieb: eigene Sitzung
+    other = session()
+    before = ai.spent_today(other)
+    act(db, "person", boss.object_id, "ui")
+    db.add(Message(channel="note", body="läuft noch", sender_object_id=boss.object_id))
+    db.flush()                                          # das Gespräch hält seine Sitzung offen
+    ai._record(db, "talk", ai.EMBED_MODEL, boss, {"in": 1000, "out": 0, "searches": 1})
+    other.rollback()
+    assert ai.spent_today(other) > before, "(a)"
+    db.rollback()
+    row = other.query(Log).filter(Log.event == "ai.call").order_by(Log.id.desc()).first()
+    assert row.payload["task"] == "talk" and row.actor_id == boss.object_id and row.actor_kind == "ai", "(c)"
+    assert ai.spent_today(db) > before, "(b)"
+    other.close()
+
+
+def test_a_cost_that_cannot_be_saved_at_once_stands_in_the_talk(db, house, monkeypatch):
+    """Bug-Form: geht die eigene Sitzung nicht, fiele die bezahlte Antwort weg – oder die Kosten."""
+    boss, _staff, _firm = house
+    monkeypatch.setattr(ai, "AT_ONCE", lambda _db: (_ for _ in ()).throw(RuntimeError("keine Verbindung")))
+    before = ai.spent_today(db)
+    ai._record(db, "talk", ai.EMBED_MODEL, boss, {"in": 1000, "out": 0, "searches": 1})
+    db.flush()
+    assert ai.spent_today(db) > before

@@ -109,7 +109,7 @@ class Settings(BaseSettings):
     #: und wird nachgeholt). 0 = kein Deckel.
     ai_daily_cap_chf: float = 10.0
     #: **Bedeutungs-Zahlen** (Lernen, ``services/memory``) kommen von Vertex AI im eigenen
-    #: Google-Projekt – leer heisst: keine ähnlichen Fälle, sonst geht alles. Gesetzt vom Deploy;
+    #: Google-Projekt – leer heisst: keine Suche nach Bedeutung, sonst geht alles. Gesetzt vom Deploy;
     #: einmal je Projekt ``infra/setup-vertex.sh`` (API einschalten, Recht für den Dienst).
     vertex_project: str = ""
     vertex_region: str = "europe-west3"

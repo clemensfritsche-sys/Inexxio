@@ -3,7 +3,7 @@
 Bug-Formen (je gegengeprüft): (a) eine Notiz ohne Betreff wird abgewiesen; (b) jemand anderes nimmt meine Notiz
 zurück, oder eine Frage; (c) eine zurückgenommene steht noch im Verlauf, in der Suche oder im Wissen; (d) die Suche
 zeigt, was hinter einem Schloss steht; (e) «%» findet alles (doppelt gesichert: Abfrage und Vergleich im gezeigten
-Text – fällt nur eine Sicherung weg, bleibt der Test grün); (f) eine übernommene Notiz steht zweimal im Wissen.
+Text – fällt nur eine Sicherung weg, bleibt der Test grün).
 """
 
 import math
@@ -14,9 +14,8 @@ import pytest
 
 from app.core.actor import act
 from app.domain.errors import Rejected
-from app.models import AiMemory
 from app.schemas.communication import MessageIn
-from app.services import ai, communication as svc, history, log, memory, message_search
+from app.services import ai, communication as svc, history, memory, message_search
 from tests.factories import new_firm, new_person
 
 
@@ -96,18 +95,13 @@ def test_search_respects_the_lock(db, me):
     assert not message_search.search(db, word, other)                    # (d)
 
 
-def test_a_note_taken_back_is_no_knowledge_and_an_accepted_one_is_known_once(db, me, monkeypatch):
+def test_a_note_taken_back_is_no_knowledge(db, me, monkeypatch):
     firm, word = new_firm(db), _word()
     v = [math.sin(i + 1) for i in range(ai.EMBED_DIMS)]
     monkeypatch.setattr(ai, "embed_ready", lambda *a, **k: True)
     monkeypatch.setattr(ai, "embed", lambda *a, **k: v)
     note = _note(db, me, firm.object_id, word)
-    h = log.event(db, "handgriff", firm.object_id, {"method": "POST", "path": "/api/v1/erp/messages",
-                                                    "line": word, "talk": 1})
-    log.event(db, "handgriff.done", firm.object_id, {"handgriff": h})
-    db.flush()
     memory.catch_up(db, time.monotonic() + 30)
-    assert db.get(AiMemory, ("handgriff", h)) is None                    # (f)
 
     def known() -> bool:
         return note.id in {f.ref_id for f in memory.search(db, word, actor=None, kinds=("note",), k=10_000)}

@@ -310,7 +310,7 @@ daraus den Fortschritt («Profil zu 80 % vollständig»), das ERP die Zahl – E
 
 Jede Person sieht nur ihre eigenen Daten, der Admin alle. Keine Standortdaten, keine
 Verhaltensüberwachung – erfasst werden nur Zeitpunkte. Nachweise sind Bilder (Foto/Scan),
-ausgeliefert über einen unerratbaren Token. Gelöscht wird nichts.
+ausgeliefert nur über eine signierte, befristete Adresse. Gelöscht wird nichts.
 
 ---
 

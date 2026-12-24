@@ -19,10 +19,11 @@ from __future__ import annotations
 import base64
 import json
 import time as _time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, time, timezone
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, ContextManager, Iterator, Optional, TypeVar
 
 from pydantic import BaseModel
 from sqlalchemy import Float, cast, func
@@ -263,9 +264,31 @@ def _client(timeout: float = 90.0, retries: int = 1):
                                timeout=timeout)
 
 
+@contextmanager
+def _at_once(db: Session) -> Iterator[Session]:
+    """Eine eigene kleine Sitzung unter dem Handelnden von ``db``, sofort gespeichert (wie ``stripe_pay._note``)."""
+    from ..core.actor import act
+    from ..core.database import ACTOR_KEY, SessionLocal
+    own = SessionLocal()
+    try:
+        who = db.info.get(ACTOR_KEY) or {}
+        act(own, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
+        yield own
+        own.commit()
+    finally:
+        own.close()
+
+
+#: ►► **Wo ein ``ai.call`` gespeichert wird: sofort, in eigener Sitzung.** ◄◄ Bezahlt ist bezahlt – was ein Aufruf
+#: kostete, zählt unter dem Deckel, auch solange das Gespräch noch läuft, und auch, wenn es danach verworfen wird.
+#: (Die Tests geben hier ihre Testsitzung.)
+AT_ONCE: Callable[[Session], ContextManager[Session]] = _at_once
+
+
 def _record(db: Session, task: str, model: str, actor: Optional[UserProfile],
             usage: dict[str, Any]) -> None:
-    """Ein Aufruf ins Log – mit den Kosten in Franken (der Deckel zählt sie)."""
+    """Ein Aufruf ins Log – mit den Kosten in Franken (der Deckel zählt sie), sofort gespeichert (``AT_ONCE``). Im
+    Probelauf geht nichts hinaus und nichts wird gespeichert; geht die eigene Sitzung nicht, steht er in ``db``."""
     billed_in = (int(usage.get("in") or 0) + CACHE_READ * int(usage.get("cache_read") or 0)
                  + CACHE_WRITE * int(usage.get("cache_write") or 0))
     chf = (float(usage.get("seconds") or 0) / 60 * VOICE_PRICES[model] * CHF_PER_USD if model in VOICE_PRICES
@@ -273,8 +296,16 @@ def _record(db: Session, task: str, model: str, actor: Optional[UserProfile],
     # **Eine Suche kostet je Abfrage** (nicht je Token) – sie zählt unter demselben Deckel.
     chf += int(usage.get("searches") or 0) * SEARCH_USD * CHF_PER_USD
     usage = {**usage, "chf": round(chf, 6)}
-    log.event(db, "ai.call", None, {"task": task, "model": model, **usage},
-              kind="ai", actor=actor.object_id if actor else None)
+    said = {"task": task, "model": model, **usage}
+    who = actor.object_id if actor else None
+    if not outside.probing():
+        try:
+            with AT_ONCE(db) as own:
+                log.event(own, "ai.call", None, said, kind="ai", actor=who)
+            return
+        except Exception as exc:                               # noqa: BLE001 – der Aufruf ist bezahlt, die Antwort gilt
+            report.warn(f"ai.call nicht sofort gespeichert – {exc!r}")
+    log.event(db, "ai.call", None, said, kind="ai", actor=who)
 
 
 def _gate() -> Optional[str]:

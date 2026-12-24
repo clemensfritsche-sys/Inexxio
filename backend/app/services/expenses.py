@@ -243,13 +243,13 @@ def document_problem(db: Session, nr: Optional[int], art: str = ART) -> Optional
 
 def assert_document(db: Session, nr: Optional[int], viewer: UserProfile, art: str = ART) -> Document:
     """Dieselbe Regel als Tor, am Feld ``document`` – und nur ein Dokument, das ``viewer`` sehen darf."""
+    doc = document_of(db, nr)
+    if doc is not None and not access.visible(db.query(Document).filter(Document.id == doc.id), viewer).first():
+        raise Invalid(f"Das Dokument {objects.obj_nr(doc.object_id)} ist vertraulich.", field="document")
     why = document_problem(db, nr, art)
     if why:
         raise Invalid(why, field="document")
-    doc = document_of(db, nr)
     assert doc is not None
-    if not access.visible(db.query(Document).filter(Document.id == doc.id), viewer).first():
-        raise Invalid(f"Das Dokument {objects.obj_nr(doc.object_id)} ist vertraulich.", field="document")
     return doc
 
 

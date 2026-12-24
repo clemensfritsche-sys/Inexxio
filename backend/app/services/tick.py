@@ -189,8 +189,8 @@ MEMORY_PER_RUN = 20
 def _ai(db, deadline: float) -> dict[str, int]:
     """**Die KI im Takt** (Phase 5): Gespräche nachholen, auf die sie nicht antwortete · die
     Seiten gescannter PDF abschreiben
-    (``pages``) · fehlende Bedeutungs-Zahlen (Fälle,
-    Notizen, Dokumente – «im Wissen suchen»; braucht nur Vertex). Jeder Schritt speichert für
+    (``pages``) · fehlende Bedeutungs-Zahlen (Notizen, Dokumente – «im Wissen
+    suchen»; braucht nur Vertex). Jeder Schritt speichert für
     sich – ein Ausfall der KI nimmt das Getane nicht zurück."""
     import time as _t
     from . import ai

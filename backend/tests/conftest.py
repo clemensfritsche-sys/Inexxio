@@ -54,6 +54,16 @@ def _liable(request):
         yield
 
 
+@pytest.fixture(autouse=True)
+def _ai_calls_in_the_test_session(monkeypatch):
+    """Ein ``ai.call`` speichert im Betrieb sofort in eigener Sitzung (``ai.AT_ONCE``). Im Test steht er in der Sitzung
+    des Tests und geht mit ihr weg – sonst füllte jeder Lauf den Tagesdeckel der Test-Datenbank."""
+    from contextlib import nullcontext
+
+    from app.services import ai
+    monkeypatch.setattr(ai, "AT_ONCE", nullcontext)
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "real_vat_start: der wirkliche Beginn der MWST-Pflicht, 1.1.2027")
 

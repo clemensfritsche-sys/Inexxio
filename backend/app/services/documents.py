@@ -170,12 +170,30 @@ def file_url(db: Session, doc: Document) -> Optional[str]:
 
 
 def file_urls(db: Session, docs: Iterable[Document]) -> dict[int, str]:
-    """Je Dokument der Link seiner Datei – EINE Abfrage für alle."""
-    by_file = {d.file_id: d.id for d in docs if d.file_id is not None}
+    """Je Dokument der Link seiner Datei – EINE Abfrage für alle. Der eines vertraulichen Dokuments ist befristet
+    (``attachments.sealed_url``): ausgegeben wird er nur, wo das Dokument selbst schon gezeigt werden darf."""
+    by_file = {d.file_id: d for d in docs if d.file_id is not None}
     if not by_file:
         return {}
+    closed = access.closed(db, by_file.values())
     rows = db.query(Attachment.id, Attachment.token).filter(Attachment.id.in_(list(by_file))).all()
-    return {by_file[i]: attachments.public_url_of(t) for i, t in rows}
+    return {by_file[i].id: attachments.sealed_url(i, t, by_file[i].viewers) if by_file[i].id in closed
+            else attachments.public_url_of(t) for i, t in rows}
+
+
+def of_file(db: Session, attachment_id: int) -> Optional[Document]:
+    """Das Dokument, zu dem eine Datei gehört – oder ``None`` (ein Bild, eine Datei im Korb)."""
+    return db.query(Document).filter(Document.file_id == attachment_id).first()
+
+
+def basket_file(db: Session, token: str) -> Attachment:
+    """Eine Datei aus dem Korb über ihren Schlüssel (Gespräch, Vorschlag) – die Datei eines vertraulichen Dokuments
+    ist hier keine: sie öffnet nur über das Dokument."""
+    att = attachments.get_by_token(db, token)
+    doc = of_file(db, att.id)
+    if doc is not None and access.closed(db, [doc]):
+        raise NotFound("Diese Datei gibt es im Korb nicht.")
+    return att
 
 
 def is_public_file(db: Session, attachment_id: int) -> bool:

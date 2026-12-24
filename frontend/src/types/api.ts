@@ -848,7 +848,8 @@ export interface paths {
         };
         /**
          * Serve Attachment
-         * @description Ein abgelegtes Bild ausliefern – über seinen unerratbaren Schlüssel.
+         * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
+         *     über die befristete Adresse, die das Dokument ausgibt.
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -21424,7 +21425,10 @@ export interface operations {
     };
     serve_attachment_api_v1_attachments__token__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments. */
+                s?: string;
+            };
             header?: never;
             path: {
                 token: string;

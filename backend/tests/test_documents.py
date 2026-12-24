@@ -256,6 +256,17 @@ def test_uploaded_html_is_never_served_with_scripts(world):
     assert r.headers.get("content-security-policy") == "sandbox"
 
 
+@pytest.mark.parametrize("mime, name, way", [
+    ("text/html", "x.html", "attachment;"), ("text/html", None, "attachment"), ("image/svg+xml", "x.svg", "attachment;"),
+    ("application/pdf", "x.pdf", "inline;"), ("image/png", "x.png", "inline;"), ("image/png", None, None)])
+def test_only_pictures_and_pdf_open_in_the_browser(mime, name, way):
+    """Bug-Form: alles ging als «inline» hinaus, ohne Dateinamen ganz ohne Angabe."""
+    from app.models import Attachment
+    from app.services import attachments
+    said = attachments.serve_headers(Attachment(mime=mime, filename=name)).get("Content-Disposition")
+    assert (said or "").startswith(way or "") and bool(said) is bool(way)
+
+
 def test_part_and_field_vocabulary_is_closed():
     assert dd.PART.match("time:12") and dd.PART.match("staff:qst-in")
     assert not dd.PART.match("foo:1") and not dd.PART.match("time:")

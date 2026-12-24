@@ -46,6 +46,8 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
    Personal, nach aussen öffnet der Link es nur, wer angemeldet darin steht, `viewers.may_open`,
    auch nachträglich) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
    dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
+   Die Datei eines vertraulichen Dokuments (Schloss oder privater Teil) öffnet nur eine signierte, befristete
+   Adresse (`attachments.sealed_url`), geprüft bei jedem Abruf.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
 

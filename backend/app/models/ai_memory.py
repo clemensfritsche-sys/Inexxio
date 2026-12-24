@@ -1,6 +1,6 @@
 """**Das Gedächtnis der KI – Bedeutungs-Zahlen** (Phase 5: «im Wissen suchen»).
 
-Je Eintrag – ein entschiedener Handgriff (ein Fall), eine Notiz, ein Dokument – seine
+Je Eintrag – eine Notiz, ein Dokument – seine
 **Bedeutungs-Zahlen** (``embedding``, 768 Zahlen von Vertex AI) und der Text, aus dem sie
 entstanden: eine **Ableitung**, kein Wissen – geht die Tabelle verloren, entsteht sie im Takt
 neu. Gesucht wird mit pgvector in der eigenen Datenbank (``memory.search``).
@@ -45,10 +45,9 @@ class Vector(UserDefinedType):
 class AiMemory(Base, TimestampMixin):
     __tablename__ = "ai_memory"
 
-    #: ``handgriff`` (ein entschiedener Handgriff – ein Fall) · ``note`` (eine Notiz) ·
-    #: ``document`` (ein Dokument) – ``memory.KINDS``.
+    #: ``note`` (eine Notiz) · ``document`` (ein Dokument) – ``memory.KINDS``.
     kind: Mapped[str] = mapped_column(String(12), primary_key=True)
-    #: Die Nummer dazu: Log-Id des Handgriffs, Id der Nachricht, Objektnummer des Dokuments.
+    #: Die Nummer dazu: Id der Nachricht, Objektnummer des Dokuments.
     ref_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     #: Wann das Eingebettete entstand – Neues vor Altem.
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

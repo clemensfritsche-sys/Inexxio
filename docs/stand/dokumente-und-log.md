@@ -55,7 +55,13 @@
   es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet
   darin steht** (`viewers.may_open`, bei jedem Aufruf – wer herausgenommen wird, dessen Link öffnet es
   nicht mehr; Senden U20). Sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
-  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
+  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`) – ebenso der eines Dokuments an
+  einem privaten Teil (`access.closed`: Schloss oder privater Teil). **Seine Datei hat keine feste Adresse**: jeder
+  Abruf verlangt die signierte, die das Dokument nach der Leseprüfung ausgibt (`documents.file_urls` →
+  `attachments.sealed_url`, 8 bis 16 Stunden gültig, `no-store`; ändert sich das Schloss, gilt sie sofort nicht mehr –
+  410, neu öffnen); Gespräch und Vorschlag nehmen ihren Schlüssel nicht (`documents.basket_file`). Offene Dokumente, Bilder und Rechtstexte behalten ihre feste. **Eine Nummer eines vertraulichen
+  Dokuments nimmt das ERP nur von dem, der es sehen darf** (Zeugnis am Stück, STEP-Datei, Antwort beim Prüfen, Frist am
+  Auftrag, Lieferantenrechnung); was schon gesetzt ist, bleibt gültig. Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
   (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
@@ -65,6 +71,8 @@
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
   in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht. **Eine Ausnahme beim Lohn**: den Zahlungsauftrag der Löhne
   öffnet auch die zweite Person, die in seinem Schloss steht (`domain/documents.SIGNED_PART`, `access._by_name`) – sonst kein Lohnpapier.
+- **Im Browser öffnen sich nur Bilder und PDF** (`attachments.INLINE_SAFE`); jede andere Datei wird heruntergeladen
+  (`Content-Disposition: attachment`). 3D-Modell, Video und eingebettete Bilder zeigt das ERP trotzdem.
 - **Ein Fehler der Datenbank nennt nie Werte** (`core/database`, `hide_parameters`): Löhne, AHV-Nummern und Mails stehen in keiner Meldung.
 - **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
   `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
