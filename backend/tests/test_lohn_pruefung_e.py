@@ -67,6 +67,23 @@ def test_a_line_paid_in_the_late_run_is_never_paid_again_in_the_same_month(db, l
     payroll.void_line(db, admin, anna, extra.id, "falsch")
 
 
+def test_a_released_month_does_not_take_the_line_of_a_filed_late_run(db, leaving_h1, clock):  # noqa: F811
+    """Freigegeben ohne die Zeile, bleibt sie ohne die Zeile: die Zahlungsdatei rechnet dasselbe noch einmal."""
+    company, admin, anna = leaving_h1
+    _h1_filed(db, admin, company, anna, clock)
+    clock["t"] = at(2027, 5, 3)
+    _line(db, admin, anna, MAY)
+    _run_late(db, admin, company, anna, MAY)
+    _file(db, admin, company, MAY)
+    clock["t"] = at(2027, 5, 10)
+    _again(db, admin, anna, MAY)
+    row = _one(db, admin, company, anna, MAY)
+    assert row.slip["lines"] == []
+    now = payroll.compute(db, anna, company.object_id, MAY)
+    assert now.checksum == row.checksum and _paid(now.slip) == []
+    _file(db, admin, company, MAY)
+
+
 def test_a_contract_recorded_later_does_not_pay_the_line_again(db, leaving_h1, clock):  # noqa: F811
     company, admin, anna = leaving_h1
     _h1_filed(db, admin, company, anna, clock)

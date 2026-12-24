@@ -414,8 +414,9 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
     except pr.Halt as h:
         out.halts = list(h.sentences)
         return out
-    # Welche Zeilen von Hand drin stehen (``pay_slips.used_lines``). Ein gewöhnlicher Monat ohne Zeile sagt nichts dazu.
-    if lines or leave is not None:
+    # Welche Zeilen von Hand drin stehen (``pay_slips.used_lines``) – auch «keine», wenn eine des Monats schon in einer
+    # anderen Abrechnung steht. Ein gewöhnlicher Monat ohne Zeile sagt nichts dazu.
+    if lines or leave is not None or pay_slips.hand_lines(db, person.object_id, month):
         out.slip["lines"] = [h.id for h in lines]
     if out.slip.get("qst"):
         out.slip["qst"]["town"] = _town(db, person)
