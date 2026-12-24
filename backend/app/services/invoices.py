@@ -44,7 +44,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
-from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites
+from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, seller, sites
 from . import money as beleg
 
 #: Was auf dem Papier statt der Nummer steht, solange es eine Vorschau ist.
@@ -152,9 +152,24 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
         return end
     customs = money.customs_halt(rows)
     return _common_problem(db, order, voucher, rows, day, service) or (customs[1] if customs else None) or \
+        seller_problem(db, voucher, rows, day, service)[1] or \
         switch_problem(db, voucher, rows, _span(service, day)[1], "Schlussrechnung") or \
         gates.check("T2", beleg.content_of(db, order), **work_state(db, voucher)) or \
         fx.rate_problem(db, voucher.currency, day)
+
+
+def seller_problem(db: Session, voucher: Voucher, rows: list[Any], day: date,
+                   service: Optional[ServiceIn]) -> tuple[Optional[str], Optional[str]]:
+    """Was unserer Gesellschaft für diese Rechnung fehlt (``seller.problem``) – (Feld, Satz) oder zweimal ``None``."""
+    return seller.problem(sites.require_own(db, voucher.company_object_id), (ln.tax_code for ln in rows), day,
+                          _span(service, day)[1]) or (None, None)
+
+
+def _assert_seller(db: Session, voucher: Voucher, day: date, service: ServiceIn, why: str) -> None:
+    """``seller_problem`` als Tor – nur, wenn genau er das Papier hält (``why``)."""
+    field, said = seller_problem(db, voucher, beleg.lines_of(db, voucher), day, service)
+    if said == why:
+        raise Invalid(why, field=field)
 
 
 def switch_problem(db: Session, voucher: Voucher, rows: list[Any], tax_day: date,
@@ -310,6 +325,7 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
             field = common_field(db, order, voucher, why)
             if field:
                 raise Invalid(why, field=field)
+            _assert_seller(db, voucher, day, service, why)
             if why == switch_problem(db, voucher, beleg.lines_of(db, voucher),
                                      _span(service, day)[1], "Schlussrechnung"):
                 raise Invalid(why, field="service_to")
@@ -766,7 +782,8 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
         return f"Der Auftrag {nr} hat keine Position – eine Rechnung braucht mindestens eine."
     content = beleg.content_of(db, order)
     problem = gates.check("T7", content, [beleg.line_dict(ln) for ln in rows]) or \
-        _common_problem(db, order, voucher, rows, day, service)
+        _common_problem(db, order, voucher, rows, day, service) or \
+        seller_problem(db, voucher, rows, day, service)[1]
     if problem:
         return problem
     from . import offers
@@ -842,6 +859,7 @@ def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: st
         field = common_field(db, order, voucher, why)
         if field:
             raise Invalid(why, field=field)
+        _assert_seller(db, voucher, day, service, why)
         if rows and why == switch_problem(db, voucher, rows, _span(service, day)[1],
                                           money.EVENT_WORDS[kind]):
             raise Invalid(why, field="service_to")

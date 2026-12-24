@@ -35,6 +35,16 @@ def pytest_sessionstart(session):
                     f"({type(exc).__name__}: {str(exc).splitlines()[0]}).", returncode=1)
 
 
+@pytest.fixture(autouse=True)
+def _taxed_already(monkeypatch):
+    """Die Tests rechnen als steuerpflichtige Gesellschaft, an jedem Tag – den Beginn selbst prüft
+    ``test_geld_herein`` mit dem echten Datum (``money.VAT_FROM``)."""
+    from datetime import date
+
+    from app.domain import money
+    monkeypatch.setattr(money, "VAT_FROM", date(2000, 1, 1))
+
+
 @pytest.fixture
 def db():
     """Eine Sitzung gegen echtes PostgreSQL, danach zurückgerollt und geschlossen."""

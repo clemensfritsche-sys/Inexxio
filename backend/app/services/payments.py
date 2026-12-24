@@ -433,7 +433,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     assert_reference(db, company, reference)
-    period = periods.booking_period(db, company, day)
+    period = periods.booking_period(db, company, day, taxed=voucher.direction == money.IN
+                                    and any(Decimal(r["tax"]) != 0 for r in rows))
     gates.require("T13", periods.closed_until(db, company), period)
     doc = paper() if paper is not None else None
     event = MoneyEvent(journal_no=jno, company_object_id=company, kind=kind,

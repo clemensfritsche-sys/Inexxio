@@ -15,7 +15,7 @@ from app.domain import money
 from app.domain.errors import Conflict, Invalid, Rejected
 from app.models import MoneyEvent, MoneyLine
 from app.schemas.money import CancelIn, CreditIn, CreditRateIn, FeeIn, PartIn, ServiceIn
-from app.services import credits, invoices, offers, order_next, payments, tasks
+from app.services import credits, invoices, offers, order_next, payments, periods, sites, tasks, vat_returns
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -24,6 +24,8 @@ from tests.test_geld import line, make_order
 from tests.test_offerte_schluss import _accept, content
 
 D = Decimal
+#: Der echte Beginn – vor der Vorgabe der Tests (``conftest``) gelesen.
+VAT_FROM = money.VAT_FROM
 
 
 @pytest.fixture
@@ -193,3 +195,94 @@ def test_a_bankruptcy_dividend_is_ours(db, staff):
     assert [(ln.net, ln.tax) for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == kept.id)] \
         == [(D("92.51"), D("7.49"))]
     assert payments.balance_of(db, _v(db, order)).state == "settled" and "money-refund" not in _keys(db, order)
+
+
+# ---------------------------------------------------------------------------
+# A3 – was auf jeder Rechnung stehen muss
+# ---------------------------------------------------------------------------
+
+def _company(db, order):
+    return sites.require_own(db, order.company_object_id)
+
+
+@pytest.mark.parametrize("field,word", [("street", "Strasse"), ("zip_code", "PLZ"), ("city", "Ort"),
+                                        ("vat_number", "MWST-Nummer")])
+def test_no_invoice_without_our_own_details(db, staff, field, word):
+    """Fehlt die Anschrift oder die MWST-Nummer, geht keine Rechnung (Schluss, Teil, Stornogebühr) – der Satz nennt
+    die Angabe und wo man sie einträgt. Offerte, Zahlung und Gutschrift gehen weiter."""
+    done, paid = _order(db, staff), _order(db, staff)
+    _, doc = invoices.release(db, staff, done.object_id, ServiceIn())
+    order = _order(db, staff)
+    setattr(_company(db, order), field, " ")
+    db.flush()
+    for call in (lambda: invoices.release(db, staff, order.object_id, ServiceIn()),
+                 lambda: invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=50)),
+                 lambda: credits.cancel(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
+                     net="100", kind="remuneration", tax_code="normal")))):
+        with pytest.raises(Invalid) as e:
+            call()
+        assert e.value.field == f"company.{field}" and f"«{word}»" in e.value.detail and "Gesellschaft" in e.value.detail
+    assert f"«{word}»" in beleg.view(db, order.object_id, staff)["why"]
+    offers.release(db, staff, order.object_id, None)
+    _pay(db, staff, paid, "100")
+    _credit(db, staff, done, doc)
+
+
+def test_an_invoice_without_tax_needs_no_vat_number(db, staff):
+    """Gegenprobe: ohne Steuer (Annullierungsentschädigung) genügt die Anschrift."""
+    order = _order(db, staff)
+    _company(db, order).vat_number = None
+    db.flush()
+    assert len(credits.cancel(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="100", kind="damages")))) == 1
+
+
+# ---------------------------------------------------------------------------
+# A5 – der Beginn der Steuerpflicht
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def start(monkeypatch):
+    """Der echte Beginn 1.1.2027, und heute lässt sich stellen."""
+    monkeypatch.setattr(money, "VAT_FROM", VAT_FROM)
+    return lambda day: monkeypatch.setattr(clock, "today", lambda: day)
+
+
+def test_the_start_is_the_first_return():
+    assert VAT_FROM == vat_returns.FIRST == date(2027, 1, 1)
+
+
+def test_no_invoice_with_tax_before_the_start(db, staff, start):
+    start(date(2026, 12, 29))
+    order = _order(db, staff)
+    for call in (lambda: invoices.release(db, staff, order.object_id, ServiceIn()),
+                 lambda: invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=50)),
+                 lambda: credits.cancel(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
+                     net="100", kind="remuneration", tax_code="normal")))):
+        with pytest.raises(Invalid) as e:
+            call()
+        assert "ab dem 01.01.2027" in e.value.detail
+    offers.release(db, staff, order.object_id, None)                 # die Offerte fordert nichts
+    start(date(2027, 1, 4))
+    with pytest.raises(Invalid) as e:                                # die Leistung ganz im Dezember
+        invoices.release(db, staff, order.object_id,
+                         ServiceIn(service_from=date(2026, 12, 1), service_to=date(2026, 12, 20)))
+    assert e.value.field == "service_to" and "ganz vor dem 01.01.2027" in e.value.detail
+    invoices.release(db, staff, order.object_id, ServiceIn(service_from=date(2026, 12, 20), service_to=date(2027, 1, 3)))
+
+
+def test_a_prepayment_before_the_start_is_taxed_in_the_first_quarter(db, staff, start):
+    """Das Geld ist da und wird erfasst: der Beleg trägt den 29.12.2026, gebucht wird in den Januar – sonst stünde die
+    Steuer (8.10) in keiner Abrechnung. Gegenprobe: ohne Steuer bleibt der Dezember."""
+    start(date(2026, 12, 29))
+    order = _order(db, staff)
+    event = _pay(db, staff, order, "108.10")
+    assert (event.doc_date, event.period) == (date(2026, 12, 29), date(2027, 1, 1))
+    assert periods.booking_period(db, order.company_object_id, date(2026, 12, 29)) == date(2026, 12, 1)
+    start(date(2027, 1, 4))
+    got = vat_returns.compute(db, _company(db, order), date(2027, 1, 1)).result
+    assert any(i.source == event.id and i.tax == D("8.10") for ln in got.lines.values() for i in ln.items)
+    # Zurückbezahlt noch im Dezember: auch die Minderung steht im Januar, zusammen null.
+    start(date(2026, 12, 30))
+    back = payments.refund(db, staff, _v(db, order), day=clock.today(), amount=D("108.10"), method="bank") \
+        if credits.cancel(db, staff, order.object_id, CancelIn(reason="weg")) == [] else None
+    assert back.period == date(2027, 1, 1)

@@ -31,7 +31,7 @@ from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
 from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
-from . import a4, fx, invoices, log, objects, periods, sites
+from . import a4, fx, invoices, log, objects, periods, seller, sites
 from . import money as beleg
 
 #: Die Art des Papiers einer Gutschrift.
@@ -555,6 +555,7 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     problem = money.rate_problem(code, day, day)
     if problem:
         raise Invalid(problem, field="fee.tax_code")
+    seller.assert_ready(sites.require_own(db, order.company_object_id), [code], day)
     text = (data.text or "").strip() or (money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
                                          else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
