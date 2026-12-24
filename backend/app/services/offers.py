@@ -810,10 +810,10 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
 def stage_of(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """``stage`` für diesen Auftrag – gelesen von «Als Nächstes» und der Aufgabe (``order_next``)."""
     from . import withdrawal
-    events = beleg.billed(db, voucher)
+    events = beleg.counted(db, voucher)
     return stage(choice=tpl.billing(beleg.content_of(db, order)), accepted=agreed(db, voucher),
                  has_deposit=any(e.kind == money.DEPOSIT for e in events),
-                 final=any(e.kind == money.INVOICE for e in events), offer=standing_of(db, voucher),
+                 final=bool(beleg.issued(db, voucher)), offer=standing_of(db, voucher),
                  free=beleg.free(db, voucher), gratis=beleg.gratis(db, voucher),
                  withdrawn=withdrawal.of(db, acceptance_of(db, voucher)) is not None)
 

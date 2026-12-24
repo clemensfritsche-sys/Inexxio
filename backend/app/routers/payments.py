@@ -9,6 +9,7 @@ einer Signatur» soll man an der Datei sehen.
 """
 
 from fastapi import APIRouter, Header, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -30,14 +31,17 @@ async def webhook(
     Der **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die
     Bytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.
 
-    Die Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem
+    Die Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem
     Ereignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht
     nicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.
+    **Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –
+    ``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.
     Ungültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,
     sondern ein fremder Absender.
     """
     raw = await request.body()
-    return {"status": await run_in_threadpool(_book, db, raw, stripe_signature or None)}
+    status = await run_in_threadpool(_book, db, raw, stripe_signature or None)
+    return JSONResponse({"status": status}, status_code=500 if status == stripe_pay.UNBOOKED else 200)
 
 
 def _book(db: Session, raw: bytes, signature: str | None) -> str:

@@ -114,6 +114,13 @@ def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.En
     return money.balance(entries)
 
 
+def balance_after_cancel(db: Session, voucher: Voucher, extra: Iterable[money.Entry]) -> money.Balance:
+    """Der Saldo, wie er nach dem Storno mit seinen Gutschriften und der Gebühr (``extra``) stünde – gefordert ist dann nur
+    noch, was gestellt ist, nie die Positionen (S4)."""
+    events = events_of(db, voucher)
+    return money.balance(_entries(events, _lines_by_event(db, events)) + list(extra))
+
+
 def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
     """«Zahlbar bis» – der Tag der **ältesten nicht gedeckten Rechnung** plus die Frist des Belegs
     (``_OPEN_SQL``, dieselbe Abfrage wie offene Posten und die Aufgabe «fällig»); nichts offen oder
@@ -191,7 +198,13 @@ def _amount(value: Any, currency: str, *, zero: str = PAY_POSITIVE) -> Decimal:
     return amount
 
 
+#: So weit zurück lässt sich Geld höchstens erfassen – davor ist es ein Tippfehler im Jahr.
+BACK_YEARS = 2
+
+
 def _day(day: date) -> date:
+    if day.year < clock.today().year - BACK_YEARS:
+        raise Invalid(f"Der {day:%d.%m.%Y} liegt mehr als {BACK_YEARS} Jahre zurück – stimmt das Jahr?", field="day")
     if day > clock.today():
         raise Invalid(f"Am {clock.day(day)} ist noch nichts eingegangen – das Datum liegt in der "
                       f"Zukunft.", field="day")
@@ -433,7 +446,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     assert_reference(db, company, reference)
-    period = periods.booking_period(db, company, day)
+    period = periods.booking_period(db, company, day, taxed=voucher.direction == money.IN
+                                    and any(Decimal(r["tax"]) != 0 for r in rows))
     gates.require("T13", periods.closed_until(db, company), period)
     doc = paper() if paper is not None else None
     event = MoneyEvent(journal_no=jno, company_object_id=company, kind=kind,
@@ -1048,14 +1062,19 @@ def _receipt_portions(db: Session, voucher: Voucher, amount: Decimal, day: date
 
 
 def _refund_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe «zurückbezahlen» (``money-refund:<Beleg>``): überzahlt, und nichts davon lässt sich
-    behalten (Z3: aus einer Gutschrift oder dem Storno) – am Auftrag, «Büro», Datum = Tag der jüngsten
-    Gutschrift (sonst des jüngsten Ereignisses). EINE Abfrage, ohne Altersfilter."""
+    """Aufgabe «Zu viel bezahlt klären» (``money-refund:<Beleg>``) – am Auftrag, «Büro», Datum = Tag der jüngsten
+    Gutschrift (sonst des jüngsten Ereignisses): überzahlt, und das Geld ist noch da. Lässt sich alles behalten (Z3:
+    doppelt bezahlt), erst nach der Schlussrechnung oder einer Ausbuchung – vorher ist das Zuviel eine Vorauszahlung
+    an die nächste Rechnung. Sie endet mit der Rückzahlung oder mit «Überzahlung behalten». EINE Abfrage."""
     out = []
     for r in db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings():
-        b = money.Balance(claimed=r["claimed"], paid=r["paid"], written_off=Decimal(0), kept=r["kept"],
+        b = money.Balance(claimed=r["claimed"], paid=r["paid"], written_off=r["written_off"], kept=r["kept"],
                           open=r["open"], state="overpaid", refunded=r["refunded"])
-        if money.refundable(b) - money.keepable(b, cancelled=r["cancelled"]) <= money.TOLERANCE:
+        there = money.refundable(b)
+        early = not r["final"] and r["written_off"] <= money.TOLERANCE
+        if early:
+            there -= money.keepable(b, cancelled=r["cancelled"])
+        if there <= money.TOLERANCE:
             continue
         out.append(tasks.Task(key=f"money-refund:{r['voucher']}", object_id=r["order_nr"], part=PART,
                               competence=comp.BUERO, since=tasks.start_of(r["credited_on"] or r["last_day"])))
@@ -1311,11 +1330,12 @@ ORDER BY t.due, t.voucher
 LIMIT :limit
 """
 
-#: ►► **Überzahlt je Beleg** – die Aufgabe «zurückbezahlen» (``_refund_tasks``): der Saldo und seine
+#: ►► **Überzahlt je Beleg** – die Aufgabe «Zu viel bezahlt klären» (``_refund_tasks``): der Saldo und seine
 #: Teile, nur an Belegen mit Rechnung oder Storno (vorher ist eine Vorauszahlung kein Zuviel). ◄◄
 _REFUND_SQL = f"""
 SELECT v.id AS voucher, ord.object_id AS order_nr,
        EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) AS cancelled,
+       bool_or(e.kind = '{money.INVOICE}') AS final,
        max(e.doc_date) FILTER (WHERE e.kind = '{money.CREDIT}') AS credited_on,
        max(e.doc_date) AS last_day,
        sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open,
@@ -1323,6 +1343,8 @@ SELECT v.id AS voucher, ord.object_id AS order_nr,
                 FILTER (WHERE coalesce(o.kind, e.kind) IN ({_KINDS_SQL})), 0) AS claimed,
        coalesce(-sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
                 FILTER (WHERE coalesce(o.kind, e.kind) = '{money.PAYMENT}'), 0) AS paid,
+       coalesce(-sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
+                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.WRITEOFF}'), 0) AS written_off,
        coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
                 FILTER (WHERE coalesce(o.kind, e.kind) = '{money.REFUND}'), 0) AS refunded,
        coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
@@ -1506,8 +1528,10 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
             "refund_amount": cur.money(hand, voucher.currency) if hand > money.TOLERANCE else None,
             "refund_payee": {"object_id": payee, "name": names[payee].name if payee in names else None}
             if payee else None,
-            "refund_note": (f"{cur.money(online, voucher.currency)} kam online mit Karte – {ONLINE_REFUND}"
-                            if online > money.TOLERANCE else None),
+            "refund_note": " ".join(x for x in (
+                money.overpaid_note(b, cancelled=gone, currency=voucher.currency) if invoiced else None,
+                f"{cur.money(online, voucher.currency)} kam online mit Karte – {ONLINE_REFUND}"
+                if online > money.TOLERANCE else None) if x) or None,
             **_card_view(db, voucher, allowed)}
 
 
@@ -1619,9 +1643,11 @@ def _invoice_of_payment(db: Session, voucher: Voucher, event: MoneyEvent) -> Opt
         return None
     papers = {d.id: d for d in db.query(Document).filter(Document.id.in_([e.document_id for e in bills]))}
     named = invoice_number_of(event.reference) if event.reference else None
+    finals = [e for e in bills if e.kind == money.INVOICE]
     for e in bills:
         if named is not None and papers[e.document_id].object_id == named:
-            return papers[e.document_id]
+            # Bezahlt mit der Referenz einer ersetzten Rechnung: es gilt die neue.
+            return papers[(finals[-1] if e.kind == money.INVOICE else e).document_id]
     states = reminders.states(db, [voucher], until=event.id - 1).get(voucher.id, [])
     first = next((s for s in states if s.owed and s.event.document_id), None)
     return papers.get(first.event.document_id) if first is not None else papers[bills[-1].document_id]

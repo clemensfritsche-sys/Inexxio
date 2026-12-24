@@ -78,6 +78,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/orders/*/money/partial/preview', []],
   ['=erp/orders/*/money/credit/preview', []],
   ['=erp/orders/*/money/cancel/preview', []],
+  ['=erp/orders/*/money/replace/preview', []],
   ['=erp/orders/*/money/reminder/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],

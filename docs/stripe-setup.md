@@ -228,12 +228,14 @@ gebuchten Zahlung – Meldung `error`, nichts gebucht) · `reported` (Anfechtung
 > derselbe Dialog erstattet nie zweimal) und schreibt `money.refund_sent` (`re_…`) bzw. bei einem Fehler
 > `money.refund_failed`; ein Fehler des Dienstes ist ein deutscher Satz am Betrag (auch `idempotency_error`),
 > ein verbrauchter Schlüssel wird abgewiesen (`key`) – die Oberfläche zieht einen neuen. Fehlt `sent`, verknüpft
-> der Webhook die Erstattung über `metadata.key`. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
+> der Webhook die Erstattung über `metadata.key`. Antwortet der Dienst nicht, bleibt sie ausgelöst; derselbe Dialog fragt mit demselben Schlüssel noch einmal, ein neuer sieht zuerst mit `Refund.list` nach. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
 > **Gebucht wird nur durch `charge.refunded` bzw. `charge.refund.updated`** – dieselbe Quelle wie für eine
 > Erstattung, die jemand im Dashboard auslöst (das geht weiterhin). Ein Endpoint, der diese zwei Ereignisse nicht
 > hört, lässt die Rechnung «überzahlt» und die Erstattung «ausgelöst» stehen. Jedes andere
 Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
 brächte Stripe nur dazu, es endlos erneut zuzustellen.
+**Eine Ausnahme:** unser Geld, das sich (noch) nicht buchen liess (`unbooked`, z. B. die Erstattung vor ihrer Zahlung),
+antwortet `500` – Stripe stellt dieselbe Meldung später noch einmal zu.
 
 > **Bis der Endpoint steht, ist die Zahlung eine Einbahnstrasse**: die Karte kassiert, aber
 > die Buchung entsteht erst mit der Rückmeldung — der Vorgang bliebe auf «offen» stehen.

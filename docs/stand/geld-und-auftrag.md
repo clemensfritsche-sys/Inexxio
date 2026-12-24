@@ -86,6 +86,19 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 ## E3 – Geld kommt herein
 
+- **Unsere Pflichtangaben** (`services/seller`, `problem` ↔ `assert_ready`): ohne Anschrift und, bei Steuer, ohne unsere MWST-Nummer geht
+  keine Rechnung (auch Anzahlung, Teil, Stornogebühr) – der Satz nennt, was am Betreiber fehlt.
+- **Steuer erst ab der Steuerpflicht** (`domain/vat_return.LIABLE_FROM`, 1.1.2027): eine Rechnung mit Schweizer Steuer für eine Leistung oder eine
+  Anzahlung davor hält an. Eine Vorauszahlung davor wird angenommen (das Geld ist da): die Quittung trägt ihren Tag, gebucht wird sie in der
+  ersten Periode der Steuerpflicht (`periods.booking_period(taxed=True)`) – so steht die Steuer in der ersten Abrechnung.
+- **Zu viel bezahlt** ist immer eine Aufgabe (`money-refund:<Beleg>`, «Zu viel bezahlt klären»), auch bei einer doppelten Zahlung: der
+  Mensch zahlt zurück oder behält (`money.overpaid_note`). Geld nach dem Ausbuchen (Konkursdividende) gehört uns: «Überzahlung behalten».
+- **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
+  Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
+  das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.
+- Ein Zahltag höchstens zwei Kalenderjahre zurück (`payments.BACK_YEARS`); eine Position höchstens 999'999'999.99; ein Nullzeichen in einem
+  Text weist jede Route am Feld ab (`main.no_null_characters`).
+- Ist erst die Anzahlung bezahlt, heisst der Stand «Anzahlung bezahlt», nie «beglichen» (`order-stand.settledWord`).
 - Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei
   camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`
 
@@ -107,6 +120,29 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 - eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf
   ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag
   aus `reminders.open_after_credit`);
+- eine **ganz gutgeschriebene Anzahlung oder Teilrechnung zählt nicht mehr** (`money.counted`): sie wird nicht abgezogen, lässt sich neu
+  stellen und gibt die Arbeit nicht frei; nur zum Teil gutgeschrieben zählt sie weiter – den Unterschied sagt der Satz am Formular
+  (`credits.credit_effect`). Hat die Schlussrechnung sie schon abgezogen, lässt sie sich nicht mehr ganz gutschreiben – zuerst die
+  Schlussrechnung ersetzen oder gutschreiben (`credits.taken_problem`);
+- **«Rechnung ersetzen»** an der Schlussrechnung, auch der Miete (`services/replacing`, `POST …/money/replace` und `…/replace/preview`):
+  für eine falsche Anschrift, Firma statt privat oder eine fehlende Bestellnummer. Ein Zug: die Gutschrift «Widerruft die Rechnung X vom …
+  ganz.», die neue Rechnung «Ersetzt die Rechnung X vom ….», eine Mail mit beiden. Positionen, Preise, Steuercode, Leistungszeitraum (war er leer:
+  das alte Rechnungsdatum), Währung und Kurs bleiben; Anschrift, Zahlungsfrist und Mahnstufen sind neu. Der Zahlteil trägt, was an der
+  alten offen war. Schon ganz gutgeschrieben (Form «Ganze Rechnung», kein Storno): es entsteht nur die neue. Es hält bei einer Rechnung, die zum Teil oder je
+  Position gutgeschrieben, ausgebucht oder über 0 ist, und wenn der Steuercode zur neuen Anschrift nicht passt (`replace_problem`). Preis, Menge,
+  Satz oder anderer Kunde: Gutschrift bzw. Storno und neuer Auftrag;
+- **welche Rechnung ersetzt ist, ist abgeleitet** (`money.replaced`: eine zweite Schlussrechnung im selben Beleg gibt es nur so). Sie
+  heisst «ersetzt», zählt nicht mehr als Guthaben (`invoices.credited`), ihre Seite `/dokument` nennt die neue und zeigt weder Zahlteil noch
+  Karte (`replacing.note`); eine Zahlung mit der alten Referenz findet den Auftrag;
+- **«Ihre Referenz»** steht freiwillig im Dialog jeder Rechnung und nur auf dem Papier (`invoices.REFERENCE` in den Angaben des Dokuments), vorbelegt
+  aus der letzten Rechnung des Auftrags (`invoices.last_reference`);
+- **keine Rechnung mit offenem Betrag ohne IBAN** der Gesellschaft (`seller.assert_payable`, Feld `company.iban`; auch Anzahlung, Teilrechnung und
+  Stornogebühr, keine Ausnahme für die Karte). Frei sind Offerte, Gutschrift, Vorschau und eine Rechnung, die schon bezahlt ist;
+- die **Stornogebühr verrechnet zuerst das Guthaben** der Partei (`FeeDraft.rest`): gedeckt ohne Zahlteil und mit dem Satz, was
+  zurückgeht, sonst der Zahlteil über den Rest;
+- **«Nicht mahnen bis»** je Rechnung (`reminder_pauses`, append-only, Migration 265; `reminders.pause`, `money.pause_problem`): ein Tag, höchstens
+  ein Jahr voraus, mit Grund – bis und mit ihm ruhen Mahnung, Betreibung und ihre Aufgaben, offen und fällig bleibt sie; ohne Tag wird wieder
+  gemahnt;
 - `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil
   der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung
   – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste

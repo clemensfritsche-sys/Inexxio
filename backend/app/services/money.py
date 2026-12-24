@@ -38,6 +38,8 @@ from . import address, address_book, objects, people, sites
 DUE_DAYS = 30
 #: Höchstbetrag eines Preises – gegen Tippfehler.
 MAX_PRICE = Decimal("99999999.99")
+#: Höchstbetrag einer Position (Menge × Preis) – mehr trägt kein Einzahlungsschein.
+MAX_NET = Decimal("999999999.99")
 
 
 def order_of(db: Session, object_id: int) -> Order:
@@ -119,8 +121,16 @@ def gratis(db: Session, voucher: Optional[Voucher]) -> bool:
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
-    """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – höchstens eine."""
+    """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – es gilt höchstens eine: jede weitere ersetzt
+    die davor (``replaced``)."""
     return [e for e in billed(db, voucher) if e.kind == money.INVOICE]
+
+
+def replaced(db: Session, voucher: Optional[Voucher]) -> dict[int, MoneyEvent]:
+    """►► **Welche Rechnung welche ersetzt** – Ereignis der alten → die neue. Abgeleitet: eine zweite Rechnung am Schluss gibt es
+    nur über «Rechnung ersetzen» (``services/replacing``; ``invoices.issue_problem`` hält jede andere). ◄◄"""
+    finals = issued(db, voucher)
+    return {old.id: new for old, new in zip(finals, finals[1:])}
 
 
 def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -129,6 +139,28 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     if voucher is None:
         return []
     return [e for e in events_of(db, voucher) if e.kind in money.INVOICE_KINDS]
+
+
+def counted(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """►►► **Die Rechnungen, die noch zählen** (R61) – ``billed`` ohne die, die **ganz** gutgeschrieben sind. ◄◄◄
+    Eine ganz gutgeschriebene Anzahlungs- oder Teilrechnung ist, als wäre sie nie gestellt: die Schlussrechnung zieht
+    sie nicht ab, sie macht Platz für eine neue, und eine Anzahlung ist wieder zu stellen. Eine Teilgutschrift ist
+    ein Nachlass – die Rechnung zählt weiter ganz. Was die Schlussrechnung schon abgezogen hat, zählt weiter: wird es
+    danach gutgeschrieben, mindert das nur noch das Geld. Gelesen aus den Gutschriften, nie aus dem Rest: eine
+    Ausbuchung nimmt eine Rechnung nicht zurück."""
+    found = billed(db, voucher)
+    credits = [e for e in events_of(db, voucher) if e.kind == money.CREDIT] if found else []
+    if not credits:
+        return found
+    lines = event_lines(db, [e.id for e in (*found, *credits)])
+    gross = {i: sum((ln.net + ln.tax for ln in rows), Decimal(0)) for i, rows in lines.items()}
+
+    def stands(e: MoneyEvent, until: Optional[int] = None) -> bool:
+        mine = [gross[c.id] for c in credits if c.credits_id == e.id and (until is None or c.id < until)]
+        return not mine or sum(mine) != gross[e.id]
+
+    final = next((e.id for e in reversed(found) if e.kind == money.INVOICE and stands(e)), None)
+    return [e for e in found if stands(e, None if e.kind == money.INVOICE else final)]
 
 
 def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -410,8 +442,9 @@ def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
         return gone
     done = billed(db, voucher)
     if done:
-        word = money.EVENT_WORDS.get(done[0].kind, "Rechnung")
-        return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, done[0]))}) – "
+        first = next(e for e in done if e.id not in replaced(db, voucher))
+        word = money.EVENT_WORDS.get(first.kind, "Rechnung")
+        return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, first))}) – "
                 f"Positionen ändern sich nicht mehr; korrigiert wird mit einer Gutschrift.")
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
@@ -454,6 +487,9 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
         line.unit = money.assert_unit(fields["unit"])
     if "price" in fields:
         line.price = _amount(fields["price"], "price", places=2)
+    if abs(line.quantity * line.price) > MAX_NET:
+        raise Invalid(f"Menge × Preis ergibt mehr als {number.grouped(MAX_NET)} – prüfe beide Zahlen.",
+                      field="quantity" if "quantity" in fields and "price" not in fields else "price")
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
     _customs(line, fields)
@@ -809,7 +845,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             **invoices.issue_words(money.totals(split, currency)["gross"], [ln.tax_code for ln in rows]),
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
-            "why": why, **payments.view(db, voucher, viewer),
+            "why": why, "reference": invoices.last_reference(db, order, voucher),
+            **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
             "sample_hint": finish.sample_hint(db, order, voucher, rows),

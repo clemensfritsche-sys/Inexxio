@@ -73,7 +73,7 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
     `/api/v1/erp/orders/${oid}/invoice/preview`, `/api/v1/erp/orders/${oid}/money/offer/preview`,
     `/api/v1/erp/orders/${oid}/money/deposit/preview`, `/api/v1/erp/orders/${oid}/money/partial/preview`,
     `/api/v1/erp/orders/${oid}/money/credit/preview`, `/api/v1/erp/orders/${oid}/money/cancel/preview`,
-    `/api/v1/erp/orders/${oid}/money/reminder/preview`,
+    `/api/v1/erp/orders/${oid}/money/reminder/preview`, `/api/v1/erp/orders/${oid}/money/replace/preview`,
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }

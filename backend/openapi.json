@@ -3768,7 +3768,7 @@
           "payments"
         ],
         "summary": "Webhook",
-        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
+        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\n**Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –\n``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
         "operationId": "webhook_api_v1_payments_webhook_post",
         "parameters": [
           {
@@ -17609,6 +17609,123 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/replace/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Replace Preview",
+        "description": "Die Papiere einer ersetzten Rechnung, wie sie entstünden (die neue Rechnung und die Gutschrift), mit der alten und der neuen Anschrift – ohne Nummer; nichts gespeichert.",
+        "operationId": "replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/replace": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Replace Release",
+        "description": "Eine Rechnung ersetzen, wenn Anschrift, Firma oder privat oder die Referenz des Kunden nicht stimmt: ganze Gutschrift und neue Rechnung mit denselben Positionen, Preisen und Kurs in einem Zug, bezahlt bleibt bezahlt – ohne Mail (senden über eine Mail mit `paper` 'replace').",
+        "operationId": "replace_release_api_v1_erp_orders__object_id__money_replace_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
       "post": {
         "tags": [
@@ -17931,6 +18048,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReminderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reminder/pause": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Reminder Pause",
+        "description": "«Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt.",
+        "operationId": "reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
               }
             }
           }
@@ -22333,7 +22508,7 @@
           "money"
         ],
         "title": "CancelOut",
-        "description": "Der Storno – die Papiere und der Abschnitt danach."
+        "description": "Der Storno bzw. die ersetzte Rechnung – die Papiere und der Abschnitt danach."
       },
       "CancelPreviewOut": {
         "properties": {
@@ -27575,6 +27750,19 @@
             ],
             "title": "Tax Code",
             "description": "Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
           }
         },
         "type": "object",
@@ -29177,6 +29365,19 @@
       },
       "InvoiceIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -29244,10 +29445,11 @@
               "partial",
               "credit",
               "cancel",
+              "replace",
               "reminder"
             ],
             "title": "Paper",
-            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
+            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`), 'replace' (Rechnung ersetzen – die neue Rechnung und die Gutschrift, mit `replace`) oder 'reminder' (Mahnung, mit `reminder`).",
             "default": "invoice"
           },
           "valid_until": {
@@ -29284,6 +29486,17 @@
               }
             ],
             "description": "Nur bei 'cancel': der Storno."
+          },
+          "replace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplaceIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur bei 'replace': welche Rechnung ersetzt wird."
           },
           "reminder": {
             "anyOf": [
@@ -29366,7 +29579,7 @@
               }
             ],
             "title": "State",
-            "description": "Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift."
+            "description": "Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben), 'replaced' (ersetzt) (`money.invoice_state`); leer bei einer Gutschrift."
           },
           "due": {
             "anyOf": [
@@ -29431,6 +29644,84 @@
             "title": "Credit Why",
             "description": "Warum keine Gutschrift geht (leer: sie geht)."
           },
+          "credit_whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Whole",
+            "description": "Was eine Gutschrift über den ganzen Rest danach bedeutet (Anzahlungs-, Teil- und Schlussrechnung)."
+          },
+          "credit_whole_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Whole Why",
+            "description": "Warum sich diese Anzahlungs- oder Teilrechnung nicht ganz gutschreiben lässt (die Schlussrechnung hat sie abgezogen); leer: es geht."
+          },
+          "may_replace": {
+            "type": "boolean",
+            "title": "May Replace",
+            "description": "«Ersetzen» geht: ganz gutschreiben und mit der heutigen Anschrift neu stellen.",
+            "default": false
+          },
+          "replace_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Why",
+            "description": "Warum «Ersetzen» nicht geht (nur an der Rechnung am Schluss)."
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By",
+            "description": "Die Nummer der Rechnung, die sie ersetzt; leer = keine."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Die Nummer der Rechnung, die sie ersetzt hat; leer = keine."
+          },
+          "credit_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Part",
+            "description": "Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass)."
+          },
           "reminders": {
             "items": {
               "$ref": "#/components/schemas/ReminderOut"
@@ -29466,6 +29757,37 @@
             ],
             "title": "Remind Why",
             "description": "Warum (noch) keine Mahnung geht – mit dem Datum."
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Bis und mit diesem Tag wird sie nicht gemahnt; leer = sie wird gemahnt."
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason",
+            "description": "Warum sie nicht gemahnt wird."
+          },
+          "may_pause": {
+            "type": "boolean",
+            "title": "May Pause",
+            "description": "«Nicht mahnen bis» lässt sich setzen (offen, «Büro»).",
+            "default": false
           },
           "may_collect": {
             "type": "boolean",
@@ -32530,6 +32852,18 @@
             "title": "Currency Note",
             "default": ""
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung."
+          },
           "rate_line": {
             "anyOf": [
               {
@@ -32890,7 +33224,7 @@
               }
             ],
             "title": "Refund Note",
-            "description": "Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
+            "description": "Zu viel bezahlt: was zu entscheiden ist (zurückzahlen oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
           },
           "may_card_refund": {
             "type": "boolean",
@@ -35442,6 +35776,19 @@
       },
       "PartIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -35715,6 +36062,48 @@
         ],
         "title": "PasskeyResponse",
         "description": "Ein registrierter Passkey (Auflistung/Verwaltung im Konto). Ohne Krypto-Material."
+      },
+      "PauseIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung (9 Ziffern)."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein Jahr voraus); leer = ab jetzt wieder mahnen."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum nicht gemahnt wird, z. B. «Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "PauseIn",
+        "description": "**«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen."
       },
       "PayIn": {
         "properties": {
@@ -37699,7 +38088,13 @@
               }
             ],
             "title": "Credit Note",
-            "description": "Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``)."
+            "description": "Ist die Rechnung ersetzt, der Satz mit der neuen; sonst nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``)."
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced",
+            "description": "Eine ersetzte Rechnung – die Seite zeigt ihren Zahlteil nicht mehr.",
+            "default": false
           },
           "offer": {
             "anyOf": [
@@ -39209,6 +39604,89 @@
         "title": "RemovalIn",
         "description": "Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`)."
       },
+      "ReplaceIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung, die ersetzt wird (9 Ziffern) – die Rechnung bzw. Schlussrechnung des Auftrags."
+          },
+          "business": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business",
+            "description": "Geht die neue Rechnung an die Firma (true) oder an die Person privat (false)? Leer = wie am Auftrag; nur, wo der Steuercode zur Anschrift passt."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "ReplaceIn",
+        "description": "**Eine Rechnung ersetzen** – Gutschrift über die ganze alte und die neue mit der heutigen Anschrift; Positionen, Preise,\nSteuer, Leistungszeitraum und Kurs bleiben."
+      },
+      "ReplacePreviewOut": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Die neue Rechnung, dann die Gutschrift (keine, wenn die alte schon ganz gutgeschrieben ist)."
+          },
+          "old_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Old To",
+            "description": "Die Anschrift auf der alten Rechnung, Zeile für Zeile."
+          },
+          "new_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "New To",
+            "description": "Die Anschrift auf der neuen."
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead",
+            "description": "Der Satz der Mail – was beiliegt und was noch zu bezahlen ist."
+          }
+        },
+        "type": "object",
+        "required": [
+          "papers",
+          "old_to",
+          "new_to",
+          "lead"
+        ],
+        "title": "ReplacePreviewOut",
+        "description": "Die Papiere einer ersetzten Rechnung, wie sie entstünden – ohne Nummer."
+      },
       "RequirementOut": {
         "properties": {
           "key": {
@@ -39894,6 +40372,19 @@
       },
       "ServiceIn": {
         "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld»."
+          },
           "service_from": {
             "anyOf": [
               {
@@ -39923,7 +40414,7 @@
         },
         "type": "object",
         "title": "ServiceIn",
-        "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum."
+        "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden."
       },
       "SignIn": {
         "properties": {

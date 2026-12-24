@@ -36,15 +36,19 @@ def pytest_sessionstart(session):
 
 
 @pytest.fixture(autouse=True)
-def _liable(request, monkeypatch):
+def _liable(request):
     """Die meisten Fälle spielen vor dem 1.1.2027 (der wirkliche Tag, feste Daten im November 2026) und tragen MWST: für sie
-    beginnt die MWST-Pflicht früher. Wer den Beginn selbst prüft, trägt ``@pytest.mark.real_vat_start``."""
+    beginnt die MWST-Pflicht früher. Wer den Beginn selbst prüft, trägt ``@pytest.mark.real_vat_start``.
+    Ein eigener ``MonkeyPatch``: ``monkeypatch.undo()`` in einem Test nimmt ihn nicht mit weg."""
     if request.node.get_closest_marker("real_vat_start"):
+        yield
         return
     from datetime import date
 
     from app.domain import vat_return
-    monkeypatch.setattr(vat_return, "LIABLE_FROM", date(2020, 1, 1))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(vat_return, "LIABLE_FROM", date(2020, 1, 1))
+        yield
 
 
 def pytest_configure(config):

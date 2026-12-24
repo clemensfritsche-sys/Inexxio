@@ -9,7 +9,8 @@
 - Abschnitt «MWST» an der eigenen Gesellschaft (`components/erp/company-vat`, **nur Admin**, `GET /erp/companies/{nr}/vat?quarter=`):
   je Quartal die Ziffern des Formulars der ESTV mit den Papieren dahinter, zu bezahlen mit Frist, «Was noch fehlt». **Alles
   abgeleitet.** Rein gerechnet in `domain/vat_return`, zusammengetragen in `services/vat_returns`; massgebend ist
-  Umsatz × Satz, der Unterschied zu den Papieren ist Runden (über CHF 1: ein Fehler). Eine Vorauszahlung zählt in ihrem Quartal,
+  Umsatz × Satz, der Unterschied zu den Papieren ist Runden (über CHF 1: ein Fehler). Eine Vorauszahlung zählt in ihrem Quartal (eine
+  ersetzte Schlussrechnung ändert daran nichts, `vat_return.Prepaid.final`),
   die Rechnung danach nur mit dem Rest.
 - Von Hand nur 410, 415 und 420 (`vat_entries`, append-only, Grund und Beleg Pflicht, Migration 250). Die MWST einer Spesenquittung
   steht an ihrer Lohnzeile (`pay_lines.vat`).

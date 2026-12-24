@@ -21,7 +21,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { DraftSheet, Sheet } from '@/components/erp/document-draft';
 import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
-import { ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
+import { ReferenceField, ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { settleProposal } from '@/lib/assistant';
 import { leftOver } from '@/lib/proposal';
@@ -376,13 +376,15 @@ export function PartForm({ order, money, kind, onDone }: {
   const amountPreset = kind === 'deposit' ? money.deposit_amount ?? null : null;
   const state = useDepositShare(preset, amountPreset);
   const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
+  const [reference, setReference] = useState(money.reference ?? '');
   const [paper, setPaper] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gestellt.');
   const mail = useOfferPaper(order);
   const word = PAPER_WORDS[kind];
   const { share, empty } = state;
-  const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }) };
+  const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }),
+    reference: reference.trim() || null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
   const look = async () => {
     setRefusal(null);
@@ -408,9 +410,10 @@ export function PartForm({ order, money, kind, onDone }: {
         info={preset != null || amountPreset != null ? 'Aus der Offerte.' : undefined}
         amountInfo={`Höchstens ${money.currency} ${formatAmount(money.billable)}; verteilt nach den Sätzen.`} />
       {kind === 'partial' && <ServiceDate service={service} setService={setService} />}
+      <ReferenceField value={reference} onChange={setReference} />
       {empty ? <div style={ROW}><Quiet>Zuerst den Anteil angeben.</Quiet><BackButton onClick={onDone} /></div> : (
         <PaperButtons word={word} busy={busy} onBack={onDone}
-          onMail={() => mail({ paper: kind, ...share, ...(kind === 'partial' ? service : {}) })}
+          onMail={() => mail({ paper: kind, reference, ...share, ...(kind === 'partial' ? service : {}) })}
           onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {refusal && !['percent', 'amount'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
@@ -430,6 +433,8 @@ export const issueLabel = (money: Money) =>
 
 export function IssueForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const [service, setService] = useState<Service>(() => servicePeriod(order));
+  const [reference, setReference] = useState(money.reference ?? '');
+  const body = { ...serviceBody(service), reference: reference.trim() || null };
   const [paper, setPaper] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht gestellt.');
   const offer = useOfferPaper(order);
@@ -437,19 +442,20 @@ export function IssueForm({ order, money, onDone }: { order: Order; money: Money
   const word = money.invoice_word || PAPER_WORDS.invoice;
   if (!money.may_issue) return <GateLock sentence={money.why ?? ''} />;
   const look = async () => {
-    const res = await run(() => api.invoicePreview(order.object_id, serviceBody(service)));
+    const res = await run(() => api.invoicePreview(order.object_id, body));
     if (res) setPaper(res.html);
   };
   const issue = async () => {
     // Die Antwort lädt den Auftrag nach (`feed.TOUCHES`): danach steht die Rechnung da.
-    const res = await run(() => api.issueInvoice(order.object_id, serviceBody(service)));
+    const res = await run(() => api.issueInvoice(order.object_id, body));
     if (res) onDone();
   };
   return (
     <div style={FORM}>
       <ServiceDate service={service} setService={setService} />
+      <ReferenceField value={reference} onChange={setReference} />
       <PaperButtons word={word} busy={busy} onBack={onDone} send={issueLabel(money)}
-        onMail={() => offer({ ...service, word, lead: money.invoice_lead ?? undefined })}
+        onMail={() => offer({ ...service, reference, word, lead: money.invoice_lead ?? undefined })}
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
       {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}

@@ -6,7 +6,7 @@ import { offerMail, PAPER_WORDS, type InvoiceDraft, type PaperKind } from '@/lib
 import { GREETING } from '@/lib/vocab';
 import { InfoHint } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
-import { DayField } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import type { Order } from '@/types';
 
 /**
@@ -29,7 +29,8 @@ const MAIL_LEAD: Record<PaperKind, string> = {
   partial: 'Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
   credit: 'Gerne schicke ich Ihnen die Gutschrift zu unserer Rechnung {invoice}.',
   cancel: 'Wie besprochen haben wir den Auftrag «{name}» storniert. Die Papiere dazu liegen bei.',
-  // Gutschrift, Storno und Mahnung bringen ihren Satz vom Server (`lead` der Vorschau bzw. `reminder.lead`) –
+  replace: 'Gerne schicke ich Ihnen unsere Rechnung neu. Sie ersetzt die Rechnung {invoice}.',
+  // Gutschrift, Storno, Ersetzen und Mahnung bringen ihren Satz vom Server (`lead` der Vorschau bzw. `reminder.lead`) –
   // diese gelten nur, wenn er fehlt.
   reminder: 'Unsere Rechnung {invoice} ist noch offen.',
 };
@@ -55,7 +56,7 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     const kind = p.paper ?? 'invoice';
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
     const { lead, handgriff, ...draft } = p;
-    const invoice = draft.credit?.invoice ?? draft.reminder ?? '';
+    const invoice = draft.credit?.invoice ?? draft.replace?.invoice ?? draft.reminder ?? '';
     offerMail({
       // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
       person: party.object_id, to: [party], subject: draft.word ?? PAPER_WORDS[kind],
@@ -86,6 +87,16 @@ export function useSendReceipt(order: Order): (receipt: number) => void {
     });
     nav?.(party.object_id);
   };
+}
+
+/** **«Ihre Referenz»** – EINE Stelle für jede Rechnung: die Bestellnummer der Partei, vorbelegt aus der letzten Rechnung. */
+export function ReferenceField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div style={{ maxWidth: 400 }}>
+      <Field name="reference" label="Ihre Referenz (freiwillig)" value={value} onChange={onChange} maxLength={60}
+        placeholder="Bestellnummer des Kunden" info="Steht als «Ihre Referenz» auf dieser Rechnung und nirgends sonst." />
+    </div>
+  );
 }
 
 /** Warum das Leistungsdatum gefragt ist – und warum es nicht die Termine des Auftrags sind. */

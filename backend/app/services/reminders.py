@@ -27,9 +27,9 @@ from ..core import clock
 from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import money, policy
-from ..domain.errors import Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.papers import REMINDER_LEADS
-from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, Reminder, UserProfile, Voucher
+from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, Reminder, ReminderPause, UserProfile, Voucher
 from . import a4, documents, fields, invoices, log, objects, sites, tasks
 from . import money as beleg
 
@@ -52,6 +52,17 @@ class InvoiceState:
     credited: Decimal
     open: Decimal
     sent: list[Reminder] = field(default_factory=list)
+    #: Die jüngste Zeile «Nicht mahnen bis» – ohne Tag aufgehoben.
+    pause: Optional[ReminderPause] = None
+
+    def paused(self, today: date) -> bool:
+        """Wird sie heute nicht gemahnt? (bis und mit dem Tag)"""
+        return self.pause is not None and self.pause.until is not None and today <= self.pause.until
+
+    def since(self, day: date) -> date:
+        """Ab wann eine Aufgabe zählt: ``day``, frühestens am Tag nach der Pause."""
+        until = self.pause.until if self.pause is not None else None
+        return max(day, until + timedelta(days=1)) if until is not None else day
 
     @property
     def owed(self) -> bool:
@@ -66,6 +77,8 @@ class InvoiceState:
         return money.next_reminder(self.due, self.fristen) if self.owed else None
 
     def problem(self, today: date) -> Optional[str]:
+        if self.owed and self.paused(today):
+            return money.paused_words(self.number, self.pause.until, self.pause.reason)
         return money.remind_problem(number=self.number, owed=self.owed, due=self.due, sent=self.fristen,
                                     today=today)
 
@@ -96,6 +109,8 @@ def states(db: Session, vouchers: list[Voucher], credit: Optional[tuple[int, Dec
         for r in (db.query(Reminder).filter(Reminder.money_event_id.in_(list(sent)))
                   .order_by(Reminder.level)):
             sent[r.money_event_id].append(r)
+    pauses = {p.money_event_id: p for p in db.query(ReminderPause).filter(
+        ReminderPause.money_event_id.in_(list(sent))).order_by(ReminderPause.id)} if bills else {}
     out: dict[int, list[InvoiceState]] = {}
     for vid, v in by_id.items():
         mine = [e for e in events if e.voucher_id == vid]
@@ -113,7 +128,7 @@ def states(db: Session, vouchers: list[Voucher], credit: Optional[tuple[int, Dec
                 event=e, number=objects.obj_nr(doc.object_id) if doc is not None else "",
                 word=doc.art if doc is not None else money.EVENT_WORDS.get(e.kind, "Rechnung"),
                 doc_date=e.doc_date, due=e.doc_date + timedelta(days=v.due_days), gross=gross,
-                credited=credited, open=Decimal(0), sent=sent[e.id]))
+                credited=credited, open=Decimal(0), sent=sent[e.id], pause=pauses.get(e.id)))
         for s, rest in zip(found, money.open_per_invoice([s.gross - s.credited for s in found], b.open)):
             s.open = rest
         out[vid] = found
@@ -193,6 +208,9 @@ def draft(db: Session, order_nr: int, data: Any) -> ReminderDraft:
     s = _state(db, order, voucher, data.invoice)
     assert voucher is not None
     today = clock.today()
+    why = s.problem(today)
+    if s.paused(today) and why:
+        raise Conflict(why, code="remind", field="invoice")
     found = money.assert_remind(number=s.number, owed=s.owed, due=s.due, sent=s.fristen, today=today)
     return ReminderDraft(order=order, voucher=voucher, bill=beleg.billing(db, order), state=s,
                          level=found.level, word=found.word, doc_date=today)
@@ -266,6 +284,26 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     return row, doc
 
 
+def pause(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> ReminderPause:
+    """►► **«Nicht mahnen bis»** – ein Tag mit Grund an einer offenen Rechnung (Zahlungsvereinbarung, Reklamation,
+    Konkurs); ohne Tag wird wieder gemahnt. Solange er gilt, ruhen Mahnung und Betreibung samt ihren Aufgaben; offen
+    und fällig bleibt sie. ◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
+    order = beleg.order_of(db, order_nr)
+    beleg.lock(db, order)
+    s = _state(db, order, beleg.voucher_of(db, order), data.invoice)
+    today = clock.today()
+    why = money.pause_problem(data.until, data.reason, owed=s.owed, paused=s.paused(today), today=today)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    row = ReminderPause(money_event_id=s.event.id, until=data.until, reason=(data.reason or "").strip() or None,
+                        created_by=actor.id if actor is not None else None)
+    db.add(row)
+    db.flush()
+    return row
+
+
 def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any, preview_only: bool
                    ) -> Document:
     """«Freigeben und senden» für die Mahnung (``data.reminder``) – in der Vorschau nur ein Papier ohne
@@ -307,7 +345,7 @@ def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, viewer: Opt
     why = s.problem(today) or policy.problem(viewer, "money.issue")
     overdue = s.owed and today > s.due
     collect = False
-    if policy.may(viewer, "money.payment") and money.collect_due(owed=s.owed, sent=s.fristen, today=today):
+    if policy.may(viewer, "money.payment") and not s.paused(today) and money.collect_due(owed=s.owed, sent=s.fristen, today=today):
         order = _orders(db, [voucher]).get(voucher.id)
         collect = order is not None and (order, collect_part(s)) not in _filed(db, [order])
     return {"open": cur.money(s.open, voucher.currency), "due": s.due,
@@ -318,6 +356,9 @@ def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, viewer: Opt
                            "document_object_id": docs.get(r.document_id)} for r in s.sent],
             "reminder": {"level": nxt.level, "word": nxt.word, "since": nxt.since,
                          "lead": _lead(nxt.level, s, voucher.currency)} if nxt else None,
+            "paused_until": s.pause.until if s.paused(today) else None,
+            "pause_reason": s.pause.reason if s.paused(today) else None,
+            "may_pause": s.owed and policy.problem(viewer, "money.issue") is None,
             "may_remind": why is None, "remind_why": why if s.owed else None}
 
 
@@ -378,16 +419,16 @@ def _tasks(db: Session) -> list[tasks.Task]:
         order = orders.get(vid)
         if order is None:
             continue
-        ready = [s.next.since for s in found if s.next is not None and s.problem(today) is None]
+        ready = [s.since(s.next.since) for s in found if s.next is not None and s.problem(today) is None]
         if ready:
             out.append(tasks.Task(key=f"money-due:{vid}", object_id=order, part=PART,
                                   competence=comp.BUERO, since=tasks.start_of(min(ready))))
         for s in found:
-            if money.collect_due(owed=s.owed, sent=s.fristen, today=today) \
+            if not s.paused(today) and money.collect_due(owed=s.owed, sent=s.fristen, today=today) \
                     and (order, collect_part(s)) not in filed:
                 out.append(tasks.Task(key=f"money-collect:{s.number}", object_id=order, part=PART,
                                       competence=comp.BUERO,
-                                      since=tasks.start_of(s.fristen[-1] + timedelta(days=1))))
+                                      since=tasks.start_of(s.since(s.fristen[-1] + timedelta(days=1)))))
     return out
 
 

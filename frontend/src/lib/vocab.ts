@@ -465,6 +465,7 @@ export const INVOICE_STATES = {
   "open": "offen",
   "settled": "beglichen",
   "credited": "gutgeschrieben",
+  "replaced": "ersetzt",
 } as const;
 export type InvoiceState = keyof typeof INVOICE_STATES;
 

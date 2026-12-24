@@ -1458,10 +1458,24 @@ def line_credit(left: LineLeft, quantity: Optional[Decimal], net: Optional[Decim
 def keepable(b: Balance, *, cancelled: bool = False) -> Decimal:
     """►►► **Was sich von einer Überzahlung behalten lässt** (Z3) – nur, was über alles Gestellte hinaus
     bezahlt ist: ``max(0, bezahlt − zurückbezahlt − behalten − gestellt)``, höchstens die Überzahlung.
-    Was aus einer Gutschrift entsteht, gehört der Partei; an einem stornierten Beleg nichts. ◄◄◄"""
+    Was aus einer Gutschrift entsteht, gehört der Partei; an einem stornierten Beleg nichts. **Was ausgebucht ist,
+    war noch geschuldet**: kommt danach doch Geld (Konkursdividende), gehört es uns – es zählt nicht als gestellt. ◄◄◄"""
     if cancelled or not b.overpaid:
         return D(0)
-    return max(D(0), min(-b.open, b.paid - b.refunded - b.kept - b.claimed))
+    return max(D(0), min(-b.open, b.paid - b.refunded - b.kept - (b.claimed - b.written_off)))
+
+
+def overpaid_note(b: Balance, *, cancelled: bool = False, currency: str = HOME_CURRENCY) -> Optional[str]:
+    """►► **Was mit einer Überzahlung zu tun ist, die sich behalten lässt** – der Satz bei «Als Nächstes»; sonst
+    ``None`` (dann ist sie zurückzuzahlen, ``keep_problem`` sagt warum). ◄◄"""
+    keep = keepable(b, cancelled=cancelled)
+    if keep <= TOLERANCE:
+        return None
+    if b.written_off > TOLERANCE:
+        return (f"{currency} {cur.shown(keep, currency)} kamen nach dem Ausbuchen (z. B. aus einem Konkurs) – das Geld "
+                "gehört uns: «Überzahlung behalten».")
+    return (f"{currency} {cur.shown(keep, currency)} sind zu viel bezahlt, vielleicht doppelt. Frage nach und zahle sie "
+            "zurück – oder behalte sie, wenn es so gemeint war.")
 
 
 def refundable(b: Balance) -> Decimal:
@@ -1571,6 +1585,32 @@ def remind_problem(*, number: str, owed: bool, due: date, sent: list[date],
     return None
 
 
+#: So weit voraus lässt sich eine Rechnung höchstens vom Mahnen ausnehmen – ein Tippfehler soll sie nicht vergessen.
+PAUSE_DAYS = 366
+
+
+def pause_problem(until: Optional[date], reason: Optional[str], *, owed: bool, paused: bool,
+                  today: date) -> Optional[tuple[str, str]]:
+    """►► **Warum «Nicht mahnen bis» nicht geht** – (Feld, Satz) oder ``None``: nur an einer offenen Rechnung, ein Tag ab
+    heute und höchstens ein Jahr voraus, mit Grund; ohne Tag wird wieder gemahnt – nur, wenn gerade nicht gemahnt wird. ◄◄"""
+    if until is None:
+        return None if paused else ("until", "Bis wann soll nicht gemahnt werden? Gib den Tag an.")
+    if not owed:
+        return "invoice", "Diese Rechnung ist beglichen – sie wird ohnehin nicht gemahnt."
+    if until < today:
+        return "until", f"Der Tag liegt in der Vergangenheit ({until:%d.%m.%Y}) – gib einen Tag ab heute an."
+    if until > today + timedelta(days=PAUSE_DAYS):
+        return "until", "Höchstens ein Jahr voraus – danach entscheidest du neu."
+    if not (reason or "").strip():
+        return "reason", "Warum wird nicht gemahnt? Der Grund steht an der Rechnung."
+    return None
+
+
+def paused_words(number: str, until: date, reason: str) -> str:
+    """Der Satz an einer Rechnung, die gerade nicht gemahnt wird."""
+    return f"Die Rechnung {number} wird bis {until:%d.%m.%Y} nicht gemahnt: «{reason}»."
+
+
 def assert_remind(*, number: str, owed: bool, due: date, sent: list[date], today: date) -> NextReminder:
     """Dieselbe Regel als Tor – die Stufe, sonst 409 ``remind`` mit dem Satz."""
     why = remind_problem(number=number, owed=owed, due=due, sent=sent, today=today)
@@ -1603,7 +1643,7 @@ def delivery_hint(word: str, number: str) -> str:
 #: ►► **Der Stand einer Rechnung** (E5a, die Zeile im Abschnitt «Geld») – Schlüssel → Wort; generiert nach
 #: ``lib/vocab.INVOICE_STATES``. ◄◄
 INVOICE_STATES: dict[str, str] = {"overdue": "überfällig", "open": "offen", "settled": "beglichen",
-                                  "credited": "gutgeschrieben"}
+                                  "credited": "gutgeschrieben", "replaced": "ersetzt"}
 
 
 def invoice_state(*, gross: Decimal, credited: Decimal, open_: Decimal, overdue: bool) -> str:
@@ -1636,6 +1676,14 @@ def credit_lead(*, amount: Decimal, invoice: str, after: Balance, currency: str 
         rest = ""
     return papers.CREDIT_LEAD.format(
         amount=f"{currency} {cur.shown(D(amount), currency)}", invoice=invoice, rest=rest)
+
+
+def replace_lead(*, invoice: str, day: str, credit: bool, rest: Decimal, currency: str = HOME_CURRENCY) -> str:
+    """►► **Der Satz der Mail einer ersetzten Rechnung** – ``papers.REPLACE_LEAD``; ``rest`` = was die neue noch fordert. ◄◄"""
+    due = (f" Offen sind {currency} {cur.shown(rest, currency)}, bitte bezahlen Sie nur noch mit der neuen Rechnung."
+           if rest > TOLERANCE else " Bezahlen müssen Sie nichts mehr.")
+    return papers.REPLACE_LEAD.format(invoice=invoice, day=day, credit=" Die Gutschrift dazu liegt bei." if credit else "",
+                                      rest=due)
 
 
 def storno_lead(*, credits: int, fee: bool) -> str:

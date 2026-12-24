@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Banknote, CreditCard, MailCheck, Redo2, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
@@ -93,7 +93,11 @@ export function CardRefund({ order, money, event, onDone }: { order: number; mon
   const go = async () => {
     setRefusal(null);
     const res = await run(() => api.cardRefund(order, { payment: event.id, amount: amount.trim(), key }),
-      (e) => { setRefusal(refusalOf(e, 'Nicht gebucht.')); setKey(dialogKey()); });
+      (e) => {
+        setRefusal(refusalOf(e, 'Nicht erstattet.'));
+        // Keine Antwort des Dienstes ist keine Abweisung: derselbe Schlüssel fragt noch einmal, nie doppelt.
+        if (!(e instanceof ApiError && e.code === 'unsure')) setKey(dialogKey());
+      });
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (

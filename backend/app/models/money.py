@@ -490,3 +490,18 @@ class Reminder(Base, TimestampMixin):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     pay_until: Mapped[date] = mapped_column(Date, nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class ReminderPause(Base, TimestampMixin):
+    """«Nicht mahnen bis» an einer Rechnung – die jüngste Zeile gilt, eine ohne Tag hebt sie auf; append-only."""
+    __tablename__ = "reminder_pauses"
+    __table_args__ = (
+        CheckConstraint("until IS NULL OR length(btrim(coalesce(reason, ''))) > 0", name="reminder_pauses_reason_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    money_event_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), nullable=False, index=True)
+    until: Mapped[Optional[date]] = mapped_column(Date)
+    reason: Mapped[Optional[str]] = mapped_column(String(200))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

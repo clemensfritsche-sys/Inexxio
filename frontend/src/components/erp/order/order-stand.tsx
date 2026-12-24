@@ -27,13 +27,21 @@ function stateCfg(state: string): StatusCfg | null {
   return { label, ...tone, icon: STATE_ICON[state as keyof typeof STATE_ICON] };
 }
 
+/** Nichts offen – **wovon**? Vor der Schlussrechnung ist erst die Anzahlung oder ein Teil bezahlt, nicht der Auftrag. */
+export function settledWord(money: Money): string {
+  if (money.stage === 'invoiced' || money.cancelled) return 'beglichen';
+  const live = money.invoices.filter((i) => i.state !== 'credited');
+  if (live.some((i) => i.kind === 'deposit')) return 'Anzahlung bezahlt';
+  return live.length ? 'Teilrechnung bezahlt' : 'im Voraus bezahlt';
+}
+
 /** Derselbe Stand in einer Zeile – im zugeklappten Abschnitt. */
 export function moneyText(money: Money): string {
   const of = (v: string) => `${money.currency} ${formatAmount(v)}`;
   if (!money.state) return joined([`Total ${of(money.gross)}`, money.lines.length ? 'noch nichts gestellt' : 'noch keine Position']);
   const open = Number(money.open);
-  const said = open < 0 ? `Zu viel bezahlt ${of(money.open.replace('-', ''))}` : open > 0.05 ? `Offen ${of(money.open)}` : 'Beglichen';
-  return joined([said, money.overdue && money.due ? `fällig seit ${day(money.due)}` : null]);
+  const said = open < 0 ? `Zu viel bezahlt ${of(money.open.replace('-', ''))}` : open > 0.05 ? `Offen ${of(money.open)}` : settledWord(money);
+  return joined([said[0].toUpperCase() + said.slice(1), money.overdue && money.due ? `fällig seit ${day(money.due)}` : null]);
 }
 
 export function MoneyStand({ money }: { money: Money }) {
@@ -49,7 +57,8 @@ export function MoneyStand({ money }: { money: Money }) {
 function Balance({ money }: { money: Money }) {
   const cur = money.currency;
   const open = Number(money.open);
-  const cfg = money.state ? stateCfg(money.state) : null;
+  const stand = money.state ? stateCfg(money.state) : null;
+  const cfg = stand && money.state === 'settled' ? { ...stand, label: settledWord(money) } : stand;
   const big = { size: 20, weight: 700 } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

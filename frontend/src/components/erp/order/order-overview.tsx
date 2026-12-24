@@ -17,6 +17,7 @@ import { IdentText } from '@/components/erp/ident-text';
 import { Jump } from '@/components/erp/overview-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ORDER_MONEY_PART, useOrderMoney } from './order-money';
+import { settledWord } from './order-stand';
 import { ORDER_STEPS_PART, useOrderSteps } from './order-steps';
 
 /** So viele Striche hat der Fortschritt höchstens – bis dahin einer je Schritt. */
@@ -75,7 +76,11 @@ function moneyFigure(m: OrderMoney): { value: string; word: string } {
   if (m.cancelled && Math.abs(open) <= 0.05) return { value: whole(m.gross), word: `${m.currency} storniert` };
   if (!m.state) return { value: whole(m.gross), word: `${m.currency} Total` };
   if (open < -0.005) return { value: whole(open), word: `${m.currency} zu viel bezahlt` };
-  if (open <= 0.05) return { value: whole(m.gross), word: `${m.currency} beglichen` };
+  if (open <= 0.05) {
+    const word = settledWord(m);
+    return word === 'beglichen' ? { value: whole(m.gross), word: `${m.currency} ${word}` }
+      : { value: whole(m.paid), word: joined([`${m.currency} ${word}`, `von ${whole(m.gross)}`]) };
+  }
   return { value: whole(open), word: joined([`${m.currency} offen`, m.overdue && m.due ? `fällig seit ${dayInText(m.due)}` : `von ${whole(m.gross)}`]) };
 }
 

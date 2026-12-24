@@ -40,6 +40,7 @@ from ..domain import currency as cur
 from ..domain import iban as ib
 from ..models import Document, MoneyEvent, UserProfile, Voucher
 from . import bank, bank_explain, documents, expenses, objects, payments, record_labels, sites
+from . import money as beleg
 
 #: Die Art des Dokuments einer eingelesenen Bankdatei.
 ART = "Bankauszug"
@@ -50,11 +51,11 @@ NEAR_DAYS = 7
 
 
 def _invoice_of(db: Session, voucher: Voucher) -> Optional[int]:
-    """Die Nummer der (ersten) Rechnung eines Belegs – jede Art (E4)."""
-    row = (db.query(Document.object_id).join(MoneyEvent, MoneyEvent.document_id == Document.id)
-           .filter(MoneyEvent.voucher_id == voucher.id, MoneyEvent.kind.in_(list(money.INVOICE_KINDS)))
-           .order_by(MoneyEvent.id).first())
-    return row[0] if row else None
+    """Die Nummer der (ersten) Rechnung eines Belegs, die nicht ersetzt ist – jede Art (E4)."""
+    gone = beleg.replaced(db, voucher)
+    first = next((e for e in beleg.billed(db, voucher) if e.id not in gone), None)
+    doc = db.get(Document, first.document_id) if first is not None and first.document_id else None
+    return doc.object_id if doc is not None else None
 
 
 def _invoice_out(db: Session, voucher: Voucher, open_: Decimal) -> dict[str, Any]:

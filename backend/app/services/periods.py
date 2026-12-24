@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import policy
+from ..domain import policy, vat_return
 from ..domain.errors import Conflict
 from ..models import Period, UserProfile
 from . import sites
@@ -31,10 +31,14 @@ def closed_until(db: Session, company: int) -> Optional[date]:
         Period.company_object_id == company).scalar()
 
 
-def booking_period(db: Session, company: int, doc_date: date) -> date:
-    """►► **Die Buchungsperiode**: der Monat des Belegdatums – ist er zu, der nächste offene. ◄◄"""
+def booking_period(db: Session, company: int, doc_date: date, *, taxed: bool = False) -> date:
+    """►► **Die Buchungsperiode**: der Monat des Belegdatums – ist er zu, der nächste offene. Mit ``taxed`` (es steckt
+    geschuldete MWST darin) frühestens der erste Monat der Steuerpflicht: die Steuer einer Vorauszahlung von vorher
+    stünde sonst in keiner Abrechnung; der Beleg behält sein Datum. ◄◄"""
     closed = closed_until(db, company)
     period = clock.month_of(doc_date)
+    if taxed:
+        period = max(period, vat_return.LIABLE_FROM)
     if closed is not None and period <= closed:
         period = clock.next_month(closed)
     return period

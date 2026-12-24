@@ -3,17 +3,18 @@ import re
 import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import HTTPConnection
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from .core.config import get_settings
-from .domain.errors import Rejected, rejected
+from .domain.errors import Invalid, Rejected, rejected
 from .core import locks, outside
 from .core.actor import system_session
 from .core.database import Base
@@ -124,7 +125,33 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def _null_path(value, path: str = "") -> str | None:
+    """Der Pfad des ersten Texts mit einem Nullzeichen («lines.0.text») – oder ``None``."""
+    if isinstance(value, str):
+        return path if "\x00" in value else None
+    pairs = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    return next((found for k, v in pairs
+                 if (found := _null_path(v, f"{path}.{k}" if path else str(k))) is not None), None)
+
+
+async def no_null_characters(conn: HTTPConnection) -> None:
+    """►► **Ein Nullzeichen im Text ist eine Abweisung mit ihrem Feld** – die Datenbank kann es nicht speichern
+    (sonst 500). Eine Stelle für jede Route mit JSON; es kommt nur beim Kopieren aus fremden Dateien vor. ◄◄"""
+    if not isinstance(conn, Request) or "json" not in conn.headers.get("content-type", ""):
+        return
+    if b"\\u0000" not in await conn.body():
+        return
+    try:
+        path = _null_path(await conn.json())
+    except ValueError:
+        return                                      # kein gültiges JSON – das weist die Prüfung der Eingabe ab
+    if path is not None:
+        raise Invalid("Dieser Text enthält ein unsichtbares Zeichen, das sich nicht speichern lässt – tippe ihn neu.",
+                      field=path or None)
+
+
 app = FastAPI(
+    dependencies=[Depends(no_null_characters)],
     title=settings.app_name,
     version=settings.app_version,
     docs_url="/api/docs" if settings.debug else None,

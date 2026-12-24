@@ -365,7 +365,7 @@ def test_a_card_payment_is_never_refunded_by_hand(db, staff, ready):
     assert e.value.field == "method"
     view = payments.view(db, voucher, staff)
     assert not view["may_refund"] and view["refund_amount"] is None
-    assert view["refund_note"] == f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}"
+    assert view["refund_note"].endswith(f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}")
     with pytest.raises(Conflict) as e:
         payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
     assert e.value.code == "refund" and payments.ONLINE_REFUND in e.value.detail

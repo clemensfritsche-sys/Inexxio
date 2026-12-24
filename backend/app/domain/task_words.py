@@ -86,7 +86,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "money-send": ("Senden", None),
     "money-due": ("Mahnen", None),
     "money-collect": ("Betreibung entscheiden", None),
-    "money-refund": ("Zurückzahlen", None),
+    "money-refund": ("Zu viel bezahlt klären", None),
     "money-register": ("Steuerpflicht im Ausland klären", None),
     "money-export-proof": ("Ausfuhrnachweis ablegen", "Ausfuhrnachweise ablegen"),
     "money-pay": ("Rechnung bezahlen", "Rechnungen bezahlen"),
