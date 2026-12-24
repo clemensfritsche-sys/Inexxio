@@ -5,6 +5,7 @@ Referenzen. Davor gibt es nichts: der Entwurf lebt im Browser.
 """
 
 import json
+from dataclasses import replace
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
@@ -130,10 +131,11 @@ def search_targets(q: str = "", db: Session = DB,
     """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
     abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
     found = record_labels.numbers(db, q)
-    if q.strip():
-        found += [d.object_id for d in docs.search(db, user, q, limit=10)]
-    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-            for r in record_labels.named(db, found)]
+    # Diese Dokumente darf die Person sehen: hier heissen auch vertrauliche bei ihrem Namen.
+    mine = {d.object_id: d for d in docs.search(db, user, q, limit=10)} if q.strip() else {}
+    named = [replace(r, name=record_labels.document_name(mine[r.object_id])) if r.object_id in mine else r
+             for r in record_labels.named(db, found + list(mine))]
+    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label) for r in named]
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])
