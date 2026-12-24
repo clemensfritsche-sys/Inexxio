@@ -6,8 +6,8 @@ von einer fremden Adresse, im Kleid von Google. Hier schickt ihn **das Haus**: d
 (``mail_layout.compose``), aus dem Postfach der Gesellschaft zum Land des Besuchers
 (``newsletter.sending_channel``).
 
-**Für Personal schickt ihn Firebase** (``by_firebase``): direkt an die Adresse der Person, ohne Kopie im
-Postfach der Gesellschaft, das mehrere lesen. Der Server stösst es an, die Antwort bleibt für alle dieselbe.
+**Für Personal schickt ihn Firebase** (``by_firebase``): direkt an die Adresse der Person, nicht über
+das Postfach der Gesellschaft. Der Server stösst es an, die Antwort bleibt für alle dieselbe.
 
 **Nichts scheitert still, nichts hängt daran**: ist kein Postfach verbunden oder geht die Mail
 nicht hinaus, sagt ``send`` ``False`` – dann schickt die Oberfläche den Link wie bisher über
@@ -114,14 +114,15 @@ def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layo
 def send(db: Session, email: str, country: str | None = None, lang: str = "de") -> bool:
     """►► Den Anmeldelink im Kleid des Hauses schicken. ``False`` = nicht hinausgegangen
     (kein Postfach, Firebase oder Gmail nicht erreichbar) – die Oberfläche nimmt dann den Weg
-    über Firebase. ◄◄ Personal bekommt ihn von Firebase (``by_firebase``)."""
-    if for_staff(db, email):
-        return by_firebase(email, lang)
+    über Firebase. ◄◄ Personal bekommt ihn von Firebase (``by_firebase``); gefragt wird erst nach dem
+    Postfach, damit die Antwort auch ohne eines für alle dieselbe ist."""
     from . import mailbox
     from .newsletter import sending_channel
     channel = sending_channel(db, country)
     if channel is None:
         return False
+    if for_staff(db, email):
+        return by_firebase(email, lang)
     try:
         link = make_link(email, lang)
     except Exception as exc:  # Firebase nicht erreichbar oder Adresse abgewiesen

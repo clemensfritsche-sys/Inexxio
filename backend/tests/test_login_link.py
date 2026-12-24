@@ -72,6 +72,14 @@ def test_without_a_mailbox_the_answer_says_so(world, monkeypatch):
     assert res.json() == {"sent": False} and world.out == [] and world.asked == []
 
 
+def test_without_a_mailbox_staff_gets_the_same_answer(world, monkeypatch, make_person):
+    """Ohne Postfach ist die Antwort auch für Personal ``sent=false`` (der Browser schickt den Link)."""
+    monkeypatch.setattr(nl, "sending_channel", lambda _db, _c=None: None)
+    monkeypatch.setattr(login_link, "by_firebase", lambda *_a: True)
+    res = world.client.post("/api/v1/auth/link", json={"email": make_person("employee").email})
+    assert res.json() == {"sent": False}
+
+
 def test_a_failing_firebase_or_gmail_falls_back(world, monkeypatch):
     """Erzeugt Firebase keinen Link oder weist Gmail ab: ``sent=false`` statt eines Fehlers."""
     def broken(_email, _lang="de"):
@@ -123,7 +131,7 @@ def test_every_language_has_every_word():
 def test_staff_gets_the_link_from_firebase_and_nobody_can_tell(world, monkeypatch, make_person, who):
     """Für Personal (und die Adresse des ersten Admins) geht der Link nicht durch das Postfach der
     Gesellschaft; die Antwort ist dieselbe wie für alle. Geht er nicht hinaus, sagt sie es – dann
-    schickt ihn der Browser. Bug-Form: er lag im gemeinsamen Postfach."""
+    schickt ihn der Browser. Bug-Form: er ging über das Postfach der Gesellschaft."""
     from app.core import auth
     if who == "first":
         email = _email()

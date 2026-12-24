@@ -173,8 +173,8 @@ def get_current_user(
     credentials_: HTTPAuthorizationCredentials = Depends(security),
     db: Session = DB,
 ) -> UserProfile:
-    """Die angemeldete Person. Nur ein ungültiges Token oder eine abgelaufene Anmeldung ist 401 – ein Fehler beim Anlegen oder
-    Abgleichen bleibt ein Serverfehler."""
+    """Die angemeldete Person. Nur ein ungültiges Token oder eine abgelaufene Anmeldung ist 401 – ein
+    Fehler beim Anlegen oder Abgleichen bleibt ein Serverfehler."""
     acting = ACTING.get()
     if acting is not None:
         act(db, "person", acting.object_id, "handgriff")
