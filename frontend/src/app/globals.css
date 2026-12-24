@@ -1569,8 +1569,6 @@ body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
 .erp-wave.is-right { position: fixed; top: var(--site-header-h, 64px); bottom: 0; left: 0; right: env(safe-area-inset-right, 0px); z-index: 46; }
 html[data-embed] .erp-wave.is-right { top: 0; }
 .erp-wave.is-right:not([data-wave='rest']) { z-index: 58; }
-/* Weisser Saum: über einem roten Knopf am rechten Rand einer Kachel bleibt das «+» ein eigenes Ding. */
-.erp-wave.is-right > svg path { stroke: var(--bg-1); stroke-width: 3px; }
 .erp-wave > [data-wave-scrim] { background: var(--bg-dark) !important; }
 .erp-wave.is-away { visibility: hidden; }
 .erp-wave.is-away * { visibility: hidden !important; pointer-events: none !important; }

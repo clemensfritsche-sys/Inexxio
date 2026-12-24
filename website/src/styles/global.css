@@ -442,12 +442,11 @@ html[data-site]::-webkit-scrollbar-thumb:hover { background-color: rgba(10, 10, 
 }
 
 /* ►►► Das «+» für Personal (scripts/capture.ts) – nur angemeldetes Personal sieht es: dieselbe rote Wölbung wie im ERP
-   (`lib/wave`, `PLUS`), mit weissem Saum; offen eine graue Form, bis der Rahmen mit /erp/erfassen bereit ist. ◄◄◄ */
+   (`lib/wave`, `PLUS`); offen eine graue Form, bis der Rahmen mit /erp/erfassen bereit ist. ◄◄◄ */
 .ix-capture { --wave-ink: var(--red); --wave-paper: var(--white); position: fixed; inset: 0 env(safe-area-inset-right, 0px) 0 0; z-index: 45; }
 .ix-capture:not([data-wave='rest']) { z-index: 2147482999; }
 /* Niedriges Fenster (Handy quer): neben dem Körper mit Menü und Anrufen bleibt kein Platz – ein Tipp träfe das Falsche. */
 @media (max-height: 519px) { .ix-capture[data-wave='rest'] { display: none; } }
-.ix-capture > svg path { stroke: var(--white); stroke-width: 3px; }
 .ix-capture > [data-wave-scrim] { background: var(--ink) !important; }
 .ix-capture > [data-wave-grip] { padding: 0; border: 0; background: none; cursor: pointer; outline-offset: -8px; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .ix-capture[data-wave='rest']:has(> [data-wave-grip]:hover) { --wave-ink: var(--red-hover); } }
