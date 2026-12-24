@@ -472,7 +472,7 @@ function RejectOffer({ token, view, name, onMail }: {
 
 /** Das Papier: A4-HTML, wie es hinausging; ein PDF oder Bild steht, wie es ist; sonst ein Knopf. */
 function Body({ view }: { view: View }) {
-  if (view.html) return <Paper html={view.html} label={titleOf(view)} payable={!view.replaced} />;
+  if (view.html) return <Paper html={view.html} label={titleOf(view)} pdf={view.pdf_url} payable={!view.replaced} />;
   if (!view.url) return null;
   return (
     <div className={css.wrap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginTop: 32 }}>

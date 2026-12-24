@@ -349,5 +349,6 @@
   "Deutsche Fassung": "German version",
   "Der Text lässt sich gerade nicht laden.": "The text cannot be loaded right now.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Please reload the page in a moment.",
-  "Als PDF speichern": "Save as PDF"
+  "Als PDF speichern": "Save as PDF",
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "The PDF cannot be created right now. Please reload the page and try again."
 }

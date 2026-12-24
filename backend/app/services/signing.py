@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
-from . import a4, documents, people
+from . import a4, documents, paper_pdf, people
 from ..domain import tongue
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
@@ -108,12 +108,13 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     at = documents.hanging_at(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
     html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
+    url = documents.file_url(db, doc)
     mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
     can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
            and not _closed(db, doc, sigs, at) else [])
     return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
             "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
-            "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
+            "url": None if html else url, "pdf_url": paper_pdf.link(url, html), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
             "actions": can, "hangs_at": at}

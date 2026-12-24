@@ -138,6 +138,10 @@
         "source": "/api/v1/attachments/**",
         "headers": [
           {
+            "key": "Cache-Control",
+            "value": "private, no-store"
+          },
+          {
             "key": "Content-Security-Policy",
             "value": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; media-src 'self'; form-action 'none'; base-uri 'none'"
           }

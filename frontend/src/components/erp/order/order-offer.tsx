@@ -151,7 +151,7 @@ export function PreviewSheet({ word, html, onClose }: { word: string; html: stri
   return (
     <Sheet label={`Vorschau: ${word}`} onClose={onClose}>
       <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {all.map((h, n) => <Paper key={n} html={h} label={`Vorschau: ${word}`} printable={false} />)}
+        {all.map((h, n) => <Paper key={n} html={h} label={`Vorschau: ${word}`} />)}
       </div>
     </Sheet>
   );

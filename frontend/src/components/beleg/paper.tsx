@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useT } from '@/lib/lang';
-import { printFrame } from '@/lib/print-paper';
+import { api } from '@/lib/api';
+import { useAction } from '@/lib/use-action';
 import css from './beleg.module.css';
 
 /**
@@ -21,13 +22,13 @@ export function StageWord({ word }: { word: string }) {
 
 /**
  * Nur für den Bildschirm: Luft um die Blätter, damit ihr Schatten nicht am Rand des iframe
- * endet. Der Druck bleibt das Dokument des Servers, unverändert.
+ * endet.
  */
 const FRAME_STYLE =
   '<style>@media screen{body{padding:32px 0 48px}}' +
   '@media screen and (max-width:860px){body{padding:16px 16px 32px}}</style>';
 
-/** Eine ersetzte Rechnung fordert nichts mehr: ihr Zahlteil steht nicht mehr da, auch nicht im Druck. */
+/** Eine ersetzte Rechnung fordert nichts mehr: ihr Zahlteil steht nicht mehr da – im PDF lässt ihn der Server weg. */
 const NO_SLIP = '<style>.slip{display:none!important}</style>';
 
 function framed(html: string, payable: boolean): string {
@@ -37,22 +38,52 @@ function framed(html: string, payable: boolean): string {
 }
 
 /**
+ * **«Als PDF speichern»** – zuerst holen (der Server braucht einen Moment, und scheitert es, steht hier der Grund statt
+ * einer leeren Seite), dann lädt der Browser die Adresse selbst: nur so legt auch Safari auf dem iPhone die Datei
+ * mit ihrem Namen ab. Als Download, nicht als Seitenwechsel: scheitert der zweite Abruf, bleibt die Seite stehen.
+ */
+function SavePdf({ url }: { url: string }) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+  const save = () => run(async () => {
+    const link = document.createElement('a');
+    link.href = await api.readyPdf(url);
+    link.download = '';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
+  return (
+    <>
+      {error && (
+        <p className={css.err} role="alert" style={{ margin: '0 auto 24px', padding: '0 64px' }}>
+          {t('Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.')}
+        </p>
+      )}
+      <button type="button" className={css.dl} onClick={() => void save()} disabled={busy} aria-busy={busy}
+        aria-label={t('Als PDF speichern')} data-tip={t('Als PDF speichern')} data-tip-pos="left">
+        {busy ? <span className="ix-spinner ix-spinner--ink" /> : <Download size={22} strokeWidth={1.75} />}
+      </button>
+    </>
+  );
+}
+
+/**
  * ►►► **Das Papier – das Dokument, wie der Server es eingefroren hat.** ◄◄◄
  *
  * Hier wird nichts nachgebaut: das A4-HTML (`services/a4.py`) steht in einem
  * `<iframe srcdoc>`, so hoch wie sein Inhalt, alle Seiten untereinander. Ohne Skripte
- * (`sandbox`); «Als PDF speichern» ist der Druck des Browsers über genau diesen Rahmen (die
- * Vorlage trägt ihren A4-Druckstil selbst). **EIN Betrachter** für die Dokumentseite `/dokument`
+ * (`sandbox`); «Als PDF speichern» lädt das PDF, das der Server aus demselben HTML macht (`services/paper_pdf`) –
+ * nie der Druck des Browsers: das iPhone setzt dort eigene Ränder, das Blatt bricht um. **EIN Betrachter** für die Dokumentseite `/dokument`
  * und das ERP (`document-detail.DocumentPaper`: Datensatz, Entwurf, Vorschau eines Belegs).
  */
-export function Paper({ html, label, printable = true, payable = true }: {
+export function Paper({ html, label, pdf, payable = true }: {
   html: string; label: string;
-  /** «Als PDF speichern» – nur ein ausgestelltes Papier, nie ein Entwurf oder eine Vorschau. */
-  printable?: boolean;
+  /** «Als PDF speichern» – die Adresse vom Server (`pdf_url`); ein Entwurf oder eine Vorschau hat keine. */
+  pdf?: string | null;
   /** `false`: ohne Zahlteil – eine ersetzte Rechnung auf der Seite des Links. */
   payable?: boolean;
 }) {
-  const t = useT();
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Eine A4-Seite als Platz von Anfang an – der Inhalt verschiebt beim Laden nichts darunter.
   const [height, setHeight] = useState(1180);
@@ -76,17 +107,10 @@ export function Paper({ html, label, printable = true, payable = true }: {
     frame.current?.contentDocument?.fonts?.ready.then(measure).catch(() => undefined);
   }, [measure]);
 
-  const print = useCallback(() => { if (frame.current) printFrame(frame.current); }, []);
-
   return (
     <div className={css.paperZone}>
       <div className={css.paper}>
-        {printable && (
-          <button type="button" className={css.dl} onClick={print}
-            aria-label={t('Als PDF speichern')} data-tip={t('Als PDF speichern')} data-tip-pos="left">
-            <Download size={22} strokeWidth={1.75} />
-          </button>
-        )}
+        {pdf && <SavePdf url={pdf} />}
         <iframe ref={frame} title={label} srcDoc={doc} onLoad={onLoad}
           sandbox="allow-same-origin allow-modals" className={css.frame} style={{ height }} />
       </div>

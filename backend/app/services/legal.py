@@ -307,6 +307,19 @@ def for_visitor(db, kind: str, country: Optional[str],
     return None, documents.file_url(db, doc), values
 
 
+def html_of(db, doc: Any) -> Optional[str]:
+    """Ein Rechtstext aus der Vorlage (Markdown) – gesetzt wie auf der Website, mit den Angaben des Betreibers;
+    ``None``: das Dokument ist keiner."""
+    from . import a4, documents
+    kind = (doc.facts or {}).get("kind")
+    raw = documents.raw_of(db, doc) if doc.mime == MARKDOWN and kind in KINDS else None
+    if raw is None:
+        return None
+    values = of_operator(db)
+    text = parse(kind, valid_from_of(doc), fill(raw.decode("utf-8", "replace"), values))
+    return a4.standalone(text, sender=sender_line(values))
+
+
 def outdated(db, company: Any, kind: str) -> Optional[date]:
     """►► **Gilt eine neuere Vorlage als die im Pflichtfeld?** – ihr Datum, oder ``None``. ◄◄ Nur für ein
     Dokument, das selbst aus der Vorlage stammt (``facts.template``); ein eigenes (PDF) wählt der Mensch."""

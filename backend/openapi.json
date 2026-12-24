@@ -2107,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2149,6 +2149,18 @@
               "title": "Nr"
             },
             "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."
+          },
+          {
+            "name": "pdf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments).",
+              "default": false,
+              "title": "Pdf"
+            },
+            "description": "Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments)."
           }
         ],
         "responses": {
@@ -3911,6 +3923,79 @@
                 "schema": {
                   "$ref": "#/components/schemas/LegalOut"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/legal/{kind}/pdf": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Legal Pdf",
+        "description": "**Derselbe Rechtstext als PDF** (``pdf_url`` von ``GET /legal/{kind}``).",
+        "operationId": "legal_pdf_api_v1_public_legal__kind__pdf_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -26277,6 +26362,18 @@
             ],
             "title": "File Url"
           },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url",
+            "description": "Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``)."
+          },
           "filename": {
             "anyOf": [
               {
@@ -28340,6 +28437,18 @@
               }
             ],
             "title": "File Url"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url",
+            "description": "Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``)."
           },
           "filename": {
             "anyOf": [
@@ -31073,6 +31182,18 @@
               }
             ],
             "title": "Html"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url",
+            "description": "Derselbe Text als PDF zum Herunterladen – nur mit ``html``."
           },
           "url": {
             "anyOf": [
@@ -38696,6 +38817,18 @@
               }
             ],
             "title": "Html"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Url",
+            "description": "Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``)."
           },
           "url": {
             "anyOf": [

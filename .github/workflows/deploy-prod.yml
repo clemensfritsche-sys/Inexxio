@@ -57,8 +57,9 @@ jobs:
       min_instances: 0
       max_instances: 2
       cpu: '1'
-      # 1 Gi seit 28.11.2026: Alarm «Memory limit of 512 MiB exceeded with 568 MiB used».
-      memory: 1Gi
+      # Das ERP (bis rund 570 MB, Alarm vom 28.11.2026) und daneben Chromium für ein PDF (rund 240 MB,
+      # app/services/paper_pdf.py) – mit Luft: reicht der Speicher nicht, startet der ganze Dienst neu.
+      memory: 2Gi
       web_workers: 1
       firebase_project_id: inexxio-prod
       # STRIPE_PUBLISHABLE_KEY kommt auf prod aus dem Secret Manager (Eingabe leer).

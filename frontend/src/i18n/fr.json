@@ -349,5 +349,6 @@
   "Deutsche Fassung": "Version allemande",
   "Der Text lässt sich gerade nicht laden.": "Le texte ne peut pas être chargé pour le moment.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Veuillez recharger la page dans un instant.",
-  "Als PDF speichern": "Enregistrer en PDF"
+  "Als PDF speichern": "Enregistrer en PDF",
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Le PDF ne peut pas être créé pour le moment. Veuillez recharger la page et réessayer."
 }
