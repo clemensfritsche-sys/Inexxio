@@ -78,18 +78,18 @@ def paid_of(c: camt.Credit | camt.Debit, voucher: Voucher) -> Optional[tuple[Dec
 
 
 class _ByHand:
-    """►► **«Vielleicht schon von Hand erfasst»** ◄◄ – dieselbe Zahlung einmal von Hand (ohne Referenz der Bank) und
-    noch einmal aus der Datei stünde doppelt im Journal. Je Zeile höchstens eine Zahlung von Hand, jede Zahlung von
-    Hand höchstens einmal; mehr als eine Warnung ist es nie."""
+    """►► **«Vielleicht schon erfasst»** ◄◄ – dieselbe Zahlung einmal von Hand (ohne Referenz der Bank) oder unter einem anderen
+    Schlüssel und noch einmal aus der Datei stünde doppelt im Journal. Je Zeile höchstens eine erfasste Zahlung, jede
+    höchstens einmal; mehr als eine Warnung ist es nie."""
 
     def __init__(self, db: Session, chosen: Iterable[str], rows: Iterable[camt.Credit | camt.Debit]) -> None:
         self.db, self.chosen, self.used = db, set(chosen), set[int]()
         self.keys = {r.key for r in rows}
         #: Was in einer erklärten Bankzeile steckt, kam von der Bank (nur die erste ihrer Zahlungen trägt die Referenz).
-        self.banked: Optional[set[int]] = None
+        self.banked: Optional[dict[int, set[str]]] = None
 
-    def why(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
-        return self._same_reference(row, voucher.company_object_id) or self._near(row, voucher, amount)
+    def why(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal, bill: Optional[int] = None) -> Optional[str]:
+        return self._same_reference(row, voucher.company_object_id) or self._near(row, voucher, amount, bill)
 
     def _same_reference(self, row: camt.Credit | camt.Debit, company: int) -> Optional[str]:
         """►► **Die Bank nannte diese Referenz schon einmal, mit anderem Tag oder Betrag** ◄◄ – meint sie dieselbe Buchung oder eine
@@ -101,21 +101,28 @@ class _ByHand:
         return known and (f"Vielleicht schon erfasst: die Bank nannte die Referenz «{ref}» schon einmal, mit anderem Tag oder "
                           f"Betrag. Nur wählen, wenn es eine zweite Zahlung ist.")
 
-    def _near(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
+    def _near(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal, bill: Optional[int]) -> Optional[str]:
+        """Derselbe Betrag an derselben Rechnung: von Hand in diesen Tagen – oder aus einer anderen Bankdatei am selben Tag, unter
+        einem anderen Schlüssel (die Einzelheiten einer verteilten Sammelzeile; eine Referenz, die nur die Anzeige nennt)."""
         if self.banked is None:
-            self.banked = {i for x in bank_explain.explanations(self.db, voucher.company_object_id) for i in x.event_ids}
+            self.banked = bank_explain.banked(self.db, voucher.company_object_id)
         events = payments.events_of(self.db, voucher)
         undone = {e.reverses_id for e in events if e.reverses_id is not None}
         lines = payments.lines_by_event(self.db, events)
         for e in events:
-            if (e.kind == money.PAYMENT and not e.reference and e.id not in undone | self.used | self.banked
-                    and e.method != money.ONLINE and abs((e.doc_date - row.day).days) <= NEAR_DAYS
-                    and payments.gross_of(lines[e.id]) == amount):
-                self.used.add(e.id)
-                if row.key in self.chosen:
-                    return None
-                return (f"Vielleicht schon erfasst: am {clock.day(e.doc_date)} ist von Hand derselbe Betrag gebucht "
-                        f"(Journal {e.journal_no}).")
+            if (e.kind != money.PAYMENT or e.id in undone | self.used or e.method == money.ONLINE
+                    or payments.gross_of(lines[e.id]) != amount):
+                continue
+            keys = {*self.banked.get(e.id, ()), *([e.reference] if e.reference else [])}
+            if keys & self.keys or abs((e.doc_date - row.day).days) > (0 if keys else NEAR_DAYS):
+                continue                         # die Datei nennt beide: es sind zwei
+            if keys and None not in (bill, e.pays_id) and e.pays_id != bill:
+                continue                         # die Bank bezahlte eine andere Rechnung dieses Lieferanten
+            self.used.add(e.id)
+            if row.key in self.chosen:
+                return None
+            how = "aus einer anderen Bankdatei" if keys else "von Hand"
+            return f"Vielleicht schon erfasst: am {clock.day(e.doc_date)} ist {how} derselbe Betrag gebucht (Journal {e.journal_no})."
         return None
 
 
@@ -284,7 +291,7 @@ def _debit_rows(db: Session, company: int, debits: list[camt.Debit], hand: _ByHa
         state = KNOWN if known else UNMATCHED if why else MATCHED
         paid = paid_of(d, voucher) if voucher is not None else None
         if state == MATCHED and voucher is not None and paid is not None:
-            why = hand.why(d, voucher, paid[0])
+            why = hand.why(d, voucher, paid[0], bill.id if bill is not None else None)
             state = MAYBE if why else MATCHED
         row = {"key": d.key, "day": d.day, "amount": f"{d.amount:.2f}", "currency": d.currency,
                "instructed": (f"{d.instructed[0]:.2f} {d.instructed[1]}" if d.instructed else None),

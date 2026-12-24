@@ -132,7 +132,7 @@ def _entry_lines(entry: ET.Element, rows: Sequence[camt.Credit | camt.Debit], cu
     whole, back = _signed(total[0], side), camt.is_reversal(entry)
     txs: list[Optional[ET.Element]] = [*camt.details(entry)] or [None]
     first = min(r.key for r in rows)                 # nie «die erste der Datei»: die Reihenfolge kann ändern
-    mark = camt.text(entry, "AcctSvcrRef") or first
+    mark = camt.text(entry, "AcctSvcrRef") or min(camt.unnumbered(r.key) for r in rows)
     fact = f"{mark}|{booked_on}|{whole}{'|R' if back else ''}"
     keys[fact] += 1
     ident = hashlib.sha256(f"{fact}|{keys[fact]}".encode()).hexdigest()

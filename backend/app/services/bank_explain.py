@@ -21,13 +21,12 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import func, or_, text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..core import clock, reading
 from ..domain import bank as rules
 from ..domain import bank_words as bw
-from ..domain import camt
 from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -90,13 +89,23 @@ def explained_keys(db: Session, company: int, keys: Iterable[str]) -> set[str]:
     return {k for i, k in rows if i in done}
 
 
+def banked(db: Session, company: int) -> dict[int, set[str]]:
+    """Je Zahlung, die in einer erklärten Bankzeile steckt, die Schlüssel dieser Zeilen – auch die, die selbst keine Referenz trägt."""
+    said = [x for x in explanations(db, company) if x.event_ids]
+    keys = dict(db.query(BankLine.id, BankLine.key).filter(BankLine.id.in_({i for x in said for i in x.line_ids})).all()) if said else {}
+    out: dict[int, set[str]] = {}
+    for x in said:
+        for i in x.event_ids:
+            out.setdefault(i, set()).update(keys[n] for n in x.line_ids if n in keys)
+    return out
+
+
 def used_keys(db: Session, company: int, reference: str) -> list[str]:
     """Die Schlüssel mit dieser Referenz der Bank, die schon eine Zahlung oder eine erklärte Bankzeile tragen."""
-    def same(column: Any) -> Any:
-        return or_(column == reference, column.startswith(f"{reference}{camt.MARK}", autoescape=True))
-    booked = [k for (k,) in db.query(MoneyEvent.reference).filter(MoneyEvent.company_object_id == company, same(MoneyEvent.reference))]
+    same = payments.same_reference
+    booked = [k for (k,) in db.query(MoneyEvent.reference).filter(MoneyEvent.company_object_id == company, same(MoneyEvent.reference, reference))]
     lines = [k for (k,) in db.query(BankLine.key).join(BankAccount, BankAccount.id == BankLine.account_id).filter(
-        BankAccount.company_object_id == company, BankAccount.is_active, BankLine.reversal.is_(False), same(BankLine.key))]
+        BankAccount.company_object_id == company, BankAccount.is_active, BankLine.reversal.is_(False), same(BankLine.key, reference))]
     return sorted({*booked, *explained_keys(db, company, lines)})
 
 

@@ -46,7 +46,9 @@
 - **Der Schlüssel einer Buchung** entsteht an einer Stelle (`camt.numbered`): die Referenz der Bank und eine Prüfsumme über Richtung,
   Buchungstag, Betrag und Währung. Zahlung und Bankzeile tragen denselben, in jeder Datei und Reihenfolge (Tagesauszug, Monat, camt.054);
   nur ganz gleiche Buchungen einer Datei zählt er. Nennt eine spätere Datei eine schon gebuchte Referenz mit anderem Tag oder Betrag, fragt
-  das ERP («Vielleicht schon erfasst»), statt zu buchen. Gezeigt wird die Referenz ohne Prüfsumme (`camt.shown_key`).
+  das ERP («Vielleicht schon erfasst»), statt zu buchen. Es fragt auch, wenn an derselben
+  Rechnung am selben Tag derselbe Betrag schon aus einer anderen Bankdatei gebucht ist (eine verteilte Sammelzeile, dann ihre
+  Einzelheiten). Ohne Referenz der Bank zählen Valuta, Zahlungsreferenz, Name und Konto, nie die laufende Nummer (`NtryRef`). Gezeigt wird die Referenz ohne Prüfsumme (`camt.shown_key`).
 - **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin
   hinzu; entfernt = von vorn einlesen.
 - Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im

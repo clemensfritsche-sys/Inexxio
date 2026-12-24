@@ -628,7 +628,9 @@ def test_a_part_of_a_bank_line_is_never_taken_for_by_hand(db, staff, firm):
     done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
     second = db.get(MoneyEvent, done.event_ids[1])
     line_ = type("Row", (), {"day": second.doc_date, "key": "x"})()
-    assert second.reference is None and bank_file._ByHand(db, [], []).why(line_, b, D("108.10")) is None
+    assert second.reference is None and "von Hand" not in bank_file._ByHand(db, [], []).why(line_, b, D("108.10"))
+    here = type("Row", (), {"key": db.get(BankLine, row["id"]).key})()            # die Zeile steht in dieser Datei: es sind zwei
+    assert bank_file._ByHand(db, [], [here]).why(line_, b, D("108.10")) is None
     hand = sold(db, staff, "100.00")
     payments.record(db, staff, hand, day=second.doc_date, amount=D("108.10"), method="bank")
     assert "von Hand" in bank_file._ByHand(db, [], []).why(line_, hand, D("108.10"))
