@@ -205,7 +205,7 @@ def i21(db: Session) -> list[str]:
 
 
 @_check("I22", "Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung je Satz",
-        "R61 – je Beleg mit Schlussrechnung: Σ Netto und Σ Steuer der Zeilen aller Rechnungen (Anzahlung, "
+        "R61 – je Beleg mit Schlussrechnung (die ersetzte zählt nicht): Σ Netto und Σ Steuer der Zeilen aller Rechnungen (Anzahlung, "
         "Teil – ohne die, die davor ganz gutgeschrieben wurden –, Schluss) je Steuercode = die Aufteilung der Positionen am Steuertag der Schlussrechnung "
         "(``domain/money.split``), auf den Rappen.")
 def i22(db: Session) -> list[str]:
@@ -219,6 +219,8 @@ def i22(db: Session) -> list[str]:
          WHERE e.kind = 'invoice' AND EXISTS (
                SELECT 1 FROM money_events d WHERE d.voucher_id = e.voucher_id
                   AND d.kind IN ('deposit', 'partial'))
+           AND NOT EXISTS (                                     -- die ersetzte zählt nicht, ihre Nachfolgerin schon
+               SELECT 1 FROM money_events n WHERE n.voucher_id = e.voucher_id AND n.kind = 'invoice' AND n.id > e.id)
          ORDER BY 1""")).mappings().all()
     out = []
     for f in finals:

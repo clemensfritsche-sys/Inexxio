@@ -1643,9 +1643,11 @@ def _invoice_of_payment(db: Session, voucher: Voucher, event: MoneyEvent) -> Opt
         return None
     papers = {d.id: d for d in db.query(Document).filter(Document.id.in_([e.document_id for e in bills]))}
     named = invoice_number_of(event.reference) if event.reference else None
+    finals = [e for e in bills if e.kind == money.INVOICE]
     for e in bills:
         if named is not None and papers[e.document_id].object_id == named:
-            return papers[e.document_id]
+            # Bezahlt mit der Referenz einer ersetzten Rechnung: es gilt die neue.
+            return papers[(finals[-1] if e.kind == money.INVOICE else e).document_id]
     states = reminders.states(db, [voucher], until=event.id - 1).get(voucher.id, [])
     first = next((s for s in states if s.owed and s.event.document_id), None)
     return papers.get(first.event.document_id) if first is not None else papers[bills[-1].document_id]

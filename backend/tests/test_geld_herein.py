@@ -134,9 +134,13 @@ def test_a_partial_credit_stays_a_discount_and_says_so(db, staff):
     final, _ = invoices.release(db, staff, order.object_id, ServiceIn())
     assert _gross(db, final) == D("756.70")
     shown = beleg.view(db, order.object_id, staff)["invoices"]
-    assert "schon abgezogen" in shown[0]["credit_whole"] and shown[1]["credit_whole"] is None
-    # Nach der Schlussrechnung ganz gutgeschrieben: das Papier bleibt richtig, die Arbeit steht nicht wieder still.
-    _credit(db, staff, order, doc)
+    # Nach der Schlussrechnung ganz zurücknehmen geht nicht mehr: ihr Betrag fehlte auf beiden Papieren.
+    assert "schon abgezogen" in shown[0]["credit_whole_why"] and shown[1]["credit_whole_why"] is None
+    with pytest.raises(Invalid) as no:
+        _credit(db, staff, order, doc)
+    assert no.value.field == "mode"
+    # Ein Nachlass bleibt möglich, und die Arbeit steht nicht wieder still.
+    _credit(db, staff, order, doc, "100")
     assert offers.order_lock(db, order) is None and order_next.standing(db, order).stage is None
     _ok(db, "I22")
 

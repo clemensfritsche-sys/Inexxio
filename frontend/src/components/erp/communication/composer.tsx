@@ -863,16 +863,17 @@ function Closing({ value, signature, onChange }: {
 }
 
 /** **Die Papiere der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4), Gutschrift,
- *  Mahnung und – beim Storno – alle seine Papiere (E5a). */
+ *  Mahnung und – beim Storno und beim Ersetzen – alle ihre Papiere (E5a). */
 async function paperPreview(i: InvoiceDraft): Promise<string[]> {
-  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, reminder } = paperBody(i);
+  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, replace, reference, reminder } = paperBody(i);
   const nr = i.order.object_id;
   if (paper === 'cancel' && cancel) return ((await api.cancelPreview(nr, cancel)).papers ?? []).map((p) => p.html);
+  if (paper === 'replace' && replace) return (await api.replacePreview(nr, replace)).papers.map((p) => p.html);
   const one = paper === 'offer' ? api.offerPreview(nr, { valid_until })
-    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to })
+    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to, reference })
       : paper === 'credit' && credit ? api.creditPreview(nr, credit)
         : paper === 'reminder' && reminder ? api.reminderPreview(nr, reminder)
-          : api.invoicePreview(nr, { service_from, service_to });
+          : api.invoicePreview(nr, { service_from, service_to, reference });
   return [(await one).html];
 }
 

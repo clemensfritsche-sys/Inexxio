@@ -121,8 +121,16 @@ def gratis(db: Session, voucher: Optional[Voucher]) -> bool:
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
-    """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – höchstens eine."""
+    """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – es gilt höchstens eine: jede weitere ersetzt
+    die davor (``replaced``)."""
     return [e for e in billed(db, voucher) if e.kind == money.INVOICE]
+
+
+def replaced(db: Session, voucher: Optional[Voucher]) -> dict[int, MoneyEvent]:
+    """►► **Welche Rechnung welche ersetzt** – Ereignis der alten → die neue. Abgeleitet: eine zweite Rechnung am Schluss gibt es
+    nur über «Rechnung ersetzen» (``services/replacing``; ``invoices.issue_problem`` hält jede andere). ◄◄"""
+    finals = issued(db, voucher)
+    return {old.id: new for old, new in zip(finals, finals[1:])}
 
 
 def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -434,8 +442,9 @@ def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
         return gone
     done = billed(db, voucher)
     if done:
-        word = money.EVENT_WORDS.get(done[0].kind, "Rechnung")
-        return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, done[0]))}) – "
+        first = next(e for e in done if e.id not in replaced(db, voucher))
+        word = money.EVENT_WORDS.get(first.kind, "Rechnung")
+        return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, first))}) – "
                 f"Positionen ändern sich nicht mehr; korrigiert wird mit einer Gutschrift.")
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
@@ -836,7 +845,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             **invoices.issue_words(money.totals(split, currency)["gross"], [ln.tax_code for ln in rows]),
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
-            "why": why, **payments.view(db, voucher, viewer),
+            "why": why, "reference": invoices.last_reference(db, order, voucher),
+            **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
             "sample_hint": finish.sample_hint(db, order, voucher, rows),

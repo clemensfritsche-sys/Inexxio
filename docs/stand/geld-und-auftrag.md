@@ -122,7 +122,22 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   aus `reminders.open_after_credit`);
 - eine **ganz gutgeschriebene Anzahlung oder Teilrechnung zählt nicht mehr** (`money.counted`): sie wird nicht abgezogen, lässt sich neu
   stellen und gibt die Arbeit nicht frei; nur zum Teil gutgeschrieben zählt sie weiter – den Unterschied sagt der Satz am Formular
-  (`credits.credit_effect`). Steht die Schlussrechnung schon, bleibt ihr Abzug;
+  (`credits.credit_effect`). Hat die Schlussrechnung sie schon abgezogen, lässt sie sich nicht mehr ganz gutschreiben – zuerst die
+  Schlussrechnung ersetzen oder gutschreiben (`credits.taken_problem`);
+- **«Rechnung ersetzen»** an der Schlussrechnung, auch der Miete (`services/replacing`, `POST …/money/replace` und `…/replace/preview`):
+  für eine falsche Anschrift, Firma statt privat oder eine fehlende Bestellnummer. Ein Zug: die Gutschrift «Widerruft die Rechnung X vom …
+  ganz.», die neue Rechnung «Ersetzt die Rechnung X vom ….», eine Mail mit beiden. Positionen, Preise, Steuercode, Leistungszeitraum (war er leer:
+  das alte Rechnungsdatum), Währung und Kurs bleiben; Anschrift, Zahlungsfrist und Mahnstufen sind neu. Der Zahlteil trägt, was an der
+  alten offen war. Schon ganz gutgeschrieben (Form «Ganze Rechnung», kein Storno): es entsteht nur die neue. Es hält bei einer Rechnung, die zum Teil oder je
+  Position gutgeschrieben, ausgebucht oder über 0 ist, und wenn der Steuercode zur neuen Anschrift nicht passt (`replace_problem`). Preis, Menge,
+  Satz oder anderer Kunde: Gutschrift bzw. Storno und neuer Auftrag;
+- **welche Rechnung ersetzt ist, ist abgeleitet** (`money.replaced`: eine zweite Schlussrechnung im selben Beleg gibt es nur so). Sie
+  heisst «ersetzt», zählt nicht mehr als Guthaben (`invoices.credited`), ihre Seite `/dokument` nennt die neue und zeigt weder Zahlteil noch
+  Karte (`replacing.note`); eine Zahlung mit der alten Referenz findet den Auftrag;
+- **«Ihre Referenz»** steht freiwillig im Dialog jeder Rechnung und nur auf dem Papier (`invoices.REFERENCE` in den Angaben des Dokuments), vorbelegt
+  aus der letzten Rechnung des Auftrags (`invoices.last_reference`);
+- **keine Rechnung mit offenem Betrag ohne IBAN** der Gesellschaft (`seller.assert_payable`, Feld `company.iban`; auch Anzahlung, Teilrechnung und
+  Stornogebühr, keine Ausnahme für die Karte). Frei sind Offerte, Gutschrift, Vorschau und eine Rechnung, die schon bezahlt ist;
 - die **Stornogebühr verrechnet zuerst das Guthaben** der Partei (`FeeDraft.rest`): gedeckt ohne Zahlteil und mit dem Satz, was
   zurückgeht, sonst der Zahlteil über den Rest;
 - **«Nicht mahnen bis»** je Rechnung (`reminder_pauses`, append-only, Migration 265; `reminders.pause`, `money.pause_problem`): ein Tag, höchstens

@@ -83,6 +83,8 @@ export const qk = {
   timeOrders: (person: number, period: string) => key('time', person, 'orders', period),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
+  /** «Rechnung ersetzen»: beide Anschriften, je Rechnung und Wahl Firma oder privat. */
+  replacing: (id: number, invoice: string, business: boolean | null) => key('order', id, 'money', 'replacing', invoice, business),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */
   period: (company: number) => key('company', company, 'period'),
   /** Die offenen Posten einer eigenen Gesellschaft (E3, seitenweise) – unter der Gesellschaft. */

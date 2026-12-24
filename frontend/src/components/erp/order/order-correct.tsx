@@ -16,7 +16,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { day } from '@/lib/when';
 import { BackButton, PaperButtons, PreviewSheet } from './order-offer';
-import { useOfferPaper } from './order-paper';
+import { ReferenceField, useOfferPaper } from './order-paper';
 import { todoChanged } from '@/lib/todo';
 import { DraftSheet } from '@/components/erp/document-draft';
 import type { CancelIn, CreditIn, IssuedInvoice, Order, OrderMoney as Money } from '@/types';
@@ -45,6 +45,7 @@ const STATE_LOOK: Record<InvoiceStateKey, { tone: keyof typeof TONE; icon: Lucid
   open: { tone: 'pending', icon: Clock },
   settled: { tone: 'done', icon: CircleCheck },
   credited: { tone: 'done', icon: CircleCheck },
+  replaced: { tone: 'done', icon: CircleCheck },
 };
 
 /** Der Stand einer Rechnung als Etikett mit Wort – vom Server (`state`), die Oberfläche rechnet nichts nach. */
@@ -92,7 +93,7 @@ function creditFieldOf(field: string | null, body: CreditIn): string | null {
  */
 export function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money; inv: IssuedInvoice; onDone: () => void }) {
   const qc = useQueryClient();
-  const [mode, setMode] = useState<CreditMode>('whole');
+  const [mode, setMode] = useState<CreditMode>(inv.credit_whole_why ? 'rates' : 'whole');
   const [perLine, setPerLine] = useState<PerLine>({});
   const [perRate, setPerRate] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
@@ -114,7 +115,7 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
     if (res) mail({ paper: 'credit', credit: body, lead: res.lead });
   };
   const modes = (Object.keys(CREDIT_MODES) as CreditMode[])
-    .filter((m) => m !== 'lines' || (inv.lines_left?.length ?? 0) > 0)
+    .filter((m) => (m !== 'lines' || (inv.lines_left?.length ?? 0) > 0) && (m !== 'whole' || !inv.credit_whole_why))
     .map((m) => ({ value: m, label: CREDIT_MODES[m] }));
   const look = async () => {
     setRefusal(null);
@@ -132,6 +133,7 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
       <CreditAmounts inv={inv} mode={mode} currency={money.currency}
         perLine={perLine} setPerLine={setPerLine} perRate={perRate} setPerRate={setPerRate} errAt={errAt} />
       {effect && <Quiet>{effect}</Quiet>}
+      {inv.credit_whole_why && <Quiet>{inv.credit_whole_why}</Quiet>}
       <Segmented value={reason} onChange={setReason} options={(money.credit_reasons ?? []).map((r) => ({ value: r, label: r }))} />
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={200} required
         info="Steht auf dem Papier – die Partei muss die Minderung verstehen."
@@ -327,13 +329,15 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const [net, setNet] = useState('');
   const [kind, setKind] = useState<FeeKind | ''>('');
   const [code, setCode] = useState('');
+  const [reference, setReference] = useState(money.reference ?? '');
   const [papers, setPapers] = useState<string[] | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht storniert.');
   const mail = useOfferPaper(order);
   const body: CancelIn = { reason: reason.trim(),
     fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
-      tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null } : null };
+      tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null,
+      reference: reference.trim() || null } : null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht storniert.'));
   const at = (f: string) => (refusal?.field === f || refusal?.field === `fee.${f}` ? refusal.msg : null);
   const look = async () => {
@@ -381,6 +385,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
               {at('tax_code') && <ErrorText msg={at('tax_code') ?? ''} />}
             </div>
           )}
+          <ReferenceField value={reference} onChange={setReference} />
         </>
       )}
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (

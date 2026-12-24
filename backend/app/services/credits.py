@@ -101,18 +101,43 @@ def bills(db: Session, voucher: Optional[Voucher]) -> list[Bill]:
 
 
 def credit_effect(db: Session, voucher: Optional[Voucher], bill: Bill) -> tuple[Optional[str], Optional[str]]:
-    """►► **Was eine Gutschrift zu einer Anzahlungs- oder Teilrechnung an der Schlussrechnung ändert** – (ganz, ein
-    Teil), je ein Satz am Formular; an jeder anderen Rechnung keiner. Ganz: sie zählt nicht mehr (``money.counted``);
-    ein Teil: ein Nachlass, die Schlussrechnung zieht sie trotzdem ganz ab. ◄◄"""
-    if bill.event.kind not in money.EARLIER_KINDS or not bill.left:
+    """►► **Was eine Gutschrift danach bedeutet** – (ganz, ein Teil), je ein Satz am Formular. Anzahlungs- oder Teilrechnung
+    ganz: sie zählt nicht mehr (``money.counted``); ein Teil: ein Nachlass, die Schlussrechnung zieht sie trotzdem ganz ab.
+    Die Rechnung am Schluss ganz: der Auftrag steht ohne Rechnung da – stimmt nur die Anschrift nicht, ist «Ersetzen» der
+    Weg, auch danach noch. ◄◄"""
+    if not bill.left:
         return None, None
     name = f"{bill.word} {bill.number}"
-    if beleg.issued(db, voucher):
+    if bill.event.kind == money.INVOICE:
+        return (f"Danach gilt an diesem Auftrag keine Rechnung mehr. Stimmt nur die Anschrift oder die Bestellnummer nicht: nimm "
+                f"«Ersetzen» an der {name}, das schreibt sie gut und stellt sie neu. Das geht auch nach der Gutschrift noch."), None
+    if bill.event.kind not in money.EARLIER_KINDS:
+        return None, None
+    if _final_of(db, voucher) is not None:
         done = f"Die Schlussrechnung hat die {name} schon abgezogen – die Gutschrift ist ein Nachlass auf den Auftrag."
-        return done, done
+        return None, done
     return (f"Danach zählt die {name} nicht mehr: die Schlussrechnung zieht sie nicht ab, und du kannst sie neu stellen.",
             f"Ein Teil ist ein Nachlass auf den Auftrag: die Schlussrechnung zieht die {name} trotzdem ganz ab. War der "
             f"Betrag falsch, schreibe die ganze Rechnung gut und stelle sie neu.")
+
+
+def _final_of(db: Session, voucher: Optional[Voucher]) -> Optional[Bill]:
+    """Die Rechnung am Schluss, die noch gilt – ``None``: keine gestellt oder die letzte ganz gutgeschrieben."""
+    counted = {e.id for e in beleg.counted(db, voucher) if e.kind == money.INVOICE}
+    return next((b for b in reversed(bills(db, voucher)) if b.event.id in counted), None)
+
+
+def taken_problem(db: Session, voucher: Optional[Voucher], bill: Bill) -> Optional[str]:
+    """►► **Warum sich eine Anzahlungs- oder Teilrechnung nicht mehr ganz zurücknehmen lässt** – oder ``None``: die Rechnung am
+    Schluss hat sie schon abgezogen. Ganz gutgeschrieben fehlte ihr Betrag auf beiden Papieren. ◄◄"""
+    if bill.event.kind not in money.EARLIER_KINDS or not bill.left:
+        return None
+    final = _final_of(db, voucher)
+    if final is None or final.event.id < bill.event.id:
+        return None
+    return (f"Die {final.word} {final.number} hat die {bill.word} {bill.number} schon abgezogen. Schreibe zuerst die {final.word} "
+            f"{final.number} ganz gut, dann diese – danach stellst du sie mit «Ersetzen» an der {final.number} neu, ohne den Abzug. "
+            "Ein Nachlass geht als Betrag je Satz, kleiner als das Ganze.")
 
 
 def lines_left(db: Session, voucher: Voucher, bill: Bill) -> list[money.LineLeft]:
@@ -217,10 +242,16 @@ class CreditDraft:
     #: Was an der Rechnung nach dieser Gutschrift noch offen ist (``reminders.open_after_credit``) – der Betrag
     #: des Zahlteils (``invoices._payslip`` liest ``rest``, ``voucher``, ``bill``); 0 = kein Zahlteil.
     rest: Decimal = Decimal(0)
+    #: Die fette erste Zeile – nur, wenn eine neue Rechnung ihre ersetzt (``services/replacing``).
+    lead: str = ""
 
     @property
     def gross(self) -> Decimal:
         return sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in self.rows), Decimal(0))
+
+
+def _sum(rows: list[dict[str, str]]) -> Decimal:
+    return sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
 
 
 def _value(value: Optional[str], field_: str) -> Optional[Decimal]:
@@ -298,6 +329,9 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
     else:
         rows = _by_rates(voucher, bill, data)
     from . import reminders
+    taken = taken_problem(db, voucher, bill)
+    if taken and _sum(rows) == _sum(bill.left):
+        raise Invalid(taken, field="mode")
     found = CreditDraft(order=order, voucher=voucher, bill=beleg.billing(db, order), invoice=bill,
                         mode=data.mode, reason=reason, rows=rows, doc_date=clock.today(), lines=picked)
     found.rest = reminders.open_after_credit(db, voucher, bill.event.id, found.gross)
@@ -360,7 +394,7 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     doc = a4.Doc(word=ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(c.bill),
                  day=clock.day(c.doc_date),
                  refs=[("Auftrag", objects.obj_nr(c.order.object_id)), ("Rechnung", c.invoice.number)],
-                 facts=facts, lines=lines, currency=code, sums=sums, notes=notes,
+                 facts=facts, lead=c.lead, lines=lines, currency=code, sums=sums, notes=notes,
                  total=invoices._shown(c.gross, code), total_label="Gutschrift total",
                  payslip=payslip, sender=invoices.sender_of(company))
     return a4.render(doc)
@@ -372,6 +406,7 @@ def credit_note(db: Session, doc: Document) -> Optional[str]:
     wenn er stimmt. Darum zählt allein die **jüngste Gutschrift** und das, was gleich nach ihr offen war
     (``reminders.open_then`` – genau der Betrag ihres Zahlteils, ``carries_slip``):
 
+    - ist die Rechnung ersetzt → nur dieser Satz (``replacing.note``);
     - trug sie keinen Zahlteil (nichts offen danach) → kein Satz; es gilt, was die Rechnung sagt;
     - ist der offene Rest noch genau dieser Betrag → «… mit dem Zahlteil der Gutschrift bezahlen»;
     - hat sich der Rest seither geändert (Zahlung, Gegenbuchung) → nur «Offen sind noch CHF …», ohne auf
@@ -379,10 +414,13 @@ def credit_note(db: Session, doc: Document) -> Optional[str]:
 
     Ob der Zahlteil überhaupt gedruckt werden konnte (IBAN, ``qrbill.problem``), entscheidet dieselbe
     Gesellschaft wie bei der Rechnung – hätte die Gutschrift keinen, hätte auch die Rechnung keinen. ◄◄"""
-    from . import payments, reminders
+    from . import payments, reminders, replacing
     voucher = payments.voucher_by_invoice_number(db, objects.obj_nr(doc.object_id))
     if voucher is None:
         return None
+    instead = replacing.note(db, voucher, doc)
+    if instead:
+        return instead
     state = next((s for s in reminders.of_voucher(db, voucher) if s.event.document_id == doc.id), None)
     if state is None or state.credited <= 0 or not state.owed:
         return None
@@ -443,7 +481,7 @@ def francs(db: Session, c: CreditDraft) -> list[tuple[Decimal, Decimal]]:
     return money.rest_chf(c.rows, base, left)
 
 
-def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
+def book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
     event, doc = invoices._issue(
         db, actor, c.order, c.voucher, kind=money.CREDIT, art=ART, bill=c.bill,
         html_of=lambda nr: paper(db, c, nr), doc_date=c.doc_date, service=(None, None), rows=c.rows,
@@ -461,7 +499,7 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any
     ihrer Rechnung und dem Grund, je Position eine Zeile ``credit_lines``; geprüft unter der Sperre des
     Belegs – zwei gleichzeitige gehen zusammen nie über die Rechnung (G3). ◄◄◄"""
     beleg.lock(db, beleg.order_of(db, order_nr))
-    return _book(db, actor, draft(db, actor, order_nr, data))
+    return book(db, actor, draft(db, actor, order_nr, data))
 
 
 # ---------------------------------------------------------------------------
@@ -506,6 +544,7 @@ class FeeDraft:
     kind: str = money.FEE_REMUNERATION
     #: Der Kurs (E5b-1) – in CHF ``None``.
     fx: Optional[fx.Fx] = None
+    reference: str = ""
     #: Der Saldo nach allen Gutschriften und dieser Gebühr (``_after``) – ein Guthaben der Partei deckt sie.
     after: Optional[money.Balance] = None
 
@@ -569,7 +608,8 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
                                          else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
-                    doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day))
+                    doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day),
+                    reference=invoices.reference_of(data))
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -614,6 +654,7 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
         facts.append(("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days))))
     if f.bill.get("uid"):
         facts.append(("Ihre UID", f.bill["uid"]))
+    facts += invoices.reference_facts(f.reference)
     doc = a4.Doc(word=invoices.ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(f.bill),
                  day=clock.day(f.doc_date), refs=invoices.thread_of(db, f.order, f.voucher), facts=facts,
                  lines=[a4.Line(qty="1", name=f.text, sub="", price=invoices._shown(f.net, code),
@@ -650,14 +691,16 @@ def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) 
     ``money.cancel``. Gibt die Papiere zurück (Gutschriften, dann die Gebühr). ◄◄◄"""
     beleg.lock(db, beleg.order_of(db, order_nr))
     s = cancel_draft(db, actor, order_nr, data)
-    docs = [_book(db, actor, c)[1] for c in s.credits]
+    if s.fee is not None:
+        seller.assert_payable(sites.require_own(db, s.voucher.company_object_id), s.fee.rest)
+    docs = [book(db, actor, c)[1] for c in s.credits]
     fee_event = None
     if s.fee is not None:
         f = s.fee
         fee_event, doc = invoices._issue(
             db, actor, f.order, f.voucher, kind=money.FEE, art=invoices.ART, bill=f.bill,
             html_of=lambda nr: fee_paper(db, f, nr), doc_date=f.doc_date, service=(f.doc_date, None),
-            rows=f.rows, gross=f.gross, rate=f.fx)
+            rows=f.rows, gross=f.gross, rate=f.fx, facts=dict(invoices.reference_facts(f.reference)))
         docs.append(doc)
     db.add(Cancellation(voucher_id=s.voucher.id, reason=s.reason,
                         fee_event_id=fee_event.id if fee_event is not None else None,
@@ -712,7 +755,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     und Satz (R84): ``may_credit`` / ``credit_why`` mit dem Rest je Satz und je Position, offen je Rechnung,
     die Mahnungen und die nächste Stufe (``may_remind`` / ``remind_why``), ``may_cancel`` / ``cancel_why``,
     die Gutschriften; zur Stornogebühr die Codes einer Vergütung (``fee_codes``). ◄◄"""
-    from . import reminders
+    from . import reminders, replacing
     today = clock.today()
     who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
     found = bills(db, voucher)
@@ -725,13 +768,16 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
         whole, part = credit_effect(db, voucher, b)
         row.update({"credited": cur.money(b.credited, voucher.currency),
                     "credit_left": b.left, "may_credit": why is None, "credit_why": why,
-                    "credit_whole": whole, "credit_part": part,
+                    "credit_whole": whole, "credit_part": part, "credit_whole_why": taken_problem(db, voucher, b),
+                    **replacing.out(db, order, voucher, found, b, who),
                     "lines_left": [{"line": x.id, "pos": x.pos, "text": x.text, "unit": x.unit,
                                     "quantity": money.qty_text(x.quantity),
                                     "net": cur.money(x.net, voucher.currency)}
                                    for x in lines_left(db, voucher, b) if x.net > 0]})
         if b.event.id in states:
             row.update(reminders.out(db, states[b.event.id], voucher, today, viewer))
+        if row["replaced_by"]:
+            row["state"] = "replaced"
         rows.append(row)
     credit_events = [c for b in found for c in b.credits]
     gone = beleg.cancellation_of(db, voucher)

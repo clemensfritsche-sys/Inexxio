@@ -5976,6 +5976,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/replace/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Preview
+         * @description Die Papiere einer ersetzten Rechnung, wie sie entstünden (die neue Rechnung und die Gutschrift), mit der alten und der neuen Anschrift – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Release
+         * @description Eine Rechnung ersetzen, wenn Anschrift, Firma oder privat oder die Referenz des Kunden nicht stimmt: ganze Gutschrift und neue Rechnung mit denselben Positionen, Preisen und Kurs in einem Zug, bezahlt bleibt bezahlt – ohne Mail (senden über eine Mail mit `paper` 'replace').
+         */
+        post: operations["replace_release_api_v1_erp_orders__object_id__money_replace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
         parameters: {
             query?: never;
@@ -8076,7 +8116,7 @@ export interface components {
         };
         /**
          * CancelOut
-         * @description Der Storno – die Papiere und der Abschnitt danach.
+         * @description Der Storno bzw. die ersetzte Rechnung – die Papiere und der Abschnitt danach.
          */
         CancelOut: {
             /**
@@ -10480,6 +10520,11 @@ export interface components {
              * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
         };
         /**
          * FieldChange
@@ -11254,6 +11299,11 @@ export interface components {
          */
         InvoiceIn: {
             /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
+            /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
              */
@@ -11280,11 +11330,11 @@ export interface components {
             order: number;
             /**
              * Paper
-             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`), 'replace' (Rechnung ersetzen – die neue Rechnung und die Gutschrift, mit `replace`) oder 'reminder' (Mahnung, mit `reminder`).
              * @default invoice
              * @enum {string}
              */
-            paper: "invoice" | "offer" | "deposit" | "partial" | "credit" | "cancel" | "reminder";
+            paper: "invoice" | "offer" | "deposit" | "partial" | "credit" | "cancel" | "replace" | "reminder";
             /**
              * Valid Until
              * @description Nur bei 'offer': gültig bis; leer = heute + 30 Tage.
@@ -11294,6 +11344,8 @@ export interface components {
             credit?: components["schemas"]["CreditIn"] | null;
             /** @description Nur bei 'cancel': der Storno. */
             cancel?: components["schemas"]["CancelIn"] | null;
+            /** @description Nur bei 'replace': welche Rechnung ersetzt wird. */
+            replace?: components["schemas"]["ReplaceIn"] | null;
             /** @description Nur bei 'reminder': die Rechnung. */
             reminder?: components["schemas"]["ReminderIn"] | null;
         };
@@ -11340,7 +11392,7 @@ export interface components {
             open?: string | null;
             /**
              * State
-             * @description Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift.
+             * @description Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben), 'replaced' (ersetzt) (`money.invoice_state`); leer bei einer Gutschrift.
              */
             state?: string | null;
             /**
@@ -11380,9 +11432,35 @@ export interface components {
             credit_why?: string | null;
             /**
              * Credit Whole
-             * @description Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über den ganzen Rest an der Schlussrechnung ändert.
+             * @description Was eine Gutschrift über den ganzen Rest danach bedeutet (Anzahlungs-, Teil- und Schlussrechnung).
              */
             credit_whole?: string | null;
+            /**
+             * Credit Whole Why
+             * @description Warum sich diese Anzahlungs- oder Teilrechnung nicht ganz gutschreiben lässt (die Schlussrechnung hat sie abgezogen); leer: es geht.
+             */
+            credit_whole_why?: string | null;
+            /**
+             * May Replace
+             * @description «Ersetzen» geht: ganz gutschreiben und mit der heutigen Anschrift neu stellen.
+             * @default false
+             */
+            may_replace: boolean;
+            /**
+             * Replace Why
+             * @description Warum «Ersetzen» nicht geht (nur an der Rechnung am Schluss).
+             */
+            replace_why?: string | null;
+            /**
+             * Replaced By
+             * @description Die Nummer der Rechnung, die sie ersetzt; leer = keine.
+             */
+            replaced_by?: string | null;
+            /**
+             * Replaces
+             * @description Die Nummer der Rechnung, die sie ersetzt hat; leer = keine.
+             */
+            replaces?: string | null;
             /**
              * Credit Part
              * @description Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass).
@@ -13009,6 +13087,11 @@ export interface components {
              */
             currency_note: string;
             /**
+             * Reference
+             * @description Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung.
+             */
+            reference?: string | null;
+            /**
              * Rate Line
              * @description In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder der Satz, dass er fehlt.
              */
@@ -14464,6 +14547,11 @@ export interface components {
          */
         PartIn: {
             /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
+            /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
              */
@@ -15581,9 +15669,15 @@ export interface components {
             pay?: components["schemas"]["PublicPay"] | null;
             /**
              * Credit Note
-             * @description Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
+             * @description Ist die Rechnung ersetzt, der Satz mit der neuen; sonst nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
              */
             credit_note?: string | null;
+            /**
+             * Replaced
+             * @description Eine ersetzte Rechnung – die Seite zeigt ihren Zahlteil nicht mehr.
+             * @default false
+             */
+            replaced: boolean;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
             offer?: components["schemas"]["PublicOffer"] | null;
         };
@@ -16349,6 +16443,54 @@ export interface components {
              */
             count?: number | null;
         };
+        /**
+         * ReplaceIn
+         * @description **Eine Rechnung ersetzen** – Gutschrift über die ganze alte und die neue mit der heutigen Anschrift; Positionen, Preise,
+         *     Steuer, Leistungszeitraum und Kurs bleiben.
+         */
+        ReplaceIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung, die ersetzt wird (9 Ziffern) – die Rechnung bzw. Schlussrechnung des Auftrags.
+             */
+            invoice: string;
+            /**
+             * Business
+             * @description Geht die neue Rechnung an die Firma (true) oder an die Person privat (false)? Leer = wie am Auftrag; nur, wo der Steuercode zur Anschrift passt.
+             */
+            business?: boolean | null;
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
+        };
+        /**
+         * ReplacePreviewOut
+         * @description Die Papiere einer ersetzten Rechnung, wie sie entstünden – ohne Nummer.
+         */
+        ReplacePreviewOut: {
+            /**
+             * Papers
+             * @description Die neue Rechnung, dann die Gutschrift (keine, wenn die alte schon ganz gutgeschrieben ist).
+             */
+            papers: components["schemas"]["PaperOut"][];
+            /**
+             * Old To
+             * @description Die Anschrift auf der alten Rechnung, Zeile für Zeile.
+             */
+            old_to: string[];
+            /**
+             * New To
+             * @description Die Anschrift auf der neuen.
+             */
+            new_to: string[];
+            /**
+             * Lead
+             * @description Der Satz der Mail – was beiliegt und was noch zu bezahlen ist.
+             */
+            lead: string;
+        };
         /** RequirementOut */
         RequirementOut: {
             /** Key */
@@ -16659,9 +16801,14 @@ export interface components {
         };
         /**
          * ServiceIn
-         * @description **Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum.
+         * @description **Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden.
          */
         ServiceIn: {
+            /**
+             * Reference
+             * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
+             */
+            reference?: string | null;
             /**
              * Service From
              * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
@@ -30134,6 +30281,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_preview_api_v1_erp_orders__object_id__money_replace_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_release_api_v1_erp_orders__object_id__money_replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelOut"];
                 };
             };
             /** @description Validation Error */

@@ -1776,6 +1776,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit', { path: { object_id: objectId }, body });
   }
 
+  /** Die Papiere einer ersetzten Rechnung ohne Nummer, mit der alten und der neuen Anschrift; nichts gespeichert. */
+  replacePreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Rechnung ersetzen ohne Mail – Gutschrift und neue Rechnung in einem Zug. */
+  replaceInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace', { path: { object_id: objectId }, body });
+  }
+
   /** Die Papiere eines Storno ohne Nummer – Gutschriften, dann die Stornogebühr; nichts gespeichert. */
   cancelPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel/preview', { path: { object_id: objectId }, body });

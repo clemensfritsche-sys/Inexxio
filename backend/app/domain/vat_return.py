@@ -202,12 +202,17 @@ class Prepaid:
 
     ``after`` sagt je Ereignis, was sich ändert: eine Vorauszahlung zählt, bis eine Rechnung sie deckt. Auch was nach der
     Rechnung zurückbezahlt oder behalten wurde, ist keine Vorauszahlung mehr – sonst zählte es zweimal. Gedeckt wird in der
-    Währung des Belegs; eine Kursdifferenz ist keine offene Vorauszahlung."""
+    Währung des Belegs; eine Kursdifferenz ist keine offene Vorauszahlung.
+
+    Eine zweite Schlussrechnung ersetzt die erste («Rechnung ersetzen»): beanspruchen kann dieselbe Leistung nur eine –
+    sonst gälte von zu viel bezahltem Geld nach dem Ersetzen weniger als Vorauszahlung, und seine Steuer fehlte."""
 
     held: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
     counted: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
     paid: Decimal = ZERO
     claimed: Decimal = ZERO
+    #: Was die geltende Schlussrechnung beansprucht – die nächste nimmt es zurück.
+    final: Decimal = ZERO
 
     def after(self, e: Event) -> list[Row]:
         """Was mit diesem Ereignis als Vorauszahlung dazukommt oder (Minus) wegfällt."""
@@ -219,6 +224,9 @@ class Prepaid:
                 self.held[r.code, r.rate][1] += sign * r.tax
         elif e.kind in (*m.INVOICE_KINDS, m.OVERPAYMENT, m.REFUND):
             self.claimed += e.amount
+            if e.kind == m.INVOICE:
+                self.claimed -= self.final
+                self.final = e.amount
         share = max(ZERO, self.paid - self.claimed) / self.paid if self.paid > 0 else ZERO
         out = []
         for key in list(self.held):

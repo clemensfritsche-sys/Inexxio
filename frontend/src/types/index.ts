@@ -71,6 +71,8 @@ export type IssuedInvoice = components['schemas']['IssuedOut'];
 /** Eine Gutschrift bzw. ein Storno, wie der Dienst sie nimmt (E5a) – auch in der Mail. */
 export type CreditIn = components['schemas']['CreditIn'];
 export type CancelIn = components['schemas']['CancelIn'];
+export type ReplaceIn = components['schemas']['ReplaceIn'];
+export type ReplacePreview = components['schemas']['ReplacePreviewOut'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];

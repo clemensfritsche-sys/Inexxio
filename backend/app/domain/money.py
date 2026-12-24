@@ -1643,7 +1643,7 @@ def delivery_hint(word: str, number: str) -> str:
 #: ►► **Der Stand einer Rechnung** (E5a, die Zeile im Abschnitt «Geld») – Schlüssel → Wort; generiert nach
 #: ``lib/vocab.INVOICE_STATES``. ◄◄
 INVOICE_STATES: dict[str, str] = {"overdue": "überfällig", "open": "offen", "settled": "beglichen",
-                                  "credited": "gutgeschrieben"}
+                                  "credited": "gutgeschrieben", "replaced": "ersetzt"}
 
 
 def invoice_state(*, gross: Decimal, credited: Decimal, open_: Decimal, overdue: bool) -> str:
@@ -1676,6 +1676,14 @@ def credit_lead(*, amount: Decimal, invoice: str, after: Balance, currency: str 
         rest = ""
     return papers.CREDIT_LEAD.format(
         amount=f"{currency} {cur.shown(D(amount), currency)}", invoice=invoice, rest=rest)
+
+
+def replace_lead(*, invoice: str, day: str, credit: bool, rest: Decimal, currency: str = HOME_CURRENCY) -> str:
+    """►► **Der Satz der Mail einer ersetzten Rechnung** – ``papers.REPLACE_LEAD``; ``rest`` = was die neue noch fordert. ◄◄"""
+    due = (f" Offen sind {currency} {cur.shown(rest, currency)}, bitte bezahlen Sie nur noch mit der neuen Rechnung."
+           if rest > TOLERANCE else " Bezahlen müssen Sie nichts mehr.")
+    return papers.REPLACE_LEAD.format(invoice=invoice, day=day, credit=" Die Gutschrift dazu liegt bei." if credit else "",
+                                      rest=due)
 
 
 def storno_lead(*, credits: int, fee: bool) -> str:

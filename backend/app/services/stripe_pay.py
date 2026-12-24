@@ -191,6 +191,10 @@ def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Vouche
     voucher = payments.voucher_by_invoice_number(db, nr)
     if voucher is None:
         return f"Das Dokument {nr} ist keine Rechnung – online bezahlt wird nur eine Rechnung.", None, None
+    from . import replacing
+    instead = replacing.note(db, voucher, doc)
+    if instead:
+        return instead, None, None
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem, None, None

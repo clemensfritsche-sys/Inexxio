@@ -1,6 +1,7 @@
 """►►► **Was unsere Gesellschaft für eine Rechnung selbst haben muss** (MWSTG Art. 26, OR 958f). ◄◄◄
 
-EINE Stelle für jede Rechnung (Schluss, Anzahlung, Teil, Stornogebühr): die Anschrift, mit Steuer die MWST-Nummer, und dass
+EINE Stelle für jede Rechnung (Schluss, Anzahlung, Teil, Stornogebühr): die Anschrift, mit Steuer die MWST-Nummer, solange
+sie Geld fordert die IBAN (``assert_payable``), und dass
 wir an dem Tag überhaupt steuerpflichtig sind (``vat_return.LIABLE_FROM``). **Nicht** für Offerte, Quittung, Gutschrift und eine
 Kartenzahlung – die Offerte fordert nichts, und Geld, das da ist, wird nie abgewiesen (``periods.booking_period`` bucht es
 in die erste Periode mit Steuer). Was hier fehlt, trägt man an der Gesellschaft ein; das Feld heisst ``company.<Feld>``."""
@@ -8,6 +9,7 @@ in die erste Periode mit Steuer). Was hier fehlt, trägt man an der Gesellschaft
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Any, Iterable, Optional
 
 from ..core import clock
@@ -58,6 +60,17 @@ def problem(company: Any, codes: Iterable[str], day: date, last: Optional[date] 
     if taxed and _empty(company, "vat_number"):
         return _missing(company, "vat_number", "MWST-Nummer")
     return None
+
+
+def assert_payable(company: Any, rest: Decimal) -> None:
+    """►► **Ohne IBAN geht keine Rechnung hinaus, die noch Geld fordert** (Inhaber 24.12.2026) – jede Art, auch die
+    Stornogebühr, ohne Ausnahme für die Karte: ohne Zahlteil und Bankverbindung kann der Kunde nicht bezahlen. Frei ist, was
+    nichts mehr fordert (``rest`` 0), dazu Offerte, Gutschrift und jede Vorschau. ◄◄"""
+    if rest > 0 and _empty(company, "iban"):
+        name = sites.legal_name(company) or "der Gesellschaft"
+        raise Invalid(f"Es fehlt die IBAN der Firma «{name}», so kann der Kunde die Rechnung nicht bezahlen. Trage sie an der "
+                      "Gesellschaft ein (ERP, Gesellschaft), dann geht die Rechnung. Ist schon bar bezahlt: erfasse zuerst die "
+                      "Zahlung.", field="company.iban")
 
 
 def assert_ready(company: Any, codes: Iterable[str], day: date, last: Optional[date] = None) -> None:

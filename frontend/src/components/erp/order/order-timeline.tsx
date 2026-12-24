@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Ban, BellOff, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Send, Undo2 } from 'lucide-react';
+import { Ban, BellOff, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Replace, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
 import { MONEY_EVENT_WORDS, PAYMENT_METHODS, REJECT_REASONS, lookup } from '@/lib/vocab';
 import { StatusBadge } from '@/components/erp/fields';
@@ -12,6 +12,7 @@ import { useMoneyForm } from './order-form';
 import { useSendReceipt } from './order-paper';
 import { CardRefund, ConfirmPayment, Reverse } from './order-payments';
 import { CollectSheet, CreditForm, PauseForm, Paused, ReminderForm, invoiceCfg } from './order-correct';
+import { ReplaceForm } from './order-replace';
 import { mainKey } from './order-next';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/types';
@@ -289,6 +290,8 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
         {owed && inv.open !== inv.gross && <span>offen <Amount value={inv.open} currency={cur} size={12.5} weight={500} /></span>}
         {Number(inv.credited ?? 0) > 0 && <span>gutgeschrieben <Amount value={inv.credited} currency={cur} size={12.5} weight={500} /></span>}
       </span>
+      {inv.replaced_by && <span>Ersetzt durch die Rechnung <ObjId value={Number(inv.replaced_by)} /></span>}
+      {inv.replaces && <span>Ersetzt die Rechnung <ObjId value={Number(inv.replaces)} /></span>}
       {(inv.reminders ?? []).map((r) => (
         <span key={r.level} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
           <Mail size={12} aria-hidden style={{ alignSelf: 'center', color: 'var(--fg-3)' }} />
@@ -298,7 +301,9 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
       ))}
       {inv.paused_until && <Paused order={order} inv={inv} />}
       {next && !inv.paused_until && !inv.may_remind && inv.remind_why && <Quiet>{inv.remind_why}</Quiet>}
-      {!mine && (inv.may_credit || (next && inv.may_remind) || collect || pause) && (
+      {/* Bezahlt oder ausgebucht: niemand will sie ersetzen – dann kein Satz. */}
+      {!inv.may_replace && inv.replace_why && inv.state !== 'settled' && !money.cancelled && <Quiet>{inv.replace_why}</Quiet>}
+      {!mine && (inv.may_replace || inv.may_credit || (next && inv.may_remind) || collect || pause) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {next && inv.may_remind && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('remind'), 'row')}>
@@ -314,6 +319,11 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
               data-tip="Zahlungsvereinbarung, Reklamation, Konkurs: bis zu einem Tag keine Mahnung und keine Betreibung">
               <BellOff size={13} /> Nicht mahnen bis</button>
           )}
+          {inv.may_replace && (
+            <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('replace'), 'row')}
+              data-tip="Anschrift, Firma oder Bestellnummer stimmt nicht: gutschreiben und neu stellen in einem Zug">
+              <Replace size={13} /> Ersetzen</button>
+          )}
           {inv.may_credit && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('credit'), 'row')}
               data-tip="Die Rechnung ganz oder teilweise mindern – mit Grund, als eigenes Papier">
@@ -321,6 +331,7 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
           )}
         </div>
       )}
+      {form.is(key('replace'), 'row') && inv.may_replace && <ReplaceForm order={order} money={money} inv={inv} onDone={form.close} />}
       {form.is(key('credit'), 'row') && inv.may_credit && <CreditForm order={order} money={money} inv={inv} onDone={form.close} />}
       {form.is(key('remind'), 'row') && inv.may_remind && inv.reminder && <ReminderForm order={order} inv={inv} onDone={form.close} />}
       {form.is(key('pause'), 'row') && pause && <PauseForm order={order} inv={inv} onDone={form.close} />}
