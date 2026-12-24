@@ -25,7 +25,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import payroll as pr
 from ..domain import payroll_federal, payroll_late
 from ..domain.words import SEP
@@ -93,10 +93,11 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     Lohnvertrag hat, und jede Person, deren Monat dort schon abgerechnet ist: wechselt sie die Gesellschaft, bleibt ihre
     Abrechnung sichtbar und wird bezahlt."""
     here = {s.person_object_id for s in pay_slips.slips(db, company=company, month=month) if s.kind != pay_slips.LATE}
-    oids = {o for (o,) in db.query(TimeContract.person_object_id).join(
+    hired = reading.cached(("hired", company), lambda: db.query(
+        TimeContract.person_object_id, TimeContract.valid_from).join(
         UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
-        UserProfile.company_object_id == company,
-        TimeContract.valid_from <= clock.month_end(month)).distinct().all()}
+        UserProfile.company_object_id == company).all())
+    oids = {o for o, since in hired if since <= clock.month_end(month)}
     found = []
     for oid in sorted(oids | here):
         person = people.by_object_id(db, oid)

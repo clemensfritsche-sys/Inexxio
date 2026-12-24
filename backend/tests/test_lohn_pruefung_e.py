@@ -18,7 +18,7 @@ from app.schemas.timekeeping import ContractIn
 from app.services import (a4, address_book, employment, pay_rates, pay_slips, payroll, payroll_late, payroll_time,
                           payroll_view, payroll_year, staff_facts, tasks)
 from app.services.bank_explain import PayFile, Pool
-from tests.factories import new_person
+from tests.factories import new_firm, new_person
 from tests.test_lohn_d1 import RATES
 from tests.test_lohn_d2a import (EARLY, JAN, _contract, _facts, _foreign, _home, _release, _tariff, clock,  # noqa: F401
                                  office)
@@ -414,3 +414,29 @@ def test_a_receipt_after_the_exit_belongs_to_the_company_of_the_exit(db, leaving
     db.flush()
     where = {e.company_object_id for e in db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id)}
     assert where == {company.object_id}
+
+
+def test_another_company_costs_few_queries(db, office, clock):  # noqa: F811
+    """Die Aufgaben fragen zwölf Monate zurück – je Gesellschaft, nicht je Monat. Bug-Form (CI, 24.12.2026): rund 120
+    Abfragen je weitere Gesellschaft mit Lohn-Sätzen."""
+    from sqlalchemy import event
+    company, admin, anna = office
+    clock["t"] = at(2027, 12, 10)
+
+    def queries():
+        n = [0]
+
+        def count(*_a, **_k):
+            n[0] += 1
+        event.listen(db.get_bind(), "before_cursor_execute", count)
+        try:
+            tasks.collect(db)
+        finally:
+            event.remove(db.get_bind(), "before_cursor_execute", count)
+        return n[0]
+    before = queries()
+    for _ in range(3):
+        firm = new_firm(db, own=True)
+        pay_rates.add(db, admin, firm.object_id, JAN, pr.Rates.model_validate(RATES))
+    db.flush()
+    assert (queries() - before) / 3 < 45

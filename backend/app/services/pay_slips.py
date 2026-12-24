@@ -128,7 +128,9 @@ def lines_with_voids(db: Session, person: int) -> list[tuple[PayLine, Optional[P
 
 
 def events(db: Session, company: int, name: str, month: Optional[date] = None) -> list[Log]:
-    """Die Ereignisse ``pay.*`` einer Gesellschaft (je Monat) – im Lesedurchgang einmal."""
+    """Die Ereignisse ``pay.*`` einer Gesellschaft (je Monat) – im Lesedurchgang eine Abfrage für alle Monate."""
+    if month is not None and reading.active():
+        return [e for e in events(db, company, name) if e.payload.get("month") == f"{month:%Y-%m}"]
     return reading.cached(("events", company, name, month),
                           lambda: _events(db, company, name, month))
 
@@ -205,9 +207,9 @@ def paid_slips(db: Session, company: int, month: date) -> set[int]:
 
 
 def holidays_of(db: Session, company: int, year: int) -> set[date]:
-    return {h.day for h in db.query(Holiday).filter(
+    return reading.cached(("holidays", company, year), lambda: {h.day for h in db.query(Holiday).filter(
         Holiday.company_object_id == company, Holiday.is_active.is_(True),
-        Holiday.day >= date(year, 1, 1), Holiday.day <= date(year, 12, 31)).all()}
+        Holiday.day >= date(year, 1, 1), Holiday.day <= date(year, 12, 31)).all()})
 
 
 def lock_lines(db: Session, person: UserProfile, company: Optional[int]) -> None:
