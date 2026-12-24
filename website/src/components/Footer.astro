@@ -14,14 +14,12 @@ import { plain, rich } from '../lib/text.mjs';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
 import { t } from '../i18n/t.mjs';
-import { currentLang, SOURCE } from '../config/languages.mjs';
+import { currentLang } from '../config/languages.mjs';
 import wordmark from '../assets/brand/schriftzug-fuss.svg?url';
 
 const year = new Date().getFullYear();
 const T = t('ui', { contact: 'Kontakt', imprint: 'Impressum', privacy: 'Datenschutz', terms: 'AGB', home: 'zur Startseite' });
 const here = currentLang();
-/** Die Rechtstexte in der Sprache dieser Seite (`?lang=`, wie Konto und Anmeldung im Kopf). */
-const lq = here.code === SOURCE ? '' : `?lang=${here.code}`;
 const a = site.address;
 /** Solange Beispielbilder stehen, führt der Fuss zu ihrem Nachweis (CC BY/BY-SA). */
 ---
@@ -68,9 +66,9 @@ const a = site.address;
     <div class="site-footer__bottom">
       <p>© {year} {plain(site.brand.legalName)}</p>
       <ul role="list">
-        <li><a href={`/impressum${lq}`}>{T.imprint}</a></li>
-        <li><a href={`/datenschutz${lq}`}>{T.privacy}</a></li>
-        <li><a href={`/agb${lq}`}>{T.terms}</a></li>
+        <li><a href="/impressum">{T.imprint}</a></li>
+        <li><a href="/datenschutz">{T.privacy}</a></li>
+        <li><a href="/agb">{T.terms}</a></li>
       </ul>
     </div>
     <div class="site-footer__mark" aria-hidden="true"><img src={wordmark} alt="" width="624" height="167" loading="lazy" decoding="async" /></div>
