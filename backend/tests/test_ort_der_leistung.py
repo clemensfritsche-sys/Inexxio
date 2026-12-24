@@ -8,7 +8,7 @@ der Quittung, die neue Fassung der AGB als Aufgabe. Je Regel die Gegenprobe."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -402,15 +402,19 @@ def test_a_receipt_names_what_it_is_for_and_the_offer(db, staff):
 # ---------------------------------------------------------------------------
 
 def test_a_newer_template_becomes_a_task_for_the_admin(db, staff, monkeypatch):
-    """Gilt eine neuere Vorlage als die AGB im Feld (ab 1.1.2027), steht die Aufgabe «Rechtstexte» an der
-    Gesellschaft; «Aus Vorlage» erledigt sie. Gegenprobe: vor dem 1.1.2027 keine."""
+    """Gilt eine neuere Vorlage als die AGB im Feld, steht die Aufgabe «Rechtstexte» an der
+    Gesellschaft; «Aus Vorlage» erledigt sie. Gegenprobe: am Tag davor keine."""
     company = sites.find_operator(db)
+    had, newer = legal.versions("agb")[-2:]
+    doc = legal._file_template(db, company, "agb", legal.template("agb", had), had, None)
+    documents.set_field(db, document_object_id=doc.object_id, object_id=company.object_id, part=None, field="company.agb")
+    monkeypatch.setattr(clock, "today", lambda: newer - timedelta(days=1))
     assert legal.outdated(db, company, "agb") is None
-    monkeypatch.setattr(clock, "today", lambda: date(2027, 1, 2))
-    assert legal.outdated(db, company, "agb") == date(2027, 1, 1)
+    monkeypatch.setattr(clock, "today", lambda: newer)
+    assert legal.outdated(db, company, "agb") == newer
     # Der Knopf an der Gesellschaft liest dieselbe Regel (``legal_updates``) – sonst fehlte er zur Aufgabe.
-    assert _company_response(db, company).legal_updates == {"agb": date(2027, 1, 1)}
-    key = f"legal:{company.object_id}:agb:2027-01-01"
+    assert _company_response(db, company).legal_updates == {"agb": newer}
+    key = f"legal:{company.object_id}:agb:{newer}"
     assert [t.rule for t in tasks.collect(db) if t.key == key] == ["admin"]
     legal.from_template(db, company, "agb", staff)
     assert legal.outdated(db, company, "agb") is None

@@ -109,6 +109,8 @@ Stand: 09.11.2026
 | U76 | Beginn der MWST-Pflicht und erstes Geschäftsjahr | MWST ab 1.1.2027 (von der ESTV bestätigt); das erste Geschäftsjahr endet am 31.12.2027 | umgesetzt am 24.12.2026 |
 | U77 | Kern: Pakete nach der Rundum-Prüfung (24.12.2026) | **Bauen**: Paket 1 (Papiere ohne Skripte zeigen, kurze Wartezeiten, Produktion startet von Hand), Paket 2 soweit sinnvoll (`docs/history/2026-12-24-kern-pakete.md`) | umgesetzt am 24.12.2026 |
 | U78 | Anmeldung am Handy (24.12.2026) | **Gebaut**: das Blatt lässt sich nach unten wegwischen (Griff, Bild und Titel); ein Griff steht nur, wo das geht | umgesetzt am 24.12.2026 |
+| U79 | Rechtstexte neu (24.12.2026) | AGB, Datenschutzerklärung und Impressum vom Inhaber freigegeben, in vier Sprachen, massgebend ist die deutsche Fassung. Darin entschieden: Funktionsgarantie höchstens 25'000 Franken je Auftrag; späte Absage einer Miete oder eines Kraneinsatzes 50 %; Mahngebühr nur bei Geschäftskunden; der Anbieter der KI wird öffentlich nicht mit Namen genannt | umgesetzt am 24.12.2026 (`docs/history/2026-12-24-rechtstexte.md`) |
+| U80 | Offerte online annehmen (24.12.2026) | Der Knopf heisst **«Zahlungspflichtig annehmen»**, direkt darüber das Total. Die AGB gehen **nicht** als PDF mit | umgesetzt am 24.12.2026 |
 
 ## 3. Vorschläge: Entscheid offen
 

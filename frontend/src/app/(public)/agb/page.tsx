@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/beleg/legal-page';
+import { ShellLanguage } from '@/components/layout/site-shell';
 
 /** **Die AGB** (`/agb`) – als A4-Dokument in der Vorlage aller Belege. */
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <LegalPage kind="agb" />;
+  return (
+    <>
+      <ShellLanguage />
+      <LegalPage kind="agb" />
+    </>
+  );
 }

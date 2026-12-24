@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/beleg/legal-page';
+import { ShellLanguage } from '@/components/layout/site-shell';
 
 /** **Die Datenschutzerklärung** (`/datenschutz`) – als A4-Dokument, wie die AGB. */
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <LegalPage kind="datenschutz" />;
+  return (
+    <>
+      <ShellLanguage />
+      <LegalPage kind="datenschutz" />
+    </>
+  );
 }

@@ -1492,7 +1492,8 @@ export interface paths {
          * Legal Text
          * @description **AGB, Datenschutz oder Impressum, wie sie heute gelten** – als A4-Dokument in der
          *     Vorlage aller Dokumente. Die AGB sind die der Gesellschaft zum Land des Besuchers
-         *     (``?country=XX`` übersteuert), Datenschutz und Impressum die des Betreibers.
+         *     (``?country=XX`` übersteuert), Datenschutz und Impressum die des Betreibers. ``?lang=fr|it|en`` gibt die
+         *     Übersetzung, wenn es sie zur geltenden Fassung gibt – sonst Deutsch.
          */
         get: operations["legal_text_api_v1_public_legal__kind__get"];
         put?: never;
@@ -11952,7 +11953,8 @@ export interface components {
         /**
          * LegalOut
          * @description Ein Rechtstext, wie er heute gilt – Art, Wort, Titel, Datum und das A4-Dokument; ist
-         *     er eine andere Datei (PDF), steht statt des Papiers ihr Link da.
+         *     er eine andere Datei (PDF), steht statt des Papiers ihr Link da. ``lang``: die Sprache des
+         *     Texts; ist sie nicht ``de``, ist er eine Übersetzung.
          */
         LegalOut: {
             /** Kind */
@@ -11970,6 +11972,11 @@ export interface components {
             html?: string | null;
             /** Url */
             url?: string | null;
+            /**
+             * Lang
+             * @default de
+             */
+            lang: string;
         };
         /**
          * LineIn
@@ -15745,7 +15752,7 @@ export interface components {
         PublicOffer: {
             /**
              * State
-             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
+             * @description 'open' (annehmbar: Knopf «Zahlungspflichtig annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
              */
             state: string;
             /**
@@ -22412,6 +22419,7 @@ export interface operations {
         parameters: {
             query?: {
                 country?: string | null;
+                lang?: string | null;
             };
             header?: never;
             path: {

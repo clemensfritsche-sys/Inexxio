@@ -321,10 +321,10 @@
   "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "Questa offerta non è più valida – ne verrà emessa una nuova.",
   "Angenommen von {name} am {tag}": "Accettata da {name} il {tag}",
   "Bitte rufen Sie uns an:": "Vi preghiamo di chiamarci:",
-  "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "Con il vostro nome accettate l’offerta {nr} di {betrag}.",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} an.": "Con il vostro nome accettate l’offerta {nr}.",
   "Gültig bis {tag}.": "Valida fino al {tag}.",
   "Ihr Name": "Il vostro nome",
-  "Offerte annehmen": "Accettare l’offerta",
+  "Zahlungspflichtig annehmen": "Ordine con obbligo di pagare",
   "Abgelehnt von {name} am {tag}": "Rifiutata da {name} il {tag}",
   "Preis": "Prezzo",
   "Termin": "Scadenza",
@@ -343,5 +343,10 @@
   "Jedes Gerät muss sich neu anmelden, auch dieses.": "Ogni dispositivo dovrà accedere di nuovo, anche questo.",
   "Passkeys bleiben gültig.": "Le passkey restano valide.",
   "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Se nell’elenco c’è una passkey che non conosce, la rimuova prima.",
-  "Bitte neu anmelden.": "Acceda di nuovo, per favore."
+  "Bitte neu anmelden.": "Acceda di nuovo, per favore.",
+  "Total": "Totale",
+  "Übersetzung. Massgebend ist die deutsche Fassung.": "Traduzione. Fa fede la versione tedesca.",
+  "Deutsche Fassung": "Versione tedesca",
+  "Der Text lässt sich gerade nicht laden.": "Al momento il testo non può essere caricato.",
+  "Bitte laden Sie die Seite in einem Moment neu.": "Ricaricate la pagina tra un momento."
 }

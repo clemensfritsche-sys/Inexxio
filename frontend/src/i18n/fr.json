@@ -321,10 +321,10 @@
   "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "Cette offre n’est plus valable – une nouvelle offre vous sera envoyée.",
   "Angenommen von {name} am {tag}": "Acceptée par {name} le {tag}",
   "Bitte rufen Sie uns an:": "Veuillez nous appeler :",
-  "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "En indiquant votre nom, vous acceptez l’offre {nr} d’un montant de {betrag}.",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} an.": "En indiquant votre nom, vous acceptez l’offre {nr}.",
   "Gültig bis {tag}.": "Valable jusqu’au {tag}.",
   "Ihr Name": "Votre nom",
-  "Offerte annehmen": "Accepter l’offre",
+  "Zahlungspflichtig annehmen": "Commande avec obligation de paiement",
   "Abgelehnt von {name} am {tag}": "Refusée par {name} le {tag}",
   "Preis": "Prix",
   "Termin": "Délai",
@@ -343,5 +343,10 @@
   "Jedes Gerät muss sich neu anmelden, auch dieses.": "Chaque appareil devra se reconnecter, celui-ci aussi.",
   "Passkeys bleiben gültig.": "Les passkeys restent valables.",
   "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Si la liste contient une passkey que vous ne connaissez pas, supprimez-la d'abord.",
-  "Bitte neu anmelden.": "Veuillez vous reconnecter."
+  "Bitte neu anmelden.": "Veuillez vous reconnecter.",
+  "Total": "Total",
+  "Übersetzung. Massgebend ist die deutsche Fassung.": "Traduction. La version allemande fait foi.",
+  "Deutsche Fassung": "Version allemande",
+  "Der Text lässt sich gerade nicht laden.": "Le texte ne peut pas être chargé pour le moment.",
+  "Bitte laden Sie die Seite in einem Moment neu.": "Veuillez recharger la page dans un instant."
 }

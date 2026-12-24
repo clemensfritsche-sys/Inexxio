@@ -194,6 +194,8 @@ class Agb:
     man sie liest – die AGB gelten nur, wenn der Kunde sie vor dem Vertrag kennen konnte."""
     day: str
     url: str
+    #: Die AGB stammen aus unserer Vorlage: ihre Ziffer 13 ist die Haftung – dann sagt es der Satz.
+    liability: bool = False
 
 
 @dataclass
@@ -262,7 +264,7 @@ def standalone(text: legal.Text, *, sender: str | list[str]) -> str:
     chunks = _legal_chunks(text)
     sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
                      for i, chunk in enumerate(chunks))
-    return _html(text.title, sheets)
+    return _html(text.title, sheets, lang=text.lang)
 
 
 #: ►►► **Wo eine Unterschrift hinkommt** – im eingefrorenen Papier steht diese Marke; gezeigt
@@ -351,8 +353,8 @@ def _sign(s: Sign) -> str:
             f'<div class="small">Datum, Unterschrift</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
 
-def _html(title: str, sheets: str) -> str:
-    return (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
+def _html(title: str, sheets: str, lang: str = "de") -> str:
+    return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(title)}</title>{_FONTS}<style>{_STYLE}</style></head>'
             f'<body><div class="sheets">{sheets}</div></body></html>')
@@ -395,10 +397,10 @@ def _nr_day(number: str, day: str) -> str:
     return joined([f"Nr. {number}" if number else "", day])
 
 
-def _foot(sender: str | list[str], page: int, of: int) -> str:
+def _foot(sender: str | list[str], page: int, of: int, label: str = "Seite {page} von {of}") -> str:
     line = joined(sender) if isinstance(sender, list) else escape(sender)
     return (f'<div class="foot"><div><span>{line}</span>'
-            f'<span>Seite {page} von {of}</span></div></div>')
+            f'<span>{escape(label.format(page=page, of=of))}</span></div></div>')
 
 
 def _fact(word: str, value: str, room: float) -> str:
@@ -446,7 +448,8 @@ def _agb_line(agb: Optional[Agb]) -> str:
     shown = re.sub(r"^https?://", "", agb.url)
     return (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom '
             f'{escape(agb.day)}): <a href="{escape(agb.url)}" target="_blank" rel="noopener">'
-            f'{escape(shown)}</a></p>')
+            f'{escape(shown)}</a>'
+            f'{". Unsere Haftung ist begrenzt (AGB Ziffer 13)." if agb.liability else ""}</p>')
 
 
 def _lead(doc: Doc) -> str:
@@ -706,4 +709,5 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str 
     intro = (f'<div class="intro" style="margin-top:{"2mm" if title else "6mm"}">{intro}</div>'
              if intro else "")
     return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_head(text.word, meta)}'
-            f'{title}{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')
+            f'{title}{intro}<div style="margin-top:2mm">{body}</div>'
+            f'{_foot(sender, page, of) if paper else _foot(sender, page, of, text.page_label)}</section>')

@@ -64,7 +64,11 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
   A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
-  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
+  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`. **Vier Sprachen** (ab der Vorlage
+  vom 24.12.2026): neben `<Datum>.md` liegen `<Datum>.fr.md`, `.it.md` und `.en.md`; die Seiten zeigen die Sprache aus `?lang=`
+  (Fuss und Formular der Website geben sie mit), wenn das geltende Dokument aus genau dieser Vorlage stammt
+  (`legal.translation`), sonst Deutsch. Massgebend ist die deutsche Fassung, ein Satz darüber sagt es mit dem Weg dorthin. Eine
+  Übersetzung ist kein Dokument und keine Fassung. Wer eine Vorlage ändert, legt alle vier an (`tests/test_rechtstexte.py`: gleicher Aufbau).
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
   Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote

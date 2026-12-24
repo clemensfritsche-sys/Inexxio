@@ -267,7 +267,7 @@ def _companies(db: Session) -> list[Task]:
                                 rule="admin"))
             newer = legal.outdated(db, c, kind)
             if newer is not None:
-                # Eine neue Fassung der Vorlage gilt (z. B. AGB mit Ziff. 12.2 ab 1.1.2027): «Aus Vorlage».
+                # Eine neue Fassung der Vorlage gilt (z. B. AGB vom 24.12.2026): «Aus Vorlage».
                 out.append(Task(key=f"legal:{c.object_id}:{kind}:{newer.isoformat()}", object_id=c.object_id,
                                 part="dokumente", since=start_of(newer), competence=None, rule="admin"))
         for found in holidays.holiday_tasks(db, c, today):

@@ -145,7 +145,7 @@ const f = (name: string) => `${id}-${name}`;
         <span class="iform__count">{T.step}</span>
         <button type="submit" class="btn btn--primary btn--lg iform__submit" data-submit>{T.send} <Icon name="send" size={18} class="btn__arrow" /></button>
       </div>
-      <p class="iform__privacy">{T.privacy} <a class="link" href="/datenschutz">{T.privacyLink}</a>.</p>
+      <p class="iform__privacy">{T.privacy} <a class="link" href={`/datenschutz${here.code === SOURCE ? '' : `?lang=${here.code}`}`}>{T.privacyLink}</a>.</p>
     </div>
     </div>
   </form>

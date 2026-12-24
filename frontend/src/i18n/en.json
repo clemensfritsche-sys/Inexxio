@@ -321,10 +321,10 @@
   "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "This quotation is no longer valid – a new one will be issued.",
   "Angenommen von {name} am {tag}": "Accepted by {name} on {tag}",
   "Bitte rufen Sie uns an:": "Please call us:",
-  "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "By entering your name, you accept quotation {nr} for {betrag}.",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} an.": "By entering your name, you accept quotation {nr}.",
   "Gültig bis {tag}.": "Valid until {tag}.",
   "Ihr Name": "Your name",
-  "Offerte annehmen": "Accept quotation",
+  "Zahlungspflichtig annehmen": "Order with obligation to pay",
   "Abgelehnt von {name} am {tag}": "Declined by {name} on {tag}",
   "Preis": "Price",
   "Termin": "Timing",
@@ -343,5 +343,10 @@
   "Jedes Gerät muss sich neu anmelden, auch dieses.": "Every device has to sign in again, including this one.",
   "Passkeys bleiben gültig.": "Passkeys remain valid.",
   "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "If the list contains a passkey you do not recognise, remove it first.",
-  "Bitte neu anmelden.": "Please sign in again."
+  "Bitte neu anmelden.": "Please sign in again.",
+  "Total": "Total",
+  "Übersetzung. Massgebend ist die deutsche Fassung.": "Translation. The German version prevails.",
+  "Deutsche Fassung": "German version",
+  "Der Text lässt sich gerade nicht laden.": "The text cannot be loaded right now.",
+  "Bitte laden Sie die Seite in einem Moment neu.": "Please reload the page in a moment."
 }
