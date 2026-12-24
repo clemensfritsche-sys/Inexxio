@@ -41,5 +41,5 @@ def release_held(held_id: int, db: Session = DB, actor: UserProfile = Depends(re
 @router.post("/held/{held_id}/discard", status_code=204)
 def discard_held(held_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,
-    was danach von ihm kommt, wird still verworfen; alles bleibt im Log."""
+    was danach von derselben E-Mail kommt, wird still verworfen; alles bleibt im Log."""
     spam.discard(db, held_id)

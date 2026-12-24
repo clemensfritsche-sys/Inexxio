@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..core import report
 from ..core.config import get_settings
-from . import mail_layout
+from . import auto_mail, mail_layout
 
 WORDS = {
     # ►► Kurz und nett, nur was man wissen muss (Inhaber 10.12.2026): keine Stunde, kein «ohne
@@ -79,12 +79,12 @@ def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layo
 
 def send(db: Session, email: str, country: str | None = None, lang: str = "de") -> bool:
     """►► Den Anmeldelink im Kleid des Hauses schicken. ``False`` = nicht hinausgegangen
-    (kein Postfach, Firebase oder Gmail nicht erreichbar) – die Oberfläche nimmt dann den Weg
+    (kein Postfach, zu viele an diese Adresse – ``auto_mail`` –, Firebase oder Gmail nicht erreichbar) – die Oberfläche nimmt dann den Weg
     über Firebase. ◄◄"""
     from . import mailbox
     from .newsletter import sending_channel
     channel = sending_channel(db, country)
-    if channel is None:
+    if channel is None or not auto_mail.allow(db, "login", email):
         return False
     try:
         link = make_link(email, lang)

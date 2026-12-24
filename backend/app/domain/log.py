@@ -132,6 +132,7 @@ EXEMPT = {
     "site_hits": ("die Website-Statistik – Aufrufe ohne IP und ohne Datensatz, viele je Tag "
                   "(``site_stats``)"),
     "site_salts": "der Schlüssel eines Tages der Website-Statistik – geheim, nach dem Tag gelöscht",
+    "auto_mails": "Zähler der automatischen Mails je Adresse (nur eine Prüfsumme) – nach einem Tag gelöscht (``auto_mail``)",
 }
 
 

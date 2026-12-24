@@ -13,14 +13,16 @@ Mensch entscheidet:
 
 **Wer schon aussortiert ist, bleibt aussortiert** (``seen``, vor der KI): dieselbe E-Mail oder
 derselbe Name mit derselben Firma wie eine aussortierte Anfrage – bis zum nächsten «Kein Spam».
+**Kommen gerade sehr viele Anfragen** (``crowded``), steht jede ungeprüft unter «Aussortiert».
 
 **Ein Absender, ein Entscheid** (Inhaber 03.12.2026 – ein Bot schickte 170 am Tag): gezeigt und als
 Aufgabe gezählt wird je **Absender** (``sender``: Name + Firma, ohne Firma die E-Mail), nicht je
 Anfrage. **«Spam» gilt für den Absender**: es schliesst alle seine offenen Anfragen, und was danach
-von ihm kommt, wird beim Eingang still verworfen (``inquiry.discarded`` mit ``auto`` – im Log,
-nie zur Prüfung). **«Kein Spam» gilt ebenso für den Absender** (Inhaber 06.12.2026): alle seine
-offenen Anfragen werden angelegt, je mit Bestätigung, und ``seen`` hält ihn danach nicht mehr fest
-– bis ein späteres «Spam».
+von derselben E-Mail kommt, wird beim Eingang still verworfen (``inquiry.discarded`` mit ``auto`` – im Log,
+nie zur Prüfung). **Still verworfen wird nie allein nach Name und Firma und nie, wer im ERP schon eine
+Person ist** – beides kann jeder eintippen; das steht unter «Aussortiert». **«Kein Spam» gilt ebenso
+für den Absender** (Inhaber 06.12.2026): alle seine offenen Anfragen werden angelegt, mit Bestätigung,
+und ``seen`` hält ihn danach nicht mehr fest – bis ein späteres «Spam».
 
 Je aussortierter Anfrage genau ein Entscheid (Sperre + eindeutiger Index
 ``ix_log_inquiry_decided``). **Im Zweifel kein Spam**: fällt die KI aus, ist der Deckel erreicht
@@ -40,7 +42,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, report
 from ..domain.errors import Conflict, NotFound
-from . import ai, inquiry, log, sites
+from . import ai, inquiry, log, people, sites
 
 HELD, RELEASED, DISCARDED = "inquiry.held", "inquiry.released", "inquiry.discarded"
 
@@ -76,7 +78,7 @@ def _prompt(inq: inquiry.Inquiry) -> str:
 #: oder als Spam entschieden war, zählt nicht mehr – erst ein späteres «Spam» oder eine neue
 #: aussortierte Anfrage. ◄◄◄
 _SEEN = f"""WITH m AS (
-    SELECT h.id, h.at FROM log h
+    SELECT h.id, h.at, coalesce(lower(btrim(h.payload ->> 'email')) = :email, false) AS same_email FROM log h
      WHERE h.event = '{HELD}'
        AND (lower(btrim(h.payload ->> 'email')) = :email
             OR (:firm <> '' AND lower(regexp_replace(btrim(h.payload ->> 'company'), '\\s+', ' ', 'g')) = :firm
@@ -88,7 +90,7 @@ _SEEN = f"""WITH m AS (
 ), cleared AS (
     SELECT coalesce(max(id), 0) AS id FROM d WHERE event = '{RELEASED}'
 )
-SELECT m.at, EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{DISCARDED}') FROM m
+SELECT m.at, m.same_email AND EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{DISCARDED}') FROM m
  WHERE NOT EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{RELEASED}')
    AND (m.id > (SELECT id FROM cleared)
         OR EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{DISCARDED}'
@@ -102,7 +104,7 @@ def _key(value: Optional[str]) -> str:
 
 @dataclass(frozen=True)
 class Finding:
-    """Was die Prüfung sagt: der Grund – und ob der Absender schon als Spam entschieden ist
+    """Was die Prüfung sagt: der Grund – und ob diese Adresse schon als Spam entschieden ist
     (dann wird die Anfrage beim Eingang still verworfen, ``auto``)."""
     reason: str
     auto: bool = False
@@ -117,9 +119,14 @@ def seen(db: Session, inq: inquiry.Inquiry) -> Optional[Finding]:
                                    "name": _key(inq.name)}).first()
     if row is None:
         return None
-    if row[1]:
+    if row[1] and people.by_email(db, email) is None:
         return Finding(f"Absender als Spam entschieden (Anfrage vom {clock.day(row[0])}).", auto=True)
     return Finding(f"Wie die aussortierte Anfrage vom {clock.day(row[0])} (gleicher Absender).")
+
+
+def crowded(db: Session, inq: inquiry.Inquiry) -> Finding:
+    """►► **Zu viele Anfragen auf einmal** – ohne KI: zur Prüfung, ausser die Adresse ist schon als Spam entschieden. ◄◄"""
+    return seen(db, inq) or Finding("Ungeprüft: es kamen gerade sehr viele Anfragen.")
 
 
 def screen(db: Session, inq: inquiry.Inquiry) -> Optional[Finding]:
@@ -243,8 +250,8 @@ def _release_one(db: Session, h: Held) -> int:
 
 def discard(db: Session, held_id: int) -> int:
     """►► **Spam – für den Absender** – diese Anfrage und alle offenen desselben Absenders an
-    derselben Gesellschaft sind entschieden; was danach von ihm kommt, verwirft der Eingang still
-    (``seen`` → ``auto``). Alles bleibt im Log, sonst entsteht nichts. Gibt die Zahl zurück. ◄◄"""
+    derselben Gesellschaft sind entschieden; was danach von derselben E-Mail kommt, verwirft der Eingang still
+    (``seen`` → ``auto``, je E-Mail). Alles bleibt im Log, sonst entsteht nichts. Gibt die Zahl zurück. ◄◄"""
     h = _one(db, held_id)
     who = sender(h.payload)
     others = [o for o in open_held(db, h.company) if o.id != h.id and sender(o.payload) == who]

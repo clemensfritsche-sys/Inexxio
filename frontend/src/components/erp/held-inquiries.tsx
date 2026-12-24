@@ -9,7 +9,7 @@
  *
  * **Je Absender eine Karte** (Name + Firma, ohne Firma die E-Mail – ein Bot schickt hunderte):
  * beide Entscheide gelten für den Absender. **Spam** – alle seine offenen Anfragen, und was danach
- * von ihm kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
+ * von derselben E-Mail kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
  * angelegt wie eben gekommen, je samt Bestätigung, und er wird nicht mehr von selbst aussortiert.
  * Ohne Aussortiertes steht hier nichts.
  */
@@ -74,15 +74,15 @@ function Group({ g, last }: { g: HeldGroup; last: boolean }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
         <button type="button" className="kt-add" disabled={busy}
           data-tip={many
-            ? `Alle ${g.count} Anfragen dieses Absenders anlegen wie eben gekommen – je mit Bestätigung an die Person.`
+            ? `Alle ${g.count} Anfragen dieses Absenders anlegen wie eben gekommen – mit Bestätigung an die Person.`
             : 'Die Anfrage anlegen wie eben gekommen – mit Bestätigung an die Person.'}
           onClick={() => void run(() => api.releaseHeld(h.id))}>
           <Check size={16} aria-hidden />{many ? `Kein Spam (alle ${g.count})` : 'Kein Spam'}
         </button>
         <button type="button" className="kt-add" disabled={busy}
           data-tip={many
-            ? `Alle ${g.count} Anfragen dieses Absenders sind entschieden – und was später von ihm kommt, wird still verworfen. Alles bleibt im Log.`
-            : 'Entschieden – und was später von diesem Absender kommt, wird still verworfen. Alles bleibt im Log.'}
+            ? `Alle ${g.count} Anfragen dieses Absenders sind entschieden – und was später von derselben E-Mail kommt, wird still verworfen. Alles bleibt im Log.`
+            : 'Entschieden – und was später von dieser E-Mail kommt, wird still verworfen. Alles bleibt im Log.'}
           onClick={() => void run(() => api.discardHeld(h.id))}>
           <Trash2 size={16} aria-hidden />{many ? `Spam (alle ${g.count})` : 'Spam'}
         </button>

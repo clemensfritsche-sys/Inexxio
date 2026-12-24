@@ -24,8 +24,9 @@ Endpunkt mit ``503`` – das Formular zeigt dann Telefon und den vorausgefüllte
 mailto-Link –, und die Anfrage steht vollständig (ohne Fotos) im Log (``INQUIRY_UNSENT``).
 Nie ein stilles «Danke».
 
-**Spam erzeugt nichts**: Honigtopf, Mindestausfüllzeit und die Begrenzung je IP stehen
-**vor** dem ersten Zugriff auf die Datenbank – keine Person, keine Nachricht.
+**Spam erzeugt nichts**: Honigtopf, Mindestausfüllzeit und die Begrenzung je Absender stehen
+**vor** dem ersten Zugriff auf die Datenbank – keine Person, keine Nachricht. Die Grenze über alle
+Absender weist niemanden ab (``spam.crowded``).
 """
 from __future__ import annotations
 
@@ -194,23 +195,24 @@ async def submit_inquiry(request: Request, db: Session = DB) -> Response:
     inq, errors = svc.read(form_data, await _files(form_data.getlist("photos")), lang)
     if errors:
         return _invalid(errors, inq, wants_json, lang)
-    if not visitor.allow_send("contact", request, RATE_LIMIT):
+    if not visitor.allow_sender("contact", request, RATE_LIMIT):
         report.info(f"INQUIRY rate limited ip={ip}")
         return _failed(inq, 429, said["tooMany"].replace("{phone}", VOCAB["phone"]["display"]), wants_json, lang)
     return await run_in_threadpool(_store, db, inq, visitor.country(request), wants_json,
-                                   site_stats.who(request))
+                                   site_stats.who(request), crowded=not visitor.allow_all("contact"))
 
 
 def _store(db: Session, inq: Inquiry, country: str | None, wants_json: bool,
-           who: site_stats.Who | None = None) -> Response:
+           who: site_stats.Who | None = None, *, crowded: bool = False) -> Response:
     """Ins ERP – und erst wenn das steht, «Danke». Scheitert es, sagt die Seite es mit
     Telefon und mailto; die Anfrage steht dann im Log.
 
     **Zuerst liest die KI** (``services/spam``): Spam wird aussortiert – keine Person, keine
     Nachricht, keine Bestätigung, aber «Danke» (ein Bot erfährt nichts, ein Mensch, den die KI
     verwechselt, auch nicht: er steht unter «Aussortiert» und bekommt seine Bestätigung mit
-    «Kein Spam»)."""
-    finding = spam.screen(db, inq)
+    «Kein Spam»). Kommen gerade sehr viele (``crowded``), wird niemand abgewiesen: die Anfrage steht
+    ungeprüft unter «Aussortiert» – ohne KI, ohne Bestätigung."""
+    finding = spam.crowded(db, inq) if crowded else spam.screen(db, inq)
     try:
         if finding:
             held = spam.hold(db, inq, country, finding)

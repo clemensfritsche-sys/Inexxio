@@ -125,4 +125,7 @@ def test_passkey_challenges_are_limited_like_every_public_door(db, monkeypatch):
     for _ in range(router.LOGIN_LIMIT):
         assert client.post("/api/v1/auth/passkeys/login/options", headers=h).status_code == 200
     assert client.post("/api/v1/auth/passkeys/login/options", headers=h).status_code == 429
+    for i in range(200):            # viele Absender zusammen sperren den nächsten nicht aus
+        other = {"X-Forwarded-For": f"198.51.100.{i}"}
+        assert client.post("/api/v1/auth/passkeys/login/options", headers=other).status_code == 200
     visitor.reset()

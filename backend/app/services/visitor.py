@@ -2,18 +2,21 @@
 
 EINE Stelle für alle Türen ohne Anmeldung (Anfrage, Newsletter, Passkey-Anmeldung):
 
-* ``sender_key`` – wer sendet, so weit man es weiss (die letzten ``TRUSTED_HOPS`` Einträge
-  von ``X-Forwarded-For``; die vorderen setzt der Absender selbst).
-* ``allow_send`` – höchstens ``limit`` je Absender und Stunde **und** ``GLOBAL_LIMIT``
-  insgesamt je Tür und Instanz (die Grenze, die sich nicht umgehen lässt). Nur im
-  Arbeitsspeicher dieser Instanz.
-* ``allow_link`` · ``allow_all`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link,
-  z. B. «Offerte annehmen»), dazu ``GLOBAL_LIMIT`` insgesamt – das erst, wenn der Link gilt.
+* ``sender_key`` – wer sendet, so weit man es weiss (die letzten ``TRUSTED_HOPS`` Adressen
+  von ``X-Forwarded-For``, von IPv6 das Netz des Anschlusses).
+* ``allow_sender`` – höchstens ``limit`` je Absender und Stunde: darüber wird abgewiesen.
+* ``allow_all`` – ``GLOBAL_LIMIT`` insgesamt je Tür und Instanz. **Diese Grenze sperrt nie jemanden
+  aus**: darüber fällt nur das Teure weg (Anfrage: ohne KI und Bestätigung; Anmeldelink: über Firebase),
+  oder sie liegt so hoch, dass sie nur die Datenbank schützt (Passkey).
+* ``allow_send`` – beides zusammen. Gezählt wird nur im Arbeitsspeicher dieser Instanz.
+* ``allow_link`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link, z. B. «Offerte
+  annehmen»), dazu ``allow_all`` – das erst, wenn der Link gilt.
 * ``country`` – das Land des Besuchers (``geoip``), für die Gesellschaft, die ihm antwortet.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import deque
 from threading import Lock
@@ -27,8 +30,11 @@ WINDOW_SECONDS = 3600
 #: Sendungen **insgesamt** je Tür, Stunde und Instanz.
 GLOBAL_LIMIT = 60
 #: So viele Einträge hängen die Proxys vor uns an ``X-Forwarded-For`` an (Firebase Hosting
-#: zwei, dazu Cloud Run) – nur sie sind nicht vom Absender gesetzt.
+#: zwei, dazu Cloud Run). Wer den Dienst direkt ruft, setzt die vorderen davon selbst – darum trägt keine
+#: Grenze je Absender allein; weniger Einträge zu lesen, machte womöglich alle Besucher zu einem.
 TRUSTED_HOPS = 3
+#: So viele Absender merkt sich eine Instanz.
+MAX_KEYS = 10_000
 
 _hits: dict[str, deque[float]] = {}
 _hits_lock = Lock()
@@ -49,27 +55,53 @@ def _allow(key: str, limit: int) -> bool:
         if len(q) >= limit:
             return False
         q.append(now)
-        if len(_hits) > 10_000:  # Speicher begrenzen: leere Einträge verwerfen
-            for k in [k for k, v in _hits.items() if not v][:5_000]:
-                _hits.pop(k, None)
+        if len(_hits) > MAX_KEYS:
+            _forget(now)
         return True
+
+
+def _forget(now: float) -> None:
+    """Speicher begrenzen: was abgelaufen ist, geht weg – genügt das nicht, die ältere Hälfte der Absender. Die Zähler
+    über alles (``…:all``) bleiben."""
+    for k in [k for k, v in _hits.items() if not v or now - v[-1] > WINDOW_SECONDS]:
+        del _hits[k]
+    if len(_hits) > MAX_KEYS:
+        for k in [k for k in _hits if not k.endswith(":all")][:MAX_KEYS // 2]:
+            del _hits[k]
 
 
 def _peer(request: Request) -> Optional[str]:
     return request.client.host if request.client else None
 
 
+def _address(entry: str) -> Optional[str]:
+    """Ein Eintrag der Kette als Adresse – von IPv6 das Netz (/64: ein Anschluss hat Milliarden Adressen);
+    ``None``, wenn es keine ist."""
+    try:
+        ip = ipaddress.ip_address(entry.strip().strip("[]"))
+    except ValueError:
+        return None
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return str(ip) if ip.version == 4 else str(ipaddress.ip_network((ip, 64), strict=False).network_address)
+
+
 def sender_key(request: Request) -> str:
     """Wer sendet – ohne Proxy (lokal) die Gegenstelle."""
-    chain = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    entries = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    chain = [a for a in map(_address, entries) if a]
     return ",".join(chain[-TRUSTED_HOPS:]) if chain else (_peer(request) or "unbekannt")
+
+
+def allow_sender(kind: str, request: Request, limit: int) -> bool:
+    """Je Absender ``limit`` je Stunde."""
+    return _allow(f"{kind}:{sender_key(request)}", limit)
 
 
 def allow_send(kind: str, request: Request, limit: int, total: Optional[int] = None) -> bool:
     """Je Absender ``limit`` je Stunde **und** insgesamt ``total`` (sonst ``GLOBAL_LIMIT``) –
     beides muss passen."""
-    return (_allow(f"{kind}:{sender_key(request)}", limit)
-            and _allow(f"{kind}:all", GLOBAL_LIMIT if total is None else total))
+    return allow_sender(kind, request, limit) and allow_all(kind, total)
 
 
 def allow_link(kind: str, token: str, limit: int) -> bool:
@@ -78,9 +110,9 @@ def allow_link(kind: str, token: str, limit: int) -> bool:
     return _allow(f"{kind}:{token}", limit)
 
 
-def allow_all(kind: str) -> bool:
-    """Insgesamt ``GLOBAL_LIMIT`` je Tür und Stunde – gezählt erst für einen gültigen Link."""
-    return _allow(f"{kind}:all", GLOBAL_LIMIT)
+def allow_all(kind: str, total: Optional[int] = None) -> bool:
+    """Insgesamt ``total`` (sonst ``GLOBAL_LIMIT``) je Tür und Stunde – hinter einem Link gezählt erst, wenn er gilt."""
+    return _allow(f"{kind}:all", GLOBAL_LIMIT if total is None else total)
 
 
 def country(request: Request) -> Optional[str]:

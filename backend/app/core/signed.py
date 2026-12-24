@@ -52,6 +52,11 @@ def _mac(key: bytes, raw: str) -> str:
     return hmac.new(key, raw.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def fingerprint(text: str) -> str:
+    """Eine Prüfsumme, aus der sich ``text`` ohne den Schlüssel nicht erraten lässt (32 Zeichen)."""
+    return _mac(_keys()[0], text)
+
+
 def sign(payload: dict[str, Any], purpose: str, ttl: Optional[int] = None) -> str:
     """Ein Link-Token für ``purpose``; ``ttl`` in Sekunden (``None`` = ohne Ablauf)."""
     if _PURPOSE in payload or _EXPIRES in payload:

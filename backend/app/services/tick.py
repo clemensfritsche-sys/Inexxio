@@ -205,9 +205,10 @@ def _ai_steps(db, deadline: float) -> dict[str, int]:
 
 def _site(db, deadline: float) -> dict[str, int]:
     """**Website-Statistik aufräumen** (``site_stats.prune``): der Schlüssel vergangener Tage
-    geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch."""
-    from . import site_stats
-    return site_stats.prune(db)
+    geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch; dazu die
+    Zähler der automatischen Mails (``auto_mail.prune``)."""
+    from . import auto_mail, site_stats
+    return {**site_stats.prune(db), "auto_mails": auto_mail.prune(db)}
 
 
 def _seals(db, deadline: float) -> dict[str, int]:

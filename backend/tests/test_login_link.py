@@ -5,6 +5,7 @@ sind Ersatz, der festhält, was hinausginge. Jede Prüfung nennt die Regel, die 
 """
 
 import random
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import get_args
 
@@ -12,11 +13,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import clock
 from app.core.database import get_db
-from app.models import UserProfile
+from app.models import AutoMail, UserProfile
 from app.routers import auth as router
 from app.schemas.admin import Language
-from app.services import login_link, visitor
+from app.services import auto_mail, login_link, visitor
 from app.services import mailbox as mb
 from app.services import newsletter as nl
 from tests.factories import quiet_outbox
@@ -117,3 +119,27 @@ def test_every_language_has_every_word():
     assert set(login_link.WORDS) == set(get_args(Language))
     for lang, words in login_link.WORDS.items():
         assert words.keys() == login_link.WORDS["de"].keys() and all(v.strip() for v in words.values()), lang
+
+
+def test_an_address_gets_only_a_few_links_then_firebase_takes_over(world, monkeypatch):
+    """Höchstens 3 je Zieladresse und Stunde, 10 je Tag – von wem auch immer verlangt, über Neustarts hinweg; darüber
+    ``sent=false`` (die Oberfläche schickt den Link über Firebase). Eine andere Adresse bekommt ihren weiter."""
+    email, at = _email(), clock.utcnow()
+    monkeypatch.setattr(auto_mail.clock, "utcnow", lambda: at)
+
+    def ask(to=email):
+        visitor.reset()
+        return world.client.post("/api/v1/auth/link", json={"email": to}).json()["sent"]
+    assert [ask() for _ in range(4)] == [True, True, True, False]
+    assert ask(_email())
+    got = 3
+    for _ in range(4):
+        at += timedelta(minutes=61)
+        got += sum(ask() for _ in range(4))
+    assert got == 10
+    row = world.db.query(AutoMail).order_by(AutoMail.id.desc()).first()
+    assert email not in row.recipient and len(row.recipient) == 32
+    at += timedelta(days=1)
+    assert ask()
+    auto_mail.prune(world.db)
+    assert world.db.query(AutoMail).filter(AutoMail.recipient == row.recipient).count() == 1

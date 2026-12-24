@@ -17,6 +17,7 @@ from urllib.parse import quote
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.datastructures import Headers
 
 from tests.factories import quiet_outbox
 from tests.support import after_save
@@ -28,7 +29,7 @@ from app.routers import contact
 from app.services import communication as comm
 from app.services import inquiry as svc
 from app.services import mailbox as mb
-from app.services import people, visitor
+from app.services import people, spam, visitor
 from tests.test_mail_layout import signets
 
 JSON = {"Accept": "application/json"}
@@ -271,13 +272,52 @@ def test_a_forged_front_of_the_chain_does_not_reset_the_limit(world):
     assert world.client.post("/api/v1/contact", data=form(), headers=h).status_code == 429
 
 
-def test_the_global_limit_holds_whatever_the_sender_says(world, monkeypatch):
+def test_an_ipv6_line_is_one_sender_and_noise_is_none(world):
+    """Von IPv6 zählt das Netz des Anschlusses, und was keine Adresse ist, macht keinen neuen Absender."""
+    key = lambda chain: visitor.sender_key(SimpleNamespace(headers=Headers({"x-forwarded-for": chain}), client=None))   # noqa: E731
+    assert key("2001:db8:1:2::1, 192.0.2.1") == key("2001:db8:1:2:ffff::9, 192.0.2.1") != key("2001:db8:1:3::1, 192.0.2.1")
+    assert key("x1, 192.0.2.1") == key("x2, 192.0.2.1") == "192.0.2.1"
+    assert key("192.0.2.9, 192.0.2.1") != key("192.0.2.8, 192.0.2.1"), "zwei Besucher bleiben zwei"
+
+
+def test_the_memory_of_the_limits_stays_small_and_keeps_the_total(monkeypatch):
+    monkeypatch.setattr(visitor, "MAX_KEYS", 50)
+    visitor.reset()
+    visitor.allow_all("x", 1)
+    for i in range(200):
+        visitor.allow_link("x", str(i), 1)
+    assert len(visitor._hits) <= 51 and not visitor.allow_all("x", 1)
+    visitor.reset()
+
+
+def test_one_confirmation_per_address_and_day(world):
+    """Zweimal gefragt: beide Anfragen stehen da, eine Bestätigung geht hinaus."""
+    data = form()
+    for _ in range(2):
+        assert world.client.post("/api/v1/contact", data=data, headers=JSON).status_code == 200
+        after_save(world.db)
+    mine = [m for m in inquiries(world.db, data["email"]) if m.subject == svc.SUBJECT]
+    assert len(mine) == 2 and len(world.sent) == 1
+
+
+def test_over_the_total_an_inquiry_is_kept_for_review(world, monkeypatch):
+    """Die Grenze über alle Absender weist niemanden ab: die Anfrage steht unter «Aussortiert» – ohne KI, ohne
+    Person, ohne Bestätigung."""
     monkeypatch.setattr(visitor, "GLOBAL_LIMIT", 3)
     for i in range(3):
         h = {**JSON, "X-Forwarded-For": f"198.51.100.{i}"}
         assert world.client.post("/api/v1/contact", data=form(), headers=h).status_code == 200
+    after_save(world.db)
+    before = len(world.sent)
+    monkeypatch.setattr(spam, "screen", lambda *_: pytest.fail("die KI liest hier nicht"))
     h = {**JSON, "X-Forwarded-For": "198.51.100.77"}
-    assert world.client.post("/api/v1/contact", data=form(), headers=h).status_code == 429
+    data = form()
+    res = world.client.post("/api/v1/contact", data=data, headers=h)
+    assert res.status_code == 200 and res.json()["ok"] is True
+    after_save(world.db)
+    assert inquiries(world.db, data["email"]) == [] and len(world.sent) == before
+    (held,) = [x for x in spam.open_held(world.db, FIRM) if x.payload["email"] == data["email"]]
+    assert "Ungeprüft" in held.payload["reason"]
 
 
 # ------------------------------------------------------------------ Nie ein stilles «Danke»

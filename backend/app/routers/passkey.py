@@ -25,6 +25,9 @@ router = APIRouter(prefix="/api/v1/auth/passkeys", tags=["passkeys"])
 
 #: Anmelde-Challenges je Absender und Stunde – ein ganzes Büro teilt sich oft eine Adresse.
 LOGIN_LIMIT = 30
+#: … und insgesamt: eine Challenge ist eine kleine Zeile und verfällt nach 5 Minuten – so hoch, dass viele
+#: Versuche eines Einzelnen niemanden aussperren.
+LOGIN_TOTAL = 3000
 
 
 # ── Registrierung (angemeldet) ────────────────────────────────────────────────
@@ -79,7 +82,7 @@ def login_options(request: Request, db: Session = DB) -> dict:
     """Anmelde-Optionen (Challenge) für ``navigator.credentials.get`` – usernamelos. Jede
     Challenge ist eine Zeile: begrenzt je Absender wie jede öffentliche Tür
     (``services/visitor``)."""
-    if not visitor.allow_send("passkey", request, LOGIN_LIMIT):
+    if not visitor.allow_send("passkey", request, LOGIN_LIMIT, total=LOGIN_TOTAL):
         raise TooMany("Zu viele Anmeldeversuche in kurzer Zeit – bitte "
                                         "später noch einmal.")
     return passkey.begin_authentication(db, request)

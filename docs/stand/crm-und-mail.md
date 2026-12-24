@@ -122,6 +122,9 @@
   Freigabe merkt sich das Ereignis `document.origin`, aus welcher Mail und welchem Anhang die Datei
   kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
   (Nummer, «Art | Name», ein Klick öffnet es – `communication.filed`).
+- **Automatische Mails an eine eingetippte Adresse sind begrenzt** (`services/auto_mail`, Tabelle `auto_mails`: nur eine
+  Prüfsumme der Adresse, nach einem Tag gelöscht): der Anmeldelink höchstens 3-mal je Stunde und 10-mal je Tag und Adresse
+  (darüber kommt er über Firebase), die Bestätigung des Formulars einmal je Tag. Was ein Mensch sendet, zählt nie.
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
