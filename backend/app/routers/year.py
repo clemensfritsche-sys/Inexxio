@@ -11,7 +11,7 @@ from ..core.auth import require_admin
 from ..core.database import DB
 from ..domain import policy
 from ..models import UserProfile
-from ..schemas.year import YearApproveIn, YearDecideIn, YearFirstIn, YearNotes, YearOut, YearReasonIn, YearRowIn
+from ..schemas.year import YearApproveIn, YearDecideIn, YearFirstIn, YearNotes, YearOut, YearPaperIn, YearReasonIn, YearRowIn
 from ..services import year_close
 
 router = APIRouter(prefix="/api/v1/erp/companies", tags=["year"])
@@ -61,9 +61,9 @@ def set_year_notes(object_id: int, year: int, body: YearNotes, db: Session = DB,
 
 
 @router.post("/{object_id}/year/{year}/paper", response_model=YearOut, openapi_extra=policy.PRIVATE_ROUTE)
-def make_year_paper(object_id: int, year: int, db: Session = DB, actor: UserProfile = Depends(require_admin)):
+def make_year_paper(object_id: int, year: int, body: YearPaperIn, db: Session = DB, actor: UserProfile = Depends(require_admin)):
     """Jahresrechnung und Inventar als Papier erstellen – zum Unterschreiben von Hand."""
-    year_close.make_paper(db, actor, object_id, year)
+    year_close.make_paper(db, actor, object_id, year, body.sure)
     return year_close.view(db, actor, object_id, year)
 
 

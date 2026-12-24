@@ -53,7 +53,8 @@ Wort, was sie ist; daraus entsteht eine Bankbuchung im Journal, ihr Betrag steht
 wird die Zeile nur mit ihr verknüpft. Vorschläge des ERP gelten erst, wenn der Admin sie bestätigt. **Kauf des Betriebs:** einmal
 erfasst, mit Vertrag und Aufteilung des Preises.
 
-**Noch nicht:** Bei Spesen ist die Vorsteuer nicht festgehalten.
+**Spesen:** Beim Bestätigen einer Quittung hält der Admin die Vorsteuer fest; sie steht in Ziffer 405 der MWST und auf dem
+Vorsteuer-Konto. Wird eine Bestätigung zurückgenommen und neu gemacht, zählt nur die neue.
 
 ## 4 Nummern und Prüfweg
 
@@ -77,7 +78,10 @@ Es gibt zwei Nummern, und sie bedeuten nicht dasselbe:
 4. *Fehlt eine Rechnungsnummer?* Die Nummer im ERP öffnen: sie zeigt, welches andere Ding sie trägt, oder dass es sie
    nicht gibt.
 
-**Noch nicht:** eine Liste des ganzen Journals im ERP. Die Journalnummer steht heute an Lieferantenrechnungen, Einfuhren
+**Als Tabelle:** Der Export eines Jahres («Für den Treuhänder», Abschnitt 8) nennt in `Buchungen.csv` zu jeder Buchung ihre
+Journalnummer, das Paket einer MWST-Abrechnung in `Journal.csv` alle Ereignisse des Quartals.
+
+**Noch nicht:** eine Liste des ganzen Journals am Bildschirm. Die Journalnummer steht heute an Lieferantenrechnungen, Einfuhren
 und am Lohnlauf, nicht aber an den eigenen Rechnungen. Schritt 1 geht darum nur über eine Abfrage der Datenbank:
 
 ```sql
@@ -181,6 +185,7 @@ Grund neu öffnen, danach nicht mehr; Fehler gehören dann ins nächste Jahr.
 **Noch nicht oder nicht bestätigt:** ob die Sicherung in der Produktion eingeschaltet ist (vor den ersten echten Belegen
 nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speicher (Anleitung `infra/README.md`,
 «Belege schützen»); eine technische Sperre gegen das Löschen im Speicher selbst; eine geprobte Wiederherstellung.
+Was nach einer Wiederherstellung zu tun ist (Nummern, Karten, Bankdateien), steht in `infra/README.md`, «Nach einer Wiederherstellung».
 
 ## 8 Einsicht für Treuhänder und Behörden
 

@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Iterable, Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, report
@@ -28,8 +29,8 @@ from ..domain import errors, policy
 from ..domain import ledger as lg
 from ..domain import ledger_plan as plan
 from ..domain.errors import Conflict
-from ..models import BankAccount, BankLine, CompanySettings, LedgerClosing, LedgerPost, UserProfile
-from . import assets, bank, bank_explain, log, periods, sites
+from ..models import BankAccount, BankLine, CompanySettings, LedgerClosing, LedgerPost, MoneyEvent, Period, UserProfile
+from . import assets, bank, bank_explain, log, periods, sites, takeover, tasks
 from .ledger import About, Book
 
 POSTED, PLAN = "books.posted", "books.plan"
@@ -103,6 +104,9 @@ def assets_gap(db: Session, book: Book) -> tuple[Optional[str], bool]:
     if listed == has:
         return None, False
     seen = f"Anlagen: gebucht {cur.shown(has, 'CHF')}, an den Stücken {cur.shown(listed, 'CHF')}."
+    if has < listed and takeover.current(db, book.nr) is None:
+        return (f"{seen} Kommen die Geräte aus der Übernahme, zuerst den Kauf des Betriebs erfassen (unter «Geld», Bank). Sonst unter «Umbuchen» "
+                f"den Kauf auf «{ac.ACCOUNTS[ac.FIXED].name}» buchen, er zählt sonst doppelt als Aufwand."), True
     if has < listed:
         return f"{seen} Unter «Umbuchen» den Kauf auf «{ac.ACCOUNTS[ac.FIXED].name}» buchen, sonst zählt er doppelt als Aufwand.", True
     return f"{seen} Das Gerät an seinem Stück als Anlage eintragen, sonst wird es nicht abgeschrieben.", False
@@ -172,6 +176,26 @@ def close(db: Session, actor: UserProfile, object_id: int, until: date) -> None:
     """►► **Abschliessen** – die Bücher zu, dann festschreiben, was geht. ◄◄"""
     periods.close(db, actor, object_id, until)
     post_due(db, actor, sites.require_own(db, object_id))
+
+
+def _tasks(db: Session) -> list[tasks.Task]:
+    """►► **«Bücher festschreiben»** ◄◄ – ein Monat ist abgeschlossen, aber etwas hält das Festschreiben an (eine Bankzeile, eine Prüfsumme,
+    die nicht mehr stimmt). Was es ist, steht unter «Bücher»; hier zählt nur, dass etwas wartet: eine feste Zahl Abfragen."""
+    firms = [c.object_id for c in sites.selectable_companies(db)]
+    first = dict(db.query(MoneyEvent.company_object_id, func.min(MoneyEvent.period)).filter(
+        MoneyEvent.company_object_id.in_(firms)).group_by(MoneyEvent.company_object_id).all())
+    done = dict(db.query(LedgerClosing.company_object_id, func.max(LedgerClosing.month)).group_by(LedgerClosing.company_object_id).all())
+    closed = dict(db.query(Period.company_object_id, func.max(Period.closed_until)).group_by(Period.company_object_id).all())
+    out = []
+    for nr in firms:
+        month = clock.next_month(done[nr]) if nr in done else first.get(nr)
+        if month is not None and nr in closed and end_of(month) <= closed[nr]:
+            out.append(tasks.Task(key=f"books-post:{nr}", object_id=nr, part="buecher", competence=None, rule="costs",
+                                  since=tasks.start_of(clock.next_month(month))))
+    return out
+
+
+tasks.source(lambda db, staff, now: _tasks(db))
 
 
 def _kept(db: Session, account: BankAccount) -> bool:

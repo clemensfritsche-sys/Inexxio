@@ -46,6 +46,7 @@ class YearCardOut(BaseModel):
     amount: Optional[Decimal] = Field(None, description="Was gilt (beim Kurs: CHF je EUR).")
     reason: Optional[str] = None
     proposal: Optional[Decimal] = Field(None, description="Was das ERP heute rechnet; leer = kein Vorschlag.")
+    doubt: bool = Field(False, description="Der Vorschlag ist kaum richtig – bitte einen eigenen Betrag angeben.")
     stands: Optional[Decimal] = Field(None, description="Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.")
     sources: list[YearSourceOut] = Field(description="Woraus der Vorschlag besteht.")
     gaps: list[str] = Field(description="Was darin fehlt.")
@@ -111,7 +112,8 @@ class YearOut(BaseModel):
     notes: Optional[YearNotes] = None
     notes_done: bool = False
     loans: list[YearLoanOut]
-    vat_check: Optional[YearCheckOut] = None
+    vat_check: Optional[YearCheckOut] = Field(None, description="Nur, wenn sie um CHF 1 oder mehr auseinanderliegen.")
+    ask: Optional[str] = Field(None, description="Eine Rückfrage vor der Jahresrechnung: Maschinen, die niemand abschreibt.")
     paper: Optional[YearReportOut] = None
     accounts: list[LedgerChoiceOut] = Field(description="Die Konten für eine Buchung des Treuhänders.")
     costs: list[LedgerChoiceOut] = Field(description="Die Kosten zur Wahl bei Rechnungen über Neujahr.")
@@ -134,10 +136,16 @@ class YearRowIn(BaseModel):
     amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description="Der Betrag in CHF ohne MWST, über 0.")
     reason: str = Field(max_length=200, description="Was es ist, höchstens 200 Zeichen, z. B. «Strom Dezember».")
     account: Optional[int] = Field(None, description="Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»).")
-    debit: Optional[int] = Field(None, description=f"Nur bei «free»: auf dieses Konto (Soll). Möglich: {_HAND}.")
-    credit: Optional[int] = Field(None, description="Nur bei «free»: von diesem Konto (Haben).")
+    origin: Optional[int] = Field(None, description=f"Nur bei «free»: von diesem Konto, hier geht der Betrag weg. Möglich: {_HAND}.")
+    to: Optional[int] = Field(None, description="Nur bei «free»: auf dieses Konto, hier kommt er dazu. Soll und Haben bestimmt das ERP.")
     back: bool = Field(False, description="Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).")
     ref: Optional[str] = Field(None, max_length=40, description="Der Vorschlag, den diese Zeile übernimmt (aus «sources»).")
+
+
+class YearPaperIn(BaseModel):
+    """Die Jahresrechnung erstellen."""
+    model_config = ConfigDict(extra="forbid")
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage aus «ask» beantwortet ist und so stimmt.")
 
 
 class YearReasonIn(BaseModel):

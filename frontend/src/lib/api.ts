@@ -1370,6 +1370,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves', { path: { object_id: objectId }, body });
   }
 
+  /** Was die Umbuchung ändern würde – je Zeile vorher und nachher, nichts gespeichert. */
+  previewLedgerMove(objectId: number, query: { origin: number; to: number; amount: string; day?: string; year?: number }, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger/moves/preview', { path: { object_id: objectId }, query }, req);
+  }
+
   undoLedgerMove(objectId: number, move: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo'>) {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo',
       { path: { object_id: objectId, move_id: move }, body });
@@ -1412,8 +1417,8 @@ class ApiClient {
   }
 
   /** Jahresrechnung und Inventar als Papier – zum Unterschreiben von Hand. */
-  makeYearPaper(objectId: number, year: number) {
-    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year } });
+  makeYearPaper(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/paper'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year }, body });
   }
 
   reopenYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen'>) {
