@@ -508,7 +508,7 @@ def _sent_offer(db, staff, order):
 
 def test_the_offer_goes_by_mail_and_is_accepted_on_its_page(db, staff, http):
     """Die Mail stellt die Offerte und trägt ihr Papier; ``/dokument`` zeigt ``offer.state = open``;
-    «Offerte annehmen» mit Name → angenommen (Name, Datum), danach nicht mehr annehmbar. Ohne Name 422."""
+    «Offerte zahlungspflichtig annehmen» mit Name → angenommen (Name, Datum), danach nicht mehr annehmbar. Ohne Name 422."""
     order = _order(db, staff, before="offer")
     offer, token = _sent_offer(db, staff, order)
     nr = db.get(Document, offer.document_id).object_id
@@ -541,7 +541,7 @@ def test_accepting_by_link_is_limited_per_link(db, staff, http):
 
 
 def test_an_invoice_is_not_an_offer(db, staff, http):
-    """An einer Rechnung gibt es kein «Offerte annehmen» (``offer`` leer, 409 ``not_offer``)."""
+    """An einer Rechnung gibt es kein «Offerte zahlungspflichtig annehmen» (``offer`` leer, 409 ``not_offer``)."""
     from tests.test_karte import _sent_invoice
     paper, _v, token = _sent_invoice(db, staff)
     page = http.get(f"/api/v1/public/document/{token}").json()
@@ -1207,11 +1207,11 @@ def test_a_settled_deposit_still_takes_a_payment(db, staff):
 
 
 def test_the_mail_link_speaks_the_language_of_its_recipient(db, staff):
-    """Der Link der Mail trägt ``&lang=`` der ersten Empfängerin, wenn sie nicht Deutsch spricht.
+    """Der Link der Mail trägt ``&lang=`` ihrer Empfängerin, wenn sie nicht Deutsch spricht, der Knopf ihr Wort.
     Gegenprobe: Deutsch → kein ``lang``."""
     order = _order(db, staff, before="offer")
     party = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
-    assert mail_link.language_of(db, [party.object_id]) is None
+    assert mail_link.language_of(db, [party.object_id]) == "de"
     assert "lang=" not in mail_link.url("abc", None)
     party.language = "fr"
     db.flush()
@@ -1220,6 +1220,7 @@ def test_the_mail_link_speaks_the_language_of_its_recipient(db, staff):
     link = db.query(MailLink).filter(MailLink.token == token).one()
     html = db.get(Message, link.message_id).html or ""
     assert f"dokument?t={token}&amp;lang=fr" in html or f"dokument?t={token}&lang=fr" in html
+    assert "Voir l’offre" in html and "ansehen" not in html
 
 
 def test_two_receipts_before_the_invoice_each_have_their_paper(db, staff):

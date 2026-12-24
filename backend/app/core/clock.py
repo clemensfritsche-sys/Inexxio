@@ -75,13 +75,25 @@ MONTHS = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August"
           "Oktober", "November", "Dezember")
 
 
-def written(value: Optional[Union[date, datetime]]) -> str:
+#: Die Monate in den Sprachen, in denen wir nach aussen schreiben (``domain/tongue``), wie sie im Satz stehen.
+MONTHS_IN = {
+    "fr": ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
+    "en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
+    "it": ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre",
+           "dicembre"),
+}
+
+
+def written(value: Optional[Union[date, datetime]], lang: str = "de") -> str:
     """►► Ein Tag im Satz eines Briefs – «9. Januar 2027» (Inhaber 10.12.2026: «09.01.2027»
-    wirkt technisch); nichts → leer. ◄◄"""
+    wirkt technisch), in der Sprache ``lang`` («1er janvier 2027», «9 January 2027»); nichts → leer. ◄◄"""
     if value is None:
         return ""
     if isinstance(value, datetime):
         value = value.astimezone(ZONE).date() if value.tzinfo else value.date()
+    if lang in MONTHS_IN:
+        first = {"fr": "1er", "it": "1°"}.get(lang, "1")
+        return f"{first if value.day == 1 else value.day}\u00a0{MONTHS_IN[lang][value.month - 1]} {value.year}"
     return f"{value.day}.\u00a0{MONTHS[value.month - 1]} {value.year}"   # «9.» bricht nie allein um
 
 

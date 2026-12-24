@@ -148,6 +148,9 @@ export const site = t('site', {
       'Fahrzeugtechnik, Krantechnik und Speziallösungen aus Tuttwil-Wängi TG: Krane nach Mass, Kranservice mit INEXXIO 365 und Heukrananlagen, Trommeltausch und Verschleissteile für Fahrmischer, Spezialmaschinen nach Mass für die Baustelle. Seit {{history.founded}}.',
     /** Claim – OG-Bild und llms.txt. */
     claim: 'Fahrmischer, Krane und Spezialmaschinen mit Funktionsgarantie. Ihr Problem. Unsere Lösung.',
+    /** Das Vorschaubild beim Teilen der Startseite (scripts/make-assets.mjs): Titel und die Zeile darüber. */
+    ogTitle: 'Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität',
+    ogEyebrow: '{{address.home}} | seit {{history.founded}}',
   },
 
   history: {

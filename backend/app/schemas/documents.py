@@ -279,7 +279,7 @@ class PublicWithdrawal(BaseModel):
 
 class PublicOffer(BaseModel):
     """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
-    state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
+    state: str = Field(description="'open' (annehmbar: Knopf «Offerte zahlungspflichtig annehmen»), 'accepted', "
                        "'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen "
                        "sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).")
     number: str = Field(description="Die Nummer der Offerte (Objektnummer ihres Papiers).")

@@ -8,7 +8,7 @@
 import { site, contactEmail } from '../config/site.mjs';
 import { plain } from './text.mjs';
 import { t } from '../i18n/t.mjs';
-import { currentLang, publishedLanguages } from '../config/languages.mjs';
+import { SOURCE, currentLang, publishedLanguages } from '../config/languages.mjs';
 
 const T = t('ui', { offers: 'Leistungen', home: 'Startseite' });
 
@@ -76,6 +76,14 @@ const openingHours = () => site.hours.map((/** @type {{ days: number[], opens: s
   '@type': 'OpeningHoursSpecification', dayOfWeek: s.days.map((d) => WEEKDAY[d - 1]), opens: s.opens, closes: s.closes,
 }));
 
+/**
+ * ►► **Das Vorschaubild einer Seite beim Teilen** – je Sprache ein eigenes, mit übersetztem Titel und Logo
+ * (scripts/make-assets.mjs schreibt genau diese Dateien). Die deutschen liegen, wo sie immer lagen. ◄◄
+ * @param {string} name `OgImage` in content/types.ts
+ * @param {string} [lang]
+ */
+export const ogPath = (name, lang = currentLang().code) => (lang === SOURCE ? `og/${name}.png` : `og/${lang}/${name}.jpg`);
+
 /** @param {string} siteUrl */
 export function organization(siteUrl) {
   const a = site.address;
@@ -90,7 +98,7 @@ export function organization(siteUrl) {
     disambiguatingDescription: site.brand.notToConfuse,
     url: abs(siteUrl),
     logo: `${siteUrl}/logo/inexxio-horizontal-light.png`,
-    image: `${siteUrl}/og/default.png`,
+    image: `${siteUrl}/${ogPath('default')}`,
     telephone: site.phone.intl,
     email,
     address: {
@@ -242,7 +250,7 @@ export function article(siteUrl, a) {
     inLanguage: currentLang().locale,
     author: { '@type': 'Person', name: a.author.name, jobTitle: a.author.role, '@id': personId(siteUrl, a.author.name) },
     publisher: { '@id': `${siteUrl}/#organisation` },
-    image: [a.image, `${siteUrl}/og/default.png`].filter(Boolean),
+    image: [a.image, `${siteUrl}/${ogPath('default')}`].filter(Boolean),
   });
 }
 

@@ -324,7 +324,7 @@
   "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "En indiquant votre nom, vous acceptez l’offre {nr} d’un montant de {betrag}.",
   "Gültig bis {tag}.": "Valable jusqu’au {tag}.",
   "Ihr Name": "Votre nom",
-  "Offerte annehmen": "Accepter l’offre",
+  "Offerte zahlungspflichtig annehmen": "Accepter l’offre avec obligation de paiement",
   "Abgelehnt von {name} am {tag}": "Refusée par {name} le {tag}",
   "Preis": "Prix",
   "Termin": "Délai",

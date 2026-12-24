@@ -10,7 +10,7 @@ EINE Stelle für alle Türen ohne Anmeldung (Anfrage, Newsletter, Passkey-Anmeld
   oder sie liegt so hoch, dass sie nur die Datenbank schützt (Passkey).
 * ``allow_send`` – beides zusammen. Gezählt wird nur im Arbeitsspeicher dieser Instanz.
 * ``allow_link`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link, z. B. «Offerte
-  annehmen»), dazu ``allow_all`` – das erst, wenn der Link gilt.
+  zahlungspflichtig annehmen»), dazu ``allow_all`` – das erst, wenn der Link gilt.
 * ``country`` – das Land des Besuchers (``geoip``), für die Gesellschaft, die ihm antwortet.
 """
 

@@ -278,7 +278,7 @@ function useOfferWhy() {
 }
 
 /**
- * ►► **Offerte annehmen** (E4) – mit dem eigenen Namen: «Mit Ihrem Namen nehmen Sie die Offerte <Nr>
+ * ►► **Offerte zahlungspflichtig annehmen** (E4, AGB Ziff. 2) – mit dem eigenen Namen: «Mit Ihrem Namen nehmen Sie die Offerte <Nr>
  * über <Betrag> an». Danach «Angenommen von … am …». Lässt sie sich nicht annehmen (ersetzt,
  * abgelaufen, verändert), steht der Grund mit dem Telefon. Ohne `offer` (kein Angebot) nichts. ◄◄
  */
@@ -346,8 +346,8 @@ function AcceptOffer({ token, view, name, onMail }: {
       </p>
       <Field name="name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
         autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
-      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
-        <Handshake size={18} strokeWidth={2.25} />{t('Offerte annehmen')}
+      <button type="button" className={`${css.btn} ${css.agree} ${css.pledge}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
+        <Handshake size={18} strokeWidth={2.25} />{t('Offerte zahlungspflichtig annehmen')}
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}
       {o.may_reject && <RejectOffer token={token} view={view} name={who || name} onMail={onMail} />}

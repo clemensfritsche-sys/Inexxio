@@ -51,7 +51,8 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
   Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
   `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
-  «ehemals HS Steiner»). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  «ehemals HS Steiner» in der Sprache der Seite, ebenso im Konto). Die Vorschaubilder (og:image) stehen je Sprache:
+  deutsch `og/<name>.png`, sonst `og/<sprache>/<name>.jpg` (`seo.mjs` `ogPath`, `make-assets.mjs`). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,

@@ -40,8 +40,9 @@ from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import camt, gates, money, number, pay_reference, policy, vat_return
+from ..domain import camt, gates, money, number, pay_reference, policy, tongue, vat_return
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
+from ..domain.tongue import say
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, fx, journal, log, objects, periods, qrbill, record_labels, sites
 from . import money as beleg
@@ -1507,7 +1508,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
 
 def _confirm_row(db: Session, e: MoneyEvent, sent: dict[int, Any], allowed: bool) -> dict[str, Any]:
     """«Bestätigung senden» an einer Zahlung oder Rückzahlung: wann zuletzt, ob es geht und warum nicht."""
-    if not allowed or e.kind not in CONFIRM_SUBJECT or e.reverses_id is not None:
+    if not allowed or e.kind not in CONFIRMABLE or e.reverses_id is not None:
         return {}
     why = confirm_problem(db, e, again=e.id in sent)
     return {"confirmed_at": sent.get(e.id), "can_confirm": why is None, "confirm_why": why}
@@ -1619,23 +1620,36 @@ def voucher_of_event(db: Session, event: MoneyEvent) -> Voucher:
 
 #: Das Ereignis je gesendeter Bestätigung (``payload``: Beleg, Geldereignis, automatisch oder von Hand).
 CONFIRMED = "money.confirmed"
-#: Die Betreffe – nie «Quittung», nie eine Steuer (eine Quittung mit MWST gibt es nur vor jeder Rechnung).
-CONFIRM_SUBJECT = {money.PAYMENT: "Zahlung erhalten – {about}", money.REFUND: "Rückzahlung – {about}"}
+#: Was bestätigt wird – eine Zahlung oder eine Rückzahlung.
+CONFIRMABLE = (money.PAYMENT, money.REFUND)
 
 _CONFIRMED_SQL = text("SELECT payload ->> 'event', max(at) FROM log WHERE event = :name AND object_id = :place "
                       "AND payload ->> 'voucher' = :voucher GROUP BY 1")
 
 
-def confirm_lead(name: str, *, kind: str, amount: str, order: str, day: str, invoice: Optional[str] = None,
-                 card: bool = False) -> str:
-    """►► **Der Text der Bestätigung** – ein Satz, wie man schreibt: Betrag, Tag, Auftrag (und Rechnung). Ohne
-    Steuer, ohne «Quittung» – die Rechnung ist der Beleg (MWSTG Art. 26; OR 88: auf Verlangen). ◄◄"""
+def confirm_subject(kind: str, *, order: str, invoice: Optional[str] = None) -> str:
+    """Der Betreff der Bestätigung in der Sprache der Mail (``tongue``) – nie «Quittung», nie eine Steuer (eine Quittung mit
+    MWST gibt es nur vor jeder Rechnung)."""
     if kind == money.REFUND:
-        body = f"wir haben Ihnen am {day} {amount} zurückbezahlt (Auftrag {order})."
-        return f"{dc.greeting(name)}\n\nGerne bestätigen wir: {body}"
-    what = f"für die Rechnung {invoice} (Auftrag {order})" if invoice else f"für den Auftrag {order}"
-    way = " mit Karte" if card else ""
-    return f"{dc.greeting(name)}\n\nIhre Zahlung von {amount} {what} ist am {day}{way} bei uns eingegangen. Vielen Dank!"
+        return say("Rückzahlung – Rechnung {nr}", nr=invoice) if invoice else say("Rückzahlung – Auftrag {nr}", nr=order)
+    return say("Zahlung erhalten – Rechnung {nr}", nr=invoice) if invoice else say("Zahlung erhalten – Auftrag {nr}", nr=order)
+
+
+def confirm_lead(kind: str, *, amount: str, order: str, day: str, invoice: Optional[str] = None, card: bool = False) -> str:
+    """►► **Der Satz der Bestätigung** in der Sprache der Mail (``tongue``) – wie man schreibt: Betrag, Tag, Auftrag (und
+    Rechnung). Ohne Steuer, ohne «Quittung» – die Rechnung ist der Beleg (MWSTG Art. 26; OR 88: auf Verlangen). ◄◄"""
+    v = {"amount": amount, "order": order, "day": day}
+    if kind == money.REFUND:
+        return say("Gerne bestätigen wir: wir haben Ihnen am {day} {amount} zurückbezahlt (Auftrag {order}).", **v)
+    if invoice and card:
+        return say("Ihre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist am {day} mit Karte bei uns "
+                   "eingegangen. Vielen Dank!", invoice=invoice, **v)
+    if invoice:
+        return say("Ihre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist am {day} bei uns eingegangen. "
+                   "Vielen Dank!", invoice=invoice, **v)
+    if card:
+        return say("Ihre Zahlung von {amount} für den Auftrag {order} ist am {day} mit Karte bei uns eingegangen. Vielen Dank!", **v)
+    return say("Ihre Zahlung von {amount} für den Auftrag {order} ist am {day} bei uns eingegangen. Vielen Dank!", **v)
 
 
 def confirmed(db: Session, voucher: Optional[Voucher]) -> dict[int, Any]:
@@ -1652,7 +1666,7 @@ def confirm_problem(db: Session, event: MoneyEvent, *, again: bool = False) -> O
     Rückzahlung, nicht gegengebucht, die Partei hat eine E-Mail, das Postfach der Gesellschaft kann senden; schon
     bestätigt nur mit «Neu senden» (``again``). ↔ ``assert_confirm``. ◄◄"""
     from . import mailbox, people
-    if event.kind not in CONFIRM_SUBJECT or event.reverses_id is not None:
+    if event.kind not in CONFIRMABLE or event.reverses_id is not None:
         return "Bestätigt wird eine Zahlung oder eine Rückzahlung."
     if voucher_of_event(db, event).direction == money.OUT:
         return "Eine Zahlung an einen Lieferanten bestätigt man nicht – die Bestätigung ist für unsere Kunden."
@@ -1706,7 +1720,7 @@ def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, aga
     ``outbox.deliver``, **ohne Papier und ohne MWST**; der Knopf führt zur Rechnung, wenn sie ohne Schloss ist.
     Genau einmal je Geldereignis (``money.confirmed``, unter der Sperre des Belegs), ein zweites Mal nur mit
     ``again``. ◄◄◄"""
-    from . import outbox, people
+    from . import inquiry, mail_link, outbox, people
     if actor is not None:
         policy.require(actor, "money.payment")
     voucher = voucher_of_event(db, event)
@@ -1720,14 +1734,15 @@ def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, aga
         _invoice_of_payment(db, voucher, event) if event.kind == money.PAYMENT else None)
     code = voucher.currency
     amount = f"{code} {cur.shown(_gross_of(db, event), code)}"
-    lead = confirm_lead(who.display_name or "", kind=event.kind, amount=amount,
-                        order=objects.obj_nr(order), day=clock.written(event.doc_date),
-                        invoice=objects.obj_nr(paper.object_id) if paper is not None else None,
-                        card=event.method == money.ONLINE)
     docs = [paper] if paper is not None and paper.viewers is None else []
-    about = f"Rechnung {objects.obj_nr(paper.object_id)}" if paper is not None else f"Auftrag {objects.obj_nr(order)}"
-    outbox.deliver(db, channel=dc.company(voucher.company_object_id), to=[who.object_id],
-                   subject=CONFIRM_SUBJECT[event.kind].format(about=about), lead=lead,
+    lang = mail_link.language_of(db, [who.object_id])
+    about = {"order": objects.obj_nr(order), "invoice": objects.obj_nr(paper.object_id) if paper is not None else None}
+    with tongue.speaking(lang):
+        subject = confirm_subject(event.kind, **about)
+        lead = confirm_lead(event.kind, amount=amount, day=clock.written(event.doc_date, lang),
+                            card=event.method == money.ONLINE, **about)
+    outbox.deliver(db, channel=dc.company(voucher.company_object_id), to=[who.object_id], subject=subject,
+                   lead=f"{inquiry.hello(who.display_name or '', lang)}\n\n{lead}", lang=lang,
                    author=actor, documents=docs, word="Rechnung", about=[order])
     log.event(db, CONFIRMED, order, {"voucher": voucher.id, "event": event.id, "again": again,
                                      "auto": actor is None})

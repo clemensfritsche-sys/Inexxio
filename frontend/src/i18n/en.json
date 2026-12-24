@@ -324,7 +324,7 @@
   "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "By entering your name, you accept quotation {nr} for {betrag}.",
   "Gültig bis {tag}.": "Valid until {tag}.",
   "Ihr Name": "Your name",
-  "Offerte annehmen": "Accept quotation",
+  "Offerte zahlungspflichtig annehmen": "Accept offer with obligation to pay",
   "Abgelehnt von {name} am {tag}": "Declined by {name} on {tag}",
   "Preis": "Price",
   "Termin": "Timing",
