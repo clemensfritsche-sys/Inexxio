@@ -32,7 +32,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Callable, Iterable, Optional
 
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading, report
@@ -241,17 +241,22 @@ def _reference(value: Optional[str]) -> Optional[str]:
     return ref
 
 
+def same_reference(column: Any, reference: str) -> Any:
+    """Diese Referenz der Bank – wie sie dasteht oder mit der Prüfsumme der Bankdatei (``camt.numbered``)."""
+    return or_(column == reference, column.startswith(f"{reference}{camt.MARK}", autoescape=True))
+
+
 def reference_problem(db: Session, company: int, reference: Optional[str]) -> Optional[str]:
     """Warum die Referenz nicht geht – oder ``None``: sie gehört schon einer Zahlung dieser
     Gesellschaft (dieselbe Gutschrift zweimal eingelesen bucht nichts doppelt)."""
     if reference is None:
         return None
     known = (db.query(MoneyEvent).filter(MoneyEvent.company_object_id == company,
-                                         MoneyEvent.reference == reference).first())
+                                         same_reference(MoneyEvent.reference, reference)).first())
     if known is None:
         return None
     return (f"Die Referenz «{camt.shown_key(reference) or 'der Bank'}» ist schon gebucht – Zahlung vom {clock.day(known.doc_date)}, "
-            f"Journal Nr. {known.journal_no}.")
+            f"Journal Nr. {known.journal_no}. Ist es eine zweite Zahlung, die Referenz leer lassen.")
 
 
 def assert_reference(db: Session, company: int, reference: Optional[str]) -> None:

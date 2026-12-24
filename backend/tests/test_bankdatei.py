@@ -565,7 +565,7 @@ def test_a_payment_entered_by_hand_makes_the_file_ask_instead_of_booking_twice(d
     assert bank_file.book(db, staff, company, file("400.00", "K1"), None, also=[asked])["booked"] == 1
     assert payments.balance_of(db, voucher).open == Decimal("237.76")
     payments.reverse(db, staff, hand.id, reason="Doppelt")
-    assert bank_file.preview(db, staff, company, file("400.00", "K4"))["rows"][0]["state"] == "matched"
+    assert bank_file.preview(db, staff, company, file("400.00", "K4", today - timedelta(days=1)))["rows"][0]["state"] == "matched"
 
 
 def test_a_payment_by_hand_pays_the_chosen_bill(db, staff, company, monkeypatch):

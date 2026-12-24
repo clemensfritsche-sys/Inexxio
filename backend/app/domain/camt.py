@@ -21,8 +21,8 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
   Reihenfolge oder daran, was sonst darin steht: die Referenz der Bank (``TxDtls/Refs/AcctSvcrRef``, sonst
   ``Ntry/AcctSvcrRef``), «~» und eine Prüfsumme über Richtung, Buchungstag und Betrag. So bleiben zwei Zahlungen mit derselben
   Referenz zwei, und dieselbe gibt in Tagesauszug, Monatsauszug und Anzeige (camt.054) denselben Schlüssel. Ohne jede
-  Referenz zählen auch Valuta, Zahlungsreferenz, Name und ``NtryRef`` (allein ist sie **kein** Schlüssel: dort steht bei
-  Sammelgutschriften die QR-IBAN, Handbuch der SIX 2.3, 4.1.4). Zwei Zeilen, die auch darin gleich sind, zählen je Auszug
+  Referenz zählen auch Valuta, Zahlungsreferenz, Name und Konto – nie ``NtryRef``: dort steht bei Sammelgutschriften die
+  QR-IBAN (Handbuch der SIX 2.3, 4.1.4) oder die laufende Nummer in DIESER Datei. Zwei Zeilen, die auch darin gleich sind, zählen je Auszug
   («-2»): ein Auszug nennt keine Buchung zweimal, zwei überlappende schon. Der Betrag steht nie im Klartext darin (Log).
   Nennt die Bank dieselbe Referenz später mit anderem Tag oder Betrag, fragt ``services/bank_file`` nach. ◄◄
 
@@ -171,15 +171,16 @@ def is_reversal(entry: ET.Element) -> bool:
 
 #: Trennt im Schlüssel die Referenz der Bank von der Prüfsumme.
 MARK = "~"
+_NUMBER = re.compile("(" + MARK + r"[0-9a-f]{12,20})-\d+$")
 _CHECKSUM = re.compile(MARK + r"[0-9a-f]{12,20}(-[0-9A-Z]+)*$")
 
 
-def key_of(entry: ET.Element, tx: Optional[ET.Element], row: Credit | Debit) -> str:
+def key_of(entry: ET.Element, tx: Optional[ET.Element], row: Credit | Debit, account: Optional[str]) -> str:
     """Der Schlüssel einer Zeile, noch ohne «die wievielte gleiche» (``numbered``) – siehe Modultext."""
     own = text(tx, "Refs", "AcctSvcrRef") or text(entry, "AcctSvcrRef")
     facts: list[object] = [text(entry, "CdtDbtInd"), date_in(entry, "BookgDt", "ValDt"), f"{row.amount:.2f}", row.currency]
     if own is None:
-        facts += [row.day, row.reference, party_name(row), text(entry, "NtryRef")]
+        facts += [row.day, row.reference, party_name(row), account]
     digest = hashlib.sha256("|".join(str(f) for f in facts).encode()).hexdigest()
     return f"{own}{MARK}{digest[:12]}" if own else f"{MARK}{digest[:20]}"
 
@@ -190,6 +191,11 @@ def shown_key(key: Optional[str]) -> Optional[str]:
     return _CHECKSUM.sub("", key) or None if key else None
 
 
+def unnumbered(key: str) -> str:
+    """Der Schlüssel ohne «die wievielte gleiche» – was die Buchung selbst sagt, in jeder Reihenfolge."""
+    return _NUMBER.sub(r"\1", key)
+
+
 def party_name(row: Credit | Debit) -> Optional[str]:
     return row.creditor if isinstance(row, Debit) else row.debtor
 
@@ -198,13 +204,13 @@ def numbered(part: ET.Element) -> list[tuple[ET.Element, list[Credit | Debit]]]:
     """►►► **Die Buchungen eines Auszugs (bzw. einer Anzeige) mit ihren Zeilen und deren Schlüsseln** ◄◄◄ – die einzige Stelle, die einen
     Schlüssel vergibt. Gleiche Zeilen werden nach Zahlungsreferenz und Name gezählt, nicht nach ihrer Reihenfolge in der Datei."""
     booked = [e for e in children(part, "Ntry") if is_booked(e) and text(e, "CdtDbtInd") in SIDES]
-    out = [(e, list(rows_of(e))) for e in booked]
+    out = [(e, list(rows_of(e, text(part, "Acct", "Id", "IBAN")))) for e in booked]
     same: dict[tuple[str, bool], list[tuple[int, int]]] = {}
     for i, (entry, rows) in enumerate(out):
         for k, row in enumerate(rows):
             same.setdefault((row.key, is_reversal(entry)), []).append((i, k))
     for places in same.values():
-        places.sort(key=lambda at: str((out[at[0]][1][at[1]].reference, party_name(out[at[0]][1][at[1]]))))
+        places.sort(key=lambda at: str((out[at[0]][1][at[1]].reference, party_name(out[at[0]][1][at[1]]), text(out[at[0]][0], "Amt"))))
         for n, (i, k) in enumerate(places[1:], start=2):
             out[i][1][k] = replace(out[i][1][k], key=f"{out[i][1][k].key}-{n}")
     return out
@@ -215,7 +221,7 @@ def details(entry: ET.Element) -> list[ET.Element]:
     return [tx for d in children(entry, "NtryDtls") for tx in children(d, "TxDtls")]
 
 
-def rows_of(entry: ET.Element) -> Iterator[Credit | Debit]:
+def rows_of(entry: ET.Element, account: Optional[str]) -> Iterator[Credit | Debit]:
     """Je ``TxDtls`` eine Zeile – ``Credit`` (``CRDT``) bzw. ``Debit`` (``DBIT``), dieselben Stellen gelesen. Bei einem Storno ist die
     Gegenpartei die der ursprünglichen Buchung – also der anderen Seite."""
     side = text(entry, "CdtDbtInd") or ""
@@ -236,7 +242,7 @@ def rows_of(entry: ET.Element) -> Iterator[Credit | Debit]:
         ref, party = text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref"), party_of(tx, role)
         instructed = amount_in(child(tx, "AmtDtls", "InstdAmt", "Amt"))
         row: Credit | Debit = (Debit if side == "DBIT" else Credit)("", day, amount, currency, ref, party, instructed)
-        yield replace(row, key=key_of(entry, tx, row))
+        yield replace(row, key=key_of(entry, tx, row, account))
 
 
 def both(raw: bytes) -> tuple[list[Credit], list[Debit]]:
