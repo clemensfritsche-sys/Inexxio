@@ -3,8 +3,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePullDown } from '@/lib/use-pull-down';
 import { useVisualFrame } from '@/lib/use-visual-frame';
-import { createWave, onPull, type Wave, type WaveOptions } from '@/lib/wave';
+import { createWave, type Wave, type WaveOptions } from '@/lib/wave';
 
 /**
  * ►►► **Eine Fläche, die aus dem Rand fliesst** – die React-Hülle um den einen Kern `lib/wave` (U56–U58). ◄◄◄
@@ -144,35 +145,12 @@ function undress(root: HTMLElement): void {
   delete root.dataset.wave;
 }
 
-/** So weit nach unten gezogen, dass Loslassen das Blatt schliesst. */
-const CLOSE_AT = 90;
-
 /**
- * ►► **Der Griff eines Blatts** (U57): nach unten ziehen schliesst – über dasselbe `onClose` wie ✕ und Escape, nie ein
- * zweiter Weg. ◄◄ Nur am Finger (`globals.css` `.erp-pullbar`); gezogen wird das Blatt (`sheet`), der Inhalt scrollt
- * weiter wie immer. Ist es gerade nicht schliessbar oder fragt es nach, gleitet es zurück.
+ * ►► **Der Griff eines Blatts** (U57): nach unten ziehen schliesst (`lib/use-pull-down`). ◄◄ Nur am Finger (`globals.css`
+ * `.erp-pullbar`); der Inhalt scrollt weiter wie immer.
  */
 export function PullBar({ sheet, onClose }: { sheet: () => HTMLElement | null; onClose?: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
-  const now = useRef({ sheet, onClose });
-  now.current = { sheet, onClose };
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return undefined;
-    const put = (y: number, glide = false) => {
-      const s = now.current.sheet();
-      if (!s) return;
-      s.style.transition = glide ? 'transform var(--dur-base) var(--ease-out)' : 'none';
-      s.style.transform = y > 0 ? `translateY(${y}px)` : '';
-    };
-    return onPull(el, 'y', {
-      begin: (_dx, dy) => dy > 0,
-      move: (_dx, dy) => put(Math.max(0, dy)),
-      end: (_dx, dy, cancelled) => {
-        put(0, true);
-        if (!cancelled && dy > CLOSE_AT) now.current.onClose?.();
-      },
-    });
-  }, []);
+  usePullDown(bar, sheet, onClose);
   return <div ref={bar} className="erp-pullbar" aria-hidden><i /></div>;
 }
