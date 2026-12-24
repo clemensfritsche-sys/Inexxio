@@ -9,6 +9,7 @@ import type { DocumentDetail } from '@/types';
 import { Card, TileRow } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Jump } from '@/components/erp/overview-ui';
+import { LANGUAGES, type Language } from '@/lib/languages';
 
 /**
  * ►►► **Der Überblick eines Dokuments** – die eine schwarze Kachel. ◄◄◄ Gross der Zustand als Wort, darunter Art und wer es wann
@@ -25,7 +26,8 @@ export function DocumentOverview({ doc }: { doc: DocumentDetail }) {
     <Card title="Überblick" icon={LayoutDashboard} jump dark>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span className="erp-mid" style={{ whiteSpace: 'normal' }}>{documentStatus(doc).label}</span>
-        <span className="erp-lab">{joined([doc.art, doc.pages ? `${doc.pages} ${doc.pages === 1 ? 'Seite' : 'Seiten'}` : null])}</span>
+        <span className="erp-lab">{joined([doc.art, doc.pages ? `${doc.pages} ${doc.pages === 1 ? 'Seite' : 'Seiten'}` : null,
+          doc.language && doc.language !== 'de' ? LANGUAGES[doc.language as Language] : null])}</span>
         <span className="erp-lab">{doc.status === 'freigegeben' ? '' : 'Freigegeben '}{when(doc.created_at)}{doc.created_by ? ` von ${doc.created_by}` : ''}</span>
         {doc.valid_until && !deleted && (
           <span className="erp-lab">{over ? 'Abgelaufen am' : 'Gültig bis'} {day(doc.valid_until)}</span>)}

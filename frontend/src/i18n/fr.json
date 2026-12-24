@@ -343,5 +343,14 @@
   "Jedes Gerät muss sich neu anmelden, auch dieses.": "Chaque appareil devra se reconnecter, celui-ci aussi.",
   "Passkeys bleiben gültig.": "Les passkeys restent valables.",
   "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Si la liste contient une passkey que vous ne connaissez pas, supprimez-la d'abord.",
-  "Bitte neu anmelden.": "Veuillez vous reconnecter."
+  "Bitte neu anmelden.": "Veuillez vous reconnecter.",
+  "Allgemeine Geschäftsbedingungen": "Conditions générales",
+  "Datenschutzerklärung": "Déclaration de protection des données",
+  "Impressum": "Mentions légales",
+  "Übersetzung zeigen": "Afficher la traduction",
+  "Deutsche Fassung zeigen, sie ist massgebend": "Afficher la version allemande, qui fait foi",
+  "Diesen Text gibt es zurzeit nur auf Deutsch.": "Ce texte n'existe actuellement qu'en allemand.",
+  "{label} lässt sich gerade nicht laden.": "{label}: impossible de charger ce texte pour le moment.",
+  "Bitte laden Sie die Seite in einem Moment neu.": "Veuillez recharger la page dans un instant.",
+  "Als PDF speichern": "Enregistrer en PDF"
 }

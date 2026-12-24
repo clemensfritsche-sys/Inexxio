@@ -10,7 +10,7 @@ Revises: 272
 from alembic import op
 
 revision = "273"
-down_revision = "270"
+down_revision = "272"
 branch_labels = None
 depends_on = None
 

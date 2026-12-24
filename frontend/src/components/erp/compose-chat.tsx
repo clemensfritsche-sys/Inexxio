@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { errorText, useAction } from '@/lib/use-action';
 import { saveMachineDraft } from '@/lib/machine-draft';
 import { notify } from '@/lib/notice';
+import { LANGUAGES, LANGUAGE_OPTIONS, type Language } from '@/lib/languages';
 import { Segmented, inputCls } from '@/components/erp/controls';
 
 /** Was eine Runde dem Entwurf übergibt: das Papier und was dazu gehört. */
@@ -14,6 +15,8 @@ interface ComposedPaper {
   art: string;
   name: string;
   signers: { object_id: number; name: string }[];
+  /** Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt. */
+  differences: string[];
 }
 
 type Turn = { who: 'user' | 'ai'; text: string };
@@ -33,6 +36,10 @@ export interface ComposeSeed {
   /** Risikobeurteilung oder Anleitung einer Maschine – die Mappe des Stücks liefert die Fakten. Das Gespräch bleibt in
    *  diesem Browser, bis das Papier in der Mappe ist (`lib/machine-draft`): es braucht oft mehr als eine Sitzung. */
   machine?: Machine;
+  /** Die Sprache des Papiers – ohne sie sagt sie der Server (die der Person, an die es geht, sonst Deutsch). */
+  language?: Language;
+  /** Eine Übersetzung: die Nummer des Originals (`services/translating`) – die Sprache steht damit fest. */
+  translate?: number;
 }
 
 type Machine = NonNullable<Parameters<typeof api.composeDocument>[5]>;
@@ -51,8 +58,10 @@ const SORTS: { value: NonNullable<Sort>; label: string; tip: string }[] = [
  * steht sofort links im Entwurf, Art und Name in ihren Feldern. Gespeichert wird nichts – ein
  * Dokument entsteht erst mit «Freigeben».
  */
-export function ComposeChat({ seed, signers, onPaper }: {
+export function ComposeChat({ seed, signers, refs, onPaper }: {
   seed?: ComposeSeed;
+  /** Woran das Papier hängt – eine Person von aussen darin gibt die Sprache vor. */
+  refs: number[];
   /** Wer im Feld «Unterschreiben» steht – das Feld ist der Meister; die KI weiss es. */
   signers: number[];
   onPaper: (paper: ComposedPaper) => void;
@@ -63,22 +72,28 @@ export function ComposeChat({ seed, signers, onPaper }: {
   const current = useRef<Paper>(seed?.current ?? null);
   const [sort, setSort] = useState<NonNullable<Sort>>(seed?.reference?.sort ?? 'full');
   const reference = seed?.reference ? { ...seed.reference, sort } : undefined;
+  /** Gewählt gilt sie; sonst die, die der Server beim ersten Papier nahm – danach bleibt das Papier in seiner Sprache. */
+  const picked = useRef<Language | undefined>(seed?.language);
+  const [language, setLanguage] = useState<Language>(seed?.language ?? 'de');
   const key = signers.join(',');
   /** Welche Unterzeichner das Papier gerade trägt – nur eine Änderung im Feld setzt neu. */
   const shown = useRef(key);
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
   const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
-    const r = await api.composeDocument(next.slice(-100), current.current, who, seed?.contract, reference, seed?.machine);
+    const r = await api.composeDocument(next.slice(-100), current.current, who, seed?.contract, reference, seed?.machine,
+      { language: picked.current, refs, translate: seed?.translate });
     if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
+      if (!seed?.contract && !seed?.reference) picked.current = r.language;
+      setLanguage(r.language);
       shown.current = (r.signers ?? []).map((x) => x.object_id).join(',');
       if (seed?.machine && next.length
-          && !saveMachineDraft(seed.machine, { turns: [...next, { who: 'ai', text: r.reply || '…' }], current: r.paper })) {
+          && !saveMachineDraft(seed.machine, { turns: [...next, { who: 'ai', text: r.reply || '…' }], current: r.paper, language: r.language })) {
         notify('Dieser Browser kann den Entwurf nicht behalten. Bitte das Blatt offen lassen, bis das Papier freigegeben ist.');
       }
-      onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
+      onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [], differences: r.differences ?? [] });
     }
   }, (e) => setTurns((t) => [...t, { who: 'ai', text: errorText(e) }]));
 
@@ -108,12 +123,24 @@ export function ComposeChat({ seed, signers, onPaper }: {
     if (turns.length) void round(turns, signers, false);
   }, [sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Eine andere Sprache: gibt es das Papier schon, schreibt die KI es neu – ohne dass man es ihr sagen muss. */
+  function speak(next: Language) {
+    if (busy || next === language) return;
+    picked.current = next;
+    setLanguage(next);
+    if (current.current) void ask(`Bitte das ganze Papier auf ${LANGUAGES[next]}.`);
+  }
+
   async function say() {
     const said = text.trim();
     if (!said || busy) return;
+    setText('');
+    await ask(said);
+  }
+
+  async function ask(said: string) {
     const next: Turn[] = [...turns, { who: 'user', text: said }];
     setTurns(next);
-    setText('');
     await round(next);
   }
 
@@ -123,6 +150,13 @@ export function ComposeChat({ seed, signers, onPaper }: {
         <Segmented value={sort} onChange={(v) => setSort(v as NonNullable<Sort>)}
           tip={SORTS.find((x) => x.value === sort)?.tip}
           options={SORTS.map(({ value, label }) => ({ value, label }))} />
+      )}
+      {!seed?.contract && !seed?.reference && !seed?.translate && (
+        <div>
+          <span className="erp-lab">Sprache des Papiers</span>
+          <Segmented value={language} onChange={(v) => speak(v as Language)} options={LANGUAGE_OPTIONS}
+            tip="Ohne Wahl die der Person, an die es geht, sonst Deutsch." />
+        </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {turns.length === 0 && (
@@ -139,7 +173,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
         ))}
         {busy && (
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--fg-3)' }}>
-            <Loader2 size={14} className="animate-spin" /> {seed?.machine ? 'Die KI schreibt, das dauert ein bis zwei Minuten …' : 'Die KI schreibt …'}
+            <Loader2 size={14} className="animate-spin" /> {seed?.machine || seed?.translate ? 'Die KI schreibt, das dauert ein bis zwei Minuten …' : 'Die KI schreibt …'}
           </span>
         )}
       </div>

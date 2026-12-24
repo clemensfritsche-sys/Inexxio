@@ -24,6 +24,7 @@ import { ActionButton, ACT_H, Steady as InRow } from '@/components/erp/ui/action
 import { Field, SelectField } from '@/components/form/field';
 import type { PieceConformity } from '@/types';
 import { useConformity } from './piece-overview';
+import { languageOf } from '@/lib/languages';
 import { findPiece } from './piece-ui';
 
 type Point = PieceConformity['points'][number];
@@ -340,7 +341,8 @@ function seedOf(piece: number, name: string, p: Point, ai: boolean): DraftSeed {
   const kept = loadMachineDraft(machine);
   return { art: DRAFT_ART[p.draft], refs, compose: {
     turns: kept?.turns ?? [{ who: 'user', text: `Bitte schreibe die ${DRAFT_ART[p.draft]} aus den Unterlagen der Mappe.` }],
-    current: (kept?.current ?? null) as NonNullable<DraftSeed['compose']>['current'], signers: [], machine } };
+    current: (kept?.current ?? null) as NonNullable<DraftSeed['compose']>['current'], signers: [], machine,
+    language: languageOf(kept?.language) } };
 }
 
 function PointForm({ piece, name, p, data, onDone, onClose }: Form & { name: string; p: Point; data: Data | null }) {

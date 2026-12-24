@@ -109,6 +109,8 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
   const [viewers, setViewers] = useState<Person[] | null>(seed?.viewers ?? null);
   /** Das verfasste Papier (Quelle «Verfassen») – es ist die Datei. */
   const [composed, setComposed] = useState<string | null>(null);
+  /** Eine Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt – `null`, solange es kein Papier gibt. */
+  const [differences, setDifferences] = useState<string[] | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(seed?.start === 'scan');
 
@@ -158,7 +160,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
         facts: proposal?.facts as Record<string, unknown> | undefined,
         origin: seed?.origin ?? null,
         viewers: viewers ? viewers.map((p) => p.object_id) : null,
-        replaces: seed?.replaces ?? null,
+        replaces: seed?.replaces ?? null, translates: seed?.compose?.translate ?? null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.
@@ -192,12 +194,13 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
     <Card title="Angaben" icon={ClipboardList}>
       {seed?.from && <span className="erp-lab">{seed.from}</span>}
       {!compose && <ReadState reading={reading} proposal={proposal} error={readError} />}
+      {seed?.compose?.translate && differences && <Counted differences={differences} />}
       <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
         onChange={(v) => { setArt(v); setTyped((x) => ({ ...x, art: !!v.trim() })); }} />
       <Field name="name" label="Name" required value={name} maxLength={200}
         placeholder="was es von anderen derselben Art unterscheidet"
         onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
-      {compose && <Signers signers={signers} onChange={setSigners} />}
+      {compose && !seed?.compose?.translate && <Signers signers={signers} onChange={setSigners} />}
     </Card>
   );
   const side = (
@@ -224,9 +227,11 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
     </>
   );
   const chat = compose && (
-    <Card title="Verfassen" icon={PenLine}>
-      <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
+    <Card title={seed?.compose?.translate ? 'Übersetzen' : 'Verfassen'} icon={PenLine}>
+      <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)}
+        refs={refs.filter((r) => !r.target).map((r) => r.object_id)} onPaper={(p) => {
         setComposed(p.html);
+        setDifferences(p.differences);
         setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
         if (p.art && !typed.art) setArt(p.art);
         if (p.name && !typed.name) setName(p.name);
@@ -342,6 +347,19 @@ function Why({ proposal }: { proposal: DocumentProposal }) {
                    color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 'var(--r)', padding: '8px 10px' }}>
       <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} aria-hidden />
       <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
+    </span>
+  );
+}
+
+/** **Nachgezählt** (`translating.differences`): steht jede Zahl gleich oft wie im Original? Der Mensch liest es vor der Freigabe. */
+function Counted({ differences }: { differences: string[] }) {
+  const good = !differences.length;
+  return (
+    <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.45, borderRadius: 'var(--r)',
+                   padding: '8px 10px', background: good ? 'var(--bg-3)' : 'var(--warning-bg)', color: 'var(--fg-2)' }}>
+      {!good && <TriangleAlert size={14} style={{ flex: 'none', marginTop: 2, color: 'var(--warning)' }} aria-hidden />}
+      <span>{good ? 'Nachgezählt: Zahlen und Abschnitte stimmen mit dem Original überein. Bitte den Text lesen, dann freigeben.'
+        : <><b style={{ color: 'var(--fg-1)' }}>Weicht vom Original ab, bitte prüfen.</b> {differences.join(' ')}</>}</span>
     </span>
   );
 }

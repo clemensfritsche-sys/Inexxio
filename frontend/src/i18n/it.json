@@ -343,5 +343,14 @@
   "Jedes Gerät muss sich neu anmelden, auch dieses.": "Ogni dispositivo dovrà accedere di nuovo, anche questo.",
   "Passkeys bleiben gültig.": "Le passkey restano valide.",
   "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Se nell’elenco c’è una passkey che non conosce, la rimuova prima.",
-  "Bitte neu anmelden.": "Acceda di nuovo, per favore."
+  "Bitte neu anmelden.": "Acceda di nuovo, per favore.",
+  "Allgemeine Geschäftsbedingungen": "Condizioni generali",
+  "Datenschutzerklärung": "Dichiarazione sulla protezione dei dati",
+  "Impressum": "Colophon",
+  "Übersetzung zeigen": "Mostrare la traduzione",
+  "Deutsche Fassung zeigen, sie ist massgebend": "Mostrare la versione tedesca, che fa stato",
+  "Diesen Text gibt es zurzeit nur auf Deutsch.": "Questo testo è attualmente disponibile solo in tedesco.",
+  "{label} lässt sich gerade nicht laden.": "{label}: al momento non è possibile caricare questo testo.",
+  "Bitte laden Sie die Seite in einem Moment neu.": "Ricarichi la pagina tra un momento.",
+  "Als PDF speichern": "Salvare come PDF"
 }

@@ -14,7 +14,7 @@ import { plain, rich } from '../lib/text.mjs';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
 import { t } from '../i18n/t.mjs';
-import { currentLang } from '../config/languages.mjs';
+import { appHref, currentLang } from '../config/languages.mjs';
 import wordmark from '../assets/brand/schriftzug-fuss.svg?url';
 
 const year = new Date().getFullYear();
@@ -66,9 +66,9 @@ const a = site.address;
     <div class="site-footer__bottom">
       <p>© {year} {plain(site.brand.legalName)}</p>
       <ul role="list">
-        <li><a href="/impressum">{T.imprint}</a></li>
-        <li><a href="/datenschutz">{T.privacy}</a></li>
-        <li><a href="/agb">{T.terms}</a></li>
+        <li><a href={appHref('/impressum')}>{T.imprint}</a></li>
+        <li><a href={appHref('/datenschutz')}>{T.privacy}</a></li>
+        <li><a href={appHref('/agb')}>{T.terms}</a></li>
       </ul>
     </div>
     <div class="site-footer__mark" aria-hidden="true"><img src={wordmark} alt="" width="624" height="167" loading="lazy" decoding="async" /></div>
