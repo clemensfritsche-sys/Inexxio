@@ -300,9 +300,9 @@ def la_of_lines(db: Session, person: int) -> dict[int, str]:
 def _expense_month(db: Session, person: UserProfile, today: date) -> date:
     """►► **In welche Abrechnung eine bestätigte Quittung kommt** (Soll §1.6, Prüfung K1): der
     früheste Monat ab dem Vormonat, in dem die Person einen Lohnvertrag hat und dessen Abrechnung
-    in keiner Zahlungsdatei steht (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. ◄◄"""
+    sich noch ändern lässt (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. ◄◄"""
     book = time_book.load(db, person)
-    filed = pay_slips.filed_months(db, person.object_id)
+    filed = {m for m, _ in pay_slips.settled(db, person=person.object_id)}
     now = max(today.replace(day=1), pr.TAKEOVER)
     for month in (clock.prev_month(today.replace(day=1)), now):
         if month >= pr.TAKEOVER and month not in filed and _paid_in(book, month):

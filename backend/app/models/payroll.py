@@ -77,9 +77,10 @@ class WageSlip(Base, TimestampMixin):
         Index("ix_wage_slips_person", "person_object_id", "month"),
         Index("uq_wage_slips_replaces", "replaces_id", unique=True,
               postgresql_where=text("replaces_id IS NOT NULL")),
-        # Je Person, Gesellschaft, Monat und Art gibt es nur eine erste Abrechnung.
+        # Je Person, Gesellschaft, Monat und Art gibt es nur eine erste Abrechnung – ausser beim Nachlauf (``late``):
+        # nach der Datei des einen kann im selben Monat ein weiterer nötig sein (Migration 264).
         Index("uq_wage_slips_root", "person_object_id", "company_object_id", "month", "kind",
-              unique=True, postgresql_where=text("replaces_id IS NULL")),
+              unique=True, postgresql_where=text("replaces_id IS NULL AND kind <> 'late'")),
         # E7 (Migration 232): das Geldereignis «Lohnlauf» der Freigabe.
         Index("ix_wage_slips_money_event", "money_event_id"),
     )
@@ -89,7 +90,8 @@ class WageSlip(Base, TimestampMixin):
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     #: Der Monat (immer der 1.).
     month: Mapped[date] = mapped_column(Date, nullable=False)
-    #: ``regular`` (der Monat) · ``final`` (Schlussabrechnung, Durchlauf 3).
+    #: ``regular`` (der Monat) · ``final`` (Schlussabrechnung) · ``late`` (Nachlauf: nur der Unterschied zu dem,
+    #: was für den Austrittsmonat schon abgerechnet ist; ``month`` ist der Monat seiner Freigabe).
     kind: Mapped[str] = mapped_column(String(12), nullable=False)
     #: Die ganze Abrechnung, wie sie freigegeben wurde (``domain/payroll.Slip``).
     slip: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -139,12 +141,12 @@ class PayLine(Base, TimestampMixin):
 
 class PayAkonto(Base, TimestampMixin):
     """►► **Das AHV-Akonto einer Periode** (Lohn 3, Soll d3 B4, Migration 212) – der Betrag der
-    Akontorechnung der Kasse, wie der Admin ihn bezahlt meldet. ◄◄ Append-only, je Gesellschaft und
-    Periode genau eine Zeile; ``amount`` geheim im Log – das Ereignis ``pay.akonto`` nennt nur die
+    Akontorechnung der Kasse, wie der Admin ihn bezahlt meldet. ◄◄ Append-only; eine Berichtigung ist
+    eine neue Zeile, es gilt die jüngste der Periode; ``amount`` geheim im Log – das Ereignis ``pay.akonto`` nennt nur die
     Periode und die Zeile. Gelesen vom Abgleich der AHV-Lohnbescheinigung (``payroll_year``)."""
     __tablename__ = "pay_akontos"
     __table_args__ = (
-        Index("uq_pay_akontos_period", "company_object_id", "period", unique=True),
+        Index("ix_pay_akontos_period", "company_object_id", "period"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

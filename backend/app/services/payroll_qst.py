@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import payroll as pr
 from ..domain.errors import Conflict, Invalid
-from ..models import CompanySettings, PayRate, UserProfile
+from ..models import CompanySettings, PayRate, TimeContract, UserProfile
 from . import pay_rates, pay_slips, payroll, people, sites, time_book
 
 
@@ -207,6 +207,22 @@ def assert_akonto(db: Session, company: int, label: str) -> None:
     raise Conflict(why, code="reported", field="period")
 
 
+def assert_period(db: Session, company: int, label: str) -> None:
+    """►► **Gibt es diese Periode?** – nicht vor der Übernahme, nicht in der Zukunft, und so lang, wie die
+    Gesellschaft abrechnet (Monat oder Quartal) – sonst bliebe die Aufgabe der richtigen offen. ◄◄"""
+    if not _akonto_label_ok(label):
+        raise Invalid(akonto_problem(db, company, label), field="period")
+    year, part = label.split("-")
+    start = date(int(year), 3 * int(part[1]) - 2 if part[0] == "Q" else int(part), 1)
+    if start < pr.TAKEOVER or start > clock.today():
+        raise Invalid(f"Ein AHV-Akonto {label} gibt es (noch) nicht.", field="period")
+    rates = pay_rates.at(db, company, start)
+    right = akonto_period(start, rates.ahv_akonto_monthly) if rates is not None else None
+    if right is not None and right.label != label:
+        raise Invalid(f"Diese Gesellschaft rechnet das AHV-Akonto für {right.word} ab ({right.label}), "
+                      f"nicht für {label}.", field="period")
+
+
 #: Höchster Betrag einer Akontorechnung – darüber ist es ein Tippfehler.
 AKONTO_MAX = Decimal("10000000")
 
@@ -223,9 +239,10 @@ def amount_problem(amount: Optional[Decimal]) -> Optional[str]:
 
 
 def akonto(db: Session, actor: UserProfile, company: int, label: str,
-           amount: Optional[Decimal]) -> None:
+           amount: Optional[Decimal], correction: bool = False) -> None:
     """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01») mit dem Betrag
-    der Akontorechnung (Pflicht); ein zweites Mal weist ab. ◄◄ Der Betrag steht in ``pay_akontos``
+    der Akontorechnung (Pflicht); ein zweites Mal weist ab. ◄◄ War der Betrag falsch, ersetzt ihn eine neue
+    Zeile (``correction``): es gilt die jüngste (``akonto_amounts``). Der Betrag steht in ``pay_akontos``
     (geheim im Log), das Ereignis ``pay.akonto`` nennt nur Periode und Zeile."""
     from ..models import PayAkonto
     from . import log
@@ -234,7 +251,12 @@ def akonto(db: Session, actor: UserProfile, company: int, label: str,
     if why is not None:
         raise Invalid(why, field="amount")
     locks.xact(db, locks.PAYROLL, company)
-    assert_akonto(db, company, label)
+    assert_period(db, company, label)
+    if not correction:
+        assert_akonto(db, company, label)
+    elif akonto_reported(db, company, label) is None:
+        raise Conflict(f"Das AHV-Akonto {label} ist noch nicht gemeldet – es gibt nichts zu berichtigen.",
+                       code="not_reported", field="period")
     row = PayAkonto(company_object_id=company, period=label, amount=amount, created_by=actor.id)
     db.add(row)
     db.flush()
@@ -246,7 +268,7 @@ def akonto_amounts(db: Session, company: int, year: int) -> dict[str, Optional[D
     Betrag (Ereignis ohne Zeile, Soll d3 B4: zählt 0 und wird im Abgleich genannt). ◄◄"""
     from ..models import PayAkonto
     rows = {r.period: Decimal(r.amount) for r in db.query(PayAkonto).filter(
-        PayAkonto.company_object_id == company, PayAkonto.period.like(f"{year}-%")).all()}
+        PayAkonto.company_object_id == company, PayAkonto.period.like(f"{year}-%")).order_by(PayAkonto.id).all()}
     out: dict[str, Optional[Decimal]] = {}
     for e in pay_slips.events(db, company, "pay.akonto"):
         label = e.payload.get("period") or ""
@@ -276,8 +298,11 @@ class Due:
 
 
 def _paying(db: Session) -> list[CompanySettings]:
-    """Die eigenen Gesellschaften mit Sätzen – nur sie zahlen Lohn."""
+    """Die eigenen Gesellschaften, die Lohn zahlen – mit Sätzen oder mit jemandem im Lohnvertrag."""
     oids = {o for (o,) in db.query(PayRate.company_object_id).distinct().all()}
+    oids |= {o for (o,) in db.query(UserProfile.company_object_id).join(
+        TimeContract, TimeContract.person_object_id == UserProfile.object_id).filter(
+        TimeContract.monthly_wage.isnot(None)).distinct().all()}
     return [c for c in sites.selectable_companies(db) if c.object_id in oids]
 
 
@@ -289,14 +314,39 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
     out: list[Due] = []
     for firm in _paying(db):
         c = firm.object_id
-        month = today.replace(day=1)
-        for m in (clock.prev_month(month), month):
-            if m < pr.TAKEOVER:
-                continue
+        for m in _open_months(today):
             out += _run_due(db, c, m, today)
-        out += _qst_due(db, c, today) + _akonto_due(db, c, today)
+        out += _rates_due(db, c, today) + _qst_due(db, c, today) + _akonto_due(db, c, today)
         out += payroll_year.due(db, c, today) + _federal_due(db, c, today)
     return out
+
+
+#: So weit zurück fragt der Lohn nach Vergessenem – jeder Monat, der offen blieb.
+MONTHS_BACK = 12
+
+
+def _open_months(today: date) -> list[date]:
+    """►► **Der laufende Monat und die davor** (höchstens ``MONTHS_BACK``, nie vor der Übernahme), älteste zuerst –
+    was vergessen ging, bleibt eine Aufgabe, bis es getan ist. ◄◄"""
+    out, m = [], today.replace(day=1)
+    while m >= pr.TAKEOVER and len(out) <= MONTHS_BACK:
+        out.append(m)
+        m = clock.prev_month(m)
+    return out[::-1]
+
+
+def _rates_due(db: Session, c: int, today: date) -> list[Due]:
+    """►► **Jemand hat einen Lohnvertrag, aber die Gesellschaft keine Lohn-Sätze** – ohne sie hält jede Person an.
+    ◄◄ Fällig, bevor der Monat freigegeben wird."""
+    m = max(today.replace(day=1), pr.TAKEOVER)
+    if pay_rates.at(db, c, m) is not None:
+        return []
+    signed = [clock.local_day(x.created_at) for p in payroll.employees(db, c, m)
+              for x in time_book.load(db, p).contracts if x.monthly_wage is not None]
+    if not signed:
+        return []
+    return [Due(f"pay-rates:{c}:{m.year}", c, min(signed), part=payroll.RATES_SECTION,
+                due=m.replace(day=payroll.RELEASE_FROM_DAY))]
 
 
 def _federal_due(db: Session, c: int, today: date) -> list[Due]:
@@ -316,8 +366,9 @@ def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     staff = [p for p in payroll.employees(db, c, m)
              if not any(a.replace(day=1) == m for a in time_book.load(db, p).ends)]
     released = {s.person_object_id: s for s in pay_slips.slips(db, company=c, month=m)}
+    elsewhere = {s.person_object_id for s in pay_slips.slips(db, month=m)}    # vor einem Wechsel der Gesellschaft
     if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
-            p.object_id not in released for p in staff):
+            p.object_id not in elsewhere for p in staff):
         out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
     pay = pr.payday(m, pay_slips.holidays_of(db, c, m.year))
     filed = pay_slips.filed_slips(db, c, m)
@@ -325,22 +376,24 @@ def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     if open_:
         out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, min(clock.local_day(s.created_at) for s in open_),
                        due=pr.execution_day(pay)))
-    if payroll.unpaid_files(db, c, m) and today > pay:
-        out.append(Due(f"pay-paid:{c}:{m:%Y-%m}", c, pay))
+    # Die Datei allein zahlt nichts: herunterladen, bei der Bank hochladen und freigeben – offen, bis sie als
+    # bezahlt gemeldet ist (ab dem Ausführungstag).
+    waiting = payroll.unpaid_files(db, c, m)
+    if waiting:
+        out.append(Due(f"pay-paid:{c}:{m:%Y-%m}", c, min(clock.local_day(e.at) for e in waiting),
+                       due=min(payroll.execution_of(db, c, e) for e in waiting)))
     return out
 
 
 def _qst_due(db: Session, c: int, today: date) -> list[Due]:
-    """Die Periode davor, deren Abrechnung fehlt (Frist: Ende + Tage laut Sätzen)."""
+    """Jede vergangene Periode, deren Abrechnung fehlt (Frist: Ende + Tage laut Sätzen)."""
     from . import documents
     out: list[Due] = []
     years: dict[int, list] = {}
     seen: set[str] = set()
-    m = today.replace(day=1)
-    for _ in range(3):
-        m = clock.prev_month(m)
+    for m in _open_months(today):
         rates = pay_rates.at(db, c, m)
-        if rates is None or m < pr.TAKEOVER:
+        if rates is None:
             continue
         for setting in rates.qst:
             period = period_of(m, setting.period)
@@ -360,17 +413,19 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
 
 
 def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
-    rates = pay_rates.at(db, c, today)
-    if rates is None:
-        return []
-    last = clock.prev_month(today)
-    period = akonto_period(last, rates.ahv_akonto_monthly)
-    if period.last_day >= today or period.start < pr.TAKEOVER:
-        return []
-    if not any(payroll.employees(db, c, m) for m in period.months()):
-        return []
-    if any(e.payload.get("period") == period.label for e in pay_slips.events(db, c, "pay.akonto")):
-        return []
-    return [Due(f"pay-akonto:{c}:{period.label}", c, period.last_day + timedelta(days=1), due=akonto_due(period))]
+    """Jede vergangene Periode mit Lohn, deren AHV-Akonto noch nicht gemeldet ist."""
+    done = {e.payload.get("period") for e in pay_slips.events(db, c, "pay.akonto")}
+    out: dict[str, Due] = {}
+    for m in _open_months(today):
+        rates = pay_rates.at(db, c, m)
+        if rates is None:
+            continue
+        period = akonto_period(m, rates.ahv_akonto_monthly)
+        if period.last_day >= today or period.label in done or period.label in out:
+            continue
+        if any(payroll.employees(db, c, x) for x in period.months()):
+            out[period.label] = Due(f"pay-akonto:{c}:{period.label}", c, period.last_day + timedelta(days=1),
+                                    due=akonto_due(period))
+    return list(out.values())
 
 

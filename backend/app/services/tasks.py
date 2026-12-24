@@ -222,6 +222,9 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
                                 rule="admin", name=m["label"]))
+        if staff_facts.pk_open(person, contract, staff_facts.rows_of(db, oid), today):
+            out.append(Task(key=f"pay-pk-in:{oid}", object_id=oid, part=staff_facts.SECTION, since=since,
+                            competence=None, rule="pay.admin"))
         out += [Task(key=f"pay-contract:{c.id}", object_id=oid, part=staff_facts.SECTION,
                      since=c.created_at, competence=None, rule="admin")
                 for c in _unsigned(db, book, today)]

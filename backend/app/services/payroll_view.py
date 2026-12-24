@@ -35,6 +35,11 @@ def _file(db: Session, document_id: Optional[int]) -> Optional[str]:
     return documents.file_url(db, doc) if doc is not None else None
 
 
+def _doc_url(db: Session, number: int) -> Optional[str]:
+    doc = db.query(Document).filter(Document.object_id == number).first()
+    return documents.file_url(db, doc) if doc is not None else None
+
+
 def state_of(db: Session, slip: WageSlip) -> str:
     c, m = slip.company_object_id, slip.month
     if slip.id in pay_slips.paid_slips(db, c, m):
@@ -80,6 +85,10 @@ def _qst(db: Session, company: int, month: date, rates, today: date) -> list[dic
     return out
 
 
+def _text(amount: Optional[Decimal]) -> Optional[str]:
+    return None if amount is None else str(amount)
+
+
 def _akonto(db: Session, company: int, month: date, rates) -> Optional[dict]:
     """Das AHV-Akonto der Periode, in die der Monat fällt – ob und wann es gemeldet ist."""
     from . import payroll_qst
@@ -89,6 +98,7 @@ def _akonto(db: Session, company: int, month: date, rates) -> Optional[dict]:
     return {"period": period.label, "period_word": period.word,
             "due": payroll_qst.akonto_due(period),
             "reported_at": payroll_qst.akonto_reported(db, company, period.label),
+            "amount": _text(payroll_qst.akonto_amounts(db, company, month.year).get(period.label)),
             "problem": payroll_qst.akonto_problem(db, company, period.label)}
 
 
@@ -110,9 +120,10 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
             for e in pay_slips.events(db, company, "pay.paid", month)}
     finals = {s.id for s in db.query(WageSlip).filter(WageSlip.company_object_id == company,
                                                        WageSlip.month == month,
-                                                       WageSlip.kind == "final")}
+                                                       WageSlip.kind != "regular")}
     out = [{"msg_id": f.payload["msg_id"], "document": f.payload["document"],
             "created": f.payload["created"], "paid": paid.get(f.payload["msg_id"]),
+            "execution": payroll.execution_of(db, company, f), "url": _doc_url(db, f.payload["document"]),
             "final": any(int(i) in finals for i in f.payload["slips"]),
             "journal_no": f.payload.get("journal_no")} for f in files]
     current = next((f for f in out if f["paid"] is None), out[-1] if out else None)
@@ -121,13 +132,13 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
         "release_problem": payroll.release_problem(month, clock.today()),
         "payday": pay, "execution": pr.execution_day(pay),
         "people": [{
-            "object_id": pm.person.object_id, "name": pm.person.display_name,
+            "object_id": pm.person.object_id, "name": pm.person.display_name, "kind": pm.released.kind if pm.closed else pm.kind,
             "slip": pm.slip, "checksum": pm.checksum, "halts": pm.halts,
             "released": _slip_out(db, pm.released) if pm.released is not None else None,
-            "changed": pm.released is not None and pm.checksum is not None
+            "changed": pm.released is not None and not pm.closed and pm.checksum is not None
                        and pm.released.checksum != pm.checksum,
             "lines": [_line_out(x) for x in pay_slips.hand_lines(db, pm.person.object_id, month)],
-            "early": pm.release_problem(today) if pm.leave is not None else None,
+            "early": pm.wait(today), "drift": pm.drift,
         } for pm in rows],
         "file": current,
         "files": out,
@@ -147,16 +158,18 @@ def _second(db: Session, actor: UserProfile, company: int, month: date) -> dict:
     from . import pay_journal, sites
     firm = sites.by_object_id(db, company)
     checker = pay_journal.checker_of(db, firm) if firm is not None else None
+    bank = payroll.debtor_problem(firm) if firm is not None else None
     if checker is None:
-        return {"checker": None, "order": None, "file_problem": None}
+        return {"checker": None, "order": None, "file_problem": bank[1] if bank else None}
     who = {"object_id": checker.object_id, "name": checker.display_name or checker.email or ""}
     try:
         todo = payroll.pending(db, firm, month)
     except Rejected:
-        return {"checker": who, "order": None, "file_problem": None}
+        return {"checker": who, "order": None, "file_problem": bank[1] if bank else None}
     order, _ = pay_journal.order_state(db, company, month, todo.slip_ids, checker.object_id)
     why = gates.check("T11", who["name"], actor.object_id == checker.object_id, order)
-    return {"checker": who, "order": {"state": order.state, "document": order.number}, "file_problem": why}
+    return {"checker": who, "order": {"state": order.state, "document": order.number}, 
+            "file_problem": bank[1] if bank else why}
 
 
 def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:

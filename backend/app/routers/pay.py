@@ -167,9 +167,9 @@ def set_pay_checker(object_id: int, data: CheckerIn, db: Session = DB,
 @router.post(_RUN + "/paid", response_model=RunView, openapi_extra=_PRIVATE)
 def mark_paid(object_id: int, month: str, data: PaidIn, db: Session = DB,
               actor: UserProfile = Depends(require_admin)):
-    """Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin)."""
+    """Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin)."""
     m = payroll.month_of(month)
-    payroll.paid(db, actor, object_id, m, data.day)
+    payroll.paid(db, actor, object_id, m, data.day, data.msg_id)
     return payroll_view.run(db, actor, object_id, m)
 
 
@@ -184,8 +184,8 @@ def report_qst(object_id: int, data: QstReportIn, db: Session = DB,
 @router.post("/pay/companies/{object_id}/akonto", status_code=204, openapi_extra=_PRIVATE)
 def akonto_paid(object_id: int, data: AkontoIn, db: Session = DB,
                 actor: UserProfile = Depends(require_admin)):
-    """Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409."""
-    payroll_qst.akonto(db, actor, object_id, data.period, Decimal(data.amount))
+    """Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt."""
+    payroll_qst.akonto(db, actor, object_id, data.period, Decimal(data.amount), data.correction)
 
 
 # ─── Durchlauf 3: das Jahresende ────────────────────────────────────────────────────────────

@@ -482,6 +482,13 @@ def execution_day(pay: date) -> date:
     return d
 
 
+def bank_day(d: date) -> date:
+    """Der nächste Bankwerktag ab ``d`` – ``d`` selbst, wenn er einer ist."""
+    while d.weekday() >= 5 or d in bank_holidays(d.year):
+        d += timedelta(days=1)
+    return d
+
+
 def low_wage(wage: Decimal, thirteenth: bool, months: int, limit: Decimal) -> bool:
     """►► **Geringfügig?** – Monatslohn × (13/12) × Monate der Anstellung im Jahr ≤ Grenze. ◄◄"""
     year = Decimal(wage) * (Decimal(13) / 12 if thirteenth else 1) * months

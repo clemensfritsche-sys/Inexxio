@@ -111,6 +111,19 @@ def filed_months(db: Session, person: int) -> set[date]:
     return {s.month for s in valid if s.id in filed}
 
 
+def later_released(db: Session, person: int, company: int, month: date) -> Optional[date]:
+    """►► **Der erste spätere Monat, der bei dieser Gesellschaft schon freigegeben ist** – dann ändert sich
+    ``month`` nicht mehr (Neu-Freigeben ginge an dessen Jahressummen vorbei). ◄◄"""
+    return min((s.month for s in slips(db, company=company, person=person) if s.month > month), default=None)
+
+
+def closed(db: Session, s: WageSlip) -> bool:
+    """►► **Ändert sich diese Abrechnung nicht mehr?** – sie steht in einer Zahlungsdatei, oder ein späterer
+    Monat der Person ist freigegeben. ◄◄ Bezahlt wird sie so, wie sie freigegeben ist."""
+    return (s.id in filed_slips(db, s.company_object_id, s.month)
+            or later_released(db, s.person_object_id, s.company_object_id, s.month) is not None)
+
+
 def paid_slips(db: Session, company: int, month: date) -> set[int]:
     """Die Abrechnungen einer Datei, die als bezahlt gemeldet ist."""
     files = {e.payload["msg_id"]: e.payload["slips"] for e in events(db, company, "pay.file", month)}
@@ -139,10 +152,14 @@ def lock_lines(db: Session, person: UserProfile, company: Optional[int]) -> None
 
 
 def not_filed(db: Session, person: UserProfile, month: date) -> None:
-    """Weist ab, wenn eine Abrechnung des Monats der Person schon in einer Zahlungsdatei steht – eine
-    Zeile von Hand gehört dann in einen späteren Monat."""
+    """Weist ab, wenn sich eine Abrechnung des Monats der Person nicht mehr ändert (``closed``) – eine
+    Zeile von Hand gehört dann in einen späteren Monat; hier würde sie nie ausbezahlt."""
+    word = f"{clock.MONTHS[month.month - 1]} {month.year}"
     for s in slips(db, person=person.object_id, month=month):
         if s.id in filed_slips(db, s.company_object_id, month):
-            raise Conflict(f"{clock.MONTHS[month.month - 1]} {month.year} steht schon in einer "
-                           f"Zahlungsdatei – die Zeile gehört in einen späteren Monat.",
-                           code="filed", field="month")
+            raise Conflict(f"{word} steht schon in einer Zahlungsdatei – die Zeile gehört in einen "
+                           f"späteren Monat.", code="filed", field="month")
+        after = later_released(db, person.object_id, s.company_object_id, month)
+        if after is not None:
+            raise Conflict(f"{word} ist abgeschlossen: {clock.MONTHS[after.month - 1]} {after.year} ist schon "
+                           f"freigegeben – die Zeile gehört in einen späteren Monat.", code="later", field="month")
