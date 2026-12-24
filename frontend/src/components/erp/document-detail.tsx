@@ -197,7 +197,7 @@ function HeadActions({ doc, onDelete, onTranslate }: { doc: Doc; onDelete: () =>
     <>
       {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). `download` ohne Namen: wie die
           Datei heisst, sagt der Server (`documents.download_name`), ein Name hier gewänne in manchen Browsern. */}
-      {!doc.html && doc.file_url && (
+      {!doc.pdf_url && doc.file_url && (
         <a className="erp-idbtn" href={assetUrl(doc.file_url)} download target="_blank" rel="noreferrer"
           data-tip="Herunterladen" data-tip-pos="bottom" aria-label="Herunterladen"><Download size={14} /></a>
       )}

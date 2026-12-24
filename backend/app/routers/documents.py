@@ -85,7 +85,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     url = docs.erp_url(db, doc)
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
-        file_url=url, pdf_url=paper_pdf.link(url) if html else None, filename=doc.filename, byte_size=doc.byte_size,
+        file_url=url, pdf_url=paper_pdf.link(url, html), filename=doc.filename, byte_size=doc.byte_size,
         pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),

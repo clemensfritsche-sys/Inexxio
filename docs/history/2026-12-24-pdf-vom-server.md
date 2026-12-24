@@ -18,6 +18,10 @@ eigene Fusszeile, die sich nicht abschalten lassen. Mit erzwungenen Rändern lie
 - Der Aufruf im Debian-Paket ist ein Shell-Skript: bei Zeitüberschreitung muss die ganze Prozessgruppe enden.
 - Ohne die Schrift Liberation Sans im Image setzte Chromium den Zahlteil in einer breiteren Ersatzschrift («WährungBetrag»); die
   QR-Norm erlaubt nur Arial, Helvetica, Frutiger und Liberation Sans. Der Build prüft, dass sie da ist.
+- Befunde der unabhängigen Prüfung, alle behoben: ☐ und ☒ des Lohnausweises waren im PDF nicht zu unterscheiden (Schrift
+  DejaVu fehlte) · eine abgelegte fremde HTML-Datei bekam den Knopf und scheiterte, jetzt gibt es ein PDF nur für Papiere aus
+  der Vorlage (`paper_pdf.is_paper`), und die Sperre steht vor allem Inhalt · der Merker fasste weniger als alle Rechtstexte ·
+  Hosting ersetzte `no-store` durch `no-cache` (`firebase.json`) · der Klick wechselte die Seite, jetzt ist er ein Download.
 - Je PDF blieben zwei beendete Chromium-Prozesse liegen, weil uvicorn als Prozess 1 fremde Kinder nicht wegräumt; nach
   Tausenden wäre kein Prozess mehr gestartet. Darum `tini` als Startprozess (gemessen: danach keiner mehr).
 - Solange ein PDF entsteht, darf die Anfrage keine Verbindung zur Datenbank halten (10 je Instanz).

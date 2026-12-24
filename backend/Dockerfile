@@ -9,10 +9,11 @@ COPY requirements.lock .
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # Chromium setzt die Papiere als PDF (app/services/paper_pdf.py) – das kleine Paket ohne Fenster, aus Debian. Eine eigene
-# Schicht vor dem Code (Liberation Sans: der Zahlteil verlangt Arial, Helvetica, Frutiger oder sie – ohne sie bricht der Build ab): neu gebaut wird sie mit dem Grundimage oder der Sperrdatei, nicht mit jeder Änderung.
+# Schicht vor dem Code (Liberation Sans: der Zahlteil verlangt Arial, Helvetica, Frutiger oder sie – DejaVu trägt ☐ und ☒ des Lohnausweises; ohne sie bricht der Build ab): neu gebaut wird sie mit dem Grundimage oder der Sperrdatei, nicht mit jeder Änderung.
 RUN apt-get update -q \
- && apt-get install -y -q --no-install-recommends chromium-headless-shell fontconfig fonts-liberation tini \
+ && apt-get install -y -q --no-install-recommends chromium-headless-shell fontconfig fonts-dejavu-core fonts-liberation tini \
  && fc-match Arial | grep -q Liberation \
+ && fc-list ":charset=2610 2612" | grep -q DejaVu \
  && rm -rf /var/lib/apt/lists/*
 
 # IP→Land für die Kontaktdaten der Website (DB-IP Lite, monatlich neu). VOR `COPY . .`

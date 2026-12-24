@@ -20,7 +20,7 @@ from app.services import documents, paper_pdf, pdf, replacing, signing
 from tests.papers_every_kind import every_paper
 from tests.test_geld_herein import db, staff  # noqa: F401
 
-PAGE = '<!DOCTYPE html><html><head><title>Rechnung 1</title><style>@page{size:A4;margin:0}</style></head><body>%s</body></html>'
+PAGE = '<!doctype html><html lang="de"><head><title>Rechnung 1</title><style>@page{size:A4;margin:0}</style></head><body>%s</body></html>'
 
 
 @pytest.fixture(autouse=True)
@@ -85,8 +85,8 @@ def test_the_link_gives_the_pdf_with_its_name(db, staff, monkeypatch, client):  
     out = client.get(seen["pdf_url"])
     assert out.status_code == 200 and out.content.startswith(b"%PDF") and out.headers["content-type"] == "application/pdf"
     assert _name(out) == f"Quittance {doc.object_id:09d}.pdf"
-    assert client.get(paper_pdf.link(documents.erp_url(db, doc))).status_code == 200
-    inside = client.get(paper_pdf.link(documents.erp_url(db, doc)))
+    assert client.get(paper_pdf.link(documents.erp_url(db, doc), seen["html"])).status_code == 200
+    inside = client.get(paper_pdf.link(documents.erp_url(db, doc), seen["html"]))
     assert _name(inside).startswith(f"{doc.object_id} Quittung") and _name(inside).endswith(".pdf")
 
 
@@ -108,7 +108,33 @@ def test_what_is_no_paper_has_no_pdf(db, staff, client):  # noqa: F811
     db.flush()
     seen = signing.view(db, doc, None)
     assert seen["pdf_url"] is None and seen["url"]
-    assert client.get(paper_pdf.link(seen["url"])).status_code == 404
+    assert client.get(seen["url"] + ("&" if "?" in seen["url"] else "?") + "pdf=1").status_code == 404
+
+
+@pytest.mark.parametrize("raw", [
+    "<HTML><HEAD><title>Beleg</title></HEAD><body>Shop</body></HTML>",                         # ein Beleg aus einem Shop
+    '<!doctype html><html lang="de"><head><meta http-equiv="refresh" content="0;url=file:///etc/passwd"></head></html>',
+])
+def test_a_foreign_html_file_is_no_paper(db, staff, client, raw):  # noqa: F811
+    """Bug-Form (Prüfung 24.12.2026): der Knopf stand da, und der Klick endete mit 500."""
+    doc, _ = documents.file(db, raw=raw.encode(), filename="a.html", mime="text/html", art="Beleg", name="Shop",
+                            source="file", refs=[], actor=staff)
+    db.flush()
+    assert signing.view(db, doc, None)["pdf_url"] is None
+    url = documents.file_url(db, doc)
+    assert client.get(url + ("&" if "?" in url else "?") + "pdf=1").status_code == 404
+    with pytest.raises(ValueError):
+        paper_pdf.render(raw)
+
+
+def test_no_content_gets_around_the_lock(tmp_path):
+    """Bug-Form: stand die Sperre im ersten «<head>», genügte ein Kommentar davor – das PDF zeigte Dateien des Servers."""
+    secret = tmp_path / "geheim.txt"
+    secret.write_text("GEHEIM")
+    tail = f"<iframe src='{secret.as_uri()}'></iframe><script>document.body.append('LIEF')</script></body></html>"
+    for start in ('<html lang="de"><!--<head>--><body>da', '<html lang="de"><body>da<head></head>'):
+        seen = pdf.text(paper_pdf.render("<!doctype html>" + start + tail), 1)
+        assert "da" in seen and "GEHEIM" not in seen and "LIEF" not in seen
 
 
 def test_the_legal_texts_as_pdf(client):

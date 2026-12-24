@@ -39,13 +39,20 @@ function framed(html: string, payable: boolean): string {
 
 /**
  * **«Als PDF speichern»** – zuerst holen (der Server braucht einen Moment, und scheitert es, steht hier der Grund statt
- * einer leeren Seite), dann öffnet der Browser die Adresse selbst: nur so legt auch Safari auf dem iPhone die Datei
- * mit ihrem Namen ab.
+ * einer leeren Seite), dann lädt der Browser die Adresse selbst: nur so legt auch Safari auf dem iPhone die Datei
+ * mit ihrem Namen ab. Als Download, nicht als Seitenwechsel: scheitert der zweite Abruf, bleibt die Seite stehen.
  */
 function SavePdf({ url }: { url: string }) {
   const t = useT();
   const { busy, error, run } = useAction();
-  const save = () => run(async () => window.location.assign(await api.readyPdf(url)));
+  const save = () => run(async () => {
+    const link = document.createElement('a');
+    link.href = await api.readyPdf(url);
+    link.download = '';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
   return (
     <>
       {error && (
