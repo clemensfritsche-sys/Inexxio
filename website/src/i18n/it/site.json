@@ -32,7 +32,7 @@
   "Krantechnik": "Gru",
   "Alle Leistungen Krantechnik": "Tutte le prestazioni gru",
   "Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.": "Gru su misura, anche attorno agli angoli e su pendenze. Servizio gru e impianti gru per fieno.",
-  "Ihr Kran ist einsatzbereit. Ausfälle übernehmen wir.": "La Sua gru è pronta all'uso. I guasti sono a carico nostro.",
+  "Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.": "La Sua gru resta pronta all'uso. Ce ne occupiamo noi.",
   "Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.": "Riciclaggio e smaltimento, segherie e commercio di legname, commercio di acciaio e costruzioni metalliche, centrali di betonaggio, porti e club.",
   "Auch um Ecken, über Steigungen und Versätze": "Anche attorno agli angoli, su pendenze e dislivelli",
   "Auch für schwierige Gebäude – selbst gebaut seit {{history.cranesSince}}.": "Anche per edifici difficili – costruite da noi dal {{history.cranesSince}}.",
@@ -86,5 +86,6 @@
   "Spezialmaschinenbau": "costruzione di macchine speciali",
   "Anbaugeräte für Baumaschinen": "attrezzature per macchine edili",
   "Baumaschinen": "macchine edili",
-  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Controllo stagionale: faccia controllare ora la Sua gru per fieno, così funziona già al primo taglio."
+  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Controllo stagionale: faccia controllare ora la Sua gru per fieno, così funziona già al primo taglio.",
+  "25'000 Franken": "25'000 franchi"
 }

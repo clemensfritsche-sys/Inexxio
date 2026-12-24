@@ -96,7 +96,7 @@ const areas = [
     photo: 'heukran-einsatz',
     dd: 'Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.',
     illo: 'menu/krane-nach-mass',
-    ogTitle: 'Ihr Kran ist einsatzbereit. Ausfälle übernehmen wir.',
+    ogTitle: 'Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.',
     industries: 'Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.',
     children: [
       { label: 'Heukrananlagen', href: '/krantechnik/heukrananlagen', text: 'Bestehende Anlagen betreuen, neue planen', photo: 'heukran-einsatz', dd: 'Ohne Kabine, bedient per Funk – passend zu Gebäude und Arbeit.', illo: 'menu/heukrananlagen' },
@@ -200,6 +200,8 @@ export const site = t('site', {
   promises: {
     /** «Wir melden uns innert …» */
     responseTime: 'kurzer Zeit',
+    /** Höchstbetrag der Funktionsgarantie je Auftrag (AGB, Ziffer 11) – steht überall, wo «50 %» steht. */
+    refundMax: "25'000 Franken",
   },
 
   marks: {
@@ -217,7 +219,7 @@ export const site = t('site', {
     heiriAdvisory: true,
     /** Belege auf «Krane nach Mass» (content/krantechnik.ts `craneReferences`) – an, sobald Fotos da sind. */
     craneReferences: false,
-    /** Abschnitt «Funktioniert und einsatzbereit mit Garantie» (home/Guarantees) auf allen Seiten. */
+    /** Abschnitt «Es funktioniert. Mit Garantie.» (home/Guarantees) auf allen Seiten. */
     guarantees: true,
   },
 
