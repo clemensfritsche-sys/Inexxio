@@ -5190,7 +5190,7 @@ export interface paths {
         put?: never;
         /**
          * Make Conformity
-         * @description Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt
+         * @description Die Konformitätserklärung eines Stücks erstellen – in der gewählten Sprache, mit einem Block für die bevollmächtigte Person; sie gilt
          *     erst unterschrieben.
          */
         post: operations["make_conformity_api_v1_erp_orders__object_id__finish_conformity_post"];
@@ -8082,6 +8082,11 @@ export interface components {
              * @description Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm.
              */
             replaces?: number | null;
+            /**
+             * Translates
+             * @description Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original.
+             */
+            translates?: number | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -8892,6 +8897,16 @@ export interface components {
             reference?: components["schemas"]["ReferenceIn"] | null;
             /** @description Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe. */
             machine?: components["schemas"]["MachineIn"] | null;
+            /**
+             * Language
+             * @description Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch.
+             */
+            language?: ("de" | "fr" | "en" | "it") | null;
+            /**
+             * Translate
+             * @description Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei.
+             */
+            translate?: number | null;
         };
         /**
          * ComposeOut
@@ -8929,6 +8944,18 @@ export interface components {
              * @default []
              */
             signers: components["schemas"]["SignerOut"][];
+            /**
+             * Language
+             * @description Die Sprache dieses Papiers.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+            /**
+             * Differences
+             * @description Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz.
+             */
+            differences?: string[];
         };
         /**
          * ConfirmIn
@@ -8941,6 +8968,24 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * ConformityIn
+         * @description Eine Konformitätserklärung: für welches Stück, in welcher Sprache.
+         */
+        ConformityIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Language
+             * @description Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
         };
         /**
          * ConformityOut
@@ -9769,6 +9814,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -9827,6 +9874,16 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
         };
         /**
          * DocumentEntry
@@ -9909,6 +9966,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
         };
         /**
          * DoorOut
@@ -10648,6 +10707,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -10706,6 +10767,16 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
             /**
              * Values
              * @default {}
@@ -12007,6 +12078,13 @@ export interface components {
             html?: string | null;
             /** Url */
             url?: string | null;
+            /**
+             * Language
+             * @description In dieser Sprache steht der Text da. Deutsch, wo es keine Übersetzung genau dieser Fassung gibt.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
         };
         /**
          * LineIn
@@ -14587,9 +14665,15 @@ export interface components {
             reply: string;
             /**
              * Art
-             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»
+             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man es im ERP
              */
             art: string;
+            /**
+             * Word
+             * @description Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. «Contrat» – sie steht gross im Kopf
+             * @default
+             */
+            word: string;
             /**
              * Name
              * @description Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»
@@ -22527,6 +22611,8 @@ export interface operations {
         parameters: {
             query?: {
                 country?: string | null;
+                /** @description Die Sprache der Seite; massgebend ist immer der deutsche Text. */
+                lang?: "de" | "fr" | "en" | "it";
             };
             header?: never;
             path: {
@@ -28964,7 +29050,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__schemas__finish__PieceIn"];
+                "application/json": components["schemas"]["ConformityIn"];
             };
         };
         responses: {

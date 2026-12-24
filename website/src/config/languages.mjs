@@ -40,6 +40,13 @@ export function currentLang() {
   return l;
 }
 
+/** Eine Seite ausserhalb der Website (Konto, Anmeldung, Rechtstexte) in der Sprache dieser Seite: «/agb», «/agb?lang=fr»
+ *  (dort liest es `frontend/src/lib/lang.ts`). */
+export function appHref(href) {
+  const { code } = currentLang();
+  return code === SOURCE ? href : `${href}?lang=${code}`;
+}
+
 /**
  * Welche Sprachen dieser Modus baut: im Modus «live» nur die freigegebenen, sonst auch die,
  * die gegengelesen werden.

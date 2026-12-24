@@ -23,6 +23,7 @@ import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
+import { LANGUAGE_OPTIONS, type Language } from '@/lib/languages';
 import type { FinishUnit, OrderFinish } from '@/types';
 
 const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
@@ -178,11 +179,17 @@ const WORDED = 'erp-actbtn erp-actbtn-worded erp-actbtn-neutral';
 /** Steht nur da, wenn sie jetzt erstellt werden kann; was vorher fehlt, sagt der Satz des Schlusses. */
 function Conformity({ order, u }: { order: number; u: FinishUnit }) {
   const act = useAction('Nicht erstellt.');
+  const [language, setLanguage] = useState<Language>('de');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div>
+        <span className="erp-lab">Sprache der Konformitätserklärung</span>
+        <Segmented value={language} onChange={(v) => setLanguage(v as Language)} options={LANGUAGE_OPTIONS}
+          tip="Die Pflichtsätze stehen in dieser Sprache, Angaben und Normen so wie in der Mappe." />
+      </div>
       <Steady>
         <button type="button" className={WORDED} disabled={act.busy}
-          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece); })}>
+          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece, language); })}>
           <FileText size={15} aria-hidden /> Konformitätserklärung erstellen
         </button>
       </Steady>

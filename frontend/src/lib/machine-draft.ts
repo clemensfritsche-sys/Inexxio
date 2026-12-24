@@ -6,14 +6,14 @@
  */
 
 export interface MachineKey { piece: number; kind: 'risk' | 'manual' }
-export interface MachineDraft { turns: { who: 'user' | 'ai'; text: string }[]; current: unknown }
+export interface MachineDraft { turns: { who: 'user' | 'ai'; text: string }[]; current: unknown; language?: string }
 
 const key = (m: MachineKey) => `inexxio.machine.draft.${m.piece}.${m.kind}`;
 
 export function loadMachineDraft(m: MachineKey): MachineDraft | null {
   try {
     const d = JSON.parse(localStorage.getItem(key(m)) || 'null') as Partial<MachineDraft> | null;
-    return d && Array.isArray(d.turns) && d.turns.length && d.current ? { turns: d.turns, current: d.current } : null;
+    return d && Array.isArray(d.turns) && d.turns.length && d.current ? { turns: d.turns, current: d.current, language: d.language } : null;
   } catch { return null; }   // kein Speicher im Browser oder unlesbar: von vorn
 }
 

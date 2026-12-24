@@ -66,6 +66,10 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
   steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
+  **Übersetzt** (fr, en, it) als Lesehilfe: `assets/legal/<art>/<sprache>/<gleiches Datum>.md`, gezeigt mit `?lang=` (der Fuss verlinkt
+  so) und dem Satz, dass die deutsche Fassung gilt; ein Klick zeigt sie. Weicht der geltende deutsche Text der Gesellschaft auch nur
+  in einem Zeichen von der Vorlage ab, oder ist diese Fassung nicht übersetzt, steht Deutsch da (`legal.translation`). Wer eine Vorlage
+  ändert, zieht ihre drei Übersetzungen nach (Wächter `test_dokument_sprache`: gleiche Gliederung, gleiche Zahlen).
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
   Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote

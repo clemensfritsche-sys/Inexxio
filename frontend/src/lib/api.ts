@@ -472,8 +472,8 @@ class ApiClient {
   }
 
   /** **Ein Rechtstext, wie er heute gilt** (AGB · Datenschutz · Impressum) – als A4-Dokument. */
-  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum') {
-    return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind } });
+  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum', lang: Lang = 'de') {
+    return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind }, query: { lang } });
   }
 
   // ─── Öffentliche Einstellungen ─────────────────────────────────────────────
@@ -566,10 +566,11 @@ class ApiClient {
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
                   signers?: number[], contract?: number,
                   reference?: In<'post', '/api/v1/erp/documents/compose'>['reference'],
-                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine']) {
-    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine };
-    // Risikobeurteilung und Anleitung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
-    if (machine && turns?.length) {
+                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine'],
+                  more: Pick<In<'post', '/api/v1/erp/documents/compose'>, 'language' | 'refs' | 'translate'> = {}) {
+    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine, ...more };
+    // Ein Papier für die Maschine und eine Übersetzung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
+    if ((machine || more.translate) && turns?.length) {
       return this.talkDoor().then((base) => this.request<Res<'post', '/api/v1/erp/documents/compose'>>(
         '/api/v1/erp/documents/compose', { method: 'POST', body: JSON.stringify(body) }, 'json', base));
     }
@@ -1537,8 +1538,8 @@ class ApiClient {
   }
 
   /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */
-  makeConformity(objectId: number, piece: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece } });
+  makeConformity(objectId: number, piece: number, language: Lang) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece, language } });
   }
 
   /** **Befund ohne Nachweis bestätigen** (R47) – nie, wer es machte. */
@@ -2088,6 +2089,8 @@ class ApiClient {
     viewers?: number[] | null;
     /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
     replaces?: number | null;
+    /** Übersetzt dieses Dokument: es hängt danach an ihm und erbt dessen Schloss, wenn keines gesagt ist. */
+    translates?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -2102,6 +2105,7 @@ class ApiClient {
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
     if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
     if (data.replaces) form.append('replaces', String(data.replaces));
+    if (data.translates) form.append('translates', String(data.translates));
     return this.upload('/api/v1/erp/documents', form);
   }
 

@@ -3885,6 +3885,24 @@
               ],
               "title": "Country"
             }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "de",
+                "fr",
+                "en",
+                "it"
+              ],
+              "type": "string",
+              "description": "Die Sprache der Seite; massgebend ist immer der deutsche Text.",
+              "default": "de",
+              "title": "Lang"
+            },
+            "description": "Die Sprache der Seite; massgebend ist immer der deutsche Text."
           }
         ],
         "responses": {
@@ -15092,7 +15110,7 @@
           "finish"
         ],
         "summary": "Make Conformity",
-        "description": "Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt\nerst unterschrieben.",
+        "description": "Die Konformitätserklärung eines Stücks erstellen – in der gewählten Sprache, mit einem Block für die bevollmächtigte Person; sie gilt\nerst unterschrieben.",
         "operationId": "make_conformity_api_v1_erp_orders__object_id__finish_conformity_post",
         "security": [
           {
@@ -15115,7 +15133,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__schemas__finish__PieceIn"
+                "$ref": "#/components/schemas/ConformityIn"
               }
             }
           }
@@ -22441,6 +22459,18 @@
             ],
             "title": "Replaces",
             "description": "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm."
+          },
+          "translates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translates",
+            "description": "Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original."
           }
         },
         "type": "object",
@@ -24184,6 +24214,38 @@
               }
             ],
             "description": "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch."
+          },
+          "translate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translate",
+            "description": "Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei."
           }
         },
         "type": "object",
@@ -24242,6 +24304,26 @@
             "type": "array",
             "title": "Signers",
             "default": []
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "Die Sprache dieses Papiers.",
+            "default": "de"
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differences",
+            "description": "Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz."
           }
         },
         "type": "object",
@@ -24260,6 +24342,35 @@
         "type": "object",
         "title": "ConfirmIn",
         "description": "**Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung."
+      },
+      "ConformityIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.",
+            "default": "de"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "ConformityIn",
+        "description": "Eine Konformitätserklärung: für welches Stück, in welcher Sprache."
       },
       "ConformityOut": {
         "properties": {
@@ -26043,6 +26154,17 @@
             ],
             "title": "Lock"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "stamp": {
             "anyOf": [
               {
@@ -26233,6 +26355,16 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "may_translate": {
+            "type": "boolean",
+            "title": "May Translate",
+            "default": false
+          },
+          "confidential": {
+            "type": "boolean",
+            "title": "Confidential",
+            "default": false
           }
         },
         "type": "object",
@@ -26451,6 +26583,17 @@
               }
             ],
             "title": "Lock"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -28075,6 +28218,17 @@
             ],
             "title": "Lock"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "stamp": {
             "anyOf": [
               {
@@ -28265,6 +28419,16 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "may_translate": {
+            "type": "boolean",
+            "title": "May Translate",
+            "default": false
+          },
+          "confidential": {
+            "type": "boolean",
+            "title": "Confidential",
+            "default": false
           },
           "values": {
             "additionalProperties": true,
@@ -30810,6 +30974,18 @@
               }
             ],
             "title": "Url"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "fr",
+              "en",
+              "it"
+            ],
+            "title": "Language",
+            "description": "In dieser Sprache steht der Text da. Deutsch, wo es keine Übersetzung genau dieser Fassung gibt.",
+            "default": "de"
           }
         },
         "type": "object",
@@ -35908,7 +36084,14 @@
           "art": {
             "type": "string",
             "title": "Art",
-            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»"
+            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man es im ERP"
+          },
+          "word": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Word",
+            "description": "Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. «Contrat» – sie steht gross im Kopf",
+            "default": ""
           },
           "name": {
             "type": "string",

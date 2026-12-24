@@ -405,6 +405,27 @@ def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
         assert escape(part) in html or part in beleg.HOME_LINES, "im Inland steht das Land nicht auf dem Papier"
 
 
+@pytest.mark.parametrize("lang, note, report, piece", [
+    ("de", "Lieferschein", "Prüfprotokoll", "Stück"), ("fr", "Bulletin de livraison", "Procès-verbal de contrôle", "Pièce"),
+    ("en", "Delivery note", "Test report", "Item"), ("it", "Bollettino di consegna", "Verbale di controllo", "Pezzo")])
+def test_the_papers_of_an_order_speak_its_language(db, staff, monkeypatch, lang, note, report, piece):
+    """Bug-Formen: (a) das Papier bleibt deutsch; (b) die Art im ERP wechselt mit der Sprache – der Lieferschein gälte als fehlend;
+    (c) das Dokument kennt seine Sprache nicht; (d) ohne Beleg oder Angabe bricht es statt deutsch zu sein."""
+    order, (p,) = _order(db, staff)
+    assert finish_papers.language_for(db, order) == "de", "(d)"
+    monkeypatch.setattr(finish_papers, "language_for", lambda _db, _order: lang)
+    _done(db, staff, order, p)
+    protocol = finish_papers.make_protocol(db, staff, order)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    delivery = finish_papers.make_delivery(db, staff, order)
+    for doc, word, german in ((delivery, note, finish_papers.DELIVERY_ART), (protocol, report, finish_papers.PROTOCOL_ART)):
+        html = attachments.bytes_of(db.get(Attachment, doc.file_id)).decode()
+        assert f'<html lang="{lang}"' in html and escape(word) in html and f"{piece} {objects.obj_nr(p.object_id)}" in html, "(a)"
+        assert doc.art == german and doc.name.startswith("Auftrag "), "(b)"
+        assert doc.language == lang, "(c)"
+    assert finish_papers.delivery_due(db, order) == [], "(b)"
+
+
 def test_an_invoice_line_names_its_pieces():
     """R62: die Rechnung sagt je Position, welche Stücke sie verrechnet – höchstens fünf, der Rest steht auf dem
     Lieferschein. Bug-Form: nur Text und Menge."""

@@ -337,7 +337,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
          viewers: Optional[list[int]] = None,
-         object_id: Optional[int] = None,
+         object_id: Optional[int] = None, language: Optional[str] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -351,7 +351,10 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
 
     ``object_id``: die Nummer ist schon gezogen (``objects.next_object_id(db, "document")``),
     weil sie auf dem Papier selbst steht – die Rechnung (R1). Dann gibt es kein «schon da»: liegt
-    dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument."""
+    dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument.
+
+    ``language``: ohne Angabe steht sie auf dem Papier selbst (``a4.written_in``); eine fremde Datei hat keine."""
+    from . import a4
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.", field="name" if art else "art")
@@ -382,7 +385,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                    byte_size=len(raw), sha256=digest, created_by=by,
                    text=(text or "").replace("\x00", "")[:20000] or None,
                    keywords=(keywords or "").replace("\x00", "")[:4000] or None,
-                   facts=facts or None,
+                   facts=facts or None, language=language or a4.written_in(raw),
                    viewers=viewers_of(db, viewers, actor))
     db.add(doc)
     db.flush()
