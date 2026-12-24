@@ -11,7 +11,7 @@
 | Umgebung | Branch    | GCP-/Firebase-Projekt | Adresse                       | Freigabe |
 |----------|-----------|-----------------------|-------------------------------|----------|
 | dev      | `develop` | `inexxio-dev`         | https://inexxio-dev.web.app   | Push     |
-| prod     | `main`    | `inexxio-prod`        | https://inexxio-prod.web.app  | Push + Freigabe (Environment `production`) |
+| prod     | `main`    | `inexxio-prod`        | https://inexxio-prod.web.app  | Start von Hand (Actions → «Deploy → Production» → `main`) |
 
 Je Umgebung, alles in **europe-west6 (Zürich)**:
 
@@ -42,7 +42,7 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
    Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, pytest gegen PostgreSQL –
    das Schema bauen die Migrationen –, generierte Dateien) und Website (Tests, Astro,
    Abdrucke, Build) laufen parallel. Aus dem Deploy aufgerufen baut es nicht selbst.
-2. Prod: **Freigabe** (Environment `production`).
+2. Prod: **Start von Hand** auf `main`; ein anderer Branch wird abgewiesen. Der Merge allein rollt nichts aus.
 3. **Build** (`deploy.yml`): Website und Frontend mit den Werten der Umgebung, zusammengeführt
    zur Hosting-Ausgabe (Artefakt); dev mit `X-Robots-Tag: noindex`, prod mit dem
    `/api/**`-Rewrite auf den Prod-Dienst. Scheitert er, ist nichts ausgerollt.
@@ -323,6 +323,18 @@ Funktionen und Trigger des Logs. Nach Migration 167 (die alten Tabellen sind weg
 `alembic downgrade 165` über beide: 167 legt sie leer an, 166 schreibt die Prozess-Ereignisse
 aus dem Log hinein.
 
+## Das Repository privat stellen (einmal, durch den Inhaber)
+
+Erst **nachdem** der Start von Hand auf `main` steht (`deploy-prod.yml` mit `workflow_dispatch`) und einmal so ausgerollt wurde:
+
+1. GitHub → Settings → Billing: Plan «Pro» und ein Zahlungsmittel. Ohne Zahlungsmittel stehen die Läufe still, sobald die
+   Gratis-Minuten weg sind, auch der Deploy.
+2. Repository → Settings → General → «Danger Zone» → «Change visibility» → privat.
+3. Settings → Rules → Rulesets: `main` und `develop` gegen Löschen und gegen Überschreiben (Force-Push) sperren.
+4. Einmal auf Dev ausrollen und prüfen. Secrets und die Anmeldung bei Google bleiben (sie hängen am Namen, nicht an der Sichtbarkeit).
+
+Die Pflicht-Freigabe von `production` fällt damit weg: wer schreiben darf, darf dann auch ausrollen.
+
 ## Laufende Kosten
 
 > **Die Regel: was nicht auf null skaliert, kostet rund um die Uhr.** Cloud Run tut es
@@ -342,7 +354,7 @@ Grössenordnungen in **europe-west6 (Zürich)** — der teuersten EU-Region, ca.
 | Cloud SQL `db-custom-2-7680` (2 vCPU/7,5 GB) | ~100       |
 | Cloud SQL `db-g1-small`                  | ~35            |
 | Cloud SQL `db-f1-micro`                  | ~10            |
-| Cloud Run, `--min-instances 1`, je Dienst | ~7–9          |
+| Cloud Run, `--min-instances 1`, je Dienst | ~16           |
 | Cloud Run, `--min-instances 0`, im Leerlauf | ~0          |
 | Artifact Registry                        | ~0,2 (1,8 GB)  |
 | Firebase Hosting, Secret Manager, GCS    | ~1–2           |

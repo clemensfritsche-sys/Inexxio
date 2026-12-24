@@ -202,10 +202,14 @@ def assert_seal(seal: str, att: Attachment, viewers: Optional[Iterable[int]]) ->
     raise Gone("Diese Adresse gilt nicht mehr. Bitte das Dokument neu öffnen.")
 
 
-#: Was der Browser direkt zeigen darf. Alles andere (HTML, SVG, Office …) wird heruntergeladen
-#: (``attachment``) und geht mit einer Sandbox hinaus: eine hochgeladene Datei öffnet sich auf unserer
-#: Adresse nie als Seite. Eingebettet (Bild, Video, 3D-Modell) lädt die Oberfläche sie trotzdem.
+#: Was der Browser direkt zeigen darf. Alles andere (SVG, XML, Office …) wird heruntergeladen (``attachment``).
+#: Eingebettet (Bild, Video, 3D-Modell) lädt die Oberfläche es trotzdem.
 INLINE_SAFE = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
+#: ►► **Ein Papier in HTML öffnet sich, aber nie mit Skripten.** ◄◄ So liegen die Papiere des ERP ab (Rechnung,
+#: Lohnabrechnung) und die AGB auf der Website; heruntergeladen wären sie für die Kundschaft weg. Die Sperre
+#: setzt am Dienst die Sandbox; über unsere Adresse ersetzt Firebase Hosting sie durch die eigene Regel für
+#: ``/api/v1/attachments/**`` (``firebase.json``, ohne ``script-src``; Wächter ``frontend/scripts/hosting.test.mjs``).
+PAPER = "text/html"
 
 
 #: ►►► **Eine Datei ist privat** – wer den Link hat, sieht sie; ein geteilter Zwischenspeicher
@@ -220,8 +224,8 @@ CLOSED_CACHE = "private, no-store"
 def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False) -> dict[str, str]:
     headers = {"Cache-Control": CLOSED_CACHE if closed else PUBLIC_CACHE if public else PRIVATE_CACHE,
                "X-Content-Type-Options": "nosniff"}
-    shown = att.mime in INLINE_SAFE
-    if not shown:
+    shown = att.mime in INLINE_SAFE or att.mime == PAPER
+    if att.mime not in INLINE_SAFE:
         headers["Content-Security-Policy"] = "sandbox"
     if att.filename or not shown:
         from urllib.parse import quote
@@ -233,6 +237,16 @@ def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False
 # ---------------------------------------------------------------------------
 # Wo die Bytes liegen – Cloud Storage, sonst die Zeile
 # ---------------------------------------------------------------------------
+
+#: So lange darf der Speicher schweigen (Sekunden, samt Wiederholung). Danach greift der Ausweg: beim Ablegen bleibt
+#: die Datei in der Zeile, beim Lesen sagt es ein Satz. Eine Handlung hält dabei Sperren (Rechnung stellen).
+_PATIENCE = 10
+
+
+def _patience() -> dict:
+    from google.cloud.storage.retry import DEFAULT_RETRY
+    return {"timeout": _PATIENCE, "retry": DEFAULT_RETRY.with_timeout(_PATIENCE)}
+
 
 _client = None
 #: In einem Lauf, der zurückgerollt wird (Vorschau eines Belegs, Probelauf eines Handgriffs),
@@ -273,7 +287,7 @@ def keep(att: Attachment, raw: bytes) -> None:
     target = None if _here() else bucket()
     if target is not None:
         try:
-            target.blob(att.token).upload_from_string(raw, content_type=att.mime)
+            target.blob(att.token).upload_from_string(raw, content_type=att.mime, **_patience())
             att.data = None
             return
         except Exception as exc:                                   # noqa: BLE001
@@ -289,7 +303,7 @@ def bytes_of(att: Attachment) -> bytes:
     if target is None:
         raise Unavailable("Die Datei liegt im Speicher, der hier nicht eingerichtet ist.")
     try:
-        return target.blob(att.token).download_as_bytes()
+        return target.blob(att.token).download_as_bytes(**_patience())
     except Exception as exc:                                       # noqa: BLE001
         if type(exc).__name__ == "NotFound":
             raise NotFound("Diese Datei gibt es nicht mehr.")
@@ -305,7 +319,7 @@ def discard(db: Session, att: Attachment) -> None:
 
         def _drop() -> None:
             try:
-                bucket().blob(name).delete()
+                bucket().blob(name).delete(**_patience())
             except Exception as exc:                               # noqa: BLE001
                 report.warn(f"Objekt {name} nicht gelöscht ({exc!r})")
         outside.after(db, _drop)

@@ -257,10 +257,12 @@ def test_uploaded_html_is_never_served_with_scripts(world):
 
 
 @pytest.mark.parametrize("mime, name, way", [
-    ("text/html", "x.html", "attachment;"), ("text/html", None, "attachment"), ("image/svg+xml", "x.svg", "attachment;"),
+    ("text/html", "x.html", "inline;"), ("image/svg+xml", "x.svg", "attachment;"), ("image/svg+xml", None, "attachment"),
+    ("application/xhtml+xml", "x.xhtml", "attachment;"), ("text/xml", "x.xml", "attachment;"),
     ("application/pdf", "x.pdf", "inline;"), ("image/png", "x.png", "inline;"), ("image/png", None, None)])
-def test_only_pictures_and_pdf_open_in_the_browser(mime, name, way):
-    """Bug-Form: alles ging als «inline» hinaus, ohne Dateinamen ganz ohne Angabe."""
+def test_only_pictures_pdf_and_papers_open_in_the_browser(mime, name, way):
+    """Bug-Formen: alles ging als «inline» hinaus; danach HTML gar nicht mehr – die AGB der Website und die
+    Lohnabrechnung im Konto wurden heruntergeladen statt gezeigt."""
     from app.models import Attachment
     from app.services import attachments
     said = attachments.serve_headers(Attachment(mime=mime, filename=name)).get("Content-Disposition")

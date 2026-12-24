@@ -71,8 +71,12 @@
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
   in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht. **Eine Ausnahme beim Lohn**: den Zahlungsauftrag der Löhne
   öffnet auch die zweite Person, die in seinem Schloss steht (`domain/documents.SIGNED_PART`, `access._by_name`) – sonst kein Lohnpapier.
-- **Im Browser öffnen sich nur Bilder und PDF** (`attachments.INLINE_SAFE`); jede andere Datei wird heruntergeladen
-  (`Content-Disposition: attachment`). 3D-Modell, Video und eingebettete Bilder zeigt das ERP trotzdem.
+- **Im Browser öffnen sich Bilder, PDF und Papiere in HTML** (`attachments.INLINE_SAFE` · `PAPER`: Rechnung, Lohnabrechnung,
+  AGB der Website), jede andere Datei wird heruntergeladen (`Content-Disposition: attachment`). **Eine abgelegte Datei führt nie
+  Skripte aus**: `firebase.json` gibt `/api/v1/attachments/**` eine eigene Richtlinie, weil Hosting die des Dienstes ersetzt
+  (Wächter `frontend/scripts/hosting.test.mjs`). 3D-Modell, Video und eingebettete Bilder zeigt das ERP trotzdem.
+- **Der Speicher darf höchstens rund 10 Sekunden schweigen** (`attachments._PATIENCE`), Stripe rund eine halbe Minute
+  (`stripe_pay.PATIENCE`): danach bleibt die Datei in der Datenbank, eine Erstattung gilt als offen.
 - **Ein Fehler der Datenbank nennt nie Werte** (`core/database`, `hide_parameters`): Löhne, AHV-Nummern und Mails stehen in keiner Meldung.
 - **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
   `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).

@@ -380,7 +380,9 @@ jobs:
           [ -n "$url" ] || { echo "::error::Die Adresse von ${{ inputs.service }} ist nicht lesbar."; exit 1; }
           jq --arg u "$url" --arg w "wss://${url#https://}" '(.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value) |= (gsub("https://\\*\\.a\\.run\\.app"; $u) | gsub("wss://\\*\\.a\\.run\\.app"; $w))' firebase.json > firebase.tmp.json
           mv firebase.tmp.json firebase.json
-          jq -e --arg u "$url" --arg w "wss://${url#https://}" '[.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value] | all(contains($u) and contains($w) and (contains("*.a.run.app") | not))' firebase.json
+          # Die Regel für «**» nennt den Dienst; abgelegte Dateien haben ihre eigene, engere und nennen keinen.
+          jq -e --arg u "$url" --arg w "wss://${url#https://}" '[.hosting.headers[] | select(.source == "**") | .headers[] | select(.key == "Content-Security-Policy") | .value] | length == 1 and all(contains($u) and contains($w))' firebase.json
+          jq -e '[.hosting.headers[].headers[].value | contains("*.a.run.app")] | any | not' firebase.json
 
       - name: Deploy to Firebase Hosting
         run: firebase deploy --only hosting --project "${{ inputs.gcp_project }}" --non-interactive

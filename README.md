@@ -88,7 +88,7 @@ cd backend  && python -m scripts.deadcode   # findet, was niemand mehr liest   (
 | Branch | Ziel | Auslöser |
 |---|---|---|
 | `develop` | https://inexxio-dev.web.app | Push (automatisch) |
-| `main` | https://inexxio-prod.web.app | Push + **manuelle Freigabe** (Environment `production`) |
+| `main` | https://inexxio-prod.web.app | **Start von Hand** (Actions → «Deploy → Production» → `main`) |
 
 Backend jeweils Cloud Run (`europe-west6`), Frontend Firebase Hosting.
 API-Docs lokal (nur mit `DEBUG`): http://localhost:8000/api/docs

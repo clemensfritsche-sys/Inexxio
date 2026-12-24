@@ -107,6 +107,7 @@ Stand: 09.11.2026
 | U74 | Falsche Anschrift auf einer gestellten Rechnung | **«Rechnung ersetzen»** nach der Expertenrunde: ein Handgriff, eine Mail; Positionen, Preise, Steuer und Kurs bleiben | umgesetzt am 24.12.2026 |
 | U75 | IBAN fehlt | **Anhalten**: keine Rechnung mit offenem Rest ohne IBAN der Gesellschaft, auch nicht mit Karte; Offerte, Gutschrift und Rest 0 gehen | umgesetzt am 24.12.2026 |
 | U76 | Beginn der MWST-Pflicht und erstes Geschäftsjahr | MWST ab 1.1.2027 (von der ESTV bestätigt); das erste Geschäftsjahr endet am 31.12.2027 | umgesetzt am 24.12.2026 |
+| U77 | Kern: Pakete nach der Rundum-Prüfung (24.12.2026) | **Bauen**: Paket 1 (Papiere ohne Skripte zeigen, kurze Wartezeiten, Produktion startet von Hand), Paket 2 soweit sinnvoll (`docs/history/2026-12-24-kern-pakete.md`) | umgesetzt am 24.12.2026 |
 
 ## 3. Vorschläge: Entscheid offen
 
