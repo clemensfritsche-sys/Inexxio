@@ -39,7 +39,7 @@ und wer es wann freigab.
 
 | Art | Beleg dahinter |
 |---|---|
-| Rechnung (auch Anzahlung, Teil, Schluss), Rechnung Stornogebühr | das Rechnungspapier, erzeugt vom ERP (Webseite im Format A4, gedruckt oder als PDF herunterladbar) |
+| Rechnung (auch Anzahlung, Teil, Schluss), Rechnung Stornogebühr | das Rechnungspapier, erzeugt vom ERP (Webseite im Format A4, unverändert abgelegt; das PDF zum Herunterladen erzeugt der Server bei jedem Abruf aus genau diesem Papier) |
 | Gutschrift | das Papier der Gutschrift mit Grund und Nummer der Rechnung |
 | Zahlung, Rückzahlung | Eingabe von Hand, Bankdatei (camt.053/054) oder Meldung des Kartendienstes; bei Vorauszahlung eine Quittung |
 | Ausbuchung, Überzahlung behalten, Gegenbuchung | der Grund am Ereignis |

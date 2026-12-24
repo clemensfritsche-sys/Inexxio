@@ -83,6 +83,7 @@ class DocumentDetail(DocumentSummary):
                                  "Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» "
                                  "(`documents.STAMPS`).")
     file_url: Optional[str] = None
+    pdf_url: Optional[str] = Field(None, description="Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).")
     filename: Optional[str] = None
     byte_size: int = 0
     pages: Optional[int] = Field(None, description="Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.")
@@ -330,6 +331,7 @@ class PublicDocument(BaseModel):
     status: str
     mime: str
     html: Optional[str] = None
+    pdf_url: Optional[str] = Field(None, description="Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).")
     url: Optional[str] = None
     filename: Optional[str] = None
     signers: list[PublicSigner] = []

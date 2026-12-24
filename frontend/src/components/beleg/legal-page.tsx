@@ -31,6 +31,7 @@ const WORDS: Record<LegalKind, { word: string; label: string }> = {
 export function LegalPage({ kind }: { kind: LegalKind }) {
   const [html, setHtml] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [translated, setTranslated] = useState(false);
   const [{ word, label }, setWords] = useState(WORDS[kind]);
@@ -43,6 +44,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
         if (dead) return;
         setHtml(a.html ?? null);
         setUrl(a.url ?? null);
+        setPdf(a.pdf_url ?? null);
         setWords({ word: a.word, label: a.title });
         setTranslated(!!a.lang && a.lang !== 'de');
       })
@@ -60,7 +62,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           <a className={css.link} style={{ font: 'inherit' }} href={`/${kind}?lang=de`}>{t('Deutsche Fassung')}</a>
         </p>
       )}
-      {html && <Paper html={html} label={label} />}
+      {html && <Paper html={html} label={label} pdf={pdf} />}
       {/* Ein Rechtstext, der kein Text aus der Vorlage ist (ein PDF), steht, wie er ist. */}
       {!html && url && (
         <div className={css.wrap}>

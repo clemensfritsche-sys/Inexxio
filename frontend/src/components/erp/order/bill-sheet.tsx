@@ -147,7 +147,7 @@ export function DocPreview({ nr }: { nr: number }) {
   if (!doc) return <Skeleton block={480} />;
   return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', minWidth: 0 }}>
-      <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html}
+      <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html} pdf={doc.pdf_url}
         filename={doc.filename} objectId={doc.object_id} />
     </div>
   );

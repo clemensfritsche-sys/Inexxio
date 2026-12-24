@@ -405,9 +405,9 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   ein Link gehört zu einer Mail und zeigt ihre Dokumente – eins oder mehrere (dann mit Sprungleiste
   `kt-nav`, je Dokument ein Block; gehandelt wird je Dokument, `api.signDocument(token, nr, …)`) – das Papier (A4-HTML im **einen Betrachter**
   `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
-  PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
+  PDF speichern» = das PDF vom Server (`pdf_url`, `api.readyPdf`: erst holen, dann öffnet der Browser die Adresse); derselbe im
   ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau, speichern nur
-  mit Nummer –, PDF, Bild),
+  gespeichert –, PDF, Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)

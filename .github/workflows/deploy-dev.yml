@@ -29,7 +29,8 @@ jobs:
       min_instances: 0
       max_instances: 2
       cpu: '1'
-      memory: 512Mi
+      # Wie Prod: das ERP (bis rund 570 MB) und daneben Chromium für ein PDF (rund 240 MB, app/services/paper_pdf.py).
+      memory: 2Gi
       web_workers: 1
       # FIREBASE_PROJECT_ID kommt auf dev aus dem Secret Manager (Eingabe leer).
       stripe_publishable_key: pk_test_51TnjWgQr3aoUqi8iUdnZrLl9X5CvfjtUXwfKHQrXtnUEEYtMKnU74R5gGxGg0otY0GTSZZQLQLBZ1LYse95ICcO700e1hcSnsn

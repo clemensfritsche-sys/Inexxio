@@ -157,6 +157,20 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
 nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
 sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
 
+## Ein Papier als PDF
+
+**«Als PDF speichern» lädt ein PDF, das der Server macht** (`services/paper_pdf`, Inhaber 24.12.2026, Änderungsakte U85) –
+auf jedem Gerät dasselbe, für jedes Papier aus unserer Vorlage: Geldpapiere, Verfasstes, Lohnabrechnung, Rechtstexte.
+- **Der Beleg bleibt das eingefrorene HTML**; das PDF entsteht bei jedem Abruf daraus, mit den heutigen Unterschriften, und
+  wird nirgends abgelegt. Eine ersetzte Rechnung hat darin keinen Zahlteil.
+- **Dieselbe Adresse wie die Datei, dazu `pdf=1`** (`pdf_url` neben `html`): dasselbe Schloss, dieselbe Frist. Die
+  Rechtstexte der Website: `GET /public/legal/{kind}/pdf`.
+- **Name**: aus dem ERP wie oben, nach aussen der Titel des Papiers in seiner Sprache («Rechnung 100000149.pdf»).
+- Chromium (Debian-Paket `chromium-headless-shell` im Image) als eigener Prozess: einer zur Zeit, höchstens vier warten, 20 s
+  Zeitgrenze, ohne Netz, ohne Skripte, ohne die Umgebung des Dienstes. Scheitert es, sagt es ein Satz am Papier, und die
+  Meldung geht an den Betrieb.
+- An Mails hängt kein PDF: der Kunde öffnet den Link (Variante A). Etiketten druckt weiterhin der Browser.
+
 ## KI (optional)
 
 Eine Tür (`services/ai.ask`), Aufgaben und Modelle in `TASKS` (Lesen: Haiku 5.5, Verfassen:

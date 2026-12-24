@@ -115,6 +115,7 @@ Stand: 09.11.2026
 | U82 | Logos und Bilder mit Text (24.12.2026) | **Variante A**: Unterzeile und «ehemals» je Sprache auf Papieren, in Mails, im Fuss und auf den Vorschaubildern | umgesetzt am 24.12.2026 |
 | U83 | Nummer auf gescannten Dokumenten (24.12.2026) | **Variante A**: nur im Dateinamen beim Herunterladen, bei Vertraulichem nur die Nummer; die Datei selbst wird nie gestempelt | umgesetzt am 24.12.2026 |
 | U84 | Sprache der Dokumente (24.12.2026) | **Variante C**: was an Kunden geht, gibt es in de, fr, en und it. Ein Papier hat genau eine Sprache, fest ab dem Ausstellen; Lohn, Bücher und Internes bleiben deutsch; Positionen übersetzt niemand von selbst; bei Rechtstexten gilt die deutsche Fassung. Der Inhaber liest die Übersetzungen gegen, bevor sie in Produktion gehen | umgesetzt am 24.12.2026, Gegenlesen offen |
+| U85 | PDF eines Papiers (24.12.2026) | **Variante A**: «Als PDF speichern» lädt ein echtes PDF vom Server, auf jedem Gerät gleich; kein Anhang an der Mail (B) und kein eigener PDF-Dienst (C). Löst den Entscheid «kein PDF-Generator» vom 25.10.2026 ab | umgesetzt am 24.12.2026 |
 
 ## 3. Vorschläge: Entscheid offen
 

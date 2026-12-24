@@ -298,8 +298,8 @@ Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten in gewöhnl
 Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über
 einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n).
 Rot nur im Logo. Die Schrift steckt im Dokument, die Seiten sind echte A4-Seiten (der Download hat so
-viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Speichern als PDF ist
-der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter (`beleg/paper.Paper`,
+viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Das PDF zum
+Speichern macht der Server** aus demselben HTML (`services/paper_pdf`), nie der Druck des Browsers – ein Betrachter (`beleg/paper.Paper`,
 alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz. **Verfasste Papiere und Rechtstexte**
 (Inhaber 08.12.2026): unter dem Kopf der **Titel** als Überschrift (600, 17 px, `fg-1`); Absätze und
 Aufzählungen im **Blocksatz mit Trennung** (Kopf, Überschriften, Unterschriften linksbündig; Belege

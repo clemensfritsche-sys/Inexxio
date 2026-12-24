@@ -48,11 +48,13 @@ const SHOWN_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'ima
 /**
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
  * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
- * `/dokument`, «Als PDF speichern» nur mit Nummer), ein PDF im Betrachter des Browsers, ein
+ * `/dokument`, «Als PDF speichern» nur gespeichert), ein PDF im Betrachter des Browsers, ein
  * Bild als Bild; alles andere als Kachel zum Herunterladen.
  */
-export function DocumentPaper({ url, mime, html, filename, objectId, file, wide }: {
+export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, wide }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
+  /** Das Papier als PDF (`pdf_url`) – nur gespeichert, nie im Entwurf. */
+  pdf?: string | null;
   /** Gespeichert: die Nummer – ein 3D-Modell holt damit seine Masse vom Server. */
   objectId?: number;
   /** Im Entwurf die Datei selbst (für das 3D-Modell). */
@@ -64,7 +66,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
     width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
     background: 'var(--bg-1)',
   };
-  if (html) return <Paper html={html} label="Dokument" printable={objectId != null} />;
+  if (html) return <Paper html={html} label="Dokument" pdf={pdf} />;
   if (url && mime === 'application/pdf') {
     return <iframe title="Dokument" src={url} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
   }
@@ -217,7 +219,7 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
       paper={(
         <Card title="Dokument" icon={FileText} jump>
           <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
-            <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html}
+            <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html} pdf={doc.pdf_url}
               filename={doc.filename} objectId={doc.object_id} wide />
           </div>
         </Card>

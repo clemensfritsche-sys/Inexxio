@@ -850,7 +850,7 @@ export interface paths {
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
          *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
-         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -1497,6 +1497,26 @@ export interface paths {
          *     Übersetzung, wenn es sie zur geltenden Fassung gibt – sonst Deutsch.
          */
         get: operations["legal_text_api_v1_public_legal__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/legal/{kind}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal Pdf
+         * @description **Derselbe Rechtstext als PDF** (``pdf_url`` von ``GET /legal/{kind}``).
+         */
+        get: operations["legal_pdf_api_v1_public_legal__kind__pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9844,6 +9864,11 @@ export interface components {
             stamp?: string | null;
             /** File Url */
             file_url?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Filename */
             filename?: string | null;
             /**
@@ -10737,6 +10762,11 @@ export interface components {
             stamp?: string | null;
             /** File Url */
             file_url?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Filename */
             filename?: string | null;
             /**
@@ -12110,6 +12140,11 @@ export interface components {
             valid_from: string;
             /** Html */
             html?: string | null;
+            /**
+             * Pdf Url
+             * @description Derselbe Text als PDF zum Herunterladen – nur mit ``html``.
+             */
+            pdf_url?: string | null;
             /** Url */
             url?: string | null;
             /**
@@ -15953,6 +15988,11 @@ export interface components {
             mime: string;
             /** Html */
             html?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Url */
             url?: string | null;
             /** Filename */
@@ -21659,6 +21699,8 @@ export interface operations {
                 s?: string;
                 /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
                 nr?: number | null;
+                /** @description Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments). */
+                pdf?: boolean;
             };
             header?: never;
             path: {
@@ -22698,6 +22740,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legal_pdf_api_v1_public_legal__kind__pdf_get: {
+        parameters: {
+            query?: {
+                country?: string | null;
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

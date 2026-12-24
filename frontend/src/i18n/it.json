@@ -349,5 +349,6 @@
   "Deutsche Fassung": "Versione tedesca",
   "Der Text lässt sich gerade nicht laden.": "Al momento il testo non può essere caricato.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Ricarichi la pagina tra un momento.",
-  "Als PDF speichern": "Salvare come PDF"
+  "Als PDF speichern": "Salvare come PDF",
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Al momento il PDF non può essere creato. Ricarichi la pagina e riprovi."
 }

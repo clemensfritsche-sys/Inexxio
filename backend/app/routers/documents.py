@@ -23,7 +23,7 @@ from ..schemas.documents import (
 from ..schemas.communication import ViewersIn
 from ..schemas.finish import ValidUntilIn
 from ..services import log
-from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
+from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal, paper_pdf,
                         people, reading, record_labels, signing, sites)
 from ..services import conformity, pages, pieces, requirements as reqs, translating, unsent
 from ..services import viewers as lock
@@ -58,18 +58,6 @@ def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentS
     return [summary(d, docs.status_of(d, sigs[d.id], at[d.id]), q) for d in found]
 
 
-def _legal_html(db: Session, doc: Document) -> Optional[str]:
-    """Ein Rechtstext aus der Vorlage (Markdown) – gesetzt wie auf der Website, mit den
-    Angaben des Betreibers."""
-    kind = (doc.facts or {}).get("kind")
-    raw = docs.raw_of(db, doc) if doc.mime == legal.MARKDOWN and kind in legal.KINDS else None
-    if raw is None:
-        return None
-    values = legal.of_operator(db)
-    text = legal.parse(kind, legal.valid_from_of(doc), legal.fill(raw.decode("utf-8", "replace"), values))
-    return a4.standalone(text, sender=legal.sender_line(values))
-
-
 def _blocks(raw: Optional[bytes], doc: Document) -> list[int]:
     """Wer auf dem Papier einen Unterschriftsblock hat (``a4.signers_on``)."""
     if not raw or doc.mime != "text/html":
@@ -92,9 +80,12 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     at = docs.hanging_at(db, [doc.id])[doc.id]
     blocks = _blocks(raw, doc)
     base = summary(doc, docs.status_of(doc, sigs, at, blocks))
+    html = (signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw
+            else legal.html_of(db, doc))
+    url = docs.erp_url(db, doc)
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
-        file_url=docs.erp_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
+        file_url=url, pdf_url=paper_pdf.link(url) if html else None, filename=doc.filename, byte_size=doc.byte_size,
         pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
@@ -102,8 +93,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         signers=[SignerState(**x) for x in signing.signers(
             db, doc, sigs, blocks, at, viewer.object_id if viewer else None)],
         hangs_at=at,
-        html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
-              if raw and doc.mime == "text/html" else _legal_html(db, doc)),
+        html=html,
         read_later=(docs.unread(doc) and ai.ready()
                     and (doc.mime in ai.IMAGE_TYPES or doc.mime == "application/pdf")),
         viewers=None if doc.viewers is None else [

@@ -477,6 +477,16 @@ class ApiClient {
     return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind }, query: { lang } });
   }
 
+  /** **Ein Papier als PDF, bereit zum Öffnen** (`pdf_url`) – erst geholt: scheitert es, ist es ein Fehler wie jeder
+   *  andere. Zurück kommt die Adresse, unter der der Browser die Datei gleich noch einmal bekommt und selbst ablegt. */
+  async readyPdf(url: string): Promise<string> {
+    const at = assetUrl(url);
+    const response = await reach(at, {});
+    if (!response.ok) throw new ApiError('PDF nicht erstellt', response.status);
+    await response.arrayBuffer();
+    return at;
+  }
+
   // ─── Öffentliche Einstellungen ─────────────────────────────────────────────
 
   /** Der Google-Maps-Schlüssel der Adress-Suche – aus der Deploy-Konfiguration, `null` ohne.
