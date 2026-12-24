@@ -19,7 +19,8 @@ deutschen Texte hat er am 24.12.2026 freigegeben.
 Mahngebühr: das ERP schlägt keine vor, weder Firmen noch Privaten.
 
 ## Nach dem Ausrollen
-An jeder eigenen Gesellschaft «Neue Vorlage übernehmen» (Karte «Rechtstexte», Aufgabe des Admins). Erst dann gelten AGB und Datenschutz
+An jeder eigenen Gesellschaft «Vorlage vom … übernehmen» (Karte «Rechtstexte»; ist das heutige Dokument ein eigenes,
+steht der Knopf da, eine Aufgabe kommt nicht). Erst dann gelten AGB und Datenschutz
 neu; das Impressum gilt sofort.
 
 Offerten, die dann noch offen sind, behalten die AGB, die sie nennen; der Link darin zeigt aber die neuen. Darum neu ausstellen.

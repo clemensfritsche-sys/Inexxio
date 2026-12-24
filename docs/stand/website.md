@@ -58,7 +58,8 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   `/dokument`, `/agb`, `/datenschutz`, `/impressum`, `/vendor`.
 - **Rechtstexte**: **AGB und Datenschutz sind Dokumente jeder eigenen Gesellschaft**
   (Pflichtfelder `company.agb` · `company.privacy`, Karte «Rechtstexte», «Aus Vorlage
-  übernehmen» nur Admin; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
+  übernehmen» nur Admin; an einem eigenen Dokument steht der Knopf auch, die Aufgabe kommt nur bei einem Text aus
+  der Vorlage; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
   Besuchers, `/datenschutz` und `/impressum` die des Betreibers; das Impressum sind die Angaben des
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als

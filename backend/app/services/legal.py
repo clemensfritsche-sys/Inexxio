@@ -324,6 +324,16 @@ def outdated(db, company: Any, kind: str) -> Optional[date]:
     return found[0] if had is not None and found[0] > had else None
 
 
+def offered(db, company: Any, kind: str) -> Optional[date]:
+    """►► **Welche Vorlage lässt sich übernehmen?** – ihr Datum, oder ``None``. ◄◄ Wie ``outdated``, und dazu
+    an einem eigenen Dokument (PDF): der Knopf steht da, eine Aufgabe wird daraus nicht."""
+    doc = document_of(db, company, kind)
+    found = template(kind)
+    if doc is None or found is None:
+        return None
+    return found[0] if template_day(doc) is None else outdated(db, company, kind)
+
+
 def adopt_templates(db) -> int:
     """►►► **Die Vorlagen einmal als Dokumente** – beim Start (``main.lifespan``). ◄◄◄ Gibt es
     noch nirgends ein Rechtstext-Feld (eine frische Datenbank), wird die Vorlage das Dokument

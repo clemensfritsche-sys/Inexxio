@@ -421,6 +421,20 @@ def test_a_newer_template_becomes_a_task_for_the_admin(db, staff, monkeypatch):
     assert _company_response(db, company).legal_updates == {}
 
 
+def test_an_own_document_offers_the_template_without_a_task(db, staff):
+    """Bug-Form: waren die AGB ein eigenes Dokument, fehlte der Knopf – die neue Vorlage liess sich nie übernehmen."""
+    company = sites.find_operator(db)
+    doc, _ = documents.file(db, raw=b"<p>Eigene AGB</p>", filename="AGB.html", mime="text/html", art="AGB",
+                            name="Eigene AGB", source="compose", refs=[], actor=staff, facts={})
+    documents.set_field(db, document_object_id=doc.object_id, object_id=company.object_id, part=None, field="company.agb")
+    newest = legal.template("agb")[0]
+    assert legal.outdated(db, company, "agb") is None
+    assert _company_response(db, company).legal_updates.get("agb") == newest
+    assert not [t for t in tasks.collect(db) if t.key.startswith(f"legal:{company.object_id}:agb")]
+    legal.from_template(db, company, "agb", staff)
+    assert "agb" not in _company_response(db, company).legal_updates
+
+
 def test_an_issued_order_cannot_change_its_place(db, staff):
     """Nach der Rechnung ändern sich Lieferbedingung und Montage nicht mehr (409 ``issued``)."""
     order = _exported(db, staff)
