@@ -85,8 +85,7 @@ def final_in(book: time_book.Book, leave: Leave) -> pr.FinalIn:
     """►► **Was die Schlussabrechnung weiss** – Schlussstand und Vertrag am Tag A (ein Plus im
     Stundenkonto wird mit 125 % ausbezahlt). ◄◄"""
     c = time_book.contract_on(book, leave.day)
-    first = time_book.first_of(book, c) or c
-    start = first.service_from or first.valid_from
+    start = (time_book.first_of(book, c) or c).valid_from     # nie service_from: es zählt der Lohn, nicht das Dienstjahr
     acc, vac = closing(book, leave.day)
     return pr.FinalIn(leave.day, leave.by, vac, acc, Decimal(c.monthly_wage), c.weekly_minutes,
                       bool(c.thirteenth), max(start, date(leave.day.year, 1, 1)),
@@ -99,8 +98,7 @@ def time_until(book: time_book.Book, company: int, month: date, day: date,
     Monate, sonst zählte das Budget doppelt), die Auszahlungen von M bis A dazu. ◄◄"""
     if t is None:
         return None
-    now = [dataclasses.replace(a, days=tuple(x for x in a.days if x.day <= day))
-           for a in payroll_time.absence_days(book, company, month)]
+    now = [dataclasses.replace(a, days=tuple(x for x in a.days if x.day <= day)) for a in t.current]
     merged = {a.id: a for a in t.absences}
     for a in now:
         if not a.days:

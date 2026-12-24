@@ -137,20 +137,20 @@ def test_nbu_until_is_a_plus_31_while_the_wage_runs():
 def test_h5_qst_person_leaving():
     tariff = qt.parse(tariff_file(rows=[("A0N", "5151", "50", "5", "8.87"),
                                         ("A0N", "7001", "50", "5", "11.23"),
-                                        ("A0N", "7151", "50", "5", "11.39")]))
+                                        ("A0N", "10651", "50", "5", "14.59")]))
     q = pr.QstIn(tariff, "A0N", "SG")
     bvg = (D("225.00"), D("260.00"))
     wage = D("5200.00")
     year = pr.Year()
     for n in (1, 2, 3):
         year.add(pr.calc(month(date(2027, n, 1), wage=wage, bvg=bvg, year=year, qst=q))["sums"])
-    # Ferienentschädigung und 13. sind aperiodisch (KS 45 Ziffer 6.6) → satzbestimmend 7'048.875. Bug-Form:
-    # die Ferien wurden im Teilmonat hochgerechnet (7'178.88, 605.45).
+    # KS 45 Ziffer 6.6: der 13. auf ein Jahr (1'588.90 ÷ 110 × 360), die Ferien unverändert → 10'660.01.
+    # Bug-Form: der 13. unverändert dazu (7'048.88, 596.95).
     s = schluss(date(2027, 4, 20), "mutual", vacation=510, wage=wage, bvg=bvg, year=year, qst=q)
     assert earned(s) == {"wage": D("3466.65"), "holiday_pay": D("260.00"), "thirteenth": D("1588.90")}
-    assert amounts(s)["ded_qst"] == D("596.95") and s["qst"]["income"] == "7048.88"
+    assert amounts(s)["ded_qst"] == D("775.55") and s["qst"]["income"] == "10660.01"
     assert s["qst"]["aperiodic"] == "1848.90"
-    check(s, "5315.55", "1153.55", "4162.00", "656.53")
+    check(s, "5315.55", "1332.15", "3983.40", "656.53")
 
 
 def test_the_exit_pays_the_account_with_125_percent():
