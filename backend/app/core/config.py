@@ -132,9 +132,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
-    #: **Der Schlüssel signierter Links** (``core/signed``: Newsletter, Postfach-Verbinden), aus
-    #: dem Secret Manager (``LINK_SECRET``). Leer: der frühere Schlüssel aus der
-    #: Datenbankverbindung, mit Warnung im Log.
+    #: **Der Schlüssel signierter Links** (``core/signed``: Newsletter, Postfach-Verbinden, Zugang von
+    #: Claude), aus dem Secret Manager (``LINK_SECRET``). Leer: Newsletter-Links nutzen den früheren
+    #: Schlüssel aus der Datenbankverbindung; Claude und Postfächer lassen sich nicht verbinden.
     link_secret: str = ""
 
     #: **Gmail meldet neue Mails selbst** (Push): das Pub/Sub-Thema

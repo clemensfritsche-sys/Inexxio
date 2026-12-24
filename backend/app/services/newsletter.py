@@ -112,14 +112,14 @@ def sign(purpose: str, *, person: int, source: str = "", days: Optional[int] = N
     payload: dict = {"p": person, "s": source}
     if lang_of(lang) != "de":
         payload["l"] = lang_of(lang)
-    return signed.sign(payload, purpose, days * 86400 if days else None)
+    return signed.sign(payload, purpose, days * 86400 if days else None, legacy=True)
 
 
 def read(token: str, purpose: str) -> Link:
     """Was ein Link sagt – oder ``ValueError`` mit dem Satz für die Seite. Ein Link ohne Person
     (eine Bitte der früheren Anmeldeseite an eine blosse Adresse) sagt nichts mehr."""
     try:
-        data = signed.read(token, purpose)
+        data = signed.read(token, purpose, legacy=True)
         person = int(data["p"]) if data.get("p") else None
     except (signed.BadLink, TypeError, ValueError):
         raise ValueError(WORDS["invalid"])

@@ -11,17 +11,20 @@ erreichbar, bricht der Lauf sofort mit einem Satz ab, statt still ~300 Prüfunge
 zeigt jeden).
 """
 
-import pytest
+import os
 
-from tests import factories, runner
+# Der Schlüssel signierter Links – vor dem ersten Lesen der Einstellungen (``core/config``).
+os.environ.setdefault("LINK_SECRET", "test-schluessel")
+
+import pytest  # noqa: E402
+
+from tests import factories, runner  # noqa: E402
 
 
 def pytest_sessionstart(session):
     """Pflicht-Datenbank: einmal am Anfang prüfen, nicht 300-mal einzeln scheitern."""
     if not runner.REQUIRE_DB:
         return
-    import os
-
     from sqlalchemy import text
 
     os.environ.setdefault("FIREBASE_PROJECT_ID", "test")
