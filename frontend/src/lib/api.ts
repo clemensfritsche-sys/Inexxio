@@ -471,8 +471,9 @@ class ApiClient {
     return this.call('post', '/api/v1/mcp/oauth/approve', { body: { r, allow } });
   }
 
-  /** **Ein Rechtstext, wie er heute gilt** (AGB · Datenschutz · Impressum) – als A4-Dokument. */
-  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum', lang: Lang = 'de') {
+  /** **Ein Rechtstext, wie er heute gilt** (AGB · Datenschutz · Impressum) – als A4-Dokument, in der Sprache
+   *  der Seite, wenn es die Übersetzung gibt (`lang` der Antwort sagt es). */
+  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum', lang: string) {
     return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind }, query: { lang } });
   }
 
@@ -2012,7 +2013,7 @@ class ApiClient {
     return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
   }
 
-  /** **Offerte zahlungspflichtig annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
+  /** **«Zahlungspflichtig annehmen»** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
   acceptDocument(token: string, nr: number, name: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
   }

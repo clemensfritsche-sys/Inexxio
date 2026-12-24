@@ -155,7 +155,8 @@ def _tell(db: Session, voucher: Voucher, row: Withdrawal, frist: Optional[dw.Per
     order = db.get(Order, voucher.order_id)
     nr = objects.obj_nr(about[1])
     end = f"Die Frist: {frist.why}" + (f" Spätestens am {clock.day(frist.until)} ist sie zu Ende." if frist.until else "")
-    todo = ["Prüfen, ob der Widerruf gilt. Nach Angaben oder Massen gefertigt ist ausgenommen (AGB 12.3).",
+    todo = ["Prüfen, ob der Widerruf gilt. Nur geliefert und nach Angaben oder Massen gefertigt ist ausgenommen (AGB 12.3). "
+            "Mit Montage: im Zweifel gilt der Widerruf.",
             f"Gilt er: den Auftrag {objects.obj_nr(order.object_id)} stornieren, ohne Annullierungsentschädigung.",
             f"Zahlungen zurückzahlen bis {clock.day(clock.local_day(row.at) + timedelta(days=dw.REFUND_DAYS))}. "
             f"Ist die Ware schon geliefert, erst wenn sie oder der Beleg der Rücksendung da ist."]

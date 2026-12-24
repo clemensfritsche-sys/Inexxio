@@ -72,6 +72,11 @@
   max-width: 560px; margin: 40px auto 0;
 }
 .noteTitle { margin: 0; font: 600 20px/1.3 var(--font-display); letter-spacing: -0.02em; color: var(--fg-1); }
+/* Der Gesamtpreis direkt über dem Knopf – dieselbe Zeile wie auf dem Papier. */
+.total {
+  margin: 0; padding-top: 12px; border-top: 1.5px solid var(--fg-1); display: flex; justify-content: space-between; gap: 24px;
+  font: 600 1.0625rem/1.4 var(--font-body); color: var(--fg-1);
+}
 .noteText { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
 
 /* ── Das Papier: das Dokument des Servers in einem iframe, der Knopf an seiner Ecke ──── */

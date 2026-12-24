@@ -197,6 +197,8 @@ class Agb:
     man sie liest – die AGB gelten nur, wenn der Kunde sie vor dem Vertrag kennen konnte."""
     day: str
     url: str
+    #: Die AGB stammen aus unserer Vorlage: ihre Ziffer 13 ist die Haftung – dann sagt es der Satz.
+    liability: bool = False
 
 
 @dataclass
@@ -265,9 +267,10 @@ def standalone(text: legal.Text, *, sender: str | list[str]) -> str:
     """**Ein Rechtstext für sich** – die Seiten ``/agb``, ``/datenschutz``, ``/impressum``:
     dieselbe Vorlage, dieselben A4-Seiten wie hinter einem Beleg."""
     chunks = _legal_chunks(text)
-    sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
-                     for i, chunk in enumerate(chunks))
-    return _html(text.title, sheets)
+    with tongue.speaking(text.lang):
+        sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
+                         for i, chunk in enumerate(chunks))
+        return _html(text.title, sheets)
 
 
 #: ►►► **Wo eine Unterschrift hinkommt** – im eingefrorenen Papier steht diese Marke; gezeigt
@@ -467,9 +470,10 @@ def _agb_line(agb: Optional[Agb]) -> str:
     if agb is None:
         return ""
     shown = re.sub(r"^https?://", "", agb.url)
+    limit = f". {escape(say('Unsere Haftung ist begrenzt (AGB Ziffer 13).'))}" if agb.liability else ""
     said = say("Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom {day}):", day=agb.day)
     return (f'<p class="agbline">{escape(said)} <a href="{escape(agb.url)}" target="_blank" rel="noopener">'
-            f'{escape(shown)}</a></p>')
+            f'{escape(shown)}</a>{limit}</p>')
 
 
 def _lead(doc: Doc) -> str:
@@ -730,4 +734,5 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str 
     intro = (f'<div class="intro" style="margin-top:{"2mm" if title else "6mm"}">{intro}</div>'
              if intro else "")
     return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_head(text.word, meta)}'
-            f'{title}{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')
+            f'{title}{intro}<div style="margin-top:2mm">{body}</div>'
+            f'{_foot(sender, page, of)}</section>')

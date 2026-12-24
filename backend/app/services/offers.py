@@ -330,10 +330,12 @@ def agb_document(db: Session, d: Draft) -> Optional[Document]:
 
 
 def agb_of(doc: Optional[Document]) -> Optional[a4.Agb]:
-    """Der Satz auf dem Papier: die Fassung (gültig ab) und der Link auf die Seite ``/agb``."""
+    """Der Satz auf dem Papier: die Fassung (gültig ab), der Link auf die Seite ``/agb`` und, dass die Haftung
+    begrenzt ist (die Ziffer steht nur fest, wenn die AGB aus der Vorlage stammen)."""
     if doc is None:
         return None
-    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=legal.page_url(legal.AGB))
+    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=legal.page_url(legal.AGB),
+                  liability=legal.template_day(doc) is not None)
 
 
 def preview(db: Session, order_nr: int, valid_until: Optional[date], *,
@@ -517,7 +519,7 @@ def assert_link(db: Session, offer: Offer, login: Optional[UserProfile]) -> None
 
 def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int],
                    login: Optional[UserProfile] = None) -> Acceptance:
-    """►► **«Offerte zahlungspflichtig annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
+    """►► **«Zahlungspflichtig annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
     angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄ Die Partei des Belegs bekommt gleich eine
     Bestätigung an ihre hinterlegte Adresse (``acknowledge``)."""
     from ..domain import communication as dc
@@ -683,7 +685,7 @@ documents.FROZEN.append(_frozen)
 
 def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> Optional[dict[str, Any]]:
     """►► **Was ``/dokument`` zu einer Offerte zeigt** – ``None``, wenn das Dokument keine ist: Zustand
-    (``open`` = «Offerte zahlungspflichtig annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
+    (``open`` = «Zahlungspflichtig annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
     Nachfolgerin, das Telefon der Gesellschaft – die Wörter sagt die Seite in ihrer Sprache. ◄◄"""
     offer = offer_of_document(db, doc)
     if offer is None:

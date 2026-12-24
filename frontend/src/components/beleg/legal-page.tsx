@@ -2,18 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { api, assetUrl } from '@/lib/api';
-import { currentLang, useT, type T } from '@/lib/lang';
+import { currentLang, useT } from '@/lib/lang';
+import meta from '@/lib/site-meta.json';
 import { Paper, StageWord } from './paper';
 import css from './beleg.module.css';
 
 type LegalKind = 'agb' | 'datenschutz' | 'impressum';
 
-/** Das grosse Wort und der Name des Papiers je Rechtstext. */
-const words = (t: T): Record<LegalKind, { word: string; label: string }> => ({
-  agb: { word: t('AGB'), label: t('Allgemeine Geschäftsbedingungen') },
-  datenschutz: { word: t('Datenschutz'), label: t('Datenschutzerklärung') },
-  impressum: { word: t('Impressum'), label: t('Impressum') },
-});
+/** Das grosse Wort und der Name des Papiers je Rechtstext – bis der Server sie in der Sprache des Texts sagt. */
+const WORDS: Record<LegalKind, { word: string; label: string }> = {
+  agb: { word: 'AGB', label: 'Allgemeine Geschäftsbedingungen' },
+  datenschutz: { word: 'Datenschutz', label: 'Datenschutzerklärung' },
+  impressum: { word: 'Impressum', label: 'Impressum' },
+};
 
 /**
  * ►►► **Ein Rechtstext als A4-Dokument** – AGB, Datenschutz, Impressum: dieselbe Seite,
@@ -24,37 +25,40 @@ const words = (t: T): Record<LegalKind, { word: string; label: string }> => ({
  * des Besuchers); Name, Anschrift und Kontakt setzt das ERP ein. Das Papier ist in A4-Seiten geteilt – der Download ergibt genau
  * diese Seiten.
  *
- * **In einer anderen Sprache** (`?lang=`) steht die Übersetzung da, wenn es die genau dieses Texts gibt (`legal.translation`);
- * massgebend ist der deutsche Text, ein Klick zeigt ihn. Gibt es keine, sagt die Seite das und zeigt Deutsch.
+ * Die Seite spricht die Sprache aus `?lang=` (`ShellLanguage`). Kommt der Text als Übersetzung (`lang` der Antwort),
+ * steht darüber EIN Satz: massgebend ist die deutsche Fassung, mit dem Weg dorthin.
  */
 export function LegalPage({ kind }: { kind: LegalKind }) {
-  const t = useT();
-  const [text, setText] = useState<Awaited<ReturnType<typeof api.publicLegal>> | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  /** Der deutsche Text, obwohl die Seite eine andere Sprache spricht. */
-  const [german, setGerman] = useState(false);
-  const { word, label } = words(t)[kind];
-  const html = text?.html ?? null;
-  const url = text?.url ?? null;
+  const [translated, setTranslated] = useState(false);
+  const [{ word, label }, setWords] = useState(WORDS[kind]);
+  const t = useT();
 
   useEffect(() => {
     let dead = false;
-    api.publicLegal(kind, german ? 'de' : currentLang())
-      .then((a) => { if (!dead) { setText(a); setFailed(false); } })
+    api.publicLegal(kind, currentLang())
+      .then((a) => {
+        if (dead) return;
+        setHtml(a.html ?? null);
+        setUrl(a.url ?? null);
+        setWords({ word: a.word, label: a.title });
+        setTranslated(!!a.lang && a.lang !== 'de');
+      })
       .catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; };
-  }, [kind, german]);
+  }, [kind]);
+  useEffect(() => { document.title = `${label} | ${meta.brand.name}`; }, [label]);
 
   return (
     <div className={`${css.page} ${html || url ? '' : css.loading}`}>
-      <StageWord word={text?.word ?? word} />
-      {text && currentLang() !== 'de' && (
-        <div className={css.acts}>
-          {german || text.language !== 'de'
-            ? <button type="button" className={css.link} onClick={() => setGerman(!german)}>
-              {german ? t('Übersetzung zeigen') : t('Deutsche Fassung zeigen, sie ist massgebend')}</button>
-            : <span className={css.ask}>{t('Diesen Text gibt es zurzeit nur auf Deutsch.')}</span>}
-        </div>
+      <StageWord word={word} />
+      {translated && (
+        <p className={css.noteText} style={{ textAlign: 'center', marginTop: 24 }}>
+          {t('Übersetzung. Massgebend ist die deutsche Fassung.')}{' '}
+          <a className={css.link} style={{ font: 'inherit' }} href={`/${kind}?lang=de`}>{t('Deutsche Fassung')}</a>
+        </p>
       )}
       {html && <Paper html={html} label={label} />}
       {/* Ein Rechtstext, der kein Text aus der Vorlage ist (ein PDF), steht, wie er ist. */}
@@ -67,7 +71,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
       {failed && (
         <div className={css.wrap}>
           <div className={css.note} role="alert">
-            <h2 className={css.noteTitle}>{t('{label} lässt sich gerade nicht laden.', { label })}</h2>
+            <h2 className={css.noteTitle}>{t('Der Text lässt sich gerade nicht laden.')}</h2>
             <p className={css.noteText}>{t('Bitte laden Sie die Seite in einem Moment neu.')}</p>
           </div>
         </div>

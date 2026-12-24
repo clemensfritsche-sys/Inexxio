@@ -20,7 +20,7 @@ export const service = t('service', {
     lead: 'Im Notfall rufen Sie direkt an. Für alles andere wählen Sie Ihr Anliegen – wir führen Sie zur richtigen Stelle.',
   },
   summary:
-    '{{brand.name}} prüft, wartet und repariert Fahrmischer, Krane und Spezialmaschinen: Die erste Inspektion ist gratis, und mit INEXXIO 365 ist Ihre Maschine einsatzbereit – Ausfälle übernehmen wir. Für Fahrmischer tauschen wir die Trommel und beschaffen Verschleissteile – von unserem Standort in {{address.home}} aus. Steht etwas still, rufen Sie direkt an: {{phone.display}}.',
+    '{{brand.name}} prüft, wartet und repariert Fahrmischer, Krane und Spezialmaschinen: Die erste Inspektion ist gratis, und INEXXIO 365 gibt es als Service zur festen Monatsrate, auf Offerte. Für Fahrmischer tauschen wir die Trommel und beschaffen Verschleissteile – von unserem Standort in {{address.home}} aus. Steht etwas still, rufen Sie direkt an: {{phone.display}}.',
   /** Notfall (Anker #notfall) – components/CallPanel. */
   emergency: {
     label: 'Notfall',

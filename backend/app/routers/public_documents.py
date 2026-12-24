@@ -127,7 +127,7 @@ def paid(token: str, nr: int, session: str, db: Session = DB, login: Optional[Us
 @router.post("/{token}/{nr}/accept", response_model=PublicMail, dependencies=[public("link")])
 def accept(token: str, nr: int, data: AcceptLinkIn, db: Session = DB,
            login: Optional[UserProfile] = LOGIN):
-    """**Offerte zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+    """**Zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``)."""
     busy = "Zu viele Versuche in kurzer Zeit – bitte später noch einmal oder rufen Sie uns an."
     if not visitor.allow_link("accept", token, ACCEPT_LIMIT):

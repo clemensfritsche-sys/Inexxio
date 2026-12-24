@@ -15,7 +15,7 @@ Das Soll (Richtlinie 2011/83/EU in der Fassung 2023/2673, gilt seit dem 19.06.20
 
 Den **Erhalt** kennt das ERP nicht, nur den Tag, an dem die Ware von uns wegging. Darum läuft die Frist bei Ware
 weiter – höchstens so lange, wie das Gesetz sie überhaupt kennt (14 Tage und 12 Monate, ab dem Versand gerechnet).
-Ob ein Widerruf **gilt** (nach Massen gefertigt ist ausgenommen, Art. 16 Bst. c), entscheidet das Büro, nie der Code:
+Ob ein Widerruf **gilt** (ausgenommen ist die reine Lieferung nach Massen, Art. 16 Bst. c), entscheidet das Büro, nie der Code:
 die Kundin wird nicht abgewiesen. Rein: keine Datenbank."""
 
 from __future__ import annotations

@@ -133,7 +133,7 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   nicht nennt, hat keinen Knopf (kein Hinweis). Ein vertrauliches Dokument fehlt ohne Anmeldung, die
   Seite bittet um sie (`login`) und kehrt danach zurück.
 - **Unterschreiben ist eine Knopfreihe** (`beleg/consent.Consent`): grün «Als <Name> unterschreiben», rot «Ablehnen»
-  (fragt einmal nach, mit Grund). Eine Offerte nimmt man dort mit dem eigenen Namen an («Offerte zahlungspflichtig annehmen», so sagt es auch AGB Ziff. 2).
+  (fragt einmal nach, mit Grund). Eine Offerte nimmt man dort mit dem eigenen Namen an («Zahlungspflichtig annehmen», direkt darüber das Total).
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.

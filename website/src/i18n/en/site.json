@@ -34,7 +34,7 @@
   "Krantechnik": "Cranes",
   "Alle Leistungen Krantechnik": "All crane services",
   "Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.": "Custom cranes, even around corners and up inclines. Crane service and hay crane systems.",
-  "Ihr Kran ist einsatzbereit. Ausfälle übernehmen wir.": "Your crane is ready for use. We cover breakdowns.",
+  "Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.": "Your crane stays ready for use. We take care of it.",
   "Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.": "Recycling and waste disposal, sawmills and timber trade, steel trade and metalworking, concrete plants, harbours and clubs.",
   "Auch um Ecken, über Steigungen und Versätze": "Even around corners, up inclines and across offsets",
   "Auch für schwierige Gebäude – selbst gebaut seit {{history.cranesSince}}.": "Also for difficult buildings – built by us since {{history.cranesSince}}.",
@@ -88,5 +88,6 @@
   "Spezialmaschinenbau": "special machine building",
   "Anbaugeräte für Baumaschinen": "attachments for construction machinery",
   "Baumaschinen": "construction machinery",
-  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Season check: have your hay crane inspected now so that it runs for the first cut."
+  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Season check: have your hay crane inspected now so that it runs for the first cut.",
+  "25'000 Franken": "CHF 25'000"
 }

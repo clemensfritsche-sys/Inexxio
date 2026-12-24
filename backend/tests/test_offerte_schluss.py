@@ -508,7 +508,7 @@ def _sent_offer(db, staff, order):
 
 def test_the_offer_goes_by_mail_and_is_accepted_on_its_page(db, staff, http):
     """Die Mail stellt die Offerte und trägt ihr Papier; ``/dokument`` zeigt ``offer.state = open``;
-    «Offerte zahlungspflichtig annehmen» mit Name → angenommen (Name, Datum), danach nicht mehr annehmbar. Ohne Name 422."""
+    «Zahlungspflichtig annehmen» mit Name → angenommen (Name, Datum), danach nicht mehr annehmbar. Ohne Name 422."""
     order = _order(db, staff, before="offer")
     offer, token = _sent_offer(db, staff, order)
     nr = db.get(Document, offer.document_id).object_id
@@ -541,7 +541,7 @@ def test_accepting_by_link_is_limited_per_link(db, staff, http):
 
 
 def test_an_invoice_is_not_an_offer(db, staff, http):
-    """An einer Rechnung gibt es kein «Offerte zahlungspflichtig annehmen» (``offer`` leer, 409 ``not_offer``)."""
+    """An einer Rechnung gibt es kein «Zahlungspflichtig annehmen» (``offer`` leer, 409 ``not_offer``)."""
     from tests.test_karte import _sent_invoice
     paper, _v, token = _sent_invoice(db, staff)
     page = http.get(f"/api/v1/public/document/{token}").json()

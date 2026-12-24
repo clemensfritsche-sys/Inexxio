@@ -33,6 +33,7 @@ const LIVE = isLive();
 const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:4321').replace(/\/+$/, '');
 /** Seiten, die das ERP auf derselben Domain ausliefert – Links dorthin sind gültig. */
 const ERP_PAGES = site.erpPaths.filter((p) => p.page).map((p) => p.path);
+const LEGAL_PAGES = new Set(site.erpPaths.filter((p) => p.page && !p.private).map((p) => p.path));
 /**
  * Leistungsbudget, in Bytes. **Eine Messart:** Text (HTML, JS, CSS) so, wie er über die Leitung
  * geht – gzip; was schon komprimiert ist (Bilder, Video, Schriften), roh. Die Startseite zählt
@@ -380,7 +381,12 @@ function checkTarget(p, href, kind) {
   if (!path.startsWith('/')) return fail(p.path, `relativer ${kind} «${href}» – bitte absolut (/…)`);
   if (path.startsWith('/api/')) return;
   const bare = path.split('?')[0];
-  if (ERP_PAGES.some((e) => bare === e || bare.startsWith(`${e}/`))) return;
+  if (ERP_PAGES.some((e) => bare === e || bare.startsWith(`${e}/`))) {
+    // AGB, Datenschutz und Impressum zeigt das ERP in der Sprache der Seite (scripts/languages.mjs, `LEGAL`).
+    const { code } = langOf(p.path);
+    if (LEGAL_PAGES.has(bare) && code !== SOURCE && path !== `${bare}?lang=${code}`) fail(p.path, `Rechtstext «${href}» ohne «?lang=${code}»`);
+    return;
+  }
   const clean = bare.replace(/\/$/, '') || '/';
   const file = fileFor(clean);
   if (!file) return fail(p.path, `${kind} ins Leere: «${href}»`);

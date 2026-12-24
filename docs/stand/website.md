@@ -59,17 +59,18 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   `/dokument`, `/agb`, `/datenschutz`, `/impressum`, `/vendor`.
 - **Rechtstexte**: **AGB und Datenschutz sind Dokumente jeder eigenen Gesellschaft**
   (Pflichtfelder `company.agb` · `company.privacy`, Karte «Rechtstexte», «Aus Vorlage
-  übernehmen» nur Admin; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
+  übernehmen» nur Admin; an einem eigenen Dokument steht der Knopf auch, die Aufgabe kommt nur bei einem Text aus
+  der Vorlage; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
   Besuchers, `/datenschutz` und `/impressum` die des Betreibers; das Impressum sind die Angaben des
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
   A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
-  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
-  **Übersetzt** (fr, en, it) als Lesehilfe: `assets/legal/<art>/<sprache>/<gleiches Datum>.md`, gezeigt mit `?lang=` (der Fuss verlinkt
-  so) und dem Satz, dass die deutsche Fassung gilt; ein Klick zeigt sie. Weicht der geltende deutsche Text der Gesellschaft auch nur
-  in einem Zeichen von der Vorlage ab, oder ist diese Fassung nicht übersetzt, steht Deutsch da (`legal.translation`). Wer eine Vorlage
-  ändert, zieht ihre drei Übersetzungen nach (Wächter `test_dokument_sprache`: gleiche Gliederung, gleiche Zahlen).
+  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`. **Vier Sprachen** (ab der Vorlage
+  vom 24.12.2026): neben `<Datum>.md` liegen `<Datum>.fr.md`, `.it.md` und `.en.md`; die Seiten zeigen die Sprache aus `?lang=`
+  (jeder Link der Website gibt sie mit, `website/scripts/languages.mjs`), wenn das geltende Dokument aus genau dieser Vorlage stammt
+  (`legal.translation`), sonst Deutsch. Massgebend ist die deutsche Fassung, ein Satz darüber sagt es mit dem Weg dorthin. Eine
+  Übersetzung ist kein Dokument und keine Fassung. Wer eine Vorlage ändert, legt alle vier an (`tests/test_rechtstexte.py`: gleicher Aufbau).
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
   Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote

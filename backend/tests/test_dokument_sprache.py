@@ -4,7 +4,6 @@ Ein Papier hat genau eine Sprache, fest ab Freigabe. Eine Übersetzung ist ein e
 immer nachgebaut."""
 
 import random
-import re
 from types import SimpleNamespace
 
 import pytest
@@ -154,57 +153,7 @@ def test_the_text_comes_back_from_the_frozen_paper(db):
     assert (back.title, back.intro, back.sections) == (paper.title, paper.intro, tidy)
 
 
-# ── Rechtstexte ────────────────────────────────────────────────────────────────────────────────────
-
-
-def _translated():
-    return [(kind, lang, file) for kind in legal.KINDS for lang in OTHERS for file in sorted((legal.DIR / kind / lang).glob("*.md"))]
-
-
-def _lines(text):
-    """Je Zeile ihre Art (leer, Titel, Abschnitt, Punkt, Text) und was sich nie ändert: Zahlen und Platzhalter."""
-    return [(re.match(r"(#+ |- |)", line).group(1) if line else None, sorted(re.findall(r"\d+(?:[.,]\d+)?|\{\{\w+\}\}", line)))
-            for line in text.rstrip("\n").split("\n")]
-
-
-def test_every_translation_has_the_shape_and_the_numbers_of_the_german_text():
-    """Zeile für Zeile: gleiche Gliederung, gleiche Zahlen, gleiche Platzhalter. Bug-Form: ein vergessener Absatz, eine Frist von 14 statt
-    30 Tagen."""
-    found = _translated()
-    assert {(k, lang) for k, lang, _f in found} == {(k, lang) for k in legal.KINDS for lang in OTHERS}
-    for kind, _lang, file in found:
-        german = (legal.DIR / kind / file.name).read_text(encoding="utf-8")
-        assert _lines(file.read_text(encoding="utf-8")) == _lines(german), file
-
-
-def test_a_translation_stands_only_beside_its_own_german_text(db, client):
-    """►► Die Seite zeigt nie die Übersetzung eines anderen Texts. ◄◄ Bug-Formen: (a) die geltenden AGB sind im ERP geändert, die Seite
-    zeigt trotzdem die Übersetzung der Vorlage; (b) der Kopfsatz fehlt; (c) Deutsch verändert sich; (d) eine Fassung ohne Übersetzung
-    bricht; (e) das Impressum bleibt deutsch."""
-    house, german = _house(db), (legal.DIR / "agb" / "2027-01-01.md").read_text(encoding="utf-8")
-
-    def publish(raw):
-        doc, _ = documents.file(db, raw=raw.encode(), filename="agb.md", mime="text/markdown", art="AGB", name="AGB", source="compose",
-                                refs=[], actor=client.staff, facts={"valid_from": "2027-01-01"})
-        documents.set_field(db, document_object_id=doc.object_id, object_id=house.object_id, part=None, field="company.agb")
-
-    def page(kind, lang):
-        r = client.http.get(f"/api/v1/public/legal/{kind}", params={"lang": lang})
-        assert r.status_code == 200, r.text
-        return r.json()
-
-    head = "Traduction à titre d’information. Seule la version allemande fait foi."
-    publish(german)
-    fr, de = page("agb", "fr"), page("agb", "de")
-    assert fr["language"] == "fr" and '<html lang="fr"' in fr["html"] and fr["title"] == "Conditions générales"
-    assert head in fr["html"] and "{{" not in fr["html"], "(b)"
-    assert de["language"] == "de" and "Traduction" not in de["html"] and "1. Geltung" in de["html"], "(c)"
-    publish(german.replace("30 Tage", "20 Tage", 1))
-    changed = page("agb", "fr")
-    assert changed["language"] == "de" and "1. Geltung" in changed["html"] and head not in changed["html"], "(a)"
-    publish((legal.DIR / "agb" / "2026-11-28.md").read_text(encoding="utf-8"))
-    assert page("agb", "it")["language"] == "de", "(d)"
-    assert page("impressum", "en")["title"] == "Legal notice", "(e)"
+# ── Rechtstexte (`test_rechtstexte`)
 
 
 def test_the_offer_names_the_page_in_its_language():

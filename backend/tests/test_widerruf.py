@@ -164,11 +164,18 @@ def test_without_an_address_nobody_is_turned_away(db, staff, http):  # noqa: F81
 
 
 def test_the_agb_must_name_the_button(db, staff, http):  # noqa: F811
-    """Art. 6 Abs. 1 Bst. h: nennt die AGB «Vertrag widerrufen» nicht, läuft die Frist 12 Monate länger."""
-    order, offer, base, nr = _deal(db, staff, http)
-    yes = offers.acceptance_of(db, _voucher(db, order))
-    concluded = clock.local_day(yes.at)
-    assert withdrawal.period_of(db, offer, yes).until > concluded + timedelta(days=360)
+    """Art. 6 Abs. 1 Bst. h: nennt die AGB «Vertrag widerrufen» nicht, läuft die Frist 12 Monate länger.
+    Es zählen die AGB der Offerte: mit der Vorlage vom 28.11.2026 lang, mit der vom 24.12.2026 vierzehn Tage – auch
+    nachdem die Gesellschaft die neue übernommen hat."""
+    from tests.test_e5_runde2 import _agb
+    _agb(db, date(2026, 11, 28))
+    order, before, *_ = _deal(db, staff, http)
+    _agb(db, date(2026, 12, 24))
+    fresh, offer, *_ = _deal(db, staff, http)
+    for o, given, longer in ((order, before, True), (fresh, offer, False)):
+        yes = offers.acceptance_of(db, _voucher(db, o))
+        days = (withdrawal.period_of(db, given, yes).until - clock.local_day(yes.at)).days
+        assert days > 360 if longer else 14 <= days <= 21
     from types import SimpleNamespace
     doc = db.query(Document).order_by(Document.id.desc()).first()
     fake = SimpleNamespace(terms_document_id=doc.id)

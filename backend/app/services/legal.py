@@ -14,14 +14,14 @@ Gesellschaft legt daraus ein Dokument an (ein Mensch entscheidet, nie von selbst
 **Ein Text für alle**: es gibt keine Teile für Geschäfts- und Endkunden – wo etwas nur für
 eine Seite gilt, sagt es der Satz selbst.
 
-**Die Übersetzung ist eine Lesehilfe** (``assets/legal/<art>/<sprache>/<JJJJ-MM-TT>.md``, gleiches Datum wie das Original): sie steht
-nur da, wenn der geltende deutsche Text Zeichen für Zeichen die Vorlage ist, zu der sie gehört (``translation``) – sonst Deutsch.
-Zuoberst sagt sie, dass die deutsche Fassung gilt.
-
 Die Datei ist schlichtes Markdown: ``#`` Titel, Absätze davor sind die Einleitung, ``##`` je
 Abschnitt, darin Absätze und ``-`` Aufzählungen. **Werte aus dem ERP** stehen als
-``{{schlüssel}}`` (``FIELDS``) und kommen von der Gesellschaft, die das Dokument stellt – sonst
+``{{schlüssel}}`` (``values_of``) und kommen von der Gesellschaft, die das Dokument stellt – sonst
 vom Betreiber. Fehlt ein Wert, fällt die Zeile weg; erfunden wird nichts.
+
+**Massgebend ist die deutsche Fassung.** Neben ihr liegt je Sprache eine Übersetzung
+(``<JJJJ-MM-TT>.fr.md`` · ``.it.md`` · ``.en.md``), die nur die Website zeigt (``for_visitor``) – und nur, wenn
+das geltende Dokument aus genau dieser Vorlage stammt. Eine Übersetzung ist nie ein Dokument und keine Fassung.
 """
 
 import re
@@ -63,7 +63,7 @@ class Text:
     title: str
     intro: list[str] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
-    #: In dieser Sprache steht der Text da – gesetzt wird das Papier in ihr (``tongue.speaking``).
+    #: In dieser Sprache steht der Text da – die Wörter um ihn herum sagt ``domain/tongue``.
     lang: str = tongue.SOURCE
 
     @property
@@ -77,16 +77,18 @@ class Text:
 
     @property
     def word(self) -> str:
-        return say(KINDS[self.kind][0])
+        with tongue.speaking(self.lang):
+            return say(KINDS[self.kind][0])
 
     @property
     def date_label(self) -> str:
         """AGB gelten ab einem Tag; Datenschutz und Impressum haben einen Stand."""
-        return say("Gültig ab") if self.kind == AGB else say("Stand")
+        with tongue.speaking(self.lang):
+            return say("Gültig ab") if self.kind == AGB else say("Stand")
 
 
 def versions(kind: str) -> list[date]:
-    """Alle Fassungen einer Art, älteste zuerst."""
+    """Alle Fassungen einer Art, älteste zuerst – eine Übersetzung (``<Datum>.fr.md``) ist keine."""
     out = []
     for f in (DIR / kind).glob("*.md"):
         try:
@@ -102,29 +104,23 @@ def page_url(kind: str) -> str:
     return f"{sites.website_url()}/{kind}" + ("" if lang == tongue.SOURCE else f"?lang={lang}")
 
 
-def translation(kind: str, german: str, lang: str) -> Optional[str]:
-    """►► **Die Übersetzung genau dieses deutschen Texts** ◄◄ – gesucht wird die Vorlage, die Zeichen für Zeichen gleich ist; hat
-    jemand den Text im ERP geändert, oder ist diese Fassung nicht übersetzt, gibt es keine (``None``)."""
-    if lang == tongue.SOURCE or lang not in tongue.LANGUAGES:
+def current(kind: str = AGB, on: Optional[date] = None,
+            values: Optional[dict[str, str]] = None, lang: Optional[str] = None) -> Optional[Text]:
+    """**Die Fassung, die an diesem Tag gilt** – die jüngste, die schon begonnen hat; in ``lang``, wenn es
+    sie so gibt."""
+    found = template(kind, on)
+    if found is None:
         return None
-    for day in reversed(versions(kind)):
-        file = f"{day.isoformat()}.md"
-        if (DIR / kind / file).read_text(encoding="utf-8") == german:
-            other = DIR / kind / lang / file
-            return other.read_text(encoding="utf-8") if other.exists() else None
-    return None
+    other = translation(kind, found[0], lang)
+    return parse(kind, found[0], fill(other or found[1], values or {}), lang if other else None)
 
 
-def in_language(kind: str, valid_from: date, german: str, values: dict[str, str], lang: str) -> Text:
-    """Ein deutscher Text (roh, mit ``{{…}}``) in dieser Sprache, wenn es die Übersetzung gibt – sonst deutsch."""
-    other = translation(kind, german, lang)
-    if other is None:
-        return parse(kind, valid_from, fill(german, values))
-    with tongue.speaking(lang):
-        text = parse(kind, valid_from, fill(other, values))
-        text.lang = lang
-        text.intro.insert(0, say("Übersetzung zur Information. Massgebend ist die deutsche Fassung."))
-    return text
+def translation(kind: str, version: Any, lang: Optional[str]) -> Optional[str]:
+    """Die Übersetzung **dieser** Fassung – oder ``None`` (Deutsch, unbekannte Sprache, eine ältere Fassung)."""
+    if lang == tongue.SOURCE or lang not in tongue.LANGUAGES or version not in versions(kind):
+        return None
+    path = DIR / kind / f"{version.isoformat()}.{lang}.md"
+    return path.read_text(encoding="utf-8") if path.exists() else None
 
 
 def fill(text: str, values: dict[str, str]) -> str:
@@ -138,9 +134,9 @@ def fill(text: str, values: dict[str, str]) -> str:
     return "\n".join(out)
 
 
-def parse(kind: str, valid_from: date, text: str) -> Text:
+def parse(kind: str, valid_from: date, text: str, lang: Optional[str] = None) -> Text:
     """Markdown in Einleitung und Abschnitte – nur die Formen, die die Dateien kennen."""
-    doc = Text(kind=kind, valid_from=valid_from, title=KINDS[kind][1])
+    doc = Text(kind=kind, valid_from=valid_from, title=KINDS[kind][1], lang=lang or tongue.SOURCE)
     section: Optional[Section] = None
     for raw in text.splitlines():
         line = raw.strip()
@@ -222,11 +218,20 @@ def valid_from_of(doc: Any) -> date:
         return clock.local_day(doc.created_at)
 
 
-def text_of(db, company: Any, kind: str = AGB) -> Optional[Text]:
+def template_day(doc: Any) -> Optional[date]:
+    """Aus welcher Vorlage ein Dokument stammt (``facts.template``) – ``None``: aus keiner."""
+    try:
+        return date.fromisoformat(str((doc.facts or {}).get("template")))
+    except ValueError:
+        return None
+
+
+def text_of(db, company: Any, kind: str = AGB, lang: Optional[str] = None) -> Optional[Text]:
     """►►► **Der Rechtstext einer Gesellschaft** – mit ihren Werten eingesetzt. ◄◄◄
 
     Ein Text aus der Vorlage (Markdown) wird Seite für Seite gesetzt; eine andere Datei (ein
-    PDF) nennt sich mit ihrer Nummer – angehängt wird, was sich setzen lässt."""
+    PDF) nennt sich mit ihrer Nummer – angehängt wird, was sich setzen lässt. ``lang``: die Übersetzung
+    der Vorlage, aus der das Dokument stammt; gibt es sie nicht, der deutsche Text."""
     from . import documents, objects
     doc = document_of(db, company, kind)
     if doc is None:
@@ -234,7 +239,9 @@ def text_of(db, company: Any, kind: str = AGB) -> Optional[Text]:
     day = valid_from_of(doc)
     raw = documents.raw_of(db, doc)
     if doc.mime == MARKDOWN and raw is not None:
-        return parse(kind, day, fill(raw.decode("utf-8", "replace"), values_of(company)))
+        other = translation(kind, template_day(doc), lang)
+        return parse(kind, day, fill(other or raw.decode("utf-8", "replace"), values_of(company)),
+                     lang if other else None)
     text = Text(kind=kind, valid_from=day, title=KINDS[kind][1])
     text.intro.append(f"Es gilt das Dokument {objects.obj_nr(doc.object_id)} "
                       f"«{doc.name}» in der Fassung vom {text.day}.")
@@ -278,28 +285,25 @@ def _file_template(db, company: Any, kind: str, found: tuple[date, str], valid: 
     return doc
 
 
-def for_visitor(db, kind: str, country: Optional[str], lang: str = tongue.SOURCE
-                ) -> tuple[Optional[Text], Optional[str], dict[str, str]]:
+def for_visitor(db, kind: str, country: Optional[str],
+                lang: Optional[str] = None) -> tuple[Optional[Text], Optional[str], dict[str, str]]:
     """►►► **Was die Website zeigt** – ``(Text, Datei-Link, Werte)``. ◄◄◄ Die AGB der
     Gesellschaft zum Land des Besuchers (``sites.company_for_country``), Datenschutz und
     Impressum des Betreibers. Ein Text aus der Vorlage wird gesetzt; eine andere Datei (PDF)
-    zeigt die Seite, wie sie ist. ``lang``: übersetzt, wo es die Übersetzung genau dieses Texts gibt."""
+    zeigt die Seite, wie sie ist. In der Sprache des Besuchers (``lang``), wenn es sie so gibt
+    (``translation``), sonst deutsch."""
     from . import documents
     company = (sites.company_for_country(db, country) if kind == AGB
                else sites.find_operator(db))
     values = values_of(company)
     if kind not in FIELD_OF:
-        found = template(kind)
-        return (in_language(kind, *found, values, lang) if found else None), None, values
+        return current(kind, values=values, lang=lang), None, values
     owner = company if document_of(db, company, kind) is not None else sites.find_operator(db)
     doc = document_of(db, owner, kind)
     if doc is None:
         return None, None, values
     if doc.mime == MARKDOWN:
-        values, raw = values_of(owner), documents.raw_of(db, doc)
-        text = (in_language(kind, valid_from_of(doc), raw.decode("utf-8", "replace"), values, lang) if raw is not None
-                else text_of(db, owner, kind))
-        return text, None, values
+        return text_of(db, owner, kind, lang), None, values_of(owner)
     return None, documents.file_url(db, doc), values
 
 
@@ -310,11 +314,18 @@ def outdated(db, company: Any, kind: str) -> Optional[date]:
     found = template(kind)
     if doc is None or found is None:
         return None
-    try:
-        had = date.fromisoformat(str((doc.facts or {}).get("template")))
-    except ValueError:
+    had = template_day(doc)
+    return found[0] if had is not None and found[0] > had else None
+
+
+def offered(db, company: Any, kind: str) -> Optional[date]:
+    """►► **Welche Vorlage lässt sich übernehmen?** – ihr Datum, oder ``None``. ◄◄ Wie ``outdated``, und dazu
+    an einem eigenen Dokument (PDF): der Knopf steht da, eine Aufgabe wird daraus nicht."""
+    doc = document_of(db, company, kind)
+    found = template(kind)
+    if doc is None or found is None:
         return None
-    return found[0] if found[0] > had else None
+    return found[0] if template_day(doc) is None else outdated(db, company, kind)
 
 
 def adopt_templates(db) -> int:

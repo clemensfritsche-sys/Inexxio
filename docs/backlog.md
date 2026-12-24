@@ -21,7 +21,9 @@ gehört hierher, bis er behoben ist.
 | Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
 | Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
-| Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
+| Offerte: der amtliche EU-Hinweis zur Gewährleistung, wenn Ware an Private in DE oder AT geht | vor der ersten solchen Offerte |
+| Offerte an Private in der EU oder im EWR: eigenes Kästchen «Arbeit soll vor Ablauf der Widerrufsfrist beginnen»; bei Ware, die nicht mit normaler Post geht, der höchste Betrag für die Rücksendung (AGB Ziff. 12.3) | die erste solche Offerte; bis dahin von Hand (E-Mail des Kunden, Text der Position) |
+| Vermietung: eigene Angaben an der Offerte (Mietzeitraum, wer versichert, Selbstbehalt), der Preis je Zeitraum neben dem Knopf zum Annehmen, bei Privaten Kündigung auf je drei Monate (AGB Ziff. 14.1) | die erste Vermietung; bis dahin im Text der Position |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
 | Rechnung geht aus dem Postfach der richtigen Gesellschaft | bevor das zweite Postfach verbunden wird |
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
@@ -36,7 +38,6 @@ gehört hierher, bis er behoben ist.
 | E-Mail einer Person mit Anmeldekonto durch den Admin | jemand verliert sein Postfach |
 | Stück «auf -n bringen» (R25) | erstes nachgerüstetes Gerät |
 | Überzeit älter als 12 Monate (zuerst entscheiden, welche Freizeit welche Woche ausgleicht) | erste solche Überzeit |
-| Rechtstexte FR, EN, IT | erster Vertrag ohne Deutsch |
 | Newsletter über einen Dienst, Rückläufer | über 200 Empfänger |
 | Schichtpläne | erste wechselnde Schicht |
 | Assistent: Lektionen | rund 100 Fälle |

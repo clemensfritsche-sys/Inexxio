@@ -183,7 +183,7 @@ class CompanySettingsResponse(BaseModel):
     website: str = ""
     #: Wer zu dieser Firma gehört – abgeleitet aus der Zuordnung an der Person.
     people: list[CompanyPerson] = []
-    #: ►► **Rechtstexte, für die eine neuere Vorlage gilt** (``legal.outdated``): Art → Datum der Vorlage. ◄◄
+    #: ►► **Rechtstexte, für die eine Vorlage zum Übernehmen bereitsteht** (``legal.offered``): Art → Datum der Vorlage. ◄◄
     #: Nur an einer eigenen Gesellschaft; der Admin übernimmt sie mit einem Klick.
     legal_updates: dict[str, date] = {}
 

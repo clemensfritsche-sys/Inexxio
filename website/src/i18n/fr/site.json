@@ -33,7 +33,7 @@
   "Krantechnik": "Levage",
   "Alle Leistungen Krantechnik": "Toutes les prestations levage",
   "Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.": "Grues sur mesure, même dans les angles et sur les pentes. Service grues et installations de grue à foin.",
-  "Ihr Kran ist einsatzbereit. Ausfälle übernehmen wir.": "Votre grue est prête à l'emploi. Les pannes sont à notre charge.",
+  "Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.": "Votre grue reste prête à l'emploi. Nous nous en chargeons.",
   "Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.": "Recyclage et élimination, scieries et commerce du bois, commerce de l'acier et construction métallique, centrales à béton, ports et clubs.",
   "Auch um Ecken, über Steigungen und Versätze": "Même dans les angles, sur les pentes et les décalages",
   "Auch für schwierige Gebäude – selbst gebaut seit {{history.cranesSince}}.": "Même pour les bâtiments difficiles – construites par nos soins depuis {{history.cranesSince}}.",
@@ -88,5 +88,6 @@
   "Anbaugeräte für Baumaschinen": "équipements portés pour engins de chantier",
   "Baumaschinen": "engins de chantier",
   "in der Schweiz, in Deutschland und Österreich – und darüber hinaus, wo Sie uns brauchen": "en Suisse, en Allemagne et en Autriche – et au-delà, là où vous avez besoin de nous",
-  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Contrôle de saison: faites contrôler votre grue à foin maintenant, pour qu'elle fonctionne dès la première coupe."
+  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Contrôle de saison: faites contrôler votre grue à foin maintenant, pour qu'elle fonctionne dès la première coupe.",
+  "25'000 Franken": "25'000 francs"
 }
