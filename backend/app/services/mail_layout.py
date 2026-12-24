@@ -33,7 +33,7 @@ Die übrigen Regeln:
   und Titel stehen **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt im dunklen
   Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
   ganze Bild ist der Link; der Satz steht im ``alt`` und in der Textfassung.
-* **Der Absendername folgt daraus**: «Clemens Fritsche | INEXXIO» bzw. «INEXXIO».
+* **Der Absendername folgt daraus**: «Lea Muster | INEXXIO» bzw. «INEXXIO».
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
   Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``); Gmail kehrt selbst um und
@@ -88,8 +88,8 @@ class Firm:
     """Wer schreibt – die eigene Gesellschaft hinter dem Postfach."""
     name: str
     address: list[str] = field(default_factory=list)
-    phone: str = ""             # zur Anzeige («+41 79 505 83 02»)
-    tel: str = ""               # zum Wählen («+41795058302»)
+    phone: str = ""             # zur Anzeige («+41 79 000 00 00»)
+    tel: str = ""               # zum Wählen («+41790000000»)
     email: str = ""
     city: str = ""              # der Ort im Gruss («Beste Grüsse aus Tuttwil»)
 

@@ -98,3 +98,14 @@ def test_what_was_wrongly_called_unreadable_is_read_again():
     finally:
         db.rollback()
         db.close()
+
+
+def test_the_child_sees_nothing_of_the_service(monkeypatch, tmp_path):
+    """Der Prozess, der ein fremdes PDF öffnet, bekommt keine Umgebung – und liest es trotzdem."""
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "geheim")
+    assert pdf.text(_pdf(1), 1) == "Blatt 1 von 1"
+    says = tmp_path / "says.py"
+    says.write_text("import os, sys\nsys.stdout.write(' '.join(os.environ))\n")
+    monkeypatch.setattr(pdf, "_CHILD", str(says))
+    seen = pdf._ask(b"").decode().split()
+    assert "STRIPE_SECRET_KEY" not in seen and "DATABASE_URL" not in seen

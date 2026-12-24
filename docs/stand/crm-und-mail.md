@@ -104,7 +104,8 @@
   `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
   (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
   etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
-  Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
+  Absender wird Person (`people.ensure`), Massenpost nicht; eine Mail an mehr als 20 Adressen legt keine Empfänger an (verknüpft
+  werden die bekannten, `mailbox._recipients`); eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
   Postfach; **die Kennung vergibt Gmail** (eine eigene `Message-ID` ersetzt es beim Senden, gemessen
@@ -129,6 +130,9 @@
   Freigabe merkt sich das Ereignis `document.origin`, aus welcher Mail und welchem Anhang die Datei
   kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
   (Nummer, «Art | Name», ein Klick öffnet es – `communication.filed`).
+- **Automatische Mails an eine eingetippte Adresse sind begrenzt** (`services/auto_mail`, Tabelle `auto_mails`: nur eine
+  Prüfsumme der Adresse, nach einem Tag gelöscht): der Anmeldelink höchstens 3-mal je Stunde und 10-mal je Tag und Adresse
+  (darüber kommt er über Firebase), die Bestätigung des Formulars einmal je Tag. Was ein Mensch sendet, zählt nie.
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
@@ -158,7 +162,8 @@
   ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
   markiert** (HTML-Teil: Gmail `gmail_quote`, Outlook `divRplyFwdMsg`, Apple `blockquote
   type=cite` …, `mail_parse.QUOTE_CLASSES` · `QUOTE_STOPS`), sonst an ihren Mustern im Text
-  (`mail_parse._QUOTE`) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
+  (`mail_parse._QUOTE`; gesucht in einer kurzen Fassung – je Zeile Anfang und Ende –, damit auch eine sehr lange Mail schnell
+  gelesen ist, geteilt wird der ganze Text) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
   es mit (im Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**

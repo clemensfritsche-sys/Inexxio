@@ -32,7 +32,8 @@ def _ask(raw: bytes, *args: str) -> Optional[bytes]:
     if not _ONE.acquire(timeout=WAIT):
         raise Unavailable("Es werden gerade viele PDF gelesen – bitte gleich noch einmal.")
     try:
-        ran = subprocess.run([sys.executable, "-I", _CHILD, *args], input=raw, capture_output=True, timeout=TIMEOUT)
+        # Ohne die Umgebung des Dienstes: was ein fremdes PDF liest, braucht keinen seiner Schlüssel.
+        ran = subprocess.run([sys.executable, "-I", _CHILD, *args], input=raw, capture_output=True, timeout=TIMEOUT, env={})
     except subprocess.TimeoutExpired:
         raise Unavailable(f"Das PDF liess sich in {TIMEOUT} Sekunden nicht lesen.")
     finally:

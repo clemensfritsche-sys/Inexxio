@@ -2740,7 +2740,7 @@ export interface paths {
         /**
          * Discard Held
          * @description Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,
-         *     was danach von ihm kommt, wird still verworfen; alles bleibt im Log.
+         *     was danach von derselben E-Mail kommt, wird still verworfen; alles bleibt im Log.
          */
         post: operations["discard_held_api_v1_erp_inquiries_held__held_id__discard_post"];
         delete?: never;
@@ -14556,7 +14556,7 @@ export interface components {
             name: string;
             /**
              * Title
-             * @description Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
+             * @description Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Lea Muster», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
              */
             title: string;
             /**

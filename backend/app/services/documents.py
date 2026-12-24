@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session, aliased
 from ..domain import documents as dd, file_text
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
 from . import access, attachments, lookup, objects, record_labels
-from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..core import clock
 
 
@@ -530,19 +530,22 @@ def label_refs(db: Session, refs: list[DocumentRef]) -> dict[int, record_labels.
 
 
 def pages_to_pdf(pages: list[bytes]) -> bytes:
-    """**Gescannte Seiten werden ein PDF** – Seite für Seite, in der Reihenfolge des Scans."""
-    from PIL import Image, ImageOps
-    imgs = []
-    for raw in pages:
-        try:
-            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
-            imgs.append(img.convert("RGB"))
-        except Exception:
-            raise Invalid("Eine Seite ist kein lesbares Bild.")
-    if not imgs:
+    """**Gescannte Seiten werden ein PDF** – Seite für Seite, in der Reihenfolge des Scans; je Seite dieselbe
+    Punktgrenze wie jedes Bild (``attachments.open_picture``)."""
+    from PIL import ImageOps
+    if not pages:
         raise Invalid("Keine Seite.")
-    buf = io.BytesIO()
-    imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
+    imgs = []
+    with attachments.one_picture():
+        for raw in pages:
+            try:
+                imgs.append(ImageOps.exif_transpose(attachments.open_picture(raw)).convert("RGB"))
+            except Rejected:
+                raise
+            except Exception:
+                raise Invalid("Eine Seite ist kein lesbares Bild.")
+        buf = io.BytesIO()
+        imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
     return buf.getvalue()
 
 

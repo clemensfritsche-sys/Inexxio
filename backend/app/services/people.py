@@ -220,7 +220,7 @@ def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -
 
 
 def tidy_phone(user: UserProfile, raw: str) -> str:
-    """►►► **Die Telefonnummer so, wie man sie liest** – «+41 79 505 83 02». ◄◄◄
+    """►►► **Die Telefonnummer so, wie man sie liest** – «+41 79 000 00 00». ◄◄◄
 
     Dieselbe Schreibweise wie auf der Website und unter jeder Mail (``services/phone``).
     Eine Landesnummer ohne Vorwahl («079 …») bekommt die Vorwahl aus dem Land der ersten
@@ -428,7 +428,7 @@ def change_contact_email(db: Session, user: UserProfile, email: Optional[str]) -
 
 
 def split_name(name: str) -> Optional[tuple[str, str]]:
-    """Vor- und Nachname aus einem Namen («Fritsche, Clemens» ist «Nachname, Vorname» – das
+    """Vor- und Nachname aus einem Namen («Muster, Lea» ist «Nachname, Vorname» – das
     Komma dreht). Sonst: das erste Wort ist der Vorname. ``None`` = kein Name."""
     raw = re.sub(r"\s+", " ", (name or "").replace('"', "")).strip()
     if "," in raw:

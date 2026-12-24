@@ -184,9 +184,9 @@ def test_an_outlook_quote_is_cut():
           "2026 10:00\nAn: Lea Muster\nBetreff: Offerte\n\nAlter Text")
     en = "Thanks!\n\n________________________________\nFrom: Inexxio\nSent: Monday\n\nold"
     assert mail_parse.split_quote(de)[0] == "Ja, das passt."
-    # Gmail bricht einen langen Kopf um («… schrieb Clemens Fritsche · INEXXIO <» / «adresse>:»).
-    wrapped = ("OK, danke!\n\nAm Di., 10. Nov. 2026 um 08:31 Uhr schrieb Clemens Fritsche · "
-               "INEXXIO <\ninexxio65@gmail.com>:\n\n> Wunderbar\n")
+    # Gmail bricht einen langen Kopf um («… schrieb Rita Beispiel · INEXXIO <» / «adresse>:»).
+    wrapped = ("OK, danke!\n\nAm Di., 10. Nov. 2026 um 08:31 Uhr schrieb Rita Beispiel · "
+               "INEXXIO <\npostfach@example.test>:\n\n> Wunderbar\n")
     assert mail_parse.split_quote(wrapped)[0] == "OK, danke!"
     assert mail_parse.split_quote(en)[0] == "Thanks!"
     assert mail_parse.split_quote("Von: Bern nach Basel fahren wir morgen.")[0] == \
@@ -309,13 +309,13 @@ def _mime(plain: str, html: str) -> dict:
 def test_the_quote_is_cut_where_the_mail_program_marked_it():
     """►►► Das Zitat fällt dort weg, wo das Mailprogramm es markiert hat (wie Gmails «…»),
     unabhängig von Sprache und Zeilenumbruch. ◄◄◄ Bug-Form: nur Textmuster – ein umbrochener
-    Kopf «… schrieb Clemens Fritsche · INEXXIO <» / «adresse>:» blieb stehen."""
+    Kopf «… schrieb Rita Beispiel · INEXXIO <» / «adresse>:» blieb stehen."""
     from app.services.mail_parse import text_and_quote
 
     def _text(payload):
         return text_and_quote(payload)[0]
     gmail = ('<div dir="ltr">OK, danke!</div><br><div class="gmail_quote"><div dir="ltr" '
-             'class="gmail_attr">Am Di., 10. Nov. 2026 um 08:31 Uhr schrieb Clemens Fritsche · '
+             'class="gmail_attr">Am Di., 10. Nov. 2026 um 08:31 Uhr schrieb Rita Beispiel · '
              'INEXXIO &lt;<a href="mailto:x@y.ch">x@y.ch</a>&gt;:<br></div><blockquote '
              'class="gmail_quote">Wunderbar</blockquote></div>')
     outlook = ('<div><p>Ja, Freitag passt.</p></div><hr><div id="divRplyFwdMsg"><b>Von:</b> '
@@ -336,9 +336,9 @@ def test_the_quote_is_cut_where_the_mail_program_marked_it():
 def test_the_quote_is_kept_not_lost():
     """►►► Was unter dem Text stand, geht nicht verloren: der Verlauf zeigt nur den Text, das
     Zitat steht zugeklappt an der Mail (``messages.quote``). Bug-Form (Inhaber 28.11.2026):
-    Heiri leitete «Anfrage von Helvetia» weiter – die Anfrage selbst fiel beim Abholen weg. ◄◄◄"""
+    Jemand leitete «Anfrage von Helvetia» weiter – die Anfrage selbst fiel beim Abholen weg. ◄◄◄"""
     from app.services.mail_parse import text_and_quote
-    forward = ('<div dir="ltr">Hallo Clemens<br><br>Anfrage von Helvetia<br><br>Gruss Heiri</div>'
+    forward = ('<div dir="ltr">Hallo Rita<br><br>Anfrage von Helvetia<br><br>Gruss Hans</div>'
                '<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message '
                '---------<br>Von: Helvetia</div><div>Firmenauflösung per 01.01.2027 – bitte '
                'Policen prüfen.</div></div>')

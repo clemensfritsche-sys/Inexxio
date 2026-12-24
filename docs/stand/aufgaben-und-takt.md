@@ -70,8 +70,9 @@
 
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
-(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Zugang nach
-einem Austritt beenden (`leave`, `leaving.end_access`: ab dem Folgetag, einmal je Austritt) · fällige
+(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg, dazu die
+Zähler der automatischen Mails) · Zugang nach einem Austritt beenden (`leave`, `leaving.end_access`: ab dem Folgetag,
+einmal je Austritt) · fällige
 Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · die KI (Gespräche nachholen, auf die sie nicht antwortete,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s,
 `ai.until`) · Siegel des Logs nachrechnen (`seals`, `services/log_check`, jedes einmal im Monat; stimmt eines nicht → Fehlermeldung) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg →

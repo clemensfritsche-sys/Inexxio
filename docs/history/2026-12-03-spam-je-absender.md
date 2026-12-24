@@ -1,6 +1,6 @@
 # 03.12.2026 – Spam: ein Absender, ein Entscheid
 
-**Befund (Produktion):** 275 aussortierte Anfragen offen, alle vom selben Bot («Robertattaw»,
+**Befund (Produktion):** 275 aussortierte Anfragen offen, alle vom selben Bot («Werbebot»,
 Firma «google», seit 02.12. rund 170 am Tag, jede mit neuer Adresse, Telefon und Sprache). Die
 Erkennung funktionierte (alle über die feste Regel `spam.seen`, die KI musste nicht lesen) – aber
 jede Anfrage stand einzeln unter «Aussortiert» und als eigene Aufgabe in «zu tun».

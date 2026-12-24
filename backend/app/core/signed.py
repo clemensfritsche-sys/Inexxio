@@ -53,6 +53,11 @@ def _mac(key: bytes, raw: str) -> str:
     return hmac.new(key, raw.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def fingerprint(text: str) -> str:
+    """Eine Prüfsumme, aus der sich ``text`` ohne den Schlüssel nicht erraten lässt (32 Zeichen)."""
+    return _mac(_keys(legacy=True)[0], text)
+
+
 def sign(payload: dict[str, Any], purpose: str, ttl: Optional[int] = None, *, legacy: bool = False) -> str:
     """Ein Link-Token für ``purpose``; ``ttl`` in Sekunden (``None`` = ohne Ablauf). ``Unavailable``,
     wenn der Schlüssel fehlt (``legacy``: nur Newsletter)."""

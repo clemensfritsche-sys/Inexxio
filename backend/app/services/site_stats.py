@@ -58,7 +58,8 @@ KEEP_DAYS = 800
 #: Erlaubte Zeiträume der Auswertung (Tage).
 PERIODS = (7, 30, 90, 365)
 
-_PATH = re.compile(r"^/[\w\-./%~]*$")
+#: Eine Seite beginnt mit EINEM Schrägstrich – mit zweien wäre sie die Adresse eines anderen Rechners.
+_PATH = re.compile(r"^/(?!/)[\w\-./%~]*$")
 _BOT = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|"
                   r"embedly|curl|wget|python|httpclient|phantom|puppeteer|playwright|monitor",
                   re.IGNORECASE)

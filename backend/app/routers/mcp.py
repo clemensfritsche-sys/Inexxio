@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from ..core.actor import act, public
+from ..core.body_limit import FILES, body_max
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
@@ -131,7 +132,8 @@ def protocol_stream():
     return Response(status_code=405, headers={"Allow": "POST"})
 
 
-@router.put("/api/v1/mcp/upload/{link}", include_in_schema=False, dependencies=[public("mcp")])
+@router.put("/api/v1/mcp/upload/{link}", include_in_schema=False, dependencies=[public("mcp")],
+            openapi_extra=body_max(FILES))
 async def upload(link: str, request: Request, db: Session = DB):
     """Eine Datei in den Korb – unverändert, als die Person des Links, genau einmal; zurück der
     Schlüssel (``mcp.receive``)."""

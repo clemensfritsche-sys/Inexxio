@@ -89,17 +89,19 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
-  **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender – und dann **liest die KI**
+  **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender (`services/visitor`; über 60/h insgesamt wird niemand
+  abgewiesen: die Anfrage steht ungeprüft unter «Aussortiert», ohne KI und Bestätigung, `spam.crowded`) – und dann **liest die KI**
   (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** –
   gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held`
   im Log, keine Person,
   keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter
   «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
   Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
-  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
-  **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von ihm kommt,
-  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log); ebenso gilt «Kein Spam» für den Absender
-  (alle seine aussortierten Anfragen; wer danach wieder aussortiert wird, steht neu da). Ohne KI
+  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma und bei einer Person im ERP die E-Mail);
+  **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von derselben E-Mail kommt,
+  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log) – nie allein nach Name und Firma, nie, wer im ERP
+  schon eine Person ist (das steht unter «Aussortiert»); ebenso gilt «Kein Spam» für den Absender
+  (alle seine aussortierten Anfragen, höchstens eine Bestätigung je Adresse und Tag; wer danach wieder aussortiert wird, steht neu da). Ohne KI
   geht jede Anfrage durch. Bei einem
   Tippfehler in der Domain eines grossen Anbieters fragt es «Meinten Sie …@gmail.com?»
   (`src/lib/mail-typo.mjs`, nur ein Hinweis).

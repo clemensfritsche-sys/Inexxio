@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from .core.config import get_settings
 from .domain.errors import Invalid, Rejected, rejected
 from .core import locks, outside
+from .core.body_limit import BodyLimit
 from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
@@ -154,11 +155,14 @@ app = FastAPI(
     dependencies=[Depends(no_null_characters)],
     title=settings.app_name,
     version=settings.app_version,
+    # Der Bauplan der Schnittstelle ist nicht öffentlich – MCP, Export und Tests lesen ``app.openapi()``.
+    openapi_url="/openapi.json" if settings.debug else None,
     docs_url="/api/docs" if settings.debug else None,
     redoc_url="/api/redoc" if settings.debug else None,
     lifespan=lifespan,
 )
 
+app.add_middleware(BodyLimit, routes=lambda: app.routes)      # zuinnerst: auch das 413 trägt CORS
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,

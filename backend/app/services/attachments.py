@@ -18,6 +18,7 @@ und ``assert_seal`` prüft sie bei jedem Abruf.
 import hashlib
 import io
 import secrets
+import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -51,6 +52,42 @@ def _flatten_to_rgb(img):
     return img.convert("RGB")
 
 
+_ONE = threading.Lock()
+#: So lange wartet ein Bild, bis das vorige fertig ist (Sekunden).
+_WAIT = 40
+
+
+@contextmanager
+def one_picture():
+    """►► **Nur ein Bild zugleich** – ein Foto braucht entpackt hunderte MB. ◄◄"""
+    if not _ONE.acquire(timeout=_WAIT):
+        raise Unavailable("Es werden gerade viele Bilder verarbeitet – bitte gleich noch einmal.")
+    try:
+        yield
+    finally:
+        _ONE.release()
+
+
+def open_picture(raw: bytes):
+    """Ein Bild öffnen – höchstens ``_MAX_PIXELS`` Punkte, geprüft vor dem Entpacken."""
+    from PIL import Image
+    img = Image.open(io.BytesIO(raw))
+    if img.width * img.height > _MAX_PIXELS:
+        raise TooLarge("Bildauflösung zu hoch")
+    return img
+
+
+def _shrink(img):
+    """**Zuerst verkleinern, dann drehen und Transparenz auflösen** – so liegt das Bild nie mehrmals in voller Grösse im
+    Speicher. Pillow rechnet Transparenz beim Verkleinern mit ein, die Ränder einer Unterschrift bleiben sauber; nur
+    eine Farbtabelle muss vorher aufgelöst sein (sie liesse sich bloss grob verkleinern)."""
+    from PIL import ImageOps
+    if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+    img.thumbnail((_MAX_EDGE, _MAX_EDGE))
+    return _flatten_to_rgb(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
+
+
 def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
     """Rohes Bild normalisieren (EXIF/Grösse/JPEG) und als ``Attachment`` ablegen (flush,
     kein commit – der Aufrufer schliesst ab). Wirft 400 bei ungültigem Bild, 413 zu gross.
@@ -62,17 +99,10 @@ def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
         raise Invalid("Leere Datei")
     if len(raw) > _MAX_UPLOAD_BYTES:
         raise TooLarge("Datei zu gross (max. 20 MB)")
-    from PIL import Image, ImageOps
     try:
-        img = Image.open(io.BytesIO(raw))
-        w, h = img.size
-        if w * h > _MAX_PIXELS:
-            raise TooLarge("Bildauflösung zu hoch")
-        img = ImageOps.exif_transpose(img)   # Handy-Fotos korrekt drehen
-        img = _flatten_to_rgb(img)           # Transparenz auf WEISS (sonst schwarzer Balken)
-        img.thumbnail((_MAX_EDGE, _MAX_EDGE))
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
+        with one_picture():
+            buf = io.BytesIO()
+            _shrink(open_picture(raw)).save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
         data = buf.getvalue()
     except Rejected:
         raise

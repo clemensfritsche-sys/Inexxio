@@ -81,7 +81,7 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   aus dem Kontext oder mit der KI bestimmt, nie leer und nie nur die Art (`composing.title_problem` ↔
   `assert_title`; ein fertiges Papier ohne ihn wird abgewiesen, Feld `current.title`; in einer Runde
   mit der KI sagt es die Antwort). Er steht als Überschrift (fett, 17 px) unter dem blassen Wort im
-  Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt. **Blocksatz** mit Trennung für
+  Kopf («Arbeitsvertrag mit Lea Muster»), so steht nichts doppelt. **Blocksatz** mit Trennung für
   Absätze und Aufzählungen (verfasste Papiere und Rechtstexte; Kopf, Überschriften, Unterschriften
   linksbündig, Belege unberührt). **Der Unterschriftsblock** in gewöhnlicher grauer Schrift (keine
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;
@@ -173,6 +173,10 @@ gerade nicht schreibbar ist, bleiben die Bytes in der Zeile (`attachments.data`)
 geht nie verloren. Gelöscht
 wird das Objekt erst nach dem Commit. Alles steht in `services/attachments` (`keep` ·
 `bytes_of` · `discard`). Grenze 30 MB je Datei, EINE Regel für Lesen, Freigeben und das «+» (`attachments.size_problem` ↔ `assert_size`, geprüft in `documents.one_file`; Cloud Run nimmt 32 MB je Anfrage).
+**Jede Anfrage hat eine Grenze** (`core/body_limit`, beim Empfangen gezählt, 413): 3 MB, eine Route mit Datei-Feld 32 MB – aus den Routen
+gelesen, keine Liste; wer den Rumpf von Hand liest, sagt seine Grenze selbst (`body_max`). **Bilder** werden zuerst verkleinert,
+dann gedreht und auf Weiss gelegt, nur eines zugleich, höchstens 40 Millionen Punkte (`attachments.one_picture` · `open_picture`, auch je
+gescannter Seite).
 
 Angelegt (Oktober 2026) in der Cloud Shell – für eine neue Umgebung dasselbe:
 

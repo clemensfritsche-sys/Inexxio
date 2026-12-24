@@ -176,7 +176,7 @@ def test_the_text_of_the_declaration(db, staff):
                  "Die alleinige Verantwortung für die Ausstellung dieser Konformitätserklärung trägt der Hersteller.",
                  "Der unter Nummer 5 genannte Gegenstand der Erklärung erfüllt die folgenden Harmonisierungsrechtsvorschriften der Union",
                  "2023/1230", "SR 819.14", "2014/30/EU", "SR 734.5", "EN 16851:2017+A1:2020", "internen Fertigungskontrolle (Modul A)",
-                 "Unterzeichnet für und im Namen von", "10.03.2027", "Geschäftsführung", "Clemens Fritsche"):
+                 "Unterzeichnet für und im Namen von", "10.03.2027", "Geschäftsführung", "Rita Beispiel"):
         assert must in text, must
     assert "2006/42" not in text and "Anhang III der Verordnung (EU) 2023/1230 wurde nachgewiesen" in text
     union, swiss = text.split("Ebenso erfüllt er die folgenden Vorschriften der Schweiz:")

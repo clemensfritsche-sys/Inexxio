@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from ..core import report
 from ..core.config import get_settings
 from ..domain import policy
-from . import mail_layout, people
+from . import auto_mail, mail_layout, people
 
 #: So lange darf Firebase für den Versand brauchen (Sekunden).
 TIMEOUT = 20
@@ -113,13 +113,13 @@ def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layo
 
 def send(db: Session, email: str, country: str | None = None, lang: str = "de") -> bool:
     """►► Den Anmeldelink im Kleid des Hauses schicken. ``False`` = nicht hinausgegangen
-    (kein Postfach, Firebase oder Gmail nicht erreichbar) – die Oberfläche nimmt dann den Weg
-    über Firebase. ◄◄ Personal bekommt ihn von Firebase (``by_firebase``); gefragt wird erst nach dem
-    Postfach, damit die Antwort auch ohne eines für alle dieselbe ist."""
+    (kein Postfach, zu viele an diese Adresse – ``auto_mail`` –, Firebase oder Gmail nicht erreichbar) – die
+    Oberfläche nimmt dann den Weg über Firebase. ◄◄ Personal bekommt ihn von Firebase (``by_firebase``); gefragt
+    wird erst nach dem Postfach und der Zählung, damit die Antwort für alle dieselbe ist."""
     from . import mailbox
     from .newsletter import sending_channel
     channel = sending_channel(db, country)
-    if channel is None:
+    if channel is None or not auto_mail.allow(db, "login", email):
         return False
     if for_staff(db, email):
         return by_firebase(email, lang)

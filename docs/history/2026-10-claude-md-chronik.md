@@ -5196,7 +5196,7 @@ den heutigen Code. Der heutige Stand steht in `CLAUDE.md` (und den Teil-CLAUDE.m
 > **(4) Die Eingabe**: **jede** Nachricht wartet 3 s mit «Rückgängig» (Mail, Anruf, Intern);
 > **ein Anruf hat genau zwei** – mich und die Person des Datensatzes, wählbar ist nur die
 > Richtung; **Cc/Bcc wie Gmail** (ein Klick klappt auf, leer verlassen klappt zu); **intern
-> stehen die Empfänger vorne im Text** («@Monika Fritsche …», aus dem «An»).
+> stehen die Empfänger vorne im Text** («@Lea Beispiel …», aus dem «An»).
 > Wächter: `tests/test_mail_layout.py` (9 Prüfungen) + eine Erweiterung in
 > `test_contact.py`; gemessen in Chromium an der echten Komponente (12 Prüfungen, 0 px
 > waagrechter Überlauf bei 1280 und 375 px).

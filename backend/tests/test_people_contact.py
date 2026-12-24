@@ -11,11 +11,11 @@ def _person(country=None, email="alt@beispiel.ch", pid=1):
 
 
 def test_a_phone_is_written_the_way_one_reads_it():
-    assert people.tidy_phone(_person("CH"), "079 505 83 02") == "+41 79 505 83 02"
-    assert people.tidy_phone(_person(), "+41795058302") == "+41 79 505 83 02"
-    assert people.tidy_phone(_person(), "0041 79 505 83 02") == "+41 79 505 83 02"
+    assert people.tidy_phone(_person("CH"), "079 000 00 00") == "+41 79 000 00 00"
+    assert people.tidy_phone(_person(), "+41790000000") == "+41 79 000 00 00"
+    assert people.tidy_phone(_person(), "0041 79 000 00 00") == "+41 79 000 00 00"
     # Ohne Anschrift gilt die Schweiz; ohne feste Gruppierung steht die Nummer international am Stück.
-    assert people.tidy_phone(_person(), "079  505 83 02") == "+41 79 505 83 02"
+    assert people.tidy_phone(_person(), "079  000 00 00") == "+41 79 000 00 00"
     assert people.tidy_phone(_person("DE"), "0171  1234567") == "+49 171 1234567"
 
 

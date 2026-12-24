@@ -85,7 +85,7 @@ function who(p: Person): string {
   return p.company && !p.staff ? `${p.company}${SEP}${p.name}` : p.name;
 }
 
-/** Der Absender – über das Postfach einer Gesellschaft «INEXXIO GmbH · Clemens Fritsche»
+/** Der Absender – über das Postfach einer Gesellschaft «INEXXIO GmbH · Lea Muster»
  *  (in wessen Namen, und wer es geschrieben hat), sonst wie jeder Mensch. */
 function author(m: Message): string {
   const firm = m.ours && m.channel.mail ? m.channel.name : null;
@@ -94,7 +94,7 @@ function author(m: Message): string {
 
 /** Alles Genaue für den Hover – je Rolle ein Block, je Person Name und darunter ihre
  *  Adresse. Wer über ein Postfach schreibt oder in eines schreibt, steht mit dessen
- *  Adresse da: «INEXXIO GmbH · Clemens Fritsche / info@inexxio.com». */
+ *  Adresse da: «INEXXIO GmbH · Lea Muster / info@inexxio.com». */
 function details(m: Message): string {
   const box = m.channel.mail ? m.channel.label : null;
   const block = (role: string, lines: string[]) => lines.length ? `${role}  ${lines.join('\n      ')}` : '';
@@ -258,7 +258,7 @@ export function MessageRow({ m, at, mirror, onReply, onDone }: {
   const icon = m.delivery === 'newsletter' ? Newspaper : group || m.bcc.length > 2 ? Megaphone : kindIcon(m.channel.kind);
   const cc = group ?? (!m.channel.outside ? null
     : m.cc.length ? `Cc ${m.cc.map(who).join(', ')}` : m.to.length > 1 ? `an ${m.to.length}` : null);
-  // ►►► Intern stehen die Empfänger VORNE im Text – «@Monika Fritsche …». Sie kommen aus dem
+  // ►►► Intern stehen die Empfänger VORNE im Text – «@Lea Beispiel …». Sie kommen aus dem
   // «An», nicht aus dem Text: wer gefragt ist, sieht man, ohne zu zeigen. ◄◄◄
   const mentions = !m.channel.outside ? [...m.to, ...m.cc] : [];
   const [locking, setLocking] = useState(false);
