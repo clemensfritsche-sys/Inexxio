@@ -154,7 +154,8 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
         out.append(Due(f"pay-uvg:{oid}", oid, a))
     if _held_by(db, oid):
         out.append(Due(f"pay-return:{oid}", oid, a))
-    if today > a and policy.is_staff(person):
+    # Der Takt beendet ihn selbst (``leaving.end_access``) – offen bleibt es nur beim letzten Admin.
+    if today > a and policy.is_staff(person) and not leaving.access_ended(db, person, a):
         out.append(Due(f"pay-access:{oid}", oid, a + timedelta(days=1)))
     n = leaving.announced(db, person, book=book, rows=rows)
     if n is not None and n.notice.by == "death":

@@ -159,6 +159,15 @@ def _seal(db, deadline: float) -> dict[str, int]:
     return {"days": log.seal_due(db)}
 
 
+def _leave(db, deadline: float) -> dict[str, int]:
+    """**Wer ausgetreten ist, hat ab dem Folgetag keinen Zugang mehr zum ERP** (``leaving.end_access``)."""
+    from . import leaving, pay_slips, people
+    todo = [p for p in sorted(pay_slips.noticed(db)) if not gave_up(db, "leave", p)]
+    ran = each(db, todo, lambda s, p: leaving.end_access(s, people.get(s, p)), deadline, what="leave",
+               failed=item_failed("leave"))
+    return {"ended": sum(ran.done), "failed": ran.failed}
+
+
 def _loop(db, deadline: float) -> dict[str, int]:
     """Die Wiederholungen (E15): der nächste Auftrag, wenn sein Tag gekommen ist (``loops.run_due``)."""
     from . import loops
@@ -224,12 +233,14 @@ def _files(db, deadline: float) -> dict[str, int]:
 
 #: ►► **Die Aufgaben des Takts, in dieser Reihenfolge.** Das Siegel zuerst: es dauert
 #:    Millisekunden und darf nie hinter einem langsamen Postfach warten; ebenso das Aufräumen der
-#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die KI: sie braucht am
+#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg) und der Zugang nach einem Austritt
+#:    (``leave``). Dann die KI: sie braucht am
 #:    längsten und wartet auf die Mails, die der Abgleich eben holte. Zuletzt der Vergleich der
 #:    Siegel (``seals``) und der Prüfsummen (``files``): beide haben den ganzen Monat Zeit.
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
+    Task("leave", _leave),
     Task("loop", _loop),
     Task("mail", _mail),
     Task("ai", _ai),

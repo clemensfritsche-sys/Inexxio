@@ -172,10 +172,13 @@
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
   Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E9 meldet sich `pieces` dort an) ·
-  Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
+  Zugang entziehen (nur beim letzten Admin, sonst tut es der Takt) · Arbeitszeugnis ·
   Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
   der Vertrag (`compose` `reference`: Person + Sorte, Fakten `composing.reference_facts` ohne Lohn, Absenzen und
   Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
+  **Der Zugang zum ERP endet am Tag nach dem Austritt** (`leaving.end_access`, Takt `leave`): der letzte Tag gilt voll, dann wird die
+  Rolle `user` – genau einmal je Austritt (Ereignis `pay.access_ended` mit dem Austrittstag, nur der Admin sieht es). Eine danach
+  bewusst wieder vergebene Rolle bleibt; ein Wiedereintritt ist kein Austritt; der letzte Admin behält seine Rolle.
   **Nach dem Austritt** sieht die Person ihre Papiere weiter (`pay.see` ist `policy.OWN`: sie selbst in jeder
   Rolle; `SlipOut.url`) und meldet nur noch ihr Lohnkonto. Kassennamen optional in `Rates`.
 - **Das Jahresende** (Durchlauf 3 B, Soll `backend/tests/payroll_cases/d3_soll.md` §3–§5): **Lohnausweis**

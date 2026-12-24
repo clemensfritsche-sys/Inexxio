@@ -18,9 +18,10 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import leaving as lv
 from ..domain import payroll as pr
+from ..domain import policy
 from ..domain.errors import Invalid
-from ..models import UserProfile
-from . import staff_facts, time_book
+from ..models import Log, UserProfile
+from . import log, people, staff_facts, time_book
 
 #: Die Lohnart des Lohnnachgenusses (OR 338 Abs. 2, Lohnausweis Ziffer 4) – die Aufgabe nennt sie.
 DEATH_ART = "death_pay"
@@ -120,6 +121,33 @@ def has_left(db: Session, person: UserProfile, today: Optional[date] = None) -> 
     """Ist der Austrittstag vorbei? (für die Selbstbedienung nach dem Austritt)."""
     a = exit_day(db, person)
     return a is not None and a < (today or clock.today())
+
+
+#: Der Zugang endete mit dem Austritt: ``day`` = der Austrittstag. Unter ``pay.`` – nur der Admin sieht es im Verlauf.
+ACCESS_ENDED = "pay.access_ended"
+
+
+def access_ended(db: Session, person: UserProfile, day: date) -> bool:
+    """Ist der Zugang für diesen Austritt schon beendet worden? Ein früher gelegter Austrittstag ist derselbe
+    Austritt, ein späterer ein neuer."""
+    return db.query(Log.id).filter(Log.event == ACCESS_ENDED, Log.object_id == person.object_id,
+                                   Log.payload["day"].astext >= day.isoformat()).first() is not None
+
+
+def end_access(db: Session, person: UserProfile) -> bool:
+    """►►► **Nach dem Austritt endet der Zugang zum ERP** – die Rolle wird ``user``, genau einmal je Austritt. ◄◄◄
+    Der letzte Tag gilt voll (``has_left``). Eine danach bewusst wieder vergebene Rolle bleibt; der letzte Admin
+    behält seine (dann bleibt die Aufgabe «Zugang beenden»). Lohnpapiere sieht die Person weiter (``policy.OWN``)."""
+    day = exit_day(db, person)
+    if day is None or day >= clock.today() or access_ended(db, person, day):
+        return False
+    if policy.is_admin(person) and not people.has_admin(db, besides=person):
+        return False
+    log.event(db, ACCESS_ENDED, person.object_id, {"day": day.isoformat(), "role": person.role})
+    ended = policy.is_staff(person)
+    person.role = policy.USER_ROLE
+    db.flush()
+    return ended
 
 
 def death_pay(service_from: date, died: date, wage) -> tuple[int, Any]:
