@@ -120,7 +120,10 @@ Monatslohn (wie 1.0.2), und **nie mehr als der Monatslohn** (ein Monat mit 23 Ar
 gelten **je Kalendermonat, nicht je Eintrag** – alle Einträge eines Monats geben **eine** Zeile (mehrere Spannen mit
 Komma). Zwei Einträge 1.–15.3. und 16.–31.3. = −6'700.00 (nicht −7'112.30); in der Schlussabrechnung per 30.6. mit
 Urlaub 1.5.–30.6. zwei Zeilen zu −6'700.00 (nicht eine). Im Austrittsmonat ist der Deckel der Lohn bis A: Austritt
-20.6., 1.–20.6. unbezahlt = −4'466.65, genau der Lohn.
+20.6., 1.–20.6. unbezahlt = −4'466.65, genau der Lohn. **[C3]**: der Deckel ist der **verdiente** Lohn des Monats –
+auch ab dem Eintritt (16.3., unbezahlt 16.–31.3. = −3'458.05, nicht −3'710.75) – und gilt für **alle** Zeilen «Lohn
+entfällt» des Kalendermonats zusammen, ob Krankheit, Unfall oder unbezahlt: in der Karenz krank 1.–14.3. (−3'025.80)
+und unbezahlt 15.–31.3. = −3'674.20 (nicht −4'020.00). Ist kein angestellter Tag bezahlt, entfällt genau der Rest.
 Wirkung auf 13. und Ferien wie bisher (die Tage ohne Lohn zählen je Kalendertag, §1.0.3). Über 31 Tage:
 NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 ·
 42:30 h × 36.3801».

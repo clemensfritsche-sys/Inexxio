@@ -113,6 +113,18 @@ def _event(book: time_book.Book, company: int, rows, rates: pr.Rates, a: pt.Abse
                         Decimal(c.monthly_wage), bool(c.thirteenth), allowances_on(rows, rates, ev))
 
 
+def _with_events(book: time_book.Book, company: int, rows, rates: pr.Rates, month: date
+                 ) -> tuple[pt.AbsenceIn, ...]:
+    """Die Absenzen eines Monats, ein Unfall mit seinem Unfalltag (``_event``)."""
+    return tuple(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a
+                 for a in absence_days(book, company, month))
+
+
+def _ends_in(book: time_book.Book, month: date) -> bool:
+    """Endet in diesem Monat eine Anstellung?"""
+    return any(month <= e <= clock.month_end(month) for e in book.ends)
+
+
 def claim_on(rows, key: str, day: date) -> Optional[tuple[str, Optional[str]]]:
     """►► **Der Anspruch auf eine Familienzulage an einem Tag** – (Art, Betrag) aus der bestätigten
     Angabe ``allowance`` des Kindes ``key``; ``None`` ohne Anspruch («keine», beendet, abgelaufen
@@ -222,25 +234,29 @@ def _balance(book: time_book.Book, led: time_ledger.Ledger, prev: date) -> pt.Ba
 
 def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,
             rates: pr.Rates) -> Optional[pt.TimeIn]:
-    """►►► **Die Zeit aus M−1 für die Abrechnung von M** – ``None`` vor 2027 (Entscheid 11). ◄◄◄"""
+    """►►► **Die Zeit aus M−1 für die Abrechnung von M** – vor 2027 nichts (Entscheid 11); endet die Anstellung in M,
+    dazu die Absenzen von M selbst (``current``). ◄◄◄ Endete sie schon in M−1 (Wiedereintritt), hat die
+    Schlussabrechnung den Monat bis A gerechnet: seine Absenzen und Auszahlungen zählen nicht noch einmal."""
+    from .payroll import sections              # der Lauf liest diese Stelle
     prev = clock.prev_month(month)
+    current = _with_events(book, company, rows, rates, month) if _ends_in(book, month) else ()
     if prev < pr.TAKEOVER:
-        return None
+        return pt.TimeIn(month=prev, sick=_sick(book, [], prev), current=current) if _ends_in(book, month) else None
+    done = _ends_in(book, prev)
     before = [s for s in pay_slips.slips(db, company=company, person=book.person.object_id) if s.month < month]
     led = time_ledger.ledger(book, clock.month_end(prev) + timedelta(days=1), clock.utcnow())
-    absences = [(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a)
-                for a in absence_days(book, company, prev)]
     last = next((s for s in reversed(before) if s.month == prev and s.kind != pay_slips.LATE), None)
     paid = next((s.slip["sums"].get("paid_until") for s in reversed(before)
                  if s.slip["sums"].get("paid_until")), None)
     return pt.TimeIn(
-        month=prev, absences=absences, sick=_sick(book, before, prev),
-        payouts=payouts(book, company, prev),
+        month=prev, absences=[] if done else list(_with_events(book, company, rows, rates, prev)),
+        sick=_sick(book, before, prev), payouts=[] if done else payouts(book, company, prev),
+        sections=sections(book, company, prev), current=current,
         prev_flat=Decimal(last.slip["sums"].get("flat") or 0) if last else ZERO,
         prev_no_work=_no_work(book, led, company, prev),
         paid_before=date.fromisoformat(paid) if paid else prev - timedelta(days=1),
         chain_start=chain_start(book, prev), balance=_balance(book, led, prev),
-        special=tuple(time_ledger.special_work(book, prev, clock.month_end(prev))))
+        special=() if done else tuple(time_ledger.special_work(book, prev, clock.month_end(prev))))
 
 
 # ─── Spesen (Soll §1.6) ─────────────────────────────────────────────────────────────────────

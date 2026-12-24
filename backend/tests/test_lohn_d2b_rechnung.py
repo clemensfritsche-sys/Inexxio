@@ -13,7 +13,7 @@ from app.core import clock
 from app.domain import payroll as pr
 from app.domain import payroll_time as pt
 
-from tests.test_lohn_d2a_rechnung import RATES, amounts, employer, month
+from tests.test_lohn_d2a_rechnung import RATES, amounts, employer, month, sec
 
 D = Decimal
 BVG = (D("312.40"), D("368.15"))
@@ -35,6 +35,7 @@ def absence(art, a, b, grade="1", id=1, **kw):
 
 
 def time_in(prev: date, *absences, **kw) -> pt.TimeIn:
+    kw.setdefault("sections", [sec(prev, clock.month_end(prev), WAGE)])
     return pt.TimeIn(month=prev, absences=list(absences), **kw)
 
 

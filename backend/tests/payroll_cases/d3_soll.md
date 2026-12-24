@@ -100,6 +100,13 @@ liest nur den Saldo am Ende von A.
   eine QST-Person [E].
 - **Pauschale**: anteilig für 1.–A (`round5`, 2b B4); die Rücknahme «Monat ohne Arbeit» gilt auch für M−1 [P].
 
+### 1.5a Die Zeit im Austrittsmonat
+
+- Die Schlussabrechnung liest M−1 **und** 1.–A, **auch im Januar 2027** (vor der Übernahme gibt es nur kein M−1):
+  Austritt 31.1.2027, unbezahlt 11.–15.1. → −1'546.15 (42.5 h × 36.3801), Auszahlung 10 h → 492.65.
+- Ein Unfall, der erst im Austrittsmonat beginnt, trägt Lohn und Wochenstunden des Unfalltags wie jeder andere:
+  Unfall 5.3., Austritt 25.3. → Wartetage 6./7.3. zu 20 %, Taggeld 8.–25.3. = 18 × 190.90; kein Halt «unter 8 h».
+
 ### 1.6 Lohnfortzahlung über den Austritt hinaus
 
 - **Keine.** Ohne KTG endet die Lohnfortzahlung (OR 324a) mit der Anstellung; nach A rechnet das System nichts
@@ -112,8 +119,13 @@ liest nur den Saldo am Ende von A.
 
 ### 1.7 Quellensteuer im Austrittsmonat (KS 45, SG)
 
-- Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, dann die **aperiodischen**
-  (13. anteilig, Ferienentschädigung, Überstunden, Minusstunden) **unverändert** dazu [Q] KS 45 Ziffer 6.6: «Überzeit-
+- Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, der **13. × 360 ÷ die Tage,
+  für die er bezahlt ist** (Beginn der Anstellung im Jahr bis A, 30/360), dann die **aperiodischen**
+  (Ferienentschädigung, Überstunden, Minusstunden) **unverändert** dazu. Austritt 15.6., 6'000 → 3'000 × 2 +
+  2'750 ÷ 165 × 360 = **12'000**, A0N 2027 15.54 % → **893.55** [Q] KS 45 Ziffer 6.6 Beispiele 6 und 7
+- **Was zum Vormonat gehört** (Lohn entfällt, Unfalltaggeld aus M−1) wird nicht hochgerechnet: 6'000 ohne 13.,
+  Austritt 10.6., unbezahlt 24.–28.5. (−1'384.60) → 2'000 × 3 − 1'384.60 = **4'615.40**, nicht 1'846.20 [E]
+- Aperiodisch [Q] KS 45 Ziffer 6.6: «Überzeit-
   entschädigungen» und «Entschädigungen von nicht bezogenen Ferienguthaben» stehen dort **namentlich** als aperiodisch
   *(R2, 24.12.2026 – die Gegenrechnung vom 15.12. las die allgemeine Regel der FAQ nach Ziffern des Lohnausweises)*. Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
   Familienzulagen sind periodisch und werden mitgerechnet [Q].
@@ -149,7 +161,7 @@ liest nur den Saldo am Ende von A.
 | Austritt nach der Datei des Monats | Ist der Monat schon als gewöhnliche Abrechnung bezahlt (fristlos, spät erfasst), ist diese die Grundlage: der Nachlauf trägt den Unterschied, die Tage werden negativ, der Lohn endet auf Lohnausweis und Listen am Austrittstag. | [E] |
 | Monat | der **laufende Monat** (auch der Austrittsmonat selbst), höchstens **Dezember des Austrittsjahrs**: jede Forderung ist mit dem Austritt fällig (OR 339) – eine Korrektur im Januar gehört in das alte Jahr, sein Lohnausweis und seine Listen. Mehrere je Monat sind möglich; solange einer in keiner Datei steht, wird er ersetzt. Freigebbar jederzeit, Zahltag = Tag der Datei. *(Früher: frühestens der Monat nach A, einer je Monat, nicht über das Jahr.)* | [E] OR 339 |
 | Zeilen von Hand | nach A nur im Monat des Nachlaufs (bzw. in der noch offenen Schlussabrechnung); jeder andere Monat wird abgewiesen und nennt den richtigen. | [E] |
-| Wiedereintritt | ab dem ersten neuen Arbeitstag kein Nachlauf mehr: eine Korrektur ist eine Zeile im laufenden Monat. | [E] |
+| Wiedereintritt | **frühestens am 1. des Folgemonats** (Abweisung am Feld `valid_from`): der Monat des Austritts gehört der Schlussabrechnung, die Tage danach würden nie bezahlt. Der erste Monat danach liest den Austrittsmonat **nicht** noch einmal: seine Absenzen und Auszahlungen stehen in der Schlussabrechnung. Ab dem ersten neuen Arbeitstag kein Nachlauf mehr: eine Korrektur ist eine Zeile im laufenden Monat. | [E] |
 | Grenzen | Halt (§6): QST-pflichtige Zeile (Spesen allein gehen) · Rückforderung (Auszahlung < 0) ohne ausgleichende Zeile · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
 | Lohnausweis | Ist er schon freigegeben, macht ein Nachlauf die Aufgabe «Lohnausweis» wieder offen; Neu-Freigeben ist das **Rektifikat** (§3.6). | [Q] Rz 66a |
 
@@ -557,9 +569,9 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 - Lohn = 5'200 × 20/30 = 3'466.6667 → **3'466.65**
 - Ferienentschädigung = 8.5 × 30.588235 = **260.00** (exakt)
 - 13. = (3 × 5'200 + 3'466.65) ÷ 12 = 19'066.65 ÷ 12 = 1'588.8875 → **1'588.90**
-- satzbestimmend = periodisch 3'466.65 × 30 ÷ 20 = 5'199.975 + aperiodisch (260.00 + 1'588.90) = **7'048.875**
-  → 7'048 → Stufe ab 7'001: **11.23 %** (Ferienentschädigung ist aperiodisch, KS 45 Ziffer 6.6)
-- QST = 5'315.55 × 11.23 % = 596.9363 → **596.95**
+- satzbestimmend = periodisch 3'466.65 × 30 ÷ 20 = 5'199.975 + 13. 1'588.90 ÷ 110 × 360 = 5'200.036 + Ferien 260.00
+  = **10'660.01** → Stufe ab 10'651: **14.59 %** (KS 45 Ziffer 6.6, Beispiele 6 und 7)
+- QST = 5'315.55 × 14.59 % = 775.5387 → **775.55**
 - BVG 225 × 20/30 = **150.00**; Firma 260 × 20/30 = 173.3333 → **173.33**
 
 | Zeile | Basis | Satz | Betrag |
@@ -572,17 +584,17 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 | ALV | 5'315.55 | 1.10 % | −58.45 (58.471) |
 | NBU | 5'315.55 | 1.25 % | −66.45 (66.4444) |
 | BVG 20/30 | 225.00 × 20/30 | | −150.00 |
-| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'048.88) | 11.23 % | −596.95 (596.9363) |
-| **Abzüge** | | | **−1'153.55** |
-| **Auszahlung** | | | **4'162.00** |
+| Quellensteuer SG A0N | 5'315.55 (satzbest. 10'660.01) | 14.59 % | −775.55 (775.5387) |
+| **Abzüge** | | | **−1'332.15** |
+| **Auszahlung** | | | **3'983.40** |
 
 Firma: AHV 281.70 · VK 10.15 · ALV 58.45 · FAK 85.05 · BU 47.85 · BVG 173.33 = **656.53**.
 **QST-Abrechnung SG 2. Quartal 2027** (Zeile der Person): Bruttolohn 5'315.55 · Zulagen 0.00 · satzbestimmend
-7'048.88 · A0N · 0 Kinder · 11.23 % · 596.95 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
-Provision 1 % = round5(5.9695) 5.95 → abzuliefern 591.00 (wenn sie die einzige Person der Periode ist).
+10'660.01 · A0N · 0 Kinder · 14.59 % · 775.55 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
+Provision 1 % = round5(7.7555) 7.75 → abzuliefern 767.80 (wenn sie die einzige Person der Periode ist).
 **Lohnausweis 2027**: E 01.01.–20.04.2027 · Ziffer 1 = 15'600.00 + 5'315.55 = 20'915.55 → **20'916** · 9 = 3 × 397.80
-+ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 596.95 =
-1'980.70 → **1'981**.
++ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 775.55 =
+2'159.30 → **2'159**.
 
 ### H6 · Lohnausweis, ganzes Jahr
 Grundperson, ganzes Jahr 2027, keine Absenz. Januar–November Grundabrechnung; Dezember: Monatslohn 6'700.00 + 13.
