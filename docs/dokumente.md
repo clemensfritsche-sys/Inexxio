@@ -171,6 +171,10 @@ gerade nicht schreibbar ist, bleiben die Bytes in der Zeile (`attachments.data`)
 geht nie verloren. Gelöscht
 wird das Objekt erst nach dem Commit. Alles steht in `services/attachments` (`keep` ·
 `bytes_of` · `discard`). Grenze 30 MB je Datei, EINE Regel für Lesen, Freigeben und das «+» (`attachments.size_problem` ↔ `assert_size`, geprüft in `documents.one_file`; Cloud Run nimmt 32 MB je Anfrage).
+**Jede Anfrage hat eine Grenze** (`core/body_limit`, beim Empfangen gezählt, 413): 3 MB, eine Route mit Datei-Feld 32 MB – aus den Routen
+gelesen, keine Liste; wer den Rumpf von Hand liest, sagt seine Grenze selbst (`body_max`). **Bilder** werden zuerst verkleinert,
+dann gedreht und auf Weiss gelegt, nur eines zugleich, höchstens 40 Millionen Punkte (`attachments.one_picture` · `open_picture`, auch je
+gescannter Seite).
 
 Angelegt (Oktober 2026) in der Cloud Shell – für eine neue Umgebung dasselbe:
 

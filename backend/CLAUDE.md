@@ -79,6 +79,7 @@ alembic revision --autogenerate -m "description"     # neue Migration
 app/
 ├── main.py           ← App, Router-Registrierung, CORS, Start (Trigger, Betreiber, Rechtstexte)
 ├── core/             ← config.py (Settings – nur, was der Code liest) · database.py ·
+│                       body_limit.py (wie gross eine Anfrage sein darf, aus der Route gelesen) ·
 │                       actor.py (WER handelt: act, public(…), system_session) ·
 │                       auth.py (Firebase-JWT, get_current_user, require_employee, require_admin;
 │                       nur bestätigte Adressen) · clock.py (**die eine Uhr**: jetzt/heute in Europe/Zurich, `utcnow`, Tag `day` «24.10.2026», `stamp`) ·
