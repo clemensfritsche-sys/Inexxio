@@ -14,8 +14,9 @@
   `test_policy`: kein Rollenvergleich daneben). **Kundendaten ändert jedes Personal**, Rollen und
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde
   ist eine Eigenschaft des Vorgangs**, nicht
-  der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
-  kommt». Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin
+  der Person. **Von selbst Admin wird nur `initial_admin_email`** (beim Login, nur solange es
+  gar keinen Admin gibt), nie «wer zuerst kommt»; danach vergibt jede Rolle ein Admin. Nach dem Austritt nimmt der Takt sie weg
+  (`docs/stand/lohn.md`). Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin
   (`person.email`); Personal kann eine Person anlegen
   (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
   Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
@@ -29,7 +30,13 @@
   – dasselbe Bauteil wie «Sicherheit» im Konto; `routers/access.py`): ihre Passkeys (entfernen) und
   ihre Verbindungen mit Claude (trennen), sichtbar und änderbar nur für sie selbst und den Admin
   (`policy` «person.access», `may_access`). Einen Passkey einrichten kann nur die Person auf ihrem
-  Gerät (Konto).
+  Gerät (Konto). **«Überall abmelden»** (`services/sessions.end_all`): jede Anmeldung davor gilt nicht mehr
+  (`user_profiles.sessions_since`), jede Verbindung mit Claude ist getrennt; Passkeys bleiben, der Dialog sagt es.
+- **Eine Anmeldung läuft ab** (`core/auth.assert_login`, gezählt ab der Anmeldung, `auth_time` im Token): Admin nach 7, alle
+  übrigen nach 90 Kalendertagen (`policy.login_days`), immer um Mitternacht. Der Server antwortet 401 mit dem Code `login_again`; die
+  Oberfläche meldet ab und führt auf `/login` mit Rückkehr an dieselbe Stelle. Der Zugang von Claude hat seine eigene Laufzeit.
+- **Der Anmeldelink für Personal** (und `initial_admin_email`) geht nicht durch das Postfach der Gesellschaft: Firebase schickt
+  ihn direkt (`login_link.by_firebase`), die Antwort ist für alle dieselbe. Eine neue Anmelde-E-Mail prüfen: fünfmal je Person und Stunde.
 - **Die Sprache gehört zur Person** (`user_profiles.language`: de · fr · en · it, `schemas.admin.Language`):
   eine neue Person bekommt die Sprache der Seite, von der sie uns zum ersten Mal schreibt (Formular,
   Newsletter, `people.ensure(language=…)`); das öffentliche Formular ändert eine bestehende nie. Die
@@ -191,8 +198,8 @@
   append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei
   Zustände**. Double Opt-in über eine Mail mit einem Knopf, immer an eine Person (in ihrem
   Verlauf); nur das Konto meldet direkt an (Adresse bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
-  Links signiert an einer Stelle (`core/signed`, Schlüssel `LINK_SECRET`, der frühere aus
-  `database_url` prüft mit); Bestätigungs- und Abmeldeseite mit Knopf (gegen Link-Scanner),
+  Links signiert an einer Stelle (`core/signed`, Schlüssel `LINK_SECRET`; der frühere aus
+  `database_url` gilt nur für Newsletter-Links; fehlt `LINK_SECRET`, lassen sich Claude und Postfächer nicht verbinden); Bestätigungs- und Abmeldeseite mit Knopf (gegen Link-Scanner),
   One-Click nach RFC 8058. Anmeldestellen:
   Häkchen im Anfrage-Formular (nie vorausgewählt; nur dann bittet die Eingangsbestätigung um
   den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026; das Formular geht

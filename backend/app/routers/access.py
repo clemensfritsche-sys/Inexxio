@@ -1,8 +1,8 @@
-"""►►► **Der Zugang einer Person am ERP-Datensatz** – Passkeys und Verbindungen mit Claude. ◄◄◄
+"""►►► **Der Zugang einer Person am ERP-Datensatz** – Passkeys, Verbindungen mit Claude, überall abmelden. ◄◄◄
 
 **ERP ist Master:** was die Person im Konto unter «Sicherheit» sieht und trennt, sieht und trennt
 hier sie selbst oder der Admin (``policy`` «person.access») – mit **denselben Diensten**
-(``passkey.list_passkeys`` · ``delete_passkey``, ``mcp.grants`` · ``revoke``), die auch das Konto
+(``passkey.list_passkeys`` · ``delete_passkey``, ``mcp.grants`` · ``revoke``, ``sessions.end_all``), die auch das Konto
 ruft (``routers/passkey``, ``routers/mcp``). Einen Passkey **einrichten** kann nur die Person auf
 ihrem Gerät (``policy.SELF_SERVICE``).
 
@@ -22,7 +22,7 @@ from ..domain import policy
 from ..models import UserProfile
 from ..schemas.mcp import GrantOut
 from ..schemas.passkey import PasskeyResponse
-from ..services import mcp, passkey, people
+from ..services import mcp, passkey, people, sessions
 
 
 class ContactEmailIn(BaseModel):
@@ -71,6 +71,13 @@ def revoke_record_grant(object_id: int, grant_id: int, db: Session = DB,
     mcp.revoke(db, person, grant_id)
     db.flush()
     return mcp.grants(db, person)
+
+
+@router.post("/sign-out", status_code=204)
+def sign_out_everywhere(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Eine Person überall abmelden: jede Anmeldung endet, jede Verbindung mit Claude ist getrennt; Passkeys bleiben."""
+    sessions.end_all(db, _person(db, object_id, viewer))
+    return Response(status_code=204)
 
 
 @router.post("/email", status_code=204)

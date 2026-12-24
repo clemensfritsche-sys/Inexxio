@@ -15,6 +15,22 @@ import { isStaff } from './record-status';
  */
 const REDIRECT_KEY = 'inexxio_login_redirect';
 
+/** Die letzte Anmeldung galt nicht mehr – der Anmeldedialog sagt es einmal (auch nach einer harten Navigation). */
+const AGAIN_KEY = 'inexxio_login_again';
+
+export function sayLoginAgain(): void {
+  try { sessionStorage.setItem(AGAIN_KEY, '1'); } catch { /* ohne Speicher fehlt nur der Satz */ }
+}
+
+/** Soll der Dialog «Bitte neu anmelden» sagen? Gefragt wird genau einmal. */
+export function loginAgain(): boolean {
+  try {
+    const said = sessionStorage.getItem(AGAIN_KEY) === '1';
+    sessionStorage.removeItem(AGAIN_KEY);
+    return said;
+  } catch { return false; }
+}
+
 /** Startplatz einer Rolle. */
 function startPage(role: string | null | undefined): string {
   return isStaff(role) ? '/erp' : '/konto';
@@ -58,4 +74,12 @@ export function framed(): boolean {
  *  der Seite) geht das ganze Fenster, nicht nur der Rahmen. */
 export function goTo(path: string): void {
   (framed() ? window.parent : window).location.replace(path);
+}
+
+/** **Zur Anmeldung und danach hierher zurück.** Im Rahmen der Website (das «+») geht das ganze
+ *  Fenster, mit der Seite dahinter als Ziel. */
+export function toLogin(replace: (path: string) => void): void {
+  const { pathname, search } = (framed() ? window.parent : window).location;
+  const path = `/login?from=${encodeURIComponent(pathname + search)}`;
+  if (framed()) goTo(path); else replace(path);
 }

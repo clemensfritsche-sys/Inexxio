@@ -22,6 +22,8 @@ import {
 import { api } from './api';
 import { currentLang } from './lang';
 import { cachedRole, clearAccountCache } from './account-cache';
+import { sayLoginAgain } from './login-target';
+import { notify } from './notice';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
@@ -195,6 +197,18 @@ export async function logout(): Promise<void> {
     clearAccountCache();
   }
 }
+
+// ►► **Die Anmeldung gilt nicht mehr** (abgelaufen oder überall abgemeldet, `core/auth`): hier
+// abmelden – einmal, auch wenn mehrere Anfragen zugleich abgewiesen werden. ◄◄ Den Weg zur Anmeldung
+// kennt `AuthGate` (niemand angemeldet → `/login?from=…`); der Dialog sagt den Satz.
+let ending: Promise<void> | null = null;
+api.setLoginEnded(() => {
+  if (ending) return;
+  sayLoginAgain();
+  ending = logout()
+    .catch(() => notify('Abmelden hat nicht geklappt – bitte die Seite neu laden.'))
+    .finally(() => { ending = null; });
+});
 
 /** Wer jetzt angemeldet ist – die Frage, die ein Schreiber NACH einem `await` stellt. */
 export function currentUid(): string | null {

@@ -1,7 +1,7 @@
 """►►► **Signierte Links an EINER Stelle** (``core/signed``). ◄◄◄
 
-Ein Link trägt Inhalt, Zweck und Ablauf; mit ``LINK_SECRET`` signiert, geprüft mit dem neuen
-UND dem früheren Schlüssel – verschickte Abmeldelinks ohne Ablauf bleiben gültig.
+Ein Link trägt Inhalt, Zweck und Ablauf, signiert mit ``LINK_SECRET``. Den früheren Schlüssel kennen
+nur Newsletter-Links – verschickte Abmeldelinks ohne Ablauf bleiben gültig.
 """
 
 import base64
@@ -46,6 +46,7 @@ def test_the_new_key_signs_and_old_links_stay_valid(monkeypatch):
     """Bug-Formen: (a) mit ``LINK_SECRET`` wäre jeder verschickte Abmeldelink tot; (b) es
     signierte weiter der alte Schlüssel; (c) ein mit dem neuen Schlüssel signierter Link
     gälte ohne ihn."""
+    monkeypatch.setattr(get_settings(), "link_secret", "")
     old = _old_newsletter_link(42, "unsubscribe")
     assert nl.read(old, "unsubscribe").person == 42             # ohne LINK_SECRET
     monkeypatch.setattr(get_settings(), "link_secret", "neu-geheim")
@@ -56,3 +57,26 @@ def test_the_new_key_signs_and_old_links_stay_valid(monkeypatch):
     monkeypatch.setattr(get_settings(), "link_secret", "")
     with pytest.raises(ValueError):
         nl.read(fresh, "unsubscribe")                           # (c)
+
+
+def test_the_earlier_key_is_for_newsletter_links_only(monkeypatch):
+    """Alles andere (Claude, Postfach verbinden) kennt nur ``LINK_SECRET``. Bug-Form: der frühere
+    Schlüssel galt für jeden Zweck."""
+    old = _old_newsletter_link(42, "mcp.access")
+    for secret in ("", "neu-geheim"):
+        monkeypatch.setattr(get_settings(), "link_secret", secret)
+        with pytest.raises(signed.BadLink):
+            signed.read(old, "mcp.access")
+
+
+def test_without_a_secret_only_the_newsletter_signs(monkeypatch):
+    """Fehlt ``LINK_SECRET``: Claude und Postfach sagen klar, was fehlt; der Newsletter läuft weiter."""
+    from app.domain.errors import Unavailable
+    from app.services import mailbox, mcp
+    monkeypatch.setattr(get_settings(), "link_secret", "")
+    for purpose in ("mcp.access", "mcp.client", mailbox.STATE_PURPOSE):
+        with pytest.raises(Unavailable, match="LINK_SECRET fehlt"):
+            signed.sign({"p": 1}, purpose, 60)
+    with pytest.raises(Unavailable):
+        mcp.register({"redirect_uris": ["https://claude.ai/api/mcp/auth_callback"]})
+    assert nl.read(nl.sign("unsubscribe", person=42), "unsubscribe").person == 42

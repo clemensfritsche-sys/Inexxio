@@ -8,13 +8,15 @@ from ..models import UserProfile
 from ..schemas.admin import (AddressIn, EmailCheck, LoginLinkIn, LoginLinkResult,
                              UserProfileResponse, UserProfileUpdate)
 from ..schemas.documents import DocumentDetail, MySignature, MySignatureIn, SignIn
-from ..services import address_book, documents, login_link, people, signing, visitor
-from ..domain.errors import Conflict
+from ..services import address_book, documents, login_link, people, sessions, signing, visitor
+from ..domain.errors import Conflict, TooMany
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 #: Anmeldelinks je Absender und Stunde – darüber nimmt die Oberfläche den Weg über Firebase.
 LINK_LIMIT = 5
+#: Prüfungen einer neuen Anmelde-E-Mail je Person und Stunde.
+EMAIL_CHECK_LIMIT = 5
 
 
 @router.post("/link", response_model=LoginLinkResult, dependencies=[public("login")])
@@ -56,9 +58,17 @@ def check_my_email(
 ):
     """Darf die Anmelde-E-Mail auf diese Adresse wechseln? – gefragt, BEVOR Firebase den
     Bestätigungslink schickt (``people.email_problem``). 204 = ja, sonst 409 mit Grund."""
+    if not visitor.allow_link("email-check", str(current_user.object_id), EMAIL_CHECK_LIMIT):
+        raise TooMany("Zu viele Versuche in kurzer Zeit – bitte in einer Stunde noch einmal.")
     problem = people.email_problem(db, current_user, data.email)
     if problem:
         raise Conflict(problem)
+
+
+@router.post("/me/sign-out", status_code=204)
+def sign_me_out_everywhere(current_user: UserProfile = Depends(get_current_user), db: Session = DB):
+    """Mich überall abmelden – auch hier (``services/sessions``); meine Passkeys bleiben."""
+    sessions.end_all(db, current_user)
 
 
 # ─── Meine Unterschrift – nur die Person selbst ─────────────────────────────────

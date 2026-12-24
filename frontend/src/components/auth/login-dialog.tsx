@@ -25,7 +25,7 @@ import {
 } from '@/lib/passkey';
 import { FieldFrame, Input } from '@/components/form/field';
 import { api } from '@/lib/api';
-import { goTo, loginTarget, rememberFrom } from '@/lib/login-target';
+import { goTo, loginAgain, loginTarget, rememberFrom } from '@/lib/login-target';
 import { cachedRole, rememberName, rememberRole } from '@/lib/account-cache';
 import { errorText } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
@@ -105,6 +105,7 @@ export function LoginDialog({ onClose }: {
     prepareSignIn();   // «Google» muss das Pop-up im selben Klick öffnen können (Safari/iOS)
     // `?from=` merken: der Magic Link kommt oft in einem neuen Tab zurück, ohne Parameter.
     rememberFrom();
+    if (loginAgain()) setError(tr('Bitte neu anmelden.'));
   }, []);
 
   // **Esc schliesst**, Fokus zurück, Tab im Kreis – das eine Verhalten (`lib/use-dialog`); den

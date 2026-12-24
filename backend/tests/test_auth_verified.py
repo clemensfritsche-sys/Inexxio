@@ -12,6 +12,7 @@ import pytest
 from app.domain.errors import Rejected
 
 from app.core import auth
+from app.core.actor import act
 from app.models import UserProfile
 
 
@@ -60,8 +61,15 @@ def test_a_passkey_login_finds_the_person_by_its_uid(db):
     assert auth._resolve_user(db, f"fb-{n}", "", decoded) is u
 
 
+def _without_admins(db) -> None:
+    """Als gäbe es noch keinen Admin (die Sitzung rollt danach zurück)."""
+    act(db, "system", None, "test")
+    db.query(UserProfile).filter(UserProfile.role == "admin").update({"role": "user"})
+
+
 def test_promotion_and_email_change_need_a_verified_address(db, monkeypatch):
     db.commit = db.flush
+    _without_admins(db)
     n = _n()
     monkeypatch.setattr(auth.settings, "initial_admin_email", f"boss{n}@x.ch")
     u = UserProfile(firebase_uid=f"fb-{n}", email=f"alt{n}@x.ch", role="user", object_id=n)
@@ -71,6 +79,23 @@ def test_promotion_and_email_change_need_a_verified_address(db, monkeypatch):
     assert (u.role, u.email) == ("user", f"alt{n}@x.ch")
     auth._sync_user_profile(db, u, f"boss{n}@x.ch", _token(u.firebase_uid, f"boss{n}@x.ch", True))
     assert (u.role, u.email) == ("admin", f"boss{n}@x.ch")
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_the_first_admin_is_named_only_while_there_is_none(db, monkeypatch, make_person, known):
+    """``initial_admin_email`` richtet das System ein; gibt es einen Admin, vergibt er die Rollen –
+    ob die Person schon da ist oder sich zum ersten Mal anmeldet. Bug-Form: jede Anmeldung setzte die Rolle neu."""
+    db.commit = db.flush
+    make_person("admin")
+    n = _n()
+    monkeypatch.setattr(auth.settings, "initial_admin_email", f"boss{n}@x.ch")
+    token = _token(f"fb-{n}", f"boss{n}@x.ch", True)
+    if known:
+        db.add(UserProfile(firebase_uid=f"fb-{n}", email=f"boss{n}@x.ch", role="user", object_id=n))
+        db.flush()
+    u = auth._resolve_user(db, f"fb-{n}", f"boss{n}@x.ch", token)
+    auth._sync_user_profile(db, u, u.email, token)
+    assert u.role == "user"
 
 
 def test_the_last_login_comes_from_the_token(db):

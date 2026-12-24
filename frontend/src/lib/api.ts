@@ -30,6 +30,12 @@ export class ApiError extends Error {
   }
 }
 
+/** **Der Code einer Anmeldung, die nicht mehr gilt** (`core/auth.LOGIN_AGAIN`: abgelaufen oder
+ *  überall abgemeldet) – nur eine neue Anmeldung hilft. */
+const LOGIN_AGAIN = 'login_again';
+
+export const loginEnded = (e: unknown): boolean => e instanceof ApiError && e.code === LOGIN_AGAIN;
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /** **«Gibt es das?» – 404 ist Nein, alles andere ein Fehler**, der weitergereicht wird
@@ -174,6 +180,14 @@ class ApiClient {
     this.tokenProvider = fn;
   }
 
+  /** **Die Anmeldung gilt nicht mehr** – was dann geschieht, registriert `lib/firebase.ts`
+   *  (abmelden); gerufen für jeden Weg zum Server, der eine Abweisung liest (`apiError`). */
+  private onLoginEnded: (() => void) | null = null;
+
+  setLoginEnded(fn: () => void) {
+    this.onLoginEnded = fn;
+  }
+
   /**
    * **Das eigene Profil – EIN Abruf für alle, die es gleichzeitig fragen**, gehalten für
    * `ME_TTL`; jede schreibende Anfrage und `forgetMe` verwerfen es, ein Fehler wird nicht gehalten.
@@ -254,9 +268,11 @@ class ApiClient {
       ? Object.fromEntries(Object.entries(body.fields as Record<string, unknown>)
         .filter((e): e is [string, string] => typeof e[1] === 'string'))
       : undefined;
-    return new ApiError(await this.errorMessage(response), response.status,
+    const error = new ApiError(await this.errorMessage(response), response.status,
       typeof body?.code === 'string' ? body.code : '',
       typeof body?.field === 'string' ? body.field : undefined, fields);
+    if (loginEnded(error)) this.onLoginEnded?.();
+    return error;
   }
 
   private backoff(attempt: number): Promise<void> {
@@ -382,6 +398,13 @@ class ApiClient {
       ? this.call('delete', '/api/v1/auth/passkeys/{passkey_id}', { path: { passkey_id: id } })
       : this.call('delete', '/api/v1/erp/records/{object_id}/passkeys/{passkey_id}',
         { path: { object_id: owner, passkey_id: id } });
+  }
+
+  /** Überall abmelden: jede Anmeldung und jede Verbindung mit Claude endet, Passkeys bleiben. */
+  signOutEverywhere(owner: number | null) {
+    return owner == null
+      ? this.call('post', '/api/v1/auth/me/sign-out')
+      : this.call('post', '/api/v1/erp/records/{object_id}/sign-out', { path: { object_id: owner } });
   }
 
   /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */

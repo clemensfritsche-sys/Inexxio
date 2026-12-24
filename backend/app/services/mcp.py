@@ -16,7 +16,7 @@ die Person meldet sich im ERP an (Firebase: Magic Link, Google, Passkey) und erl
 * Der **Code** ist signiert, gilt zwei Minuten, verlangt PKCE (S256) und lässt sich genau einmal
   einlösen: das Einlösen schreibt das Ereignis ``mcp.grant`` – ein eindeutiger Index auf seiner
   Einmal-Nummer weist ein zweites ab.
-* **Zurück** geht es nur zu Claude (``CLAUDE_HOSTS``) oder auf den eigenen Rechner.
+* **Zurück** geht es nur zu Claude (``CLAUDE_CALLBACKS``) oder auf den eigenen Rechner.
 * **Zugang** (eine Stunde) und **Erneuerung** (30 Tage, ``REFRESH_TTL``) sind signiert, nennen ihre Verbindung
   (``mcp.grant``) und ihren Empfänger (dieses ERP – ein Zugang aus dev gilt nicht in prod). Eine
   Erneuerung gilt **genau einmal** und nur für ihren Client (``mcp.refresh``, eindeutiger Index);
@@ -69,9 +69,9 @@ REFRESH_TTL = 30 * 86400
 UPLOAD_TTL = 900
 NAME_MAX = 200
 
-#: Wohin ein Client zurückkehren darf: zu Claude (Web, Desktop, Mobile) – oder auf den eigenen
-#: Rechner (Claude Code). Eine fremde Adresse wäre der Weg für Zustimmungs-Phishing.
-CLAUDE_HOSTS = ("claude.ai", "claude.com")
+#: Wohin ein Client zurückkehren darf: genau zu Claude (Web, Desktop, Mobile) – oder auf den eigenen
+#: Rechner (Claude Code).
+CLAUDE_CALLBACKS = ("https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 INSTRUCTIONS = (
@@ -150,16 +150,13 @@ def authorization_server() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _redirect_ok(uri: Any) -> bool:
-    """Eine Rückkehr-Adresse: https zu Claude, oder http nur auf diesem Rechner (Claude Code)."""
+    """Eine Rückkehr-Adresse: eine von Claude, oder http nur auf diesem Rechner (Claude Code)."""
     if not isinstance(uri, str) or len(uri) > 500:
         return False
+    if uri in CLAUDE_CALLBACKS:
+        return True
     u = urlsplit(uri)
-    host = (u.hostname or "").lower()
-    if u.fragment or not host:
-        return False
-    if u.scheme == "http":
-        return host in LOCAL_HOSTS
-    return u.scheme == "https" and any(host == h or host.endswith("." + h) for h in CLAUDE_HOSTS)
+    return u.scheme == "http" and not u.fragment and (u.hostname or "").lower() in LOCAL_HOSTS
 
 
 def register(data: dict[str, Any]) -> dict[str, Any]:
@@ -193,7 +190,7 @@ def ask(q: dict[str, str]) -> str:
     erlaubt. ◄◄"""
     client = client_of(q.get("client_id", ""))
     redirect = q.get("redirect_uri") or (client["r"][0] if len(client["r"]) == 1 else "")
-    if redirect not in client["r"]:
+    if redirect not in client["r"] or not _redirect_ok(redirect):
         raise Problem("invalid_request", "Diese Rückkehr-Adresse gehört nicht zum Client.")
     if q.get("response_type") != "code":
         raise Problem("unsupported_response_type", "Nur «code».")
@@ -231,7 +228,7 @@ def approve(person: UserProfile, r: str, allow: bool) -> str:
     if not policy.is_staff(person):
         raise Problem("access_denied", "Das ERP ist nur für Mitarbeitende.", 403)
     code = signed.sign({"p": person.object_id, "c": _fingerprint(a["c"]), "ru": a["ru"],
-                        "ch": a["ch"], "k": secrets.token_urlsafe(12), "n": a["n"]},
+                        "ch": a["ch"], "t": int(clock.utcnow().timestamp()), "k": secrets.token_urlsafe(12), "n": a["n"]},
                        "mcp.code", CODE_TTL)
     return _back(a, code=code)
 
@@ -275,6 +272,8 @@ def token(db: Session, form: dict[str, str]) -> dict[str, Any]:
                 or not _verifier_ok(form.get("code_verifier", ""), c["ch"])):
             raise Problem("invalid_grant", "Code, Client, Rückkehr-Adresse oder PKCE passen nicht.")
         person = _person(db, c["p"])
+        if person.sessions_since is not None and c.get("t", 0) < person.sessions_since.timestamp():
+            raise Problem("invalid_grant", "Die Person hat sich überall abgemeldet. Bitte neu verbinden.")
         try:
             with db.begin_nested():
                 grant = log.event(db, "mcp.grant", person.object_id, {"nonce": c["k"], "client": c["n"]},
@@ -372,6 +371,12 @@ def revoke(db: Session, person: UserProfile, grant: int) -> None:
     if grant not in {g["id"] for g in grants(db, person)}:
         raise NotFound(f"Die Verbindung «{grant}» gibt es nicht.")
     log.event(db, "mcp.revoked", person.object_id, {"grant": grant})
+
+
+def revoke_all(db: Session, person: UserProfile) -> None:
+    """**Jede offene Verbindung trennen** («Überall abmelden», ``services/sessions``)."""
+    for g in grants(db, person):
+        revoke(db, person, g["id"])
 
 
 # ---------------------------------------------------------------------------

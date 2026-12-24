@@ -179,6 +179,26 @@
         ]
       }
     },
+    "/api/v1/auth/me/sign-out": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign Me Out Everywhere",
+        "description": "Mich überall abmelden – auch hier (``services/sessions``); meine Passkeys bleiben.",
+        "operationId": "sign_me_out_everywhere_api_v1_auth_me_sign_out_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me/signature": {
       "get": {
         "tags": [
@@ -1927,6 +1947,47 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/records/{object_id}/sign-out": {
+      "post": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Sign Out Everywhere",
+        "description": "Eine Person überall abmelden: jede Anmeldung endet, jede Verbindung mit Claude ist getrennt; Passkeys bleiben.",
+        "operationId": "sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",

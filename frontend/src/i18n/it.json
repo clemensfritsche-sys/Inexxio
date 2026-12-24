@@ -338,5 +338,10 @@
   "Vertrag widerrufen": "Recedere dal contratto qui",
   "Der Widerruf von {name} ist eingegangen: {zeit}.": "Il recesso di {name} è pervenuto: {zeit}.",
   "Die Bestätigung geht an {adresse}.": "La conferma viene inviata a {adresse}.",
-  "Widerruf bestätigen": "Conferma recesso"
+  "Widerruf bestätigen": "Conferma recesso",
+  "Überall abmelden": "Disconnettersi ovunque",
+  "Jedes Gerät muss sich neu anmelden, auch dieses.": "Ogni dispositivo dovrà accedere di nuovo, anche questo.",
+  "Passkeys bleiben gültig.": "Le passkey restano valide.",
+  "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Se nell’elenco c’è una passkey che non conosce, la rimuova prima.",
+  "Bitte neu anmelden.": "Acceda di nuovo, per favore."
 }

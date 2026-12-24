@@ -4,10 +4,11 @@ Ein Link trägt seine Aussage selbst (``payload``), dazu seinen **Zweck** und, w
 abläuft, den Zeitpunkt – signiert mit HMAC-SHA256. Es gibt keine Tabelle offener Links.
 Ein Link für einen Zweck taugt für keinen anderen.
 
-**Der Schlüssel** ist ``LINK_SECRET`` (Secret Manager). Geprüft wird mit ihm **und** mit dem
-früheren Schlüssel (abgeleitet aus der Datenbankverbindung), damit Abmeldelinks ohne Ablauf,
-die schon hinausgingen, gültig bleiben. Fehlt ``LINK_SECRET``, signiert der frühere
-Schlüssel – mit einer Warnung im Log.
+**Der Schlüssel** ist ``LINK_SECRET`` (Secret Manager). **Nur Newsletter-Links** (``legacy=True``)
+kennen dazu den früheren Schlüssel, abgeleitet aus der Datenbankverbindung: Abmeldelinks ohne Ablauf,
+die schon hinausgingen, bleiben gültig. Fehlt ``LINK_SECRET``, signiert er sie weiter (mit einer
+Warnung); alles andere – Claude-Zugang, Postfach verbinden – wird dann nicht signiert und nicht
+angenommen, mit einem klaren Satz.
 """
 
 import base64
@@ -18,6 +19,7 @@ import time
 from functools import lru_cache
 from typing import Any, Optional
 
+from ..domain.errors import Unavailable
 from .config import get_settings
 from . import report
 
@@ -35,25 +37,29 @@ def _legacy_key() -> bytes:
 
 @lru_cache(maxsize=1)
 def _warn_legacy() -> None:
-    report.warn("LINK_SECRET fehlt – signierte Links nutzen den Schlüssel aus der "
-          "Datenbankverbindung (bitte LINK_SECRET setzen).")
+    report.warn("LINK_SECRET fehlt – Newsletter-Links nutzen den Schlüssel aus der "
+          "Datenbankverbindung, Claude und Postfächer lassen sich nicht verbinden (bitte LINK_SECRET setzen).")
 
 
-def _keys() -> list[bytes]:
-    """Der Schlüssel, der signiert, zuerst; danach, womit sonst noch geprüft wird."""
+def _keys(legacy: bool) -> list[bytes]:
+    """Der Schlüssel, der signiert, zuerst; danach, womit sonst noch geprüft wird. Leer: keiner."""
     secret = get_settings().link_secret
-    if secret:
-        return [secret.encode(), _legacy_key()]
-    _warn_legacy()
-    return [_legacy_key()]
+    if not secret:
+        _warn_legacy()
+    return ([secret.encode()] if secret else []) + ([_legacy_key()] if legacy else [])
 
 
 def _mac(key: bytes, raw: str) -> str:
     return hmac.new(key, raw.encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def sign(payload: dict[str, Any], purpose: str, ttl: Optional[int] = None) -> str:
-    """Ein Link-Token für ``purpose``; ``ttl`` in Sekunden (``None`` = ohne Ablauf)."""
+def sign(payload: dict[str, Any], purpose: str, ttl: Optional[int] = None, *, legacy: bool = False) -> str:
+    """Ein Link-Token für ``purpose``; ``ttl`` in Sekunden (``None`` = ohne Ablauf). ``Unavailable``,
+    wenn der Schlüssel fehlt (``legacy``: nur Newsletter)."""
+    keys = _keys(legacy)
+    if not keys:
+        raise Unavailable("Das geht auf diesem Server nicht: der Schlüssel LINK_SECRET fehlt. "
+                          "Er gehört in den Secret Manager, danach neu ausliefern.")
     if _PURPOSE in payload or _EXPIRES in payload:
         raise ValueError("«u» und «e» sind im signierten Inhalt reserviert.")
     data = {**payload, _PURPOSE: purpose}
@@ -61,13 +67,13 @@ def sign(payload: dict[str, Any], purpose: str, ttl: Optional[int] = None) -> st
         data[_EXPIRES] = int(time.time()) + ttl
     raw = base64.urlsafe_b64encode(json.dumps(data, separators=(",", ":")).encode()
                                    ).decode().rstrip("=")
-    return f"{raw}.{_mac(_keys()[0], raw)}"
+    return f"{raw}.{_mac(keys[0], raw)}"
 
 
-def read(token: str, purpose: str) -> dict[str, Any]:
-    """Der Inhalt eines Tokens – oder ``BadLink``."""
+def read(token: str, purpose: str, *, legacy: bool = False) -> dict[str, Any]:
+    """Der Inhalt eines Tokens – oder ``BadLink`` (``legacy``: nur Newsletter)."""
     raw, _, sig = (token or "").partition(".")
-    if not raw or not any(hmac.compare_digest(sig, _mac(k, raw)) for k in _keys()):
+    if not raw or not any(hmac.compare_digest(sig, _mac(k, raw)) for k in _keys(legacy)):
         raise BadLink("Der Link ist ungültig.")
     try:
         data = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))

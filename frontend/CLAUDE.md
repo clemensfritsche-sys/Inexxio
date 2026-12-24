@@ -109,7 +109,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `object-select.tsx` | **Jedes Referenzfeld** («welchen Datensatz meinst du?»), Kamera im Feld |
 | `address-field.tsx`, `address-book.tsx` | Jede Adress-Eingabe (Google Places) · das Adressbuch einer Person (zwei Konten) |
 | `company-field.tsx` | Firmenzuordnung einer Person (Konto und ERP) |
-| `person-access.tsx` | **Der Zugang einer Person** (Konto «Sicherheit» und ERP-Abschnitt «Sicherheit», `owner` und `cards` wie `AddressBook`): `PasskeyList` (entfernen; einrichten nur im Konto) · `ClaudeList` (erlaubt, zuletzt benutzt, trennen); Schlüssel `qk.access` |
+| `person-access.tsx` | **Der Zugang einer Person** (Konto «Sicherheit» und ERP-Abschnitt «Sicherheit», `owner` und `cards` wie `AddressBook`): `PasskeyList` (entfernen; einrichten nur im Konto) · `ClaudeList` (erlaubt, zuletzt benutzt, trennen) · `SignOutEverywhere` (überall abmelden, mit Dialog); Schlüssel `qk.access` |
 | `history.tsx` | **Der Verlauf** – EINE Komponente an jeder Detailansicht: `useHistory` (`useInfiniteQuery`, Seiten vom Server, «ältere laden» beim Rollen), oben die Filter Alles · Nachrichten · Dokumente · Änderungen (der Server filtert, der Filter ist Teil von `qk.history`), je Tag eine Linie, je Eintrag die eine Zeile `communication/timeline.Entry` (Symbol, was, wer, Nummer, Uhrzeit, Inhalt); Änderungen je Handlung technisch (`feld: alt → neu`, Festbreite); der Abschnitt «Verlauf» für jeden Datensatz ausser Person und Firma: `HistoryCard` (am Handy zugeklappt mit dem letzten Eintrag, `lastLine`), oben `note-line.tsx` (eine Notiz: ein Feld, ein Knopf, auch an der Firma). Stile `.erp-hist` · `.erp-ev*` · `.erp-fil` |
 | `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die eine Zeile `Entry`, die Nachricht, die Tageslinie, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt jeden fertigen Entwurf aus `lib/mail-draft`: eine Mail mit Dokumenten oder die Nachricht eines Vorschlags mit Schloss, Cc, Bcc, «Betrifft» und Zeitpunkt – «aus Vorschlag – mit «Senden» erledigt»; «Entwurf» lässt die KI den Text schreiben, «[prüfen: …]» hält das Senden auf) · `attached` (die Zeilen «Betrifft» – `Concerns`, auch die Person des Datensatzes, wenn sie nicht Empfänger ist, mit ✕ – und «Dokumente» einer Mail) · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
 | `user-detail.tsx`, `user-overview.tsx`, `organization-detail.tsx` | Die Detail-Ansichten von Person und Firma (das Dokument: `document-detail.tsx`) |
@@ -284,7 +284,9 @@ registrierten Routen und weist einen `/api/v1/`-Pfad ab, der an den Typen vorbei
 Fetch-Wrapper mit Bearer-Token (Firebase). **Den Token setzt niemand**: `request()` fragt
 ihn je Anfrage beim Provider, den `lib/firebase.ts` registriert (Firebase hält ihn vor und
 erneuert ihn selbst; nach einem 401 einmal erzwungen frisch); ohne Anmeldung geht die
-Anfrage ohne Token. **`getMe()` teilt eine Antwort** (laufend oder höchstens 10 s alt) – jede
+Anfrage ohne Token. **Gilt die Anmeldung nicht mehr** (401 mit `login_again`), meldet `apiError` es an EINE Stelle
+(`setLoginEnded`): `lib/firebase.ts` meldet ab, `AuthGate` führt zu `/login?from=…` (`login-target.toLogin`; im Rahmen der
+Website das ganze Fenster), der Dialog sagt «Bitte neu anmelden». **`getMe()` teilt eine Antwort** (laufend oder höchstens 10 s alt) – jede
 schreibende Anfrage, `logout()` und ein Wechsel der Person verwerfen sie (`forgetMe`).
 **`ApiClient` bindet alle Methoden im
 Konstruktor über den Prototyp** – eine als Wert weitergereichte Methode

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { LoginDialog } from '@/components/auth/login-dialog';
 import { onAuthChange } from '@/lib/firebase';
-import { api } from '@/lib/api';
+import { api, loginEnded } from '@/lib/api';
 import { framed, goTo, isSafeTarget, loginTarget } from '@/lib/login-target';
 import { cachedRole } from '@/lib/account-cache';
 import { withLang } from '@/lib/lang';
@@ -29,22 +29,28 @@ export default function LoginPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    const show = () => {
+      setReady(true);
+      if (framed()) {
+        document.documentElement.setAttribute('data-embed', '');
+        tellSite('ready');
+      }
+    };
     // Ist niemand angemeldet, antwortet `onAuthChange` «niemand», ohne Firebase zu starten –
     // der Dialog steht, und erst eine Anmeldung spricht mit Google.
     let first = true;
     return onAuthChange(async (user) => {
       if (!first) return;
       first = false;
-      if (!user) {
-        setReady(true);
-        if (framed()) {
-          document.documentElement.setAttribute('data-embed', '');
-          tellSite('ready');
-        }
-        return;
-      }
+      if (!user) { show(); return; }
       let role: string | null = null;
-      try { role = (await api.getMe()).role; } catch { role = cachedRole(); }
+      try {
+        role = (await api.getMe()).role;
+      } catch (e) {
+        // Die Anmeldung gilt nicht mehr: der Dialog, keine Weiterleitung – sonst ginge es im Kreis.
+        if (loginEnded(e)) { show(); return; }
+        role = cachedRole();
+      }
       goTo(withLang(loginTarget(role)));
     });
   }, []);
