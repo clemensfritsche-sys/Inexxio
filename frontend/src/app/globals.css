@@ -1644,7 +1644,7 @@ div.erp-tile { cursor: default; }
 .erp-row-acts > :focus-visible { outline: 2px solid var(--fg-on-dark); outline-offset: -4px; }
 @media (hover: none) { .erp-row-face { touch-action: pan-y; } }
 /* Nach unten ziehen lädt neu (`feed-gestures.PullRefresh`). */
-.erp-refresh { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--fg-2);
+.erp-refresh { flex: none; height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--fg-2);
   transition: height var(--dur-base) var(--ease-out); }
 .erp-refresh[data-state='ready'] svg { transform: rotate(180deg); }
 .erp-refresh svg { transition: transform var(--dur-base); }

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFollow } from '@/lib/use-follow';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ExternalLink, Hand, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
@@ -14,6 +15,7 @@ import { telHref, webHref } from '@/lib/web-link';
 import { SEP } from '@/lib/words';
 import { IdentText } from '@/components/erp/ident-text';
 import { InfoHint } from '@/components/erp/hints';
+import { PullRefresh } from '@/components/erp/feed-gestures';
 import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/ui/action';
 import { api } from '@/lib/api';
@@ -187,9 +189,11 @@ export const TILES_PANE: React.CSSProperties = {
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
  * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche. **Auf der Kachelseite
  * ist sie Glas** (`.erp-glassnav`): sie klebt oben in der Fläche, die Seite gleitet darunter durch.
+ * **Ganz oben nach unten ziehen lädt neu**, wie in der Liste: alles, was gerade zu sehen ist – Getipptes bleibt stehen.
  */
 export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
+  const client = useQueryClient();
   const { marks, active, pick } = useJumpMarks(pane);
   const bar = useRef<HTMLElement>(null);
   useFollow(bar, active);
@@ -210,6 +214,7 @@ export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: b
   return (
     <>
       {nav}
+      <PullRefresh scroller={pane} onRefresh={() => client.refetchQueries({ type: 'active' })} />
       <div ref={pane} data-record-pane="" className={glass ? 'has-glassnav' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
         {glass && <nav ref={bar} className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
         {children}

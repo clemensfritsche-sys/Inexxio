@@ -7,7 +7,7 @@ import type { Row } from '@/lib/use-feed-lists';
 import { onPull } from '@/lib/wave';
 import { telHref } from '@/lib/web-link';
 
-// ►►► **Die Gesten der Liste** (U57) – Zeile zur Seite zeigt ihre Knöpfe, ganz oben nach unten ziehen lädt neu. ◄◄◄
+// ►►► **Die Gesten der Liste** (U57) – Zeile zur Seite zeigt ihre Knöpfe, ganz oben nach unten ziehen lädt neu (auch am Datensatz). ◄◄◄
 // Beide sind Zugabe: dieselben Handlungen stehen am Datensatz, und nachgeladen wird ohnehin von selbst.
 
 export interface RowAct { key: 'call' | 'write'; label: string; href?: string; onClick?: () => void }
@@ -86,12 +86,23 @@ export function SwipeRow({ acts, open, onOpen, children }: {
   );
 }
 
+/** Darf dieser Finger neu laden? Nicht, wo er etwas anderes tut: eine eigene Fläche (Karte, Modell, Griff) oder eine
+ *  Liste darin, die noch nicht oben steht. */
+function mayPull(target: EventTarget | null, top: HTMLElement): boolean {
+  for (let el = target instanceof Element ? target : null; el; el = el.parentElement) {
+    if (el.scrollTop > 0) return false;
+    if (el === top) return true;
+    if (getComputedStyle(el).touchAction === 'none') return false;
+  }
+  return false;
+}
+
 /** So weit gezogen, dass Loslassen neu lädt; weiter als das Doppelte geht die Liste nicht mit. */
 const LOAD_AT = 64;
 const RESIST = 0.5;
 
 /**
- * **Ganz oben nach unten ziehen lädt neu.** Der Finger zieht die Liste nur, wenn sie wirklich oben steht; sonst scrollt
+ * **Ganz oben nach unten ziehen lädt neu** – die Liste und der offene Datensatz (`RecordPane`). Der Finger zieht die Liste nur, wenn sie wirklich oben steht; sonst scrollt
  * er wie immer. Berührungen statt Zeiger: nur `touchmove` lässt sich dem Scrollen des Browsers wegnehmen.
  * Der Streifen sagt in Worten, was gerade gilt; für den Screenreader meldet er «Wird neu geladen».
  */
@@ -116,7 +127,7 @@ export function PullRefresh({ scroller, onRefresh }: { scroller: RefObject<HTMLE
     };
     const down = (e: TouchEvent) => {
       if (pulled) show(0, '');          // ein zweiter Finger bricht den Zug ab
-      from = !busy && e.touches.length === 1 && el.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      from = !busy && e.touches.length === 1 && mayPull(e.target, el) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
       pulled = 0;
     };
     const move = (e: TouchEvent) => {

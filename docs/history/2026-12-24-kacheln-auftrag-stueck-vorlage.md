@@ -32,3 +32,5 @@ zeigte ihre Aufgabe nicht | «Jetzt» nannte ein Ziel (`steps`), das es am Auftr
   sofort auf, zeigt eine graue Form und lässt sich ziehen; der Rahmen übernimmt an genau derselben Stelle. Wer vorher schliesst, bricht das Laden ab.
 - **Ein weisses Viereck um das Zeichen der Liste:** der Fokusrahmen für die Tastatur, den Safari auch nach einem Wisch zeigt. `lib/wave.focusBack`
   zeigt ihn nur noch, wer mit Tab oder Escape bedient.
+- **Nach unten ziehen lädt auch den offenen Datensatz neu** – derselbe Baustein wie in der Liste (`PullRefresh`, in `RecordPane`). Nur ganz oben; über
+  einer Unterschrift, einem 3D-Modell oder einer gescrollten Liste darin zieht der Finger dort. Frisch Getipptes bleibt stehen und wird gespeichert.
