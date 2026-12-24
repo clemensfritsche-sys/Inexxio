@@ -64,6 +64,7 @@ const ALLOWED = new Map([
   ['components/scan/use-barcode-scanner.ts', 'ein unlesbares Bild – der nächste Takt zählt'],
   ['components/auth/passkey-nudge.tsx', 'localStorage voll oder gesperrt – nur eine Erinnerung'],
   ['lib/version-draft.ts', 'localStorage voll oder gesperrt – der Entwurf lebt dann nur, solange der Datensatz offen ist'],
+  ['lib/login-target.ts', 'sessionStorage gesperrt – dann fehlt nur der Satz «Bitte neu anmelden»'],
   ['lib/draft.ts', 'localStorage voll oder gesperrt – der Entwurf lebt dann nur, solange das «+» offen ist'],
   ['components/beleg/document-page.tsx', 'Nachfragen nach der Zahlung – der nächste Versuch kommt'],
   ['components/beleg/paper.tsx', 'die Schriften des Papiers – gemessen wird trotzdem'],

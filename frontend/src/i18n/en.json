@@ -338,5 +338,10 @@
   "Vertrag widerrufen": "Withdraw from contract here",
   "Der Widerruf von {name} ist eingegangen: {zeit}.": "The withdrawal by {name} has been received: {zeit}.",
   "Die Bestätigung geht an {adresse}.": "The confirmation goes to {adresse}.",
-  "Widerruf bestätigen": "Confirm withdrawal"
+  "Widerruf bestätigen": "Confirm withdrawal",
+  "Überall abmelden": "Sign out everywhere",
+  "Jedes Gerät muss sich neu anmelden, auch dieses.": "Every device has to sign in again, including this one.",
+  "Passkeys bleiben gültig.": "Passkeys remain valid.",
+  "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "If the list contains a passkey you do not recognise, remove it first.",
+  "Bitte neu anmelden.": "Please sign in again."
 }

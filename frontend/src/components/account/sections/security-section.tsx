@@ -19,7 +19,7 @@ import { api } from '@/lib/api';
 import { logout, reauthenticate, updateEmailAddress } from '@/lib/firebase';
 import { KtSection } from '@/components/form/kt-section';
 import { Field } from '@/components/form/field';
-import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
+import { ClaudeList, PasskeyList, SignOutEverywhere } from '@/components/erp/person-access';
 import { SignatureCard } from './signature-card';
 import { isStaff } from '@/lib/record-status';
 import { errorText, useAction } from '@/lib/use-action';
@@ -139,6 +139,8 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
       {isStaff(profile.role) && profile.object_id != null && <ClaudeList owner={profile.object_id} self />}
 
       <SignatureCard />
+
+      <SignOutEverywhere owner={null} staff={isStaff(profile.role)} />
 
       <a className="kt-out" href={withLang('/abmelden')}><LogOut size={18} aria-hidden />{t('Abmelden')}</a>
     </KtSection>

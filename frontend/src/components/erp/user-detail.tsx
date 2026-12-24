@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BriefcaseBusiness, Building2, Fingerprint, Mail, MapPin, MonitorCog, UserRound } from 'lucide-react';
-import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
+import { ClaudeList, PasskeyList, SignOutEverywhere } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
 import { nn, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
@@ -300,6 +300,7 @@ function AccessTiles({ record, isAdmin }: { record: UserProfile; isAdmin: boolea
           info="Wie die Person hereinkommt: ihre Passkeys und ihre Verbindungen mit Claude. Entfernen und Trennen gelten sofort.">
           <PasskeyList owner={record.object_id as number} />
           {isStaff(record.role) && <ClaudeList owner={record.object_id as number} />}
+          <SignOutEverywhere owner={record.object_id as number} staff={isStaff(record.role)} />
         </Card>
       )}
       <Card title="System" icon={MonitorCog}>

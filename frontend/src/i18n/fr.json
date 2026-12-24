@@ -338,5 +338,10 @@
   "Vertrag widerrufen": "Renoncer au contrat ici",
   "Der Widerruf von {name} ist eingegangen: {zeit}.": "La rétractation de {name} est arrivée: {zeit}.",
   "Die Bestätigung geht an {adresse}.": "La confirmation est envoyée à {adresse}.",
-  "Widerruf bestätigen": "Confirmer la rétractation"
+  "Widerruf bestätigen": "Confirmer la rétractation",
+  "Überall abmelden": "Se déconnecter partout",
+  "Jedes Gerät muss sich neu anmelden, auch dieses.": "Chaque appareil devra se reconnecter, celui-ci aussi.",
+  "Passkeys bleiben gültig.": "Les passkeys restent valables.",
+  "Steht in der Liste ein Passkey, den Sie nicht kennen, entfernen Sie ihn zuerst.": "Si la liste contient une passkey que vous ne connaissez pas, supprimez-la d'abord.",
+  "Bitte neu anmelden.": "Veuillez vous reconnecter."
 }

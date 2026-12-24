@@ -95,6 +95,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
   ['erp/records/*/passkeys', ['people', 'access', ...LOGGED]],
   ['erp/records/*/mcp', ['access', ...LOGGED]],
+  ['erp/records/*/sign-out', ['access', ...LOGGED]],
   // Lohn: eine Personalangabe ändert, was fehlt (zu tun) und was der Arbeitsvertrag weiss;
   // die Sätze rechnen das Pensum der Verträge neu.
   ['erp/records/*/staff-facts', ['pay', 'todo', ...LOGGED]],
