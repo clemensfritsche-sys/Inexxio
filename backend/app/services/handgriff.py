@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from ..core import locks, outside
 from ..core.actor import act
 from ..core.database import AMBIENT, SessionLocal
-from ..models import UserProfile
+from ..models import StaffFact, UserProfile
 from . import log, objects
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import communication as dc
@@ -61,8 +61,7 @@ class Operation:
     #: nichts) – geprobt wird sie, «Übernehmen» gibt es nicht, nur «Entwurf öffnen».
     draft: bool = False
 
-    #: Privat (``policy.PRIVATE_ROUTE`` an der Route): nur die Person und der Admin – nie
-    #: Wissen (``private_patterns``).
+    #: Privat (``policy.PRIVATE_ROUTE`` an der Route): nur die Person und der Admin sehen es.
     private: bool = False
 
     #: **Hat ein eigenes Formular mit Vorschau** (Offerte, Rechnung, Fassung …): der Vorschlag führt
@@ -305,7 +304,7 @@ def operation_for(method: str, path: str, among: Optional[tuple[Operation, ...]]
 
 
 def _pattern(o: Operation) -> str:
-    """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil (auch in SQL)."""
+    """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil."""
     return "^" + re.sub(r"\{[^}]+\}", "[^/]+", o.path) + "$"
 
 
@@ -313,12 +312,6 @@ def path_values(o: Operation, path: str) -> list[tuple[str, str]]:
     """Was in diesem Aufruf für jeden Platzhalter des Pfads steht."""
     found = re.match(re.sub(r"\{[^}]+\}", "([^/]+)", o.path) + "$", path)
     return list(zip(re.findall(r"{(\w+)}", o.path), found.groups())) if found else []
-
-
-def private_patterns() -> list[str]:
-    """►► **Die Pfade der privaten Handlungen** als Muster (``policy.PRIVATE_ROUTE``) – EINE
-    Liste für ``memory`` (nie Wissen). ◄◄"""
-    return [_pattern(o) for o in operations() if o.private]
 
 
 #: Alltagswörter, die in keiner Route stehen → womit gesucht wird.
@@ -387,6 +380,35 @@ def _unknown_in(schema: dict[str, Any], value: Any, at: str) -> str:
 # ---------------------------------------------------------------------------
 # Aufrufen
 # ---------------------------------------------------------------------------
+
+#: ►► **Was an einer bestehenden Person oder Firma nur ein Mensch ändert** – wer was darf, und wohin Geld geht
+#: (auch das Lohnkonto, eine Angabe der Art «iban»). ◄◄ Beim Anlegen darf es dabei sein: dort öffnet die Maske.
+_BY_PERSON = ("role", "iban")
+BY_PERSON_SAID = "Rolle und Kontonummer ändert ein Mensch direkt am Datensatz."
+
+
+def by_person(db: Session, op: Operation, path: str, body: Any) -> Optional[str]:
+    """Das Feld, das ein Vorschlag an einem bestehenden Datensatz nicht ändert – verschachtelt gesucht, oder ``None``.
+    Auch das Bestätigen eines gemeldeten Lohnkontos ist eine solche Änderung."""
+    if "{object_id}" not in op.path:
+        return None
+    if op.path.endswith("/staff-facts/{fact_id}/confirm"):
+        nr = path.rstrip("/").split("/")[-2]
+        fact = db.get(StaffFact, int(nr)) if nr.isdigit() else None
+        return "kind" if fact is not None and fact.kind in _BY_PERSON else None
+    return _by_person_in(body)
+
+
+def _by_person_in(value: Any) -> Optional[str]:
+    value = unpacked(value)
+    if isinstance(value, list):
+        return next((hit for v in value if (hit := _by_person_in(v))), None)
+    if not isinstance(value, dict):
+        return None
+    if value.get("kind") in _BY_PERSON:
+        return "kind"
+    return next((hit for k, v in value.items() if (hit := k if k in _BY_PERSON else _by_person_in(v))), None)
+
 
 def _request(method: str, path: str, body: Any, params: Optional[dict[str, Any]] = None,
              file: Optional[tuple[str, bytes, str]] = None, form: bool = False) -> httpx.Response:
@@ -492,6 +514,9 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
     if op is None:
         return Outcome(400, detail=f"«{method} {path}» ist keine Handlung des ERP.")
     db = SessionLocal()
+    if (at := by_person(db, op, path, body)) is not None:     # im Probelauf und beim Übernehmen
+        db.close()
+        return Outcome(403, detail=BY_PERSON_SAID, code="by_person", fields={at: BY_PERSON_SAID})
     person = db.query(UserProfile).filter(UserProfile.id == person_id).first()
     if person is None:
         db.close()

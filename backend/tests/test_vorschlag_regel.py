@@ -144,3 +144,53 @@ def test_search_reads_across_name_art_and_file_name(db, house):  # noqa: F811
                             name=f"Kanton TG {word}", source="file", refs=[], actor=staff)
     for q in (f"Meldung {word}", f"sammel{word}", f"v1 {word} kanton"):
         assert [d.object_id for d in documents.search(db, staff, q)] == [doc.object_id], q
+
+
+SAID = "Rolle und Kontonummer ändert ein Mensch direkt am Datensatz."
+IBAN = "CH9300762011623852957"
+
+
+def test_role_and_account_of_an_existing_record_are_changed_by_a_person_only(db, house):  # noqa: F811
+    """Bug-Formen: (a) ein Vorschlag ändert Rolle, IBAN oder Lohnkonto eines bestehenden Datensatzes; (b) verschachtelt oder
+    als JSON-Text kommt er durch; (c) ein gemeldetes Lohnkonto wird per Vorschlag bestätigt; (d) ein schon offener Vorschlag
+    lässt sich noch übernehmen; (e) auch beim Anlegen ginge es nicht mehr."""
+    from datetime import date
+
+    from app.models import CompanySettings, StaffFact
+    from app.services import log
+    boss, staff, firm = house
+    person = f"{RECORDS}/{staff.object_id}"
+    fact = StaffFact(person_object_id=staff.object_id, kind="iban", valid_from=date(2026, 1, 1), value={"iban": IBAN})
+    sex = StaffFact(person_object_id=staff.object_id, kind="sex", valid_from=date(2026, 1, 1), value={"sex": "f"})
+    db.add_all([fact, sex])
+    db.commit()
+    own = f"/api/v1/admin/companies/{firm.object_id}"
+    for method, path, body in (
+            ("PATCH", person, {"role": "admin"}),
+            ("PATCH", person, {"phone": "+41 44 000 00 09", "role": "employee"}),
+            ("PATCH", own, {"iban": IBAN}),
+            ("POST", f"/api/v1/erp/companies/{firm.object_id}/bank/accounts", {"iban": IBAN}),
+            ("POST", f"{person}/staff-facts", {"kind": "iban", "value": {"iban": IBAN}, "valid_from": "2026-01-01"}),
+            ("POST", f"{person}/staff-facts/{fact.id}/confirm", {})):
+        hid, out = handgriff.prepare(db, boss, method=method, path=path, body=body, line="x", home=staff.object_id, mcp=1)
+        assert hid is None and out.detail == SAID, (path, out.detail)
+    op = handgriff.operation_for("PATCH", person)
+    assert handgriff.by_person(db, op, person, {"x": [{"iban": IBAN}]}) == "iban", "(b)"
+    assert handgriff.by_person(db, op, person, {"x": '{"role": "admin"}'}) == "role", "(b)"
+    assert handgriff.by_person(db, op, person, {"phone": "1"}) is None
+    confirm = handgriff.operation_for("POST", f"{person}/staff-facts/{sex.id}/confirm")
+    assert handgriff.by_person(db, confirm, f"{person}/staff-facts/{sex.id}/confirm", {}) is None
+
+    old = log.event(db, "handgriff", staff.object_id, {"method": "PATCH", "path": person, "body": {"role": "admin"},
+                                                       "line": "Rolle", "mcp": 1, "seen": {"role": "employee"}},
+                    actor=boss.object_id, kind="person")
+    db.commit()
+    _h, out = handgriff.run(db, boss, old, handgriff.get(db, old).rev)
+    assert not out.ok and out.detail == SAID, f"(d) {out.detail}"
+    db.expire_all()
+    assert db.query(UserProfile.role).filter_by(id=staff.id).scalar() == "employee"
+    assert db.query(CompanySettings.iban).filter_by(id=firm.id).scalar() != IBAN
+
+    mail = f"neu{uuid.uuid4().hex[:8]}@example.ch"
+    hid, out = _prepare(db, boss, RECORDS, {"first_name": "Neu", "last_name": "Person", "email": mail, "role": "employee"})
+    assert hid, f"(e) {out.detail}"

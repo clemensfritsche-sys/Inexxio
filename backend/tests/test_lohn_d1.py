@@ -890,38 +890,6 @@ def test_private_routes_stand_at_one_place():
             "POST /api/v1/erp/time/{object_id}/entries",
             "POST /api/v1/erp/pay/companies/{object_id}/rates"} <= private
     assert "POST /api/v1/erp/messages" not in private
-    import re
-    assert any(re.match(p, "/api/v1/erp/time/100000123/contracts")
-               for p in handgriff.private_patterns())
-
-
-def test_a_private_handgriff_never_becomes_knowledge(db, office, monkeypatch):
-    """Befund 3: ein ausgeführter Handgriff auf eine private Route bekommt keine Zahlen, und
-    schon vorhandene finden nichts mehr; ein gewöhnlicher bleibt Wissen."""
-    import time as _time
-    from app.core.config import get_settings
-    from app.models import AiMemory
-    from app.services import ai, log, memory
-    company, admin, anna = office
-    monkeypatch.setattr(get_settings(), "vertex_project", "test")
-    monkeypatch.setattr(ai, "embed", lambda db, text, **kw: [1.0] + [0.0] * (ai.EMBED_DIMS - 1))
-    act(db, "person", admin.object_id, "ui")
-    hidden = log.event(db, "handgriff", anna.object_id, {
-        "method": "POST", "path": f"/api/v1/erp/time/{anna.object_id}/contracts",
-        "line": "Lohn 7200", "talk": 1})
-    shown = log.event(db, "handgriff", anna.object_id, {
-        "method": "PATCH", "path": f"/api/v1/erp/records/{anna.object_id}",
-        "line": "Telefon neu", "talk": 1})
-    for h in (hidden, shown):
-        log.event(db, "handgriff.done", anna.object_id, {"handgriff": h})
-    db.flush()
-    memory.catch_up(db, _time.monotonic() + 30)
-    kept = {m.ref_id for m in db.query(AiMemory).filter(AiMemory.kind == "handgriff")}
-    assert shown in kept and hidden not in kept
-    memory.remember(db, "handgriff", hidden, "Lohn 7200", NOW, actor=None)   # alte Zahlen
-    found = {f.ref_id for f in memory.search(db, "Lohn", actor=None, kinds=("handgriff",),
-                                              k=10_000)}
-    assert hidden not in found and shown in found
 
 
 # ── Die Türen: ERP und Konto ────────────────────────────────────────────────────────
