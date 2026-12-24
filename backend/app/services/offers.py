@@ -456,6 +456,8 @@ def given_name(value: Any, what: str = "nehmen Sie die Offerte an") -> str:
         raise Invalid(f"Ihr Name fehlt – mit ihm {what}.", field="name")
     if len(name) > 200:
         raise Invalid(f"Der Name ist zu lang ({len(name)} Zeichen, höchstens 200).", field="name")
+    if "://" in name:
+        raise Invalid("Hier steht nur Ihr Name, keine Internetadresse.", field="name")
     return name
 
 

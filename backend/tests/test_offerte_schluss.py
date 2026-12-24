@@ -1292,3 +1292,13 @@ def test_the_acceptance_holds_without_the_receipt(db, staff, http, monkeypatch):
             r = http.post(f"/api/v1/public/document/{token}/{nr}/accept", json={"name": "Petra Beispiel"})
         assert r.status_code == 200 and offers.acceptance_of(db, _voucher(db, order)) is not None
     assert len(said) == 1 and "nicht gesendet" in said[0]
+
+
+def test_the_name_of_an_acceptance_is_no_address(db, staff, http):
+    """Der Name steht in der Bestätigung: eine Internetadresse ist keiner, am Feld gesagt und nichts angenommen."""
+    order = _order(db, staff, before="offer")
+    offer, token = _sent_offer(db, staff, order)
+    url = f"/api/v1/public/document/{token}/{db.get(Document, offer.document_id).object_id}/accept"
+    r = http.post(url, json={"name": "Petra https://example.com"})
+    assert (r.status_code, r.json()["field"]) == (400, "name") and offers.acceptance_of(db, _voucher(db, order)) is None
+    assert http.post(url, json={"name": "Petra Beispiel, c/o Muster AG"}).status_code == 200

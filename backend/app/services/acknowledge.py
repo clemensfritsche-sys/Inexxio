@@ -31,14 +31,14 @@ SUBJECT = {
 TEXT = {
     ACCEPTED: {
         "de": "Guten Tag\n\nDie Offerte {nr} ist angenommen, am {day} um {time} Uhr (Schweizer Zeit), unter dem Namen {name}.",
-        "fr": "Bonjour\n\nL’offre {nr} a été acceptée le {day} à {time} (heure suisse), au nom de {name}.",
+        "fr": "Bonjour\n\nL’offre {nr} a été acceptée le {day} à {time} (heure suisse), sous le nom de {name}.",
         "en": "Hello\n\nQuotation {nr} was accepted on {day} at {time} (Swiss time), under the name {name}.",
-        "it": "Buongiorno\n\nL’offerta {nr} è stata accettata il {day} alle {time} (ora svizzera), a nome di {name}."},
+        "it": "Buongiorno\n\nL’offerta {nr} è stata accettata il {day} alle {time} (ora svizzera), con il nome {name}."},
     SIGNED: {
         "de": "Guten Tag\n\nDas Dokument {nr} ({art}) ist unterschrieben, am {day} um {time} Uhr (Schweizer Zeit), unter dem Namen {name}.",
-        "fr": "Bonjour\n\nLe document {nr} ({art}) a été signé le {day} à {time} (heure suisse), au nom de {name}.",
+        "fr": "Bonjour\n\nLe document {nr} ({art}) a été signé le {day} à {time} (heure suisse), sous le nom de {name}.",
         "en": "Hello\n\nDocument {nr} ({art}) was signed on {day} at {time} (Swiss time), under the name {name}.",
-        "it": "Buongiorno\n\nIl documento {nr} ({art}) è stato firmato il {day} alle {time} (ora svizzera), a nome di {name}."},
+        "it": "Buongiorno\n\nIl documento {nr} ({art}) è stato firmato il {day} alle {time} (ora svizzera), con il nome {name}."},
 }
 #: Der letzte Absatz – derselbe für beides.
 WRONG = {
