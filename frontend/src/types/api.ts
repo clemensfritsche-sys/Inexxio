@@ -90,6 +90,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Me Out Everywhere
+         * @description Mich überall abmelden – auch hier (``services/sessions``); meine Passkeys bleiben.
+         */
+        post: operations["sign_me_out_everywhere_api_v1_auth_me_sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/signature": {
         parameters: {
             query?: never;
@@ -753,6 +773,26 @@ export interface paths {
          * @description Eine Verbindung einer Person mit Claude trennen – ab sofort kommt dieser Client nicht mehr hinein.
          */
         post: operations["revoke_record_grant_api_v1_erp_records__object_id__mcp__grant_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everywhere
+         * @description Eine Person überall abmelden: jede Anmeldung endet, jede Verbindung mit Claude ist getrennt; Passkeys bleiben.
+         */
+        post: operations["sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20097,6 +20137,24 @@ export interface operations {
             };
         };
     };
+    sign_me_out_everywhere_api_v1_auth_me_sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_my_signature_api_v1_auth_me_signature_get: {
         parameters: {
             query?: never;
@@ -21228,6 +21286,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GrantOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_everywhere_api_v1_erp_records__object_id__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
