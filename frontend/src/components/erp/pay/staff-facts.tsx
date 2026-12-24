@@ -90,6 +90,7 @@ function summary(kind: Kind, v: Record<string, unknown> | null, t: ReturnType<ty
     if (kind === 'child' && (f.key === 'first_name' || f.key === 'last_name')) return [];   // steht im Titel
     if (f.key === 'iban') return [groupIban(String(x))];
     if (f.type === 'boolean') return x ? [title(w, kind, f.key)] : kind === 'church' ? [t('kein Mitglied')] : [];
+    if (f.type === 'number') return [`${title(w, kind, f.key)} ${x}`];
     if (f.type === 'date') return [`${f.key === 'born' ? '' : `${title(w, kind, f.key)} `}${dayText(String(x))}`.trim()];
     if (f.pick === 'country') return [(Array.isArray(x) ? x : [x]).map((c) => country(String(c))).join(', ')];
     if ('enum' in f) return [choice(w, kind, f.key, String(x))];
@@ -158,7 +159,7 @@ function FactField({ kind, f, factKey, d, set, fe, docs }: {
   const l = title(w, kind, f.key);
   const v = String(d[f.key] ?? '');
   if (f.type === 'boolean') {
-    return <YesNo label={l} info={f.description} value={d[f.key] as boolean | null}
+    return <YesNo label={l} info={f.description} value={d[f.key] as boolean | null} optional={f.key === 'deduct_ok'}
       onChange={(x) => set(f.key, x)} error={fe(name)} />;
   }
   if (f.type === 'date') {
@@ -320,7 +321,7 @@ function FactRow({ kind, title: name, chain, missing, admin, open, error, onOpen
   const meta = !head ? undefined : gone ? t('gibt es nicht mehr')
     : `${summary(kind, head.value ?? null, t, w, country)}${head.correction ? `${SEP}${t('berichtigt')}` : ''}`;
   return (
-    <div style={{ display: 'grid', gap: 4 }} data-where-kind={`staff.${kind}`}>
+    <div style={{ display: 'grid', gap: 4, scrollMarginTop: 120 }} data-where-kind={`staff.${kind}`} data-todo={`staff.${kind}`}>
       <FactLine title={name} value={meta && <IdentText text={meta} />} state={state}
         date={head ? t('ab {tag}', { tag: dayText(head.valid_from) }) : undefined}
         actions={head && !open ? (

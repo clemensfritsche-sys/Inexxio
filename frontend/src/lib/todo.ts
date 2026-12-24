@@ -54,8 +54,15 @@ export function todoWord(items: TodoItem[]): string {
   return joined([same > 1 ? `${same} ${first.what_many}` : first.what, others ? `+${others}` : null]);
 }
 
+/** Die eine Personalangabe, die eine Aufgabe meint (`staff.<Art>`) – sonst gilt ihr Abschnitt. */
+export const factOf = (i: TodoItem): string | null =>
+  i.key.startsWith('pay-pk-in:') ? 'staff.bvg' : i.key.match(/^(?:field|pay-admin):\d+:(staff\.\w+)$/)?.[1] ?? null;
+
+/** Wohin eine Aufgabe führt: zuerst zur Angabe selbst, sonst zum Abschnitt. */
+export const placesOf = (i: TodoItem): string[] => [factOf(i), i.part].filter((p): p is string => !!p);
+
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */
 export function jumpToTodo(items: TodoItem[]): void {
   const sorted = [...items].sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  jumpToPart(...sorted.map((i) => i.part));
+  jumpToPart(...sorted.flatMap(placesOf));
 }

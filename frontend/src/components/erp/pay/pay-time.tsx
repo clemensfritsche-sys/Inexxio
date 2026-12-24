@@ -31,7 +31,7 @@ import { api } from '@/lib/api';
 import { useT } from '@/lib/lang';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
-import { day, dayShort, today, when } from '@/lib/when';
+import { addDays, day, dayShort, today, when } from '@/lib/when';
 import type { PayExpense, PayExpenseIn, PayRegistration, PersonPayView, TodoItem } from '@/types';
 import { Pill, QuietButton, Sect, hm, sgn } from '../time/time-ui';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
@@ -75,7 +75,7 @@ export function TimeBlock({ block }: { block: unknown }) {
       ? t('Ferien {n} Tage ({h} h)', { n: num(b.vacationDays), h: hm(b.vacation) })
       : t('Ferien {h} h', { h: hm(b.vacation) })) : '',
     b.sick ? (b.sick.karenz_until
-      ? t('Lohnfortzahlung Krankheit ab {tag} (Karenz)', { tag: day(b.sick.karenz_until) })
+      ? t('Lohnfortzahlung Krankheit ab {tag} (Karenz)', { tag: day(addDays(b.sick.karenz_until, 1)) })
       : t('Lohnfortzahlung Krankheit ({n}. Dienstjahr): noch {rest} von {budget} Tagen',
         { n: String(b.sick.year), rest: num(b.sick.left), budget: num(b.sick.budget) })) : '',
   ].filter(Boolean);

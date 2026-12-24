@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ArrowLeftRight, ArrowRight, ArrowUpRight, Banknote, BookOpen, CalendarDays, Clock, Coins, FileText, Landmark, ListTodo, Mail, Receipt, Scale, ShieldQuestion, Sparkles, Truck, type LucideIcon } from 'lucide-react';
 import { jumpToPart } from '@/lib/jump';
-import { todoKind } from '@/lib/todo';
+import { placesOf, todoKind } from '@/lib/todo';
 import type { TodoItem } from '@/types';
 import { TileIcon } from '@/components/erp/detail-frame';
 
@@ -59,7 +59,7 @@ export function TodoTiles({ items, calm }: { items: TodoItem[]; calm?: boolean }
             <b>{wordOf(g)}</b>
             {g[0].orphan && !g[0].mine && <span className="erp-lab">Niemand im Personal kann das</span>}
             {/* Das Budget der KI hat keine Stelle auf der Seite – ein Knopf täte nichts. */}
-            {g[0].part !== 'ki' && <button type="button" aria-label={`${wordOf(g)}: zur Stelle`} onClick={() => jumpToPart(g[0].part)}>
+            {g[0].part !== 'ki' && <button type="button" aria-label={`${wordOf(g)}: zur Stelle`} onClick={() => jumpToPart(...placesOf(g[0]))}>
               Öffnen<ArrowRight size={17} aria-hidden /></button>}
           </div>
       ))}

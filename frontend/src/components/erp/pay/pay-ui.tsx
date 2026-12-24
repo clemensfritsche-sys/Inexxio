@@ -18,12 +18,14 @@ import { monthTitle } from '@/lib/when';
 export const SLIP_KIND = { regular: 'Lohnabrechnung', final: 'Schlussabrechnung', late: 'Nachlauf' } as const;
 
 /** Ein Ja/Nein als zwei Knöpfe – mit Beschriftung, Hover und Abweisung wie jedes Feld. */
-export function YesNo({ label, info, value, onChange, error }: {
+export function YesNo({ label, info, value, onChange, error, optional = false }: {
   label: string; info?: string; value: boolean | null; onChange: (v: boolean) => void; error?: string | null;
+  /** Ohne Antwort gilt «nein» – die Angabe fehlt dann nicht. */
+  optional?: boolean;
 }) {
   const t = useT();
   return (
-    <FieldFrame label={label} info={info} mark={value == null && 'missing'}
+    <FieldFrame label={label} info={info} mark={value == null && !optional && 'missing'}
       note={error ? { text: error, tone: 'danger' } : null}>
       {() => (
         <Segmented value={value == null ? '' : value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')}
