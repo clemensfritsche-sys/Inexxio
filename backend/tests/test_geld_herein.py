@@ -146,3 +146,50 @@ def test_a_written_off_deposit_still_counts(db, staff):
     payments.write_off(db, staff, _v(db, order), day=clock.today(), reason="Forderungsverlust")
     final, _ = invoices.release(db, staff, order.object_id, ServiceIn())
     assert _gross(db, final) == D("756.70")
+
+
+# ---------------------------------------------------------------------------
+# A2 · A8 – zu viel bezahlt: doppelt, oder nach dem Ausbuchen
+# ---------------------------------------------------------------------------
+
+def test_a_double_payment_is_a_task_until_it_is_settled(db, staff):
+    """Doppelt bezahlt (2 × 1081.00): die Aufgabe steht da und endet mit «behalten» bzw. mit der Rückzahlung."""
+    for end in ("keep", "refund"):
+        order = _order(db, staff)
+        invoices.release(db, staff, order.object_id, ServiceIn())
+        _pay(db, staff, order, "1081.00")
+        assert "money-refund" not in _keys(db, order)
+        _pay(db, staff, order, "1081.00")
+        view = beleg.view(db, order.object_id, staff)
+        assert "money-refund" in _keys(db, order) and view["may_keep"] and view["may_refund"]
+        assert "zu viel bezahlt" in view["refund_note"]
+        if end == "keep":
+            payments.keep_overpayment(db, staff, _v(db, order), day=clock.today())
+        else:
+            payments.refund(db, staff, _v(db, order), day=clock.today(), amount=D("1081.00"), method="bank")
+        assert "money-refund" not in _keys(db, order)
+
+
+def test_too_much_on_a_deposit_waits_for_the_final_invoice(db, staff):
+    """Gegenprobe: zu viel auf die Anzahlung ist eine Vorauszahlung an die Schlussrechnung – keine Aufgabe."""
+    order, _ = _deposited(db, staff)
+    _pay(db, staff, order, "500")
+    assert "money-refund" not in _keys(db, order)
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    assert "money-refund" not in _keys(db, order) and payments.balance_of(db, _v(db, order)).open == D("581.00")
+
+
+def test_a_bankruptcy_dividend_is_ours(db, staff):
+    """1081.00 ausgebucht, dann 100.00 aus dem Konkurs: das Geld gehört uns – der Satz sagt es, und mit «behalten»
+    ist die Steuer darin (7.49) wieder geschuldet. Gegenprobe: was aus einer Gutschrift kommt, gehört der Partei."""
+    order = _order(db, staff)
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    payments.write_off(db, staff, _v(db, order), day=clock.today(), reason="Uneinbringlich")
+    _pay(db, staff, order, "100.00")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["may_keep"] and view["keepable"] == "100.00" and "gehört uns" in view["refund_note"]
+    assert "money-refund" in _keys(db, order)
+    kept = payments.keep_overpayment(db, staff, _v(db, order), day=clock.today())
+    assert [(ln.net, ln.tax) for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == kept.id)] \
+        == [(D("92.51"), D("7.49"))]
+    assert payments.balance_of(db, _v(db, order)).state == "settled" and "money-refund" not in _keys(db, order)

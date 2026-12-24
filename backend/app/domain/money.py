@@ -1458,10 +1458,24 @@ def line_credit(left: LineLeft, quantity: Optional[Decimal], net: Optional[Decim
 def keepable(b: Balance, *, cancelled: bool = False) -> Decimal:
     """►►► **Was sich von einer Überzahlung behalten lässt** (Z3) – nur, was über alles Gestellte hinaus
     bezahlt ist: ``max(0, bezahlt − zurückbezahlt − behalten − gestellt)``, höchstens die Überzahlung.
-    Was aus einer Gutschrift entsteht, gehört der Partei; an einem stornierten Beleg nichts. ◄◄◄"""
+    Was aus einer Gutschrift entsteht, gehört der Partei; an einem stornierten Beleg nichts. **Was ausgebucht ist,
+    war noch geschuldet**: kommt danach doch Geld (Konkursdividende), gehört es uns – es zählt nicht als gestellt. ◄◄◄"""
     if cancelled or not b.overpaid:
         return D(0)
-    return max(D(0), min(-b.open, b.paid - b.refunded - b.kept - b.claimed))
+    return max(D(0), min(-b.open, b.paid - b.refunded - b.kept - (b.claimed - b.written_off)))
+
+
+def overpaid_note(b: Balance, *, cancelled: bool = False, currency: str = HOME_CURRENCY) -> Optional[str]:
+    """►► **Was mit einer Überzahlung zu tun ist, die sich behalten lässt** – der Satz bei «Als Nächstes»; sonst
+    ``None`` (dann ist sie zurückzuzahlen, ``keep_problem`` sagt warum). ◄◄"""
+    keep = keepable(b, cancelled=cancelled)
+    if keep <= TOLERANCE:
+        return None
+    if b.written_off > TOLERANCE:
+        return (f"{currency} {cur.shown(keep, currency)} kamen nach dem Ausbuchen (z. B. aus einem Konkurs) – das Geld "
+                "gehört uns: «Überzahlung behalten».")
+    return (f"{currency} {cur.shown(keep, currency)} sind zu viel bezahlt, vielleicht doppelt. Frage nach und zahle sie "
+            "zurück – oder behalte sie, wenn es so gemeint war.")
 
 
 def refundable(b: Balance) -> Decimal:
