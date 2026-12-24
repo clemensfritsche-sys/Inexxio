@@ -30,8 +30,7 @@ WINDOW_SECONDS = 3600
 #: Sendungen **insgesamt** je Tür, Stunde und Instanz.
 GLOBAL_LIMIT = 60
 #: So viele Einträge hängen die Proxys vor uns an ``X-Forwarded-For`` an (Firebase Hosting
-#: zwei, dazu Cloud Run). Wer den Dienst direkt ruft, setzt die vorderen davon selbst – darum trägt keine
-#: Grenze je Absender allein; weniger Einträge zu lesen, machte womöglich alle Besucher zu einem.
+#: zwei, dazu Cloud Run). Weniger zu lesen, machte womöglich alle Besucher zu einem Absender.
 TRUSTED_HOPS = 3
 #: So viele Absender merkt sich eine Instanz.
 MAX_KEYS = 10_000
@@ -87,9 +86,10 @@ def _address(entry: str) -> Optional[str]:
 
 
 def sender_key(request: Request) -> str:
-    """Wer sendet – ohne Proxy (lokal) die Gegenstelle."""
-    entries = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
-    chain = [a for a in map(_address, entries) if a]
+    """Wer sendet – ohne Proxy (lokal) die Gegenstelle. Ist kein Eintrag eine Adresse, zählen sie, wie sie
+    dastehen: die Gegenstelle wäre dann der Proxy, für alle derselbe."""
+    entries = [e.strip() for e in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if e.strip()]
+    chain = [a for a in map(_address, entries) if a] or entries
     return ",".join(chain[-TRUSTED_HOPS:]) if chain else (_peer(request) or "unbekannt")
 
 

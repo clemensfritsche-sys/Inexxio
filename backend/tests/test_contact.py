@@ -278,6 +278,7 @@ def test_an_ipv6_line_is_one_sender_and_noise_is_none(world):
     assert key("2001:db8:1:2::1, 192.0.2.1") == key("2001:db8:1:2:ffff::9, 192.0.2.1") != key("2001:db8:1:3::1, 192.0.2.1")
     assert key("x1, 192.0.2.1") == key("x2, 192.0.2.1") == "192.0.2.1"
     assert key("192.0.2.9, 192.0.2.1") != key("192.0.2.8, 192.0.2.1"), "zwei Besucher bleiben zwei"
+    assert key("192.0.2.9:4711") != key("192.0.2.8:4711"), "auch in einer Form, die wir nicht kennen"
 
 
 def test_the_memory_of_the_limits_stays_small_and_keeps_the_total(monkeypatch):

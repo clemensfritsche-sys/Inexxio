@@ -254,7 +254,7 @@ def test_no_spam_clears_a_sender_who_was_spam_and_spam_flips_it_back(world, monk
 
 
 def test_name_and_firm_alone_never_drop_an_inquiry_silently(world, monkeypatch):
-    """Name und Firma kann jeder eintippen: unter neuer Adresse steht die Anfrage zur Prüfung da, auch wenn dieser
+    """Gleich heissen können zwei: unter neuer Adresse steht die Anfrage zur Prüfung da, auch wenn dieser
     Name mit dieser Firma schon als «Spam» entschieden ist."""
     _bot(world, monkeypatch, 1)
     spam.discard(world.db, _bot_held(world)[0].id)
@@ -274,3 +274,14 @@ def test_a_known_person_is_never_dropped_silently(world, monkeypatch):
     assert spam.seen(world.db, probe).auto is False
     _post(world, email=known["email"])
     assert len([h for h in spam.open_held(world.db, FIRM) if h.payload["email"] == known["email"]]) == 1
+
+
+def test_a_known_person_never_stands_in_the_group_of_another(world, monkeypatch):
+    """«Spam» für einen Absender entscheidet nie die Anfrage einer Person im ERP mit, die gleich heisst."""
+    _bot(world, monkeypatch, 1)
+    known = form()["email"]
+    people.ensure(world.db, known, "Werbebot")
+    _post(world, name="Werbebot", company="google", email=known)
+    other = next(h for h in _bot_held(world) if h.payload["email"] != known)
+    assert spam.discard(world.db, other.id) == 1
+    assert [h.payload["email"] for h in _bot_held(world)] == [known]

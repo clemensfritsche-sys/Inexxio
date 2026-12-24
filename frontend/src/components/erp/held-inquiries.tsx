@@ -7,7 +7,7 @@
  * Bestätigung. Sie stehen hier, in der Kommunikation der Gesellschaft, die sie bekommen hätte –
  * getrennt vom Verlauf und als Aufgabe («zu tun»), bis jemand entscheidet.
  *
- * **Je Absender eine Karte** (Name + Firma, ohne Firma die E-Mail – ein Bot schickt hunderte):
+ * **Je Absender eine Karte** (Name + Firma, ohne Firma und bei einer Person im ERP die E-Mail – ein Bot schickt hunderte):
  * beide Entscheide gelten für den Absender. **Spam** – alle seine offenen Anfragen, und was danach
  * von derselben E-Mail kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
  * angelegt wie eben gekommen, je samt Bestätigung, und er wird nicht mehr von selbst aussortiert.
@@ -36,7 +36,7 @@ export function HeldInquiries({ company }: { company: number }) {
     <TodoAt part="aussortiert" objectId={company}>
       <Card title="Aussortiert" icon={ShieldQuestion} info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
         + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
-        + 'für den Absender – auch für alles, was später von ihm kommt. «Kein Spam» gilt ebenso für '
+        + 'für den Absender – auch für alles, was später von derselben E-Mail kommt. «Kein Spam» gilt ebenso für '
         + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '
         + 'Person.'}>
         <div style={{ display: 'grid', gap: 16 }}>

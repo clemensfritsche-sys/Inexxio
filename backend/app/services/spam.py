@@ -16,11 +16,11 @@ derselbe Name mit derselben Firma wie eine aussortierte Anfrage – bis zum näc
 **Kommen gerade sehr viele Anfragen** (``crowded``), steht jede ungeprüft unter «Aussortiert».
 
 **Ein Absender, ein Entscheid** (Inhaber 03.12.2026 – ein Bot schickte 170 am Tag): gezeigt und als
-Aufgabe gezählt wird je **Absender** (``sender``: Name + Firma, ohne Firma die E-Mail), nicht je
+Aufgabe gezählt wird je **Absender** (``sender``: Name + Firma, ohne Firma und bei einer Person im ERP die E-Mail), nicht je
 Anfrage. **«Spam» gilt für den Absender**: es schliesst alle seine offenen Anfragen, und was danach
 von derselben E-Mail kommt, wird beim Eingang still verworfen (``inquiry.discarded`` mit ``auto`` – im Log,
 nie zur Prüfung). **Still verworfen wird nie allein nach Name und Firma und nie, wer im ERP schon eine
-Person ist** – beides kann jeder eintippen; das steht unter «Aussortiert». **«Kein Spam» gilt ebenso
+Person ist** – gleich heissen können zwei; das steht unter «Aussortiert». **«Kein Spam» gilt ebenso
 für den Absender** (Inhaber 06.12.2026): alle seine offenen Anfragen werden angelegt, mit Bestätigung,
 und ``seen`` hält ihn danach nicht mehr fest – bis ein späteres «Spam».
 
@@ -153,7 +153,8 @@ def hold(db: Session, inq: inquiry.Inquiry, country: Optional[str], verdict: Fin
     firm = inquiry.company_for(db, country)
     payload = {"name": inq.name, "email": inq.email, "message": inq.message, "phone": inq.phone,
                "company": inq.company, "source": inq.source, "newsletter": inq.newsletter,
-               "lang": inq.lang, "files": [] if verdict.auto else inquiry.store_photos(db, inq),
+               "lang": inq.lang,
+               "known": people.by_email(db, _key(inq.email)) is not None, "files": [] if verdict.auto else inquiry.store_photos(db, inq),
                "reason": verdict.reason}
     held = log.event(db, HELD, firm.object_id, payload)
     if verdict.auto:
@@ -177,9 +178,10 @@ _OPEN = f"""SELECT h.id, h.at, h.object_id, h.payload FROM log h
 
 
 def sender(payload: dict[str, Any]) -> str:
-    """►► **Wer ist der Absender?** – Name + Firma, ohne Firma die E-Mail (wie ``_SEEN``). ◄◄"""
+    """►► **Wer ist der Absender?** – Name + Firma, ohne Firma die E-Mail (wie ``_SEEN``). Eine Person, die im ERP steht
+    (``known``), ist immer sie selbst: ihre Anfrage steht nie in der Gruppe eines anderen. ◄◄"""
     firm = _key(payload.get("company"))
-    if firm:
+    if firm and not payload.get("known"):
         return f"n:{_key(payload.get('name'))}|{firm}"
     return f"e:{_key(payload.get('email'))}"
 

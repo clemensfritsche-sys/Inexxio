@@ -97,7 +97,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter
   «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
   Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
-  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
+  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma und bei einer Person im ERP die E-Mail);
   **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von derselben E-Mail kommt,
   verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log) – nie allein nach Name und Firma, nie, wer im ERP
   schon eine Person ist (das steht unter «Aussortiert»); ebenso gilt «Kein Spam» für den Absender
