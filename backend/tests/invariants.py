@@ -191,14 +191,15 @@ def i20(db: Session) -> list[str]:
 
 
 @_check("I21", "Eine Gegenbuchung je Original – und keine Gegenbuchung einer Gegenbuchung",
-        "E3 – je Zahlung, Ausbuchung, Überzahlung (E5a: und Rückzahlung) höchstens eine Gegenbuchung (SQL).")
+        "E3 – je Original höchstens eine Gegenbuchung; aufgehoben wird nur, was sich gegenbuchen lässt (``payments.reverse`` und "
+        "die Aufrufer von ``journal.offset``: Spesen, Kauf des Betriebs, Umbuchung, Bankzeile), nie eine Rechnung oder Gutschrift (SQL).")
 def i21(db: Session) -> list[str]:
     twice = db.execute(text("""
         SELECT reverses_id, count(*) AS n FROM money_events WHERE reverses_id IS NOT NULL
          GROUP BY 1 HAVING count(*) > 1 ORDER BY 1""")).mappings()
     wrong = db.execute(text("""
         SELECT e.id, o.kind FROM money_events e JOIN money_events o ON o.id = e.reverses_id
-         WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment', 'refund') ORDER BY 1""")).mappings()
+         WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment', 'refund', 'expenses', 'takeover', 'rebook', 'bank') ORDER BY 1""")).mappings()
     return ([f"Geldereignis {r['reverses_id']}: {r['n']} Gegenbuchungen" for r in twice]
             + [f"Gegenbuchung {r['id']} hebt eine «{r['kind']}» auf" for r in wrong])
 
@@ -365,7 +366,7 @@ def i27(db: Session) -> list[str]:
 @_check("I30", "Gutschriften und Ausbuchungen mindern nie mehr, als gestellt ist",
         "R60/E5a – je Beleg und Steuercode Σ Gutschriften + Σ Ausbuchungen (ohne gegengebuchte) ≤ Σ Rechnungen "
         "jeder Art, brutto (eine Ausbuchung ist eine Minderung wie eine Gutschrift; sie trägt keine Rechnung, "
-        "darum je Beleg) (SQL).")
+        "darum je Beleg). Nur Verkauf: der Skonto beim Lieferanten steht an seinem Beleg (SQL).")
 def i30(db: Session) -> list[str]:
     rows = db.execute(text(f"""
         SELECT b.voucher_id, b.tax_code, b.billed, b.credited + coalesce(w.net + w.tax, 0) AS cut
@@ -373,7 +374,8 @@ def i30(db: Session) -> list[str]:
                        sum(CASE WHEN e.kind IN ('invoice', 'deposit', 'partial', 'fee') THEN m.net + m.tax
                                 ELSE 0 END) AS billed,
                        sum(CASE WHEN e.kind = 'credit' THEN m.net + m.tax ELSE 0 END) AS credited
-                  FROM money_events e JOIN money_lines m ON m.money_event_id = e.id GROUP BY 1, 2) b
+                  FROM money_events e JOIN money_lines m ON m.money_event_id = e.id
+                  JOIN vouchers v ON v.id = e.voucher_id AND v.direction = 'in' GROUP BY 1, 2) b
           LEFT JOIN ({_WRITEOFF_SQL}) w ON w.voucher_id = b.voucher_id AND w.tax_code = b.tax_code
          WHERE b.credited + coalesce(w.net + w.tax, 0) > b.billed ORDER BY 1, 2""")).mappings()
     return [f"Beleg {r['voucher_id']}, Satz {r['tax_code']}: gemindert {r['cut']} > gestellt {r['billed']}"

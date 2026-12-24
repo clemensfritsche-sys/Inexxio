@@ -135,7 +135,7 @@ def test_d6_the_loss_of_half_the_capital_is_said(db, staff, firm):
 
 def test_rebooking_with_reason_and_back(db, staff, firm):
     nr = firm.object_id
-    row = ledger_view.rebook(db, staff, nr, day=date(2026, 11, 30), debit=703, credit=705, amount=D("120.00"), reason="War fürs Auto")
+    row = ledger_view.rebook(db, staff, nr, day=date(2026, 11, 30), origin=705, to=703, amount=D("120.00"), reason="War fürs Auto")
     assert saldo(db, firm) == {703: D("120.00"), 705: D("-120.00")}
     [shown] = ledger_view.view(db, staff, nr, None)["moves"]
     assert (shown["origin"], shown["to"], shown["reason"]) == ("Büro und Informatik", "Fahrzeuge", "War fürs Auto")
@@ -145,11 +145,28 @@ def test_rebooking_with_reason_and_back(db, staff, firm):
         ledger_view.take_back(db, staff, nr, row.id, "Noch einmal")
 
 
+@pytest.mark.parametrize("origin,to,debit,credit", [
+    (705, 703, 703, 705), (ac.FIXED, ac.SOLD, ac.SOLD, ac.FIXED), (702, ac.FIXED, ac.FIXED, 702),
+    (ac.SALES, ac.SOLD, ac.SALES, ac.SOLD), (ac.SOLD, ac.SALES, ac.SOLD, ac.SALES), (ac.SALES, ac.OTHER_INCOME, ac.SALES, ac.OTHER_INCOME),
+    (243, ac.CAPITAL, 243, ac.CAPITAL), (229, 831, 229, 831), (ac.CARRIED, ac.RESERVE, ac.CARRIED, ac.RESERVE),
+    (709, 831, 831, 709), (ac.SOLD, 831, 831, ac.SOLD), (243, 112, 112, 243), (ac.DISCOUNT, ac.LOST, ac.LOST, ac.DISCOUNT)])
+def test_from_and_to_mean_what_they_say(db, staff, firm, origin, to, debit, credit):
+    """Bug-Form: «Von» ging immer ins Haben – der Verkauf einer Anlage stand danach doppelt im Ertrag statt beim Einmaligen."""
+    nr, day = firm.object_id, date(2026, 11, 30)
+    seen = ledger_view.preview_move(db, staff, nr, origin=origin, to=to, amount=D("10.00"), day=day, year=None)
+    ledger_view.rebook(db, staff, nr, day=day, origin=origin, to=to, amount=D("10.00"), reason="x")
+    assert saldo(db, firm) == {debit: D("10.00"), credit: D("-10.00")}
+    [shown] = ledger_view.view(db, staff, nr, None)["moves"]
+    assert (shown["origin"], shown["to"]) == (ac.ACCOUNTS[origin].name, ac.ACCOUNTS[to].name)
+    assert [(x["account"], x["before"]) for x in seen["lines"]] == [(origin, 0), (to, 0)] and seen["month"] == "2026-11"
+    assert [x["after"] for x in seen["lines"]] == [ledger_view.sheet(db, staff, nr, a, "2026-11")["closing"] for a in (origin, to)]
+
+
 @pytest.mark.parametrize("more,field", [
-    ({"debit": ac.BANK}, "debit"), ({"credit": ac.VAT_OUT}, "credit"), ({"credit": 703}, "credit"), ({"debit": 999}, "debit"),
+    ({"to": ac.BANK}, "to"), ({"origin": ac.VAT_OUT}, "origin"), ({"origin": 703}, "to"), ({"to": 999}, "to"),
     ({"amount": D(0)}, "amount"), ({"reason": " "}, "reason"), ({"day": date(2099, 1, 1)}, "day")])
 def test_what_cannot_be_rebooked_names_its_field(db, staff, firm, more, field):
-    data = {"day": date(2026, 11, 30), "debit": 703, "credit": 705, "amount": D("1.00"), "reason": "x", **more}
+    data = {"day": date(2026, 11, 30), "origin": 705, "to": 703, "amount": D("1.00"), "reason": "x", **more}
     with pytest.raises(Invalid) as e:
         ledger_view.rebook(db, staff, firm.object_id, **data)
     assert e.value.field == field and not db.query(MoneyEvent).filter(MoneyEvent.kind == "rebook").count()
@@ -176,7 +193,7 @@ def test_e3_closing_writes_the_month_and_the_view_stays_the_same(db, staff, nove
 def test_e1_what_comes_later_stands_in_the_next_month(db, staff, november):
     nr = november.object_id
     ledger_close.close(db, staff, nr, date(2026, 11, 30))
-    ledger_view.rebook(db, staff, nr, day=date(2026, 11, 20), debit=703, credit=705, amount=D("9.00"), reason="Spät")
+    ledger_view.rebook(db, staff, nr, day=date(2026, 11, 20), origin=705, to=703, amount=D("9.00"), reason="Spät")
     late = [p for p in Book(db, november).postings if p.account == 703]
     assert [p.period for p in late] == [date(2026, 12, 1)]
     assert db.query(LedgerPost).filter(LedgerPost.account == 703).count() == 0
@@ -186,7 +203,7 @@ def test_e4_written_rows_never_change(db, staff, november):
     ledger_close.close(db, staff, november.object_id, date(2026, 11, 30))
     for sql in ("UPDATE ledger_posts SET chf = chf + 1", "DELETE FROM ledger_closings", "DELETE FROM ledger_moves"):
         if "moves" in sql:
-            ledger_view.rebook(db, staff, november.object_id, day=date(2026, 12, 1), debit=703, credit=705, amount=D(1), reason="x")
+            ledger_view.rebook(db, staff, november.object_id, day=date(2026, 12, 1), origin=705, to=703, amount=D(1), reason="x")
         with pytest.raises(DBAPIError, match="nie geändert"), db.begin_nested():
             db.execute(text(sql))
 
@@ -284,7 +301,7 @@ def test_the_routes(db, staff, november):
         assert http.get(f"{base}/accounts/101", params={"month": "2026-11"}).json()["closing"] == "30238.53"
         assert http.get(f"{base}/accounts/999").status_code == 404
         assert http.get(base, params={"month": "Mai"}).json()["field"] == "month"
-        done = http.post(f"{base}/moves", json={"day": "2026-12-01", "debit": 703, "credit": 705, "amount": "5", "reason": "x"})
+        done = http.post(f"{base}/moves", json={"day": "2026-12-01", "origin": 705, "to": 703, "amount": "5", "reason": "x"})
         assert done.status_code == 200 and len(done.json()["moves"]) == 1
         back = http.post(f"{base}/moves/{done.json()['moves'][0]['id']}/undo", json={"reason": "y"})
         assert back.json()["moves"] == []

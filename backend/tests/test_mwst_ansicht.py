@@ -202,3 +202,17 @@ def test_the_private_use_of_the_car_comes_from_the_payslip_and_counts_the_differ
     _release(db, admin, company)
     got, lines = _of(db, admin, company)
     assert got["booked"] == D("11.24") and len(lines["200"]["items"]) == 2, "150 (Mindestbetrag): 387 und minus 237"
+
+
+def test_money_from_before_the_invoice_read_in_late_is_said(db, staff, on):  # noqa: F811
+    """Zahlung vom 30.3., Rechnung vom 2.4., eingelesen danach: die Steuer gehörte ins erste Quartal (MWSTG 40)."""
+    on(2027, 4, 2)
+    _, v = _invoiced(db, staff, line(quantity="1", price="1000.00"))
+    on(2027, 4, 6)
+    payments.record(db, staff, v, day=date(2027, 3, 30), amount=D("1081.00"), method="cash")
+    hint, = vat(db, staff, "2027-Q2")[0]["early"]
+    assert "30.03.2027" in hint["word"] and "02.04.2027" in hint["word"] and hint["object_id"]
+    assert vat(db, staff)[0]["early"] == []
+    _, other = _invoiced(db, staff, line(quantity="1", price="500.00"))
+    _pay(db, staff, other, "540.50")
+    assert len(vat(db, staff, "2027-Q2")[0]["early"]) == 1, "eine Zahlung nach der Rechnung ist gewöhnlich"

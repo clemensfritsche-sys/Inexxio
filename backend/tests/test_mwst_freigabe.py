@@ -13,9 +13,11 @@ from app.core import clock as uhr
 from app.domain import task_order
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from app.models import Document, Log, MoneyEvent, VatRelease
-from app.services import attachments, documents, history, periods, sites, tasks, vat_package, vat_release, vat_returns
+from app.services import attachments, bank_explain, documents, history, periods, sites, tasks, vat_package, vat_release, vat_returns
 from tests.ech0217 import problems
 from tests.test_ausgaben import _paper
+from tests.test_bankauszug import read as bank_file
+from tests.test_bankzeilen import month, one, rows, say
 from tests.test_mwst_ansicht import _buy, home, on, vat  # noqa: F401 – die Uhr
 from tests.test_mwst_datei import read
 from tests.test_zahlungen import _invoiced, _pay, as_who, db, line, staff  # noqa: F401
@@ -136,7 +138,7 @@ def test_submitted_once_and_never_in_the_future(db, staff, quarter):  # noqa: F8
 
 def _due(db):  # noqa: F811
     nr = home(db)
-    return [t for t in vat_release._tasks(db) if t.object_id == nr]
+    return [t for t in vat_release._tasks(db) if t.object_id == nr and t.key.startswith("vat-return:")]
 
 
 def test_the_task_lives_from_the_first_day_after_to_submitted(db, staff, quarter, on):  # noqa: F811
@@ -253,3 +255,25 @@ def test_the_task_asks_the_same_however_many_quarters_wait(db, staff, quarter, o
             event.remove(db.get_bind(), "before_cursor_execute", count)
         seen.append((found, n[0]))
     assert [f for f, _ in seen] == [1, 13] and seen[0][1] == seen[1][1], seen
+
+
+def test_submitted_is_not_paid_until_the_bank_line(db, staff, quarter, on):  # noqa: F811
+    """Bug-Form: mit «Eingereicht» war die Aufgabe weg – an die Zahlung bis zur Frist erinnerte nichts."""
+    firm, key = sites.find_operator(db), f"vat-pay:{home(db)}:2027-Q1"
+    due = lambda: {t.key: t.timing.due for t in tasks.collect(db) if t.timing}.get(key)  # noqa: E731
+    row = release(db, staff)
+    assert due() is None and vat(db, staff)[0]["to_pay"] is None
+    vat_release.submit(db, staff, home(db), row.id, date(2027, 4, 12))
+    assert due() == date(2027, 5, 31) and vat(db, staff)[0]["to_pay"] == row.payable == D("49.00")
+    got = vat(db, staff)[0]["releases"][0]
+    assert got["url"].startswith("/api/v1/attachments/") and got["filename"].endswith(".xml")
+    on(2027, 5, 20)
+    bank_file(db, staff, firm, month("0", one("-20.00", "2027-05-10", "A"), one("-29.00", "2027-05-12", "B"), start="2027-05-01", end="2027-05-31"))
+    first, second = rows(db, staff, firm, when="2027-05")
+    say(db, staff, firm, first, "vat")
+    assert due() and vat(db, staff)[0]["to_pay"] == D("49.00") + first["amount"]
+    say(db, staff, firm, second, "vat")
+    assert due() is None and vat(db, staff)[0]["to_pay"] is None
+    line_ = next(r for r in rows(db, staff, firm, when="2027-05") if r["id"] == second["id"])
+    bank_explain.undo(db, staff, firm.object_id, line_["explained"]["id"], "Falsch")
+    assert due()

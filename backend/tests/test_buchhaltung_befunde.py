@@ -167,10 +167,11 @@ def test_a_machine_booked_as_cost_is_said_and_holds(db, staff, firm, on):
     assets.enter(db, staff, _press(db, staff), {"asset_class": "machine", "day": MAR, "value": "12000"})
     seen = lambda: ledger_view.view(db, staff, firm.object_id, None)  # noqa: E731
     assert any("doppelt als Aufwand" in d for d in seen()["differences"])
+    assert any("zuerst den Kauf des Betriebs erfassen" in d for d in seen()["differences"])
     on(date(2027, 4, 10))
     ledger_close.close(db, staff, firm.object_id, date(2027, 3, 31))
     assert "doppelt als Aufwand" in seen()["halt"] and not db.query(LedgerPost).count()
-    ledger_view.rebook(db, staff, firm.object_id, day=date(2027, 3, 31), debit=ac.FIXED, credit=702, amount=D(12000), reason="Ist eine Anlage")
+    ledger_view.rebook(db, staff, firm.object_id, day=date(2027, 3, 31), origin=702, to=ac.FIXED, amount=D(12000), reason="Ist eine Anlage")
     assert seen()["differences"] == [] and seen()["halt"] is None
     ledger_close.catch_up(db, staff, firm.object_id)
     got = saldo(db, firm)
@@ -231,6 +232,9 @@ def test_a_receipt_taken_back_is_confirmed_again(db, office, clock):
     _release(db, admin, company)
     got = saldo(db, company)
     assert (got[603], got[ac.VAT_FIRM]) == (D("41.67"), D("3.38"))
+    box = {ln["box"]: ln["tax"] for ln in vat_returns.view(db, admin, company.object_id, "2027-Q1")["lines"]}
+    assert box["405"] == got[ac.VAT_FIRM], "405 zählt die richtige Bestätigung einmal, wie Konto 122"
+    assert [f.violations for f in invariants.run(db, only={"I21"})] == [[]], "eine zurückgenommene Spesenzeile ist kein Fehler"
     payroll.void_line(db, admin, anna, right.id, "Doch privat")
     assert 603 not in saldo(db, company)
 
@@ -265,7 +269,7 @@ def ready(db, staff, firm, on):
 
 
 def test_a_very_long_name_does_not_stop_the_closing(db, staff, ready):
-    ledger_view.rebook(db, staff, ready.object_id, day=date(2027, 3, 5), debit=703, credit=705, amount=D(1), reason="x" * 200)
+    ledger_view.rebook(db, staff, ready.object_id, day=date(2027, 3, 5), origin=705, to=703, amount=D(1), reason="x" * 200)
     who = _supplier(db, "L" * 240)
     bill(db, staff, ready, who, "10.00", number="L-1")
     ledger_close.close(db, staff, ready.object_id, date(2027, 3, 31))
@@ -296,7 +300,7 @@ def test_several_months_at_once_form_one_chain(db, staff, ready, on):
 
 def test_the_reason_of_taking_back_a_move_is_only_for_the_admin(db, staff, firm, on):
     nr = firm.object_id
-    row = ledger_view.rebook(db, staff, nr, day=date(2027, 3, 5), debit=601, credit=609, amount=D(1), reason="Lohn Meier")
+    row = ledger_view.rebook(db, staff, nr, day=date(2027, 3, 5), origin=609, to=601, amount=D(1), reason="Lohn Meier")
     ledger_view.take_back(db, staff, nr, row.id, "Lohn Meier 9000")
     seen = lambda who: str(history.page(db, nr, who, limit=50))  # noqa: E731
     assert "Meier 9000" not in seen(new_person(db, "employee")) and "Meier 9000" in seen(staff)
@@ -324,3 +328,30 @@ def test_a_written_account_is_dissolved_not_removed(db, staff, ready, on):
     assert not {t.key for t in tasks.collect(db) if t.key.startswith("bank-statement")}
     read(db, staff, ready, month("0", one("7.00", "2027-05-03", "E3"), start="2027-04-03", end="2027-05-04"))
     assert account(db, staff, ready)["closed_on"] is None                     # es kam doch noch etwas
+
+
+# ── Kundensicht 24.12.2026 ──────────────────────────────────────────────────────────────────
+
+def test_a_discount_at_a_supplier_is_no_customer_credit(db, staff, firm, on):
+    """Bug-Form: I30 las den Skonto beim Lieferanten als Minderung ohne Rechnung – ein Fehlalarm."""
+    first = bill(db, staff, firm, _supplier(db, "Skonto AG"), "100.00", number="S-1")
+    voucher = db.get(Voucher, first.voucher_id)
+    payments.record(db, staff, voucher, day=uhr.today(), amount=D("105.94"), method="cash")
+    payments.write_off(db, staff, voucher, day=uhr.today(), reason="Skonto")
+    assert [f.violations for f in invariants.run(db, only={"I21", "I30"})] == [[], []]
+
+
+def test_a_month_that_halts_is_a_task_until_it_is_written(db, staff, firm, on):
+    """Bug-Form: hielt das Festschreiben an, sagte es nur die Seite «Bücher» – niemand sah es."""
+    key = f"books-post:{firm.object_id}"
+    due = lambda: key in {t.key for t in tasks.collect(db)}  # noqa: E731
+    read(db, staff, firm, month("0", one("-50.00", "2027-03-12"), start="2027-03-01", end="2027-03-31"))
+    bill(db, staff, firm, _supplier(db, "Büro AG"), "50.00", number="B-9")
+    assert not due()
+    on(date(2027, 4, 5))
+    db.add(Period(company_object_id=firm.object_id, closed_until=date(2027, 3, 31), created_by=staff.object_id))
+    db.flush()
+    assert due()
+    say(db, staff, firm, rows(db, staff, firm, when="2027-03")[0], "fee")
+    ledger_close.catch_up(db, staff, firm.object_id)
+    assert not due()

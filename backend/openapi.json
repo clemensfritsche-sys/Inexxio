@@ -13316,6 +13316,129 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/companies/{object_id}/ledger/moves/preview": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Preview Ledger Move",
+        "description": "Vorher und nachher: was eine Umbuchung oder eine Buchung des Treuhänders an ihren zwei Konten ändern würde – nichts wird gespeichert.",
+        "operationId": "preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Von diesem Konto.",
+              "title": "Origin"
+            },
+            "description": "Von diesem Konto."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Auf dieses Konto.",
+              "title": "To"
+            },
+            "description": "Auf dieses Konto."
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+              "description": "Der Betrag in CHF, z. B. 120.50.",
+              "title": "Amount"
+            },
+            "description": "Der Betrag in CHF, z. B. 120.50."
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Tag, für den es gilt; leer = heute.",
+              "title": "Day"
+            },
+            "description": "Der Tag, für den es gilt; leer = heute."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2026
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Für eine Buchung des Treuhänders: das Geschäftsjahr.",
+              "title": "Year"
+            },
+            "description": "Für eine Buchung des Treuhänders: das Geschäftsjahr."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerMovePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
       "post": {
         "tags": [
@@ -13929,6 +14052,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearPaperIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -29722,15 +29855,15 @@
             "title": "Day",
             "description": "Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen."
           },
-          "debit": {
+          "origin": {
             "type": "integer",
-            "title": "Debit",
-            "description": "Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+            "title": "Origin",
+            "description": "Von diesem Konto: hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
           },
-          "credit": {
+          "to": {
             "type": "integer",
-            "title": "Credit",
-            "description": "Von diesem Konto (Haben). Dieselben Konten wie bei «debit»."
+            "title": "To",
+            "description": "Auf dieses Konto: hier kommt er dazu. Dieselben Konten wie bei «origin»; Soll und Haben bestimmt das ERP."
           },
           "amount": {
             "type": "string",
@@ -29750,13 +29883,44 @@
         "type": "object",
         "required": [
           "day",
-          "debit",
-          "credit",
+          "origin",
+          "to",
           "amount",
           "reason"
         ],
         "title": "LedgerMoveIn",
         "description": "Umbuchen: ein Betrag von einem Konto auf ein anderes."
+      },
+      "LedgerMoveLine": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "description": "Der Stand ohne die Umbuchung."
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "description": "Der Stand mit ihr."
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "before",
+          "after"
+        ],
+        "title": "LedgerMoveLine",
+        "description": "Eine der zwei Zeilen einer Umbuchung, mit dem Vorzeichen, mit dem sie unter «Bilanz und Gewinn» steht."
       },
       "LedgerMoveOut": {
         "properties": {
@@ -29804,6 +29968,29 @@
         ],
         "title": "LedgerMoveOut",
         "description": "Eine Umbuchung, die gilt."
+      },
+      "LedgerMovePreview": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "Am Ende dieses Monats, JJJJ-MM – dort zählt sie."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerMoveLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "lines"
+        ],
+        "title": "LedgerMovePreview",
+        "description": "Vorher und nachher."
       },
       "LedgerOut": {
         "properties": {
@@ -29917,6 +30104,14 @@
             "type": "array",
             "title": "Moves"
           },
+          "export_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Export Years",
+            "description": "Die Geschäftsjahre fürs Paket an den Treuhänder, zuerst das, das jetzt abzuschliessen ist."
+          },
           "accounts": {
             "items": {
               "$ref": "#/components/schemas/LedgerChoiceOut"
@@ -29982,6 +30177,7 @@
           "unclear",
           "differences",
           "moves",
+          "export_years",
           "accounts",
           "due"
         ],
@@ -44278,6 +44474,16 @@
             "title": "Document",
             "description": "Objektnummer der Datei für die ESTV."
           },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Datei für die ESTV zum Herunterladen."
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename",
+            "description": "So heisst sie."
+          },
           "submitted": {
             "anyOf": [
               {
@@ -44299,7 +44505,9 @@
           "correction",
           "payable",
           "day",
-          "document"
+          "document",
+          "url",
+          "filename"
         ],
         "title": "VatReleaseOut",
         "description": "Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV."
@@ -44363,6 +44571,26 @@
             "type": "array",
             "title": "Missing"
           },
+          "early": {
+            "items": {
+              "$ref": "#/components/schemas/VatMissingOut"
+            },
+            "type": "array",
+            "title": "Early",
+            "description": "Geld aus einem früheren Quartal, das erst nach der Rechnung eingelesen wurde: seine Steuer gehörte schon in jenes Quartal und steht hier."
+          },
+          "to_pay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Pay",
+            "description": "Eingereicht, aber noch keine Bankzeile «MWST bezahlt oder erhalten»: so viel ist zu bezahlen; leer = nichts."
+          },
           "checksum": {
             "type": "string",
             "title": "Checksum",
@@ -44424,6 +44652,7 @@
           "difference",
           "too_far",
           "missing",
+          "early",
           "checksum",
           "changed",
           "correction",
@@ -45145,6 +45374,12 @@
             "title": "Proposal",
             "description": "Was das ERP heute rechnet; leer = kein Vorschlag."
           },
+          "doubt": {
+            "type": "boolean",
+            "title": "Doubt",
+            "description": "Der Vorschlag ist kaum richtig – bitte einen eigenen Betrag angeben.",
+            "default": false
+          },
           "stands": {
             "anyOf": [
               {
@@ -45562,7 +45797,20 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Nur, wenn sie um CHF 1 oder mehr auseinanderliegen."
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask",
+            "description": "Eine Rückfrage vor der Jahresrechnung: Maschinen, die niemand abschreibt."
           },
           "paper": {
             "anyOf": [
@@ -45602,6 +45850,20 @@
         ],
         "title": "YearOut",
         "description": "►► Der Jahresabschluss einer Gesellschaft – ``year`` leer: es gibt noch keinen. ◄◄"
+      },
+      "YearPaperIn": {
+        "properties": {
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage aus «ask» beantwortet ist und so stimmt.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "YearPaperIn",
+        "description": "Die Jahresrechnung erstellen."
       },
       "YearPaperOut": {
         "properties": {
@@ -45793,7 +46055,7 @@
             "title": "Account",
             "description": "Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»)."
           },
-          "debit": {
+          "origin": {
             "anyOf": [
               {
                 "type": "integer"
@@ -45802,10 +46064,10 @@
                 "type": "null"
               }
             ],
-            "title": "Debit",
-            "description": "Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+            "title": "Origin",
+            "description": "Nur bei «free»: von diesem Konto, hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
           },
-          "credit": {
+          "to": {
             "anyOf": [
               {
                 "type": "integer"
@@ -45814,8 +46076,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credit",
-            "description": "Nur bei «free»: von diesem Konto (Haben)."
+            "title": "To",
+            "description": "Nur bei «free»: auf dieses Konto, hier kommt er dazu. Soll und Haben bestimmt das ERP."
           },
           "back": {
             "type": "boolean",

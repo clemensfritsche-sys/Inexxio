@@ -96,6 +96,8 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "bank-statement": ("Kontoauszug einlesen", "Kontoauszüge einlesen"),
     "bank-lines": ("Bankzeilen klären", None),
     "vat-return": ("MWST einreichen", "MWST-Quartale einreichen"),
+    "vat-pay": ("MWST bezahlen", None),
+    "books-post": ("Bücher festschreiben", None),
     "books-year": ("Jahr abschliessen", "Jahre abschliessen"),
 }
 

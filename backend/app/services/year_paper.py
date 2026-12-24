@@ -103,18 +103,18 @@ def _notes(y: Year, before: Optional[Year]) -> list[legal.Section]:
     for key, q in dy.QUESTIONS.items():
         got = n["answers"][key]
         info.append(("li", f"{q.word}: {got['text'].strip() if got['yes'] else 'keine'}"))
-    owed = [("li", f"{ac.ACCOUNTS[a].name}: {cur.shown(abs(y.saldo.get(a, ZERO)), 'CHF')}"
-                   + (f" (Vorjahr {cur.shown(abs(before.saldo.get(a, ZERO)), 'CHF')})" if before else ""))
-            for a in (112, 226, 243) if y.saldo.get(a) or (before and before.saldo.get(a))]
-    if owed:
-        info.append(("p", "Forderungen und Verbindlichkeiten gegenüber Beteiligten und Organen:"))
-        info += owed
     rest, sellers = -y.saldo.get(242, ZERO), {t.seller for t in getattr(y.book, "bought", {}).values()}
     if rest > 0:
         info.append(("li", f"Noch geschuldeter Kaufpreis des Betriebs, Verkauf durch {', '.join(sorted(sellers))}: {cur.shown(rest, 'CHF')}"))
     gone = [e for e in y.entries if e.item == dy.RATE]
     if gone:
         info.append(("li", f"Kurs am Bilanzstichtag: {gone[0].data['extra']} CHF je EUR ({gone[0].reason})."))
+    owed = [("li", f"{ac.ACCOUNTS[a].name}: {cur.shown(abs(y.saldo.get(a, ZERO)), 'CHF')}"
+                   + (f" (Vorjahr {cur.shown(abs(before.saldo.get(a, ZERO)), 'CHF')})" if before else ""))
+            for a in (112, 226, 243) if y.saldo.get(a) or (before and before.saldo.get(a))]
+    if owed:
+        info.append(("p", "Forderungen und Verbindlichkeiten gegenüber Beteiligten und Organen:"))
+        info += owed
     kept = dy.reserve_of(y.profit, y.saldo)
     carried = -y.saldo.get(ac.CARRIED, ZERO)
     use = [_row("Vortrag aus dem Vorjahr", carried), _row("Jahresergebnis", y.profit), _row("In die gesetzliche Gewinnreserve", -kept),

@@ -17,7 +17,7 @@ const stubs = {
     export const useQuery = ({ queryKey, select = (x) => x }) => { const got = globalThis.answers[queryKey[0]]; return { data: got && select(got) }; };
     export const useQueryClient = () => ({ setQueryData() {}, invalidateQueries() {} });`,
   '@/lib/api': 'export const api = {}; export class ApiError extends Error {}',
-  '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] });',
+  '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] }); export const useDebouncedQuery = () => ({});',
   '@/components/erp/capture/capture-context': 'export const useCapture = () => null;',
   '@/components/erp/detail-frame': `
     export const Card = ({ children }) => children; export const TodoAt = ({ children }) => children;
@@ -50,7 +50,7 @@ test('«Bilanz und Gewinn»: ein Verlust heisst Verlust, und was fehlt, steht al
     '@/components/form/field': 'export const Field = () => null; export const DayField = () => null; export const SelectField = () => null;' });
   globalThis.answers = { companyLedger: { month: '2027-03', since: '2027-01-01', from_last_year: null, final: false, months: ['2027-03'], profit: '-1200.00', bank: '500.00', own: '18800.00',
     before: '0', parts: [{ key: 'profit', amount: '-1200.00', groups: [] }, { key: 'equity', amount: '20000.00', groups: [] }],
-    warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], closed: null,
+    warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], export_years: [2027], closed: null,
     written: null, due: 1, halt: 'Zuerst liest eine Person von aussen den Kontenplan gegen.', plan: { state: 'none' } } };
   const shown = text(CompanyLedger, { company: 1 });
   assert.match(shown, /Verlust seit 1\. Januar/);

@@ -4627,6 +4627,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/ledger/moves/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Ledger Move
+         * @description Vorher und nachher: was eine Umbuchung oder eine Buchung des Treuhänders an ihren zwei Konten ändern würde – nichts wird gespeichert.
+         */
+        get: operations["preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
         parameters: {
             query?: never;
@@ -11547,15 +11567,15 @@ export interface components {
              */
             day: string;
             /**
-             * Debit
-             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             * Origin
+             * @description Von diesem Konto: hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
              */
-            debit: number;
+            origin: number;
             /**
-             * Credit
-             * @description Von diesem Konto (Haben). Dieselben Konten wie bei «debit».
+             * To
+             * @description Auf dieses Konto: hier kommt er dazu. Dieselben Konten wie bei «origin»; Soll und Haben bestimmt das ERP.
              */
-            credit: number;
+            to: number;
             /**
              * Amount
              * @description Der Betrag in CHF, über 0, z. B. 120.50.
@@ -11566,6 +11586,26 @@ export interface components {
              * @description Warum, höchstens 200 Zeichen.
              */
             reason: string;
+        };
+        /**
+         * LedgerMoveLine
+         * @description Eine der zwei Zeilen einer Umbuchung, mit dem Vorzeichen, mit dem sie unter «Bilanz und Gewinn» steht.
+         */
+        LedgerMoveLine: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /**
+             * Before
+             * @description Der Stand ohne die Umbuchung.
+             */
+            before: string;
+            /**
+             * After
+             * @description Der Stand mit ihr.
+             */
+            after: string;
         };
         /**
          * LedgerMoveOut
@@ -11595,6 +11635,19 @@ export interface components {
             amount: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * LedgerMovePreview
+         * @description Vorher und nachher.
+         */
+        LedgerMovePreview: {
+            /**
+             * Month
+             * @description Am Ende dieses Monats, JJJJ-MM – dort zählt sie.
+             */
+            month: string;
+            /** Lines */
+            lines: components["schemas"]["LedgerMoveLine"][];
         };
         /**
          * LedgerOut
@@ -11670,6 +11723,11 @@ export interface components {
             differences: string[];
             /** Moves */
             moves: components["schemas"]["LedgerMoveOut"][];
+            /**
+             * Export Years
+             * @description Die Geschäftsjahre fürs Paket an den Treuhänder, zuerst das, das jetzt abzuschliessen ist.
+             */
+            export_years: number[];
             /** Accounts */
             accounts: components["schemas"]["LedgerChoiceOut"][];
             /**
@@ -18482,6 +18540,16 @@ export interface components {
              */
             document: number;
             /**
+             * Url
+             * @description Die Datei für die ESTV zum Herunterladen.
+             */
+            url: string;
+            /**
+             * Filename
+             * @description So heisst sie.
+             */
+            filename: string;
+            /**
              * Submitted
              * @description Wann eingereicht; leer = noch nicht.
              */
@@ -18534,6 +18602,16 @@ export interface components {
             too_far: boolean;
             /** Missing */
             missing: components["schemas"]["VatMissingOut"][];
+            /**
+             * Early
+             * @description Geld aus einem früheren Quartal, das erst nach der Rechnung eingelesen wurde: seine Steuer gehörte schon in jenes Quartal und steht hier.
+             */
+            early: components["schemas"]["VatMissingOut"][];
+            /**
+             * To Pay
+             * @description Eingereicht, aber noch keine Bankzeile «MWST bezahlt oder erhalten»: so viel ist zu bezahlen; leer = nichts.
+             */
+            to_pay?: string | null;
             /**
              * Checksum
              * @description Diese Zahlen – mit ihr gibt man genau das frei, was man sah.
@@ -18960,6 +19038,12 @@ export interface components {
              */
             proposal?: string | null;
             /**
+             * Doubt
+             * @description Der Vorschlag ist kaum richtig – bitte einen eigenen Betrag angeben.
+             * @default false
+             */
+            doubt: boolean;
+            /**
              * Stands
              * @description Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.
              */
@@ -19151,7 +19235,13 @@ export interface components {
             notes_done: boolean;
             /** Loans */
             loans: components["schemas"]["YearLoanOut"][];
+            /** @description Nur, wenn sie um CHF 1 oder mehr auseinanderliegen. */
             vat_check?: components["schemas"]["YearCheckOut"] | null;
+            /**
+             * Ask
+             * @description Eine Rückfrage vor der Jahresrechnung: Maschinen, die niemand abschreibt.
+             */
+            ask?: string | null;
             paper?: components["schemas"]["YearReportOut"] | null;
             /**
              * Accounts
@@ -19163,6 +19253,18 @@ export interface components {
              * @description Die Kosten zur Wahl bei Rechnungen über Neujahr.
              */
             costs: components["schemas"]["LedgerChoiceOut"][];
+        };
+        /**
+         * YearPaperIn
+         * @description Die Jahresrechnung erstellen.
+         */
+        YearPaperIn: {
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage aus «ask» beantwortet ist und so stimmt.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * YearPaperOut
@@ -19260,15 +19362,15 @@ export interface components {
              */
             account?: number | null;
             /**
-             * Debit
-             * @description Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             * Origin
+             * @description Nur bei «free»: von diesem Konto, hier geht der Betrag weg. Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
              */
-            debit?: number | null;
+            origin?: number | null;
             /**
-             * Credit
-             * @description Nur bei «free»: von diesem Konto (Haben).
+             * To
+             * @description Nur bei «free»: auf dieses Konto, hier kommt er dazu. Soll und Haben bestimmt das ERP.
              */
-            credit?: number | null;
+            to?: number | null;
             /**
              * Back
              * @description Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).
@@ -27574,6 +27676,48 @@ export interface operations {
             };
         };
     };
+    preview_ledger_move_api_v1_erp_companies__object_id__ledger_moves_preview_get: {
+        parameters: {
+            query: {
+                /** @description Von diesem Konto. */
+                origin: number;
+                /** @description Auf dieses Konto. */
+                to: number;
+                /** @description Der Betrag in CHF, z. B. 120.50. */
+                amount: string;
+                /** @description Der Tag, für den es gilt; leer = heute. */
+                day?: string | null;
+                /** @description Für eine Buchung des Treuhänders: das Geschäftsjahr. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerMovePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post: {
         parameters: {
             query?: never;
@@ -27894,7 +28038,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearPaperIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -215,14 +215,37 @@ def discount_account(reason: str | None) -> int:
     return LOST if (reason or "").strip().lower().startswith("uneinbringlich") else DISCOUNT
 
 
-def hand_problem(debit: int, credit: int) -> tuple[str, str] | None:
+#: Diese Zeilen folgen beim Umbuchen der anderen: sie nehmen Ertrag und Aufwand.
+FOLLOWS = frozenset({WIP_CHANGE, RATES, 831, SOLD})
+#: Was ins Haben gehört: Ertrag, dazu jede Schuld und das eigene Geld.
+_EARNED = frozenset({SALES, OTHER_INCOME, 609, 823})
+
+
+def _credit(account: int) -> bool:
+    return account in _EARNED or side_of(account) in (DEBTS, EQUITY)
+
+
+def hand_sides(origin: int, to: int) -> tuple[int, int]:
+    """►►► **Von → Auf in (Soll, Haben)** ◄◄◄ – die EINE Stelle. Zwischen gleichen Zeilen geht der Betrag bei «Von» weg und kommt bei
+    «Auf» dazu: bei Ertrag, Schuld und eigenem Geld geht er im Soll weg, sonst im Haben. Gehört nur eine der beiden ins Haben, wächst oder
+    sinkt beides (Darlehen → Guthaben: beide grösser) – das zeigt die Vorschau (``ledger_view.preview_move``)."""
+    both = [a for a in (origin, to) if a not in FOLLOWS]
+    return (origin, to) if both and all(_credit(a) for a in both) else (to, origin)
+
+
+def hand_path(debit: int, credit: int) -> tuple[int, int]:
+    """Der Weg zurück: aus (Soll, Haben) wieder (Von, Auf) – so steht eine Umbuchung überall gleich da."""
+    return (debit, credit) if hand_sides(debit, credit) == (debit, credit) else (credit, debit)
+
+
+def hand_problem(origin: int, to: int) -> tuple[str, str] | None:
     """►► **Warum diese Umbuchung nicht geht** – (Feld, Satz) oder ``None``. ◄◄"""
-    for field, nr in (("debit", debit), ("credit", credit)):
+    for field, nr in (("origin", origin), ("to", to)):
         if nr not in ACCOUNTS:
             return field, f"Ein Konto {nr} gibt es nicht."
         if nr in CONTROLLED:
             return field, (f"«{ACCOUNTS[nr].name}» wird nie umgebucht – es muss mit Auszug, offenen Rechnungen oder MWST "
                            f"übereinstimmen. Dort korrigiert die Buchung selbst.")
-    if debit == credit:
-        return "credit", "Von einem Konto auf dasselbe bewegt nichts."
+    if origin == to:
+        return "to", "Von einem Konto auf dasselbe bewegt nichts."
     return None
