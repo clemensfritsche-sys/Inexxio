@@ -1,18 +1,31 @@
 name: Deploy → Production
 
+# ►► Ausgerollt wird nur von Hand: Actions → «Deploy → Production» → «Run workflow» → Branch «main». ◄◄ Der Merge
+# allein bringt nichts live. So hängt die Freigabe nicht am Environment «production»: dessen Pflicht-Freigabe gibt es
+# bei GitHub nur für öffentliche Repositories (Free, Pro, Team).
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: deploy-prod
   cancel-in-progress: false
 
 jobs:
-  # Die Freigabe zuerst; das Gate läuft danach im Deploy, gleichzeitig mit dem Build – ausgerollt
-  # wird nur, wenn es grün ist (deploy.yml).
+  # Nur «main» geht live. Danach die Freigabe des Environments, solange es eine hat; das Gate läuft im Deploy,
+  # gleichzeitig mit dem Build – ausgerollt wird nur, wenn es grün ist (deploy.yml).
+  main-only:
+    name: Nur main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Produktion rollt nur «main» aus – gewählt war «${{ github.ref_name }}»."
+          exit 1
+
   approve:
-    name: Await production approval
+    name: Freigabe
+    needs: main-only
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
@@ -38,7 +51,7 @@ jobs:
       # ohne noindex, robots.txt offen, Sitemap https://inexxio.com/sitemap.xml (website/START.md).
       site_mode: live
       app_env: production
-      # Bis zum Go-live auf null im Leerlauf; danach min 1 (kein Kaltstart, ~7–9 CHF/Monat).
+      # Null im Leerlauf: der Takt ruft alle 5 Minuten und hält ihn meist warm. Min 1 (kein Kaltstart, rund CHF 16 im Monat).
       # Verbindungen: 2 Instanzen × 1 Worker × (5 + 5) = 20 ≤ 25 − 3 – passt auf jede
       # Stufe ab db-f1-micro. Mehr erst, wenn die Datenbank es trägt (db-g1-small: 50).
       min_instances: 0

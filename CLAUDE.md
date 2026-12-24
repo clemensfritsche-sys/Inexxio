@@ -409,7 +409,8 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
 7. **Zwei Stufen, ein Weg nach oben** (entschieden 21.11.2026): `develop` = **Staging**
    (inexxio-dev, jeder Push), `main` = **Produktion** (inexxio-prod). Ein **Release** ist ein Pull
    Request `develop` → `main`, eröffnet erst, wenn ein Stand live gehen soll, gemergt **nur mit
-   Freigabe des Inhabers**, danach noch einmal die Freigabe im Environment `production`. Nie direkt
+   Freigabe des Inhabers**. Der Merge rollt nichts aus: live geht es erst mit dem Start von Hand (Actions → «Deploy →
+   Production» → «Run workflow» → `main`), **auch der nur durch den Inhaber oder auf sein ausdrückliches Wort**. Nie direkt
    auf `main` committen; kein PR, der offen liegen bleibt. **Ein Release = ein Lauf in Actions**
    («Deploy → Production»). `develop` bleibt nach dem Merge bestehen (GitHub löscht ihn nicht mehr,
    «Automatically delete head branches» ist aus, 28.11.2026); nach dem Release nichts auf `develop`
@@ -443,7 +444,7 @@ cd backend && alembic upgrade head
   im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Rund 4–5 Minuten.
 - **Staging (Dev)**: Push auf `develop`. Cloud Run `inexxio-backend-dev` (europe-west6, min 0 / max 2),
   Firebase Hosting `inexxio-dev` → https://inexxio-dev.web.app; nie indexiert (X-Robots-Tag).
-- **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann manuelle Freigabe (Environment `production`); setzt den
+- **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann Start von Hand auf `main` (`workflow_dispatch`); setzt den
   `/api/**`-Rewrite per `jq` auf den Prod-Dienst und bricht sonst ab (min 0 / max 2 bis zum
   Go-live; mehr Instanzen erst ab Cloud SQL `db-g1-small`).
 - Erster Besuch nach einem Deploy: einmal Hard-Refresh (Ctrl+Shift+R).
