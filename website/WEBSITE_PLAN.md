@@ -79,13 +79,13 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
 
 ## 3. Kontaktdaten und Formular (die Naht zum Backend)
 
-- **51 · Eine Telefonnummer für alles**; keine Öffnungszeiten. **52 · Kein Einsatzgebiet**,
+- **51 · Eine Telefonnummer für alles**; Öffnungszeiten aus dem ERP (Inhaber 24.12.2026). **52 · Kein Einsatzgebiet**,
   das uns begrenzt (zuhause in Tuttwil-Wängi, im Einsatz in der ganzen Schweiz und weltweit).
-- **56/64 · Kontaktdaten aus dem ERP**: `GET /api/v1/public/contact` liefert Telefon, E-Mail
-  und Anschrift der Gesellschaft zum Land des Besuchers (IP → Land über DB-IP Lite im
+- **56/64 · Kontaktdaten aus dem ERP**: `GET /api/v1/public/contact` liefert Telefon, E-Mail,
+  Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (IP → Land über DB-IP Lite im
   Docker-Build → `sites.company_for_country`, sonst der Betreiber). Beim Build holt
   `scripts/erp-contact.mjs` (mit `SITE_API`) die Angaben des Betreibers als Vorgabe ins HTML
-  (Telefon, E-Mail – die Anschrift kommt aus `site.mjs`); zur Laufzeit tauscht
+  und die Angaben für Suchmaschinen (`site.mjs` ist nur der Ausweg ohne ERP); zur Laufzeit tauscht
   `src/scripts/contact.ts` sie aus, auch `{{erp.city}}`. Impressum und Datenschutz sind
   ausgenommen. Die IP-Adresse wird nicht gespeichert.
 - **62/63/69 · EIN Kontaktbereich, EIN Formular** (`ContactSection`): «Ihr Anliegen», Anhänge

@@ -93,5 +93,13 @@
   "Zurück zur Stelle {n}": "Retour au renvoi {n}",
   "Anfrage": "Demande",
   "Konto": "Compte",
-  "Sprache": "Langue"
+  "Sprache": "Langue",
+  "Öffnungszeiten": "Heures d'ouverture",
+  "Mo": "Lu",
+  "Di": "Ma",
+  "Mi": "Me",
+  "Do": "Je",
+  "Fr": "Ve",
+  "Sa": "Sa",
+  "So": "Di"
 }

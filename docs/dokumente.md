@@ -139,6 +139,13 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
   elektronische Signatur.
 
+## Dateiname
+
+**Beim Herunterladen aus dem ERP heisst die Datei nach dem Dokument**: «100000149 Rechnung Hydro AG.pdf» (Nummer, Art, Name;
+`documents.download_name`, gesetzt vom Server über `?nr=` in der Adresse, `documents.erp_url`). Ein vertrauliches heisst nur
+nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
+sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
+
 ## KI (optional)
 
 Eine Tür (`services/ai.ask`), Aufgaben und Modelle in `TASKS` (Lesen: Haiku 5.5, Verfassen:

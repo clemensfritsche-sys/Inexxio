@@ -17,15 +17,22 @@
  * der Website ist das `<body>`, im Konto/ERP sind es Kopf und Fuss – derselbe Code an beiden
  * Orten (EIN Kopf, EIN Fuss). `data-erp="route"` bekommt den Routen-Link zur Anschrift.
  *
- * Fehlt eine Angabe im ERP oder ist der Server nicht erreichbar, bleibt die Vorgabe stehen.
+ * Öffnungszeiten (`data-erp="hours"`): die Wochentage in der Sprache der Seite stehen in `data-days`; ohne Zeiten im
+ * ERP verschwindet die Zeile.
+ *
+ * Fehlt eine andere Angabe im ERP oder ist der Server nicht erreichbar, bleibt die Vorgabe stehen.
  * Zwischengespeichert für fünf Minuten in sessionStorage – eine Anfrage je Besuch.
  */
+import { hourLines } from '../lib/hours.mjs';
+
 interface Contact {
   name: string;
   phone: string | null;
   phone_e164: string | null;
   email: string | null;
   address_lines: string[];
+  /** Leer = keine Öffnungszeiten; fehlt nur bei einem älteren ERP – dann bleibt die Vorgabe. */
+  opening_hours?: { days: number[]; opens: string; closes: string }[];
 }
 interface Built { phone: string; e164: string; email: string; country: string }
 
@@ -81,7 +88,20 @@ function replaceHref(root: HTMLElement, prefix: string, to: string): void {
   });
 }
 
+function applyHours(root: HTMLElement, spans: NonNullable<Contact['opening_hours']>): void {
+  root.querySelectorAll<HTMLElement>('[data-erp="hours"]').forEach((row) => {
+    const lines = hourLines(spans, JSON.parse(row.dataset.days ?? '[]') as string[]);
+    row.querySelector('.cpanel__hours')?.replaceChildren(...lines.map((text) => {
+      const line = document.createElement('span');
+      line.textContent = text;
+      return line;
+    }));
+    row.hidden = !lines.length;
+  });
+}
+
 export function apply(built: Built, c: Contact, root: HTMLElement = document.body): void {
+  if (c.opening_hours) applyHours(root, c.opening_hours);
   if (c.phone && c.phone_e164) {
     replaceHref(root, `tel:${built.e164}`, `tel:${c.phone_e164}`);
     replaceText(root, built.phone, c.phone);

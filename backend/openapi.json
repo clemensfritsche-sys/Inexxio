@@ -739,7 +739,7 @@
           "website"
         ],
         "summary": "Public Contact",
-        "description": "Telefon, E-Mail und Anschrift der Gesellschaft zum Land des Besuchers (sonst des Betreibers).",
+        "description": "Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (sonst des Betreibers).",
         "operationId": "public_contact_api_v1_public_contact_get",
         "parameters": [
           {
@@ -2107,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt.",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2131,6 +2131,24 @@
               "title": "S"
             },
             "description": "Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."
+          },
+          {
+            "name": "nr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen.",
+              "title": "Nr"
+            },
+            "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."
           }
         ],
         "responses": {
@@ -23654,6 +23672,28 @@
             ],
             "title": "Phone"
           },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
           "website": {
             "type": "string",
             "title": "Website",
@@ -23842,6 +23882,38 @@
             ],
             "title": "Phone",
             "description": "Telefon der eigenen Gesellschaft."
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours",
+            "description": "Öffnungszeiten, wie sie auf der Website stehen – «Mo–Fr 07:30–17:00» oder «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»; leer = keine. Nur eigene Gesellschaft.",
+            "examples": [
+              "Mo–Fr 07:30–17:00"
+            ]
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url",
+            "description": "Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.",
+            "examples": [
+              "https://maps.app.goo.gl/AbC123"
+            ]
           },
           "is_own": {
             "anyOf": [
@@ -34826,6 +34898,36 @@
         ],
         "title": "OpenSumOut"
       },
+      "OpeningSpan": {
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Wochentage, 1 = Montag bis 7 = Sonntag."
+          },
+          "opens": {
+            "type": "string",
+            "title": "Opens",
+            "description": "Beginn, z. B. «07:30»."
+          },
+          "closes": {
+            "type": "string",
+            "title": "Closes",
+            "description": "Ende, z. B. «17:00»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "opens",
+          "closes"
+        ],
+        "title": "OpeningSpan",
+        "description": "Offen an diesen Tagen von … bis."
+      },
       "OrderHoursOut": {
         "properties": {
           "object_id": {
@@ -37971,6 +38073,39 @@
         ],
         "title": "ProposedRef"
       },
+      "PublicAddress": {
+        "properties": {
+          "street": {
+            "type": "string",
+            "title": "Street",
+            "description": "Strasse und Hausnummer."
+          },
+          "zip": {
+            "type": "string",
+            "title": "Zip",
+            "description": "Postleitzahl."
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "description": "Ort."
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Land als ISO-Code mit 2 Buchstaben."
+          }
+        },
+        "type": "object",
+        "required": [
+          "street",
+          "zip",
+          "city",
+          "country"
+        ],
+        "title": "PublicAddress",
+        "description": "Die Anschrift in Teilen – für die Angaben der Website an Suchmaschinen."
+      },
       "PublicContact": {
         "properties": {
           "country": {
@@ -38038,6 +38173,35 @@
             },
             "type": "array",
             "title": "Address Lines"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningSpan"
+            },
+            "type": "array",
+            "title": "Opening Hours",
+            "default": []
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
           }
         },
         "type": "object",

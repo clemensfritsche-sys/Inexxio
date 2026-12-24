@@ -190,9 +190,10 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
 function HeadActions({ doc, onDelete }: { doc: Doc; onDelete: () => void }) {
   return (
     <>
-      {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). */}
+      {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). `download` ohne Namen: wie die
+          Datei heisst, sagt der Server (`documents.download_name`), ein Name hier gewänne in manchen Browsern. */}
       {!doc.html && doc.file_url && (
-        <a className="erp-idbtn" href={assetUrl(doc.file_url)} download={doc.filename ?? undefined} target="_blank" rel="noreferrer"
+        <a className="erp-idbtn" href={assetUrl(doc.file_url)} download target="_blank" rel="noreferrer"
           data-tip="Herunterladen" data-tip-pos="bottom" aria-label="Herunterladen"><Download size={14} /></a>
       )}
       <button type="button" className="erp-idbtn erp-idbtn-danger" disabled={!!doc.delete_problem} aria-label="Löschen"

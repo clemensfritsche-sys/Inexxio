@@ -94,7 +94,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     base = summary(doc, docs.status_of(doc, sigs, at, blocks))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
-        file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
+        file_url=docs.erp_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
         pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),

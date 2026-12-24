@@ -354,7 +354,7 @@ export interface paths {
         };
         /**
          * Public Contact
-         * @description Telefon, E-Mail und Anschrift der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
+         * @description Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
          */
         get: operations["public_contact_api_v1_public_contact_get"];
         put?: never;
@@ -849,7 +849,8 @@ export interface paths {
         /**
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
-         *     über die befristete Adresse, die das Dokument ausgibt.
+         *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts.
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -8694,6 +8695,10 @@ export interface components {
             email: string;
             /** Phone */
             phone: string | null;
+            /** Opening Hours */
+            opening_hours?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
             /**
              * Website
              * @default
@@ -8786,6 +8791,18 @@ export interface components {
              * @description Telefon der eigenen Gesellschaft.
              */
             phone?: string | null;
+            /**
+             * Opening Hours
+             * @description Öffnungszeiten, wie sie auf der Website stehen – «Mo–Fr 07:30–17:00» oder «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»; leer = keine. Nur eigene Gesellschaft.
+             * @example Mo–Fr 07:30–17:00
+             */
+            opening_hours?: string | null;
+            /**
+             * Maps Url
+             * @description Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.
+             * @example https://maps.app.goo.gl/AbC123
+             */
+            maps_url?: string | null;
             /**
              * Is Own
              * @description Eine unserer Gesellschaften? Nur ein Admin setzt das.
@@ -14100,6 +14117,27 @@ export interface components {
             count: number;
         };
         /**
+         * OpeningSpan
+         * @description Offen an diesen Tagen von … bis.
+         */
+        OpeningSpan: {
+            /**
+             * Days
+             * @description Wochentage, 1 = Montag bis 7 = Sonntag.
+             */
+            days: number[];
+            /**
+             * Opens
+             * @description Beginn, z. B. «07:30».
+             */
+            opens: string;
+            /**
+             * Closes
+             * @description Ende, z. B. «17:00».
+             */
+            closes: string;
+        };
+        /**
          * OrderHoursOut
          * @description Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe.
          */
@@ -15652,6 +15690,32 @@ export interface components {
             /** Field */
             field?: string | null;
         };
+        /**
+         * PublicAddress
+         * @description Die Anschrift in Teilen – für die Angaben der Website an Suchmaschinen.
+         */
+        PublicAddress: {
+            /**
+             * Street
+             * @description Strasse und Hausnummer.
+             */
+            street: string;
+            /**
+             * Zip
+             * @description Postleitzahl.
+             */
+            zip: string;
+            /**
+             * City
+             * @description Ort.
+             */
+            city: string;
+            /**
+             * Country
+             * @description Land als ISO-Code mit 2 Buchstaben.
+             */
+            country: string;
+        };
         /** PublicContact */
         PublicContact: {
             /** Country */
@@ -15668,6 +15732,14 @@ export interface components {
             email: string | null;
             /** Address Lines */
             address_lines: string[];
+            address?: components["schemas"]["PublicAddress"] | null;
+            /**
+             * Opening Hours
+             * @default []
+             */
+            opening_hours: components["schemas"]["OpeningSpan"][];
+            /** Maps Url */
+            maps_url?: string | null;
         };
         /**
          * PublicDocument
@@ -21390,6 +21462,8 @@ export interface operations {
             query?: {
                 /** @description Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments. */
                 s?: string;
+                /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
+                nr?: number | null;
             };
             header?: never;
             path: {

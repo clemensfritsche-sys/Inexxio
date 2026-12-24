@@ -68,6 +68,14 @@ function offerCatalog(siteUrl) {
 /** Wo wir im Einsatz sind (`site.seo.areaServed`, Ländercodes). */
 const areaServed = () => site.seo.areaServed.map((/** @type {string} */ c) => ({ '@type': 'Country', name: c }));
 
+/** Die Wochentage, wie schema.org sie nennt (1 = Montag … 7 = Sonntag). */
+const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** Öffnungszeiten für Suchmaschinen – dieselben, die auf der Kontaktseite stehen (`site.hours`, aus dem ERP). */
+const openingHours = () => site.hours.map((/** @type {{ days: number[], opens: string, closes: string }} */ s) => ({
+  '@type': 'OpeningHoursSpecification', dayOfWeek: s.days.map((d) => WEEKDAY[d - 1]), opens: s.opens, closes: s.closes,
+}));
+
 /** @param {string} siteUrl */
 export function organization(siteUrl) {
   const a = site.address;
@@ -94,6 +102,9 @@ export function organization(siteUrl) {
       addressCountry: a.country,
     },
     geo: { '@type': 'GeoCoordinates', latitude: site.geo.lat, longitude: site.geo.lng },
+    // Dasselbe Profil zweimal: `hasMap` als Karte, `sameAs` als «das sind auch wir» – so gehören Website und Profil zusammen.
+    hasMap: site.mapsUrl,
+    openingHoursSpecification: openingHours(),
     foundingDate: String(site.history.founded),
     founder: { '@type': 'Person', name: site.people.founder.name },
     areaServed: areaServed(),
@@ -102,7 +113,7 @@ export function organization(siteUrl) {
     contactPoint: [
       { '@type': 'ContactPoint', telephone: site.phone.intl, contactType: 'customer service', areaServed: site.seo.areaServed, availableLanguage: publishedLanguages().map((l) => l.code) },
     ],
-    sameAs: site.seo.sameAs,
+    sameAs: [...site.seo.sameAs, site.mapsUrl],
   });
 }
 

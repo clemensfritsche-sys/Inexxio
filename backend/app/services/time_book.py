@@ -197,16 +197,16 @@ def _proofs(db: Session, oid: int) -> dict[int, Optional[str]]:
     """►►► **Der Nachweis einer Absenz ist ein Dokument im Feld ``time.proof``** ◄◄◄ – an der
     Person, Teil ``time:<Wurzel der Ersatzkette>``. Keine zweite Ablage: «da» heisst, die
     Referenz besteht (``services/fields._proof`` setzt sie). Der Teil ist privat, die Adresse darum befristet."""
-    rows = (db.query(DocumentRef.part, Attachment.id, Attachment.token, Document.viewers)
+    rows = (db.query(DocumentRef.part, Attachment.id, Attachment.token, Document.viewers, Document.object_id)
             .join(Document, Document.id == DocumentRef.document_id)
             .outerjoin(Attachment, Attachment.id == Document.file_id)
             .filter(DocumentRef.object_id == oid, DocumentRef.field == "time.proof",
                     DocumentRef.is_active.is_(True), Document.deleted_at.is_(None)).all())
     out: dict[int, Optional[str]] = {}
-    for part, file_id, token, viewers in rows:
+    for part, file_id, token, viewers, nr in rows:
         head, _, rid = (part or "").partition(":")
         if head + ":" == PROOF_PART and rid.isdigit():
-            out[int(rid)] = attachments.sealed_url(file_id, token, viewers) if token else None
+            out[int(rid)] = attachments.numbered(attachments.sealed_url(file_id, token, viewers), nr) if token else None
     return out
 
 

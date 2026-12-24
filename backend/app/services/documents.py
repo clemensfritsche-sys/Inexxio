@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import io
+import mimetypes
+import os
+import re
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Callable, Iterable, Optional
@@ -179,6 +182,33 @@ def file_urls(db: Session, docs: Iterable[Document]) -> dict[int, str]:
     rows = db.query(Attachment.id, Attachment.token).filter(Attachment.id.in_(list(by_file))).all()
     return {by_file[i].id: attachments.sealed_url(i, t, by_file[i].viewers) if by_file[i].id in closed
             else attachments.public_url_of(t) for i, t in rows}
+
+
+def erp_url(db: Session, doc: Document) -> Optional[str]:
+    """Der Link der Datei **im ERP**: er nennt die Nummer des Dokuments, und die Datei heisst beim Herunterladen
+    danach (``download_name``). Hinaus (Link, Website, Konto) geht ``file_url`` – dort behält sie ihren Namen."""
+    url = file_url(db, doc)
+    return attachments.numbered(url, doc.object_id) if url else None
+
+
+#: Was in einem Dateinamen nicht stehen kann (Windows, macOS, Linux).
+_NOT_IN_NAMES = re.compile(r'[\\/:|]')
+_DROPPED = re.compile(r'[*?"<>\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]')
+_ENDING = re.compile(r"\.[A-Za-z0-9]{1,8}")
+
+
+def download_name(doc: Document, *, closed: bool) -> str:
+    """►► **Wie eine abgelegte Datei heisst, die man aus dem ERP herunterlädt** ◄◄ – «100000149 Rechnung Hydro AG.pdf»: so
+    findet man vom Papier in einem Ordner zurück zum Dokument. Ein vertrauliches nennt nur seine Nummer. Gerechnet beim
+    Ausliefern; die Datei und ihr ursprünglicher Name (``filename``) bleiben, wie sie sind."""
+    words = "" if closed else (doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}")
+    clean = " ".join(_DROPPED.sub(" ", _NOT_IN_NAMES.sub("-", words)).split())
+    if len(clean) > 120:
+        clean = clean[:120].rsplit(" ", 1)[0]
+    ending = os.path.splitext(doc.filename or "")[1]
+    if not _ENDING.fullmatch(ending):
+        ending = mimetypes.guess_extension(doc.mime) or ""
+    return f"{doc.object_id} {clean}".rstrip(" .") + ending.lower()
 
 
 def of_file(db: Session, attachment_id: int) -> Optional[Document]:
