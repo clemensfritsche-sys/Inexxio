@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import article as art
@@ -14,7 +15,7 @@ from ..models import Article, Document, DocumentRef, UserProfile
 from ..schemas.article import (ArticleCheckIn, ArticleCheckOut, ArticleIn, ArticleOut, ArticlePatch,
                                ArticleVersionIn, ArticleVersionOut, DiffOut, GapOut, StepIn, StepOut)
 from ..schemas.common import NamedRef
-from ..services import articles, record_labels, versions
+from ..services import articles, people, record_labels, versions
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
@@ -23,33 +24,33 @@ router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
 def _ref(db: Session, object_id: Optional[int]) -> Optional[NamedRef]:
     if object_id is None:
         return None
-    found = db.query(Article).filter(Article.object_id == object_id).one_or_none()
+    found = articles.by_object_id(db, object_id)
     return NamedRef(object_id=object_id, name=articles.name_of(db, found) if found else "")
 
 
 def _template_ref(db: Session, object_id: Optional[int]) -> Optional[NamedRef]:
     if object_id is None:
         return None
-    return NamedRef(object_id=object_id, name=record_labels.labels(db, [object_id])[object_id].name)
+    return NamedRef(object_id=object_id, name=record_labels.known(db, [object_id])[object_id].name)
 
 
 def _in_field(db: Session, found: Article, field: str) -> dict[Optional[str], NamedRef]:
     """Die Dokumente in einem Pflichtfeld des Artikels, je Teil."""
-    rows = (db.query(DocumentRef.part, Document.object_id, Document.name)
-            .join(Document, Document.id == DocumentRef.document_id)
-            .filter(DocumentRef.object_id == found.object_id, DocumentRef.field == field,
-                    DocumentRef.is_active.is_(True), Document.deleted_at.is_(None)).all())
-    return {part: NamedRef(object_id=nr, name=name or "") for part, nr, name in rows}
+    rows = reading.one("thing", f"field:{field}", found.object_id, lambda ids: reading.grouped(
+        db.query(DocumentRef.object_id.label("thing"), DocumentRef.part, Document.object_id, Document.name)
+        .join(Document, Document.id == DocumentRef.document_id)
+        .filter(DocumentRef.object_id.in_(ids), DocumentRef.field == field,
+                DocumentRef.is_active.is_(True), Document.deleted_at.is_(None)), "thing")) or []
+    return {part: NamedRef(object_id=nr, name=name or "") for _, part, nr, name in rows}
 
 
 def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
     """Der Artikel, wie man ihn sieht – mit dem Zustand jeder Fassung und dem Schloss «Fassung freigeben» (R84)."""
     rows = versions.of(db, found.object_id)
     st = articles.states(db, found, rows)
-    done = articles.confirmations(db, rows)
+    done = versions.confirmations(db, found.object_id)
     ids = {v.released_by for v in rows} | {c.confirmed_by for c in done.values()}
-    who = {u.id: NamedRef(object_id=u.object_id, name=u.display_name or "")
-           for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))} if ids else {}
+    who = {i: NamedRef(object_id=u.object_id, name=u.display_name or "") for i, u in people.by_ids(db, ids).items()}
     steps = _in_field(db, found, articles.STEP_FIELD)
     may = policy.may(viewer, "version.release")
     sent = articles.onshape_states(db, found)
@@ -95,7 +96,10 @@ def list_articles(q: str = Query("", max_length=200, description="Nummer oder Na
                   offset: int = Query(0, ge=0, description="Ab dem wievielten."),
                   db: Session = DB, viewer: UserProfile = Depends(require_employee)):
     """Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft."""
-    return [view(db, a, viewer) for a in articles.listing(db, q, limit, offset)]
+    found = articles.listing(db, q, limit, offset)
+    with reading.once():
+        articles.expect(db, found)
+        return [view(db, a, viewer) for a in found]
 
 
 @router.get("/articles/tags", response_model=list[str])

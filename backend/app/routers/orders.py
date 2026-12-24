@@ -5,6 +5,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import money, order_states
@@ -24,9 +25,9 @@ def view(db: Session, order: Order, *, detail: bool = True, state: Optional[str]
     """Der Auftrag, wie man ihn sieht – Partei, Gesellschaft, Vorlage mit Fassung, Termine; einzeln
     dazu das Schloss von T2 (in der Liste nicht – keine Abfrage je Zeile). ``state`` gibt die Liste mit, einzeln
     liest es ``order_status``."""
-    version, found = orders.version_of(db, order)
+    version = beleg.version_of(db, order.version_id)
     ids = [order.party_object_id, order.company_object_id, order.belongs_to]
-    names = record_labels.labels(db, [i for i in ids if i])
+    names = record_labels.known(db, [i for i in ids if i])
 
     def ref(oid: int) -> NamedRef:
         rec = names.get(oid)
@@ -39,11 +40,11 @@ def view(db: Session, order: Order, *, detail: bool = True, state: Optional[str]
     return OrderOut(
         object_id=order.object_id, title=order.title,
         party=ref(order.party_object_id), company=ref(order.company_object_id),
-        template=NamedRef(object_id=found.object_id, name=version.name), version=version.n,
+        template=NamedRef(object_id=version.thing_object_id, name=version.name), version=version.n,
         business=order.business,
         firm=NamedRef(object_id=firm.object_id, name=sites.legal_name(firm) or "") if firm else None,
         may_buyer=detail and why is None, why_buyer=why,
-        version_nr=version_nr(found.object_id, version.n),
+        version_nr=version_nr(version.thing_object_id, version.n),
         billing=tpl.billing(version.content),
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
@@ -87,8 +88,11 @@ def list_orders(q: str = Query("", max_length=200, description="Nummer oder Tite
                 db: Session = DB, _: UserProfile = Depends(require_employee)):
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft."""
     found = orders.listing(db, q, limit, offset)
-    states = order_status.of(db, found)
-    return [view(db, o, detail=False, state=states[o.id]) for o in found]
+    with reading.once():
+        beleg.expect(found)
+        reading.expect("record", (i for o in found for i in (o.party_object_id, o.company_object_id, o.belongs_to) if i))
+        states = order_status.of(db, found)
+        return [view(db, o, detail=False, state=states[o.id]) for o in found]
 
 
 @router.get("/records/{object_id}/orders", response_model=list[PartyOrderOut])

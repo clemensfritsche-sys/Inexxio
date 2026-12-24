@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..models import Article, CompanySettings, Document, Order, Piece, Template, UserProfile
 from . import lookup, objects, sites
 from .objects import obj_nr
@@ -105,6 +106,11 @@ def labels(db: Session, object_ids: Iterable[int]) -> dict[int, Record]:
             continue
         out.update({oid: Record(oid, t, name) for oid, name in _NAMES[t](db, ids).items()})
     return out
+
+
+def known(db: Session, object_ids: Iterable[int]) -> dict[int, Record]:
+    """``labels`` – im Lesedurchgang (``core/reading``) einmal für alle erwarteten Nummern."""
+    return reading.each("record", "label", object_ids, lambda ids: labels(db, ids))
 
 
 SEARCH_LIMIT = 8

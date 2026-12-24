@@ -26,7 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import competences as comp
 from ..domain import piece as dp
 from ..domain import uses as du
@@ -288,11 +288,13 @@ def of_article(db: Session, article_object_id: int) -> list[Piece]:
 
 def free_by_version(db: Session, article_object_id: int) -> dict[int, Decimal]:
     """Je Fassung der Rest der Stücke «frei bei uns» – für «aufbrauchen» (``domain/article.states``)."""
-    out: dict[int, Decimal] = defaultdict(Decimal)
-    for s in facts_of(db, of_article(db, article_object_id)).values():
-        if s.free:
-            out[s.piece.version_n] += s.rest
-    return dict(out)
+    def many(ids: list[int]) -> dict[int, dict[int, Decimal]]:
+        out: dict[int, dict[int, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+        for s in facts_of(db, db.query(Piece).filter(Piece.article_object_id.in_(ids)).all()).values():
+            if s.free:
+                out[s.piece.article_object_id][s.piece.version_n] += s.rest
+        return out
+    return dict(reading.one("thing", "free", article_object_id, many) or {})
 
 
 def version_locked(db: Session, rows: Iterable[Piece]) -> set[int]:

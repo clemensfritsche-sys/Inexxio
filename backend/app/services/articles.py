@@ -32,7 +32,7 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core import clock, outside, report
+from ..core import clock, outside, reading, report
 from ..domain import article as art
 from ..domain import number
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -65,7 +65,7 @@ def _name(raw: Any) -> str:
 
 
 def get(db: Session, object_id: int) -> Article:
-    found = db.query(Article).filter(Article.object_id == object_id).one_or_none()
+    found = by_object_id(db, object_id)
     if found is None:
         raise NotFound(f"Artikel «{objects.obj_nr(object_id)}» gibt es nicht.", field="article")
     return found
@@ -82,6 +82,20 @@ def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list
             .order_by(Article.id.desc()).offset(offset).limit(limit).all())
 
 
+def expect(db: Session, rows: list[Article]) -> None:
+    """Nach diesen Artikeln wird gleich gefragt (``core/reading.expect``) – sie selbst, was sie ersetzen, die Vorlagen
+    ihrer Fristen und die Aufträge, bis zu denen eine Fassung aufgebraucht wird."""
+    reading.expect("thing", (n for a in rows for n in (a.object_id, a.replaces_object_id) if n))
+    reading.expect("record", (a.deadline_template_id for a in rows if a.deadline_template_id))
+    reading.expect("order_nr", (o for a in rows for o in art.use_up_orders(versions.of(db, a.object_id))))
+
+
+def by_object_id(db: Session, object_id: int) -> Optional[Article]:
+    """Der Artikel zu einer Nummer – oder ``None`` (im Lesedurchgang alle erwarteten zusammen)."""
+    return reading.one("thing", "article", object_id, lambda ids: {
+        a.object_id: a for a in db.query(Article).filter(Article.object_id.in_(ids))})
+
+
 def create(db: Session, actor: UserProfile, name: Any) -> Article:
     """Einen Artikel anlegen – noch ohne Fassung (die erste gibt ``release`` frei)."""
     found = Article(object_id=objects.next_object_id(db, "article"), name=_name(name), created_by=actor.id)
@@ -92,7 +106,11 @@ def create(db: Session, actor: UserProfile, name: Any) -> Article:
 
 def successor(db: Session, found: Article) -> Optional[Article]:
     """Der Artikel, der diesen ersetzt («ersetzt durch», R20) – abgeleitet aus dem Nachfolger."""
-    return db.query(Article).filter(Article.replaces_object_id == found.object_id).one_or_none()
+    def many(ids: list[int]) -> dict[int, Article]:
+        rows = {a.replaces_object_id: a for a in db.query(Article).filter(Article.replaces_object_id.in_(ids))}
+        reading.expect("thing", (a.object_id for a in rows.values()))      # gleich danach: wie heisst er?
+        return rows
+    return reading.one("thing", "successor", found.object_id, many)
 
 
 def name_problem(db: Session, found: Article) -> Optional[str]:
@@ -171,17 +189,10 @@ def update(db: Session, found: Article, fields: dict[str, Any]) -> Article:
 
 # ─── Fassungen und ihr Zustand ─────────────────────────────────────────────────────────────────────
 
-def confirmations(db: Session, rows: list[Version]) -> dict[int, VersionConfirmation]:
-    ids = [v.id for v in rows]
-    if not ids:
-        return {}
-    return {c.version_id: c for c in db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(ids))}
-
-
 def states(db: Session, found: Article, rows: Optional[list[Version]] = None) -> dict[int, art.State]:
     """Der Zustand jeder Fassung (gültig · wartet · aufbrauchen · gesperrt · nie gültig) – abgeleitet."""
     rows = rows if rows is not None else versions.of(db, found.object_id)
-    done = confirmations(db, rows)
+    done = versions.confirmations(db, found.object_id)
     seen = [art.Seen(v.id, v.n, dict(v.content), v.id in done) for v in rows]
     from . import pieces
     return art.states(objects.obj_nr(found.object_id), seen, clock.today(),
@@ -194,7 +205,12 @@ def _finished(db: Session, order_ids: set[int]) -> set[int]:
         return set()
     from ..models.process import Order
     from . import steps
-    return {o.object_id for o in db.query(Order).filter(Order.object_id.in_(order_ids)) if steps.finished(db, o)}
+
+    def many(ids: list[int]) -> dict[int, bool]:
+        rows = db.query(Order).filter(Order.object_id.in_(ids)).all()
+        reading.expect("order", (o.id for o in rows))
+        return {o.object_id: steps.finished(db, o) for o in rows}
+    return {nr for nr, done in reading.each("order_nr", "finished", order_ids, many).items() if done}
 
 
 def use_up_order_problem(db: Session, change: art.Change) -> Optional[tuple[str, str]]:
@@ -372,11 +388,11 @@ def _write_number(nr: str, n: int, url: str, part: str) -> tuple[str, dict[str, 
 def onshape_states(db: Session, found: Article) -> dict[int, tuple[str, str]]:
     """►► **Was mit der Nummer in Onshape geschah** – je Fassung das jüngste Ereignis: (``written`` · ``failed``,
     Satz). Abgeleitet aus dem Log, nie gespeichert. ◄◄"""
-    rows = (db.query(Log.event, Log.payload).filter(Log.object_id == found.object_id,
-                                                     Log.event.in_((ONSHAPE_DONE, ONSHAPE_FAILED)))
-            .order_by(Log.id).all())
+    rows = reading.one("thing", "onshape", found.object_id, lambda ids: reading.grouped(
+        db.query(Log.object_id, Log.event, Log.payload)
+        .filter(Log.object_id.in_(ids), Log.event.in_((ONSHAPE_DONE, ONSHAPE_FAILED))).order_by(Log.id), "object_id")) or []
     out: dict[int, tuple[str, str]] = {}
-    for event, payload in rows:
+    for _, event, payload in rows:
         n = (payload or {}).get("n")
         if not isinstance(n, int):
             continue

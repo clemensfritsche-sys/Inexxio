@@ -89,7 +89,8 @@ app/
 │                       signed.py (signierte Links, LINK_SECRET) ·
 │                       oidc.py (der Takt: Google-Token prüfen, require_tick) ·
 │                       reading.py (ein Lesedurchgang `once` – `tasks.collect`: Zeiterfassung,
-│                       Personalangaben, Abrechnungen, Personen je Frage einmal; ausserhalb frisch)
+│                       Personalangaben, Abrechnungen, Personen je Frage einmal; die Listen Artikel, Vorlagen,
+│                       Aufträge: `expect` · `one` · `each`, eine Abfrage für alle Zeilen; ausserhalb frisch)
 ├── domain/           ← der fachliche Kern: KEINE DB, KEINE Services
 │   ├── log.py        ← das Log: Funktionen und Trigger (wer handelt, Zeilen, Ereignisse,
 │   │                   unveränderlich, Schwärzen, Siegel), OBJECT (Tabelle → Ding),

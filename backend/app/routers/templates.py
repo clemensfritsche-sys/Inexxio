@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import policy
@@ -10,7 +11,7 @@ from ..domain import template as tpl
 from ..models import Template, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.process import TemplateIn, TemplateOut, TemplatePatch, VersionIn, VersionOut
-from ..services import templates, versions
+from ..services import people, templates, versions
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["templates"])
@@ -20,10 +21,9 @@ def _versions_out(db: Session, found: Template, viewer: UserProfile) -> list[Ver
     """Die Fassungen mit Zustand und – an einer wartenden – «Bestätigen» (T9, E11)."""
     from ..domain import article as art
     all_versions = versions.of(db, found.object_id)
-    confirmed = templates.confirmed_ids(db, [v.id for v in all_versions])
+    confirmed = {i: c.confirmed_by for i, c in versions.confirmations(db, found.object_id).items()}
     ids = {v.released_by for v in all_versions} | set(confirmed.values())
-    who = {u.id: NamedRef(object_id=u.object_id, name=u.display_name or "")
-           for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))} if ids else {}
+    who = {i: NamedRef(object_id=u.object_id, name=u.display_name or "") for i, u in people.by_ids(db, ids).items()}
     states = templates.states(db, found.object_id)
     second = templates.needs_second(db, found.object_id)
     out = []
@@ -62,7 +62,10 @@ def list_templates(q: str = Query("", max_length=200, description="Nummer oder N
                    offset: int = Query(0, ge=0, description="Ab dem wievielten."),
                    db: Session = DB, viewer: UserProfile = Depends(require_employee)):
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft."""
-    return [view(db, t, viewer) for t in templates.listing(db, q, limit, offset)]
+    found = templates.listing(db, q, limit, offset)
+    with reading.once():
+        reading.expect("thing", (t.object_id for t in found))
+        return [view(db, t, viewer) for t in found]
 
 
 @router.post("/templates", response_model=TemplateOut, status_code=201)
