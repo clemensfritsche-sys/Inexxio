@@ -5,7 +5,7 @@
   ein Rechnungspapier, Zahlungsdienst bereit, mehr als die Toleranz offen; ``offer`` ist dieselbe Regel
   als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlung an (Stripe Embedded
   Checkout: das Zahlfeld steht **auf unserer Seite**, über den offenen Betrag in der Währung der Rechnung;
-  Metadaten Gesellschaft, Beleg, Rechnung), ``returned`` liest nach der Rückkehr nur ihren Stand.
+  Metadaten Gesellschaft, Beleg, Rechnung; offen eine halbe Stunde, ein neues Zahlfeld schliesst das frühere), ``returned`` liest nach der Rückkehr nur ihren Stand.
 * ``handle_webhook`` – die **Signatur** prüfen; ``checkout.session.completed`` mit ``paid`` bucht
   über ``payments.record`` (Weg ``online``, Referenz = Kennung der Zahlung, ohne Person, Quelle
   ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr (``returned`` liest nur). Eine zweite
@@ -238,6 +238,12 @@ def offer(db: Session, doc: Document) -> Optional[dict[str, str]]:
 #: **Das Zahlfeld steht auf unserer Seite** (Stripe Embedded Checkout; der Name des Modus ab der API-Fassung
 #: 2026-09-30, vorher ``embedded``). Es gibt nur diese eine Art – keine gehostete Bezahlseite daneben.
 UI_MODE = "embedded_page"
+#: So lange ist ein Zahlfeld offen: 30 Minuten, das Kürzeste, was der Dienst annimmt – mit einer Minute Luft, weil er ab
+#: seiner eigenen Uhr zählt und ein kürzeres abweist.
+OPEN_SECONDS = 31 * 60
+_SESSION_SQL = text("SELECT payload ->> 'session' FROM log WHERE event = 'money.checkout' AND object_id = :place "
+                    "AND payload ->> 'invoice' = :nr AND at > now() - make_interval(secs => :seconds) "
+                    "ORDER BY id DESC LIMIT 1")
 #: Wie eine Kennung einer Bezahlung aussieht – was sonst in der Adresse steht, fragt den Dienst nicht.
 _SESSION_ID = re.compile(r"cs_(test|live)_[A-Za-z0-9]{1,200}")
 
@@ -261,6 +267,7 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
     email = _email_of(db, voucher)
     if email:
         extra["customer_email"] = email
+    before = _last_session(db, place := payments.place_of(db, voucher), nr)
     with _speaking("Bezahlung mit Karte vorbereiten"):
         session = stripe.checkout.Session.create(
             mode="payment", ui_mode=UI_MODE, client_reference_id=nr, metadata=meta,
@@ -269,13 +276,30 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
                 "product_data": {"name": f"Rechnung {nr}"}}}],
             payment_intent_data={"metadata": meta, "description": f"Rechnung {nr}"},
             adaptive_pricing={"enabled": False}, locale=lang if lang in LOCALES else "de",
-            redirect_on_completion="always",
+            redirect_on_completion="always", expires_at=int(clock.utcnow().timestamp()) + OPEN_SECONDS,
             return_url=f"{back}&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}", **extra)
-    secret = str(_plain(session).get("client_secret") or "")
+    made = _plain(session)
+    secret = str(made.get("client_secret") or "")
     if not secret:
         raise Conflict(STRIPE_TROUBLE)
-    events.event(db, "money.checkout", payments.place_of(db, voucher), {"invoice": nr})
+    if before:
+        _close(stripe, before)
+    events.event(db, "money.checkout", place, {"invoice": nr, "session": made.get("id")})
     return {"client_secret": secret, "publishable_key": get_settings().stripe_publishable_key}
+
+
+def _last_session(db: Session, place: int, nr: str) -> Optional[str]:
+    """Die Kennung der jüngsten Bezahlung dieser Rechnung – nur solange ihr Zahlfeld noch offen sein kann."""
+    return db.execute(_SESSION_SQL, {"place": place, "nr": nr, "seconds": OPEN_SECONDS}).scalar()
+
+
+def _close(stripe: Any, session_id: str) -> None:
+    """Das frühere Zahlfeld derselben Rechnung schliessen: bezahlt wird im neuen. Ist es schon bezahlt oder abgelaufen, weist
+    der Dienst das ab – das neue gilt trotzdem."""
+    try:
+        stripe.checkout.Session.expire(session_id)
+    except Exception as exc:  # noqa: BLE001 – ein altes Zahlfeld hält das neue nie auf
+        log.info("Zahlungsdienst: früheres Zahlfeld nicht geschlossen – %s", type(exc).__name__)
 
 
 #: Die Sprachen der Seite – Stripe spricht sie alle (``locale``).

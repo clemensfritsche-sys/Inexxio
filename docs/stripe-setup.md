@@ -43,7 +43,7 @@ restricted key** genau diese Rechte setzen, alles andere «None»:
 
 | Bereich | Recht | wofür |
 |---|---|---|
-| Checkout Sessions | **Write** | `stripe.checkout.Session.create` (`stripe_pay.checkout`) und `retrieve` (`returned`) – Write schliesst Read ein |
+| Checkout Sessions | **Write** | `stripe.checkout.Session.create` (`stripe_pay.checkout`) und `retrieve` (`returned`), `expire` (`_close`: das frühere Zahlfeld) – Write schliesst Read ein |
 | Charges | **Read** | was eine Zahlung ist, lesen (Erstattungen einer Zahlung) |
 | Refunds | **Write** | «Mit Karte erstatten» (`stripe.Refund.create`, `stripe_pay.card_refund`) und die Erstattungen einer Zahlung lesen (`Refund.list` im Webhook) |
 
@@ -318,7 +318,8 @@ nicht (`stripe_pay.offer` gibt `None`).
    Zahlung ist eingegangen und wird verbucht.»; der Knopf ist weg.
 5. Der **Webhook** bucht – nicht der Browser: am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz.
    Bleibt sie aus, im Dashboard unter Webhooks nachsehen (§3).
-6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da.
+6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da. Ein Zahlfeld gilt 30 Minuten;
+   ein neues schliesst das vorige derselben Rechnung.
 7. Mit `?lang=fr` geöffnet spricht das Zahlfeld Französisch, und die Rückkehr bleibt französisch.
 
 ## Was es bewusst NICHT gibt
