@@ -30,8 +30,8 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   in `Magazine` (zwei Spalten
   versetzt, schmal zum Wischen: Katalog, Situationen) ·
   `ServiceTiers` (die drei Stufen als Treppe) · `FactGrid` (Sätze an Haarlinien) · `fahrzeug/*`, `kran/*`;
-  Zeichnungen per Schlüssel über `lib/illustrations.ts`. Dazu `FaqStage` (höchstens 5 Fragen je
-  Bereichsseite; links ein Bild zur offenen Frage, rechts die Fragen als Liste mit feinen Linien, alle
+  Zeichnungen per Schlüssel über `lib/illustrations.ts`. Dazu `FaqStage` (höchstens 10 Fragen je
+  Seite; links ein Bild zur offenen Frage, rechts die Fragen als Liste mit feinen Linien, alle
   zu → Grundbild; schmal steht das Bild direkt über der offenen Frage) und `ContactSection` (Karte als Grund, Anfrage in zwei
   Schritten, ohne Springen; auf Wunsch eine Foto-Hilfe `hint` unter dem Formular) und `CallPanel`
   (dunkle Karte für den direkten Weg: Notfall auf /service, Bewerbung auf /karriere). Auch Service,

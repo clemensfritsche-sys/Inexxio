@@ -422,18 +422,16 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
    Cloud-Umgebung nicht pushen und sind auf dem Remote nicht nachweisbar.
 
 ## Lokale Entwicklung
+Schritt für Schritt, auch was die Anmeldung lokal braucht: `README.md`. Kurz:
 ```bash
-# Backend
-cd backend && pip install --require-hashes -r requirements.lock
-uvicorn app.main:app --reload --port 8000
+docker compose up -d                          # PostgreSQL 16 mit pgvector (Migration 170), Datenbank inexxio_local
+cp .env.example backend/.env                  # gelesen wird backend/.env
+cd backend && pip install --require-hashes -r requirements.lock && alembic upgrade head
+cd backend && uvicorn app.main:app --reload --port 8000
 
 # Website, danach Frontend (ohne Website-Build sind Kopf/Fuss Platzhalter)
 cd website && npm install && npm run build
 cd frontend && npm install && npm run dev
-
-# Datenbank
-createdb inexxio_local
-cd backend && alembic upgrade head
 ```
 
 ## Deployment
