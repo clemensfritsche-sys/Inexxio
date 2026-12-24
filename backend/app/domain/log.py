@@ -128,7 +128,7 @@ def append_only_sql() -> str:
 EXEMPT = {
     "log": "das Log selbst (unveränderlich, eigener Trigger)",
     "log_seal": "die Siegel des Logs (unveränderlich, eigener Trigger)",
-    "ai_memory": "Bedeutungs-Zahlen (Fälle, Notizen, Dokumente) – eine Ableitung (``memory``)",
+    "ai_memory": "Bedeutungs-Zahlen (Notizen, Dokumente) – eine Ableitung (``memory``)",
     "site_hits": ("die Website-Statistik – Aufrufe ohne IP und ohne Datensatz, viele je Tag "
                   "(``site_stats``)"),
     "site_salts": "der Schlüssel eines Tages der Website-Statistik – geheim, nach dem Tag gelöscht",

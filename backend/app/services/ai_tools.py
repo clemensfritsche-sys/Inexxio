@@ -19,7 +19,7 @@ Vier Werkzeuge, alle **nur lesend** (``tools_for``):
   bei einem Dokument Text und Stichworte – nur, wenn der Betrachter es sehen darf (``access.may``);
 * ``history`` – die neuesten Einträge seines Verlaufs (``history.page`` mit dem Betrachter:
   Dokumente nach ``access``, die Zeiterfassung nur selbst/Admin);
-* ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente, Fälle –
+* ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente –
   der Index hält nur Offenes).
 
 Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, ändern, weglegen – EINE Stelle für das «+» und
@@ -194,8 +194,8 @@ def tools_for(db: Session, viewer: Optional[UserProfile] = None) -> list[Tool]:
                         "Notizen, Dokumente, Änderungen.",
              {"object_id": {"type": "integer", "description": "9-stellige Objektnummer"}},
              lambda a: history(db, viewer, a.get("object_id")), doing="liest den Verlauf von"),
-        Tool("wissen", "Sucht im Wissen der Firma nach Bedeutung (nicht nach Wörtern): Notizen, "
-                       "Dokumente und frühere Entscheide – je Treffer Datum, Datensatz, Inhalt. "
+        Tool("wissen", "Sucht im Wissen der Firma nach Bedeutung (nicht nach Wörtern): Notizen und "
+                       "Dokumente – je Treffer Datum, Datensatz, Inhalt. "
                        "Für «gab es das schon?», «wie war das damals?».",
              {"frage": {"type": "string", "description": "Worum es geht, in eigenen Worten"}},
              lambda a: _knowledge(db, a.get("frage")), doing="sucht im Wissen:"),
