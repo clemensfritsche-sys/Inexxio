@@ -174,7 +174,7 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
     """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?
     Ist alles gratis (Positionen mit Total 0), gibt es nichts anzuzahlen – die Arbeit wartet nur auf die Zusage."""
     from . import offers, payments
-    events = beleg.billed(db, voucher)
+    events = beleg.counted(db, voucher)
     deposits = [e for e in events if e.kind == money.DEPOSIT]
     accepted = offers.agreed(db, voucher)
     if not deposits or voucher is None:
@@ -182,7 +182,9 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
                 "deposited": voucher is not None and beleg.free(db, voucher)}
     b = payments.balance_of(db, voucher)
     total = sum((Decimal(issued_out(db, e)["gross"]) for e in deposits), Decimal(0))
-    left = money.deposit_open(total, b.claimed, b.open)
+    # Was ganz gutgeschrieben ist, hat nichts beglichen – es zählt auch nicht als gestellt.
+    void = sum((Decimal(issued_out(db, e)["gross"]) for e in beleg.billed(db, voucher) if e not in events), Decimal(0))
+    left = money.deposit_open(total, b.claimed - void, b.open)
     first = issued_out(db, deposits[0])
     return {"accepted": accepted, "deposited": left <= money.TOLERANCE,
             "deposit": money.Deposit(number=first["number"], open=left, currency=voucher.currency)}
@@ -249,9 +251,9 @@ def common_field(db: Session, order: Order, voucher: Voucher, why: str) -> Optio
 
 
 def earlier(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
-    """►► **Die früheren Anzahlungs- und Teilrechnungen** eines Belegs – Art, Nummer, Datum, Brutto und
+    """►► **Die früheren Anzahlungs- und Teilrechnungen** eines Belegs, die noch zählen (``money.counted``) – Art, Nummer, Datum, Brutto und
     ihre Zeilen je Satz (``code, rate, word, net, tax``) – das «Abzüglich» der Schlussrechnung. ◄◄"""
-    events = [e for e in beleg.billed(db, voucher) if e.kind in money.EARLIER_KINDS]
+    events = [e for e in beleg.counted(db, voucher) if e.kind in money.EARLIER_KINDS]
     if not events:
         return []
     lines: dict[int, list[MoneyLine]] = {e.id: [] for e in events}
@@ -337,7 +339,7 @@ def credited(db: Session, voucher: Voucher, own: Decimal) -> list[dict[str, Any]
     found = payments.receipts(db, voucher)
     if not found:
         return []
-    amounts = [Decimal(issued_out(db, e)["gross"]) for e in beleg.billed(db, voucher)]
+    amounts = [Decimal(issued_out(db, e)["gross"]) for e in beleg.counted(db, voucher)]
     return money.credit_receipts(found, [*amounts, own], voucher.currency)[-1]
 
 
@@ -772,7 +774,7 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     if offers.acceptance_of(db, voucher) is None and (kind == money.DEPOSIT or before != "nothing"):
         return f"Eine {word} kommt nach der Zusage – zuerst die Offerte annehmen lassen."
     if kind == money.PARTIAL and before == tpl.DEPOSIT and not any(
-            e.kind == money.DEPOSIT for e in beleg.billed(db, voucher)):
+            e.kind == money.DEPOSIT for e in beleg.counted(db, voucher)):
         return (f"Bei «{tpl.WORDS['billing'][tpl.DEPOSIT]}» ist die erste Rechnung nach der Zusage die "
                 "Anzahlung – zuerst die Anzahlungsrechnung stellen.")
     if billable(db, voucher) <= 0:

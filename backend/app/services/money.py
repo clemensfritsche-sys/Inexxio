@@ -131,6 +131,28 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     return [e for e in events_of(db, voucher) if e.kind in money.INVOICE_KINDS]
 
 
+def counted(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """►►► **Die Rechnungen, die noch zählen** (R61) – ``billed`` ohne die, die **ganz** gutgeschrieben sind. ◄◄◄
+    Eine ganz gutgeschriebene Anzahlungs- oder Teilrechnung ist, als wäre sie nie gestellt: die Schlussrechnung zieht
+    sie nicht ab, sie macht Platz für eine neue, und eine Anzahlung ist wieder zu stellen. Eine Teilgutschrift ist
+    ein Nachlass – die Rechnung zählt weiter ganz. Was die Schlussrechnung schon abgezogen hat, zählt weiter: wird es
+    danach gutgeschrieben, mindert das nur noch das Geld. Gelesen aus den Gutschriften, nie aus dem Rest: eine
+    Ausbuchung nimmt eine Rechnung nicht zurück."""
+    found = billed(db, voucher)
+    credits = [e for e in events_of(db, voucher) if e.kind == money.CREDIT] if found else []
+    if not credits:
+        return found
+    lines = event_lines(db, [e.id for e in (*found, *credits)])
+    gross = {i: sum((ln.net + ln.tax for ln in rows), Decimal(0)) for i, rows in lines.items()}
+
+    def stands(e: MoneyEvent, until: Optional[int] = None) -> bool:
+        mine = [gross[c.id] for c in credits if c.credits_id == e.id and (until is None or c.id < until)]
+        return not mine or sum(mine) != gross[e.id]
+
+    final = next((e.id for e in reversed(found) if e.kind == money.INVOICE and stands(e)), None)
+    return [e for e in found if stands(e, None if e.kind == money.INVOICE else final)]
+
+
 def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     """Die Geldereignisse eines Belegs, in ihrer Reihenfolge."""
     if voucher is None:

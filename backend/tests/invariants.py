@@ -205,7 +205,7 @@ def i21(db: Session) -> list[str]:
 
 @_check("I22", "Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung je Satz",
         "R61 – je Beleg mit Schlussrechnung: Σ Netto und Σ Steuer der Zeilen aller Rechnungen (Anzahlung, "
-        "Teil, Schluss) je Steuercode = die Aufteilung der Positionen am Steuertag der Schlussrechnung "
+        "Teil – ohne die, die davor ganz gutgeschrieben wurden –, Schluss) je Steuercode = die Aufteilung der Positionen am Steuertag der Schlussrechnung "
         "(``domain/money.split``), auf den Rappen.")
 def i22(db: Session) -> list[str]:
     from decimal import Decimal
@@ -214,7 +214,7 @@ def i22(db: Session) -> list[str]:
     from app.models import Voucher, VoucherLine
 
     finals = db.execute(text("""
-        SELECT e.voucher_id, e.tax_point FROM money_events e
+        SELECT e.id, e.voucher_id, e.tax_point FROM money_events e
          WHERE e.kind = 'invoice' AND EXISTS (
                SELECT 1 FROM money_events d WHERE d.voucher_id = e.voucher_id
                   AND d.kind IN ('deposit', 'partial'))
@@ -230,8 +230,12 @@ def i22(db: Session) -> list[str]:
         got = {r["tax_code"]: (r["net"], r["tax"]) for r in db.execute(text("""
             SELECT l.tax_code, sum(l.net) AS net, sum(l.tax) AS tax FROM money_lines l
               JOIN money_events e ON e.id = l.money_event_id
-             WHERE e.voucher_id = :v AND e.kind IN ('invoice', 'deposit', 'partial')
-             GROUP BY 1"""), {"v": voucher.id}).mappings()}
+             WHERE e.voucher_id = :v AND (e.id = :f OR (e.kind IN ('deposit', 'partial') AND e.id < :f
+                   -- vor der Schlussrechnung ganz gutgeschrieben: zählt nicht mehr
+                   AND (SELECT coalesce(sum(x.net + x.tax), 0) FROM money_lines x WHERE x.money_event_id = e.id)
+                       <> (SELECT coalesce(sum(y.net + y.tax), 0) FROM money_lines y JOIN money_events c
+                             ON c.id = y.money_event_id WHERE c.kind = 'credit' AND c.credits_id = e.id AND c.id < :f)))
+             GROUP BY 1"""), {"v": voucher.id, "f": f["id"]}).mappings()}
         for code in sorted(set(whole) | set(got)):
             want = whole.get(code, (Decimal(0), Decimal(0)))
             have = got.get(code, (Decimal(0), Decimal(0)))

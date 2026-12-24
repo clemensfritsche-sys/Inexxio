@@ -100,6 +100,21 @@ def bills(db: Session, voucher: Optional[Voucher]) -> list[Bill]:
     return out
 
 
+def credit_effect(db: Session, voucher: Optional[Voucher], bill: Bill) -> tuple[Optional[str], Optional[str]]:
+    """►► **Was eine Gutschrift zu einer Anzahlungs- oder Teilrechnung an der Schlussrechnung ändert** – (ganz, ein
+    Teil), je ein Satz am Formular; an jeder anderen Rechnung keiner. Ganz: sie zählt nicht mehr (``money.counted``);
+    ein Teil: ein Nachlass, die Schlussrechnung zieht sie trotzdem ganz ab. ◄◄"""
+    if bill.event.kind not in money.EARLIER_KINDS or not bill.left:
+        return None, None
+    name = f"{bill.word} {bill.number}"
+    if beleg.issued(db, voucher):
+        done = f"Die Schlussrechnung hat die {name} schon abgezogen – die Gutschrift ist ein Nachlass auf den Auftrag."
+        return done, done
+    return (f"Danach zählt die {name} nicht mehr: die Schlussrechnung zieht sie nicht ab, und du kannst sie neu stellen.",
+            f"Ein Teil ist ein Nachlass auf den Auftrag: die Schlussrechnung zieht die {name} trotzdem ganz ab. War der "
+            f"Betrag falsch, schreibe die ganze Rechnung gut und stelle sie neu.")
+
+
 def lines_left(db: Session, voucher: Voucher, bill: Bill) -> list[money.LineLeft]:
     """►► **Je Position, was noch gutschreibbar ist** – nur an der Rechnung mit Positionen (Schluss bzw.
     Einzelrechnung): Menge − gutgeschriebene Mengen, Netto − jedes gutgeschriebene Netto; der Satz der
@@ -683,8 +698,10 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
         row = invoices.issued_out(db, b.event)
         why = credit_problem(db, voucher, b) or who
         assert voucher is not None
+        whole, part = credit_effect(db, voucher, b)
         row.update({"credited": cur.money(b.credited, voucher.currency),
                     "credit_left": b.left, "may_credit": why is None, "credit_why": why,
+                    "credit_whole": whole, "credit_part": part,
                     "lines_left": [{"line": x.id, "pos": x.pos, "text": x.text, "unit": x.unit,
                                     "quantity": money.qty_text(x.quantity),
                                     "net": cur.money(x.net, voucher.currency)}

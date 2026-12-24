@@ -639,6 +639,10 @@ class IssuedOut(BaseModel):
                                           "(nur an der Rechnung mit Positionen).")
     may_credit: bool = False
     credit_why: Optional[str] = Field(None, description="Warum keine Gutschrift geht (leer: sie geht).")
+    credit_whole: Optional[str] = Field(None, description="Nur an einer Anzahlungs- oder Teilrechnung: was eine "
+                                        "Gutschrift über den ganzen Rest an der Schlussrechnung ändert.")
+    credit_part: Optional[str] = Field(None, description="Nur an einer Anzahlungs- oder Teilrechnung: was eine "
+                                       "Gutschrift über einen Teil bedeutet (Nachlass).")
     reminders: list[ReminderOut] = Field(default_factory=list, description="Die gestellten Mahnungen.")
     reminder: Optional[NextReminderOut] = Field(None, description="Die nächste Stufe; leer = keine mehr bzw. "
                                                 "nichts offen.")
