@@ -18,7 +18,18 @@ os.environ.setdefault("LINK_SECRET", "test-schluessel")
 
 import pytest  # noqa: E402
 
-from tests import factories, runner  # noqa: E402
+from tests import factories, parts, runner  # noqa: E402
+
+#: Die Dateien der **anderen** Teile (``tests/parts``); leer, wenn alles läuft.
+ELSEWHERE = set(parts.all_files()) - parts.files_of(parts.PART) if parts.PART else set()
+
+
+def pytest_ignore_collect(collection_path):
+    return True if collection_path in ELSEWHERE else None
+
+
+def pytest_report_header():
+    return f"Teil {parts.PART}: ohne {len(ELSEWHERE)} Dateien der anderen Teile" if parts.PART else None
 
 
 def pytest_sessionstart(session):

@@ -346,8 +346,9 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 ## Tests und CI
 - Das Gate steht **einmal** in `.github/workflows/quality.yml`: auf jedem Push eines
   Feature-Branches und vor Dev- **und** Prod-Deploy (nicht auf Pull Requests – der Release-PR
-  wäre ein dritter Lauf desselben Codes); drei Jobs parallel
-  (mit pip-/npm-Cache). Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
+  wäre ein dritter Lauf desselben Codes); die Jobs laufen parallel
+  (mit pip-/npm-Cache), die Backend-Tests in zwei Teilen mit je eigener Datenbank – welche Datei wo läuft,
+  rechnet `tests/parts.py` aus der Dateiliste. Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
   nur über `lib/when`, Rollen nur über `isStaff`, kein `disabled={busy}` an Feldern) ·
   `npm test` · Build; Backend `ruff check` (nur F-Regeln, `backend/ruff.toml`), `pytest
   tests/ -rs` mit `INEXXIO_REQUIRE_DB=1` (ohne DB ein Fehler, kein stiller Skip; das Schema
@@ -440,7 +441,7 @@ cd backend && alembic upgrade head
   Artefakt **gleichzeitig** → erst wenn beide grün: Backend nach Cloud Run + `check-schema.sh` →
   Hosting genau dieses Artefakts); `deploy-dev.yml` und `deploy-prod.yml` rufen ihn nur mit den
   Werten ihrer Umgebung auf (Prod nach der Freigabe). Die umgerechneten Bilder der Website liegen
-  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Rund 4–5 Minuten.
+  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Wie lange er dauert, bestimmen die Backend-Tests.
 - **Staging (Dev)**: Push auf `develop`. Cloud Run `inexxio-backend-dev` (europe-west6, min 0 / max 2),
   Firebase Hosting `inexxio-dev` → https://inexxio-dev.web.app; nie indexiert (X-Robots-Tag).
 - **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann manuelle Freigabe (Environment `production`); setzt den
