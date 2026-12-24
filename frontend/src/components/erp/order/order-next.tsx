@@ -18,17 +18,19 @@ import type { IssuedInvoice, Order, OrderMoney as Money } from '@/types';
 
 /**
  * ►►► **Als Nächstes** (E5 Runde 2, C2) – genau EINE Handlung schwarz, alles andere, was in dieser Stufe
- * geht, hinter «Weitere ▾». ◄◄◄ Was geht, sagt der Server (`may_*`); was erst später geht, steht nicht da.
+ * geht, hinter «Weitere ▾» (ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» gleich daneben). ◄◄◄ Was geht, sagt der Server (`may_*`); was erst später geht, steht nicht da.
  * Welche Handlung vorne steht: zuerst die Stufe des Servers (`next`: Offerte · Zusage · Anzahlung ·
  * Rechnung), sonst der Zahlungsbefehl, die fällige Mahnung, die Zahlung, die Rückzahlung. Geht die Stufe
  * noch nicht, steht ihr Schloss mit dem Satz des Servers (R84). Ein Formular zugleich (`order-form`): ist
- * eines offen, steht es hier statt der Knöpfe – oder, liegt es in einer Zeile, treten die Knöpfe zurück.
+ * eines offen, steht es hier statt der Knöpfe – oder, liegt es in einer Zeile, steht das mit einem Satz hier.
  */
 
 interface Act {
   key: string; label: string; icon: LucideIcon; tip?: string;
-  /** Nie vorne – nur unter «Weitere» (ablehnen, Teilrechnung, ausbuchen, behalten, stornieren, Zahlung ohne Offenes). */
+  /** Nie vorne – nur unter «Weitere» (ablehnen, Teilrechnung, ausbuchen, stornieren, Zahlung ohne Offenes). */
   aside?: boolean;
+  /** Steht neben der ersten Handlung, nicht unter «Weitere» – bei zu viel bezahltem Geld ist beides gleich naheliegend. */
+  beside?: boolean;
   /** Eine Handlung ohne Formular (Überzahlung behalten). */
   now?: () => void;
 }
@@ -51,14 +53,14 @@ function actsOf(money: Money, keep: () => void): Act[] {
       tip: `Rechnung ${collect.number} – dreimal gemahnt, die Frist ist vorbei` },
     !!remind && { key: `remind:${remind.number}`, label: remind.reminder!.word, icon: Mail, tip: `Zu Rechnung ${remind.number}` },
     money.may_pay && owed && { key: 'pay', label: money.pay_word, icon: Banknote },
-    money.may_refund && { key: 'refund', label: 'Rückzahlung erfassen', icon: Redo2, aside: money.may_keep,
+    money.may_refund && { key: 'refund', label: 'Rückzahlung erfassen', icon: Redo2, beside: money.may_keep,
       tip: 'Geld geht an die Partei zurück – Überweisung, bar oder Karte am Terminal.' },
     money.may_reject && { key: 'reject', label: 'Ablehnung erfassen', icon: Ban, aside: true },
     money.may_partial && { key: 'partial', label: `${PAPER_WORDS.partial} stellen`, icon: CircleDollarSign, aside: true },
     money.may_pay && !owed && { key: 'pay', label: money.pay_word, icon: Banknote, aside: true },
     money.may_write_off && { key: 'writeoff', label: 'Rest ausbuchen', icon: XCircle, aside: true,
       tip: 'Der offene Rest je Steuersatz – Entgeltsminderung' },
-    money.may_keep && { key: 'keep', label: 'Überzahlung behalten', icon: HandCoins, aside: true,
+    money.may_keep && { key: 'keep', label: 'Überzahlung behalten', icon: HandCoins, beside: true,
       tip: 'Das Zuviel wird Entgelt, je Steuersatz', now: keep },
     money.may_cancel && !money.cancelled && { key: 'cancel', label: 'Auftrag stornieren', icon: Ban, aside: true,
       tip: 'Jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung «Stornogebühr» – nicht zurückzunehmen' },
@@ -84,7 +86,7 @@ function mainOf(money: Money, acts: Act[], lock: string | null): Act | null {
   if (staged) return staged;
   if (lock) return null;
   const first = acts[0];
-  return first && !first.aside ? first : null;
+  return first && !first.aside && !first.beside ? first : null;
 }
 
 /** **Der Schlüssel der Handlung, die vorne steht** (`remind:<Nr>`, `pay` …) – die Zeitlinie zeigt sie nicht
@@ -100,13 +102,14 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const acts = actsOf(money, () => void keep.run());
   const lock = lockOf(money);
   const main = mainOf(money, acts, lock);
-  const more = acts.filter((a) => a !== main);
+  const beside = acts.filter((a) => a !== main && a.beside);
+  const more = acts.filter((a) => a !== main && !a.beside);
   const latest = money.offers?.find((o) => o.current);
   const open = form.open;
   // Ein Formular, das (noch) nicht geht, öffnet nicht – dann steht hier, was fehlt.
   const here = open?.at === 'bar' && acts.some((a) => a.key === open.key) ? open.key : null;
   const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);
-  if (!main && !more.length && !lock && !note) return null;
+  if (!main && !beside.length && !more.length && !lock && !note) return null;
   const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -120,12 +123,17 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
       {money.waits && !here && <Quiet>{money.waits}</Quiet>}
       {lock && <GateLock sentence={lock} />}
       {here ? <BarForm order={order} money={money} which={here} onDone={form.close} />
-        : !formWithButton(open) && (main || more.length > 0) && (
+        : formWithButton(open) ? <Quiet>Unten ist ein Formular offen. Mit «Zurück» steht hier wieder, was geht.</Quiet>
+        : (main || beside.length > 0 || more.length > 0) && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {main && (
               <button type="button" className="erp-actbtn erp-actbtn-primary" data-tip={main.tip} onClick={() => pick(main)}>
                 <main.icon size={14} /> {main.label}</button>
             )}
+            {beside.map((a) => (
+              <button key={a.key} type="button" className="erp-actbtn erp-actbtn-neutral" data-tip={a.tip} disabled={keep.busy}
+                onClick={() => pick(a)}><a.icon size={14} /> {a.label}</button>
+            ))}
             {more.length > 0 && <More acts={more} onPick={pick} busy={keep.busy} />}
           </div>
         )}

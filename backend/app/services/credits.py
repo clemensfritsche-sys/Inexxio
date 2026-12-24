@@ -415,12 +415,12 @@ def credit_note(db: Session, doc: Document) -> Optional[str]:
     Ob der Zahlteil überhaupt gedruckt werden konnte (IBAN, ``qrbill.problem``), entscheidet dieselbe
     Gesellschaft wie bei der Rechnung – hätte die Gutschrift keinen, hätte auch die Rechnung keinen. ◄◄"""
     from . import payments, reminders, replacing
+    instead = replacing.note(db, doc)
+    if instead:
+        return instead
     voucher = payments.voucher_by_invoice_number(db, objects.obj_nr(doc.object_id))
     if voucher is None:
         return None
-    instead = replacing.note(db, voucher, doc)
-    if instead:
-        return instead
     state = next((s for s in reminders.of_voucher(db, voucher) if s.event.document_id == doc.id), None)
     if state is None or state.credited <= 0 or not state.owed:
         return None
@@ -603,7 +603,7 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     problem = money.rate_problem(code, day, day)
     if problem:
         raise Invalid(problem, field="fee.tax_code")
-    seller.assert_ready(sites.require_own(db, order.company_object_id), [code], day)
+    seller.assert_ready(sites.require_own(db, order.company_object_id), [code], day, bill=bill)
     text = (data.text or "").strip() or (money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
                                          else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)

@@ -32864,6 +32864,18 @@
             "title": "Reference",
             "description": "Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung."
           },
+          "iban_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iban Why",
+            "description": "Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist."
+          },
           "rate_line": {
             "anyOf": [
               {
@@ -39675,6 +39687,18 @@
             "type": "string",
             "title": "Lead",
             "description": "Der Satz der Mail – was beiliegt und was noch zu bezahlen ist."
+          },
+          "halt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halt",
+            "description": "Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft fehlt, und sie fordert Geld) – sonst leer."
           }
         },
         "type": "object",

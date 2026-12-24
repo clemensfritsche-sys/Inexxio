@@ -153,7 +153,7 @@ def test_replaced_twice(db, staff):
     c, _ = _replace(db, staff, order, b)
     assert f"Ersetzt die Rechnung {_nr(b)}" in _html(db, c)
     assert _open(db, order) == {_nr(a): D(0), _nr(b): D(0), _nr(c): D("1081.00")}
-    assert _nr(c) in replacing.note(db, _v(db, order), a) and replacing.note(db, _v(db, order), c) is None
+    assert _nr(c) in replacing.note(db, a) and replacing.note(db, c) is None
     parts = {r.part for r in documents.refs_of(db, [a.id, b.id, c.id])[c.id] if r.field == invoices.FIELD}
     assert parts == {f"money:invoice-{_nr(c)}"}
     with pytest.raises(Conflict, match="schon ersetzt durch"):
@@ -279,6 +279,7 @@ def test_from_the_firm_to_private(db, staff):
     old = _bill(db, staff, order)
     who = people.by_object_id(db, order.party_object_id)
     firm = beleg.billing(db, order)["name"]
+    address_book.add(db, who, {"account": "private", "street1": "Heimweg 1", "zip": "9000", "city": "St. Gallen", "country": "CH"})
     new, _ = _replace(db, staff, order, old, business=False)
     assert order.business is False and firm not in _html(db, new) and people.name(who) in _html(db, new)
 

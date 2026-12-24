@@ -168,9 +168,10 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
 
 def seller_problem(db: Session, voucher: Voucher, rows: list[Any], day: date,
                    service: Optional[ServiceIn]) -> tuple[Optional[str], Optional[str]]:
-    """Was unserer Gesellschaft für diese Rechnung fehlt (``seller.problem``) – (Feld, Satz) oder zweimal ``None``."""
+    """Was für diese Rechnung an Angaben fehlt: bei unserer Gesellschaft (``seller.problem``), sonst beim Empfänger
+    (``seller.party_problem``) – (Feld, Satz) oder zweimal ``None``."""
     return seller.problem(sites.require_own(db, voucher.company_object_id), (ln.tax_code for ln in rows), day,
-                          _span(service, day)[1]) or (None, None)
+                          _span(service, day)[1]) or seller.party_problem(beleg.billing_of(db, voucher)) or (None, None)
 
 
 def _assert_seller(db: Session, voucher: Voucher, day: date, service: ServiceIn, why: str) -> None:
@@ -206,7 +207,8 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
     b = payments.balance_of(db, voucher)
     total = sum((Decimal(issued_out(db, e)["gross"]) for e in deposits), Decimal(0))
     # Was ganz gutgeschrieben ist, hat nichts beglichen – es zählt auch nicht als gestellt.
-    void = sum((Decimal(issued_out(db, e)["gross"]) for e in beleg.billed(db, voucher) if e not in events), Decimal(0))
+    void = sum((Decimal(issued_out(db, e)["gross"]) for e in beleg.billed(db, voucher)
+                if e not in events and e.id not in beleg.void(db, voucher)), Decimal(0))
     left = money.deposit_open(total, b.claimed - void, b.open)
     first = issued_out(db, deposits[0])
     return {"accepted": accepted, "deposited": left <= money.TOLERANCE,
@@ -492,7 +494,8 @@ def _creditor(company: Any) -> dict[str, Any]:
 def _received(d: Draft) -> tuple[list[tuple[str, str]], str]:
     """Unter dem Total: «Abzüglich» je frühere Anzahlungs- und Teilrechnung (Art, Nr., Datum, Netto und
     MWST je Satz – R61), «Bereits erhalten» je Quittung (Nr., Datum, Steuer je Satz, R65) und «Noch zu
-    bezahlen» – ohne beides nichts."""
+    bezahlen» – ohne beides nichts. Was die Quittung nicht auswies (``payments.shows_tax``), steht auch hier nicht."""
+    from . import payments
     code = d.voucher.currency
     rows: list[tuple[str, str]] = []
     for e in getattr(d, "earlier", []):
@@ -505,7 +508,7 @@ def _received(d: Draft) -> tuple[list[tuple[str, str]], str]:
         rows.append((f"Bereits erhalten: Quittung {r['number']} vom {clock.day(r['day'])}",
                      "−" + _shown(r["gross"], code)))
         rows += [(f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code))
-                 for x in r["rows"]]
+                 for x in r["rows"] if payments.shows_tax(r["day"])]
     # Ersetzt sie eine andere: was seit der alten ohne Quittung bezahlt bzw. zurückbezahlt wurde.
     paid = (d.gross if isinstance(d, Part) else d.own) - sum((r["gross"] for r in d.received), Decimal(0)) - d.rest
     if paid > 0:

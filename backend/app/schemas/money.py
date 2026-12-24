@@ -750,6 +750,8 @@ class MoneyOut(BaseModel):
                                         "Papier ist freigegeben) – leer: änderbar.")
     currency_note: str = ""
     reference: Optional[str] = Field(None, description="Der Vorschlag für «Ihre Referenz»: wie auf der letzten Rechnung.")
+    iban_why: Optional[str] = Field(None, description="Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht "
+                                    "hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist.")
     rate_line: Optional[str] = Field(None, description="In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder "
                                      "der Satz, dass er fehlt.")
     rate_hint: Optional[str] = Field(None, description="Woher der Kurs kommt.")
@@ -901,6 +903,8 @@ class ReplacePreviewOut(BaseModel):
     old_to: list[str] = Field(description="Die Anschrift auf der alten Rechnung, Zeile für Zeile.")
     new_to: list[str] = Field(description="Die Anschrift auf der neuen.")
     lead: str = Field(description="Der Satz der Mail – was beiliegt und was noch zu bezahlen ist.")
+    halt: Optional[str] = Field(None, description="Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft "
+                                "fehlt, und sie fordert Geld) – sonst leer.")
 
 
 class CancelOut(BaseModel):
