@@ -41,7 +41,7 @@ gehört hierher, bis er behoben ist.
 | Schichtpläne | erste wechselnde Schicht |
 | Assistent: Lektionen | rund 100 Fälle |
 | Massenänderungen | erster echter Bedarf |
-| Bedeutungs-Zahlen löschen | erstes Löschgesuch |
+| Weg für ein Löschgesuch: Personalien an der Person, in den Nachrichten und im Log schwärzen (`log.redact`), Bedeutungs-Zahlen löschen; Belege bleiben zehn Jahre | erstes Löschgesuch |
 | Geschenke über CHF 500 je Person und Jahr (`mwst-ort-und-codes.md` §7) | es gibt welche |
 | Klick-Tests der Oberfläche | derselbe Fehler zum zweiten Mal |
 | TOTP für Admins | ein Admin ohne Passkey |

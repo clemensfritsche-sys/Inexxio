@@ -39,9 +39,12 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
 ## Der Ablauf
 
 1. **Das Gate** (`quality.yml`) – auch auf jedem Push eines Feature-Branches und jedem Pull
-   Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, pytest gegen PostgreSQL –
-   das Schema bauen die Migrationen –, generierte Dateien) und Website (Tests, Astro,
+   Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, generierte
+   Dateien), Backend-Tests in zwei Teilen (pytest gegen PostgreSQL, das Schema bauen die Migrationen) und Website (Tests, Astro,
    Abdrucke, Build) laufen parallel. Aus dem Deploy aufgerufen baut es nicht selbst.
+   **Ein Deploy hält das laufende ERP nicht an**: Migration und Start warten auf eine gesperrte Tabelle je Versuch nur eine
+   halbe Sekunde (`core/locks.BRIEF`) und versuchen es gut eine Minute lang wieder. Wird sie nicht frei, ist der Deploy rot
+   und die bisherige Revision läuft weiter: später noch einmal starten.
 2. Prod: **Freigabe** (Environment `production`).
 3. **Build** (`deploy.yml`): Website und Frontend mit den Werten der Umgebung, zusammengeführt
    zur Hosting-Ausgabe (Artefakt); dev mit `X-Robots-Tag: noindex`, prod mit dem
