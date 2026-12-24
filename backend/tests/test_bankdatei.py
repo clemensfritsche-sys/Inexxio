@@ -590,7 +590,10 @@ def test_a_payment_by_hand_pays_the_chosen_bill(db, staff, company, monkeypatch)
         for wrong in (b.id, foreign.id):
             res = http.post(url, json={"amount": "10.00", "method": "bank", "pays": wrong})
             assert res.status_code == 400 and res.json()["field"] == "pays", res.text
-        assert http.post(url, json={"amount": "427.00", "method": "bank"}).status_code == 200
+        # Ohne Wahl gleicht es der Zahlung von eben: gefragt wird, ob es eine zweite ist.
+        res = http.post(url, json={"amount": "427.00", "method": "bank"})
+        assert res.status_code == 409 and (res.json()["code"], res.json()["field"]) == ("ask", "sure")
+        assert http.post(url, json={"amount": "427.00", "method": "bank", "sure": True}).status_code == 200
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
@@ -612,3 +615,11 @@ def test_more_than_open_is_never_booked_to_one_invoice(db, staff, company):
     assert payments.balance_of(db, db.get(Voucher, event.voucher_id)).open == D("427.00")
     exact = _camt054(_entry("1037.76", [_tx("1037.76", _qrr(nr), acct_ref="M3")], ref="M3"))
     assert bank_file.book(db, staff, company, exact, None)["booked"] == 1
+
+
+@pytest.mark.parametrize("amount", ["NaN", "Infinity", "-Infinity", "abc", ""])
+def test_an_amount_that_is_no_number_is_said(amount):
+    for ind in ("CRDT", "DBIT"):
+        with pytest.raises(Invalid, match="keinen lesbaren Betrag") as e:
+            camt.both(_camt054(_entry(amount, [_tx(amount)], ind=ind)))
+        assert e.value.field == "file"

@@ -47,7 +47,7 @@ ART = "Bankauszug"
 MATCHED, MAYBE, KNOWN, UNMATCHED = "matched", "maybe", "known", "unmatched"
 
 #: So viele Tage neben der Valuta gilt eine Zahlung von Hand als vielleicht dieselbe.
-NEAR_DAYS = 7
+NEAR_DAYS = payments.NEAR_DAYS
 
 
 def _invoice_of(db: Session, voucher: Voucher) -> Optional[int]:

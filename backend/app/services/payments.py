@@ -55,6 +55,8 @@ RECEIPT_ART = "Quittung"
 RECEIPT_FIELD = "money.receipt"
 #: Höchstbetrag einer Zahlung – gegen Tippfehler (wie ein Preis).
 MAX_AMOUNT = beleg.MAX_PRICE
+#: So viele Tage neben der Valuta ist derselbe Betrag am selben Beleg vielleicht dieselbe Zahlung (von Hand und in der Bankdatei).
+NEAR_DAYS = 7
 #: Länge der Referenz (``money_events.reference``).
 REFERENCE_MAX = 80
 #: Wie viele offene Posten eine Seite zeigt.
@@ -497,10 +499,25 @@ ONLINE_REFUND = money.ONLINE_REFUND
 NO_LINES = "Zuerst Positionen erfassen – die Steuer richtet sich nach ihnen."
 
 
+def twin_question(db: Session, events: list[MoneyEvent], *, day: date, amount: Decimal,
+                  pays: Optional[MoneyEvent]) -> Optional[str]:
+    """►► **Ist das dieselbe Zahlung noch einmal?** ◄◄ – derselbe Betrag am selben Beleg, höchstens ``NEAR_DAYS`` daneben: die
+    Rückfrage, sonst ``None``. Bezahlen sie zwei verschiedene Lieferantenrechnungen, sind es zwei."""
+    gone, lines = undone_ids(events), _lines_by_event(db, events)
+    for e in reversed(events):
+        if (e.kind != money.PAYMENT or e.id in gone or abs((e.doc_date - day).days) > NEAR_DAYS
+                or gross_of(lines[e.id]) != amount
+                or (pays is not None and e.pays_id is not None and e.pays_id != pays.id)):
+            continue
+        return (f"Vielleicht schon erfasst: am {clock.day(e.doc_date)} ist derselbe Betrag gebucht (Journal {e.journal_no}). Ist es "
+                f"eine zweite Zahlung?")
+    return None
+
+
 def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date,
            amount: Decimal, method: str, payer: Optional[int] = None,
            reference: Optional[str] = None, source: str = HAND, chf: Optional[Decimal] = None,
-           pays: Optional[MoneyEvent] = None) -> MoneyEvent:
+           pays: Optional[MoneyEvent] = None, sure: bool = False) -> MoneyEvent:
     """►►► **Eine Zahlung erfassen – die EINE Stelle** (von Hand, Bankdatei, Zahlungsdienst). ◄◄◄
 
     ``day`` = Valuta (nicht in der Zukunft), ``amount`` brutto > 0, ``method`` aus ``money.METHODS``
@@ -511,7 +528,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``), ausser sie ist eine
     Vorauszahlung mit Steuer: dort der Kurs der ESTV (``money.official_rate``). ``pays`` = die
     Lieferantenrechnung desselben Belegs, die sie bezahlt (E6-3: die Belastung mit ihrer Referenz) – ihr zuerst
-    angerechnet (``expenses.bills_of``), sonst der Reihe nach."""
+    angerechnet (``expenses.bills_of``), sonst der Reihe nach. **Von Hand fragt sie nach**, wenn sie schon erfasst sein
+    könnte (``twin_question``, 409 ``ask``) – ausser mit ``sure``; die Bankdatei fragt selbst (``bank_file``)."""
     _may(actor, source)
     _voucher_ok(voucher)
     if pays is not None and (pays.voucher_id != voucher.id or pays.kind not in (money.SUPPLIER_INVOICE, money.IMPORT)):
@@ -528,6 +546,11 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     # Dieselbe Sperre wie Storno und Rechnung: «storniert?» und die Buchung in einem Zug (S3).
     locks.xact(db, locks.JOURNAL, voucher.company_object_id)
     events = events_of(db, voucher)
+    ask = (twin_question(db, events, day=day, amount=amount, pays=pays)
+           if source == HAND and not sure else None)
+    if ask:
+        assert_reference(db, voucher.company_object_id, reference)      # dieselbe Referenz: abgewiesen, keine Frage
+        raise Conflict(ask, code="ask", field="sure")
     paper: Optional[Callable[[], Document]] = None
     if not _invoiced(db, voucher):
         beleg.assert_not_cancelled(db, None, voucher)

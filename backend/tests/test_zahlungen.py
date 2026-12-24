@@ -491,3 +491,26 @@ def test_open_items_only_of_an_own_company(db, staff):
     with pytest.raises(Rejected):
         payments.open_items(db, new_firm(db, "Fremd AG").object_id)
     assert payments.open_items(db, sites.find_operator(db).object_id)["company"]
+
+
+def test_the_same_payment_by_hand_asks_before_it_books_twice(db, staff, as_who):
+    """Derselbe Betrag am selben Auftrag in diesen Tagen: 409 ``ask`` statt einer zweiten Buchung; mit ``sure`` gilt sie. Ein
+    anderer Betrag, ein Tag weit weg oder eine gegengebuchte Zahlung fragt nichts; dieselbe Referenz bleibt abgewiesen."""
+    order, _voucher = _invoiced(db, staff)
+    url, web = f"/api/v1/erp/orders/{order.object_id}/money/payments", as_who(staff)
+    def ago(n):
+        return (clock.today() - timedelta(days=n)).isoformat()
+    pay = {"amount": "100.00", "method": "bank", "day": ago(9), "reference": f"BANK-{order.object_id}"}
+    assert web.post(url, json=pay).status_code == 200
+    r = web.post(url, json={**pay, "reference": None, "day": ago(8)})
+    assert r.status_code == 409 and (r.json()["code"], r.json()["field"]) == ("ask", "sure") and "Journal" in r.json()["detail"]
+    assert web.post(url, json=pay).json()["code"] == "reference"
+    voucher = payments.voucher_for_order(db, order.object_id)
+    paid = [e for e in payments.events_of(db, voucher) if e.kind == money.PAYMENT]
+    assert len(paid) == 1
+    assert web.post(url, json={**pay, "reference": None, "amount": "100.05"}).status_code == 200
+    assert web.post(url, json={**pay, "reference": None, "day": ago(20)}).status_code == 200
+    payments.reverse(db, staff, paid[0].id, reason="Doppelt erfasst")
+    assert web.post(url, json={**pay, "reference": None, "day": ago(1)}).status_code == 200
+    assert web.post(url, json={**pay, "reference": None, "day": ago(1)}).status_code == 409
+    assert web.post(url, json={**pay, "reference": None, "day": ago(1), "sure": True}).status_code == 200

@@ -164,7 +164,7 @@ def test_a_double_payment_is_a_task_until_it_is_settled(db, staff):
         invoices.release(db, staff, order.object_id, ServiceIn())
         _pay(db, staff, order, "1081.00")
         assert "money-refund" not in _keys(db, order)
-        _pay(db, staff, order, "1081.00")
+        _pay(db, staff, order, "1081.00", sure=True)
         view = beleg.view(db, order.object_id, staff)
         assert "money-refund" in _keys(db, order) and view["may_keep"] and view["may_refund"]
         assert "zu viel bezahlt" in view["refund_note"]

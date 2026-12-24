@@ -451,6 +451,8 @@ class PaymentIn(BaseModel):
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
                                "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer "
                                "MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.")
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) "
+                                          "beantwortet ist und es wirklich eine zweite Zahlung ist.")
 
 
 class PaymentOutIn(PaymentIn):

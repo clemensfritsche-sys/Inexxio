@@ -817,7 +817,7 @@ def test_the_page_of_expenses_does_not_read_every_explanation(db, staff, firm):
             bill = expenses.book(db, staff, firm.object_id, _company_bill(
                 _paper(db, firm.object_id), party, number=f"P{n}", day=date(2026, 11, 2), cost_kind="rent"), at_order=False)
             paid.append(payments.record(db, staff, db.get(Voucher, bill.voucher_id), day=date(2026, 11, 3), amount=D("50.00"),
-                                        method="bank"))
+                                        method="bank", sure=same))
 
     read(db, staff, firm, month("9000", *[one("-1.00", own=f"F{i}") for i in range(12)], one("-50.00", own="Z")))
     for r in rows(db, staff, firm):

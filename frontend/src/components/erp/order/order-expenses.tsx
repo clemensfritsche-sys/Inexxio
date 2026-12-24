@@ -23,7 +23,7 @@ import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { HAND_METHODS, HOME, chfInfo } from './order-payments';
+import { ASKED, HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 
@@ -319,11 +319,11 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const { busy, run } = useAction('Nicht gebucht.');
   const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
   const foreign = v.currency !== HOME;
-  const save = async () => {
+  const save = async (sure = false) => {
     setRefusal(null);
     const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: method === 'private' ? payer : null,
       reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
-      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
+      pays: pays ? Number(pays) : null, sure }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) onDone();
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
@@ -360,6 +360,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || (method === 'private' && !payer)}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
+        {refusal?.field === ASKED && <PayAnyway busy={busy} onClick={() => void save(true)} />}
         <BackButton onClick={onDone} />
       </div>
     </div>

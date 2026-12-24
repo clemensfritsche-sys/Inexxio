@@ -150,6 +150,14 @@ export function chfInfo(method: string, way: 'in' | 'out'): string {
   return 'Freiwillig – leer gilt der Monatskurs.';
 }
 
+/** Das Feld der Rückfrage «vielleicht schon erfasst» (`payments.twin_question`) – beantwortet mit «Trotzdem buchen». */
+export const ASKED = 'sure';
+
+/** **«Trotzdem buchen»** – steht neben «Zahlung buchen», sobald der Server nachfragt. */
+export function PayAnyway({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return <button type="button" className="erp-actbtn" disabled={busy} onClick={onClick}>Trotzdem buchen</button>;
+}
+
 /** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst, privat bezahlt ist nur eine Lieferantenrechnung. */
 export const HAND_METHODS = Object.entries(PAYMENT_METHODS)
   .filter(([k]) => k !== 'online' && k !== 'private').map(([value, label]) => ({ value, label }));
@@ -172,11 +180,11 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
   const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
   const party = order.party;
   const foreign = money.currency !== HOME;
-  const save = async () => {
+  const save = async (sure = false) => {
     setRefusal(null);
     const res = await run(() => api.recordPayment(order.object_id, {
       amount: amount.trim(), day: when || null, method,
-      payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
+      payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null, sure,
     }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
@@ -210,6 +218,7 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
+        {refusal?.field === ASKED && <PayAnyway busy={busy} onClick={() => void save(true)} />}
         <BackButton onClick={onDone} />
       </div>
     </div>

@@ -143,7 +143,7 @@ def payment_record(object_id: int, data: PaymentIn, db: Session = DB,
     voucher = payments.voucher_for_order(db, object_id)
     payments.record(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
                     method=data.method, payer=data.payer, reference=data.reference,
-                    chf=payments.chf_of(data.chf))
+                    chf=payments.chf_of(data.chf), sure=data.sure)
     return money.view(db, object_id, user)
 
 

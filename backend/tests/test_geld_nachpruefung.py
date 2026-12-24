@@ -61,7 +61,7 @@ def test_too_much_money_can_be_kept_as_before(db, staff, monkeypatch, swap, case
         doc, _ = _replace(db, staff, order, doc)
     if case == "twice":
         _pay(db, staff, order, "1081.00")
-        _pay(db, staff, order, "1081.00")
+        _pay(db, staff, order, "1081.00", sure=True)
     if case == "dividend":
         payments.write_off(db, staff, _v(db, order), day=clock.today(), reason="Konkurs")
         _pay(db, staff, order, "200")
