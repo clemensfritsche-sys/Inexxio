@@ -141,6 +141,7 @@ export const HOME = 'CHF';
 export function chfInfo(method: string, way: 'in' | 'out'): string {
   if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb, wie auf dem Auszug. Eine Vorauszahlung mit MWST rechnet zum Kurs der ESTV.'
     : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
+  if (method === 'card' && way === 'out') return 'Der Betrag in Franken auf der Kartenabrechnung – mit ihm stimmt die Firmenkarte auf den Rappen; leer = Monatskurs.';
   if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
   return 'Freiwillig – leer gilt der Monatskurs.';
 }

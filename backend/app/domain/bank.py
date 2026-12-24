@@ -134,7 +134,8 @@ def _entry_lines(entry: ET.Element, currency: str, seen: Counter[str], keys: Cou
     role = side if not back else "DBIT" if side == "CRDT" else "CRDT"
     rows = list(camt.rows_of(entry, role, seen))
     txs: list[Optional[ET.Element]] = [*camt.details(entry)] or [None]
-    fact = f"{camt.text(entry, 'AcctSvcrRef') or rows[0].key}|{booked_on}|{whole}{'|R' if back else ''}"
+    mark = camt.text(entry, "AcctSvcrRef") or rows[0].key.partition(camt.AGAIN)[0]
+    fact = f"{mark}|{booked_on}|{whole}{'|R' if back else ''}"
     keys[fact] += 1
     ident = hashlib.sha256(f"{fact}|{keys[fact]}".encode()).hexdigest()
     end = "-R" if back else ""

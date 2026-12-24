@@ -18,6 +18,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { SearchSelect } from '@/components/erp/search-select';
+import { readOn } from './bill-seed';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
@@ -143,7 +144,7 @@ function WaitingDoc({ doc, may, onBook }: { doc: OpenBillDoc; may: boolean; onBo
             <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Noch nicht gebucht</span>
             <DocLink objectId={doc.object_id} label={doc.name} />
           </span>}
-          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.billed_on ? `vom ${day(r.billed_on)}` : null])}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, readOn(r.billed_on)])}
           amount={r.amount ? <Amount value={r.amount} currency={r.currency ?? HOME} /> : null} />
       </div>
       {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}
@@ -164,7 +165,7 @@ function WaitingImport({ doc, may, onBook }: { doc: OpenImportDoc; may: boolean;
             <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Einfuhr nicht gebucht</span>
             <DocLink objectId={doc.object_id} label={doc.name} />
           </span>}
-          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.date ? `vom ${day(r.date)}` : null])}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, readOn(r.date)])}
           amount={r.import_tax ? <Amount value={r.import_tax} currency={HOME} /> : null} />
       </div>
       {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}

@@ -31,7 +31,7 @@ from ..models import (CompanySettings, Document, MoneyEvent, MoneyLine, Order, P
 from . import bank_explain, documents, expenses, objects, payroll_time, place, record_labels, sites
 
 #: Die erste Abrechnung: die Gesellschaft arbeitet ab dem 1.1.2027.
-FIRST = date(2027, 1, 1)
+FIRST = vr.LIABLE_FROM
 #: Die Lohnart des Privatanteils (``domain/payroll.WAGE_KINDS``).
 CAR = "benefit_car"
 

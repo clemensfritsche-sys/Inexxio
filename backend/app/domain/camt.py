@@ -22,7 +22,8 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
   ``Ntry/AcctSvcrRef`` + «-» + Stelle der Zeile in der Buchung (ab 1); fehlt beides, eine Prüfsumme über Seite, Datum,
   Betrag, Referenz, Zahler, ``NtryRef`` und die wievielte gleiche Zeile es in der Datei ist (``#…``). Die Stelle
   hängt immer an, auch bei einer einzigen Zeile – so bleibt der Schlüssel gleich, ob die Bank die
-  Buchung als Sammel- oder Einzelgutschrift liefert. ``NtryRef`` allein ist **kein** Schlüssel: dort steht bei
+  Buchung als Sammel- oder Einzelgutschrift liefert. Nennt die Bank dieselbe Referenz an mehreren Zeilen
+  einer Richtung, tragen sie ab der zweiten «~2» (``_once``) – sonst ginge die zweite als «schon gebucht» verloren. ``NtryRef`` allein ist **kein** Schlüssel: dort steht bei
   Sammelgutschriften die QR-IBAN (Handbuch der SIX 2.3, 4.1.4) – jeden Tag dieselbe. ◄◄
 
 Gelesen wird **unabhängig vom Namensraum** (auf den lokalen Namen): camt.054.001.04 · .08 und
@@ -170,17 +171,27 @@ def is_reversal(entry: ET.Element) -> bool:
 
 def key_of(entry: ET.Element, tx: Optional[ET.Element], index: int, facts: tuple[object, ...],
            seen: Counter[str]) -> str:
-    """Die Referenz der Bank – siehe Modultext. ``seen`` zählt gleiche Zeilen ohne Referenz in dieser Datei."""
+    """Die Referenz der Bank – siehe Modultext. ``seen`` zählt gleiche Schlüssel und gleiche Zeilen ohne Referenz in dieser Datei."""
     own = text(tx, "Refs", "AcctSvcrRef")
-    if own:
-        return own
     base = text(entry, "AcctSvcrRef")
-    if base:
-        return f"{base}-{index}"
+    if own or base:
+        return _once(own or f"{base}-{index}", facts, seen)
     parts = (*facts, text(entry, "NtryRef"))
     digest = hashlib.sha256("|".join(str(f) for f in parts).encode()).hexdigest()[:20]
     seen[digest] += 1
     return f"#{digest}-{seen[digest]}"
+
+
+#: Trennt den Schlüssel von «zum wievielten Mal in dieser Datei».
+AGAIN = "~"
+
+
+def _once(key: str, facts: tuple[object, ...], seen: Counter[str]) -> str:
+    """Trägt eine zweite Zeile derselben Richtung in der Datei dieselbe Referenz (zwei Zahlungen einer Buchung, eine Zahlung und ihre
+    Gebühr), hängt «~2» an. Die erste behält ihren Schlüssel: was früher gebucht wurde, bleibt wiedererkannt."""
+    seen[f"{facts[0]}|{key}"] += 1
+    n = seen[f"{facts[0]}|{key}"]
+    return key if n == 1 else f"{key}{AGAIN}{n}"
 
 
 def details(entry: ET.Element) -> list[ET.Element]:

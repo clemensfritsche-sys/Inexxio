@@ -92,6 +92,9 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
   return { form, doubts, shown, refusal, busy, pane, change, check, book, at };
 }
 
+/** Wer uns noch nie etwas verkaufte, ist nicht zu finden – angelegt wird er am «+», nicht hier. */
+export const NEW_PARTY = 'Noch nicht im ERP? Zuerst über «+» als Firma anlegen, dann hier wählen.';
+
 /**
  * ►►► **«Lieferantenrechnung buchen» – ein Blatt** (E6-1, §4.7). ◄◄◄ Links das Papier, rechts was darauf steht:
  * Lieferant, Nummer, Datum, fällig, Währung, an der Gesellschaft die Kostenart (Suchblatt – 15 Arten), die
@@ -168,7 +171,7 @@ function BillHead({ place, form, change, at, doc, doubt, hint }: {
           placeholder="Firma oder Person – Nummer, Name oder MWST-Nummer"
           onChange={(id, opt) => { setParty(opt); change(withParty(form, doc, id)); }} />
         {suggested && <Quiet>{`Vorgeschlagen: ${doc.supplier!.why}.`}</Quiet>}
-        {read && !form.party && <Quiet>{`Gelesen: ${read} – danach suchen.`}</Quiet>}
+        {!form.party && <Quiet>{`${read ? `Gelesen: ${read} – danach suchen. ` : ''}${NEW_PARTY}`}</Quiet>}
         {at('party') && <ErrorText msg={at('party')!} />}
         <Doubt msg={hint} />
       </div>

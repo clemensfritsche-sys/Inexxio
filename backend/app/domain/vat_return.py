@@ -35,6 +35,9 @@ ZERO = D(0)
 #: ►► Ab wann der Unterschied zwischen Formular und Papieren kein Runden mehr ist (**unsere** Grenze, je Quartal). ◄◄
 DIFFERENCE_MAX = D("1.00")
 
+#: ►► **Der Beginn der MWST-Pflicht** (von der ESTV bestätigt): die erste Abrechnung ist das erste Quartal 2027. ◄◄
+LIABLE_FROM = date(2027, 1, 1)
+
 
 @dataclass(frozen=True)
 class Box:
@@ -385,10 +388,22 @@ def hand_problem(box: str, amount: Decimal, reason: str) -> Optional[tuple[str, 
     return None
 
 
+def early_problem(day: date, way: str) -> Optional[str]:
+    """►► **Steuer auf einem Beleg von vor der MWST-Pflicht** – der Satz mit dem Weg (``way``), oder ``None``. ◄◄ Sie stünde in
+    keiner Abrechnung und bliebe für immer als Guthaben in den Büchern; dasselbe macht ein Tippfehler im Jahr."""
+    if day >= LIABLE_FROM:
+        return None
+    return (f"Der Beleg vom {day:%d.%m.%Y} ist von vor der MWST-Pflicht ({LIABLE_FROM:%d.%m.%Y}): seine Steuer käme in keine "
+            f"Abrechnung. {way} Was davon abziehbar ist, kommt im ersten Quartal 2027 unter «MWST» in Ziffer 410. Stimmt das Jahr?")
+
+
 def vat_problem(gross: Decimal, vat: Decimal, day: date) -> Optional[str]:
     """►► **Kann diese MWST auf dieser Quittung stehen?** Höchstens der Normalsatz im Hundert (5 Rappen Rundung). ◄◄"""
     if vat != _round(vat) or vat < 0:
         return "Die MWST in Franken und Rappen, nicht unter 0."
+    early = early_problem(day, "Die MWST auf 0 setzen, der Betrag bleibt.") if vat else None
+    if early:
+        return early
     most = m.tax_in(gross, m.rate_of("normal", day), m.HOME_CURRENCY)
     if vat > most + D("0.05"):
         return f"So viel MWST kann nicht darin sein – bei CHF {gross:.2f} höchstens {most:.2f}."

@@ -38,7 +38,7 @@
   Auszug, der nicht zu den früheren passt, wird abgewiesen; eine Lücke ist ein Satz, kein Halt. Dieselbe Buchung steht
   je Konto einmal (`bank_lines.entry`).
 - `bank_statements` · `bank_lines` append-only, Beträge und Namen geheim im Log; die Datei eingefroren. Ein Storno der
-  Bank ist eine eigene Zeile und bucht nie.
+  Bank ist eine eigene Zeile und bucht nie. Nennt die Bank dieselbe Referenz an zwei Zeilen, trägt die zweite «~2» (`camt._once`).
 - **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin
   hinzu; entfernt = von vorn einlesen.
 - Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im
@@ -50,6 +50,14 @@
   Rechnung über `payments.record`
   bezahlt; Kartenauszahlung (die Gebühr ist der Unterschied), Übertrag und freie Buchung geben ein Geldereignis `bank` ohne Geldzeilen.
   **Höchstens ein Vorschlag je Zeile, gebucht erst mit «Bestätigen».** Zurücknehmen mit Grund = Gegenbuchung.
+- **Zurückgekommen** (`bank_words.RETURNED`): schreibt die Bank eine Zahlung zurück (IBAN falsch), erklärt man die Zeile mit der
+  früheren (dasselbe Konto, derselbe Betrag, höchstens 90 Tage davor). Was die frühere bezahlte, wird gegengebucht und ist wieder
+  offen; beide Zeilen stehen in EINER Erklärung. Vorgeschlagen beim Storno der Bank und bei einer Gutschrift desselben Namens.
+- **Der Vorschlag vergleicht den Namen** (`bank_words.same_name`, ohne Rechtsform, «ü» = «ue»): von mehreren gleich hohen Rechnungen die mit
+  dem Namen der Bankzeile; nennt die Bank einen anderen, kommt der Vorschlag zuletzt und sagt es (`other_name`). «Wie letztes
+  Mal» nur, wenn der Betrag passt (höchstens das Zehnfache), sonst mit dem früheren Betrag («damals 80.00»).
+- **Die Gebühr einer Kartenauszahlung** misst sich an dem, was die Kundschaft zahlte, ohne die Erstattungen darin (höchstens ein Zehntel).
+- **Eine Belastung ohne Vorschlag** nennt den Weg: zuerst die Rechnung oder Quittung unter «Ausgaben» buchen, mit Sprung dorthin.
 - **Eine Bankzeile bezahlt eine oder mehrere offene Rechnungen** (`Ask.pays`, `bank_words.fill`): der gewählten Reihe
   nach gefüllt, an der letzten bleibt
   der Rest offen; mehr als offen nur mit Haken «bleibt als Guthaben» (`over`). Ergeben die offenen Rechnungen EINER
@@ -58,7 +66,8 @@
   kommt, als an der Rechnung offen ist**
   (`bank_file.more_than_open`; ausser es ist genau der gedruckte Betrag: dann eine Überzahlung).
 - **Neben der Bank**, abgeleitet: Kasse, Kartengeld unterwegs, Kreditkarte, privat Bezahltes (Weg `private`, nur beim
-  Lieferanten, mit Person), Restkaufpreis.
+  Lieferanten, mit Person), Restkaufpreis. Ein kleines Minus der Firmenkarte bei Käufen in fremder Währung ist der Kurs, nicht
+  eine fehlende Rechnung (`_pocket_warning`); «Belastet» beim Erfassen nimmt den Betrag der Kartenabrechnung.
 - **Kauf des Betriebs** (`services/takeover`): einmal, mit Vertrag, die Aufteilung ergibt genau den Preis; nur Meldeverfahren (ohne MWST).
 - **«Abschliessen» hält an**, solange ein Auszug oder eine Erklärung fehlt (`bank_explain.close_problem`); die
   MWST-Freigabe wartet nicht darauf, sie zeigt es
