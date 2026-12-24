@@ -1726,6 +1726,11 @@ class ApiClient {
     return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
   }
 
+  /** **Die Sprache der Papiere** eines Auftrags – immer änderbar; ausgestellte bleiben. */
+  setOrderLanguage(objectId: number, language: 'de' | 'fr' | 'en' | 'it') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/language', { path: { object_id: objectId }, body: { language } });
+  }
+
   /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */
   rates(req?: Req) {
     return this.call('get', '/api/v1/erp/rates', {}, req);

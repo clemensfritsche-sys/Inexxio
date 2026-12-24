@@ -206,7 +206,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         _assert_mail(data, roles)
     docs, papers = _documents(db, data, actor, roles)
     if papers:                                # die Mail heisst wie ihr (erstes) Papier: «Rechnung 100000207»
-        subject = sending.paper_subject(papers[0])
+        subject = sending.paper_subject(papers[0], sending.language_at(db, data.invoice))
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),

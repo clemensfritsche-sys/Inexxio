@@ -43,6 +43,7 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("direction IN ('in', 'out')", name="vouchers_direction_check"),
         CheckConstraint("due_days >= 0", name="vouchers_due_days_check"),
         CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
+        CheckConstraint("language IN ('de', 'fr', 'en', 'it')", name="vouchers_language_check"),
         CheckConstraint("incoterm IN ('EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', "
                         "'CIF')", name="vouchers_incoterm_check"),
         CheckConstraint("assembly IN ('deliver', 'attach', 'build', 'install')", name="vouchers_assembly_check"),
@@ -66,6 +67,8 @@ class Voucher(Base, TimestampMixin):
     direction: Mapped[str] = mapped_column(String(10), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     due_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Die Sprache der Papiere an die Partei (``domain/tongue``, Migration 272) – ausgestellte bleiben, wie sie sind.
+    language: Mapped[str] = mapped_column(String(2), nullable=False, default="de", server_default="de")
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: Wohin das Eigentum an der Ware geht (R15): ``party`` · ``us``; leer = nicht gewählt.
     ownership: Mapped[Optional[str]] = mapped_column(String(10))

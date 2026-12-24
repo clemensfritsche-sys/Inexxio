@@ -50,15 +50,23 @@ def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
     return list(found) if isinstance(found, (list, tuple)) else [found]
 
 
-def paper_subject(doc: Document) -> str:
+def paper_subject(doc: Document, language: Optional[str] = None) -> str:
     """►► **Der Betreff einer Mail, die ein Papier stellt** (Inhaber 20.12.2026): das Wort des Papiers
     und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. Jede Art einer
     Rechnung heisst hier «Rechnung» wie auf dem Papier (B2, ``money.paper_title``). In der Vorschau (noch
-    ohne Nummer) nur das Wort. ◄◄"""
-    from ..domain import money
+    ohne Nummer) nur das Wort. ``language``: die des Belegs. ◄◄"""
+    from ..domain import money, tongue
     from . import objects
-    word = money.paper_title(doc.art)
+    with tongue.speaking(language):
+        word = tongue.say(money.paper_title(doc.art))
     return f"{word} {objects.obj_nr(doc.object_id)}" if doc.object_id else word
+
+
+def language_at(db: Session, invoice: Any) -> Optional[str]:
+    """Die Sprache des Belegs, dessen Papier die Mail stellt (``vouchers.language``)."""
+    from . import money as beleg
+    voucher = beleg.voucher_of(db, beleg.order_of(db, invoice.order)) if invoice is not None else None
+    return voucher.language if voucher is not None else None
 
 
 def _recipients(roles: dict[str, list[int]]) -> list[int]:

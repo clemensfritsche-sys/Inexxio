@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from app.domain import tongue
-from app.services import a4
+from app.domain import communication, countries, incoterms, loop, money, papers, tongue, vat_place
+from app.services import a4, credits, invoices, offers, payments, replacing
 
 APP = Path(__file__).resolve().parent.parent / "app"
 OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
@@ -20,8 +20,23 @@ OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
 
 def _tables() -> set[str]:
     """Was über eine Variable gesagt wird (``say(word)``): die Listen der Fachschicht, aus denen das Wort kommt."""
-    out: set[str] = set()
-    return out
+    return _money_tables()
+
+
+def _money_tables() -> set[str]:
+    """Die Geldpapiere und ihre Mails: Arten, Steuercodes mit Pflichtsatz, Einheiten, Wege, Gründe, Länder, Sätze."""
+    codes = money.CODES.values()
+    return {
+        invoices.NO_NUMBER, invoices.ART, invoices.REFERENCE, offers.ART, credits.ART, credits.NEW_OPEN, credits.FEE_BACK,
+        payments.RECEIPT_ART, payments.RECEIPT_CREDIT_ART,
+        money.EVENT_WORDS[money.DEPOSIT], money.EVENT_WORDS[money.PARTIAL], *(c.word for c in codes),
+        *(c.note for c in codes if c.note), vat_place.NOTE_SHIFT, *money.RATE_SOURCES, *money.ZERO_REASONS.values(),
+        *money.UNITS, *money.METHODS.values(), *money.CREDIT_REASONS, money.STORNO_REASON, replacing.REASON, money.FEE_TEXT,
+        money.FEE_KINDS[money.FEE_DAMAGES], money.PROFORMA_NOTE, incoterms.LABEL, *loop.EVERY_WORDS.values(),
+        *(x for iso, x in countries.NAMES.items() if iso != "CH"), communication.greeting("{name}"),
+        papers.INVOICE_NOUN, papers.PROFORMA_WORD, papers.PROFORMA_LEAD, papers.PROFORMA_TOTAL, papers.CREDIT_LEAD,
+        papers.STORNO_LEAD, *papers.STORNO_PAPERS.values(), papers.REPLACE_LEAD, *papers.REMIND_LEVELS, *papers.REMINDER_LEADS,
+        *papers.MAIL_LEADS.values()}
 
 
 def _said() -> set[str]:
