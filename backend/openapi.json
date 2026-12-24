@@ -6023,6 +6023,83 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Settle Late",
+        "description": "Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen.",
+        "operationId": "settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Person"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LateSettleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
       "post": {
         "tags": [
@@ -6212,7 +6289,7 @@
           "pay"
         ],
         "summary": "Mark Paid",
-        "description": "Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).",
+        "description": "Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin).",
         "operationId": "mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post",
         "security": [
           {
@@ -6339,7 +6416,7 @@
           "pay"
         ],
         "summary": "Akonto Paid",
-        "description": "Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.",
+        "description": "Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt.",
         "operationId": "akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post",
         "security": [
           {
@@ -18966,6 +19043,12 @@
             "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
             "title": "Amount",
             "description": "Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich."
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "description": "true = der gemeldete Betrag dieser Periode war falsch: dieser ersetzt ihn (der alte bleibt im Log); false = erste Meldung, ein zweites Mal 409.",
+            "default": false
           }
         },
         "type": "object",
@@ -22732,7 +22815,7 @@
               }
             ],
             "title": "Cost Kind",
-            "description": "Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+            "description": "Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
           }
         },
         "type": "object",
@@ -22957,7 +23040,7 @@
               }
             ],
             "title": "Cost Kind",
-            "description": "Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+            "description": "Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
           }
         },
         "type": "object",
@@ -26971,7 +27054,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Word",
-            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag)."
+            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag)."
           },
           "events": {
             "items": {
@@ -27033,7 +27116,7 @@
               }
             ],
             "title": "Note",
-            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag»."
+            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss oder Lohn zurück», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag»."
           },
           "document": {
             "anyOf": [
@@ -29380,6 +29463,31 @@
         ],
         "title": "LandedRowOut",
         "description": "Der Einstand einer Ware in Franken."
+      },
+      "LateSettleIn": {
+        "properties": {
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Digest",
+            "description": "Welcher Unterschied: die Prüfsumme aus dem Lauf (``people[].settle``)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, Brief vom 3.3.» – ohne Beträge."
+          }
+        },
+        "type": "object",
+        "required": [
+          "digest",
+          "reason"
+        ],
+        "title": "LateSettleIn",
+        "description": "►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄"
       },
       "LatestOut": {
         "properties": {
@@ -34978,7 +35086,20 @@
             "type": "string",
             "format": "date",
             "title": "Day",
-            "description": "Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft."
+            "description": "Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der Datei (``files[].execution``)."
+          },
+          "msg_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Msg Id",
+            "description": "Welche Datei: ihre Nummer aus dem Lauf (``files[].msg_id``); leer = die älteste noch offene des Monats."
           }
         },
         "type": "object",
@@ -34986,7 +35107,7 @@
           "day"
         ],
         "title": "PaidIn",
-        "description": "►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄"
+        "description": "►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄"
       },
       "Paper": {
         "properties": {
@@ -39061,6 +39182,18 @@
             ],
             "title": "Reported At"
           },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Der gemeldete Betrag in CHF (nach einer Berichtigung der neue)"
+          },
           "problem": {
             "anyOf": [
               {
@@ -39107,10 +39240,28 @@
             ],
             "title": "Paid"
           },
+          "execution": {
+            "type": "string",
+            "format": "date",
+            "title": "Execution",
+            "description": "Der Tag, an dem die Bank zahlen soll – vorher lässt sich die Datei nicht als bezahlt melden"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link zum Herunterladen der Datei (für das E-Banking)"
+          },
           "final": {
             "type": "boolean",
             "title": "Final",
-            "description": "Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)",
+            "description": "Die Datei enthält Schlussabrechnungen oder Nachläufe (eigene Datei, ausgeführt am Tag der Datei)",
             "default": false
           },
           "journal_no": {
@@ -39130,7 +39281,8 @@
         "required": [
           "msg_id",
           "document",
-          "created"
+          "created",
+          "execution"
         ],
         "title": "RunFileOut"
       },
@@ -39198,6 +39350,17 @@
             "type": "string",
             "title": "Name"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "final",
+              "late"
+            ],
+            "title": "Kind",
+            "description": "regular = der Monat · final = Schlussabrechnung · late = Nachlauf zur Schlussabrechnung (nur der Unterschied). Dieselbe Person kann im Monat zweimal dastehen (final bezahlt und late).",
+            "default": "regular"
+          },
           "slip": {
             "anyOf": [
               {
@@ -39262,7 +39425,31 @@
               }
             ],
             "title": "Early",
-            "description": "Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)"
+            "description": "Warum die Person jetzt nicht mit dem Lauf geht: eine Schlussabrechnung vor ihrem Zahltag, der Vormonat ist noch nicht freigegeben – sie wird nicht mitgeschickt, die übrigen gehen"
+          },
+          "drift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift",
+            "description": "Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied und wie man ihn korrigiert – ein Hinweis, kein Halt"
+          },
+          "settle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settle",
+            "description": "Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin ihn als von Hand geregelt"
           }
         },
         "type": "object",
@@ -39390,6 +39577,15 @@
             "title": "Files",
             "default": []
           },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum (Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein Satz mit dem Namen; die übrigen werden bezahlt",
+            "default": []
+          },
           "qst": {
             "items": {
               "$ref": "#/components/schemas/RunQstOut"
@@ -39438,7 +39634,7 @@
               }
             ],
             "title": "File Problem",
-            "description": "Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht"
+            "description": "Warum die Zahlungsdatei jetzt nicht entsteht – Lohnkonto oder Anschrift der Gesellschaft fehlt, die zweite Person hat nicht unterschrieben (Tor T11); leer: sie entsteht"
           },
           "journal_no": {
             "items": {

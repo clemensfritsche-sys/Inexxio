@@ -61,7 +61,9 @@
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
-  in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht.
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht. **Eine Ausnahme beim Lohn**: den Zahlungsauftrag der Löhne
+  öffnet auch die zweite Person, die in seinem Schloss steht (`domain/documents.SIGNED_PART`, `access._by_name`) – sonst kein Lohnpapier.
+- **Ein Fehler der Datenbank nennt nie Werte** (`core/database`, `hide_parameters`): Löhne, AHV-Nummern und Mails stehen in keiner Meldung.
 - **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
   `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
 - **Person, Firma, Adressbuch, Nachricht** – siehe «CRM».

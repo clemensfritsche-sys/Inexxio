@@ -209,8 +209,8 @@ def build() -> str:
                    "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
                    "WriteoffReason")
     lines += _map("COST_KINDS", "Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – "
-                  "Schlüssel → Wort, Hover und ob stillgelegt.",
-                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired} for k, c in cost_kinds.KINDS.items()},
+                  "Schlüssel → Wort, Hover, ob stillgelegt und ob MWST darauf stehen kann.",
+                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired, "vat": c.vat} for k, c in cost_kinds.KINDS.items()},
                   "CostKind")
     lines += _map("PURCHASE_CODES", "Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`).",
                   money.PURCHASE_CODES, "PurchaseCode")

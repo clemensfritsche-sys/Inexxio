@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy.exc import IntegrityError
@@ -251,6 +252,30 @@ def qst_liable(rows: list[StaffFact], day: date, *, confirmed: bool = True) -> O
         return None
     return pr.qst_liable(nationality=nationality, permit=get("permit"),
                          civil_status=get("civil_status"), spouse=get("spouse"))
+
+
+def bvg_rows(book, rows: list[StaffFact], day: date) -> list[StaffFact]:
+    """►► **Die Angaben zur Pensionskasse der Anstellung am Tag ``day``** ◄◄ – eine von vor dem letzten Austritt gilt nach
+    einem Wiedereintritt nicht mehr: die Kasse meldet neu an und nennt einen neuen Betrag."""
+    left = max((e for e in book.ends if e < day), default=None)
+    return [r for r in rows if r.kind == "bvg" and (left is None or r.valid_from > left)]
+
+
+def pk_open(person: UserProfile, contract, rows: list[StaffFact], today: date, book) -> bool:
+    """►► **Bei der Pensionskasse anmelden und Betrag eintragen?** – der Jahreslohn liegt über der Eintrittsschwelle
+    (BVG Art. 2, 7), die Person ist im Alter der Beitragspflicht, und es gibt für diese Anstellung noch keine bestätigte
+    Angabe. ◄◄ Auch 0 ist eine Angabe: die Kasse nahm die Person nicht auf."""
+    from ..domain import payroll_federal
+    day = max(today, contract.valid_from)
+    fed = payroll_federal.YEARS.get(day.year)
+    if fed is None or any(r.value and r.confirmed_by is not None for r in bvg_rows(book, rows, day)):
+        return False
+    yearly = Decimal(contract.monthly_wage) * (13 if contract.thirteenth else 12)
+    if person.date_of_birth is None or yearly < fed.bvg_entry_threshold_year:
+        return False
+    month = day.replace(day=1)
+    sex = (value_at(rows, "sex", day) or {}).get("sex")
+    return month >= pr.ahv_start(person.date_of_birth) and not pr.retired(month, person.date_of_birth, sex)
 
 
 def missing(db: Session, person: UserProfile, rows: Optional[list[StaffFact]] = None,

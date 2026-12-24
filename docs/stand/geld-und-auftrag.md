@@ -155,7 +155,7 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 ## E6-1 – Lieferantenrechnung
 
 - Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je
-  Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als
+  Lieferant und **Kostenart** (`domain/cost_kinds`, 16 Arten, «Sozialversicherungen» nie mit MWST und auf 223 statt in den Aufwand, generiert als
   `vocab.COST_KINDS`);
 - eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum,
   Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`; **der Code rechnet nach**

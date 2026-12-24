@@ -113,6 +113,18 @@ def _event(book: time_book.Book, company: int, rows, rates: pr.Rates, a: pt.Abse
                         Decimal(c.monthly_wage), bool(c.thirteenth), allowances_on(rows, rates, ev))
 
 
+def _with_events(book: time_book.Book, company: int, rows, rates: pr.Rates, month: date
+                 ) -> tuple[pt.AbsenceIn, ...]:
+    """Die Absenzen eines Monats, ein Unfall mit seinem Unfalltag (``_event``)."""
+    return tuple(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a
+                 for a in absence_days(book, company, month))
+
+
+def _ends_in(book: time_book.Book, month: date) -> bool:
+    """Endet in diesem Monat eine Anstellung?"""
+    return any(month <= e <= clock.month_end(month) for e in book.ends)
+
+
 def claim_on(rows, key: str, day: date) -> Optional[tuple[str, Optional[str]]]:
     """►► **Der Anspruch auf eine Familienzulage an einem Tag** – (Art, Betrag) aus der bestätigten
     Angabe ``allowance`` des Kindes ``key``; ``None`` ohne Anspruch («keine», beendet, abgelaufen
@@ -222,25 +234,29 @@ def _balance(book: time_book.Book, led: time_ledger.Ledger, prev: date) -> pt.Ba
 
 def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,
             rates: pr.Rates) -> Optional[pt.TimeIn]:
-    """►►► **Die Zeit aus M−1 für die Abrechnung von M** – ``None`` vor 2027 (Entscheid 11). ◄◄◄"""
+    """►►► **Die Zeit aus M−1 für die Abrechnung von M** – vor 2027 nichts (Entscheid 11); endet die Anstellung in M,
+    dazu die Absenzen von M selbst (``current``). ◄◄◄ Endete sie schon in M−1 (Wiedereintritt), hat die
+    Schlussabrechnung den Monat bis A gerechnet: seine Absenzen und Auszahlungen zählen nicht noch einmal."""
+    from .payroll import sections              # der Lauf liest diese Stelle
     prev = clock.prev_month(month)
+    current = _with_events(book, company, rows, rates, month) if _ends_in(book, month) else ()
     if prev < pr.TAKEOVER:
-        return None
+        return pt.TimeIn(month=prev, sick=_sick(book, [], prev), current=current) if _ends_in(book, month) else None
+    done = _ends_in(book, prev)
     before = [s for s in pay_slips.slips(db, company=company, person=book.person.object_id) if s.month < month]
     led = time_ledger.ledger(book, clock.month_end(prev) + timedelta(days=1), clock.utcnow())
-    absences = [(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a)
-                for a in absence_days(book, company, prev)]
-    last = next((s for s in reversed(before) if s.month == prev), None)
+    last = next((s for s in reversed(before) if s.month == prev and s.kind != pay_slips.LATE), None)
     paid = next((s.slip["sums"].get("paid_until") for s in reversed(before)
                  if s.slip["sums"].get("paid_until")), None)
     return pt.TimeIn(
-        month=prev, absences=absences, sick=_sick(book, before, prev),
-        payouts=payouts(book, company, prev),
+        month=prev, absences=[] if done else list(_with_events(book, company, rows, rates, prev)),
+        sick=_sick(book, before, prev), payouts=[] if done else payouts(book, company, prev),
+        sections=sections(book, company, prev), current=current,
         prev_flat=Decimal(last.slip["sums"].get("flat") or 0) if last else ZERO,
         prev_no_work=_no_work(book, led, company, prev),
         paid_before=date.fromisoformat(paid) if paid else prev - timedelta(days=1),
         chain_start=chain_start(book, prev), balance=_balance(book, led, prev),
-        special=tuple(time_ledger.special_work(book, prev, clock.month_end(prev))))
+        special=() if done else tuple(time_ledger.special_work(book, prev, clock.month_end(prev))))
 
 
 # ─── Spesen (Soll §1.6) ─────────────────────────────────────────────────────────────────────
@@ -300,14 +316,17 @@ def la_of_lines(db: Session, person: int) -> dict[int, str]:
 def _expense_month(db: Session, person: UserProfile, today: date) -> date:
     """►► **In welche Abrechnung eine bestätigte Quittung kommt** (Soll §1.6, Prüfung K1): der
     früheste Monat ab dem Vormonat, in dem die Person einen Lohnvertrag hat und dessen Abrechnung
-    in keiner Zahlungsdatei steht (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. ◄◄"""
+    sich noch ändern lässt (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. Nach dem Austritt
+    kommt sie in die Schlussabrechnung oder in den Nachlauf. ◄◄"""
     book = time_book.load(db, person)
-    filed = pay_slips.filed_months(db, person.object_id)
+    filed = {m for m, _ in pay_slips.settled(db, person=person.object_id)}
     now = max(today.replace(day=1), pr.TAKEOVER)
     for month in (clock.prev_month(today.replace(day=1)), now):
         if month >= pr.TAKEOVER and month not in filed and _paid_in(book, month):
             return month
-    return clock.next_month(now)
+    from . import payroll_late                # nach dem Austritt: Schlussabrechnung oder Nachlauf
+    found = payroll_late.line_month(db, person)
+    return found[0] if found is not None else clock.next_month(now)
 
 
 def _paid_in(book: time_book.Book, month: date) -> bool:
@@ -352,12 +371,14 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     why = expense_problem(data, clock.today())
     if why is not None:
         raise why
-    company = time_book.company_id(person)
+    from . import payroll, payroll_late
+    left = payroll_late.exit_of(db, person)        # nach dem Austritt zählt die Gesellschaft, die ihn abrechnet
+    company = left.company if left is not None else time_book.company_id(person)
     pay_slips.lock_lines(db, person, company)
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
-    pay_slips.not_filed(db, person, month)
+    payroll.assert_line(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
     again = _confirmations(db, person.object_id).filter(PayLine.document_id == doc.id).count() + 1
     row = PayLine(person_object_id=person.object_id, month=month, art="expenses", booking_no=again,

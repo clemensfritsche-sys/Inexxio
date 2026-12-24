@@ -178,18 +178,20 @@ class Pool:
     # ─── Der Vorschlag ──────────────────────────────────────────────────────────────────────────────
 
     def payroll_of(self, line: BankLine, day_lines: list[BankLine]) -> Optional[tuple[PayFile, list[int]]]:
-        """Gehört diese Zeile zu einer Lohndatei? Dann diese Datei und alle ihre Zeilen."""
+        """►► **Gehört diese Zeile zu einer Lohndatei?** ◄◄ Dann diese Datei und alle ihre Zeilen. Der Betrag entscheidet, bei
+        gleichen Beträgen (jeden Monat derselbe Lohn) die jüngste, die am Tag der Buchung schon ausgeführt war – eine von
+        später nur, wenn keine passt."""
         if line.amount > 0:
             return None
         entries: dict[str, list[tuple[int, Decimal]]] = defaultdict(list)
         for x in day_lines:
             if x.booked_on == line.booked_on and x.account_id == line.account_id and x.amount < 0 and x.id in self.open:
                 entries[x.entry].append((x.id, x.amount))
-        for f in self.pay_files:
-            if abs((f.day - line.booked_on).days) <= bw.NEAR_DAYS:
-                hit = bw.payroll_lines(f.payouts, entries)
-                if hit and line.id in hit:
-                    return f, hit
+        near = [f for f in self.pay_files if -bw.NEAR_DAYS <= (line.booked_on - f.day).days <= bw.PAYROLL_DAYS]
+        for f in sorted(near, key=lambda f: (f.day > line.booked_on, abs((f.day - line.booked_on).days), f.event)):
+            hit = bw.payroll_lines(f.payouts, entries)
+            if hit and line.id in hit:
+                return f, hit
         return None
 
     def suggest(self, line: BankLine, currency: str) -> Optional[dict[str, Any]]:
@@ -385,7 +387,8 @@ def _payroll(job: _Job) -> _Done:
     """C3: die Zeilen einer Lohndatei – zusammen eine Erklärung."""
     found = job.pool.payroll_of(job.line, _day_lines(job.db, job.line))
     if found is None:
-        raise Invalid("Zu dieser Bankzeile passt keine Zahlungsdatei der Löhne: Tag und Betrag müssen stimmen.", field="word")
+        raise Invalid("Zu dieser Bankzeile passt keine Zahlungsdatei der Löhne: der Betrag muss stimmen, und die Datei darf "
+                      f"höchstens {bw.PAYROLL_DAYS} Tage älter sein.", field="word")
     return found[1], [found[0].event], None
 
 

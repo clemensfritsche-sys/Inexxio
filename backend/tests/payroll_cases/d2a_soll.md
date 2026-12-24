@@ -99,14 +99,19 @@ Lohnart alle Basen hat. Familienzulagen sind AHV-, ALV- und UVG-frei, aber **que
 5. **13. Monatslohn** – nur im **Dezember** und nur mit `thirteenth = true`:
    `round5(Summe der gerundeten Grundlöhne (Schritt 2) des Kalenderjahres bei dieser Gesellschaft ÷ 12)`
    [P]. Grundlöhne vor dem 1.1.2027 zählen nie (Entscheid 11). Gab es im Jahr Abschnitte mit und ohne
-   `thirteenth`, zählen nur die Grundlöhne der Abschnitte mit `true` [A].
+   `thirteenth`, zählen nur die Grundlöhne der Abschnitte mit `true` [A]. **[C1]** (24.12.2026): es entscheidet
+   die **Basis des Jahres**, nicht der Vertrag im Dezember – wer am 1.7. auf «ohne 13.» wechselt, bekommt im
+   Dezember 6/12 (`6 × 6'700 ÷ 12 = 3'350.00`, Zusatz «40200.00 ÷ 12»). Abgezogen wird, was im Jahr schon als 13.
+   bezahlt ist (`sums.thirteenth`): Austritt 31.3., Wiedereintritt 1.7. → März 1'675.00, Dezember
+   `9 × 6'700 ÷ 12 − 1'675.00 = 3'350.00`.
 6. **Bruttolohn** = Summe aller Lohnarten mit Vorzeichen, die nicht «nach Netto» sind (inkl. Zulagen).
 7. **Basen** (je Lohnart aus dem Katalog), dann **Altersregeln** (1.3), **Rentner-Freibetrag** (1.4),
    **Höchstlöhne kumuliert** (1.5).
 8. **Abzüge der Person**: AHV/IV/EO, ALV, NBU, BVG, QST (1.6–1.8).
 9. **Nettolohn** = Bruttolohn − Abzüge.
 10. **Nach Netto**: Spesen, Pauschalspesen (2b), Vorschuss/Rückzahlung.
-11. **Auszahlung** = Nettolohn + Nach-Netto-Zeilen. **< 0 → Halt** «Auszahlung wäre negativ» (§5.2); = 0
+11. **Auszahlung** = Nettolohn + Nach-Netto-Zeilen. **< 0 → Halt** «Die Auszahlung wäre negativ, es fehlen CHF X …»
+    mit dem Ausweg (§5.2, [L2]); = 0
     ist zulässig (keine Zahlung in der pain.001).
 12. **Arbeitgeberbeiträge** (1.9) – stehen in `wage_slips.slip`, nicht als Abzug.
 
@@ -145,7 +150,8 @@ Lohnart alle Basen hat. Familienzulagen sind AHV-, ALV- und UVG-frei, aber **que
 ### 1.5 Höchstlöhne ALV und UVG (kumuliert, 30/360)
 
 - `days_360(von, bis)` im Monat: `min(bis.day, 30) − von.day + 1`, wobei **der letzte Tag des Monats als
-  30** zählt (Februar inklusive) und ein Beginn am 31. als 30. Ganzer Monat = 30. [P][A]
+  30** zählt (Februar inklusive) und ein Beginn am 31. als 30. Ganzer Monat = 30. [P][A] Mehrere Abschnitte im
+  Monat zusammen **höchstens 30** (Vertragswechsel am 31.: 30 + 1 → 30) [C4].
 - Plafond kum = `ceiling_year ÷ 360 × Beschäftigungstage_360 im Jahr bis Ende M` (ungerundet).
 - `ALV-Basis kum = min(AHV-Basis kum, Plafond kum)`; ALV-Basis des Monats = kum − kum bis Vormonat
   (**darf negativ sein**, z. B. nach Pensumsreduktion → Rückerstattung). Ebenso UVG mit
@@ -161,8 +167,23 @@ Lohnart alle Basen hat. Familienzulagen sind AHV-, ALV- und UVG-frei, aber **que
 | AHV/IV/EO | AHV-Basis des Monats (1.3/1.4) | `round5(Basis × ahv_employee_pct)` |
 | ALV | ALV-Basis des Monats (1.5) | `round5(Basis × alv_employee_pct)`; über dem Plafond nichts (Solidaritätsbeitrag seit 1.1.2023 abgeschafft) [G] AVIG Art. 3 |
 | NBU | UVG-Basis des Monats (1.5) | `round5(Basis × uvg_nbu_pct)` – nur wenn die **vertraglichen Wochenstunden ≥ 8 h** (`weekly_minutes ≥ 480`) [G] UVV Art. 13; sonst 0 (nur BU) |
-| BVG | – | `bvg.employee` der bestätigten Angabe am letzten Tag von M; **Teilmonat**: `Betrag × days_360 ÷ 30` auf **Rappen** (kaufmännisch) [A – Frage an die PK]; keine Angabe → 0 + Warnung, wenn AHV-Jahreslohn ≥ Eintrittsschwelle |
+| BVG | – | `bvg.employee` der bestätigten Angabe am letzten Tag von M; **Teilmonat**: `Betrag × days_360 ÷ 30` auf **Rappen** (kaufmännisch) [A – Frage an die PK]; keine Angabe → 0 + Warnung, wenn AHV-Jahreslohn ≥ Eintrittsschwelle; dazu der **Nachtrag** (§1.6a) |
 | QST | 2 | 2 |
+
+### 1.6a Pensionskasse: der Nachtrag im Jahr [P1] (24.12.2026)
+
+Die Kasse nennt den Betrag oft erst später. Darum gilt über das Kalenderjahr: **abgezogen ist am Ende, was die Angabe
+für jeden abgerechneten Monat sagt.** Je schon abgerechnetem Monat p desselben Jahres bei derselben Gesellschaft:
+`offen(p) = Betrag(p, Stand der Angabe heute am letzten Tag von p, × Tage_p ÷ 30) − schon für p abgezogen`, für Person
+und Firma getrennt. Ist etwas offen, trägt die nächste Abrechnung es als **eigene Zeile** `ded_bvg` mit dem Zusatz
+«Nachtrag Januar–März» (auch **negativ**, wenn der Betrag zu hoch war); die Firma in `employer.bvg`. Der Monat selbst
+rechnet wie bisher. Was für welchen Monat abgezogen ist, steht in `sums.bvg_ee` · `sums.bvg_er` (Monat → Betrag, nur
+≠ 0), summierbar über Abrechnungen. Ein anderes Jahr wird nie nachgetragen (sein Lohnausweis steht).
+
+**P1-Fall**: Grundperson, Januar–März ohne Angabe; am 10.4. kommt 312.40 / 368.15 ab 1.1. → April: BVG 312.40, Nachtrag
+Januar–März **937.20**, Firma 4 × 368.15 = **1'472.60**; Mai wieder 312.40. Danach auf 300.00 / 350.00 ab 1.3.
+berichtigt → Juni: 300.00 und Nachtrag März–Mai **−37.20**, Firma 350.00 − 54.45 = **295.55**. Eintritt 15.1. (16 Tage),
+Betrag im Februar erfasst → Nachtrag Januar 166.61.
 
 ### 1.7 Rundung
 
@@ -187,8 +208,15 @@ Siehe §2 für die Quellenlage. Ablauf je QST-Person und Monat:
 5. **Satzbestimmendes Einkommen** [P]:
    - periodische Teile; im **Teilmonat** (Ein-/Austritt) `× 30 ÷ days_360` (hochgerechnet auf 30 Tage);
    - **nur mit weiterer Stelle** (`other_employment.pensum + replacement_pensum > 0`):
-     `× Gesamtgrad ÷ eigenes Pensum` (Gesamtgrad = eigenes + andere, höchstens 100 [A]);
-   - danach **+ aperiodische Teile unverändert** (13., Bonus, Nachzahlungen) [Q] KS 45.
+     `× Gesamtgrad ÷ eigenes Pensum` (Gesamtgrad = eigenes + andere, **auch über 100** [Q] FAQ zu KS 45, Ziffer 7.3.2 [R3b]);
+   - der **13.** wird wie ein periodischer Teil auf den Gesamtgrad umgerechnet: Dezember 2'600 + 13. 2'600 bei 50 %
+     hier und 40 % anderswo → `5'200 ÷ 50 × 90 =` **9'360**; am Austritt zuerst auf ein Jahr (d3 §1.7) [Q] KS 45
+     Ziffer 6.6 Beispiele 2, 6, 7. **Offen**: Dezember nach einem Eintritt im Jahr ohne Austritt – kein Beispiel im
+     Kreisschreiben; der 13. zählt unverändert (nicht auf das Jahr hochgerechnet), Frage an das Steueramt;
+   - danach **+ aperiodische Teile unverändert** (Bonus, Nachzahlungen, Überstunden, Ferienentschädigung,
+     Minusstunden) [Q] KS 45 Ziffer 6.6. Beispiele dort: Austritt 16.3., Lohn 3'500, Ferien 1'000, Abgang 5'000 →
+     `3'500 ÷ 16 × 30 + 6'000 =` **12'562.50**; 40 % hier, 50 % anderswo, periodisch hochgerechnet 4'000 →
+     `4'000 ÷ 40 × 90 =` **9'000**.
 6. **Satz** aus der Tarifdatei SG: Zeile 06 mit diesem Code, `Einkommen ab ≤ E < Einkommen ab + Schritt`,
    wobei E = satzbestimmendes Einkommen **auf ganze Franken abgeschnitten** [A – Frage SG: die Stufen
    lauten «ab 5'151.00 bis 5'200.00», Rappen dazwischen sind nicht geregelt].
@@ -574,7 +602,7 @@ Zeile aus der Zeit**, keine Warnung über Dezember [P §7.6, Entscheid 11].
 | Tarif C ohne `spouse` | «Tarif C: Angaben zum Ehegatten fehlen.» |
 | `other_employment` fehlt | «Weitere Erwerbstätigkeit fehlt – 0 eintragen, wenn keine.» |
 | Monatslohn 150.00, 12 Monate | «Geringfügiger Lohn – nicht gebaut.» |
-| Vorschuss 7'000 > Netto | «Die Auszahlung wäre negativ.» |
+| Vorschuss 7'000 > Netto (5'875.05) | «Die Auszahlung wäre negativ, es fehlen CHF 1124.95. Ausweg: eine Zeile von Hand «Vorschuss / Rückzahlung» mit +1124.95 – die Person schuldet diesen Betrag; ein späterer Monat zieht ihn mit Minus wieder ab.» – mit der Zeile ist die Auszahlung 0.00 [L2] |
 | keine Sätze für den Monat | «Für Januar 2027 fehlen die Sätze der Gesellschaft.» |
 
 ---

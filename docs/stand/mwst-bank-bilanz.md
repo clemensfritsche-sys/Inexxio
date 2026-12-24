@@ -45,7 +45,8 @@
   Abschnitt «Geld», `company-bank.tsx`).
 - **Jede Zeile wird erklärt** (2b, `services/bank_explain`, rein `domain/bank_words`, `bank_explanations` append-only,
   Migration 253): der Mensch wählt ein
-  **Wort**, nie ein Konto. Schon Gebuchtes wird nur verknüpft (Zahlung, Lohnlauf – EINE Zeile ohne Namen), eine offene
+  **Wort**, nie ein Konto. Schon Gebuchtes wird nur verknüpft (Zahlung, Lohnlauf – EINE Zeile ohne Namen, die Lohndatei bis 60 Tage
+  davor, bei gleichem Betrag die jüngste schon ausgeführte), «Lohnvorschuss oder Lohn zurück» geht in beide Richtungen auf 125, eine offene
   Rechnung über `payments.record`
   bezahlt; Kartenauszahlung (die Gebühr ist der Unterschied), Übertrag und freie Buchung geben ein Geldereignis `bank` ohne Geldzeilen.
   **Höchstens ein Vorschlag je Zeile, gebucht erst mit «Bestätigen».** Zurücknehmen mit Grund = Gegenbuchung.

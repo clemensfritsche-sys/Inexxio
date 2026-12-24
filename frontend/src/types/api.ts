@@ -2199,6 +2199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/late/{person}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Late
+         * @description Einen Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall), als von Hand geregelt melden – mit Grund, nur Admin; ändert sich der Unterschied, ist er wieder offen.
+         */
+        post: operations["settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
         parameters: {
             query?: never;
@@ -2270,7 +2290,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Paid
-         * @description Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).
+         * @description Eine Zahlungsdatei eines Monats als ausgeführt melden – mit ihrer Nummer, sonst die älteste noch offene (nur Admin).
          */
         post: operations["mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post"];
         delete?: never;
@@ -2310,7 +2330,7 @@ export interface paths {
         put?: never;
         /**
          * Akonto Paid
-         * @description Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.
+         * @description Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409; ein falscher Betrag wird mit correction berichtigt.
          */
         post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
         delete?: never;
@@ -6523,6 +6543,12 @@ export interface components {
              * @description Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich.
              */
             amount: string;
+            /**
+             * Correction
+             * @description true = der gemeldete Betrag dieser Periode war falsch: dieser ersetzt ihn (der alte bleibt im Log); false = erste Meldung, ein zweites Mal 409.
+             * @default false
+             */
+            correction: boolean;
         };
         /**
          * AnswerIn
@@ -8333,7 +8359,7 @@ export interface components {
             pay_reference?: string | null;
             /**
              * Cost Kind
-             * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
              */
             cost_kind?: string | null;
         };
@@ -8442,7 +8468,7 @@ export interface components {
             tax?: string | null;
             /**
              * Cost Kind
-             * @description Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             * @description Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `social` (Sozialversicherungen (AHV, Unfall, PK)), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
              */
             cost_kind?: string | null;
         };
@@ -10231,7 +10257,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
              */
             word: string;
             /**
@@ -10262,7 +10288,7 @@ export interface components {
             amount?: string | null;
             /**
              * Note
-             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss oder Lohn zurück», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
              */
             note?: string | null;
             /**
@@ -11388,6 +11414,22 @@ export interface components {
              * @description Einstand = Netto in Franken + Anteil.
              */
             landed: string;
+        };
+        /**
+         * LateSettleIn
+         * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
+         */
+        LateSettleIn: {
+            /**
+             * Digest
+             * @description Welcher Unterschied: die Prüfsumme aus dem Lauf (``people[].settle``).
+             */
+            digest: string;
+            /**
+             * Reason
+             * @description Wie es geregelt ist, z. B. «mit dem Steueramt geklärt, Brief vom 3.3.» – ohne Beträge.
+             */
+            reason: string;
         };
         /** LatestOut */
         LatestOut: {
@@ -14219,15 +14261,20 @@ export interface components {
         };
         /**
          * PaidIn
-         * @description ►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄
+         * @description ►► **Bezahlt** – eine Zahlungsdatei des Monats ist ausgeführt. ◄◄
          */
         PaidIn: {
             /**
              * Day
              * Format: date
-             * @description Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft.
+             * @description Ausgeführt am (JJJJ-MM-TT) – nie in der Zukunft und nie vor dem Ausführungstag der Datei (``files[].execution``).
              */
             day: string;
+            /**
+             * Msg Id
+             * @description Welche Datei: ihre Nummer aus dem Lauf (``files[].msg_id``); leer = die älteste noch offene des Monats.
+             */
+            msg_id?: string | null;
         };
         /**
          * Paper
@@ -16260,6 +16307,11 @@ export interface components {
             due: string;
             /** Reported At */
             reported_at?: string | null;
+            /**
+             * Amount
+             * @description Der gemeldete Betrag in CHF (nach einer Berichtigung der neue)
+             */
+            amount?: string | null;
             /** Problem */
             problem?: string | null;
         };
@@ -16274,8 +16326,19 @@ export interface components {
             /** Paid */
             paid?: string | null;
             /**
+             * Execution
+             * Format: date
+             * @description Der Tag, an dem die Bank zahlen soll – vorher lässt sich die Datei nicht als bezahlt melden
+             */
+            execution: string;
+            /**
+             * Url
+             * @description Link zum Herunterladen der Datei (für das E-Banking)
+             */
+            url?: string | null;
+            /**
              * Final
-             * @description Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)
+             * @description Die Datei enthält Schlussabrechnungen oder Nachläufe (eigene Datei, ausgeführt am Tag der Datei)
              * @default false
              */
             final: boolean;
@@ -16324,6 +16387,13 @@ export interface components {
             object_id: number;
             /** Name */
             name: string;
+            /**
+             * Kind
+             * @description regular = der Monat · final = Schlussabrechnung · late = Nachlauf zur Schlussabrechnung (nur der Unterschied). Dieselbe Person kann im Monat zweimal dastehen (final bezahlt und late).
+             * @default regular
+             * @enum {string}
+             */
+            kind: "regular" | "final" | "late";
             /** Slip */
             slip?: {
                 [key: string]: unknown;
@@ -16348,9 +16418,19 @@ export interface components {
             lines: components["schemas"]["PayLineOut"][];
             /**
              * Early
-             * @description Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)
+             * @description Warum die Person jetzt nicht mit dem Lauf geht: eine Schlussabrechnung vor ihrem Zahltag, der Vormonat ist noch nicht freigegeben – sie wird nicht mitgeschickt, die übrigen gehen
              */
             early?: string | null;
+            /**
+             * Drift
+             * @description Abgeschlossen (in einer Zahlungsdatei oder ein späterer Monat ist freigegeben), rechnete heute aber andere Beträge: der Satz mit dem Unterschied und wie man ihn korrigiert – ein Hinweis, kein Halt
+             */
+            drift?: string | null;
+            /**
+             * Settle
+             * @description Nur an einem Nachlauf, den das ERP nie auszahlt (Lohn mit Quellensteuer, Todesfall): die Prüfsumme des Unterschieds – mit ihr meldet der Admin ihn als von Hand geregelt
+             */
+            settle?: string | null;
         };
         /**
          * RunQstOut
@@ -16402,6 +16482,12 @@ export interface components {
              */
             files: components["schemas"]["RunFileOut"][];
             /**
+             * Left Out
+             * @description Wer freigegeben ist, aber nicht in die Zahlungsdatei kommt, und warum (Konto oder Anschrift nimmt die Bank nicht, die Abrechnung hält inzwischen an) – je ein Satz mit dem Namen; die übrigen werden bezahlt
+             * @default []
+             */
+            left_out: string[];
+            /**
              * Qst
              * @default []
              */
@@ -16411,7 +16497,7 @@ export interface components {
             order?: components["schemas"]["RunOrderOut"] | null;
             /**
              * File Problem
-             * @description Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht
+             * @description Warum die Zahlungsdatei jetzt nicht entsteht – Lohnkonto oder Anschrift der Gesellschaft fehlt, die zweite Person hat nicht unterschrieben (Tor T11); leer: sie entsteht
              */
             file_problem?: string | null;
             /**
@@ -23174,6 +23260,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_late_api_v1_erp_pay_companies__object_id__runs__month__late__person__settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+                person: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateSettleIn"];
             };
         };
         responses: {

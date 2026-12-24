@@ -14,13 +14,18 @@ import { useT } from '@/lib/lang';
 import { formatObjectId } from '@/lib/utils';
 import { monthTitle } from '@/lib/when';
 
+/** **Das Wort je Art einer Abrechnung** (`wage_slips.kind`) – im Lohnlauf; im Konto geht es durch `t()`. */
+export const SLIP_KIND = { regular: 'Lohnabrechnung', final: 'Schlussabrechnung', late: 'Nachlauf' } as const;
+
 /** Ein Ja/Nein als zwei Knöpfe – mit Beschriftung, Hover und Abweisung wie jedes Feld. */
-export function YesNo({ label, info, value, onChange, error }: {
+export function YesNo({ label, info, value, onChange, error, optional = false }: {
   label: string; info?: string; value: boolean | null; onChange: (v: boolean) => void; error?: string | null;
+  /** Ohne Antwort gilt «nein» – die Angabe fehlt dann nicht. */
+  optional?: boolean;
 }) {
   const t = useT();
   return (
-    <FieldFrame label={label} info={info} mark={value == null && 'missing'}
+    <FieldFrame label={label} info={info} mark={value == null && !optional && 'missing'}
       note={error ? { text: error, tone: 'danger' } : null}>
       {() => (
         <Segmented value={value == null ? '' : value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')}
@@ -80,7 +85,7 @@ export function DocLink({ nr, label, tip, url }: {
   const nav = useErpNav();
   const style = { display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', padding: 0,
     cursor: 'pointer', font: '500 12.5px var(--font-body)', color: 'var(--accent-ink)', textDecoration: 'none',
-    minWidth: 0 } as const;
+    minWidth: 0, maxWidth: '100%' } as const;
   const inner = <><FileText size={13} aria-hidden style={{ flex: 'none' }} /><span className="truncate">{label}</span></>;
   const tipAttr = { 'data-tip': tip ?? `Dokument ${formatObjectId(nr)} öffnen` };
   return nav

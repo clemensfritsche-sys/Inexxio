@@ -54,7 +54,8 @@ WORDS: dict[str, Word] = {
     "cash": Word("Bargeld (Kasse)", "Am Schalter oder Automaten bezogen oder einbezahlt"),
     "credit_card": Word("Kreditkarte bezahlt", "Die Monatsrechnung der Firmenkarte – die Käufe stehen bei den Lieferanten", OUT),
     "private_back": Word("Privat Bezahltes zurückbezahlt", "Jemand hat privat für die Firma bezahlt und bekommt es zurück", OUT, True),
-    "advance": Word("Lohnvorschuss", "Vorschuss an Mitarbeitende – im Lohn wird er mit einer Zeile «Vorschuss» wieder abgezogen", OUT, True),
+    "advance": Word("Lohnvorschuss oder Lohn zurück", "Vorschuss an Mitarbeitende – im Lohn wird er mit einer Zeile «Vorschuss» wieder "
+                    "abgezogen; oder Lohn, der zurückkam (Konto falsch oder geschlossen, zu viel bezahlt) und seine zweite Zahlung", BOTH, True),
     "private_draw": Word("Privat bezogen", "Geld für Privates, das der Firma geschuldet bleibt – oder dessen Rückzahlung", BOTH, True),
     "capital": Word("Stammkapital", "Das einbezahlte Kapital der GmbH", IN),
     "contribution": Word("Zuschuss", "Geld von Beteiligten, das in der Firma bleibt und nicht geschuldet ist. Darauf kann 1 % Emissionsabgabe fällig sein – ein "
@@ -79,6 +80,9 @@ OTHERS: dict[str, str] = {PAYMENT: "Zahlung, schon erfasst", PAYROLL: "Lohnlauf"
 NOTE_MAX = 200
 #: So viele Tage neben der Bankzeile gilt eine Zahlung noch als vielleicht dieselbe – nur ein Vorschlag.
 NEAR_DAYS = 7
+#: So viele Tage nach dem Tag ihrer Ausführung gehört eine Bankzeile noch zu einer Zahlungsdatei der Löhne (spät hochgeladen,
+#: spät freigegeben); davor nur ``NEAR_DAYS`` – eine Datei von später hat sie nicht bezahlt.
+PAYROLL_DAYS = 60
 #: Ein Vorschlag «Kartenauszahlung» nur mit einer glaubhaften Gebühr: höchstens 5 % und 50 Rappen je Zahlung.
 FEE_SHARE, FEE_EACH = Decimal("0.05"), Decimal("0.50")
 #: Mehr behält kein Kartendienst – die Auswahl stimmt nicht.

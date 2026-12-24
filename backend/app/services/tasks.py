@@ -222,6 +222,9 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
                                 rule="admin", name=m["label"]))
+        if staff_facts.pk_open(person, contract, staff_facts.rows_of(db, oid), today, book):
+            out.append(Task(key=f"pay-pk-in:{oid}", object_id=oid, part=staff_facts.SECTION, since=since,
+                            competence=None, rule="pay.admin"))
         out += [Task(key=f"pay-contract:{c.id}", object_id=oid, part=staff_facts.SECTION,
                      since=c.created_at, competence=None, rule="admin")
                 for c in _unsigned(db, book, today)]
@@ -292,6 +295,15 @@ def _payroll(db: Session) -> list[Task]:
                  competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_qst.due(db)]
 
 
+def _pay_order(db: Session) -> list[Task]:
+    """►► **Der Zahlungsauftrag wartet** – nur auf die zweite Person, am Papier selbst, ohne Beträge
+    (``pay_journal.waiting``); sie braucht dafür keine Rechte am Lohn. ◄◄"""
+    from . import pay_journal
+    return [Task(key=f"pay-order:{w.company}:{w.month}", object_id=w.document, part="unterschriften", since=w.since,
+                 competence=None, only=w.checker, viewers=w.viewers,
+                 timing=task_order.deadline(w.execution)) for w in pay_journal.waiting(db)]
+
+
 def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
     """Die Zeit im Lohn (2b) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge: EO
     anmelden, Unfall der Suva melden, bei der Quellensteuer anmelden, Spesen bestätigen
@@ -307,7 +319,8 @@ def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
     Ferienkürzung (``payroll_exit.due``)."""
     from . import payroll_exit, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=start_of(d.day),
-                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_exit.due(db, staff)]
+                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due), name=d.name)
+            for d in payroll_exit.due(db, staff)]
 
 
 def staff_of(db: Session) -> list[UserProfile]:
@@ -345,6 +358,7 @@ source(_pay)
 source(lambda db, staff, now: _companies(db))
 source(lambda db, staff, now: _ai_cap(db))
 source(lambda db, staff, now: _payroll(db))
+source(lambda db, staff, now: _pay_order(db))
 source(lambda db, staff, now: _pay_time(db, staff))
 source(lambda db, staff, now: _leaving(db, staff))
 

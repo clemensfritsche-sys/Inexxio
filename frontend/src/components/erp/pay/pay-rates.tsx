@@ -22,7 +22,7 @@ import { api } from '@/lib/api';
 import { QST_CANTON_FIELDS, RATE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
-import { NOTHING, day as dayText, nextMonthFirst, today } from '@/lib/when';
+import { NOTHING, day as dayText, monthFirst, nextMonthFirst, today } from '@/lib/when';
 import { CANTONS, FEDERAL_RATES } from '@/lib/vocab';
 import type { Rates, RatesView, TodoItem } from '@/types';
 import { IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
@@ -172,7 +172,9 @@ function NewRates({ base, onSave, onCancel }: {
   onSave: (validFrom: string, rates: Rates) => Promise<unknown>;
   onCancel?: () => void;
 }) {
-  const [from, setFrom] = useState(() => nextMonthFirst());
+  // Die ersten Sätze gelten ab diesem Monat – sonst rechnet der erste Lohnlauf nicht; neue ab dem nächsten.
+  const suggested = base ? nextMonthFirst() : monthFirst();
+  const [from, setFrom] = useState(suggested);
   const [d, setD] = useState<Draft>(() => draftOf(base));
   const [qst, setQst] = useState<QstDraft[]>(() => qstDraftOf(base?.qst));
   const [err, setErr] = useState<Rejection>(NO_ERROR);
@@ -191,7 +193,7 @@ function NewRates({ base, onSave, onCancel }: {
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <div className="kt-grid2">
-        <ValidFrom word="Gilt ab" required value={from} onChange={setFrom} fallback={nextMonthFirst()}
+        <ValidFrom word="Gilt ab" required value={from} onChange={setFrom} fallback={suggested}
           error={err.fields.valid_from ?? null}
           info="Ein neuer Satz gilt immer ganz, ab dem 1. eines Monats – die bisherigen bleiben für ihre Monate." />
       </div>
@@ -258,8 +260,8 @@ function Federal({ todo }: { todo: TodoItem[] }) {
       + 'geringfügiger Lohn und BVG-Schwelle stehen je Jahr fest im ERP (Merkblätter AHV/IV, BSV, UVV, BVV 2). '
       + 'Fehlt ein Jahr, hält der Lohnlauf an – eine Schnittstelle des Bundes dafür gibt es nicht.'}>
       {missing.map((y) => (
-        <Quiet key={y}>Bundeswerte {y} fehlen – AHV/IV/EO, ALV, BVG und FAK stehen im Code (domain/payroll_federal)
-          und müssen eingetragen werden, bevor der Lohnlauf sie braucht.</Quiet>
+        <Quiet key={y}>Die Werte {y} (AHV/IV/EO, ALV, BVG, FAK) fehlen noch – sie kommen mit einer neuen Fassung des ERP.
+          Ohne sie hält der Lohnlauf {y} an.</Quiet>
       ))}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px 32px' }}>
         {years.map((y) => (
@@ -304,11 +306,16 @@ export function PayRates({ company, todo = [] }: { company: number; todo?: TodoI
   }
   const now = today();
   const newest = data.rows[0]?.rates as Record<string, unknown> | undefined;
+  // Neueste zuerst: gilt heute nichts, ist die letzte Zeile die nächste, die gilt.
+  const planned = data.current ? undefined : data.rows[data.rows.length - 1];
   const rates = (
     <Card title="Lohn-Sätze" icon={SlidersHorizontal} anchor="lohn-saetze" info={info} wide
       extra={todo.length ? <TodoChip items={todo} /> : undefined}>
       {data.current ? <Current rates={data.current} />
-        : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}
+        : planned ? <>
+            <Quiet>Heute gelten noch keine Sätze – diese gelten ab {dayText(planned.valid_from)}. Für einen Monat davor rechnet kein Lohnlauf.</Quiet>
+            <Current rates={planned.rates as Record<string, unknown>} /></>
+          : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}
       {open
         ? <NewRates base={newest ?? data.current} onSave={save} onCancel={() => setOpen(false)} />
         : <QuietButton icon={Plus} label={data.rows.length ? 'Neue Sätze ab Stichtag' : 'Sätze anlegen'}

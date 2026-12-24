@@ -174,10 +174,11 @@ INCOME: dict[str, int] = {code: OTHER_INCOME if code == m.DAMAGES else SALES for
 #: Weg einer Zahlung → wo das Geld ist. Die Überweisung trifft ihre Bankzeile auf der Brücke (``BRIDGE``).
 PAID_IN: dict[str, int] = {"bank": BRIDGE, "cash": CASH, "card": CARDS, m.ONLINE: CARDS}
 PAID_OUT: dict[str, int] = {"bank": BRIDGE, "cash": CASH, "card": 216, m.PRIVATE: 226}
-#: Kostenart einer Lieferantenrechnung an der Gesellschaft → Aufwand.
+#: Kostenart einer Lieferantenrechnung an der Gesellschaft → Aufwand; die Sozialversicherungen gegen ihre Schuld: den Aufwand
+#: hat der Lohnlauf schon gebucht (``ledger.wages``), sonst stünde er zweimal da.
 COSTS: dict[str, int] = {
     "material": GOODS, "subcontract": WORK, "rent": 701, "energy": 701, "repair": 702, "leasing": 702, "vehicle": 703,
-    "insurance": 704, "office": 705, "it": 705, "advice": 706, "marketing": 707, "staff_other": STAFF_OTHER, "asset": FIXED,
+    "insurance": 704, "social": SOCIAL, "office": 705, "it": 705, "advice": 706, "marketing": 707, "staff_other": STAFF_OTHER, "asset": FIXED,
     "other": 709}
 #: Art einer Position einer Lieferantenrechnung am Auftrag → Aufwand.
 BILL_LINES: dict[str, int] = {m.GOODS: GOODS, m.LANDED: GOODS, m.COST: WORK}

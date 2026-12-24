@@ -33,7 +33,7 @@
 | B3 | Katalog: `back_pay_prior` «Nachzahlung Vorjahr» LA **3**. Die Wegleitung führt Lohnnachzahlungen unter **Ziffer 4 Kapitalleistungen** (Rz 28), unregelmässige Leistungen (Bonus) unter Ziffer 3 (Rz 27). | `back_pay_prior` LA **4** [Q]. `bonus` bleibt 3. |
 | B4 | Ereignis `pay.akonto` trägt nur die Periode, **keinen Betrag**; `Rates.ahv_akonto_monthly` ist nur ein Schalter (monatlich ↔ vierteljährlich). Der Ausgleich «definitive Beiträge − Akonto» lässt sich so nicht ableiten. | `pay.akonto` bekommt **`amount`** (CHF, Pflicht, aus der Akontorechnung der Kasse) [E]. Bestehende Ereignisse ohne Betrag zählen 0 und werden im Abgleich genannt. |
 | B5 | Plan §8.12: Korrektur nach der Schlussabrechnung «Zeile von Hand im Nachlauf». Von Hand müsste der Admin die Differenz selbst rechnen – Fehlerquelle und ein zweiter Weg zur Rechnung. | Der **Nachlauf rechnet die Differenz selbst**: Schlussabrechnung mit der heutigen Zeit neu gerechnet minus das schon Freigegebene, je Lohnart (§1.10). Eine Zeile von Hand bleibt daneben möglich [E]. |
-| B6 | Plan §5.2 nennt «Leistungen nach dem Austritt» als Halt, §8.12 erlaubt den Nachlauf. | Beides gilt, abgegrenzt: Nachlauf **im selben Kalenderjahr und ohne QST-pflichtige Zeile** ist gebaut; sonst Halt (§6) [E]. |
+| B6 | Plan §5.2 nennt «Leistungen nach dem Austritt» als Halt, §8.12 erlaubt den Nachlauf. | Beides gilt, abgegrenzt: der Nachlauf ist gebaut, ausser mit einer QST-pflichtigen Zeile oder nach einem Todesfall – dann Halt (§6) [E]. |
 | B7 | Die Zeiterfassung baut Ferien auch während Krankheit und Unfall auf (richtig – die Kürzung ist eine Kann-Vorschrift, OR 329b). Für die Kürzung gibt es keine Buchungsart. | Neue Buchungsart **`vacation_cut`** «Ferienkürzung OR 329b» (nur `vacation_minutes` ≤ 0, `minutes` = 0, Admin) neben `transfer` · `payout` · `correction` [E]. |
 | B8 | Zahltag am 25. (Vertrag) ↔ Schlussabrechnung «freigebbar ab dem Austrittstag» (Plan). Bei einem Austritt am Monatsende käme der letzte Lohn 3–6 Tage nach dem vertraglichen Zahltag. | [Frage 2]; bis zur Antwort: **Zahltag der Schlussabrechnung = Austrittstag** (bzw. Werktag davor), OR 339 [P]. |
 | B9 | Die Wegleitung zum Lohnausweis **gültig ab 1.1.2027** ist am 15.12.2026 noch nicht publiziert; gebaut wird gegen die Ausgabe **2026** (Formular 11, «Form. 11 dfi 605.040.18N»). | Vor der ersten Freigabe eines Lohnausweises 2027 (Januar 2028) die neue Wegleitung gegenlesen – Aufgabe nicht nötig, Vermerk im Rundenbericht [Q]. |
@@ -66,7 +66,7 @@
 | 7 Basen, Abzüge | wie 2a; Höchstlöhne ALV/UVG kumuliert mit den Beschäftigungstagen 30/360 **bis A** (§1.8); BVG `× days_360 ÷ 30`. | [P] |
 | 8 QST | §1.7 | |
 | 9 nach Netto | bestätigte Spesen (§1.5), Pauschale anteilig, Vorschuss/Rückzahlung von Hand. | [P] 2b §1.6 |
-| 10 Auszahlung | `< 0` → Halt «Die Auszahlung wäre negativ.» (gebaut). Ein Abzug nach §1.3/§1.4 ist eine **Verrechnung** mit der Lohnforderung: Warnung **«Abzug nur bis zum pfändbaren Betrag (OR 323b Abs. 2) – Existenzminimum prüfen.»**, wenn ein solcher Abzug in der Abrechnung steht. | [G] OR 323b; [E] |
+| 10 Auszahlung | `< 0` → Halt «Die Auszahlung wäre negativ, es fehlen CHF X. Ausweg: …» (2a §5.2). Ein Abzug nach §1.3/§1.4 ist eine **Verrechnung** mit der Lohnforderung: Warnung **«Abzug nur bis zum pfändbaren Betrag (OR 323b Abs. 2) – Existenzminimum prüfen.»**, wenn ein solcher Abzug in der Abrechnung steht. | [G] OR 323b; [E] |
 
 **Zeile auf dem Papier** (Beispiele): «Monatslohn 1.–10.3.2027 · 6'700.00 × 10/31» · «13. Monatslohn anteilig Jan–März
 · 15'561.30 ÷ 12» · «Ferienentschädigung 34:00 h × 39.4118» · «Ferien zu viel bezogen −17:00 h × 39.4118» ·
@@ -100,6 +100,13 @@ liest nur den Saldo am Ende von A.
   eine QST-Person [E].
 - **Pauschale**: anteilig für 1.–A (`round5`, 2b B4); die Rücknahme «Monat ohne Arbeit» gilt auch für M−1 [P].
 
+### 1.5a Die Zeit im Austrittsmonat
+
+- Die Schlussabrechnung liest M−1 **und** 1.–A, **auch im Januar 2027** (vor der Übernahme gibt es nur kein M−1):
+  Austritt 31.1.2027, unbezahlt 11.–15.1. → −1'546.15 (42.5 h × 36.3801), Auszahlung 10 h → 492.65.
+- Ein Unfall, der erst im Austrittsmonat beginnt, trägt Lohn und Wochenstunden des Unfalltags wie jeder andere:
+  Unfall 5.3., Austritt 25.3. → Wartetage 6./7.3. zu 20 %, Taggeld 8.–25.3. = 18 × 190.90; kein Halt «unter 8 h».
+
 ### 1.6 Lohnfortzahlung über den Austritt hinaus
 
 - **Keine.** Ohne KTG endet die Lohnfortzahlung (OR 324a) mit der Anstellung; nach A rechnet das System nichts
@@ -112,10 +119,15 @@ liest nur den Saldo am Ende von A.
 
 ### 1.7 Quellensteuer im Austrittsmonat (KS 45, SG)
 
-- Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, dann die **aperiodischen**
-  (nur der 13. anteilig) **unverändert** dazu [Q] KS 45. **Ferienentschädigung, Überstunden und Minusstunden sind
-  periodisch** (Lohnausweis-Ziffern 1, 2, 7 periodisch, 3, 4, 5 aperiodisch, im Zweifel periodisch – KS 45 FAQ
-  2026 *(Gegenrechnung 15.12.2026)*). Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
+- Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, der **13. × 360 ÷ die Tage,
+  für die er bezahlt ist** (Beginn der Anstellung im Jahr bis A, 30/360), dann die **aperiodischen**
+  (Ferienentschädigung, Überstunden, Minusstunden) **unverändert** dazu. Austritt 15.6., 6'000 → 3'000 × 2 +
+  2'750 ÷ 165 × 360 = **12'000**, A0N 2027 15.54 % → **893.55** [Q] KS 45 Ziffer 6.6 Beispiele 6 und 7
+- **Was zum Vormonat gehört** (Lohn entfällt, Unfalltaggeld aus M−1) wird nicht hochgerechnet: 6'000 ohne 13.,
+  Austritt 10.6., unbezahlt 24.–28.5. (−1'384.60) → 2'000 × 3 − 1'384.60 = **4'615.40**, nicht 1'846.20 [E]
+- Aperiodisch [Q] KS 45 Ziffer 6.6: «Überzeit-
+  entschädigungen» und «Entschädigungen von nicht bezogenen Ferienguthaben» stehen dort **namentlich** als aperiodisch
+  *(R2, 24.12.2026 – die Gegenrechnung vom 15.12. las die allgemeine Regel der FAQ nach Ziffern des Lohnausweises)*. Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
   Familienzulagen sind periodisch und werden mitgerechnet [Q].
 - QST-Abrechnung der Periode: Mutation **A** mit Datum A, Zahltagsperiode 1.–A (gebaut: Spalten 51.2.11). Das ist
   zugleich die Abmeldung beim Steueramt – **keine eigene Aufgabe** [E].
@@ -144,18 +156,26 @@ liest nur den Saldo am Ende von A.
 | Punkt | Soll | Herkunft |
 |---|---|---|
 | Vor der Datei | Neu-Freigeben (gebaut) – die Schlussabrechnung wird ersetzt. | [P] 2a |
-| Nach der Datei | Aufgabe **«Korrektur nötig»**, sobald die mit der heutigen Zeit neu gerechnete Schlussabrechnung (samt allen Nachläufen) von der freigegebenen abweicht. Auslöser: ein Zeiteintrag mit Tag ≤ A, eine Buchung, eine bestätigte Quittung nach der Datei. | [P §8.12][E] |
-| Nachlauf | eine Abrechnung `kind = late` mit **den Differenzen je Lohnart** (neu − schon freigegeben), `days = 0` (die Plafonds wachsen nicht mehr – kumuliert bleibt die Rechnung richtig), BVG 0. Abzüge, Firma, Papier, Datei, «bezahlt» wie jede Abrechnung. Zeilen von Hand dürfen dazukommen. | [E] |
-| Monat | der Monat, in dem der Nachlauf freigegeben wird, frühestens der Monat nach A; eindeutig je Person, Monat und Art. Freigebbar jederzeit, Zahltag = Tag der Datei. | [E] |
-| Grenzen | Halt (§6): QST-pflichtige Zeile · anderes Kalenderjahr als die Schlussabrechnung · Rückforderung (Auszahlung < 0) · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
+| Nach der Datei | Aufgabe **«Nachlauf freigeben»**, sobald die heute neu gerechnete Schlussabrechnung in einem **Betrag** von dem abweicht, was schon abgerechnet ist (ein anderer Text zählt nicht). Auslöser: eine Zeile von Hand, eine Buchung, eine bestätigte Quittung nach der Datei. | [P §8.12][E] |
+| Nachlauf | eine Abrechnung `kind = late` mit **den Differenzen je Lohnart**: Schlussabrechnung, wie sie heute wäre (samt allen Zeilen von Hand nach A), minus die Abrechnung in der Datei und alle früheren Nachläufe – auch Abzüge, Beiträge der Firma (samt BVG), Jahressummen und Tage. Es gibt keine zweite Rechnung; darum gilt **auf den Rappen: bisherige Abrechnungen + Nachläufe = heutige Schlussabrechnung**. Tage in der Regel 0. | [E] |
+| Austritt nach der Datei des Monats | Ist der Monat schon als gewöhnliche Abrechnung bezahlt (fristlos, spät erfasst), ist diese die Grundlage: der Nachlauf trägt den Unterschied, die Tage werden negativ, der Lohn endet auf Lohnausweis und Listen am Austrittstag. | [E] |
+| Monat | der **laufende Monat** (auch der Austrittsmonat selbst), höchstens **Dezember des Austrittsjahrs**: jede Forderung ist mit dem Austritt fällig (OR 339) – eine Korrektur im Januar gehört in das alte Jahr, sein Lohnausweis und seine Listen. Mehrere je Monat sind möglich; solange einer in keiner Datei steht, wird er ersetzt. Freigebbar jederzeit, Zahltag = Tag der Datei. *(Früher: frühestens der Monat nach A, einer je Monat, nicht über das Jahr.)* | [E] OR 339 |
+| Zeilen von Hand | nach A nur im Monat des Nachlaufs (bzw. in der noch offenen Schlussabrechnung); jeder andere Monat wird abgewiesen und nennt den richtigen. | [E] |
+| Jede Zeile einmal | Jede Abrechnung hält fest, welche Zeilen von Hand sie abrechnete; was in einer gültigen steht, kommt in keine andere. Zurücknehmen geht, solange sich diese Abrechnung noch ändert oder der Nachlauf ausgleicht. *(Prüfung 24.12.2026)* | [E] |
+| Wiedereintritt | **frühestens am 1. des Folgemonats** (Abweisung am Feld `valid_from`): der Monat des Austritts gehört der Schlussabrechnung, die Tage danach würden nie bezahlt. Der erste Monat danach liest den Austrittsmonat **nicht** noch einmal: seine Absenzen und Auszahlungen stehen in der Schlussabrechnung. Ab dem ersten neuen Arbeitstag kein Nachlauf mehr: eine Korrektur ist eine Zeile im laufenden Monat. Eine Zeile aus der Zeit dazwischen, die nie abgerechnet wurde, kommt in die erste Abrechnung danach. Ein freigegebener Nachlauf ohne Datei wird bezahlt, wie er ist. | [E] |
+| Austritt spät erfasst | Freigegebene Monate nach A, die in keiner Datei stehen, gelten nicht: nie bezahlt, in keiner Summe, auf keinem Ausweis. Schon bezahlte verrechnet der Nachlauf; der Lohn endet auf Lohnausweis und Listen trotzdem an A, und sie zählen nicht als Monate einer Kinderzulage. Fall: Jan–März bezahlt, April und Mai nur freigegeben, A = 31.3., erfasst 24.5. → Nachlauf **+3'072.45**. | [E] |
+| Gesellschaft | die, die den Austrittsmonat abrechnete – auch wenn die Person heute bei einer anderen steht. | [E] |
+| Lohnkonto | das am Tag der Zahlung gilt (für jede Abrechnung). | [E] |
+| Von Hand geregelt | Was das ERP nie auszahlt (Lohn mit Quellensteuer, Tod), meldet der Admin mit Grund als geregelt: genau dieser Unterschied ist erledigt, der Lohnausweis geht mit dem, was abgerechnet ist. Ein neuer Unterschied macht ihn wieder offen. Was sich auszahlen oder mit einer Zeile ausgleichen lässt, geht diesen Weg nicht. | [E] |
+| Grenzen | Halt (§6): Bruttolohn oder QST einer Person mit Quellensteuer (Spesen und Pensionskasse gehen: sie ändern die QST nicht) · Rückforderung (Auszahlung < 0) ohne ausgleichende Zeile · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
 | Lohnausweis | Ist er schon freigegeben, macht ein Nachlauf die Aufgabe «Lohnausweis» wieder offen; Neu-Freigeben ist das **Rektifikat** (§3.6). | [Q] Rz 66a |
 
 ### 1.11 Katalog – Stand nach 3 (nur die Änderungen)
 
 | Lohnart | Wort | ± | AHV | ALV | UVG | QST | 13. | LA | R | Bau |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | **P** | nein | 1 | ja | 3 |
-| `time_debit` | Minusstunden | − | ja | ja | ja | **P** | nein | 1 | ja | 3 (neu) |
+| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | **A** | nein | 1 | ja | 3 |
+| `time_debit` | Minusstunden | − | ja | ja | ja | **A** | nein | 1 | ja | 3 (neu) |
 | `back_pay_prior` | Nachzahlung Vorjahr | + | ja | ja | ja | A | nein | **4** | nein | 2a |
 
 `kinds_problem` bleibt: jede Lohnart mit `built` ∈ {2a, 2b, 3}.
@@ -383,7 +403,7 @@ periodisch; 3, 4, 5 aperiodisch); neu `death_pay` (4, aperiodisch). Die Rechnung
 | AHV-Abmeldung | **keine eigene** – der Austritt steht in der Lohnbescheinigung | – | – | [E]; [Frage 3] |
 | QST-Abmeldung | **keine eigene** – Mutation A in der QST-Abrechnung | – | – | [E] |
 | Ferienkürzung <Jahr> prüfen | §2 | 31.12. bzw. A | Buchung `vacation_cut` | [P §8.13] |
-| Korrektur nötig | §1.10 | sofort | Nachlauf in einer Datei (oder Differenz 0) | [P] |
+| Nachlauf freigeben | §1.10 | sofort | Nachlauf freigegeben (danach die Aufgabe «Zahlungsdatei»); eine Zeile zurückgenommen, wenn kein Betrag mehr abweicht; «Von Hand geregelt» | [P] |
 | Lohnausweis <Person> <Jahr> | §3.6 | 31.1. J+1 | `pay.certificate` freigegeben | [P][Q] |
 | AHV-Lohnbescheinigung <Jahr> | Datei Dezember | **30.1.** J+1 | `pay.year` `pay:<JJJJ>-ahv` | [Q] Merkblatt 2.01 |
 | Suva-Lohnsummen <Jahr> | Datei Dezember | **31.1.** J+1 | `pay:<JJJJ>-suva` | [Q] Suva |
@@ -400,12 +420,11 @@ Nachlauf.
 
 | Lage | Satz |
 |---|---|
-| Austritt nach der Datei des Monats (fristlos, spät erfasst) | «Die Abrechnung März 2027 steht schon in einer Zahlungsdatei; der Austritt am 29.3.2027 kam danach – nicht gebaut.» |
 | Ferienkürzung nicht entschieden | «Ferienkürzung 2027 nicht entschieden (Vorschlag 17:42 h) – vor der Schlussabrechnung buchen oder mit 0 abschliessen.» |
-| Nachlauf mit QST-pflichtiger Zeile | «Nachtrag nach dem Austritt für eine Quellensteuer-Person – nicht gebaut (Steueramt SG).» |
-| Nachlauf in einem anderen Jahr | «Nachtrag für 2027 nach dem Jahreswechsel – nicht gebaut.» |
-| Nachlauf mit Rückforderung | «Der Nachtrag ergibt eine Rückforderung von 120.35 – Rechnung an die Person von Hand.» |
-| Auszahlung < 0 (gebaut) | «Die Auszahlung wäre negativ.» |
+| Nachlauf mit QST-pflichtiger Zeile | «Der Nachlauf ändert den Lohn einer Person mit Quellensteuer – das rechnet das ERP nicht. Den Unterschied mit dem Steueramt klären; Spesen allein gehen.» |
+| Nachlauf nach einem Todesfall | «Nach einem Todesfall zahlt das ERP keinen Nachlauf – den Unterschied mit den Hinterbliebenen von Hand regeln.» |
+| Nachlauf mit Rückforderung | «Der Nachlauf ergibt eine Rückforderung von CHF 120.35. Eine Zeile «Vorschuss / Rückzahlung» über +120.35 erfassen: dann ist die Auszahlung 0, und die Person schuldet der Firma diesen Betrag.» |
+| Auszahlung < 0 (gebaut) | «Die Auszahlung wäre negativ, es fehlen CHF X. Ausweg: …» (2a §5.2) |
 | Mutterschaft im Austrittsmonat (gebaut, 2b) | wie 2b |
 
 ---
@@ -555,9 +574,9 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 - Lohn = 5'200 × 20/30 = 3'466.6667 → **3'466.65**
 - Ferienentschädigung = 8.5 × 30.588235 = **260.00** (exakt)
 - 13. = (3 × 5'200 + 3'466.65) ÷ 12 = 19'066.65 ÷ 12 = 1'588.8875 → **1'588.90**
-- satzbestimmend = periodisch (3'466.65 + 260.00) × 30 ÷ 20 = 5'589.975 + aperiodisch 1'588.90 = **7'178.875**
-  → 7'178 → Stufe ab 7'151: **11.39 %** (Ferienentschädigung ist periodisch, KS 45 FAQ 2026 *(Gegenrechnung 15.12.2026)*)
-- QST = 5'315.55 × 11.39 % = 605.4411 → **605.45**
+- satzbestimmend = periodisch 3'466.65 × 30 ÷ 20 = 5'199.975 + 13. 1'588.90 ÷ 110 × 360 = 5'200.036 + Ferien 260.00
+  = **10'660.01** → Stufe ab 10'651: **14.59 %** (KS 45 Ziffer 6.6, Beispiele 6 und 7)
+- QST = 5'315.55 × 14.59 % = 775.5387 → **775.55**
 - BVG 225 × 20/30 = **150.00**; Firma 260 × 20/30 = 173.3333 → **173.33**
 
 | Zeile | Basis | Satz | Betrag |
@@ -570,17 +589,17 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 | ALV | 5'315.55 | 1.10 % | −58.45 (58.471) |
 | NBU | 5'315.55 | 1.25 % | −66.45 (66.4444) |
 | BVG 20/30 | 225.00 × 20/30 | | −150.00 |
-| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'178.88) | 11.39 % | −605.45 (605.4411) |
-| **Abzüge** | | | **−1'162.05** |
-| **Auszahlung** | | | **4'153.50** |
+| Quellensteuer SG A0N | 5'315.55 (satzbest. 10'660.01) | 14.59 % | −775.55 (775.5387) |
+| **Abzüge** | | | **−1'332.15** |
+| **Auszahlung** | | | **3'983.40** |
 
 Firma: AHV 281.70 · VK 10.15 · ALV 58.45 · FAK 85.05 · BU 47.85 · BVG 173.33 = **656.53**.
 **QST-Abrechnung SG 2. Quartal 2027** (Zeile der Person): Bruttolohn 5'315.55 · Zulagen 0.00 · satzbestimmend
-7'178.88 · A0N · 0 Kinder · 11.39 % · 605.45 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
-Provision 1 % = round5(6.0545) 6.05 → abzuliefern 599.40 (wenn sie die einzige Person der Periode ist).
+10'660.01 · A0N · 0 Kinder · 14.59 % · 775.55 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
+Provision 1 % = round5(7.7555) 7.75 → abzuliefern 767.80 (wenn sie die einzige Person der Periode ist).
 **Lohnausweis 2027**: E 01.01.–20.04.2027 · Ziffer 1 = 15'600.00 + 5'315.55 = 20'915.55 → **20'916** · 9 = 3 × 397.80
-+ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 605.45 =
-1'989.20 → **1'989** *(Gegenrechnung 15.12.2026)*.
++ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 775.55 =
+2'159.30 → **2'159**.
 
 ### H6 · Lohnausweis, ganzes Jahr
 Grundperson, ganzes Jahr 2027, keine Absenz. Januar–November Grundabrechnung; Dezember: Monatslohn 6'700.00 + 13.
@@ -695,23 +714,27 @@ dazu Militär 0, Vaterschaft 10 Tage (zählt nie).
 
 ### H11 · Korrektur nach der Schlussabrechnung (Nachlauf)
 H1, Datei am 10.3.2027. Am **15.3.2027** trägt die Person einen vergessenen Stempel für den 10.3. nach: das
-Stundenkonto am Ende von A wird **+2:00 h**. → Aufgabe «Korrektur nötig». Neu gerechnet enthielte die Schlussabrechnung
+Stundenkonto am Ende von A wird **+2:00 h**. → Aufgabe «Nachlauf freigeben». Neu gerechnet enthielte die Schlussabrechnung
 Überstunden 2 × 39.411765 × 125 % = 98.5294 → **98.55**; alles andere gleich.
 
 **Nachlauf April 2027** (`kind = late`, Tage 0)
 
 | Zeile | Basis | Satz | Betrag |
 |---|---|---|---|
-| Überstunden 2:00 h (Nachtrag zur Schlussabrechnung vom 10.3.2027) | × 39.4118 × 125 % | | 98.55 |
+| Überstunden 2:00 h | × 39.4118 × 125 % | | 98.55 |
 | **Bruttolohn** | | | **98.55** |
-| AHV/IV/EO | 98.55 | 5.30 % | −5.20 (5.2232) |
-| ALV | 98.55 | 1.10 % | −1.10 (1.0840) |
-| NBU | 98.55 | 1.25 % | −1.25 (1.2319) |
-| **Abzüge** | | | **−7.55** |
-| **Auszahlung** | | | **91.00** |
+| AHV/IV/EO | 98.55 | 5.30 % | −5.20 (188.50 − 183.30) |
+| ALV | 98.55 | 1.10 % | −1.05 (39.10 − 38.05) |
+| NBU | 98.55 | 1.25 % | −1.20 (44.45 − 43.25) |
+| **Abzüge** | | | **−7.45** |
+| **Auszahlung** | | | **91.10** |
 
-Firma: AHV 5.20 · VK 0.20 · ALV 1.10 · FAK 1.60 · BU 0.90 = **9.00**. Plafond kum unverändert 28'816.67 (Tage 70).
-War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'956.65 → **16'957** · 9 1'297.25 →
+Jeder Abzug ist der Unterschied der **gerundeten** Beträge auf 3'556.65 und 3'458.10 – nicht 98.55 × Satz: nur so ergeben
+beide Papiere zusammen genau die neu gerechnete Schlussabrechnung.
+
+Firma: AHV 5.20 · VK 0.20 (6.80 − 6.60) · ALV 1.05 · FAK 1.55 (56.90 − 55.35) · BU 0.90 (32.00 − 31.10) = **8.90**.
+Plafond kum unverändert 28'816.67 (Tage 70).
+War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'956.65 → **16'957** · 9 1'297.15 →
 **1'297** · 10.1 **729** · 11 **14'931** · 15 «Dieser Lohnausweis ersetzt den Lohnausweis vom 11.3.2027.»
 
 ### H12 · Was ohne Rappen geprüft wird
@@ -757,8 +780,8 @@ War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'9
   durch die Person ([Frage 1]), dann mit Warnung OR 323b; `holiday_pay` ± und neu `time_debit`.
 - **Positives Stundenkonto am Austritt** wie eine 2b-Auszahlung (Überzeit zuerst, 125 %).
 - **Freigebbar ab dem Zahltag = A**, eigene Datei, Ausführung am Tag der Datei ([Frage 2]).
-- **Nachlauf rechnet die Differenz selbst** (neu − freigegeben, Tage 0), nur im selben Jahr und ohne QST-Zeile;
-  sonst Halt.
+- **Nachlauf rechnet die Differenz selbst** (neu − abgerechnet, auf den Rappen), im laufenden Monat und höchstens im
+  Dezember des Austrittsjahrs; mit QST-Zeile oder nach einem Todesfall Halt.
 - **Ferienkürzung** als Vorschlag mit eigener Buchungsart `vacation_cut`, Kalenderjahr, Tage × Grad ÷ 30, erster
   Monat frei, abgerundet auf Minuten; offen bei der Schlussabrechnung → Halt.
 - **Lohnausweis als A4-Papier im Aufbau von Formular 11**, kein ELM; ganze Franken je Ziffer, 8 und 11 aus den
@@ -775,8 +798,8 @@ War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'9
 
 - Lohnnachgenuss bei Tod (OR 338), Abgangsentschädigung (OR 339b), Lohn nach fristloser Entlassung (OR 337c) –
   Halt bzw. von Hand mit der Treuhand.
-- Nachlauf im Folgejahr, Nachlauf für QST-Personen mit QST-pflichtiger Zeile, Rückforderungen (Rechnung an die
-  Person) – Halt.
+- Nachlauf für QST-Personen mit QST-pflichtiger Zeile und nach einem Todesfall – Halt. Eine Rückforderung bucht das ERP
+  (Vorschuss), die Rechnung an die Person schreibt der Admin.
 - Verschuldete Absenz (OR 329b Abs. 1) – keine Absenzart.
 - ELM/Swissdec, Einreichung an Kassen oder Steuerämter (der Admin reicht die Dokumente ein), Rentenbescheinigung,
   Lohnausweis für Kantone mit direkter Einreichung.

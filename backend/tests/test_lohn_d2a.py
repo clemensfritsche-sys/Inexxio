@@ -212,7 +212,7 @@ def test_missing_facts_are_named(db, clock):
 
 # ── Zahlungsdatei und bezahlt ─────────────────────────────────────────────────────
 
-def test_the_payment_file_its_rules_and_paid(db, office):
+def test_the_payment_file_its_rules_and_paid(db, office, clock):
     company, admin, anna = office
     [row] = _release(db, admin, company)
     doc, msg_id = payroll.make_file(db, admin, company.object_id, JAN)
@@ -234,9 +234,12 @@ def test_the_payment_file_its_rules_and_paid(db, office):
         payroll.make_file(db, admin, company.object_id, JAN)
     with pytest.raises(Invalid):
         payroll.paid(db, admin, company.object_id, JAN, date(2027, 2, 1))       # Zukunft
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg_id
+    with pytest.raises(Invalid, match="erst am"):
+        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20))      # vor der Ausführung
+    clock["t"] = datetime(2027, 1, 25, 9, 0, tzinfo=ZONE)
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg_id
     with pytest.raises(Conflict):
-        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20))
+        payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22))
     db.flush()
     assert payroll_view.state_of(db, row) == "paid"
     assert payroll_view.payments(db, admin, company.object_id)["months"][0]["state"] == "paid"
@@ -266,11 +269,12 @@ def test_a_second_file_holds_only_the_slips_in_no_file(db, office, clock):
     # Beide Dateien bleiben, jede in ihrem Teil; «bezahlt» nimmt die älteste offene zuerst.
     assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-1").id == doc1.id
     assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-2").id == doc2.id
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg1
+    clock["t"] = datetime(2027, 1, 25, 9, 0, tzinfo=ZONE)
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg1
     db.flush()
     view = payroll_view.run(db, admin, company.object_id, JAN)
     assert [f["msg_id"] for f in view["files"]] == [msg1, msg2] and view["file"]["msg_id"] == msg2
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg2
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 22)) == msg2
 
 
 def test_a_file_waits_while_a_released_slip_changed(db, office):
@@ -292,10 +296,18 @@ def test_releasing_a_month_again_after_a_later_one_is_409(db, office, clock):
     _release(db, admin, company)
     clock["t"] = datetime(2027, 2, 10, 9, 0, tzinfo=ZONE)
     _release(db, admin, company, date(2027, 2, 1))
-    payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("100.00"), "vergessen")
+    # Eine Zeile im Januar würde nie bezahlt: sie wird schon beim Schreiben abgewiesen.
+    with pytest.raises(Conflict) as never:
+        payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("100.00"), "vergessen")
+    assert never.value.code == "later" and never.value.field == "month"
+    # Ändert sich der Januar trotzdem (eine Angabe rückwirkend), zeigt der Lauf ihn eingefroren mit Hinweis.
+    staff_facts.write(db, admin, anna, kind="company_car", value={"price": "43000.00"}, valid_from=JAN)
     db.flush()
+    now = payroll.compute(db, anna, company.object_id, JAN)
+    [look] = payroll.preview(db, admin, company.object_id, JAN)
+    assert look.closed and look.checksum == look.released.checksum != now.checksum and "weniger" in look.drift
     with pytest.raises(Conflict) as later:
-        _release(db, admin, company)
+        payroll.release(db, admin, company.object_id, JAN, {anna.object_id: now.checksum})
     assert later.value.code == "later" and "Februar 2027" in str(later.value)
 
 
@@ -485,7 +497,9 @@ def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     assert since <= uhr.today() < due == date(2027, 1, 22) and group == task_order.TODAY
     payroll.make_file(db, admin, company.object_id, JAN)
     db.flush()
-    assert _pay_tasks(db, company) == []
+    # Die Datei allein zahlt nichts: ab ihr steht die Aufgabe, fällig am Ausführungstag.
+    assert _pay_tasks(db, company) == ["pay-paid"]
+    assert _deadline(db, company, "pay-paid")[1] == date(2027, 1, 22)
     clock["t"] = datetime(2027, 1, 26, 9, 0, tzinfo=ZONE)
     assert _pay_tasks(db, company) == ["pay-paid"]
     payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 25))

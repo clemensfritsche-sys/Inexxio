@@ -25,15 +25,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from ..core import clock
 from .errors import Invalid
 from .timekeeping import CANTON_CODES
-from .words import SEP
+from .words import joined
 
 FIVE = Decimal("0.05")
 CENT = Decimal("0.01")
+#: So genau zählt ein Zwischenwert – was dahinter steht, ist Rechenrest.
+EXACT = Decimal("1e-12")
 
 
 def round5(x: Decimal) -> Decimal:
-    """Auf 0.05 gerundet (kaufmännisch) – die eine Rundung des Lohns."""
-    return ((Decimal(x) / FIVE).quantize(Decimal(1), rounding=ROUND_HALF_UP) * FIVE).quantize(CENT)
+    """Auf 0.05 gerundet (kaufmännisch) – die eine Rundung des Lohns. Der Rest einer Teilung zählt nicht: eine
+    Summe von Tagesteilen ist sonst 3'306.12499… statt 3'306.125 und fiele 5 Rappen zu tief."""
+    return ((Decimal(x).quantize(EXACT) / FIVE).quantize(Decimal(1), rounding=ROUND_HALF_UP) * FIVE).quantize(CENT)
 
 
 def is_multiple_of_5(x: Decimal) -> bool:
@@ -340,7 +343,9 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
        "1", False, "2a"),
     _k("allowance_back_pay", "Nachzahlung Familienzulage", "+", False, False, False, "A", False, "1",
        False, "2a", by_hand=True),
-    _k("overtime", "Überstunden und Überzeit", "+", True, True, True, "P", False, "1", True, "2b"),
+    # Überzeit, nicht bezogene Ferien und ihr Gegenstück sind unregelmässig: aperiodisch, im Teilmonat nie
+    # hochgerechnet (KS 45 Ziffer 6.6, namentlich – die FAQ dazu nennt nur die Regel nach Ziffern des Lohnausweises).
+    _k("overtime", "Überstunden und Überzeit", "+", True, True, True, "A", False, "1", True, "2b"),
     _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
     # Ziffer 7: ein Taggeld, das der Arbeitgeber auszahlt, «stets» dort, wo es möglich ist
     # (Wegleitung 2026 Rz 33 und 64; Rz 14 lässt Ziffer 1 zu) – d3 §3, Gegenrechnung 15.12.2026.
@@ -352,8 +357,8 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
        by_hand=True),
     # Ferienentschädigung und Minusstunden tragen den 13. nicht: ihr Stundensatz enthält ihn schon
     # (``hourly`` × 13 ÷ 12) – er zählte sonst doppelt. Ebenso die Überstunden (``payout_lines``).
-    _k("holiday_pay", "Ferienentschädigung", "±", True, True, True, "P", False, "1", True, "3"),
-    _k("time_debit", "Minusstunden", "-", True, True, True, "P", False, "1", True, "3"),
+    _k("holiday_pay", "Ferienentschädigung", "±", True, True, True, "A", False, "1", True, "3"),
+    _k("time_debit", "Minusstunden", "-", True, True, True, "A", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
     # Der Privatanteil ist kein Geld: er steht im Bruttolohn (Beiträge, Steuer) und geht nach dem Netto wieder ab.
     _k("benefit_back", "Privatanteil Geschäftsauto, schon bezogen", "-", False, False, False, "-", False, "-", True,
@@ -482,6 +487,13 @@ def execution_day(pay: date) -> date:
     return d
 
 
+def bank_day(d: date) -> date:
+    """Der nächste Bankwerktag ab ``d`` – ``d`` selbst, wenn er einer ist."""
+    while d.weekday() >= 5 or d in bank_holidays(d.year):
+        d += timedelta(days=1)
+    return d
+
+
 def low_wage(wage: Decimal, thirteenth: bool, months: int, limit: Decimal) -> bool:
     """►► **Geringfügig?** – Monatslohn × (13/12) × Monate der Anstellung im Jahr ≤ Grenze. ◄◄"""
     year = Decimal(wage) * (Decimal(13) / 12 if thirteenth else 1) * months
@@ -535,6 +547,24 @@ class QstIn:
     other_pct: int = 0
 
 
+def sums_of(slip: dict) -> dict:
+    """►► **Die Jahressummen einer Abrechnung.** ◄◄ Eine ältere sagt noch nicht, für welchen Monat die Pensionskasse
+    abgezogen ist – dann ist es ihr eigener (sonst zöge der nächste Monat sie noch einmal ab) – und nicht, wie viel
+    13. Monatslohn sie auszahlte: das steht in ihren Zeilen."""
+    sums = dict(slip["sums"])
+    month = str(slip["from"])[:7]
+    if "bvg_ee" not in sums:
+        ee = sum((Decimal(ln["amount"]) for ln in slip["deductions"] if ln["kind"] == "ded_bvg"), Decimal(0))
+        sums["bvg_ee"] = {month: str(ee)} if ee else {}
+    if "bvg_er" not in sums:
+        er = Decimal(slip["employer"].get("bvg") or 0)
+        sums["bvg_er"] = {month: str(er)} if er else {}
+    if "thirteenth" not in sums:
+        sums["thirteenth"] = str(sum((Decimal(ln["amount"]) for ln in slip["earnings"] if ln["kind"] == "thirteenth"),
+                                     Decimal(0)))
+    return sums
+
+
 @dataclass
 class Year:
     """►► **Das Jahr bis zum Vormonat** – summiert aus den gültigen Abrechnungen dieses
@@ -550,12 +580,30 @@ class Year:
     #: Nur die Monate mit Rentner-Freibetrag (AHVV Art. 6quater): AHV-pflichtig und Basis.
     retired_due: Decimal = Decimal(0)
     retired_base: Decimal = Decimal(0)
+    #: Der im Jahr schon bezahlte 13. (Schlussabrechnung vor einem Wiedereintritt).
+    thirteenth: Decimal = Decimal(0)
+    #: Pensionskasse: was für welchen Monat («2027-01») schon abgezogen bzw. von der Firma getragen ist.
+    bvg_ee: dict[str, Decimal] = field(default_factory=dict)
+    bvg_er: dict[str, Decimal] = field(default_factory=dict)
 
     def add(self, sums: dict) -> None:
         for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due", "uvg_base",
-                  "base_13", "retired_due", "retired_base"):
+                  "base_13", "retired_due", "retired_base", "thirteenth"):
             setattr(self, k, getattr(self, k) + Decimal(sums.get(k, "0")))
+        for k in ("bvg_ee", "bvg_er"):
+            mine = getattr(self, k)
+            for m, v in (sums.get(k) or {}).items():
+                mine[m] = mine.get(m, Decimal(0)) + Decimal(v)
         self.days += int(sums.get("days", 0))
+
+
+@dataclass(frozen=True)
+class BvgMonth:
+    """►► **Ein schon abgerechneter Monat des Jahres** – was die Pensionskasse für ihn nach dem Stand von heute
+    kostet (``amount``: Person, Firma; ``None``: keine Angabe) und seine Tage 30/360. ◄◄"""
+    month: date
+    days: int
+    amount: Optional[tuple[Decimal, Decimal]]
 
 
 @dataclass
@@ -569,6 +617,8 @@ class MonthIn:
     hand: list[HandIn] = field(default_factory=list)
     #: ``bvg`` am letzten Tag des Monats: (Person, Firma) – ``None``: keine Angabe.
     bvg: Optional[tuple[Decimal, Decimal]] = None
+    #: Die schon abgerechneten Monate des Jahres mit ihrem Betrag von heute – für den Nachtrag (P1).
+    bvg_past: list[BvgMonth] = field(default_factory=list)
     qst: Optional[QstIn] = None
     year: Year = field(default_factory=Year)
     #: Die Zeit aus M−1 (2b, ``domain/payroll_time.TimeIn``) – ``None``: keine (vor 2027).
@@ -600,7 +650,7 @@ class FinalIn:
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    #: Der erste Tag der Anstellung im Jahr – für die Zeile des 13. («anteilig Jan–März»).
+    #: Der erste Tag der Anstellung im Jahr – ab da ist der 13. verdient («anteilig Jan–März», Quellensteuer).
     since: date = date(2027, 1, 1)
     #: Fristlos (``notice.immediate``) – nach einer fristlosen Entlassung darf abgezogen werden.
     immediate: bool = False
@@ -741,6 +791,9 @@ class Line:
     #: Der Teil, der den 13. trägt, wo er vom Vertrag abhängt (Grundlohn eines Abschnitts ohne 13.,
     #: «Lohn entfällt» an Tagen ohne 13.) – ``None``: die Lohnart sagt es (``_base_13``). Nicht im JSON.
     base13: Optional[Decimal] = None
+    #: Der Teil, der zum Vormonat gehört («Lohn entfällt», Unfalltaggeld): im Teilmonat rechnet ihn die
+    #: Quellensteuer nicht auf 30 Tage hoch (``_rate_income``). Nicht im JSON.
+    earlier: Decimal = Decimal(0)
 
     def json(self) -> dict:
         out = {"kind": self.kind, "word": self.word or WAGE_KINDS[self.kind].word, "note": self.note,
@@ -757,19 +810,21 @@ def _full(m: MonthIn) -> bool:
     return len(s) == 1 and s[0].start == m.month and s[0].end == clock.month_end(m.month)
 
 
+def section_wage(s: Section, month: date) -> Decimal:
+    """►► **Der Lohn eines Abschnitts** – der ganze Monat genau der Monatslohn, sonst nach Kalendertagen
+    (``round5``). ◄◄ EINE Stelle für die Zeile und den Deckel von «Lohn entfällt» (``payroll_time``)."""
+    length, n = calendar.monthrange(month.year, month.month)[1], (s.end - s.start).days + 1
+    return _cents(Decimal(s.wage) if n == length else round5(Decimal(s.wage) * n / length))
+
+
 def _wages(m: MonthIn) -> list[Line]:
     """►► **Grundlohn je Abschnitt** nach Kalendertagen (Soll §1.2 Schritt 2); ganzer Monat ohne
     Wechsel genau der Monatslohn. Ein Abschnitt ohne 13. trägt ihn nicht (``Line.base13``). ◄◄"""
-    days = calendar.monthrange(m.month.year, m.month.month)[1]
     out = []
     for s in m.sections:
-        if _full(m):
-            amount, note = Decimal(s.wage), ""
-        else:
-            amount = round5(Decimal(s.wage) * ((s.end - s.start).days + 1) / days)
-            note = _span(s.start, s.end)
-        out.append(Line("wage", _cents(amount), note,
-                        base13=_cents(amount) if s.thirteenth else Decimal(0)))
+        amount = section_wage(s, m.month)
+        out.append(Line("wage", amount, "" if _full(m) else _span(s.start, s.end),
+                        base13=amount if s.thirteenth else Decimal(0)))
     return out
 
 
@@ -823,20 +878,26 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
 
 
 def _thirteenth(m: MonthIn, base13: Decimal) -> list[Line]:
-    """►► **Der 13.** – im Dezember und in der Schlussabrechnung (anteilig, Vertrag Ziffer 9), nur
-    mit ``thirteenth``: Basis des Jahres (``_base_13`` je Monat) ÷ 12 (Soll 2a §1.2 Schritt 5, B5;
-    Lohn 3 §1.2 Schritt 5). ◄◄"""
-    if (m.month.month != 12 and m.final is None) or not any(s.thirteenth for s in m.sections):
-        return []
+    """►► **Der 13.** – im Dezember und in der Schlussabrechnung (anteilig, Vertrag Ziffer 9): Basis
+    des Jahres (``_base_13`` je Monat) ÷ 12, ohne was im Jahr schon bezahlt ist (Soll 2a §1.2 Schritt 5,
+    B5; Lohn 3 §1.2 Schritt 5). ◄◄ Es entscheidet die Basis, nicht der Vertrag im Dezember: wer im Jahr
+    auf «ohne 13.» wechselte, bekommt den verdienten Teil."""
     total = m.year.base_13 + base13
-    note = "" if m.final is None else (
-        f"anteilig {MONTHS[m.final.since.month - 1]}–{MONTHS[m.month.month - 1]}{SEP}"
-        f"{_s(total)} ÷ 12")
-    return [Line("thirteenth", round5(total / 12), note)]
+    if (m.month.month != 12 and m.final is None) or total <= 0:
+        return []
+    notes = []
+    if m.final is not None:
+        notes.append(f"anteilig {MONTHS[m.final.since.month - 1]}–{MONTHS[m.month.month - 1]}")
+    if m.final is not None or not any(s.thirteenth for s in m.sections):
+        notes.append(f"{_s(total)} ÷ 12")
+    if m.year.thirteenth:
+        notes.append(f"schon bezahlt {_s(m.year.thirteenth)}")
+    return [Line("thirteenth", round5(total / 12) - m.year.thirteenth, joined(notes))]
 
 
 def _employed_days(m: MonthIn) -> int:
-    return sum(days_360(s.start, s.end) for s in m.sections)
+    """Die Beschäftigungstage 30/360 – ein ganzer Monat ist 30, auch mit einem Wechsel am 31."""
+    return min(30, sum(days_360(s.start, s.end) for s in m.sections))
 
 
 def _sum(lines: list[Line], flag: str) -> Decimal:
@@ -872,16 +933,27 @@ def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
             "retired_due": retired_due, "retired_base": retired_base}
 
 
-def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal,
-                 other: int) -> Decimal:
-    """►► **Satzbestimmendes Einkommen** (Soll §1.8 Schritt 5): periodisch, im Teilmonat auf 30
-    Tage hochgerechnet, mit weiterer Stelle auf den Gesamtgrad (höchstens 100), dann die
-    aperiodischen Teile unverändert. ◄◄"""
+def period_days(since: date, until: date) -> int:
+    """Die Tage 30/360 über mehrere Monate eines Jahres (KS 45 Ziffer 6.6: 1.1.–15.6. = 165)."""
+    if (since.year, since.month) == (until.year, until.month):
+        return days_360(since, until)
+    return (days_360(since, clock.month_end(since)) + 30 * (until.month - since.month - 1)
+            + days_360(until.replace(day=1), until))
+
+
+def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal, other: int, *,
+                 earlier: Decimal = Decimal(0), thirteenth: Decimal = Decimal(0),
+                 period: Optional[int] = None) -> Decimal:
+    """►►► **Satzbestimmendes Einkommen** (Soll d2a §1.8 Schritt 5, KS 45 Ziffer 6.6). ◄◄◄ Periodisch, im Teilmonat
+    auf 30 Tage hochgerechnet – nie, was zum Vormonat gehört (``earlier``). Der 13. am Austritt auf ein Jahr
+    (``period``: die Tage, für die er bezahlt ist; Beispiele 2, 6, 7). Beides mit weiterer Stelle auf den Gesamtgrad
+    (er darf über 100 liegen, FAQ zu KS 45 Ziffer 7.3.2), dann die aperiodischen Teile unverändert."""
     x = periodic
     if 0 < days < 30:
         x = x * 30 / days
+    x += earlier + (thirteenth * 360 / period if period else thirteenth)
     if other > 0 and own > 0:
-        x = x * min(own + other, Decimal(100)) / own
+        x = x * (own + other) / own
     return _cents(x + aperiodic)
 
 
@@ -895,7 +967,10 @@ def _qst(m: MonthIn, lines: list[Line], days: int) -> Optional[tuple[Line, dict]
     aperiodic = sum((ln.amount for ln in lines if WAGE_KINDS[ln.kind].qst == "A"), Decimal(0))
     allowances = sum((ln.amount for ln in lines if ln.kind.startswith("allowance_")), Decimal(0))
     own = pensum(m.sections[-1].minutes, m.rates.normal_weekly_minutes)
-    income = _rate_income(periodic, aperiodic, days, own, q.other_pct)
+    earlier = sum((ln.earlier for ln in lines if WAGE_KINDS[ln.kind].qst == "P"), Decimal(0))
+    paid13 = sum((ln.amount for ln in lines if ln.kind == "thirteenth"), Decimal(0))
+    income = _rate_income(periodic - earlier, aperiodic - paid13, days, own, q.other_pct, earlier=earlier,
+                          thirteenth=paid13, period=period_days(m.final.since, m.final.exit_day) if m.final else None)
     try:
         row, tax = q.tariff.tax(q.code, periodic + aperiodic, income)
     except Invalid as e:
@@ -903,7 +978,7 @@ def _qst(m: MonthIn, lines: list[Line], days: int) -> Optional[tuple[Line, dict]
     facts = {"canton": q.canton, "code": q.code, "kids": row.kids, "rate": f"{row.rate:.2f}",
              "income": _s(income), "base": _s(periodic + aperiodic), "aperiodic": _s(aperiodic),
              "allowances": _s(allowances), "tax": _s(tax), "own_pct": f"{own:.1f}",
-             "total_pct": f"{min(own + q.other_pct, Decimal(100)):.1f}"}
+             "total_pct": f"{own + q.other_pct:.1f}"}
     return Line("ded_qst", tax, f"{q.canton} {q.code}", periodic + aperiodic, row.rate), facts
 
 
@@ -912,13 +987,49 @@ NBU_MINUTES = 480
 
 
 def _bvg(m: MonthIn, days: int) -> Optional[tuple[Decimal, Decimal]]:
-    """``bvg`` der Angabe; im Teilmonat ``× days_360 ÷ 30`` auf Rappen (Soll §1.6)."""
-    if m.bvg is None:
+    """``bvg`` der Angabe für den Monat selbst (``_bvg_of``)."""
+    return _bvg_of(m.bvg, days)
+
+
+def _bvg_of(amount: Optional[tuple[Decimal, Decimal]], days: int) -> Optional[tuple[Decimal, Decimal]]:
+    """Der Betrag je Monat (Person, Firma); im Teilmonat ``× days_360 ÷ 30`` auf Rappen (Soll §1.6)."""
+    if amount is None:
         return None
-    ee, er = (Decimal(x) for x in m.bvg)
+    ee, er = (Decimal(x) for x in amount)
     if days >= 30:
         return ee, er
     return _cents(ee * days / 30), _cents(er * days / 30)
+
+
+def _bvg_open(m: MonthIn) -> list[tuple[date, Decimal, Decimal]]:
+    """►► **Was die Pensionskasse für schon abgerechnete Monate des Jahres noch offen lässt** (P1) – je Monat: was er
+    nach dem Stand von heute kostet, minus was für ihn schon abgezogen ist (Person, Firma); auch negativ. ◄◄"""
+    out, zero = [], (Decimal(0), Decimal(0))
+    for p in m.bvg_past:
+        key, due = f"{p.month:%Y-%m}", _bvg_of(p.amount, p.days) or zero
+        ee, er = due[0] - m.year.bvg_ee.get(key, zero[0]), due[1] - m.year.bvg_er.get(key, zero[0])
+        if ee or er:
+            out.append((p.month, ee, er))
+    return out
+
+
+def _bvg_back(m: MonthIn) -> tuple[Decimal, Decimal, str]:
+    """Der Nachtrag dieser Abrechnung: (Person, Firma, «Nachtrag Januar–März») – 0, wenn nichts offen ist."""
+    rows = _bvg_open(m)
+    if not rows:
+        return Decimal(0), Decimal(0), ""
+    names = [clock.MONTHS[d.month - 1] for d, _, _ in rows]
+    unbroken = rows[-1][0].month - rows[0][0].month == len(rows) - 1
+    word = names[0] if len(names) == 1 else f"{names[0]}–{names[-1]}" if unbroken else ", ".join(names)
+    return sum(r[1] for r in rows), sum(r[2] for r in rows), f"Nachtrag {word}"
+
+
+def _bvg_sums(m: MonthIn, days: int) -> dict[str, dict[str, str]]:
+    """Für welchen Monat diese Abrechnung wie viel Pensionskasse trägt – der Monat selbst und jeder nachgetragene."""
+    own = _bvg(m, days)
+    rows = _bvg_open(m) + ([(m.month, *own)] if own is not None else [])
+    return {"bvg_ee": {f"{d:%Y-%m}": _s(ee) for d, ee, _ in rows if ee},
+            "bvg_er": {f"{d:%Y-%m}": _s(er) for d, _, er in rows if er}}
 
 
 def _deductions(m: MonthIn, b: dict, days: int, warnings: list[str]) -> list[Line]:
@@ -939,6 +1050,9 @@ def _deductions(m: MonthIn, b: dict, days: int, warnings: list[str]) -> list[Lin
         out.append(Line("ded_bvg", bvg[0], "" if days >= 30 else f"{days}/30"))
         if b["retired"]:
             warnings.append("Pensionskasse nach dem Referenzalter – bitte prüfen.")
+    back = _bvg_back(m)
+    if back[0]:
+        out.append(Line("ded_bvg", back[0], back[2]))
     last = m.sections[-1]
     yearly = Decimal(last.wage) * (13 if last.thirteenth else 12)
     if bvg is None and b["liable"] and yearly >= f.bvg_entry_threshold_year:
@@ -951,17 +1065,24 @@ def _employer(m: MonthIn, b: dict, ded: list[Line], days: int) -> dict[str, str]
     r, f = m.rates, m.fed
     ahv_ee = next(ln.amount for ln in ded if ln.kind == "ded_ahv")
     ahv = _pct_of(b["ahv_base"], f.ahv_employer_pct)
-    bvg = _bvg(m, days)
+    own = _bvg(m, days)
+    bvg = (own[1] if own is not None else Decimal(0)) + _bvg_back(m)[1]
     out = {"ahv": ahv, "admin": _pct_of(ahv_ee + ahv, r.admin_cost_pct),
            "alv": _pct_of(b["alv_base"], f.alv_employer_pct),
            "fak": _pct_of(b["ahv_base"], r.fak_pct), "bu": _pct_of(b["uvg_base"], r.uvg_bu_pct),
-           "bvg": bvg[1] if bvg is not None else Decimal(0)}
+           "bvg": bvg}
     out["total"] = sum(out.values(), Decimal(0))
     return {k: _s(v) for k, v in out.items()}
 
 
 def _total(lines: list[Line]) -> Decimal:
     return sum((ln.amount for ln in lines), Decimal(0))
+
+
+#: ►► **Eine negative Auszahlung hält an – mit dem Ausweg** (L2): der fehlende Betrag als Vorschuss, den die Person
+#: der Firma schuldet; ein späterer Monat zieht ihn mit Minus ab, nach dem Austritt zahlt sie ihn zurück. ◄◄
+NEGATIVE = ("Die Auszahlung wäre negativ, es fehlen CHF {missing}. Ausweg: eine Zeile von Hand «{art}» mit "
+            "+{missing} – die Person schuldet diesen Betrag; ein späterer Monat zieht ihn mit Minus wieder ab.")
 
 
 def calc(m: MonthIn) -> dict:
@@ -991,7 +1112,8 @@ def calc(m: MonthIn) -> dict:
     if car:
         earn.append(Line("benefit_car", car, f"{CAR_PERCENT} % von CHF {m.car:.2f}" if car > CAR_MIN else "Mindestbetrag"))
     base13 = _base_13(m, earn)
-    earn += _thirteenth(m, base13)
+    paid13 = _thirteenth(m, base13)
+    earn += paid13
     after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net] + t.after
     if car:
         after.append(Line("benefit_back", -car))
@@ -1005,10 +1127,11 @@ def calc(m: MonthIn) -> dict:
     net = gross - _total(ded)
     payout = net + _total(after)
     if payout < 0:
-        raise Halt("Die Auszahlung wäre negativ.")
+        raise Halt(NEGATIVE.format(missing=f"{-payout:.2f}", art=WAGE_KINDS["advance"].word))
     sums = {k: _s(b[k]) for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due",
                                   "uvg_base", "retired_due", "retired_base")}
-    sums.update(days=int(b["days"]), base_13=_s(base13), **t.sums)
+    sums.update(days=int(b["days"]), base_13=_s(base13), thirteenth=_s(_total(paid13)),
+                **_bvg_sums(m, days), **t.sums)
     return {"month": m.month.isoformat(), "from": m.sections[0].start.isoformat(),
             "to": m.sections[-1].end.isoformat(), "earnings": [ln.json() for ln in earn],
             "deductions": [ln.json() for ln in ded], "after_net": [ln.json() for ln in after],

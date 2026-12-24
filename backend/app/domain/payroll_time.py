@@ -156,6 +156,10 @@ class TimeIn:
     #: Der Beginn der Absenz-Kette, die den letzten Tag von M−1 deckt (§1.7) – sonst ``None``.
     chain_start: Optional[date] = None
     balance: Optional[Balance] = None
+    #: Die Vertragsabschnitte von M−1 – der verdiente Lohn, über den «Lohn entfällt» nie hinausgeht.
+    sections: list = field(default_factory=list)
+    #: Die Absenzen von M selbst – nur in der Schlussabrechnung (``payroll_final.time_until`` nimmt sie bis A).
+    current: tuple[AbsenceIn, ...] = ()
     #: Arbeit am Sonntag, am Feiertag, in der Nacht: (Hinweis, Tag, Minuten) – ``time_ledger.special_work``.
     special: tuple[tuple[str, date, int], ...] = ()
 
@@ -216,6 +220,24 @@ class _Out:
     stop_allowances: Optional[str] = None
     days: dict[date, _Day] = field(default_factory=dict)
     after: list = field(default_factory=list)
+    #: M−1, der verdiente Lohn je Monat und, was davon schon entfällt – je (Betrag, Teil mit 13.).
+    prev: Optional[date] = None
+    earned: dict[date, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    lost: dict[date, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    #: Die angestellten Kalendertage je Monat.
+    employed: dict[date, int] = field(default_factory=dict)
+
+    def rest(self, month: date) -> tuple[Decimal, Decimal]:
+        """Was vom Lohn des Monats noch entfallen kann (Betrag, Teil mit 13.) – nie unter 0."""
+        a, b = self.earned.get(month, (ZERO, ZERO)), self.lost.get(month, (ZERO, ZERO))
+        return max(ZERO, a[0] - b[0]), max(ZERO, a[1] - b[1])
+
+
+def earned_wage(sections, month: date) -> tuple[Decimal, Decimal]:
+    """►► **Der verdiente Lohn eines Monats** – (Betrag, Teil mit 13.), genau wie ihn die Abrechnung zahlte: ab dem
+    Eintritt, bis zum Austritt, über einen Vertragswechsel (``payroll.section_wage``). ◄◄"""
+    parts = [(pr.section_wage(s, month), s.thirteenth) for s in sections]
+    return sum((x for x, _ in parts), ZERO), sum((x for x, th in parts if th), ZERO)
 
 
 def accident_rate(wage: Decimal, thirteenth: bool, allowances: Decimal,
@@ -283,54 +305,112 @@ def _no_pay_line(off: list, cause: str, out: _Out) -> None:
     ``round5`` einmal; der Teil mit 13. mindert die Basis des 13. (§1.0.7)."""
     if not off:
         return
-    raw = sum((share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
-               for d, share, _ in off), ZERO)
-    with13 = sum((share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
-                  for d, share, _ in off if d.thirteenth), ZERO)
+    raw: dict[date, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])
+    for d, share, _ in off:
+        part = share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
+        raw[d.day.replace(day=1)][0] += part
+        raw[d.day.replace(day=1)][1] += part if d.thirteenth else ZERO
     first, last = off[0][0].day, off[-1][0].day
     shares = sum((share for _, share, _ in off), ZERO)
     mdays = calendar.monthrange(first.year, first.month)[1]
-    _append_no_pay(raw, with13, f"{cause} {pr._span(first, last)}{SEP}{_days(shares)} Tage × "
+    _append_no_pay(raw, f"{cause} {pr._span(first, last)}{SEP}{_days(shares)} Tage × "
                    f"{_chf(off[-1][0].wage)} ÷ {mdays}", off, out)
 
 
-def _append_no_pay(raw: Decimal, with13: Decimal, note: str, off: list, out: _Out) -> None:
-    """Die Zeile «Lohn entfällt» (``round5`` einmal) mit ihrem Teil am 13. und den Tagen ohne Lohn."""
-    amount = -pr.round5(raw)
-    if amount == 0:
+def _split(values: list[Decimal]) -> list[Decimal]:
+    """Die Summe einmal ``round5``; je Monat sein Teil, der letzte trägt den Rest."""
+    head = [pr.round5(x) for x in values[:-1]]
+    return [*head, pr.round5(sum(values, ZERO)) - sum(head, ZERO)]
+
+
+def _append_no_pay(raw, note: str, off: list, out: _Out) -> None:
+    """►►► **Die Zeile «Lohn entfällt» – EINE Stelle für jede Ursache.** ◄◄◄ ``raw``: Kalendermonat → (Betrag, Teil
+    mit 13.). Alle Zeilen eines Kalendermonats zusammen nie mehr als sein verdienter Lohn (``_Out.rest``) [C3]."""
+    months = sorted(raw)
+    amounts, with13 = _split([raw[m][0] for m in months]), _split([raw[m][1] for m in months])
+    total = total13 = earlier = ZERO
+    for m, x, y in zip(months, amounts, with13):
+        rest, rest13 = out.rest(m)
+        x, y = min(x, rest), min(y, rest13)
+        old = out.lost.get(m, (ZERO, ZERO))
+        out.lost[m] = (old[0] + x, old[1] + y)
+        total, total13 = total + x, total13 + y
+        earlier += x if m == out.prev else ZERO
+    if total == 0:
         return
-    out.earn.append(pr.Line("no_pay", amount, note,
-                            base13=amount if with13 == raw else -pr.round5(with13)))
+    out.earn.append(pr.Line("no_pay", -total, note, base13=-total13, earlier=-earlier))
     for d, share, _ in off:
         out.days.setdefault(d.day, _Day()).off += share
 
 
-def _unpaid_line(a: AbsenceIn, out: _Out) -> None:
-    """►►► **Unbezahlter Urlaub nach Sollminuten** (A4, Inhaber 16.12.2026). ◄◄◄ Abgezogen wird, was
-    an Arbeit ausfällt: die Sollminuten der Absenz je Tag (aus der Zeiterfassung, an Feiertagen und
+def _unpaid(absences: list[AbsenceIn], out: _Out) -> None:
+    """►► **Unbezahlter Urlaub je Kalendermonat** – EINE Zeile für alle Einträge des Monats (zwei Einträge im März zögen
+    sonst mehr ab, einer über zwei Monate in der Schlussabrechnung zu wenig). ◄◄"""
+    by_month: dict[date, list[AbsenceDay]] = defaultdict(list)
+    for d in sorted((d for a in absences for d in a.days), key=lambda d: d.day):
+        by_month[d.day.replace(day=1)].append(d)
+    for first, days in by_month.items():
+        _unpaid_line(first, days, out)
+
+
+def _spans(days: list[AbsenceDay]) -> str:
+    """«01.03.–05.03.2027, 15.03.–19.03.2027» – zusammenhängende Tage als eine Spanne."""
+    runs: list[list[date]] = []
+    for d in days:
+        if runs and (d.day - runs[-1][1]).days == 1:
+            runs[-1][1] = d.day
+        else:
+            runs.append([d.day, d.day])
+    return ", ".join(pr._span(a, b) for a, b in runs)
+
+
+def _unpaid_line(first: date, days: list[AbsenceDay], out: _Out) -> None:
+    """►►► **Unbezahlter Urlaub nach Sollminuten** (A4, Inhaber 16.12.2026) in einem Kalendermonat. ◄◄◄ Abgezogen
+    wird, was an Arbeit ausfällt: die Sollminuten der Absenzen je Tag (aus der Zeiterfassung, an Feiertagen und
     freien Tagen 0) × Stundensatz **ohne 13.** (Monatslohn × 12 ÷ (Wochenstunden × 52), ungerundet) –
     der 13. sinkt von selbst, weil «Lohn entfällt» ihn trägt; mit × 13 fiele sein Anteil doppelt weg.
-    Ein ganzer Monat ohne Lohn ist genau der Monatslohn (Kalendertage, §1.0.2), nie mehr."""
-    days = list(a.days)
-    if not days:
-        return
-    first = days[0].day
-    off = [(d, d.grade, "") for d in days]
-    if len(days) == calendar.monthrange(first.year, first.month)[1] and all(d.grade == 1 for d in days):
-        _no_pay_line(off, "unbezahlter Urlaub", out)
+    Ist kein angestellter Tag des Monats bezahlt (auch zusammen mit Krankheit ohne Anspruch), entfällt genau der
+    Rest des verdienten Lohns; sonst höchstens er (``_append_no_pay``)."""
+    off, last = [(d, d.grade, "") for d in days], days[-1]
+    gone = sum((d.grade for d in days), ZERO) + sum(
+        (x.off for d, x in out.days.items() if d.replace(day=1) == first), ZERO)
+    head = f"unbezahlter Urlaub {_spans(days)}{SEP}"
+    if gone == out.employed.get(first):
+        note = (f"{head}{_days(sum((d.grade for d in days), ZERO))} Tage × {_chf(last.wage)} ÷ "
+                f"{calendar.monthrange(first.year, first.month)[1]}")
+        _append_no_pay({first: out.rest(first)}, note, off, out)
         return
     per = [Decimal(d.minutes) / 60 * pr.hourly(d.wage, d.weekly_minutes, False) for d in days]
-    full = sum(per, ZERO)
-    raw = min(full, max(d.wage for d in days))
-    with13 = sum((p for p, d in zip(per, days) if d.thirteenth), ZERO) * (raw / full if full else 0)
-    last = days[-1]
-    note = (f"unbezahlter Urlaub {pr._span(first, last.day)}{SEP}{_hm(sum(d.minutes for d in days)).lstrip('+')} h × "
+    full, with13 = sum(per, ZERO), sum((p for p, d in zip(per, days) if d.thirteenth), ZERO)
+    raw = min(full, out.rest(first)[0])
+    note = (f"{head}{_hm(sum(d.minutes for d in days)).lstrip('+')} h × "
             f"{pr.hourly_rate(last.wage, last.weekly_minutes, False)}")
-    _append_no_pay(raw, with13, note, off, out)
+    _append_no_pay({first: (raw, with13 * raw / full if full else ZERO)}, note, off, out)
 
 
-def _absences(t: TimeIn, out: _Out, fed) -> None:
-    """Je Absenz von M−1 die Zeilen «Lohn entfällt» und «Unfalltaggeld» (§1.1–1.4)."""
+def _accident_lines(m, a: AbsenceIn, out: _Out) -> None:
+    """Ein Unfall: «Lohn entfällt» und das Taggeld – je eine Zeile (§1.2)."""
+    off, grades = _accident(a, out)
+    _no_pay_line(off, f"Unfall vom {a.event_day or a.start:%d.%m.%Y}", out)
+    if not grades:
+        return
+    insured, rate = accident_rate(a.event_wage, a.event_thirteenth, a.event_allowances, m.fed.uvg_ceiling_year)
+    paid = [(d.day, share) for d, share, c in off if c == "Taggeld"]
+    amount, before = pr.round5(grades * rate), sum((s for d, s in paid if d < m.month), ZERO)
+    out.earn.append(pr.Line(
+        "accident_allowance", amount, f"{pr._span(paid[0][0], paid[-1][0])}{SEP}{_days(grades)} Tage × {rate} "
+        f"(80 % von {_chf(insured)} ÷ 365)", earlier=amount if before == grades else pr.round5(before * rate)))
+    for d, share in paid:
+        out.days.setdefault(d, _Day()).allowance += share
+
+
+def _absences(m, t: TimeIn, out: _Out) -> None:
+    """Je Absenz von M−1 (am Austritt auch von M bis A) die Zeilen «Lohn entfällt» und «Unfalltaggeld»
+    (§1.1–1.4). Der unbezahlte Urlaub steht zuoberst, gerechnet wird er zuletzt: er nimmt höchstens den Rest."""
+    out.prev = t.month
+    for first, sections in ((t.month, t.sections), (m.month, m.sections)):
+        out.earned[first] = earned_wage(sections, first)
+        out.employed[first] = sum((s.end - s.start).days + 1 for s in sections)
     sick = _sick(t, [a for a in t.absences if a.art == SICK], out)
     for a in t.absences:
         if a.art in HALT_ARTS and a.days:
@@ -340,23 +420,11 @@ def _absences(t: TimeIn, out: _Out, fed) -> None:
             causes = {c for _, _, c in off}
             cause = next(iter(causes)) if len(causes) == 1 else "Karenz und Skala"
             _no_pay_line(off, f"Krankheit ({cause})", out)
-        elif a.art == UNPAID:
-            _unpaid_line(a, out)
         elif a.art == ACCIDENT and a.days:
-            off, grades = _accident(a, out)
-            ev = a.event_day or a.start
-            _no_pay_line(off, f"Unfall vom {ev:%d.%m.%Y}", out)
-            if grades:
-                insured, rate = accident_rate(a.event_wage, a.event_thirteenth,
-                                              a.event_allowances, fed.uvg_ceiling_year)
-                taggeld = [d for d, _, c in off if c == "Taggeld"]
-                out.earn.append(pr.Line(
-                    "accident_allowance", pr.round5(grades * rate),
-                    f"{pr._span(taggeld[0].day, taggeld[-1].day)}{SEP}{_days(grades)} "
-                    f"Tage × {rate} (80 % von {_chf(insured)} ÷ 365)"))
-                for d, share, c in off:
-                    if c == "Taggeld":
-                        out.days.setdefault(d.day, _Day()).allowance += share
+            _accident_lines(m, a, out)
+    others, out.earn = out.earn, []
+    _unpaid([a for a in t.absences if a.art == UNPAID], out)
+    out.earn += others
 
 
 # ─── Überstunden und Überzeit (§1.5) ─────────────────────────────────────────────────────────
@@ -514,7 +582,7 @@ def apply(m, t: Optional[TimeIn]) -> _Out:
     if t is None:
         out.after = flat_lines(m, None, out)
         return out
-    _absences(t, out, m.fed)
+    _absences(m, t, out)
     _payouts(t, out)
     _after_absences(t, out)
     _special(t, out)

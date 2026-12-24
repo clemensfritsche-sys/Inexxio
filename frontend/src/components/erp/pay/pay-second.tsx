@@ -69,7 +69,7 @@ export function PayOrder({ run, company }: { run: PayRunView; company: number })
       )}
       {run.file_problem && <GateLock sentence={run.file_problem} />}
       {order.state === 'waiting' && (
-        <Quiet>Im Zahlungsauftrag «Anfragen» – die Bitte um die Unterschrift geht als Mail an «{run.checker.name}».</Quiet>
+        <Quiet>«{run.checker.name}» hat die Aufgabe dafür schon im ERP. Zusätzlich eine Mail: im Zahlungsauftrag «Anfragen».</Quiet>
       )}
       {again && (
         <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy} onClick={go}>

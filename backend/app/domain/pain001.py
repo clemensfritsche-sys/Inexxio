@@ -65,13 +65,13 @@ class Party:
     iban: str
 
 
-def address_problem(p: Party) -> Optional[str]:
+def address_problem(p: Party, place: str = "in der privaten Anschrift") -> Optional[str]:
     """►► **Name und Adresse, wie die Bank sie verlangt** – Ort und Land Pflicht (IG §3.11), nie
-    gekürzt; der Satz, oder ``None``. ◄◄"""
+    gekürzt; der Satz, oder ``None``. ◄◄ ``place``: wo die Anschrift steht (Person oder Gesellschaft)."""
     if not (p.town or "").strip():
-        return "Wohnort fehlt in der privaten Anschrift."
+        return f"Der Ort fehlt {place}."
     if not re.fullmatch(r"[A-Z]{2}", p.country or ""):
-        return "Land fehlt in der privaten Anschrift."
+        return f"Das Land fehlt {place}."
     for what, value, limit in (("Der Name", p.name, NAME_MAX), ("Die Strasse", p.street, STREET_MAX),
                                ("Der Ort", p.town, TOWN_MAX), ("Die PLZ", p.zip, ZIP_MAX)):
         if value and len(value) > limit:

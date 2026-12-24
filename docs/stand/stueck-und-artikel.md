@@ -137,6 +137,7 @@
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit
   «abgeschlossen bis» als `depreciation`);
-- **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate, je Auftrag
+- **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate (je Person ab ihrem ersten Monat
+  mit Stempeln; wer nie stempelt, zählt nicht), je Auftrag
   Preis − Material − Fremdleistungen − Arbeit, je Gesellschaft die Stunden im Jahr, eine Lücke wird genannt, nie 0 –
   `services/planning` · `deadlines` · `removals` · `assets` · `costing`, Migration 240

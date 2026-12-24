@@ -23,7 +23,7 @@ from ..domain import timekeeping as tk
 from ..domain.errors import Conflict, Forbidden, Invalid, Rejected
 from ..models import TimeContract, UserProfile
 from . import pay_rates, people
-from .time_book import Book, company_id, load, starts_anew
+from .time_book import Book, company_id, employment_end, load, starts_anew
 
 
 # ─── Vertrag (Anstellung: Zeit und Lohn, Soll D1 §C) ───────────────────────────────
@@ -98,6 +98,18 @@ def _day_problem(book: Book, data) -> Optional[Rejected]:
     return None
 
 
+def _reentry_problem(book: Book, data) -> Optional[Rejected]:
+    """►► **Ein Wiedereintritt beginnt frühestens am 1. des Folgemonats** – der Monat des Austritts gehört der
+    Schlussabrechnung, und einen Monat rechnet der Lohn einmal: die Tage danach würden nie bezahlt. ◄◄"""
+    prev = _before(book, data)
+    end = employment_end(book, prev) if prev is not None else None
+    if end is None or not end < data.valid_from <= _clock.month_end(end):
+        return None
+    return Conflict(f"Die Anstellung endete am {_clock.day(end)}; dieser Monat ist mit der Schlussabrechnung erledigt. "
+                    f"Ein Wiedereintritt geht frühestens ab dem {_clock.day(_clock.next_month(end.replace(day=1)))}.",
+                    field="valid_from")
+
+
 def _money_problem(db: Session, data, company: int) -> Optional[Rejected]:
     w = data.monthly_wage
     if w is None:
@@ -166,7 +178,7 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
     würde, oder der Grund (zweite Form: ``add_contract`` weist ab)."""
     problem = _person_problem(actor, book) or (
         _correction_problem(book, data) if data.replaces_id else None) or \
-        _day_problem(book, data)
+        _day_problem(book, data) or _reentry_problem(book, data)
     if problem is not None:
         return None, problem
     problem = people.employment_problem(db, book.person, book.person.role,
