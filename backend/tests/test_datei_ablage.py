@@ -10,15 +10,15 @@ class _Blob:
     def __init__(self, store, name, fail):
         self.store, self.name, self.fail = store, name, fail
 
-    def upload_from_string(self, raw, content_type=None):
+    def upload_from_string(self, raw, content_type=None, **_):
         if self.fail:
             raise RuntimeError("kein Zugriff")
         self.store[self.name] = bytes(raw)
 
-    def download_as_bytes(self):
+    def download_as_bytes(self, **_):
         return self.store[self.name]
 
-    def delete(self):
+    def delete(self, **_):
         self.store.pop(self.name, None)
 
 

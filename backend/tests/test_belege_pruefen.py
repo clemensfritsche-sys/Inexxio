@@ -60,7 +60,7 @@ def bucket(monkeypatch):
         def blob(self, name):
             blob = super().blob(name)
             if name not in self.store:
-                def gone():
+                def gone(**_):
                     raise NotFound(name)
                 blob.download_as_bytes = gone
             return blob

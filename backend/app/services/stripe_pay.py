@@ -157,6 +157,12 @@ REFUND_UPDATED = "charge.refund.updated"
 DISPUTES = ("charge.dispute.created", "charge.dispute.closed")
 
 
+#: So lange darf der Dienst je Versuch schweigen (Sekunden), und so oft fragt das SDK noch einmal: zusammen rund
+#: eine halbe Minute – ab Werk wären es vier Minuten, und solange kann in dieser Gesellschaft niemand buchen. Wer
+#: keine Antwort bekommt, hat keine Abweisung (``UNSURE``).
+PATIENCE, AGAIN = 15, 1
+
+
 def _api():
     """Das SDK mit gesetztem Schlüssel – oder ein klarer Fehler, kein Absturz."""
     if not payment_service_ready():
@@ -164,6 +170,9 @@ def _api():
                     "(STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY fehlen).")
     import stripe
     stripe.api_key = get_settings().stripe_secret_key
+    stripe.max_network_retries = AGAIN
+    if stripe.default_http_client is None:
+        stripe.default_http_client = stripe.RequestsClient(timeout=PATIENCE)
     return stripe
 
 
