@@ -43,7 +43,7 @@
 - **49 · Dev wird nie indexiert** (`X-Robots-Tag` im Dev-Deploy); unabhängig davon sperrt der
   Modus `preview` per `noindex` auf jeder Seite (robots.txt sperrt nur `/api/`, sonst sähe Google das `noindex` nicht). **86 · DEV-Eckband** nur bei `SITE_ENV=dev`.
 - **48/66 · Das «+» für Personal** (ersetzt die Testnotizen, November 2026): angemeldetes Personal
-  sieht als rote Wölbung am rechten Rand (unter dem Körper mit Menü und Anrufen) dasselbe «+» wie im ERP – `src/scripts/capture.ts` öffnet `/erp/erfassen` in
+  sieht als rote Wölbung am rechten Rand (unter dem Körper mit Menü und Anrufen) dasselbe «+» wie im ERP (dieselbe Form `lib/wave.PLUS`, fest zur Höhe ohne Browserleisten) – es geht sofort auf, zeigt eine graue Form, und `src/scripts/capture.ts` öffnet `/erp/erfassen` in
   einem Rahmen (eigene Anmeldung, gleicher Ursprung; CSP `frame-src 'self'`). Die Stecknadel
   zeigt auf die Website; Rückmeldungen werden Notizen am Artikel «Website». Seit Phase 5 ist es
   der Assistent: das Gespräch (auch Foto und Datei) läuft im Rahmen, «Neu anlegen» und «Entwurf

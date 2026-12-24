@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { shape, round, plateau, place, hump } = await load('lib/wave.ts', {});
+const { shape, round, plateau, place, PLUS, focusBack } = await load('lib/wave.ts', {});
 const MENU = { rest: 40, half: 142, size: 340, along: 660, at: 340, plateau: true, foot: 27 };
 const LIST = { rest: 43, half: 75, size: 336, along: 600, at: 360 };
 const at = (o, pull) => shape({ ...o, pull });
@@ -50,8 +50,19 @@ test('jeder Rand hat seine Richtung', () => {
   assert.deepEqual(place([10, 50], 'right', 390), [380, 50]);
 });
 
-test('die feste Wölbung («+» auf der Website) füllt genau ihren Kasten', () => {
-  const pts = hump(43, 132).slice(1, -1).split('L').map((p) => p.split(' ').map(Number));
-  assert.equal(Math.min(...pts.map(([x]) => x)), 0, 'die Spitze reicht genau so weit herein');
-  assert.ok(pts.every(([, y]) => y >= 0 && y <= 132));
+test('das «+» liegt unter dem Körper mit Menü und Anrufen und ganz im Fenster', () => {
+  for (const h of [600, 664, 844, 1100]) {
+    assert.ok(PLUS.at(h) >= h * 0.52 + 200, `zu nah am Körper bei ${h}`);
+    assert.ok(PLUS.at(h) + PLUS.half <= h, `unten hinaus bei ${h}`);
+  }
+});
+
+test('den Rahmen des Fokus zeigt der Griff nur, wer mit der Tastatur bedient', () => {
+  const heard = {};
+  const el = { style: { outline: '', removeProperty() { this.outline = ''; } }, focused: 0,
+    addEventListener(t, f) { heard[t] = f; }, removeEventListener() {}, focus() { this.focused += 1; } };
+  focusBack(el);
+  assert.deepEqual([el.style.outline, el.focused], ['none', 1], 'nach einem Wisch kein Viereck');
+  heard.keydown();
+  assert.equal(el.style.outline, '', 'mit der ersten Taste ist er wieder da');
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ErpNavContext } from '@/components/erp/obj-id';
 import type { PinHost } from '@/components/erp/capture/capture-sheet';
 import { Plus } from '@/components/erp/capture/plus';
+import { PLUS } from '@/lib/wave';
 import { CaptureContext, CREATABLE_OF, type CaptureActions } from '@/components/erp/capture/capture-context';
 
 /** Wer die Seite einbettet (die Website, gleicher Ursprung) – hört auf `ready` und `close`. */
@@ -13,8 +14,8 @@ const SOURCE = 'inexxio-capture';
  * ►►► **Das «+» zum Einbetten** – die Website zeigt es Personal über jeder Seite
  * (`website/src/scripts/capture.ts`) in einem Rahmen. ◄◄◄
  *
- * Es ist dasselbe «+» wie im ERP (`capture/plus`): es wächst aus der Wölbung, wo die Website ihre zeigt, und meldet sich
- * erst ab, wenn es wieder darin ist (`close`) – mit derselben Anmeldung (ERP-Layout,
+ * Es ist dasselbe «+» wie im ERP (`capture/plus`): es steht gleich offen dort, wo die Website ihre graue Form zeigt, und
+ * meldet sich erst ab, wenn es wieder darin ist (`close`) – mit derselben Anmeldung (ERP-Layout,
  * `AuthGate staffOnly`) – das Gespräch, Foto und Datei laufen hier im Rahmen. Nur die Wege nach
  * draussen gehen ins Fenster dahinter: die Stecknadel zeigt auf die Website (gleicher Ursprung),
  * «Neu anlegen» und «Entwurf öffnen» öffnen das ERP (`/erp?neu=…&handgriff=…`, `/erp?open=…`),
@@ -29,10 +30,16 @@ export default function EmbeddedCapture() {
     const framed = window.parent !== window && sameOrigin();
     if (!framed) { window.location.replace('/erp'); return; }
     document.documentElement.setAttribute('data-embed', '');
-    // Erst mit dem Gespräch zeigen – bis dahin sagt der Knopf der Website, dass er lädt. Fehlt es, meldet es `Plus`.
-    const show = () => { setInFrame(true); tellParent('ready'); };
+    // Erst mit dem Gespräch zeigen – bis dahin steht auf der Website die graue Form. Fehlt es, meldet es `Plus`.
+    const show = () => setInFrame(true);
     import('@/components/erp/capture/capture-sheet').then(show, show);
   }, []);
+  // Bereit ist es erst, wenn das «+» gezeichnet ist – sonst blitzte zwischen der grauen Form und ihm die Seite durch.
+  useEffect(() => {
+    if (!inFrame) return undefined;
+    const t = window.setTimeout(() => tellParent('ready'), 80);
+    return () => window.clearTimeout(t);
+  }, [inFrame]);
   if (!inFrame) return null;
 
   const top = window.parent;
@@ -52,12 +59,16 @@ export default function EmbeddedCapture() {
   return (
     <ErpNavContext.Provider value={(objectId) => go(`/erp?open=${objectId}`)}>
       <CaptureContext.Provider value={actions}>
-        <Plus open={open} onOpen={setOpen} onGone={() => tellParent('close')} hint={null} host={host}
+        <Plus shape={SHAPE} open={open} onOpen={setOpen} onGone={() => tellParent('close')} hint={null} host={host}
           onCreate={(type) => go(`/erp?neu=${type}`)} />
       </CaptureContext.Provider>
     </ErpNavContext.Provider>
   );
 }
+
+/** Die Höhe ohne die Leisten des Browsers misst die Website – im Rahmen gibt es sie nicht. */
+const SHAPE = { ...PLUS, at: (h: number) => PLUS.at(
+  Math.min(h, window.parent.document.querySelector<HTMLElement>('.ix-capture-tall')?.clientHeight || h)) };
 
 function sameOrigin(): boolean {
   try { return window.parent.location.origin === window.location.origin; } catch { return false; }

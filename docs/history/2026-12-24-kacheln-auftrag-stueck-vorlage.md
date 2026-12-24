@@ -25,3 +25,10 @@ Keine verlorenen Felder, Knöpfe oder Rechte. Behoben: Am Handy bezog sich der A
 Liste liegt | auf der Website lag das «+» am quer gehaltenen Handy unter «Anrufen» (jetzt unter 520 px Höhe nicht da) | die zugeklappte Kachel «Geld»
 zeigte ihre Aufgabe nicht | «Jetzt» nannte ein Ziel (`steps`), das es am Auftrag nicht gibt | zwei rote Hauptknöpfe zugleich am Auftrag.
 **Nicht geprüft:** echte Geräte (iPhone, Android samt Tastatur), eine Anmeldung ohne Admin, «Aus einem Stück» mit Vorschlag der KI.
+
+## Nachtrag, vom iPhone des Inhabers
+- **Das «+» der Website ruckelte mit der Adresszeile:** seine Höhe hing in Prozent am Fenster. Jetzt misst es wie das Menü in `svh`.
+- **Es wartete sichtbar auf das ERP:** aus dem nachgebauten Knopf ist dieselbe Wölbung geworden (`lib/wave.PLUS`, ein Ort für Form und Lage). Sie geht
+  sofort auf, zeigt eine graue Form und lässt sich ziehen; der Rahmen übernimmt an genau derselben Stelle. Wer vorher schliesst, bricht das Laden ab.
+- **Ein weisses Viereck um das Zeichen der Liste:** der Fokusrahmen für die Tastatur, den Safari auch nach einem Wisch zeigt. `lib/wave.focusBack`
+  zeigt ihn nur noch, wer mit Tab oder Escape bedient.

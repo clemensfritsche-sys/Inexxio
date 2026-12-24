@@ -112,9 +112,40 @@ export const place = ([u, w]: Point, side: WaveSide, width: number): [x: number,
 const path = (pts: Point[], side: WaveSide, w: number) => (pts.length
   ? `M${pts.map((p) => place(p, side, w).map((n) => n.toFixed(1)).join(' ')).join('L')}Z` : '');
 
-/** Eine feste Wölbung aus dem rechten Rand, `w` breit und `h` hoch – das «+» auf der Website, bevor sein Rahmen da ist. */
-export const hump = (w: number, h: number) => path(
-  shape({ pull: 0, rest: w, half: h / 2, size: w * 9, along: h, at: h / 2 }).outline, 'right', w);
+/**
+ * **Das «+»: rechts am Rand, unter dem Daumen** – im ERP (`capture/plus`) und auf der Website (`website/src/scripts/capture.ts`)
+ * dieselbe Form an derselben Stelle: tiefer als die Liste links (60 %), damit nie beide dieselbe Zeile zusammendrücken, und
+ * auf der Website unter dem Körper mit Menü und Anrufen (52 %).
+ */
+export const PLUS = { side: 'right', rest: 43, half: 66, size: (w: number) => Math.min(w - 44, 460),
+  at: (h: number) => Math.min(Math.max(h * 0.8, h * 0.52 + 210), h - 76) } as const;
+
+/** Bedient gerade jemand mit der Tastatur? Eine Bildschirmtastatur kennt weder Tab noch Escape. */
+let keys = false;
+let listening = false;
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Escape') keys = true; }, true);
+  window.addEventListener('pointerdown', () => { keys = false; }, true);
+}
+/**
+ * **Der Fokus geht zurück an den Griff** – seinen Rahmen zeigt er nur, wer mit der Tastatur bedient. Safari zeigt ihn sonst
+ * auch nach einem Wisch: ein Viereck um das Zeichen.
+ */
+export function focusBack(el: HTMLElement): void {
+  if (!keys) {
+    el.style.outline = 'none';
+    const again = () => {
+      el.style.removeProperty('outline');
+      el.removeEventListener('blur', again);
+      el.removeEventListener('keydown', again);
+    };
+    el.addEventListener('blur', again);
+    el.addEventListener('keydown', again);
+  }
+  el.focus({ preventScroll: true });
+}
 
 /** Eine Bewegung in EINE Richtung; quer dazu gehört sie dem Scrollen. `begin` = false: nicht unsere. */
 export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
@@ -245,6 +276,7 @@ function paint(p: Parts, o: WaveOptions, at: { pull: number; rest: number; open:
 
 export function createWave(root: HTMLElement, o: WaveOptions): Wave {
   const p = partsOf(root);
+  listen();
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let pull = 0;
   let speed = 0;
@@ -282,7 +314,7 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
     go(still);
     if (!changed) return;
     o.onChange?.(next);
-    if (!next && root.contains(document.activeElement)) (back ?? p.grip).focus({ preventScroll: true });
+    if (!next && root.contains(document.activeElement)) focusBack(back ?? p.grip);
   };
   const held = () => o.hold?.() ?? false;
   const inward = (dx: number) => (o.side === 'left' ? dx : -dx);

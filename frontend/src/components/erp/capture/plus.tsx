@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { useUnfinished } from '@/lib/assistant';
 import { tell } from '@/lib/notice';
 import { useNarrow } from '@/lib/use-narrow';
+import { PLUS, type WaveOptions } from '@/lib/wave';
 import { SEP } from '@/lib/words';
 
 /** So lange nach der Seite holt der Browser das Gespräch voraus. */
@@ -38,13 +39,6 @@ function useSheet(open: boolean) {
   return { Sheet, failed, again: () => setFailed(false) };
 }
 
-/**
- * Rechts am Rand, unter dem Daumen, auf jedem Fenster und auf der Website gleich (`website/src/styles/global.css`
- * `.ix-capture-fab`): tiefer als die Liste links (60 %), damit nie beide dieselbe Zeile zusammendrücken, und auf der
- * Website unter dem Körper mit Menü und Anrufen (52 %).
- */
-const SHAPE = { side: 'right', rest: 43, half: 66, size: (w: number) => Math.min(w - 44, 460),
-  at: (h: number) => Math.min(Math.max(h * 0.8, h * 0.52 + 210), h - 76) } as const;
 const COLORS = { '--wave-ink': 'var(--inexxio-red)', '--wave-paper': 'var(--bg-1)' } as CSSProperties;
 
 /**
@@ -52,11 +46,13 @@ const COLORS = { '--wave-ink': 'var(--inexxio-red)', '--wave-paper': 'var(--bg-1
  * die Datensätze, rechts der Assistent – am Handy und am PC, im Rahmen auf der Website (`host`) dasselbe. Zu geht es überall gleich:
  * ✕, daneben, Escape, «Zurück» – ausser eine Aufnahme ist noch nicht Text. **Die Zahl daran** sind meine offenen Gespräche.
  */
-export function Plus({ open, onOpen, onGone, hint, onCreate, host }: {
+export function Plus({ open, onOpen, onGone, hint, onCreate, host, shape = PLUS }: {
   open: boolean; onOpen: (open: boolean) => void;
   /** Wieder ganz im Rand. */
   onGone?: () => void;
   hint: CaptureHint | null; onCreate: (type: Creatable) => void; host?: PinHost;
+  /** Im Rahmen auf der Website: genau dort, wo sie ihre Wölbung zeigt. */
+  shape?: Pick<WaveOptions, 'side' | 'rest' | 'half' | 'at' | 'size'>;
 }) {
   /** Was das Gespräch gerade verlangt: nicht schliessbar (Aufnahme) | beiseite (die Stecknadel zeigt). */
   const [needs, setNeeds] = useState({ hold: false, away: false });
@@ -64,7 +60,7 @@ export function Plus({ open, onOpen, onGone, hint, onCreate, host }: {
   const { count } = useUnfinished();
   const { Sheet, failed, again } = useSheet(open);
   return (
-    <WaveSheet shape={SHAPE} open={open} onOpen={onOpen} onGone={onGone} {...needs} lazy count={host ? 0 : count}
+    <WaveSheet shape={shape} still={!!host} open={open} onOpen={onOpen} onGone={onGone} {...needs} lazy count={host ? 0 : count}
       label="Assistent" tip={narrow ? undefined : count ? `Assistent${SEP}${count} zu tun` : 'Assistent – sagen, was ist, oder neu anlegen'}
       focus={narrow ? undefined : 'textarea'} icon={<PlusIcon size={22} aria-hidden />} style={COLORS}>
       {Sheet ? <Sheet hint={hint} host={host} focus={!narrow} onClose={() => onOpen(false)} onCreate={onCreate} onNeeds={setNeeds} />
