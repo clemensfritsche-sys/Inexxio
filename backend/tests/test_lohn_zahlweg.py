@@ -310,7 +310,7 @@ def test_the_rate_counts_only_people_who_stamp(db, office, monkeypatch):
     found = []
     for who, when in ((anna, JAN), (anna, feb), (admin, JAN), (admin, feb)):
         s = slip()
-        s.person_object_id, s.month, s.slip = who.object_id, when, {}
+        s.person_object_id, s.month, s.slip = who.object_id, when, {"from": when.isoformat()}
         found.append(s)
     monkeypatch.setattr(pay_slips, "slips", lambda db, company: found)
     monkeypatch.setattr(costing.costing, "wage_cost", lambda s: D(5000))

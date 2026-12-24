@@ -436,6 +436,8 @@ def test_the_cost_of_a_late_run_belongs_to_the_month_of_the_exit(db, leaving_h1,
     _line(db, admin, anna, APRIL)
     _run_late(db, admin, company, anna, APRIL)
     seen = {}
+    # Anna stempelt seit Januar – wer nie stempelt, zählt im Arbeitssatz nicht.
+    monkeypatch.setattr(costing.task_time, "by_month", lambda db, p: {(JAN, None): 6000})
     monkeypatch.setattr(costing.costing, "rate_of", lambda costs, minutes: seen.update(costs))
     costing.rate(db, company.object_id, date(2027, 5, 1))
     assert set(seen) == {JAN, FEB, MARCH}
