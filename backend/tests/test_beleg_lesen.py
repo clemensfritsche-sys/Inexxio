@@ -106,6 +106,12 @@ def test_the_ai_is_told_what_the_tax_free_field_is_not():
     assert set(reading.OLD_BILL_FIELDS).isdisjoint(reading.BILL_FIELDS)
 
 
+def test_the_ai_is_told_that_a_till_receipt_is_a_bill_of_ours():
+    """Kassenbon und Tankquittung sind Käufe von uns – als «Quittung» abgelegt, fragte sie niemand mehr zum Buchen."""
+    said = reading._prompt([], ["Quittung", "Lieferantenrechnung"])
+    assert "Kassenbon" in said and "nie art «Quittung»" in said and "Nummer des Bons" in said
+
+
 # ─── 2. Eine Seite hält nie auf ──────────────────────────────────────────────
 
 def _scan(db, n=3) -> Document:  # noqa: F811

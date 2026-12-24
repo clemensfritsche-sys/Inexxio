@@ -13,12 +13,14 @@ nur hier, nicht im Browser.
 
 from __future__ import annotations
 
+import unicodedata
 from decimal import Decimal
 from typing import Any, Optional
 
 import segno
 
 from ..domain import iban as iban_rules
+from ..domain.pain001 import text_problem
 
 #: Die Währungen, die die Swiss QR-Rechnung kennt.
 CURRENCIES: tuple[str, ...] = ("CHF", "EUR")
@@ -32,6 +34,32 @@ _TRAILER = "EPD"
 
 #: Höchstbetrag der Spezifikation.
 MAX_AMOUNT = Decimal("999999999.99")
+
+
+#: So lang darf jede Zeile einer Anschrift höchstens sein (SIX IG QR-Rechnung 2.4, Tabelle der Datenelemente).
+LIMITS: dict[str, int] = {"name": 70, "street": 70, "street_nr": 16, "zip": 16, "city": 35}
+
+#: Was Word und das Handy von selbst setzen und der Code nicht tragen darf (IG 2.4, 4.1.1) → das Zeichen der Tastatur.
+_TYPED = str.maketrans({**dict.fromkeys("’‘‚‛′", "'"), **dict.fromkeys("“”„‟″", '"'), **dict.fromkeys("–—‐‑‒―−", "-"),
+                        "…": "...", "•": "-", **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff", None)})
+
+
+def typed(value: Optional[str]) -> str:
+    """►► **Ein Text, wie er im Code stehen darf** ◄◄ – eine Zeile, die Zeichen der Textverarbeitung als die der Tastatur («Müller’s
+    Hof – Süd» → «Müller's Hof - Süd»). Dieselbe Schreibweise steht im Zahlteil daneben."""
+    return " ".join(unicodedata.normalize("NFC", (value or "").translate(_TYPED)).split())
+
+
+def _part_problem(party: dict[str, Any]) -> Optional[str]:
+    """Was an einer Anschrift nicht in den Code passt (fremdes Zeichen, zu lang) – der Satz, oder ``None``."""
+    for key, limit in LIMITS.items():
+        value = typed(party.get(key))
+        if len(value) > limit:
+            return f"«{value}» ist für den Einzahlungsschein zu lang (höchstens {limit} Zeichen)."
+        bad = text_problem("", value)
+        if bad:
+            return bad.strip()
+    return None
 
 
 def reference(number: str) -> str:
@@ -52,25 +80,26 @@ def payload(*, iban: str, creditor: dict[str, Any], amount: Decimal, currency: s
     lines = [
         *_HEADER,
         _plain(iban),
-        # Empfänger – strukturierte Adresse (`S`): Strasse und Nummer getrennt.
-        "S", creditor["name"], creditor.get("street") or "",
-        creditor.get("street_nr") or "", creditor.get("zip") or "",
-        creditor.get("city") or "", creditor.get("country") or "",
+        # Empfänger
+        *_address(creditor),
         # Endempfänger: sieben leere Zeilen.
         "", "", "", "", "", "", "",
         f"{amount:.2f}", currency,
     ]
-    if complete(debtor):
-        lines += ["S", debtor["name"], debtor.get("street") or "",
-                  debtor.get("street_nr") or "", debtor.get("zip") or "",
-                  debtor.get("city") or "", debtor.get("country") or ""]
+    if debtor and payer(debtor):
+        lines += _address(debtor)
     else:
-        # Ohne **vollständige** Anschrift steht der Zahlende nicht da – leer heisst «trägt
-        # sich selbst ein».
+        # Ohne **vollständige** Anschrift, die der Code tragen kann, steht der Zahlende nicht da –
+        # leer heisst «trägt sich selbst ein».
         lines += ["", "", "", "", "", "", ""]
     # Die Mitteilung steht im Code, wie sie im Zahlteil unter «Zusätzliche Informationen» steht.
-    lines += ["SCOR", reference(number), message[:140], _TRAILER]
+    lines += ["SCOR", reference(number), typed(message)[:140], _TRAILER]
     return "\n".join(lines)
+
+
+def _address(party: dict[str, Any]) -> list[str]:
+    """Die sieben Zeilen einer strukturierten Adresse (``S``): Strasse und Nummer getrennt."""
+    return ["S", *(typed(party.get(k)) for k in LIMITS), party.get("country") or ""]
 
 
 def svg(text: str) -> str:
@@ -129,6 +158,12 @@ def complete(party: Optional[dict[str, Any]]) -> bool:
     return bool(party) and all(party.get(k) for k in ("name", "zip", "city", "country"))
 
 
+def payer(party: Optional[dict[str, Any]]) -> bool:
+    """►► **Steht der Zahlende im Code?** ◄◄ – vollständige Anschrift, und jede Zeile passt hinein. Er ist freiwillig: sonst bleibt das
+    Feld leer, statt dass die Bank den ganzen Code ablehnt."""
+    return complete(party) and _part_problem(party or {}) is None
+
+
 def problem(*, iban: Optional[str], currency: str, amount: Decimal,
             creditor: dict[str, Any]) -> Optional[str]:
     """**Warum es hier keinen QR gibt** – oder ``None``.
@@ -142,6 +177,9 @@ def problem(*, iban: Optional[str], currency: str, amount: Decimal,
     if not complete(creditor):
         return (f"Ohne vollständige Anschrift (PLZ, Ort, Land) von {issuer} gibt es keinen "
                 f"Einzahlungsschein.")
+    why = _part_problem(creditor)
+    if why:
+        return f"Anschrift von {issuer}: {why}"
     if _plain(iban)[:2] not in COUNTRIES:
         return ("Die QR-Rechnung gilt für Konten in der Schweiz und in Liechtenstein; "
                 "für andere Länder steht die Bankverbindung im Klartext daneben.")

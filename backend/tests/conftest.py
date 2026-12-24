@@ -36,13 +36,23 @@ def pytest_sessionstart(session):
 
 
 @pytest.fixture(autouse=True)
-def _taxed_already(monkeypatch):
-    """Die Tests rechnen als steuerpflichtige Gesellschaft, an jedem Tag – den Beginn selbst prüft
-    ``test_geld_herein`` mit dem echten Datum (``money.VAT_FROM``)."""
+def _liable(request):
+    """Die meisten Fälle spielen vor dem 1.1.2027 (der wirkliche Tag, feste Daten im November 2026) und tragen MWST: für sie
+    beginnt die MWST-Pflicht früher. Wer den Beginn selbst prüft, trägt ``@pytest.mark.real_vat_start``.
+    Ein eigener ``MonkeyPatch``: ``monkeypatch.undo()`` in einem Test nimmt ihn nicht mit weg."""
+    if request.node.get_closest_marker("real_vat_start"):
+        yield
+        return
     from datetime import date
 
-    from app.domain import money
-    monkeypatch.setattr(money, "VAT_FROM", date(2000, 1, 1))
+    from app.domain import vat_return
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(vat_return, "LIABLE_FROM", date(2020, 1, 1))
+        yield
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_vat_start: der wirkliche Beginn der MWST-Pflicht, 1.1.2027")
 
 
 @pytest.fixture

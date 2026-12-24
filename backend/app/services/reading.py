@@ -93,7 +93,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "- numbers: jede Nummer und Referenz (Bestellnummer, Rechnungsnummer, neunstellige "
              "Nummern, Lose).",
              "- facts: die wichtigsten Angaben (höchstens 40) als Bezeichnung und Wert. Ist es die Rechnung eines "
-             "Lieferanten an uns (art «Lieferantenrechnung»), nimm dazu genau diese Bezeichnungen, soweit sie auf "
+             "Lieferanten an uns (art «Lieferantenrechnung» – auch ein Kassenbon, eine Tankquittung oder jede andere Quittung über etwas, "
+             "das wir gekauft und schon bezahlt haben, nie art «Quittung»; steht keine Rechnungsnummer darauf, nimm als «Rechnungsnummer» "
+             "die Nummer des Bons), nimm dazu genau diese Bezeichnungen, soweit sie auf "
              "dem Blatt stehen – " + "; ".join(f"«{f}»: {_bill_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
              "Veranlagungsverfügung der Einfuhr an uns als Importeurin (art «Veranlagungsverfügung Einfuhr»), "
              "nimm diese Bezeichnungen – " + "; ".join(f"«{f}»: {_help(f)}" for f in IMPORT_FIELDS) + ".",

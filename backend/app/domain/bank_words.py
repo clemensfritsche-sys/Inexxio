@@ -6,6 +6,8 @@ Der Mensch wählt ein **Wort**, nie ein Konto; welches Konto dahinter steht, sag
 * **Verknüpft** (``PAYMENT`` · ``PAYROLL``): das Geld ist schon im Journal – eine Zahlung, der Lohnlauf. Nichts wird noch einmal gebucht.
 * **Kartenauszahlung** und **anderes Bankkonto** (``PAYOUT`` · ``TRANSFER``): ein Geldereignis, das mehrere Zahlungen bzw. zwei
   Zeilen zusammennimmt. Die Kartengebühr ist der Unterschied und wird nie eingetippt (``fee_problem``).
+* **Zurückgekommen** (``RETURNED``): die Bank schrieb eine Zahlung zurück (IBAN falsch, Konto geschlossen) – beide Zeilen zusammen;
+  was die erste bezahlte, ist wieder offen.
 * **Freie Buchung** (``WORDS``): alles ohne Rechnung – Stammkapital, Steuern, Bankgebühr …
 
 Dazu die Regel des **Kaufs des Betriebs** (``takeover_problem``: die Aufteilung ergibt genau den Preis) und welcher Kontoauszug
@@ -14,6 +16,7 @@ fehlt (``missing_month``); und wie sich ein Betrag auf mehrere Rechnungen vertei
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -29,6 +32,8 @@ from .words import either
 PAYMENT, PAYROLL, INVOICE = "payment", "payroll", "invoice"
 #: Die Auszahlung des Kartendienstes · ein Übertrag zwischen zwei eigenen Bankkonten.
 PAYOUT, TRANSFER = "payout", "transfer"
+#: Eine Zahlung und ihre Rückbuchung auf demselben Konto: der Betrag kam zurück, was damit bezahlt war, ist wieder offen.
+RETURNED = "returned"
 
 IN, OUT, BOTH = 1, -1, 0
 
@@ -75,7 +80,7 @@ WORDS: dict[str, Word] = {
 
 #: Wie die übrigen Erklärungen heissen.
 OTHERS: dict[str, str] = {PAYMENT: "Zahlung, schon erfasst", PAYROLL: "Lohnlauf", INVOICE: "Rechnung bezahlt",
-                          PAYOUT: "Kartenauszahlung", TRANSFER: "Anderes Bankkonto"}
+                          PAYOUT: "Kartenauszahlung", TRANSFER: "Anderes Bankkonto", RETURNED: "Zurückgekommen"}
 #: Die Länge des Satzes.
 NOTE_MAX = 200
 #: So viele Tage neben der Bankzeile gilt eine Zahlung noch als vielleicht dieselbe – nur ein Vorschlag.
@@ -83,6 +88,11 @@ NEAR_DAYS = 7
 #: So viele Tage nach dem Tag ihrer Ausführung gehört eine Bankzeile noch zu einer Zahlungsdatei der Löhne (spät hochgeladen,
 #: spät freigegeben); davor nur ``NEAR_DAYS`` – eine Datei von später hat sie nicht bezahlt.
 PAYROLL_DAYS = 60
+#: So viele Tage nach einer Zahlung kann sie noch zurückkommen.
+RETURN_DAYS = 90
+#: «Wie letztes Mal» nur, wenn der Betrag nicht mehr als so viele Male grösser oder kleiner ist – von derselben Bank kommen Gebühr
+#: und Darlehensrate.
+LIKE_LAST = 10
 #: Ein Vorschlag «Kartenauszahlung» nur mit einer glaubhaften Gebühr: höchstens 5 % und 50 Rappen je Zahlung.
 FEE_SHARE, FEE_EACH = Decimal("0.05"), Decimal("0.50")
 #: Mehr behält kein Kartendienst – die Auswahl stimmt nicht.
@@ -124,6 +134,36 @@ def assert_word(key: str, amount: Decimal, note: Optional[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Namen und Gewohnheit – nur für den Vorschlag
+# ---------------------------------------------------------------------------
+
+#: Was an einem Firmennamen nichts sagt.
+_FORMS = frozenset("ag gmbh sa sarl kg ohg ug llc ltd inc limited co cie und & the herr frau".split())
+
+
+def _name_words(name: str) -> frozenset[str]:
+    """Die Wörter eines Namens, wie sie sich vergleichen lassen: ohne Rechtsform, ohne Akzente, «ü» wie «ue» und «u»."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name.casefold().replace("ß", "ss")) if not unicodedata.combining(c))
+    for pair, one in (("ae", "a"), ("oe", "o"), ("ue", "u")):
+        plain = plain.replace(pair, one)
+    words = "".join(c if c.isalnum() or c == "&" else " " for c in plain).split()
+    return frozenset(w for w in words if w not in _FORMS and len(w) > 1)
+
+
+def same_name(a: Optional[str], b: Optional[str]) -> bool:
+    """►► **Meint die Bank dieselbe Partei?** ◄◄ Alle Wörter des kürzeren Namens stehen im längeren («HYDRO AG ZUERICH» = «Hydro
+    AG», «Hans Meier» ≠ «Hans Müller»). Nur für einen Vorschlag, nie für eine Buchung."""
+    x, y = _name_words(a or ""), _name_words(b or "")
+    return bool(x and y) and (x <= y or y <= x)
+
+
+def like_last(before: Decimal, amount: Decimal) -> bool:
+    """Passt der Betrag zu dem vom letzten Mal (``LIKE_LAST``)?"""
+    small, big = sorted((abs(before), abs(amount)))
+    return big <= small * LIKE_LAST
+
+
+# ---------------------------------------------------------------------------
 # Beträge
 # ---------------------------------------------------------------------------
 
@@ -138,10 +178,12 @@ def links_problem(chosen: Decimal, amount: Decimal, currency: str, *, foreign: b
             f"{cur.shown(amount, currency)}.")
 
 
-def fee_problem(chosen: Decimal, amount: Decimal, currency: str, *, foreign: bool = False) -> Optional[str]:
+def fee_problem(chosen: Decimal, amount: Decimal, currency: str, *, foreign: bool = False, came: Decimal = Decimal(0)) -> Optional[str]:
     """►► **Die Gebühr des Kartendienstes** ist, was den gewählten Zahlungen zur Auszahlung fehlt – nie unter 0, nie mehr als
-    ein Zehntel. ◄◄ Mit einer Zahlung in fremder Währung steckt der Kurs darin; dann darf der Unterschied auch andersherum sein."""
-    fee, base = chosen - amount, max(abs(chosen), abs(amount))
+    ein Zehntel. ◄◄ ``came``: was die Kundschaft zahlte, ohne die Erstattungen darin – daran misst sich die Gebühr, denn der Dienst
+    behält sie auch, wenn die Zahlung danach erstattet ist. Mit einer Zahlung in fremder Währung steckt der Kurs darin; dann darf
+    der Unterschied auch andersherum sein."""
+    fee, base = chosen - amount, max(abs(chosen), abs(amount), came)
     if fee < 0 and not (foreign and -fee <= base * FEE_LIMIT):
         return (f"Die gewählten Kartenzahlungen ergeben {currency} {cur.shown(chosen, currency)} – weniger als die Auszahlung "
                 f"von {cur.shown(amount, currency)}. Es fehlt eine Zahlung.")

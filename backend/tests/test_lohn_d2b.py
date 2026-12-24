@@ -261,6 +261,18 @@ def _receipt(db, actor, anna):
     return doc
 
 
+@pytest.mark.real_vat_start
+def test_a_receipt_from_before_the_vat_duty_carries_no_vat(db, office, clock):  # noqa: F811
+    _, admin, anna = office
+    doc = _receipt(db, anna, anna)
+    with pytest.raises(Invalid) as e:
+        payroll_time.confirm_expense(db, admin, anna, doc.object_id,
+                                     payroll_time.ExpenseIn(D("108.10"), "travel", date(2026, 12, 18), vat=D("8.10")))
+    assert e.value.field == "vat" and "auf 0" in e.value.detail
+    assert payroll_time.confirm_expense(db, admin, anna, doc.object_id, payroll_time.ExpenseIn(
+        D("108.10"), "travel", date(2026, 12, 18)))
+
+
 def test_expenses_are_confirmed_once_and_paid_after_net(db, office, clock):  # noqa: F811
     company, admin, anna = office
     doc = _receipt(db, anna, anna)

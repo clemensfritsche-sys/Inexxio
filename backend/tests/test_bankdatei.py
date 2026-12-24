@@ -314,6 +314,17 @@ def _supplier_bill(db, staff, name, *, price="395.00", ref=None, number="R-1", c
     return expenses.book(db, staff, order.object_id, data, at_order=True)
 
 
+def test_two_payments_with_one_reference_of_the_bank_both_count():
+    """Nennt die Bank dieselbe Referenz zweimal (in einer Buchung oder an zwei), geht keine als «schon gebucht» verloren; die
+    erste behält ihren Schlüssel, und dieselbe Datei gibt immer dieselben."""
+    raw = _camt054(_entry("300.00", [_tx("100.00", QRR_A, acct_ref="S"), _tx("200.00", QRR_A, acct_ref="S")]),
+                   _entry("50.00", [_tx("50.00", acct_ref="S")], ref="E-2"), _entry("7.00", [], ref="E-3"),
+                   _entry("8.00", [], ref="E-3"), _entry("50.00", [_dbit("50.00", acct_ref="S")], ind="DBIT", ref="E-4"))
+    keys = [r.key for r in _credits(raw)]
+    assert keys == ["S", "S~2", "S~3", "E-3-1", "E-3-1~2"] and [r.key for r in _debits(raw)] == ["S"]
+    assert keys == [r.key for r in _credits(raw)]
+
+
 def test_debits_are_read_from_dbit_only():
     """Belastungen (DBIT) mit Empfänger (Cdtr), Referenz, InstdAmt; Gutschriften gehören nicht dazu.
     Gegenprobe: dieselbe Buchung als CRDT gibt keine Belastung."""

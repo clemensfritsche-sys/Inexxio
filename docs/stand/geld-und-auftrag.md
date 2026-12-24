@@ -27,6 +27,9 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 ## Die Papiere des Geldes
 
+- **Im QR stehen nur Zeichen, die die Bank annimmt** (`qrbill.typed`, SIX IG 2.4): ’ – „ aus Word werden ' - ", Code und Zahlteil gleich.
+  Passt die Anschrift des Zahlenden trotzdem nicht (andere Schrift, zu lang), bleibt sein Feld leer; beim Aussteller gibt es keinen Code
+  und einen Satz.
 - **Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
   Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
   <Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
@@ -85,7 +88,7 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 - **Unsere Pflichtangaben** (`services/seller`, `problem` ↔ `assert_ready`): ohne Anschrift und, bei Steuer, ohne unsere MWST-Nummer geht
   keine Rechnung (auch Anzahlung, Teil, Stornogebühr) – der Satz nennt, was am Betreiber fehlt.
-- **Steuer erst ab der Steuerpflicht** (`domain/money.VAT_FROM`, 1.1.2027): eine Rechnung mit Schweizer Steuer für eine Leistung oder eine
+- **Steuer erst ab der Steuerpflicht** (`domain/vat_return.LIABLE_FROM`, 1.1.2027): eine Rechnung mit Schweizer Steuer für eine Leistung oder eine
   Anzahlung davor hält an. Eine Vorauszahlung davor wird angenommen (das Geld ist da): die Quittung trägt ihren Tag, gebucht wird sie in der
   ersten Periode der Steuerpflicht (`periods.booking_period(taxed=True)`) – so steht die Steuer in der ersten Abrechnung.
 - **Zu viel bezahlt** ist immer eine Aufgabe (`money-refund:<Beleg>`, «Zu viel bezahlt klären»), auch bei einer doppelten Zahlung: der
@@ -187,6 +190,11 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten,
   eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`),
   Journal, Periode, Kurs;
+- **vor dem 1.1.2027 (`vat_return.LIABLE_FROM`, Beginn der MWST-Pflicht) nie mit Steuer**: abgewiesen am Feld `lines.<i>.tax_code` mit dem
+  Weg («Ohne MWST» und der ganze Betrag; was abziehbar ist, im ersten Quartal in Ziffer 410), ebenso die Einfuhr (`day`; sie wird keine
+  Aufgabe) und die Spesenquittung (`vat`);
+- **Hinweise ohne Sperre**: das Datum liegt über sechs Monate zurück · dieselbe Nummer in anderer Schreibweise ist schon gebucht;
+- ein Kassenbon oder eine Quittung für einen Kauf von uns ist auch eine «Lieferantenrechnung» (`reading._prompt`);
 - das Dokument danach eingefroren im Feld `money.bill`;
 - Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`;
 - Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung;

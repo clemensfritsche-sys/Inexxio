@@ -173,10 +173,6 @@ CODES: dict[str, Code] = {c.key: c for c in (
     Code(DAMAGES, "Nicht steuerbar (Schadenersatz)", taxable=False),
 )}
 
-#: ►► **Ab wann wir steuerpflichtig sind** (Inhaber 24.12.2026: effektiv, vereinbart, je Quartal) – vorher weist keine
-#: Rechnung MWST aus (``services/seller``), und Steuer aus einer Vorauszahlung gehört in die erste Periode. ◄◄
-VAT_FROM: date = date(2027, 1, 1)
-
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
 #: eine alte ändert sich nie (gestellte Rechnungen tragen ihren Satz eingefroren).
 RATES: dict[date, dict[str, Decimal]] = {

@@ -1,7 +1,7 @@
 """►►► **Was unsere Gesellschaft für eine Rechnung selbst haben muss** (MWSTG Art. 26, OR 958f). ◄◄◄
 
 EINE Stelle für jede Rechnung (Schluss, Anzahlung, Teil, Stornogebühr): die Anschrift, mit Steuer die MWST-Nummer, und dass
-wir an dem Tag überhaupt steuerpflichtig sind (``money.VAT_FROM``). **Nicht** für Offerte, Quittung, Gutschrift und eine
+wir an dem Tag überhaupt steuerpflichtig sind (``vat_return.LIABLE_FROM``). **Nicht** für Offerte, Quittung, Gutschrift und eine
 Kartenzahlung – die Offerte fordert nichts, und Geld, das da ist, wird nie abgewiesen (``periods.booking_period`` bucht es
 in die erste Periode mit Steuer). Was hier fehlt, trägt man an der Gesellschaft ein; das Feld heisst ``company.<Feld>``."""
 
@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any, Iterable, Optional
 
 from ..core import clock
-from ..domain import money
+from ..domain import money, vat_return
 from ..domain.errors import Invalid
 from . import sites
 
@@ -45,11 +45,11 @@ def _taxed(codes: Iterable[str], day: date) -> bool:
 def problem(company: Any, codes: Iterable[str], day: date, last: Optional[date] = None) -> Problem:
     """►► **Warum diese Gesellschaft (noch) keine Rechnung stellen kann** – (Feld, Satz) oder ``None``. ``day`` = das
     Datum der Rechnung, ``last`` = der letzte Tag der Leistung. ◄◄"""
-    taxed, start = _taxed(codes, last or day), clock.day(money.VAT_FROM)
-    if taxed and day < money.VAT_FROM:
+    taxed, start = _taxed(codes, last or day), clock.day(vat_return.LIABLE_FROM)
+    if taxed and day < vat_return.LIABLE_FROM:
         return None, (f"Steuerpflichtig sind wir erst ab dem {start} – vorher weist keine Rechnung MWST aus. Stelle sie ab "
                       f"dem {start}. Eine Zahlung lässt sich schon vorher erfassen.")
-    if taxed and last is not None and last < money.VAT_FROM:
+    if taxed and last is not None and last < vat_return.LIABLE_FROM:
         return "service_to", (f"Die Leistung liegt ganz vor dem {start}, da waren wir noch nicht steuerpflichtig – sie trägt "
                               "keine MWST. Prüfe den Leistungszeitraum; stimmt er, kläre die Rechnung mit dem Treuhänder.")
     for field, word in ADDRESS.items():

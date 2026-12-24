@@ -7314,6 +7314,11 @@ export interface components {
             invoices: components["schemas"]["InvoiceChoiceOut"][];
             /** Lines */
             lines: components["schemas"]["ChoiceOut"][];
+            /**
+             * Returns
+             * @description Frühere Zeilen mit demselben Betrag in der Gegenrichtung, die hier zurückkommen können.
+             */
+            returns: components["schemas"]["ChoiceOut"][];
         };
         /**
          * BankDebitRow
@@ -10279,7 +10284,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto), 'returned' (Zurückgekommen). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss oder Lohn zurück), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
              */
             word: string;
             /**
@@ -10300,7 +10305,7 @@ export interface components {
             over: boolean;
             /**
              * Line
-             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).
+             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl). Bei 'returned': die frühere Zeile, deren Betrag zurückkam (`id` aus `returns`) – was sie bezahlte, ist danach wieder offen.
              */
             line?: number | null;
             /**
@@ -17292,6 +17297,12 @@ export interface components {
             line?: number | null;
             /** Note */
             note?: string | null;
+            /**
+             * Other Name
+             * @description Die Bank nennt einen anderen Namen als die Zahlung oder Rechnung – genau hinsehen.
+             * @default false
+             */
+            other_name: boolean;
         };
         /**
          * SupplierHintOut

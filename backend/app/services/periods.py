@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import money, policy
+from ..domain import policy, vat_return
 from ..domain.errors import Conflict
 from ..models import Period, UserProfile
 from . import sites
@@ -38,7 +38,7 @@ def booking_period(db: Session, company: int, doc_date: date, *, taxed: bool = F
     closed = closed_until(db, company)
     period = clock.month_of(doc_date)
     if taxed:
-        period = max(period, money.VAT_FROM)
+        period = max(period, vat_return.LIABLE_FROM)
     if closed is not None and period <= closed:
         period = clock.next_month(closed)
     return period

@@ -11,7 +11,7 @@ import pytest
 
 from app.core import clock
 from app.core.actor import act
-from app.domain import money
+from app.domain import vat_return
 from app.domain.errors import Conflict, Invalid
 from app.models import MoneyLine
 from app.schemas.money import CancelIn, CreditIn, CreditRateIn, FeeIn, PartIn, PauseIn, ReminderIn, ServiceIn
@@ -25,7 +25,6 @@ from tests.test_offerte_schluss import _accept, content
 
 D = Decimal
 #: Der echte Beginn – vor der Vorgabe der Tests (``conftest``) gelesen.
-VAT_FROM = money.VAT_FROM
 
 
 @pytest.fixture
@@ -242,15 +241,16 @@ def test_an_invoice_without_tax_needs_no_vat_number(db, staff):
 
 @pytest.fixture
 def start(monkeypatch):
-    """Der echte Beginn 1.1.2027, und heute lässt sich stellen."""
-    monkeypatch.setattr(money, "VAT_FROM", VAT_FROM)
+    """Heute lässt sich stellen – der Beginn ist der echte (``real_vat_start``)."""
     return lambda day: monkeypatch.setattr(clock, "today", lambda: day)
 
 
+@pytest.mark.real_vat_start
 def test_the_start_is_the_first_return():
-    assert VAT_FROM == vat_returns.FIRST == date(2027, 1, 1)
+    assert vat_return.LIABLE_FROM == vat_returns.FIRST == date(2027, 1, 1)
 
 
+@pytest.mark.real_vat_start
 def test_no_invoice_with_tax_before_the_start(db, staff, start):
     start(date(2026, 12, 29))
     order = _order(db, staff)
@@ -270,6 +270,7 @@ def test_no_invoice_with_tax_before_the_start(db, staff, start):
     invoices.release(db, staff, order.object_id, ServiceIn(service_from=date(2026, 12, 20), service_to=date(2027, 1, 3)))
 
 
+@pytest.mark.real_vat_start
 def test_a_prepayment_before_the_start_is_taxed_in_the_first_quarter(db, staff, start):
     """Das Geld ist da und wird erfasst: der Beleg trägt den 29.12.2026, gebucht wird in den Januar – sonst stünde die
     Steuer (8.10) in keiner Abrechnung. Gegenprobe: ohne Steuer bleibt der Dezember."""

@@ -18,6 +18,7 @@ from app.core.actor import act
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.domain import bank as rules
+from app.domain import camt
 from app.domain import competences as comp
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
@@ -256,8 +257,19 @@ def test_b7_a_reversal_is_its_own_line_and_never_a_payment(db, staff, firm):
         (D("1037.76"), "G1", False, "Muster AG"), (D("-1037.76"), "G1-R", True, "Muster AG")]
     out = bank_file.preview(db, staff, firm.object_id, raw)
     assert len(out["rows"]) == 1 and out["debits"] == []
-    assert out["notes"] == ["Storno der Bank vom 06.01.2027: CHF −1'037.76, Muster AG. Ist die Zahlung gebucht, bitte von "
-                            "Hand gegenbuchen."]
+    assert out["notes"] == ["Storno der Bank vom 06.01.2027: CHF −1'037.76, Muster AG. Unter «Bank» als "
+                            "«Zurückgekommen» erklären: was damit bezahlt war, ist danach wieder offen."]
+
+
+def test_the_same_reference_twice_is_two_lines_with_the_keys_of_the_bank_file(db, staff, firm):
+    """Auszug und Bankdatei nennen dieselben Schlüssel; wieder eingelesen kommt keine Zeile dazu."""
+    twice = [tx("100.00", own="S", name="A AG"), tx("200.00", own="S", name="B AG")]
+    raw = auszug("2027-01-05", "2027-01-06", "0", "340.00", ntry("300.00", "2027-01-05", own="E1", txs=twice),
+                 ntry("40.00", "2027-01-06", own="E2", txs=[tx("40.00", own="S")]))
+    assert [x.key for x in rules.statements(raw)[0].lines] == [c.key for c in camt.both(raw)[0]] == ["S", "S~2", "S~3"]
+    for _ in range(2):
+        read(db, staff, firm, raw)
+        assert amounts(db) == [D("100.00"), D("200.00"), D("40.00")]
 
 
 def test_b8_a_foreign_account_is_refused(db, staff, firm):
