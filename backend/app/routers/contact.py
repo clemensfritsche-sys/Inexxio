@@ -40,6 +40,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from ..core.actor import public
+from ..core.body_limit import body_max
 from ..core.database import DB
 from ..services import inquiry as svc, site_stats, spam, visitor
 from ..domain.errors import Rejected
@@ -165,7 +166,8 @@ def _done(inq: Inquiry, wants_json: bool) -> Response:
 
 # ------------------------------------------------------------------ Endpunkt
 
-@router.post("", summary="Anfrage der Website (Formular, multipart)", dependencies=[public("web")])
+@router.post("", summary="Anfrage der Website (Formular, multipart)", dependencies=[public("web")],
+             openapi_extra=body_max(MAX_BODY))
 async def submit_inquiry(request: Request, db: Session = DB) -> Response:
     """Eine Anfrage von der Website – sie wird eine offene Nachricht im Postfach der Gesellschaft zum Land des Besuchers."""
     wants_json = "application/json" in request.headers.get("accept", "")
