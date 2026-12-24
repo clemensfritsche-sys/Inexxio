@@ -22,7 +22,7 @@ import base64
 import json
 import re
 from dataclasses import dataclass, field
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from typing import Optional
 
@@ -410,6 +410,12 @@ def _fact(word: str, value: str, room: float) -> str:
 def _fact_room(doc: Doc) -> float:
     """Wie breit ein Wert der Fakten sein darf: die rechte Spalte ohne die Wörter davor."""
     return _FACTS_W - 14 - max((_width(a, 10.5, 400) for a, _ in doc.facts), default=0)
+
+
+def addressee_of(html: str) -> list[str]:
+    """Die Anschrift auf einem Papier dieser Vorlage – Zeile für Zeile, wie sie eingefroren ist (``_first_page``)."""
+    found = re.search(r'<div class="to">(.*?)</div>', html, re.S)
+    return [unescape(x) for x in found.group(1).split("<br>") if x] if found else []
 
 
 def _first_page(doc: Doc, pages: int, *, slip: bool = True, body: str = "") -> str:

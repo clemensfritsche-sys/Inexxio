@@ -27,9 +27,10 @@ WORDS = {"currency": "Währung",
     "is_own": "Eigene Gesellschaft", "kind": "Art", "language": "Sprache", "legal_form": "Rechtsform",
     "line": "Ware-Zeile", "lines": "Positionen", "lot": "Los", "name": "Name", "not_before": "Nicht vor",
     "object_id": "Datensatz", "order": "Auftrag", "party": "Person", "person": "Person", "piece": "Stück",
-    "price": "Preis", "quantity": "Menge", "reason": "Grund", "refs": "Hängt an", "removals": "Ausbau",
-    "role": "Rolle", "street1": "Strasse", "street2": "Zusatz", "subject": "Betreff", "tax_code": "MWST",
+    "price": "Preis", "quantity": "Menge", "reason": "Grund", "reference": "Ihre Referenz", "refs": "Hängt an", "removals": "Ausbau",
+    "role": "Rolle", "street1": "Strasse", "street2": "Zusatz", "subject": "Betreff", "sure": "Rückfrage bestätigt", "tax_code": "MWST",
     "template": "Vorlage", "text": "Bezeichnung", "to": "An", "uid_number": "UID", "unit": "Einheit",
+    "until": "Bis und mit",
     "version": "Fassung", "viewers": "Nur sichtbar für", "zip": "PLZ",
     "email": "E-Mail", "facts": "Angaben", "replaces": "Löst ab", "signers": "Unterschreiben",
     "machine": "Maschine", "key": "Schlüssel", "monthly_wage": "Monatslohn brutto",
@@ -137,6 +138,8 @@ def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optiona
     for key, raw in body.items():
         value = hg.unpacked(raw)
         after = shown(value, names)
+        if key == "sure" and h.payload.get("ask"):      # die Frage, die mit Ja beantwortet ist (``handgriff._question``)
+            after = f"{h.payload['ask']} {after}"
         known = now is not None and key in now
         before = shown(now[key], names) if known else ""
         if known and _same(before, after):

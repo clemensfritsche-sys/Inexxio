@@ -54,7 +54,8 @@ gehört hierher, bis er behoben ist.
 | Buchhaltung: Zins oder Busse in einer Zahlung an die ESTV bleibt auf 222 stehen; Kaution von Kunden (eigenes Konto); Gewinnausschüttung (Konten und Verrechnungssteuer) | der erste Fall |
 | Jahresabschluss: Steuersatz Kanton Thurgau (Sitz der Gesellschaft; heute kennt `domain/year.TAX_RATE` nur SG) | vor dem ersten Abschluss (Anfang 2028) |
 | Jahresabschluss: Unfall und unbezahlter Urlaub im Dezember als Vorschlag; andere Kantone für die Steuer | der erste Fall |
-| Jahresrechnung lässt sich am Dokument auch am Bildschirm unterschreiben (gilt nicht, es braucht den Scan) | wenn es jemanden verwirrt |
+| MWST: eine Zahlung vor der Rechnung, danach eingelesen, dem Quartal der Zahlung zurechnen (heute ein Hinweis) | der erste grosse Fall |
+| Bücher: eine veränderte Prüfsumme sofort melden (heute mit dem nächsten Abschluss oder beim Öffnen von «Bilanz und Gewinn») | nächste Runde am Takt |
 | `TRUNCATE` auf append-only-Tabellen ausser dem Log ist in der Datenbank nicht gesperrt (nur mit direktem Zugriff) | nächste Runde an der Datenbank |
 
 ## Fachfragen
@@ -88,8 +89,6 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeil
 - **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
   ob es das darf.
 - **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
-- **Kartenzahlung:** der Webhook antwortet Stripe immer 200, auch wenn die Buchung abgewiesen wurde; Stripe fragt dann nicht nochmals
-  (`routers/payments`).
 - **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
 
 ## Eigene Akten

@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
-import { parseDay } from '@/lib/when';
 import { COST_KINDS } from '@/lib/vocab';
 import { type Choice } from '@/lib/find';
 import { Sheet } from '@/components/erp/document-draft';
@@ -15,7 +14,8 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
-import { DocPreview, type BillPlace } from './bill-sheet';
+import { isoOf } from './bill-seed';
+import { DocPreview, NEW_PARTY, type BillPlace } from './bill-sheet';
 import { HOME, findPayers } from './order-payments';
 import type { ImportIn, Landed, OpenImportDoc } from '@/types';
 
@@ -24,9 +24,6 @@ export const IMPORT_ART = 'Veranlagungsverfügung Einfuhr';
 
 const COST_OPTIONS = Object.entries(COST_KINDS).filter(([, c]) => !c.retired && c.vat)
   .map(([value, c]) => ({ value, label: c.word, name: c.hint }));
-
-/** Ein gelesenes Datum («21.12.2026» oder schon ISO) → ISO; unlesbar → leer. */
-const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : parseDay(t) ?? '');
 
 /**
  * ►►► **«Einfuhr buchen» – ein kleines Blatt** (E6-2, §4.9). ◄◄◄ Links die Veranlagungsverfügung, rechts was
@@ -70,6 +67,7 @@ export function ImportSheet({ place, doc, onClose }: { place: BillPlace; doc: Op
               <ObjectSelect<Choice> label="Belastet von" required value={form.party} selected={party}
                 find={findPayers} placeholder="Spediteur oder BAZG – Nummer oder Name"
                 onChange={(id, opt) => { setParty(opt); change({ party: id }); }} />
+              {!form.party && <Quiet>{NEW_PARTY}</Quiet>}
               {at('party') && <ErrorText msg={at('party')!} />}
             </div>
             {!place.order && (

@@ -103,6 +103,10 @@ Stand: 09.11.2026
 | U70 | Lohn: Pakete 1 und 2 (24.12.2026) | Die Befunde der Rundum-Prüfung werden zusammen gebaut: Lauf, Aufgaben, Pensionskasse über das Jahr, 13., unbezahlter Urlaub, Datei und «bezahlt», Sozialversicherungen in der Buchhaltung, zweite Person, Papiere. **Eine zweite Person für die Zahlung wird vorerst nicht hinterlegt**, der Weg funktioniert aber. Bericht `docs/history/2026-12-24-lohn-pakete.md` | umgesetzt am 24.12.2026 |
 | U71 | Quellensteuer im Thurgau (24.12.2026) | **Noch nicht** – niemand ist dort quellensteuerpflichtig; der Lohn hält bis dahin an | bleibt so |
 | U72 | Nachzahlung nach dem Austritt (24.12.2026) | **Gebaut**: das ERP rechnet den Unterschied, der Admin gibt ihn frei; nie von selbst, nie bei Quellensteuer mit Lohnzeile oder Todesfall | umgesetzt am 24.12.2026 |
+| U73 | Buchhaltung Pakete 1 bis 3 (24.12.2026) | **Gebaut**: 23 Punkte aus der Rundum-Prüfung, in einem Zug (`docs/history/2026-12-24-buchhaltung-pakete.md`) | umgesetzt am 24.12.2026 |
+| U74 | Falsche Anschrift auf einer gestellten Rechnung | **«Rechnung ersetzen»** nach der Expertenrunde: ein Handgriff, eine Mail; Positionen, Preise, Steuer und Kurs bleiben | umgesetzt am 24.12.2026 |
+| U75 | IBAN fehlt | **Anhalten**: keine Rechnung mit offenem Rest ohne IBAN der Gesellschaft, auch nicht mit Karte; Offerte, Gutschrift und Rest 0 gehen | umgesetzt am 24.12.2026 |
+| U76 | Beginn der MWST-Pflicht und erstes Geschäftsjahr | MWST ab 1.1.2027 (von der ESTV bestätigt); das erste Geschäftsjahr endet am 31.12.2027 | umgesetzt am 24.12.2026 |
 
 ## 3. Vorschläge: Entscheid offen
 

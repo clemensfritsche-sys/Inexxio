@@ -32,7 +32,7 @@ ausgaben.md`` §4, L1–L17; R58, R59). ◄◄◄
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Container, Optional
 
@@ -40,10 +40,12 @@ from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..core import reading as reading_once
 from ..domain import competences as comp
 from ..domain import cost_kinds as ck
 from ..domain import currency as cur
 from ..domain import gates, money, number, pay_reference, policy, uid
+from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, UserProfile, Voucher, VoucherLine
 from . import access, address, address_book, bill_supplier, documents, fx, journal, log, objects, payments, people, periods
@@ -66,6 +68,8 @@ TASKS_FROM = date(2027, 1, 1)
 PAY_AHEAD = 5
 #: Länge der Nummer des Lieferanten (``money_events.supplier_number``) und eines Positionstexts.
 NUMBER_MAX, TEXT_MAX = 60, 500
+#: Ein Beleg, der so viele Tage alt ist, ist ungewöhnlich – ein Hinweis, nie eine Sperre (oft ist es das Jahr).
+OLD_DAYS = 183
 #: Wie viele offene Lieferantenrechnungen eine Seite zeigt.
 PAGE = payments.PAGE
 
@@ -376,6 +380,37 @@ def _head(db: Session, data: Any, place: Place, paper: str = "Rechnung") -> tupl
     return nr, day, due, code
 
 
+def _assert_liable(day: date, way: str, field: str) -> None:
+    """Keine Steuer auf einem Beleg von vor der MWST-Pflicht (``vat_return.early_problem``)."""
+    why = vr.early_problem(day, way)
+    if why:
+        raise Invalid(why, field=field)
+
+
+def _old_hint(day: date) -> Optional[str]:
+    """Ein ungewöhnlich altes Datum – meist ein Tippfehler im Jahr."""
+    if (clock.today() - day).days <= OLD_DAYS:
+        return None
+    return f"Das Datum {clock.day(day)} liegt mehr als sechs Monate zurück. Stimmt das Jahr?"
+
+
+def _alike(nr: str) -> str:
+    """Eine Nummer ohne Leerzeichen, Striche und Gross/klein («2027-0815» = «2027 0815»)."""
+    return "".join(c for c in nr.casefold() if c.isalnum())
+
+
+def _alike_hint(db: Session, company: int, party: int, nr: str) -> Optional[str]:
+    """►► **Dieselbe Nummer, anders geschrieben** – ein Hinweis, keine Sperre: vielleicht ist die Rechnung schon gebucht. ◄◄"""
+    rows = db.query(MoneyEvent).filter(
+        MoneyEvent.company_object_id == company, MoneyEvent.party_object_id == party, MoneyEvent.supplier_number.isnot(None),
+        MoneyEvent.kind == money.SUPPLIER_INVOICE).order_by(MoneyEvent.id)
+    known = next((e for e in rows if e.supplier_number != nr and _alike(nr) and _alike(e.supplier_number) == _alike(nr)), None)
+    if known is None:
+        return None
+    return (f"Von diesem Lieferanten ist schon die Rechnung {known.supplier_number} vom {clock.day(known.doc_date)} gebucht "
+            f"(Journal {known.journal_no}). Ist es dieselbe?")
+
+
 def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_order: bool) -> Bill:
     """►►► **Eine Lieferantenrechnung prüfen** – alles, was ``book`` schreibt, ohne zu schreiben. Jede Abweisung
     nennt ihr Feld; fehlt der Kurs, 409 ``rate``. ◄◄◄"""
@@ -389,6 +424,7 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
     for i, ln in enumerate(lines):
         if ln["tax_code"] != money.NONE:
             ck.assert_vat(kind, f"lines.{i}.tax_code")
+            _assert_liable(day, "Mit «Ohne MWST» und dem ganzen Betrag samt Steuer buchen.", f"lines.{i}.tax_code")
     rows, hints = money.bill_rows(lines, [{"code": t.code, "tax": _decimal(t.tax, f"taxes.{i}.tax", 2)}
                                           for i, t in enumerate(data.taxes or [])], code, day)
     if not rows:
@@ -401,6 +437,7 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
         raise Invalid(f"Die Rechnungen dieses Lieferanten stehen hier in {known.currency} – eine in {code} gehört "
                       f"an einen eigenen Ort (anderer Auftrag, andere Kostenart).", field="currency")
     assert_not_duplicate(db, place.company, party, nr)
+    hints += [h for h in (_old_hint(day), _alike_hint(db, place.company, party, nr)) if h]
     ref = pay_reference.of(getattr(data, "pay_reference", None))
     if ref is not None and bills_by_reference(db, place.company, ref):
         hints.append(f"Die Referenz {pay_reference.grouped(ref)} trägt schon eine andere Lieferantenrechnung – die "
@@ -557,6 +594,7 @@ def prepare_import(db: Session, actor: UserProfile, object_id: int, data: Any, *
     party = assert_party(db, data.party)
     doc = assert_document(db, data.document, actor, IMPORT_ART)
     nr, day, due, _ = _head(db, data, place, "Verfügung")
+    _assert_liable(day, "Die Rechnung des Spediteurs samt Einfuhrsteuer mit «Ohne MWST» buchen, die Verfügung nur ablegen.", "day")
     tax = None if data.tax in (None, "") else _decimal(data.tax, "tax", 2)
     rows = money.import_rows(tax, day)
     assert_import(db, place, party, kind)
@@ -686,7 +724,14 @@ def _bill_tasks(db: Session) -> list[tasks.Task]:
     «Büro», Datum = Anlage; ohne Altersfilter. Eine vergessene Verfügung ist verlorene Vorsteuer."""
     return [tasks.Task(key=f"{key}:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
                        since=r["created_at"], viewers=r["viewers"])
-            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in unbooked(db, TASKS_FROM, art)]
+            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in unbooked(db, TASKS_FROM, art)
+            if not (art == IMPORT_ART and _import_too_early(r["facts"] or {}))]
+
+
+def _import_too_early(facts: dict[str, Any]) -> bool:
+    """Eine Verfügung von vor der MWST-Pflicht wird nie gebucht (``prepare_import``) – sie ist auch keine Aufgabe."""
+    read = reading.import_read(facts).get("date")
+    return bool(read) and datetime.strptime(read, "%d.%m.%Y").date() < vr.LIABLE_FROM
 
 
 # ---------------------------------------------------------------------------
@@ -714,8 +759,7 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     firsts = [min(aimed.get(e.id, Decimal(0)), c) for e, c in zip(bills, whole)]
     claims = money.open_per_invoice([c - f for c, f in zip(whole, firsts)], payments.balance_of(db, voucher).open)
     opens = [o if g > 0 else Decimal(0) for g, o in zip(grosses, claims)]
-    papers = {d.id: d.object_id for d in db.query(Document).filter(
-        Document.id.in_([e.document_id for e in bills]))} if bills else {}
+    papers = payments.papers_of(db, bills)
     code = voucher.currency
     return [{"id": e.id, "kind": e.kind, "word": money.EVENT_WORDS[e.kind], "acquisition": _acquisition(lines[e.id]),
              "number": e.supplier_number, "journal_no": e.journal_no,
@@ -766,7 +810,7 @@ def voucher_view(db: Session, voucher: Voucher, viewer: Optional[UserProfile]) -
     b = payments.balance_of(db, voucher)
     bills = bills_of(db, voucher, today)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
-    named = record_labels.labels(db, [voucher.party_object_id]).get(voucher.party_object_id)
+    named = payments.names_of(db, [voucher.party_object_id]).get(voucher.party_object_id)
     open_due = [x["due_on"] for x in bills if Decimal(x["open"]) > money.TOLERANCE]
     state = "overpaid" if b.overpaid else "paid" if not b.owed else (
         "due" if any(x["state"] == "due" for x in bills) else "open")
@@ -929,7 +973,13 @@ def place_view(db: Session, place: int, viewer: Optional[UserProfile], *, at_ord
     """►► **Der Teil «Ausgaben» an einem Auftrag** – je Lieferant eine Zeile, die Dokumente, die auf das Buchen
     warten, und ob «Lieferantenrechnung buchen» geht (Recht «Büro» oder Admin). ◄◄"""
     where = place_of(db, place, at_order=at_order)
-    return {"vouchers": [voucher_view(db, v, viewer) for v in vouchers_at(db, where)],
+    # Ein Lesedurchgang: Buchungen, Zeilen, Papiere und Erklärungen aller Belege je in einer Abfrage.
+    with reading_once.once():
+        rows = vouchers_at(db, where)
+        reading_once.expect("voucher", (v.id for v in rows))
+        reading_once.expect("record", (v.party_object_id for v in rows))
+        vouchers = [voucher_view(db, v, viewer) for v in rows]
+    return {"vouchers": vouchers,
             "documents": documents_at(db, place, viewer),
             "imports": documents_at(db, place, viewer, IMPORT_ART),
             "landed": landed_of(db, place) if at_order else None,

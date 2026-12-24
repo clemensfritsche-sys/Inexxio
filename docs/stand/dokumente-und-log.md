@@ -41,7 +41,8 @@
   gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen
   Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr,
   offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher.
-  Ein Senden-Knopf am Dokument gibt es nicht. Beim
+  Ein Papier, das nur von Hand unterschrieben gilt (`documents.BY_HAND`, die Jahresrechnung), hat weder «Anfragen» noch
+  «Unterschreiben». Ein Senden-Knopf am Dokument gibt es nicht. Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im

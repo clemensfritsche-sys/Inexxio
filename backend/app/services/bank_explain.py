@@ -24,7 +24,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import bank as rules
 from ..domain import bank_words as bw
 from ..domain import currency as cur
@@ -55,9 +55,11 @@ SELECT l.id, l.account_id, a.company_object_id AS company, l.booked_on, l.amount
 
 _VALID_SQL = text(f"SELECT x.id FROM bank_explanations x WHERE x.company_object_id = :company AND {_VALID} ORDER BY x.id")
 
+_OF_EVENTS_SQL = text(f"SELECT x.id FROM bank_explanations x WHERE x.event_ids && CAST(:events AS bigint[]) AND {_VALID}")
+
 #: Jede Zahlung und Rückzahlung mit ihrem Betrag, wie ihn die Bank sieht (Minus = hinaus) – ohne gegengebuchte.
 _MOVES_SQL = text("""
-SELECT e.id, e.kind, e.method, e.doc_date, e.currency, e.party_object_id AS party, e.payer_object_id AS payer, e.journal_no,
+SELECT e.id, e.kind, e.method, e.doc_date, e.currency, e.rate_source, e.party_object_id AS party, e.payer_object_id AS payer, e.journal_no,
        e.reference, v.direction, v.order_id,
        (CASE WHEN (v.direction = 'in') = (e.kind = 'payment') THEN 1 ELSE -1 END) * sum(m.net + m.tax) AS gross,
        (CASE WHEN (v.direction = 'in') = (e.kind = 'payment') THEN 1 ELSE -1 END) * sum(m.net_chf + m.tax_chf) AS chf
@@ -85,6 +87,26 @@ def explained_keys(db: Session, company: int, keys: Iterable[str]) -> set[str]:
         return set()
     done = {i for x in explanations(db, company) for i in x.line_ids}
     return {k for i, k in rows if i in done}
+
+
+def banked(db: Session, company: int) -> dict[int, set[str]]:
+    """Je Zahlung, die in einer erklärten Bankzeile steckt, die Schlüssel dieser Zeilen – auch die, die selbst keine Referenz trägt."""
+    said = [x for x in explanations(db, company) if x.event_ids]
+    keys = dict(db.query(BankLine.id, BankLine.key).filter(BankLine.id.in_({i for x in said for i in x.line_ids})).all()) if said else {}
+    out: dict[int, set[str]] = {}
+    for x in said:
+        for i in x.event_ids:
+            out.setdefault(i, set()).update(keys[n] for n in x.line_ids if n in keys)
+    return out
+
+
+def used_keys(db: Session, company: int, reference: str) -> list[str]:
+    """Die Schlüssel mit dieser Referenz der Bank, die schon eine Zahlung oder eine erklärte Bankzeile tragen."""
+    same = payments.same_reference
+    booked = [k for (k,) in db.query(MoneyEvent.reference).filter(MoneyEvent.company_object_id == company, same(MoneyEvent.reference, reference))]
+    lines = [k for (k,) in db.query(BankLine.key).join(BankAccount, BankAccount.id == BankLine.account_id).filter(
+        BankAccount.company_object_id == company, BankAccount.is_active, BankLine.reversal.is_(False), same(BankLine.key, reference))]
+    return sorted({*booked, *explained_keys(db, company, lines)})
 
 
 # ---------------------------------------------------------------------------
@@ -167,13 +189,16 @@ class Pool:
              "open": left} for v, left in expenses.credits_left(self.db, self.company)]
 
     @cached_property
-    def habits(self) -> dict[tuple[str, bool], BankExplanation]:
-        """«Wie letztes Mal»: Empfänger und Richtung → die jüngste freie Buchung."""
+    def habits(self) -> dict[tuple[str, bool], list[tuple[Decimal, BankExplanation]]]:
+        """«Wie letztes Mal»: Empfänger und Richtung → die freien Buchungen mit ihrem Betrag, die jüngste zuletzt."""
         free = {i: x for x in self.explained if x.word in bw.WORDS for i in x.line_ids}
         if not free:
             return {}
         rows = self.db.query(BankLine.id, BankLine.party, BankLine.amount).filter(BankLine.id.in_(free), BankLine.party.isnot(None))
-        return {(_same(p), a > 0): free[i] for i, p, a in rows.order_by(BankLine.booked_on, BankLine.id)}
+        out: dict[tuple[str, bool], list[tuple[Decimal, BankExplanation]]] = defaultdict(list)
+        for i, p, a in rows.order_by(BankLine.booked_on, BankLine.id):
+            out[_same(p), a > 0].append((a, free[i]))
+        return out
 
     # ─── Der Vorschlag ──────────────────────────────────────────────────────────────────────────────
 
@@ -195,19 +220,50 @@ class Pool:
         return None
 
     def suggest(self, line: BankLine, currency: str) -> Optional[dict[str, Any]]:
-        """►►► **Höchstens ein Vorschlag je Zeile** – schon erfasst | offene Rechnung | Kartenauszahlung | anderes Konto | wie
-        letztes Mal (der Lohnlauf davor, ``payroll_of``). ◄◄◄"""
+        """►►► **Höchstens ein Vorschlag je Zeile** – schon erfasst | von der Bank storniert | offene Rechnung | zurückgekommen |
+        Kartenauszahlung | anderes Konto | wie letztes Mal (der Lohnlauf davor, ``payroll_of``). ◄◄◄ Nennt die Bank einen anderen Namen
+        als die Zahlung oder Rechnung, kommt diese zuletzt und sagt es (``other_name``): derselbe Betrag allein ist oft Zufall."""
+        by_hand, bill = self._by_hand(line, currency), self._bill(line, currency)
+        sure = [h for h in (by_hand, bill) if h is not None and not h["other_name"]]
+        back = self._returned(line)
+        if back is not None and line.reversal and by_hand not in sure:
+            return back
+        return next(iter(sure), None) or back or self._between(line, currency) or self._like_last(line) or by_hand or bill
+
+    def _by_hand(self, line: BankLine, currency: str) -> Optional[dict[str, Any]]:
+        """Eine Überweisung, die schon von Hand erfasst ist."""
         near = [m for m in self.transfers_in_journal if _value(m, currency) == line.amount
                 and abs((m["doc_date"] - line.booked_on).days) <= bw.NEAR_DAYS]
-        if near:
-            best = min(near, key=lambda m: (abs((m["doc_date"] - line.booked_on).days), m["id"]))
-            return _hint(bw.PAYMENT, self.move_words(best), events=[best["id"]])
+        if not near:
+            return None
+        best = min(near, key=lambda m: (self.other_name(line, m["party"]), abs((m["doc_date"] - line.booked_on).days), m["id"]))
+        return _hint(bw.PAYMENT, self.move_words(best), events=[best["id"]], other_name=self.other_name(line, best["party"]))
+
+    def _bill(self, line: BankLine, currency: str) -> Optional[dict[str, Any]]:
+        """Die eine offene Rechnung mit diesem Betrag – von mehreren die eine mit dem Namen der Bankzeile; sonst alle offenen einer
+        Partei, die zusammen genau aufgehen."""
         due = [i for i in self.invoices if i["currency"] == currency and i["open"] == line.amount]
-        if len(due) == 1:
-            return _hint(bw.INVOICE, self.invoice_words(due[0]), pays=[_pay(due[0])])
-        group = self._one_party(due, line.amount, currency)
-        if group:
-            return _hint(bw.INVOICE, self.group_words(group), pays=[_pay(i) for i in group])
+        groups = [[i] for i in due] or self._one_party(line.amount, currency)
+        named = [g for g in groups if line.party and not self.other_name(line, g[0]["party"])]
+        found = named if len(named) == 1 else groups
+        if len(found) != 1:
+            return None
+        rows = found[0]
+        return _hint(bw.INVOICE, self.invoice_words(rows[0]) if len(rows) == 1 else self.group_words(rows),
+                     pays=[_pay(i) for i in rows], other_name=self.other_name(line, rows[0]["party"]))
+
+    def _returned(self, line: BankLine) -> Optional[dict[str, Any]]:
+        """Der Betrag einer früheren Zeile kommt zurück: die Bank nennt es Storno, oder eine Gutschrift trägt denselben Namen. (Eine
+        Belastung nur mit Storno – sonst ist sie eher eine Rückzahlung an die Kundschaft.)"""
+        found = [x for x in self.returns(line) if line.reversal or line.amount > 0 and bw.same_name(line.party, x.party)]
+        best = next((x for x in found if bw.same_name(line.party, x.party)), found[0] if found else None)
+        if best is None:
+            return None
+        return _hint(bw.RETURNED, f"die Zeile vom {clock.day(best.booked_on)}. Was damit bezahlt war, ist danach wieder offen",
+                     line=best.id)
+
+    def _between(self, line: BankLine, currency: str) -> Optional[dict[str, Any]]:
+        """Die Kartenauszahlung oder die Gegenzeile auf dem anderen Konto."""
         guess = bw.payout_guess([(m["id"], _value(m, currency)) for m in self.cards if m["doc_date"] <= line.booked_on
                                  and _value(m, currency) is not None], line.amount) if line.amount > 0 else None
         if guess:
@@ -216,22 +272,43 @@ class Pool:
                          events=guess)
         other = next((r for r in self.counterparts(line, currency) if r["currency"] == currency and r["amount"] == -line.amount
                       and abs((r["booked_on"] - line.booked_on).days) <= bw.NEAR_DAYS), None)
-        if other is not None:
-            return _hint(bw.TRANSFER, "", line=other["id"])
-        last = self.habits.get((_same(line.party), line.amount > 0)) if line.party else None
-        return _hint(last.word, "wie letztes Mal", note=last.note) if last is not None else None
+        return _hint(bw.TRANSFER, "", line=other["id"]) if other is not None else None
 
-    def _one_party(self, exact: list[dict[str, Any]], amount: Decimal, currency: str) -> list[dict[str, Any]]:
-        """Alle offenen Rechnungen EINER Partei, die zusammen genau diesen Betrag ergeben – nur, wenn es eindeutig ist (keine
-        einzelne Rechnung passt, keine zweite Partei)."""
-        if exact:
-            return []
+    def _like_last(self, line: BankLine) -> Optional[dict[str, Any]]:
+        """►► **Wie letztes Mal** ◄◄ – die jüngste freie Buchung derselben Partei, deren Betrag dazu passt: von derselben Bank kommen
+        Gebühr und Darlehensrate. War der Betrag ein anderer, steht er dabei."""
+        if not line.party:
+            return None
+        fits = [(a, x) for a, x in self.habits.get((_same(line.party), line.amount > 0), []) if bw.like_last(a, line.amount)]
+        if not fits:
+            return None
+        before, last = next((f for f in reversed(fits) if f[0] == line.amount), fits[-1])
+        about = "wie letztes Mal" if before == line.amount else f"wie letztes Mal, damals {cur.shown(abs(before), money.HOME_CURRENCY)}"
+        return _hint(last.word, about, note=last.note)
+
+    def other_name(self, line: BankLine, party: Optional[int]) -> bool:
+        """Nennt die Bank jemand anderen? Ohne Namen auf der Zeile weiss man es nicht."""
+        return bool(line.party) and not bw.same_name(line.party, self.name(party))
+
+    def _one_party(self, amount: Decimal, currency: str) -> list[list[dict[str, Any]]]:
+        """Je Partei ihre offenen Rechnungen, wenn sie zusammen genau diesen Betrag ergeben."""
         of: dict[int, list[dict[str, Any]]] = defaultdict(list)
         for i in self.invoices:
             if i["number"] is not None and i["currency"] == currency and (i["open"] > 0) == (amount > 0):
                 of[i["party"]].append(i)
         found = [rows for rows in of.values() if len(rows) > 1 and sum((i["open"] for i in rows), D(0)) == amount]
-        return sorted(found[0], key=lambda i: (i["day"], i["voucher"])) if len(found) == 1 else []
+        return [sorted(rows, key=lambda i: (i["day"], i["voucher"])) for rows in found]
+
+    def returns(self, line: BankLine) -> list[BankLine]:
+        """►► **Welche Zeile hier zurückkommt** ◄◄ – auf demselben Konto, derselbe Betrag in der Gegenrichtung, höchstens
+        ``RETURN_DAYS`` davor, noch offen oder als eine Zahlung oder ein freies Wort erklärt; die jüngste zuerst. (Lohn, Übertrag und
+        Kartenauszahlung nehmen mehrere Zeilen oder Zahlungen zusammen; Lohn hat sein eigenes Wort.)"""
+        rows = self.db.query(BankLine).filter(
+            BankLine.account_id == line.account_id, BankLine.amount == -line.amount, BankLine.id != line.id,
+            BankLine.booked_on <= line.booked_on, BankLine.booked_on >= line.booked_on - timedelta(days=bw.RETURN_DAYS)).order_by(
+            BankLine.booked_on.desc(), BankLine.id.desc()).all()
+        said = {i: x.word for x in self.explained for i in x.line_ids}
+        return [x for x in rows if said.get(x.id, bw.INVOICE) in (bw.INVOICE, bw.PAYMENT, *bw.WORDS)]
 
     def counterparts(self, line: BankLine, currency: str) -> list[Any]:
         """Offene Zeilen auf einem anderen eigenen Konto in der Gegenrichtung."""
@@ -263,7 +340,7 @@ def _pay(i: dict[str, Any]) -> dict[str, Any]:
 
 def _hint(word: str, about: str, **more: Any) -> dict[str, Any]:
     return {"word": word, "label": bw.word_of(word), "about": about, "events": [], "pays": [], "line": None,
-            "note": None, **more}
+            "note": None, "other_name": False, **more}
 
 
 def _pay_word(month: str) -> str:
@@ -327,7 +404,8 @@ def explain(db: Session, actor: UserProfile, object_id: int, line_id: int, ask: 
         raise Invalid(f"Der Satz ist zu lang (höchstens {bw.NOTE_MAX} Zeichen).", field="note")
     doc = takeover.paper(db, actor, ask.document) if ask.document else None
     job = _Job(db, actor, company, account, line, ask, pool)
-    how = {bw.PAYMENT: _payment, bw.PAYROLL: _payroll, bw.INVOICE: _invoice, bw.PAYOUT: _payout, bw.TRANSFER: _transfer}
+    how = {bw.PAYMENT: _payment, bw.PAYROLL: _payroll, bw.INVOICE: _invoice, bw.PAYOUT: _payout, bw.TRANSFER: _transfer,
+           bw.RETURNED: _returned}
     lines, events, event = how[ask.word](job) if ask.word in how else _free(job, note)
     row = BankExplanation(company_object_id=company.object_id, word=ask.word, line_ids=lines, event_ids=events,
                           money_event_id=event.id if event is not None else None, document_id=doc.id if doc else None, note=note,
@@ -454,7 +532,9 @@ def _invoice(job: _Job) -> _Done:
 def _payout(job: _Job) -> _Done:
     """C4: was der Kartendienst auszahlt – die Gebühr ist der Unterschied."""
     ids, total, foreign = _chosen(job, job.pool.cards)
-    why = bw.fee_problem(total, job.line.amount, job.account.currency, foreign=foreign)
+    values = [_value(m, job.account.currency) for m in job.pool.cards if m["id"] in ids]
+    why = bw.fee_problem(total, job.line.amount, job.account.currency, foreign=foreign,
+                         came=sum((v for v in values if v is not None and v > 0), D(0)))
     if why:
         raise Invalid(why, field="events")
     return [job.line.id], ids, _book(job, fx.freeze(job.db, job.account.currency, job.line.booked_on))
@@ -480,6 +560,28 @@ def _transfer(job: _Job) -> _Done:
     if why:
         raise Invalid(why, field="line")
     return [job.line.id, other["id"]], [], _book(job, fx.given(abroad, chf, money.BANK, job.line.booked_on), code)
+
+
+def _returned(job: _Job) -> _Done:
+    """►► **Der Betrag kam zurück** ◄◄ (IBAN falsch, Konto geschlossen, Lastschrift abgelehnt): die erste Zeile und diese gehören
+    zusammen. Was die erste bezahlte, wird gegengebucht – die Rechnung ist wieder offen."""
+    db, line = job.db, job.line
+    first = next((x for x in job.pool.returns(line) if x.id == job.ask.line), None)
+    if first is None:
+        raise Invalid(f"Welche Zahlung kam zurück? Eine Zeile mit demselben Betrag auf demselben Konto wählen, höchstens "
+                      f"{bw.RETURN_DAYS} Tage davor.", field="line")
+    why = f"Von der Bank zurückgekommen am {clock.day(line.booked_on)}"
+    said = next((x for x in job.pool.explained if first.id in x.line_ids), None)
+    paid = db.query(MoneyEvent).filter(
+        MoneyEvent.company_object_id == job.company.object_id, MoneyEvent.reference == first.key,
+        MoneyEvent.kind.in_([money.PAYMENT, money.REFUND])).all() if said is None else []
+    if said is not None:
+        _undo(db, job.actor, said, why, payment=True)
+        paid = [db.get(MoneyEvent, i) for i in said.event_ids] if said.word == bw.PAYMENT else []
+    for e in paid:
+        if not db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == e.id).first():
+            payments.reverse(db, job.actor, e.id, reason=why)
+    return [first.id, line.id], [], _book(job, fx.freeze(db, job.account.currency, line.booked_on))
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +633,12 @@ bank.ON_REMOVE.append(forget_account)
 def _held(db: Session, event: MoneyEvent) -> Optional[str]:
     """Eine Kartenzahlung, die in einer erklärten Auszahlung steckt (ihre Gebühr rechnet mit ihr) – und eine von mehreren
     Zahlungen aus einer Bankzeile (einzeln aufgehoben, wäre die Zeile nur noch halb erklärt)."""
-    mine = next((x for x in explanations(db, event.company_object_id) if event.id in x.event_ids), None)
+    # Nur die Erklärungen der gefragten Zahlungen (in einem Lesedurchgang zusammen) – alle zu laden dauerte mit den Jahren Minuten.
+    def many(ids: list[int]) -> dict[int, BankExplanation]:
+        said = [i for (i,) in db.execute(_OF_EVENTS_SQL, {"events": ids})]
+        rows = db.query(BankExplanation).filter(BankExplanation.id.in_(said)) if said else []
+        return {i: x for x in rows for i in x.event_ids}
+    mine = reading.one("event", "explained", event.id, many)
     if mine is not None and mine.word == bw.INVOICE and len(mine.event_ids) > 1:
         return (f"Diese Zahlung (Journal Nr. {event.journal_no}) ist eine von {len(mine.event_ids)} aus derselben Bankzeile – "
                 f"unter «Bank» die Erklärung zurücknehmen und neu verteilen.")
@@ -623,7 +730,9 @@ def options(db: Session, actor: UserProfile, object_id: int, line_id: int) -> di
                           "open": abs(i["open"]), "currency": i["currency"]}
                          for i in pool.invoices if (i["open"] > 0) == (line.amount > 0)],
             "lines": [{"id": r["id"], "day": r["booked_on"], "about": names[r["account_id"]], "amount": r["amount"],
-                       "currency": r["currency"]} for r in reversed(pool.counterparts(line, code))]}
+                       "currency": r["currency"]} for r in reversed(pool.counterparts(line, code))],
+            "returns": [{"id": x.id, "day": x.booked_on, "about": x.party or x.text or "Ohne Angabe der Bank", "amount": x.amount}
+                        for x in pool.returns(line)]}
 
 
 def pockets(db: Session, company: int) -> list[dict[str, Any]]:
@@ -648,10 +757,15 @@ def pockets(db: Session, company: int) -> list[dict[str, Any]]:
              ("private", "Privat bezahlt, noch zurückzuzahlen",
               -total(m for m in out if m["method"] == money.PRIVATE) + by_word["private_back"]),
              ("takeover", "Kaufpreis des Betriebs, noch offen", (bought.price if bought else D(0)) + by_word["takeover"])]
-    return [{"key": k, "word": w, "amount": v, "warning": _pocket_warning(k) if v < 0 else None} for k, w, v in found if v]
+    # Ein Kauf in Euro ohne den Betrag der Kartenabrechnung steht zum Monatskurs: dann fehlt kein Beleg, nur der Kurs ist ein anderer.
+    guessed = -total(m for m in out if m["method"] == "card" and m["rate_source"] == money.ESTV)
+    return [{"key": k, "word": w, "amount": v, "warning": _pocket_warning(k, -v, guessed) if v < 0 else None} for k, w, v in found if v]
 
 
-def _pocket_warning(key: str) -> str:
+def _pocket_warning(key: str, over: Decimal, guessed: Decimal) -> str:
+    if key == "credit_card" and over <= guessed / 10:
+        return ("Vermutlich nur der Kurs: Käufe in fremder Währung stehen hier zum Monatskurs, die Karte rechnete mit ihrem eigenen. "
+                "Genau wird es, wenn beim Erfassen unter «Belastet» der Betrag der Kartenabrechnung steht.")
     return {"cash": "Die Kasse ist im Minus: Es ist mehr bar bezahlt, als von der Bank kam. Hat jemand privat bezahlt?",
             "cards": "Es sind mehr Kartenzahlungen erstattet als eingegangen – der Kartendienst belastet den Rest.",
             "credit_card": "Die Bank zahlte mehr an die Kreditkarte, als Käufe erfasst sind – es fehlen Lieferantenrechnungen.",

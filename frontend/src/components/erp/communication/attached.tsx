@@ -81,6 +81,7 @@ function InvoiceRow({ invoice, setInvoice }: {
       : paper === 'partial' ? `${PAPER_WORDS.partial} ${share}${SEP}${service}`
         : paper === 'credit' ? `zu Rechnung ${invoice.credit?.invoice ?? ''}${SEP}«${invoice.credit?.reason ?? ''}»`
           : paper === 'cancel' ? `Gutschriften${invoice.cancel?.fee ? ' und Rechnung Stornogebühr' : ''}`
+            : paper === 'replace' ? `ersetzt die Rechnung ${invoice.replace?.invoice ?? ''}`
             : paper === 'reminder' ? `${invoice.word ?? PAPER_WORDS.reminder} zu Rechnung ${invoice.reminder ?? ''}` : service;
   const label = paper === 'offer' || paper === 'credit' || paper === 'cancel' || paper === 'reminder'
     ? PAPER_WORDS[paper] : PAPER_WORDS.invoice;

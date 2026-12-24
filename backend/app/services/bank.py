@@ -311,7 +311,7 @@ def _next(first: date) -> date:
 def reversals(found: Plan) -> list[str]:
     """Je Storno der Bank ein Satz – eine Zahlung dazu bucht ein Mensch zurück."""
     return [f"Storno der Bank vom {clock.day(x.booked_on)}: {p.statement.currency} {_shown(x, p)}"
-            f"{f', {x.party}' if x.party else ''}. Ist die Zahlung gebucht, bitte von Hand gegenbuchen."
+            f"{f', {x.party}' if x.party else ''}. Unter «Bank» als «Zurückgekommen» erklären: was damit bezahlt war, ist danach wieder offen."
             for p in found.parts for _, x in p.new if x.reversal]
 
 

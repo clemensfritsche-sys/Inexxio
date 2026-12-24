@@ -31,7 +31,7 @@ from ..models import (CompanySettings, Document, MoneyEvent, MoneyLine, Order, P
 from . import bank_explain, documents, expenses, objects, payroll_time, place, record_labels, sites
 
 #: Die erste Abrechnung: die Gesellschaft arbeitet ab dem 1.1.2027.
-FIRST = date(2027, 1, 1)
+FIRST = vr.LIABLE_FROM
 #: Die Lohnart des Privatanteils (``domain/payroll.WAGE_KINDS``).
 CAR = "benefit_car"
 
@@ -69,7 +69,7 @@ def event_of(e: MoneyEvent, rows: list[MoneyLine], original: Optional[MoneyEvent
     prepaid = (of.kind == money.PAYMENT and of.document_id is not None
                or of.kind == money.REFUND and of.credits_id is not None)
     return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid,
-                    sum((r.net + r.tax for r in rows), Decimal(0)))
+                    sum((r.net + r.tax for r in rows), Decimal(0)), e.credits_id if of.kind == money.CREDIT else None)
 
 
 def _late(e: MoneyEvent) -> str:
@@ -122,7 +122,8 @@ def _of_expenses(db: Session, company: int, first: date) -> Found:
     zurückgenommene Zeile steht mit Minus in der Periode ihrer Gegenbuchung. ◄◄"""
     gone = aliased(MoneyEvent)
     rows = (db.query(MoneyEvent, PayLine, gone, Document.object_id)
-            .join(PayLine, (PayLine.document_id == MoneyEvent.document_id) & (PayLine.art == "expenses"))
+            .join(PayLine, (PayLine.document_id == MoneyEvent.document_id) & (PayLine.booking_no == MoneyEvent.booking_no)
+                  & (PayLine.art == "expenses"))
             .join(Document, Document.id == MoneyEvent.document_id)
             .outerjoin(gone, gone.reverses_id == MoneyEvent.id)
             .filter(MoneyEvent.company_object_id == company, MoneyEvent.kind == "expenses", PayLine.vat.isnot(None), PayLine.voids_id.is_(None))
@@ -222,6 +223,23 @@ def _missing(db: Session, company, first: date) -> list[dict[str, Any]]:
                    "object_id": t.object_id, "day": clock.local_day(t.since)} for t in proofs if ours(t.object_id)]
 
 
+def _early(db: Session, company: int, first: date) -> list[dict[str, Any]]:
+    """►► **Geld vor der Rechnung, aber erst danach eingelesen** ◄◄ – bezahlt in einem früheren Quartal als die erste Rechnung dieses
+    Belegs. Die Steuer entsteht mit der Vorauszahlung (MWSTG 40 Abs. 1 Bst. c); hier zählt sie erst mit der Rechnung. Nur ein Hinweis."""
+    vouchers = {v.id: v for v in _vouchers(db, company, first) if v.direction == "in"}
+    rows = db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(vouchers)).order_by(MoneyEvent.id).all() if vouchers else []
+    gone = {e.reverses_id for e in rows}
+    bills: dict[int, MoneyEvent] = {}
+    for e in rows:
+        if e.kind in money.INVOICE_KINDS and (e.voucher_id not in bills or e.doc_date < bills[e.voucher_id].doc_date):
+            bills[e.voucher_id] = e
+    found = [e for e in rows if e.kind == money.PAYMENT and e.document_id is None and e.id not in gone and e.voucher_id in bills
+             and e.doc_date < first <= bills[e.voucher_id].period < vr.next_start(first)]
+    sources = sources_of(db, list(vouchers.values()), {e.id: e for e in found}) if found else {}
+    return [{"word": f"Zahlung vom {clock.day(e.doc_date)} vor der Rechnung vom {clock.day(bills[e.voucher_id].doc_date)}", "name": "",
+             "object_id": sources[e.id].object_id, "day": None} for e in found]
+
+
 # ─── Lesen ──────────────────────────────────────────────────────────────────────────────────────────
 
 def _line(line: vr.Line, sources: dict[int, Source]) -> dict[str, Any]:
@@ -286,7 +304,7 @@ def view(db: Session, actor: UserProfile, object_id: int, quarter: Optional[str]
     return {"quarter": vr.quarter_of(first), "quarters": _quarters(max(now, first)), "due": vr.due_day(first),
             "provisional": vr.next_start(first) > clock.today(), "lines": q.lines, "payable": got.payable,
             "booked": got.booked, "difference": got.difference, "too_far": too_far(got),
-            "missing": _missing(db, company, first), **vat_release.state(db, q)}
+            "missing": _missing(db, company, first), "early": _early(db, object_id, first), **vat_release.state(db, q)}
 
 
 def too_far(got: vr.Return) -> bool:

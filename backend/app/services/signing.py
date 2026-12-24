@@ -47,6 +47,8 @@ def ask(db: Session, doc: Document, person_ids: list[int]) -> None:
     """►►► **Wer unterschreiben soll** – die EINE Stelle, die darum bittet: wer einen Block auf
     dem Papier hat und die Mail mit ihm bekommt (``services/sending.attach``). Wer schon gebeten
     ist, bleibt es; wer keine E-Mail hat, bekäme keinen Link und wird nie gebeten. ◄◄◄"""
+    if documents.by_hand(db, doc):
+        return
     have = {s.person_object_id for s in documents.signatures_of(db, [doc.id])[doc.id]}
     for oid in dict.fromkeys(person_ids):
         person = people.by_object_id(db, oid)
@@ -92,9 +94,9 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
 
 def _closed(db: Session, doc: Document, sigs: list[DocumentSignature], at: Optional[int]) -> bool:
     """►► **Hier unterschreibt niemand mehr** – gelöscht, abgelehnt (das Ende für alle) oder an
-    einem anderen Dokument (abgelöst) oder nicht mehr gültig (``documents.SPENT``). Die EINE Regel für ERP und Link. ◄◄"""
+    einem anderen Dokument (abgelöst) oder nicht mehr gültig (``documents.SPENT``) oder nur von Hand (``documents.BY_HAND``). Die EINE Regel für ERP und Link. ◄◄"""
     return (doc.deleted_at is not None or at is not None or any(s.declined_at for s in sigs)
-            or documents.spent(db, doc))
+            or documents.spent(db, doc) or documents.by_hand(db, doc))
 
 
 def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:

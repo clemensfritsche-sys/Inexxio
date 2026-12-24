@@ -11,7 +11,7 @@
   meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
   (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
   Gesellschaft) · eigene Vorschläge der KI · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine
-  abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
+  abgelöste Fassung hängt man ans neue Dokument, und der Scan, der ein Papier in einem Pflichtfeld ablöst, ist damit zugeordnet) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
   Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis»
   daneben gibt es nicht).

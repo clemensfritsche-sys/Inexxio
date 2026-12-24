@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import event as sa_event, text
 
 from app.core import clock
 from app.core.auth import get_current_user
@@ -25,9 +25,9 @@ from app.schemas.money import ServiceIn
 from app.services import bank, bank_explain, documents, expenses, history, invoices, log, pay_journal, payments, periods, takeover, tasks
 from app.services import money as beleg
 from tests import invariants
-from tests.factories import document, new_person
+from tests.factories import document, new_firm, new_person
 from tests.test_bankauszug import OTHER, account, auszug, db, firm, ntry, read, staff, tx  # noqa: F401
-from tests.test_ausgaben import _paper
+from tests.test_ausgaben import _bill as _company_bill, _paper
 from tests.test_bankdatei import _supplier_bill
 from tests.test_geld import line, make_order
 
@@ -394,8 +394,8 @@ def test_the_same_party_is_suggested_like_last_time_and_two_equal_invoices_never
     assert late["suggestion"] is None
     say(db, staff, firm, early, "social")
     assert rows(db, staff, firm)[0]["suggestion"] | {"events": []} == {
-        "word": "social", "label": bw.WORDS["social"].word, "about": "wie letztes Mal", "events": [], "pays": [],
-        "line": None, "note": None}
+        "word": "social", "label": bw.WORDS["social"].word, "about": "wie letztes Mal, damals 80.00", "events": [],
+        "pays": [], "line": None, "note": None, "other_name": False}
     for _ in range(2):
         sold(db, staff, "100.00")
     read(db, staff, firm, month("4829", one("108.10", "2026-12-02", "Z"), start="2026-12-01", end="2026-12-05"))
@@ -628,7 +628,229 @@ def test_a_part_of_a_bank_line_is_never_taken_for_by_hand(db, staff, firm):
     done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
     second = db.get(MoneyEvent, done.event_ids[1])
     line_ = type("Row", (), {"day": second.doc_date, "key": "x"})()
-    assert second.reference is None and bank_file._ByHand(db, []).why(line_, b, D("108.10")) is None
+    assert second.reference is None and "von Hand" not in bank_file._ByHand(db, [], []).why(line_, b, D("108.10"))
+    here = type("Row", (), {"key": db.get(BankLine, row["id"]).key})()            # die Zeile steht in dieser Datei: es sind zwei
+    assert bank_file._ByHand(db, [], [here]).why(line_, b, D("108.10")) is None
     hand = sold(db, staff, "100.00")
     payments.record(db, staff, hand, day=second.doc_date, amount=D("108.10"), method="bank")
-    assert "von Hand" in bank_file._ByHand(db, []).why(line_, hand, D("108.10"))
+    assert "von Hand" in bank_file._ByHand(db, [], []).why(line_, hand, D("108.10"))
+
+
+# ── Zurückgekommen (B4) ─────────────────────────────────────────────────────────────────────
+
+def _green(db):
+    assert [f.violations for f in invariants.run(db, only={"I38", "I39", "I40", "I41", "I42"}) if not f.ok] == []
+
+
+def _open(db, voucher_id):
+    return payments.balance_of(db, db.get(Voucher, voucher_id)).open
+
+
+def _bill_100(db, staff, name, number="R-1"):
+    return _supplier_bill(db, staff, name, price="100.00", number=number)
+
+
+def test_a_returned_payment_opens_the_bill_again(db, staff, firm):
+    """IBAN falsch: die Bank schreibt die Zahlung zurück. Beide Zeilen gehören zusammen, die Rechnung ist wieder offen."""
+    bill = _bill_100(db, staff, "Hydro AG")
+    read(db, staff, firm, month("1000", one("-108.10", own="A", name="HYDRO AG ZUERICH"),
+                                one("108.10", "2026-11-14", "B", name="Hydro AG")))
+    back, first = rows(db, staff, firm)
+    accept(db, staff, firm, first)
+    assert not _open(db, bill.voucher_id)
+    back = rows(db, staff, firm)[0]
+    assert back["suggestion"]["word"] == bw.RETURNED and back["suggestion"]["line"] == first["id"]
+    assert "wieder offen" in back["suggestion"]["about"]
+    accept(db, staff, firm, back)
+    assert all(not r["open"] and r["explained"]["word"] == bw.RETURNED for r in rows(db, staff, firm))
+    assert _open(db, bill.voucher_id) == D("108.10")
+    _green(db)
+
+
+def test_a_returned_payment_of_the_bank_file_or_by_hand(db, staff, firm):
+    """Auch was die Referenz der Bankdatei oder ein Mensch gebucht hat, wird gegengebucht – jede genau einmal."""
+    a, b = (_bill_100(db, staff, f"L{i} AG", f"N{i}") for i in range(2))
+    read(db, staff, firm, month("1000", one("-108.10", own="A"), one("-108.10", "2026-11-11", "B"),
+                                one("108.10", "2026-11-14", "C"), one("108.10", "2026-11-15", "D")))
+    lines = {x.key: x for x in db.query(BankLine)}
+    key = next(k for k in lines if k.startswith("A"))
+    payments.record(db, staff, db.get(Voucher, a.voucher_id), day=date(2026, 11, 10), amount=D("108.10"), method="bank", reference=key)
+    hand = payments.record(db, staff, db.get(Voucher, b.voucher_id), day=date(2026, 11, 11), amount=D("108.10"), method="bank")
+    got = {r["id"]: r for r in rows(db, staff, firm)}
+    ids = {k[0]: x.id for k, x in lines.items()}
+    assert not got[ids["A"]]["open"]
+    say(db, staff, firm, got[ids["B"]], "payment", events=[hand.id])
+    say(db, staff, firm, got[ids["C"]], bw.RETURNED, line=ids["A"])
+    say(db, staff, firm, got[ids["D"]], bw.RETURNED, line=ids["B"])
+    assert [_open(db, x.voucher_id) for x in (a, b)] == [D("108.10")] * 2
+    booked = db.query(MoneyEvent.id).filter(MoneyEvent.kind == money.PAYMENT)
+    assert booked.count() == db.query(MoneyEvent).filter(MoneyEvent.reverses_id.in_(booked)).count() == 2
+    _green(db)
+
+
+def test_a_returned_payment_is_offered_only_where_it_fits(db, staff, firm):
+    """Derselbe Betrag in der Gegenrichtung, davor, auf demselben Konto – sonst gibt es sie nicht zur Wahl."""
+    read(db, staff, firm, month("1000", one("-50.00", own="A", name="X AG"), one("50.00", "2026-11-05", "B", name="X AG"),
+                                one("49.00", "2026-11-20", "C", name="X AG"), one("50.00", "2026-11-21", "D", name="Kunde AG")))
+    by = {r["amount"] if r["day"].day != 21 else "D": r for r in rows(db, staff, firm)}
+    early, less, other = by[D("50.00")], by[D("49.00")], by["D"]
+    for r in (early, less):
+        assert bank_explain.options(db, staff, firm.object_id, r["id"])["returns"] == [] and r["suggestion"] is None
+        with pytest.raises(Invalid) as e:
+            say(db, staff, firm, r, bw.RETURNED, line=by[D("-50.00")]["id"])
+        assert e.value.field == "line"
+    assert other["suggestion"] is None, "ein anderer Name: zur Wahl, aber kein Vorschlag"
+    assert len(bank_explain.options(db, staff, firm.object_id, other["id"])["returns"]) == 1
+
+
+def test_the_reversal_of_the_bank_is_a_return(db, staff, firm):
+    """``RvslInd``: der Vorschlag kommt auch ohne Namen; zurückgenommen sind beide Zeilen wieder offen."""
+    raw = auszug("2026-11-01", "2026-11-30", "1000", "1000", ntry("-108.10", "2026-11-10", own="A"),
+                 ntry("108.10", "2026-11-12", own="A", back=True))
+    read(db, staff, firm, raw)
+    back, first = rows(db, staff, firm)
+    assert back["suggestion"]["word"] == bw.RETURNED and first["suggestion"] is None
+    accept(db, staff, firm, back)
+    row = rows(db, staff, firm)[0]
+    bank_explain.undo(db, staff, firm.object_id, row["explained"]["id"], "Falsch gewählt")
+    assert all(r["open"] for r in rows(db, staff, firm))
+    _green(db)
+
+
+def test_a_return_after_the_month_is_closed_keeps_the_books(db, staff, firm):
+    bill = _bill_100(db, staff, "Hydro AG")
+    read(db, staff, firm, month("1000", one("-108.10", own="A", name="Hydro AG")))
+    accept(db, staff, firm, rows(db, staff, firm)[0])
+    periods.close(db, staff, firm.object_id, date(2026, 11, 30))
+    read(db, staff, firm, month("891.90", one("108.10", "2026-12-02", "B", name="Hydro AG"), start="2026-12-01", end="2026-12-05"))
+    accept(db, staff, firm, rows(db, staff, firm, when="2026-12")[0])
+    assert _open(db, bill.voucher_id) == D("108.10")
+    _green(db)
+
+
+# ── Kartenauszahlung mit Erstattung (B8) ────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("cards, paid, ok", [
+    (("5000", "-5000", "200"), "121.40", True), (("1000", "-1000", "150"), "132.15", True), (("1000", "-1000"), "-15.30", True),
+    (("1000", "-1000", "150"), "20.00", False), (("540.50",), "300.00", False), (("540.50",), "600.00", False)])
+def test_the_fee_is_measured_at_what_the_customers_paid(cards, paid, ok):
+    values = [D(c) for c in cards]
+    why = bw.fee_problem(sum(values), D(paid), "CHF", came=sum(v for v in values if v > 0))
+    assert (why is None) is ok, why
+
+
+def test_a_payout_with_a_refund_in_it(db, staff, firm):
+    big, small = sold(db, staff, "1000.00"), sold(db, staff, "150.00")
+    taken, other = by_card(db, big, "1081.00"), by_card(db, small, "162.15")
+    back = payments.refund(
+        db, None, big, day=date(2026, 11, 6), amount=D("1081.00"), method="online", source=payments.STRIPE, reference="re_1")
+    read(db, staff, firm, month("0", one("142.75", "2026-11-12", "A")))
+    row, = rows(db, staff, firm)
+    say(db, staff, firm, row, "payout", events=[taken.id, other.id, back.id])
+    assert not rows(db, staff, firm)[0]["open"]
+    _green(db)
+
+
+# ── Vorschläge: anderer Name, anderer Betrag (B9) ───────────────────────────────────────────
+
+@pytest.mark.parametrize("a, b, same", [
+    ("HYDRO AG ZUERICH", "Hydro AG", True), ("Müller GmbH", "MUELLER GMBH", True), ("Hans Müller", "Muller Hans", True),
+    ("Hans Meier", "Hans Müller", False), ("Swisscom (Schweiz) AG", "Hydro AG", False), ("AG", "GmbH", False), ("", "Hydro AG", False)])
+def test_the_name_of_the_bank_and_ours(a, b, same):
+    assert bw.same_name(a, b) is same and bw.same_name(b, a) is same
+
+
+def test_another_name_is_suggested_last_and_says_so(db, staff, firm):
+    _bill_100(db, staff, "Hydro AG")
+    read(db, staff, firm, month("1000", one("-108.10", own="A", name="Swisscom AG"), one("-108.10", "2026-11-12", "B", name="HYDRO AG")))
+    right, wrong = (r["suggestion"] for r in rows(db, staff, firm))
+    assert (right["word"], right["other_name"]) == ("invoice", False)
+    assert (wrong["word"], wrong["other_name"]) == ("invoice", True)
+
+
+def test_of_two_equal_bills_the_name_decides(db, staff, firm):
+    _bill_100(db, staff, "Hydro AG")
+    b = _bill_100(db, staff, "Zimmer AG", "N2")
+    read(db, staff, firm, month("1000", one("-108.10", own="A", name="ZIMMER AG")))
+    assert [p["voucher"] for p in rows(db, staff, firm)[0]["suggestion"]["pays"]] == [b.voucher_id]
+
+
+def test_like_last_time_takes_the_amount_that_fits(db, staff, firm):
+    """Von derselben Bank kommen Gebühr und Rate: die Gebühr schlägt nicht die Rate vor, die Rate nicht die Gebühr."""
+    read(db, staff, firm, month("9000", one("-15.00", own="A", name="Bank AG"), one("-2000.00", "2026-11-11", "B", name="Bank AG"),
+                                one("-15.00", "2026-11-20", "C", name="Bank AG"), one("-300.00", "2026-11-21", "D", name="Bank AG")))
+    by = {r["day"].day: r for r in rows(db, staff, firm)}
+    say(db, staff, firm, by[10], "fee")
+    say(db, staff, firm, by[11], "loan", note="Rate")
+    by = {r["day"].day: r["suggestion"] for r in rows(db, staff, firm)}
+    assert (by[20]["word"], by[20]["about"]) == ("fee", "wie letztes Mal")
+    assert (by[21]["word"], by[21]["about"]) == ("loan", "wie letztes Mal, damals 2'000.00")
+
+
+# ── Tempo (B6) ──────────────────────────────────────────────────────────────────────────────
+
+def test_the_page_of_expenses_does_not_read_every_explanation(db, staff, firm):
+    """►► Wächter: je weitere Zahlung nur wenige Abfragen, und nie die Erklärungen aller anderen Zeilen. ◄◄ (War: je Zahlung alle –
+    nach einem Jahr zehn Sekunden.)"""
+    def cost():
+        db.flush()
+        db.expire_all()
+        got = {"n": 0, "rows": 0}
+
+        def seen(conn, cursor, statement, *_):
+            got["n"] += 1
+            if "bank_explanations" in statement and cursor.description:
+                got["rows"] += cursor.rowcount
+        sa_event.listen(db.get_bind(), "after_cursor_execute", seen)
+        try:
+            expenses.company_view(db, firm.object_id, staff)
+        finally:
+            sa_event.remove(db.get_bind(), "after_cursor_execute", seen)
+        return got
+
+    paid: list = []
+
+    def pay(k, same=False):
+        for _ in range(k):
+            n = len(paid)
+            party = paid[-1].party_object_id if same else new_firm(db, f"P{n} AG", country="Schweiz").object_id
+            bill = expenses.book(db, staff, firm.object_id, _company_bill(
+                _paper(db, firm.object_id), party, number=f"P{n}", day=date(2026, 11, 2), cost_kind="rent"), at_order=False)
+            paid.append(payments.record(db, staff, db.get(Voucher, bill.voucher_id), day=date(2026, 11, 3), amount=D("50.00"),
+                                        method="bank"))
+
+    read(db, staff, firm, month("9000", *[one("-1.00", own=f"F{i}") for i in range(12)], one("-50.00", own="Z")))
+    for r in rows(db, staff, firm):
+        if r["amount"] == D("-1.00"):
+            say(db, staff, firm, r, "fee")
+    pay(1)
+    pay(1)
+    few = cost()
+    pay(4, same=True)
+    pay(4)
+    say(db, staff, firm, _row_of(db, staff, firm, "-50.00"), "payment", events=[paid[0].id])
+    many = cost()
+    assert many["rows"] <= 2, "die Erklärungen anderer Zeilen gehören nicht geladen"
+    assert many["n"] <= few["n"] + 1, "je Rechnung oder Lieferant keine eigene Abfrage"
+
+
+def _row_of(db, staff, firm, amount):
+    return next(r for r in rows(db, staff, firm) if r["amount"] == D(amount))
+
+
+# ── Der Kurs der Karte (B13) ────────────────────────────────────────────────────────────────
+
+def test_a_small_minus_of_the_card_is_the_rate_not_a_missing_bill(db, staff, firm):
+    for m in (11, 12):
+        db.add(FxRate(currency="EUR", month=date(2026, m, 1), rate=D("0.94")))
+    db.flush()
+    bill = _supplier_bill(db, staff, "Werkzeug GmbH", price="100.00", currency="EUR", tax_code="none")
+    payments.record(db, staff, db.get(Voucher, bill.voucher_id), day=date(2026, 11, 3), amount=D("100.00"), method="card")
+    read(db, staff, firm, month("1000", one("-95.70", own="A")))
+    say(db, staff, firm, rows(db, staff, firm)[0], "credit_card")
+    p = next(p for p in bank.view(db, staff, firm.object_id)["pockets"] if p["key"] == "credit_card")
+    assert p["amount"] == D("-1.70") and "Kurs" in p["warning"] and "Lieferantenrechnung" not in p["warning"]
+    read(db, staff, firm, month("904.30", one("-200.00", "2026-12-02", "B"), start="2026-12-01", end="2026-12-05"))
+    say(db, staff, firm, rows(db, staff, firm, when="2026-12")[0], "credit_card")
+    p = next(p for p in bank.view(db, staff, firm.object_id)["pockets"] if p["key"] == "credit_card")
+    assert "Lieferantenrechnung" in p["warning"]

@@ -32,7 +32,7 @@ from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, Mon
                         UserProfile)
 from app.schemas.communication import MessageIn
 from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
-from app.services import (communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
                           visitor)
 from app.services import money as beleg
 from tests import invariants
@@ -1039,6 +1039,19 @@ def test_the_street_is_on_the_paper_and_an_offer_sent_before_stays_open(db, staf
     assert offers.state_of(db, offer) == "open"
     beleg.set_terms(db, order.object_id, 10)
     assert offers.state_of(db, offer) == "changed"
+
+
+def test_the_country_has_its_name_and_an_older_offer_stays_open(db, staff, monkeypatch):
+    """Bug-Form (Kundensicht 24.12.2026): auf dem Brief stand «DE» statt «Deutschland». Eine Offerte von davor gilt weiter."""
+    order = _order(db, staff, before="offer")
+    voucher, real = _voucher(db, order), beleg.billing
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["Hauptstr. 1", "78224 Singen", "DE"]})
+    before = offers.fingerprint_of(db, voucher)
+    shown = address.lines(address.make(street1="Hauptstr. 1", street2="", zip="78224", city="Singen", country="DE"))
+    assert shown == ["Hauptstr. 1", "78224 Singen", "Deutschland"]
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": shown})
+    assert offers.fingerprint_of(db, voucher) == before
+    assert "Deutschland" in offers.preview(db, order.object_id, None)["html"]
 
 
 def test_papers_that_ask_for_money_need_the_office(db, staff, make_person):

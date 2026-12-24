@@ -1370,6 +1370,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves', { path: { object_id: objectId }, body });
   }
 
+  /** Was die Umbuchung ändern würde – je Zeile vorher und nachher, nichts gespeichert. */
+  previewLedgerMove(objectId: number, query: { origin: number; to: number; amount: string; day?: string; year?: number }, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger/moves/preview', { path: { object_id: objectId }, query }, req);
+  }
+
   undoLedgerMove(objectId: number, move: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo'>) {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo',
       { path: { object_id: objectId, move_id: move }, body });
@@ -1412,8 +1417,8 @@ class ApiClient {
   }
 
   /** Jahresrechnung und Inventar als Papier – zum Unterschreiben von Hand. */
-  makeYearPaper(objectId: number, year: number) {
-    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year } });
+  makeYearPaper(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/paper'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year }, body });
   }
 
   reopenYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen'>) {
@@ -1771,6 +1776,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit', { path: { object_id: objectId }, body });
   }
 
+  /** Die Papiere einer ersetzten Rechnung ohne Nummer, mit der alten und der neuen Anschrift; nichts gespeichert. */
+  replacePreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Rechnung ersetzen ohne Mail – Gutschrift und neue Rechnung in einem Zug. */
+  replaceInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/replace'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/replace', { path: { object_id: objectId }, body });
+  }
+
   /** Die Papiere eines Storno ohne Nummer – Gutschriften, dann die Stornogebühr; nichts gespeichert. */
   cancelPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel/preview', { path: { object_id: objectId }, body });
@@ -1799,6 +1814,11 @@ class ApiClient {
   /** Die nächste Mahnung stellen ohne Mail – die Stufe ergibt sich. */
   issueReminder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder', { path: { object_id: objectId }, body });
+  }
+
+  /** «Nicht mahnen bis» an einer Rechnung – ohne Tag wird wieder gemahnt. */
+  pauseReminders(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/pause'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/pause', { path: { object_id: objectId }, body });
   }
 
   /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */

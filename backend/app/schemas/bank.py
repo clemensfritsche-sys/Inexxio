@@ -119,6 +119,7 @@ class SuggestionOut(BaseModel):
     pays: list[PaysIn]
     line: Optional[int] = None
     note: Optional[str] = None
+    other_name: bool = Field(False, description="Die Bank nennt einen anderen Namen als die Zahlung oder Rechnung – genau hinsehen.")
 
 
 class ExplainedOut(BaseModel):
@@ -167,7 +168,9 @@ class ExplainIn(BaseModel):
                                "bleibt der Rest an der letzten offen.")
     over: bool = Field(False, description="Bei 'invoice', wenn mehr bezahlt ist, als offen ist: 'true' = der Rest bleibt als "
                        "Guthaben an der letzten Rechnung stehen. Sonst wird abgewiesen – vielleicht fehlt eine Rechnung.")
-    line: Optional[int] = Field(None, description="Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).")
+    line: Optional[int] = Field(None, description="Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl). Bei "
+                                "'returned': die frühere Zeile, deren Betrag zurückkam (`id` aus `returns`) – was sie bezahlte, ist danach "
+                                "wieder offen.")
     amount: Optional[str] = Field(None, max_length=20, description="Nur wenn eine Rechnung in EUR vom CHF-Konto bezahlt ist: wie viel EUR.")
     note: Optional[str] = Field(None, max_length=_w.NOTE_MAX, description="Ein Satz dazu: wer, und wofür. Pflicht bei "
                                 + ", ".join(f"«{w.word}»" for w in _w.WORDS.values() if w.note) + ".")
@@ -207,3 +210,4 @@ class BankChoicesOut(BaseModel):
     payroll: bool = Field(description="Es passt eine Zahlungsdatei der Löhne.")
     invoices: list[InvoiceChoiceOut]
     lines: list[ChoiceOut]
+    returns: list[ChoiceOut] = Field(description="Frühere Zeilen mit demselben Betrag in der Gegenrichtung, die hier zurückkommen können.")

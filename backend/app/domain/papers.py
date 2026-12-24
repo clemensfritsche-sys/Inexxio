@@ -15,6 +15,11 @@ CREDIT_LEAD = ("Gerne schicken wir Ihnen die Gutschrift über {amount} zu unsere
 #: (``money.storno_lead``).
 STORNO_LEAD = "Wie besprochen haben wir den Auftrag storniert. {papers}.\n\n" + UNCLEAR
 
+#: Der Satz der Mail einer ersetzten Rechnung (``money.replace_lead``) – ``{credit}``: die Gutschrift liegt bei, ``{rest}``: was
+#: noch zu bezahlen ist.
+REPLACE_LEAD = ("Gerne schicken wir Ihnen unsere Rechnung neu. Sie ersetzt die Rechnung {invoice} vom {day}.{credit}{rest}\n\n"
+                + UNCLEAR)
+
 #: Die Rechnung über null ins Ausland (``money.paper_word``): ihr Wort, der Satz ihrer Mail und wie ihr Total heisst.
 PROFORMA_WORD = "Proforma-Rechnung"
 PROFORMA_LEAD = "Gerne schicken wir Ihnen die Proforma-Rechnung für den Zoll. Bezahlen müssen Sie nichts."

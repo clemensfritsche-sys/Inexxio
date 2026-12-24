@@ -26,9 +26,13 @@ const FRAME_STYLE =
   '<style>@media screen{body{padding:32px 0 48px}}' +
   '@media screen and (max-width:860px){body{padding:16px 16px 32px}}</style>';
 
-function framed(html: string): string {
+/** Eine ersetzte Rechnung fordert nichts mehr: ihr Zahlteil steht nicht mehr da, auch nicht im Druck. */
+const NO_SLIP = '<style>.slip{display:none!important}</style>';
+
+function framed(html: string, payable: boolean): string {
+  const style = payable ? FRAME_STYLE : FRAME_STYLE + NO_SLIP;
   const at = html.indexOf('</head>');
-  return at === -1 ? FRAME_STYLE + html : html.slice(0, at) + FRAME_STYLE + html.slice(at);
+  return at === -1 ? style + html : html.slice(0, at) + style + html.slice(at);
 }
 
 /**
@@ -40,15 +44,17 @@ function framed(html: string): string {
  * Vorlage trägt ihren A4-Druckstil selbst). **EIN Betrachter** für die Dokumentseite `/dokument`
  * und das ERP (`document-detail.DocumentPaper`: Datensatz, Entwurf, Vorschau eines Belegs).
  */
-export function Paper({ html, label, printable = true }: {
+export function Paper({ html, label, printable = true, payable = true }: {
   html: string; label: string;
   /** «Als PDF speichern» – nur ein ausgestelltes Papier, nie ein Entwurf oder eine Vorschau. */
   printable?: boolean;
+  /** `false`: ohne Zahlteil – eine ersetzte Rechnung auf der Seite des Links. */
+  payable?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Eine A4-Seite als Platz von Anfang an – der Inhalt verschiebt beim Laden nichts darunter.
   const [height, setHeight] = useState(1180);
-  const doc = useMemo(() => framed(html), [html]);
+  const doc = useMemo(() => framed(html, payable), [html, payable]);
 
   const measure = useCallback(() => {
     const body = frame.current?.contentDocument?.body;

@@ -21,7 +21,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { DraftSheet, Sheet } from '@/components/erp/document-draft';
 import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
-import { ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
+import { ReferenceField, ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { settleProposal } from '@/lib/assistant';
 import { leftOver } from '@/lib/proposal';
@@ -99,13 +99,27 @@ export function OwnershipChoice({ order, money }: { order: number; money: Money 
 /** **Die Knöpfe eines Papiers**: per Mail stellen (der eine schwarze Knopf), Vorschau, ohne Mail, Zurück.
  *  Rot gibt es hier nicht – auch nicht für «Endgültig …» (rot ist nur der Kopf des Auftrags, E5 Runde 2 C2).
  *  `send` · `issue` · `sure` ersetzen die Wörter (Gutschrift «freigeben», Storno «stornieren»). */
-export function PaperButtons({ word, busy, onMail, onLook, onIssue, onBack, send, issue, sure: sureWord }: {
+export function PaperButtons({ word, busy, onMail, onLook, onIssue, onBack, send, issue, sure: sureWord, halt }: {
   word: string; busy: boolean;
   /** Ohne `onMail` kein Senden – es entsteht kein Papier, das in eine Mail gehörte. */
   onMail?: () => void; onLook: () => void; onIssue: () => void; onBack?: () => void;
   send?: string; issue?: string; sure?: string;
+  /** Was dem Papier noch fehlt (der Satz des Servers) – dann stehen nur «Vorschau» und «Zurück» da. */
+  halt?: string | null;
 }) {
   const [sure, setSure] = useState(false);
+  if (halt) {
+    return (
+      <>
+        <GateLock sentence={halt} />
+        <div style={ROW}>
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onLook}
+            data-tip="Das Papier, wie es freigegeben würde – ohne Nummer"><Eye size={14} /> Vorschau</button>
+          {onBack && <BackButton onClick={onBack} />}
+        </div>
+      </>
+    );
+  }
   return (
     <div style={ROW}>
       {onMail && (
@@ -362,6 +376,10 @@ export function AcceptForm({ order, onDone }: { order: Order; onDone: () => void
 
 const SHARE = [{ value: 'percent', label: 'Prozent' }, { value: 'amount', label: 'Betrag' }];
 
+/** Der Halt ohne IBAN für Anzahlung, Teilrechnung und Stornogebühr – solange noch gar nichts bezahlt ist. */
+export const unpaidHalt = (money: Money): string | null =>
+  (Number(money.paid ?? 0) > 0 ? null : money.iban_why ?? null);
+
 /**
  * **Anzahlungs- oder Teilrechnung** – ein Anteil des Totals: Prozent ODER Betrag (brutto), bei der
  * Anzahlung vorbelegt mit der Anzahlung der angenommenen Offerte (D4); die Teilrechnung nennt ihren Leistungszeitraum.
@@ -376,13 +394,15 @@ export function PartForm({ order, money, kind, onDone }: {
   const amountPreset = kind === 'deposit' ? money.deposit_amount ?? null : null;
   const state = useDepositShare(preset, amountPreset);
   const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
+  const [reference, setReference] = useState(money.reference ?? '');
   const [paper, setPaper] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gestellt.');
   const mail = useOfferPaper(order);
   const word = PAPER_WORDS[kind];
   const { share, empty } = state;
-  const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }) };
+  const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }),
+    reference: reference.trim() || null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
   const look = async () => {
     setRefusal(null);
@@ -408,9 +428,10 @@ export function PartForm({ order, money, kind, onDone }: {
         info={preset != null || amountPreset != null ? 'Aus der Offerte.' : undefined}
         amountInfo={`Höchstens ${money.currency} ${formatAmount(money.billable)}; verteilt nach den Sätzen.`} />
       {kind === 'partial' && <ServiceDate service={service} setService={setService} />}
+      <ReferenceField value={reference} onChange={setReference} />
       {empty ? <div style={ROW}><Quiet>Zuerst den Anteil angeben.</Quiet><BackButton onClick={onDone} /></div> : (
-        <PaperButtons word={word} busy={busy} onBack={onDone}
-          onMail={() => mail({ paper: kind, ...share, ...(kind === 'partial' ? service : {}) })}
+        <PaperButtons word={word} busy={busy} onBack={onDone} halt={unpaidHalt(money)}
+          onMail={() => mail({ paper: kind, reference, ...share, ...(kind === 'partial' ? service : {}) })}
           onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {refusal && !['percent', 'amount'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
@@ -430,6 +451,8 @@ export const issueLabel = (money: Money) =>
 
 export function IssueForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const [service, setService] = useState<Service>(() => servicePeriod(order));
+  const [reference, setReference] = useState(money.reference ?? '');
+  const body = { ...serviceBody(service), reference: reference.trim() || null };
   const [paper, setPaper] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht gestellt.');
   const offer = useOfferPaper(order);
@@ -437,19 +460,20 @@ export function IssueForm({ order, money, onDone }: { order: Order; money: Money
   const word = money.invoice_word || PAPER_WORDS.invoice;
   if (!money.may_issue) return <GateLock sentence={money.why ?? ''} />;
   const look = async () => {
-    const res = await run(() => api.invoicePreview(order.object_id, serviceBody(service)));
+    const res = await run(() => api.invoicePreview(order.object_id, body));
     if (res) setPaper(res.html);
   };
   const issue = async () => {
     // Die Antwort lädt den Auftrag nach (`feed.TOUCHES`): danach steht die Rechnung da.
-    const res = await run(() => api.issueInvoice(order.object_id, serviceBody(service)));
+    const res = await run(() => api.issueInvoice(order.object_id, body));
     if (res) onDone();
   };
   return (
     <div style={FORM}>
       <ServiceDate service={service} setService={setService} />
-      <PaperButtons word={word} busy={busy} onBack={onDone} send={issueLabel(money)}
-        onMail={() => offer({ ...service, word, lead: money.invoice_lead ?? undefined })}
+      <ReferenceField value={reference} onChange={setReference} />
+      <PaperButtons word={word} busy={busy} onBack={onDone} send={issueLabel(money)} halt={money.iban_why}
+        onMail={() => offer({ ...service, reference, word, lead: money.invoice_lead ?? undefined })}
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
       {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}

@@ -53,6 +53,14 @@ STAMPS: list[Callable[[Session, Document], Optional[str]]] = []
 SPENT: list[Callable[[Session, Document], Optional[str]]] = []
 
 
+#: ►► **Papiere, die nur von Hand unterschrieben gelten** (die Jahresrechnung) – die Unterschrift kommt mit dem Scan, nie im ERP. ◄◄
+BY_HAND: list[Callable[[Session, Document], bool]] = []
+
+
+def by_hand(db: Session, doc: Document) -> bool:
+    return any(fn(db, doc) for fn in BY_HAND)
+
+
 def spent(db: Session, doc: Document) -> bool:
     return any(fn(db, doc) for fn in SPENT)
 

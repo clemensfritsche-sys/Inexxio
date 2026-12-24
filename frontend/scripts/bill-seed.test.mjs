@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { seeded, withParty, doubtsLeft, spot } = await load('components/erp/order/bill-seed.ts');
+const { seeded, withParty, doubtsLeft, spot, readOn } = await load('components/erp/order/bill-seed.ts');
 const doc = (over = {}) => ({ object_id: 1, name: 'Hydro AG RE-7', read: { reference: 'RE-7', billed_on: '03.12.2026',
   currency: 'CHF', net_normal: '400.00', tax_normal: '32.40' }, doubts: {}, cost_kind: 'rent',
   supplier: { object_id: 9, name: 'Hydro AG', why: 'gleicher Name' }, ...over });
@@ -22,6 +22,11 @@ test('gelesen und erkannt steht alles da – Lieferant, Kostenart, Betrag, MWST'
   assert.equal(seeded(doc(), true).costKind, '');                      // am Auftrag gibt es keine Kostenart
   const none = seeded(doc({ supplier: null, cost_kind: null, read: {} }), false);
   assert.deepEqual([none.party, none.costKind, none.lines[0].price], [null, '', '']);
+});
+
+test('ein gelesenes Datum steht, wie es gedruckt ist – der 5. Januar ist nie der 1. Mai', () => {
+  assert.deepEqual(['05.01.2027', '2027-01-05', '21.12.2026', 'unlesbar', null].map(readOn),
+    ['vom 05.01.2027', 'vom 05.01.2027', 'vom 21.12.2026', 'vom unlesbar', null]);
 });
 
 test('ein anderer Lieferant nimmt die vorgeschlagene Kostenart mit – eine selbst gewählte bleibt', () => {

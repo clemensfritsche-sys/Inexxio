@@ -1,4 +1,4 @@
-import { parseDay } from '@/lib/when';
+import { day, parseDay } from '@/lib/when';
 import { COST_KINDS, PURCHASE_CODES, type CostKind, type PurchaseCode } from '@/lib/vocab';
 import type { OpenBillDoc } from '@/types';
 import type { Choice } from '@/lib/find';
@@ -16,7 +16,10 @@ export interface BillForm { number: string; day: string; due: string; currency: 
 export const CODES: PurchaseCode[] = (Object.keys(PURCHASE_CODES) as PurchaseCode[]).filter((c) => c !== 'import');
 
 /** Ein gelesenes Datum («21.12.2026» oder schon ISO) → ISO; unlesbar → leer. */
-const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : parseDay(t) ?? '');
+export const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : parseDay(t) ?? '');
+
+/** Ein gelesenes Datum als Zusatz einer Zeile («vom 05.01.2027») – nie über `day()` allein: das läse «05.01.» als 1. Mai. */
+export const readOn = (t?: string | null) => (t ? `vom ${isoOf(t) ? day(isoOf(t)) : t}` : null);
 
 /**
  * ►►► **Was gelesen und erkannt ist → die Vorbelegung der Maske.** ◄◄◄ Je Satz mit Netto eine Position, die gedruckte
@@ -57,6 +60,15 @@ export function withParty(form: BillForm, doc: OpenBillDoc, party: number | null
 export function doubtsLeft(doubts: Record<string, string>, patch: Partial<BillForm>): Record<string, string> {
   const left = Object.entries(doubts).filter(([field]) => !(field in patch));
   return left.length === Object.keys(doubts).length ? doubts : Object.fromEntries(left);
+}
+
+/** Wie ein Feld der Abweisung in der Maske heisst, wo es anders heisst als am Server. */
+const FORM_NAME: Record<string, keyof BillForm> = { due_on: 'due', pay_reference: 'payRef', cost_kind: 'costKind' };
+
+/** Trifft die Änderung das abgewiesene Feld (`lines.0.price` → `lines`)? Dann ist sein Satz überholt. */
+export function answers(field: string | null | undefined, patch: Partial<BillForm>): boolean {
+  const head = field?.split('.')[0] ?? '';
+  return (FORM_NAME[head] ?? head) in patch;
 }
 
 /** Wo ein Feld der Abweisung in der Maske steht (`data-at`, sonst `name`) – vom Genauen zum Ganzen: `lines.0.price` → `lines.0` → `lines`. */

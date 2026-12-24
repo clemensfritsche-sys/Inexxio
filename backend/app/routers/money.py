@@ -13,11 +13,11 @@ from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
     AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, ConfirmIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
-    LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
-    PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
+    LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PauseIn, PaymentIn, PeriodIn,
+    PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReplaceIn, ReplacePreviewOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, expenses, fx, invoices, ledger_close, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import bank_file, credits, expenses, fx, invoices, ledger_close, money, offers, payments, periods, reminders, replacing, sites, stripe_pay
 from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
@@ -181,6 +181,22 @@ def credit_release(object_id: int, data: CreditIn, db: Session = DB,
     return invoices.issued_out(db, event)
 
 
+@router.post("/orders/{object_id}/money/replace/preview", response_model=ReplacePreviewOut,
+             openapi_extra={"x-draft": True})
+def replace_preview(object_id: int, data: ReplaceIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)):
+    """Die Papiere einer ersetzten Rechnung, wie sie entstünden (die neue Rechnung und die Gutschrift), mit der alten und der neuen Anschrift – ohne Nummer; nichts gespeichert."""
+    return replacing.preview(db, user, object_id, data)
+
+
+@router.post("/orders/{object_id}/money/replace", response_model=CancelOut)
+def replace_release(object_id: int, data: ReplaceIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)):
+    """Eine Rechnung ersetzen, wenn Anschrift, Firma oder privat oder die Referenz des Kunden nicht stimmt: ganze Gutschrift und neue Rechnung mit denselben Positionen, Preisen und Kurs in einem Zug, bezahlt bleibt bezahlt – ohne Mail (senden über eine Mail mit `paper` 'replace')."""
+    docs = replacing.release(db, user, object_id, data)
+    return {"documents": [d.object_id for d in docs], "money": money.view(db, object_id, user)}
+
+
 @router.post("/orders/{object_id}/money/cancel/preview", response_model=CancelPreviewOut,
              openapi_extra={"x-draft": True})
 def cancel_preview(object_id: int, data: CancelIn, db: Session = DB,
@@ -231,6 +247,14 @@ def reminder_release(object_id: int, data: ReminderIn, db: Session = DB,
                      user: UserProfile = Depends(require_employee)):
     """Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder')."""
     reminders.release(db, user, object_id, data)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/reminder/pause", response_model=MoneyOut)
+def reminder_pause(object_id: int, data: PauseIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """«Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt."""
+    reminders.pause(db, user, object_id, data)
     return money.view(db, object_id, user)
 
 

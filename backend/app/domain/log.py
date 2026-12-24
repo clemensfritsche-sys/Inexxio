@@ -69,7 +69,7 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Der Widerruf einer Zusage (Richtlinie 2011/83/EU Art. 11a)
                "withdrawals",
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
-               "credit_lines", "cancellations", "reminders",
+               "credit_lines", "cancellations", "reminders", "reminder_pauses",
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
                "fx_rates",
                # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
@@ -252,6 +252,10 @@ OBJECT: dict[str, str | None] = {
                   "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
                   "LEFT JOIN orders o ON o.id = v.order_id "
                   "WHERE e.id = ($1->>'money_event_id')::bigint"),
+    "reminder_pauses": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                        "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                        "LEFT JOIN orders o ON o.id = v.order_id "
+                        "WHERE e.id = ($1->>'money_event_id')::bigint"),
 }
 
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
@@ -329,6 +333,7 @@ TABLE_WORDS: dict[str, str] = {
     "credit_lines": "Gutschrift je Position",
     "cancellations": "Storno",
     "reminders": "Mahnung",
+    "reminder_pauses": "Nicht mahnen bis",
     "fx_rates": "Kurs",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",

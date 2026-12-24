@@ -5,6 +5,7 @@ Seiten steht wörtlich im Handbuch der SIX (Version 2.3, Ziff. 3.11)."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 from datetime import date
 from decimal import Decimal
@@ -18,7 +19,9 @@ from app.core.actor import act
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.domain import bank as rules
+from app.domain import camt
 from app.domain import competences as comp
+from app.domain import money
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import BankAccount, BankLine, BankStatement, Document, MoneyEvent
@@ -227,8 +230,8 @@ def test_b5_a_batch_gives_a_line_each_and_b6_without_details_one(db, staff, firm
     raw = auszug("2027-01-05", "2027-01-06", "0", "380", ntry("180.00", "2027-01-05", own="E1", txs=three),
                  ntry("200.00", "2027-01-06", own="E2"))
     read(db, staff, firm, raw)
-    assert [(x.amount, x.key, x.party) for x in db.query(BankLine).order_by(BankLine.id)] == [
-        (D("100.00"), "T1", "A"), (D("50.00"), "T2", "B"), (D("30.00"), "T3", None), (D("200.00"), "E2-1", None)]
+    assert [(x.amount, camt.shown_key(x.key), x.party) for x in db.query(BankLine).order_by(BankLine.id)] == [
+        (D("100.00"), "T1", "A"), (D("50.00"), "T2", "B"), (D("30.00"), "T3", None), (D("200.00"), "E2", None)]
     # Der Monat bringt dieselbe Sammelbuchung ohne Einzelheiten: nichts Neues.
     month = auszug("2027-01-01", "2027-01-31", "0", "380", ntry("180.00", "2027-01-05", own="E1"),
                    ntry("200.00", "2027-01-06", own="E2"))
@@ -252,12 +255,89 @@ def test_b7_a_reversal_is_its_own_line_and_never_a_payment(db, staff, firm):
                  ntry("-1037.76", "2027-01-06", own="E1", txs=[tx("1037.76", own="G1", ref=_qrr(nr), name="Muster AG", ind="DBIT")
                                                                 .replace("Cdtr>", "Dbtr>")], back=True))
     rows = rules.statements(raw)[0].lines
-    assert [(x.amount, x.key, x.reversal, x.party) for x in rows] == [
-        (D("1037.76"), "G1", False, "Muster AG"), (D("-1037.76"), "G1-R", True, "Muster AG")]
+    assert [(x.amount, camt.shown_key(x.key), x.reversal, x.party) for x in rows] == [
+        (D("1037.76"), "G1", False, "Muster AG"), (D("-1037.76"), "G1", True, "Muster AG")]
     out = bank_file.preview(db, staff, firm.object_id, raw)
     assert len(out["rows"]) == 1 and out["debits"] == []
-    assert out["notes"] == ["Storno der Bank vom 06.01.2027: CHF −1'037.76, Muster AG. Ist die Zahlung gebucht, bitte von "
-                            "Hand gegenbuchen."]
+    assert out["notes"] == ["Storno der Bank vom 06.01.2027: CHF −1'037.76, Muster AG. Unter «Bank» als "
+                            "«Zurückgekommen» erklären: was damit bezahlt war, ist danach wieder offen."]
+
+
+# ── Eine Buchung, ein Schlüssel: Zahlung und Zeile, in jeder Datei ───────────────────────────────────
+
+def _together(*raws):
+    """Mehrere Auszüge in einer Datei."""
+    parts = [re.search(r"<Stmt>.*</Stmt>", r.decode(), re.S).group(0) for r in raws]
+    return raws[0].decode().replace(parts[0], "".join(parts)).encode()
+
+
+def _paid(nr, day, amount, own):
+    return ntry(amount, day, own=own, txs=[tx(amount, ref=_qrr(nr), own=f"T{own}", name="Muster AG")])
+
+
+def _booked_like_the_bank(db, staff, firm, amounts_):
+    """Je Bankzeile genau eine Zahlung mit ihrem Schlüssel, und nichts bleibt zu klären."""
+    lines = {x.key: x.amount for x in db.query(BankLine)}
+    paid = {e.reference: payments.gross_of(payments.lines_by_event(db, [e])[e.id])
+            for e in db.query(MoneyEvent).filter(MoneyEvent.kind == money.PAYMENT)}
+    assert sorted(lines.values()) == sorted(map(D, amounts_)) and paid == lines
+    assert bank_explain.open_lines(db, firm.object_id) == []
+    assert [f.violations for f in invariants.run(db, only={"I39", "I40", "I41"}) if not f.ok] == []
+
+
+def test_overlapping_statements_in_one_file_book_each_payment_once(db, staff, firm):
+    """Bug-Form: gezählt wurde je Datei – die Gutschrift, die zwei Auszüge nennen, war zweimal bezahlt."""
+    _, nr = _invoice(db, staff)
+    first, second = _paid(nr, "2026-11-10", "100.00", "A"), _paid(nr, "2026-11-11", "50.00", "B")
+    raw = _together(auszug("2026-11-01", "2026-11-10", "0", "100.00", first),
+                    auszug("2026-11-10", "2026-11-11", "0", "150.00", first, second, nr=2))
+    assert [r["state"] for r in bank_file.preview(db, staff, firm.object_id, raw)["rows"]] == ["matched"] * 2
+    assert read(db, staff, firm, raw)["booked"] == 2
+    _booked_like_the_bank(db, staff, firm, ["100.00", "50.00"])
+    assert read(db, staff, firm, raw, "nochmals.xml")["booked"] == 0
+
+
+@pytest.mark.parametrize("amounts_", [("100.00", "50.00"), ("50.00", "50.00")])
+def test_one_reference_on_two_days_is_two_payments_in_any_file(db, staff, firm, amounts_):
+    """Dieselbe Referenz an zwei Tagen, in zwei Tagesauszügen einer Datei; danach der Monat in anderer Reihenfolge und die Anzeige."""
+    _, nr = _invoice(db, staff)
+    a, b = (_paid(nr, f"2026-11-1{i}", x, "S") for i, x in enumerate(amounts_))
+    total = str(sum(map(D, amounts_)))
+    raw = _together(auszug("2026-11-10", "2026-11-10", "0", amounts_[0], a), auszug("2026-11-11", "2026-11-11", amounts_[0], total, b, nr=2))
+    assert read(db, staff, firm, raw)["booked"] == 2
+    _booked_like_the_bank(db, staff, firm, amounts_)
+    assert read(db, staff, firm, auszug("2026-11-01", "2026-11-30", "0", total, b, a, nr=3), "monat.xml")["booked"] == 0
+    assert read(db, staff, firm, _notice(b, a), "anzeige.xml")["booked"] == 0
+    _booked_like_the_bank(db, staff, firm, amounts_)
+
+
+def _notice(*entries):
+    """Eine Anzeige camt.054 mit denselben Buchungen."""
+    return (f'<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08"><BkToCstmrDbtCdtNtfctn><Ntfctn>'
+            f'<Acct><Id><IBAN>{IBAN}</IBAN></Id></Acct>{"".join(entries)}</Ntfctn></BkToCstmrDbtCdtNtfctn></Document>').encode()
+
+
+def test_the_notice_first_then_the_statement(db, staff, firm):
+    """Zuerst camt.054, dann der Auszug: die Zahlung steht an ihrer Zeile, nichts ist doppelt."""
+    _, nr = _invoice(db, staff)
+    twins = [tx("100.00", ref=_qrr(nr), own="S", name="A"), tx("100.00", ref=_qrr(nr), own="S", name="B"), tx("40.00", ref=_qrr(nr), own="S")]
+    entry, turned = (ntry("240.00", "2026-11-05", own="E1", txs=t) for t in (twins, twins[::-1]))
+    assert read(db, staff, firm, _notice(entry), "anzeige.xml")["booked"] == 3
+    assert read(db, staff, firm, auszug("2026-11-01", "2026-11-30", "0", "240.00", turned))["booked"] == 0
+    _booked_like_the_bank(db, staff, firm, ["100.00", "100.00", "40.00"])
+
+
+def test_a_known_reference_with_another_day_asks_first(db, staff, firm):
+    """Die Bank nennt eine gebuchte Referenz mit anderem Tag: dieselbe Zahlung oder eine zweite? Ein Mensch entscheidet, gebucht wird nichts."""
+    _, nr = _invoice(db, staff)
+    a, b = _paid(nr, "2026-11-10", "100.00", "S"), _paid(nr, "2026-11-11", "100.00", "S")
+    read(db, staff, firm, _notice(a), "a.xml")
+    row, = bank_file.preview(db, staff, firm.object_id, _notice(b))["rows"]
+    assert row["state"] == "maybe" and "«TS»" in row["reason"] and "~" not in row["reason"]
+    assert read(db, staff, firm, _notice(b), "b.xml")["booked"] == 0
+    # Stehen beide in derselben Datei, sind es zwei.
+    assert [r["state"] for r in bank_file.preview(db, staff, firm.object_id, _notice(a, b))["rows"]] == ["known", "matched"]
+    assert bank_file.book(db, staff, firm.object_id, _notice(b), "b.xml", also=[row["key"]])["booked"] == 1
 
 
 def test_b8_a_foreign_account_is_refused(db, staff, firm):
@@ -304,7 +384,7 @@ def test_a_payment_booked_from_the_file_shows_at_its_line(db, staff, firm):
     raw = auszug("2026-12-20", "2026-12-20", "0", "1037.76",
                  ntry("1037.76", "2026-12-20", own="E1", txs=[tx("1037.76", own="G1", ref=_qrr(nr))]))
     assert read(db, staff, firm, raw)["booked"] == 1
-    event = db.query(MoneyEvent).filter(MoneyEvent.reference == "G1").one()
+    event = db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("G1" + camt.MARK)).one()
     row, = bank_explain.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-12")
     assert row["journal_no"] == event.journal_no and row["amount"] == D("1037.76")
     assert bank_explain.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-11") == []
@@ -384,3 +464,73 @@ def test_i39_the_lines_add_up_to_the_balance(db, staff, firm):
     db.execute(text("INSERT INTO bank_lines (account_id, statement_id, entry, position, key, booked_on, value_on, amount, reversal) "
                     "SELECT account_id, id, 'x', 1, 'x', end_on, end_on, 1, false FROM bank_statements"))
     assert check.fn(db)
+
+
+# ── Dieselbe Zahlung unter anderem Schlüssel ──────────────────────────────────────────────────────
+
+def test_a_payment_the_bank_names_differently_asks_first(db, staff, firm):
+    """Die Referenz der einzelnen Zahlung steht nur in der Anzeige: ihr Schlüssel ist ein anderer als im Auszug. Bug-Form: solange die
+    Rechnung offen war, buchte der Auszug dieselbe Zahlung noch einmal."""
+    _, nr = _invoice(db, staff)
+    day = "2026-11-05"
+    a, b = (ntry("100.00", day, own=own, txs=[tx("100.00", ref=_qrr(nr), own=t, name="A")]) for own, t in (("E1", "T1"), ("E2", "T2")))
+    plain = [ntry("100.00", day, own=own, txs=[tx("100.00", ref=_qrr(nr), name="A")]) for own in ("E1", "E2")]
+    assert read(db, staff, firm, _notice(a), "a.xml")["booked"] == 1
+    asked = bank_file.book(db, staff, firm.object_id, auszug("2026-11-01", "2026-11-10", "0", "200.00", *plain), "m.xml")
+    # Eine der zwei ist schon gebucht: eine Frage, nicht zwei.
+    assert [r["state"] for r in asked["rows"]] == ["maybe", "matched"] and "Bankdatei" in asked["rows"][0]["reason"]
+    # Stehen beide Schlüssel in derselben Datei, sind es zwei Zahlungen; ein anderer Tag auch.
+    late = ntry("100.00", "2026-11-06", own="E3", txs=[tx("100.00", ref=_qrr(nr), own="T3", name="A")])
+    assert [r["state"] for r in bank_file.preview(db, staff, firm.object_id, _notice(late))["rows"]] == ["matched"]
+    assert [r["state"] for r in bank_file.preview(db, staff, firm.object_id, _notice(a, plain[1], b))["rows"]] == ["known", "known", "matched"]
+
+
+def test_a_spread_batch_asks_when_its_details_arrive(db, staff, firm):
+    """Die Sammelzeile des Auszugs ist auf zwei Rechnungen verteilt, danach kommt die Anzeige mit den Einzelheiten."""
+    (v1, n1), (v2, n2) = _invoice(db, staff), _invoice(db, staff)
+    day, sums = "2026-11-05", [payments.balance_of(db, v1).open, D("40.00")]
+    total = str(sum(sums))
+    read(db, staff, firm, auszug("2026-11-01", "2026-11-10", "0", total, ntry(total, day, own="S1")))
+    line = db.query(BankLine).one()
+    bank_explain.explain(db, staff, firm.object_id, line.id, bank_explain.Ask(
+        word="invoice", events=[], pays=[{"voucher": v.id, "bill": None} for v in (v1, v2)]))
+    details = [tx(str(x), ref=_qrr(n), own=f"T{n}", name="A") for x, n in zip(sums, (n1, n2))]
+    out = bank_file.book(db, staff, firm.object_id, _notice(ntry(total, day, own="S1", txs=details)), "e.xml")
+    assert out["booked"] == 0 and [r["state"] for r in out["rows"]] == ["unmatched", "maybe"]
+
+
+def test_a_month_in_another_order_is_the_same_month_without_references(db, staff, firm):
+    """Ohne Referenz der Bank zählt eine gleiche Einzelheit («-2»); an der Buchung selbst zählt sie nicht mit."""
+    day = "2026-11-05"
+    one = ntry("100.00", day, txs=[tx("100.00", name="A")])
+    two = ntry("150.00", day, txs=[tx("100.00", name="A"), tx("50.00", name="B")])
+    period = ("2026-11-01", "2026-11-10", "0", "250.00")
+    read(db, staff, firm, auszug(*period, one, two))
+    keys = sorted(x.key for x in db.query(BankLine))
+    again = auszug(*period, two, one, ident="Monat")
+    assert read(db, staff, firm, again, "monat.xml")["statements"][0]["new"] == 0
+    assert sorted(x.key for x in rules.statements(again)[0].lines) == keys and len(set(keys)) == 3
+
+
+def test_a_reference_typed_by_hand_after_the_file_is_known(db, staff, firm):
+    """Die Bankdatei buchte «TT77»; von Hand mit derselben Referenz ist es dieselbe Zahlung."""
+    voucher, nr = _invoice(db, staff)
+    read(db, staff, firm, _notice(_paid(nr, "2026-11-05", "100.00", "T77")))
+    with pytest.raises(Conflict) as e:
+        payments.record(db, staff, voucher, day=date(2026, 11, 5), amount=D("100.00"), method="bank", reference="TT77")
+    assert e.value.field == "reference" and "«TT77»" in e.value.detail
+    payments.record(db, staff, voucher, day=date(2026, 11, 5), amount=D("100.00"), method="bank", reference="TT7")
+
+
+def test_without_references_the_running_number_of_the_file_is_no_key_but_the_account_is(db, staff, firm):
+    """Eine Bank nummeriert die Buchungen je Datei (``NtryRef``): dieselbe hiess im Monatsauszug anders und war doppelt. Zwei Konten mit
+    derselben Bewegung sind dagegen zwei Buchungen: die zweite galt als schon gebucht."""
+    _, nr = _invoice(db, staff)
+    a, b = (ntry("100.00", d, txs=[tx("100.00", ref=_qrr(nr), name="A")]) for d in ("2026-11-04", "2026-11-05"))
+    count = lambda entry, n: entry.replace("<Ntry>", f"<Ntry><NtryRef>{n}</NtryRef>")  # noqa: E731
+    assert read(db, staff, firm, auszug("2026-11-05", "2026-11-05", "100.00", "200.00", count(b, 1)))["booked"] == 1
+    month = auszug("2026-11-04", "2026-11-05", "0", "200.00", count(a, 1), count(b, 2), ident="Monat")
+    assert read(db, staff, firm, month, "m.xml")["booked"] == 1
+    bank.add_account(db, staff, firm.object_id, OTHER, "CHF")
+    other = auszug("2026-11-05", "2026-11-05", "0", "100.00", count(b, 1), iban=OTHER)
+    assert [r["state"] for r in bank_file.preview(db, staff, firm.object_id, other)["rows"]] == ["maybe"]
