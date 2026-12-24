@@ -29,10 +29,10 @@ declare module '@tanstack/react-query' {
 export function newQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
-      // **Eine abgewiesene Prüfung ist eine Antwort, kein Ausfall** (`useDebouncedQuery`, 422):
+      // **Eine abgewiesene Prüfung ist eine Antwort, kein Ausfall** (`useDebouncedQuery`; 422 vom Schema, 400 von der Fachschicht):
       // ihr Satz steht am Feld, nicht unten als «Nicht geladen».
       onError: (e, query) => {
-        if (query.queryKey[0] === 'check' && e instanceof ApiError && e.status === 422) return;
+        if (query.queryKey[0] === 'check' && e instanceof ApiError && (e.status === 422 || e.status === 400)) return;
         tell(query.meta?.what ?? 'Daten')(e);
       },
     }),

@@ -20,7 +20,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
-import { CODES, doubtsLeft, seeded, spot, withParty, type BillForm, type LineDraft } from './bill-seed';
+import { CODES, doubtsLeft, seeded, spot, withKind, withParty, type BillForm, type LineDraft } from './bill-seed';
 import { HOME, findPayers } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 
@@ -175,7 +175,7 @@ function BillHead({ place, form, change, at, doc, doubt, hint }: {
       {!place.order && (
         <div data-at="cost_kind">
           <SearchSelect label="Kostenart" required value={form.costKind} options={COST_OPTIONS}
-            placeholder="Wofür ging das Geld?" onChange={(costKind) => change({ costKind })} />
+            placeholder="Wofür ging das Geld?" onChange={(costKind) => change(withKind(form, costKind))} />
           {suggested && !!form.costKind && form.costKind === doc.cost_kind
             && <Quiet>Vorgeschlagen: wie bei der letzten Rechnung dieses Lieferanten.</Quiet>}
           {at('cost_kind') && <ErrorText msg={at('cost_kind')!} />}

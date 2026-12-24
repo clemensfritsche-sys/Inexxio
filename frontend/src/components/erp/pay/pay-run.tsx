@@ -72,7 +72,9 @@ function CalcLines({ title, lines, sign }: { title: string; lines: CalcLine[]; s
       {lines.map((l, i) => (
         <LedgerRow key={i} ident={l.note ? `${l.word}${SEP}${l.note}` : l.word}
           meta={l.base != null ? `${formatAmount(l.base)}${l.rate != null ? ` × ${l.rate} %` : ''}` : undefined}
-          amount={<Amount value={l.amount} sign={sign} weight={500} />} />
+          // Ein Abzug mit Minus kommt zurück (Nachlauf) – er steht als Plus da, nie mit zwei Vorzeichen.
+          amount={sign && Number(l.amount) < 0 ? <Amount value={-Number(l.amount)} weight={500} />
+            : <Amount value={l.amount} sign={sign} weight={500} />} />
       ))}
     </div>
   );
@@ -89,9 +91,9 @@ function PersonState({ p }: { p: PayRunPerson }) {
   if (p.halts.length) return <Pill tone="danger" label="Hält an" />;
   if (p.released && p.changed) return <Pill tone="pending" label="Geändert" tip="Freigegeben, aber die Rechnung ist heute anders – neu freigeben." />;
   if (p.released) return <SlipState state={p.released.state} />;
-  if (p.kind === 'late') return <Pill tone="pending" label="Nachlauf"
+  if (p.kind === 'late') return <Pill tone="neutral" label="Vorschau"
     tip="Der Unterschied zu dem, was beim Austritt schon abgerechnet ist – freigeben und mit eigener Zahlungsdatei auszahlen." />;
-  if (final) return <Pill tone="neutral" label="Schlussabrechnung" tip={`Austritt am ${day(final.exit_day)} – eigene Zahlungsdatei.`} />;
+  if (final) return <Pill tone="neutral" label="Vorschau" tip={`Austritt am ${day(final.exit_day)} – eigene Zahlungsdatei.`} />;
   return <Pill tone="neutral" label="Vorschau" />;
 }
 
@@ -102,7 +104,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
   return (
     <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
       <FactLine title={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline', minWidth: 0 }}>
-          <ObjId value={p.object_id} /><span style={{ color: 'var(--fg-1)' }}>{p.name}</span></span>}
+          <ObjId value={p.object_id} /><span style={{ color: 'var(--fg-1)' }}>{p.name}{p.kind !== 'regular' && `${SEP}${SLIP_KIND[p.kind]}`}</span></span>}
         state={<PersonState p={p} />}
         value={c ? <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>
           Brutto {formatAmount(c.gross)}{SEP}Abzüge {formatAmount(c.deductions)}{SEP}Netto {formatAmount(c.net)}</span> : undefined}
