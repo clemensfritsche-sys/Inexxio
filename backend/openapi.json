@@ -3293,7 +3293,7 @@
           "public"
         ],
         "summary": "Sign",
-        "description": "**Unterschreiben** – endgültig.",
+        "description": "**Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail.",
         "operationId": "sign_api_v1_public_document__token___nr__sign_post",
         "security": [
           {
@@ -19129,6 +19129,26 @@
         "title": "AcceptanceOut",
         "description": "Die Zusage – genau eine je Beleg."
       },
+      "AccountNoteOut": {
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "description": "Ja: der Lieferant hatte bisher andere Konten (Warnung, vor dem Zahlen anrufen). Nein: es ist noch keines bekannt."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed",
+          "text"
+        ],
+        "title": "AccountNoteOut",
+        "description": "Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht."
+      },
       "AddressIn": {
         "properties": {
           "account": {
@@ -21863,6 +21883,17 @@
             ],
             "title": "Party Hint",
             "description": "Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre."
+          },
+          "account_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das gelesene Konto ist bei diesem Lieferanten neu – keine Sperre; leer = es ist bekannt oder keines gelesen."
           },
           "due_on": {
             "type": "string",
@@ -34564,6 +34595,17 @@
             ],
             "title": "Cost Kind",
             "description": "An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag."
+          },
+          "account_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das gelesene Konto ist beim vorgeschlagenen Lieferanten neu – leer = es ist bekannt oder keines gelesen."
           }
         },
         "type": "object",
@@ -36539,6 +36581,12 @@
             ],
             "title": "Chf",
             "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.",
+            "default": false
           }
         },
         "type": "object",
@@ -36613,6 +36661,12 @@
             ],
             "title": "Chf",
             "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.",
+            "default": false
           },
           "pays": {
             "anyOf": [

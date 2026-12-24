@@ -1295,7 +1295,7 @@ export interface paths {
         put?: never;
         /**
          * Sign
-         * @description **Unterschreiben** – endgültig.
+         * @description **Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail.
          */
         post: operations["sign_api_v1_public_document__token___nr__sign_post"];
         delete?: never;
@@ -6524,6 +6524,19 @@ export interface components {
             withdrawn_by?: string | null;
         };
         /**
+         * AccountNoteOut
+         * @description Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht.
+         */
+        AccountNoteOut: {
+            /**
+             * Changed
+             * @description Ja: der Lieferant hatte bisher andere Konten (Warnung, vor dem Zahlen anrufen). Nein: es ist noch keines bekannt.
+             */
+            changed: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * AddressIn
          * @description **Eine Anschrift im Adressbuch** – anlegen oder ändern (nur Gesendetes wirkt).
          *
@@ -7839,6 +7852,8 @@ export interface components {
              * @description Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre.
              */
             party_hint?: string | null;
+            /** @description Das gelesene Konto ist bei diesem Lieferanten neu – keine Sperre; leer = es ist bekannt oder keines gelesen. */
+            account_note?: components["schemas"]["AccountNoteOut"] | null;
             /**
              * Due On
              * Format: date
@@ -13969,6 +13984,8 @@ export interface components {
              * @description An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag.
              */
             cost_kind?: string | null;
+            /** @description Das gelesene Konto ist beim vorgeschlagenen Lieferanten neu – leer = es ist bekannt oder keines gelesen. */
+            account_note?: components["schemas"]["AccountNoteOut"] | null;
         };
         /**
          * OpenImportDocOut
@@ -14910,6 +14927,12 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PaymentOutIn
@@ -14946,6 +14969,12 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: derselbe Betrag ist in diesen Tagen schon gebucht) beantwortet ist und es wirklich eine zweite Zahlung ist.
+             * @default false
+             */
+            sure: boolean;
             /**
              * Pays
              * @description Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
