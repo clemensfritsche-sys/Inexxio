@@ -62,9 +62,13 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
   bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene
   Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht.
+- **Nach einer Zusage über den Link** geht gleich eine Mail an die hinterlegte Adresse der Partei (`services/acknowledge`, über
+  `outbox`, genau einmal, in ihrer Sprache, ohne Link und ohne Papier): Nummer der Offerte, Name, Tag und Uhrzeit, «Stimmt das
+  nicht, melden Sie sich». Ohne E-Mail keine Mail; scheitert sie, gilt die Zusage (Meldung). «Zusage erfassen» von Hand sendet keine.
 - **Links, die für die Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu.
 - **Eine Zahlung von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung
-  schon erfasst sein könnte (`maybe`); eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
+  schon erfasst sein könnte (`maybe`). Von Hand fragt sie ebenso: derselbe Betrag am selben Beleg innert 7 Tagen ist 409 `ask`
+  am Feld `sure` (`payments.twin_question`), «Trotzdem buchen» bucht; eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
 - **Eine Vorauszahlung in EUR mit Schweizer MWST** rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht
   im Ereignis; ohne Steuer gilt der Bankkurs.
 - **Eine Einfuhr** wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar
@@ -101,6 +105,8 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   gutgeschriebene Anzahlung oder Teilrechnung, je samt ihren Gutschriften. Nach dem Ersetzen lässt sich ein Zuviel darum behalten wie vorher,
   und Geld nach der gutgeschriebenen Anzahlung ist wieder eine Vorauszahlung mit Quittung. War die Anzahlung bezahlt oder ist der Auftrag
   storniert, zählt sie weiter: das Geld gehört dann der Partei.
+- **Das Zahlfeld** gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
+  derselben Rechnung.
 - **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
   Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
   das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.
@@ -212,7 +218,10 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   (`domain/bill_reading`, je Satz und gegen das Total, 0.05): geht genau eine Lesart auf, gilt sie, sonst bleibt das
   Feld leer mit «Bitte prüfen»; Lieferant (MWST-Nummer, dann IBAN früherer Rechnungen, dann exakter Name – nur wenn es
   genau einer ist, `services/bill_supplier`) und die Kostenart seiner letzten Rechnung sind vorbelegt, die Vorschau
-  steht beim Öffnen da, sobald Lieferant und Kostenart erkannt sind; gebucht wird nie von selbst), Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
+  steht beim Öffnen da, sobald Lieferant und Kostenart erkannt sind; gebucht wird nie von selbst). **Das gelesene Konto** steht
+  am Buchungsblatt; ist es ein anderes als auf allen gebuchten Rechnungen dieses Lieferanten, steht dort rot «Anderes Konto als
+  bisher …», beim ersten Konto ein ruhiger Satz, bei einem bekannten (auch QR-IBAN, auch mehrere) nichts
+  (`bill_supplier.account_note`; keine Sperre, gebucht ist es bekannt; den QR-Code liest das ERP nicht). Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
   `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten,
   eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`),
   Journal, Periode, Kurs;

@@ -199,7 +199,8 @@
   hinterlegt der Admin an der Gesellschaft (`company_settings.pay_checker_object_id`, mit E-Mail, auch von aussen,
   `PUT /erp/pay/companies/{nr}/checker`); **hinterlegt = nie allein**: vor jeder Datei der Zahlungsauftrag (Papier mit
   jeder Auszahlung, Feld `pay.order`, `POST …/runs/{JJJJ-MM}/order`), unterschrieben von ihr – veraltet, sobald sich
-  Abrechnungen, Name, Konto, Betrag oder die Person ändern (Prüfsumme). Sie braucht keine Rechte: vom Lohn sieht sie nur dieses
+  Abrechnungen, Name, Konto, Betrag, das Konto der Gesellschaft oder die Person ändern (Prüfsumme `pay_check.payouts`, der Tag der
+  Ausführung gehört nicht dazu; ein Auftrag ohne gültige Prüfsumme gilt als geändert). Sie braucht keine Rechte: vom Lohn sieht sie nur dieses
   Papier (volle IBAN) und hat die Aufgabe `pay-order`; wer sie ist, macht die Datei nie selbst (`domain/pay_check.second_problem`, 409
   `gate_T11`); **niemand hinterlegt = allein** wie bisher. Oberfläche `pay/pay-second.tsx` im Lohnlauf.
 - **Pensionskasse** (`Angabe bvg`): der Betrag je Monat gilt am Monatsende; kommt oder ändert er rückwirkend, holt die nächste
