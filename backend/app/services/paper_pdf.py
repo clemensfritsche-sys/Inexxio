@@ -93,8 +93,8 @@ def render(html: str) -> bytes:
     if _LOCKED not in html:
         raise ValueError("Ein Papier ohne <head> wird nicht gesetzt.")
     key = hashlib.sha256(html.encode()).hexdigest()
-    if key in _KEPT:
-        return _KEPT[key]
+    if (kept := _KEPT.get(key)) is not None:            # ein Griff: dazwischen könnte ein anderer Faden sie verdrängen
+        return kept
     if not _ROOM.acquire(blocking=False):
         raise Unavailable(_BUSY)
     try:
