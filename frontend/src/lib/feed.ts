@@ -235,6 +235,15 @@ export function nextOffset(last: readonly unknown[], pages: readonly (readonly u
   return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
 }
 
+/** ►► **So lange wartet der Feed höchstens auf «Zu tun»**, wenn die Zeilen schon da sind – kommt es später, rückt
+ *  es dann erst nach. Platz halten wäre falsch: gibt es nichts zu tun, spränge die Liste nach oben. ◄◄ */
+export const TASKS_WAIT_MS = 1000;
+
+/** Steht noch die graue Form da? Auf die Aufgaben wartet nur die Liste, die sie zuoberst zeigt (ohne Suche und Filter). */
+export function feedWaits(at: { loading: boolean; tasksPending: boolean; filter: string | null; search: string }): boolean {
+  return at.loading || (at.tasksPending && !at.filter && !at.search);
+}
+
 /** So viele Datensätze stehen höchstens unter «Zu tun»: die eine Aufgabe und was sonst ein rotes Zeichen trägt. */
 export const TODO_ROWS = 3;
 
