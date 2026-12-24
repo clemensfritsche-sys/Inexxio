@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { orderName } from '@/lib/record-name';
-import { offerMail, PAPER_WORDS, type InvoiceDraft, type PaperKind } from '@/lib/mail-draft';
-import { GREETING } from '@/lib/vocab';
+import { offerMail, PAPER_WORDS, type InvoiceDraft } from '@/lib/mail-draft';
 import { InfoHint } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
-import type { Order } from '@/types';
+import { useOrderMoney } from './order-money';
+import type { Order, OrderMoney } from '@/types';
 
 /**
  * ►►► **Ein Papier aus dem Geld des Auftrags** – was Rechnung, Offerte, Anzahlungs- und Teilrechnung,
@@ -21,19 +21,12 @@ export interface Service { service_from: string; service_to: string }
 export const servicePeriod = (order: Order): Service => ({ service_from: order.rent_from ?? '', service_to: order.rent_to ?? '' });
 export const serviceBody = (s: Service) => ({ service_from: s.service_from || null, service_to: s.service_to || null });
 
-/** Der erste Satz der Mail je Papier – die Person ändert ihn in der Eingabe. */
-const MAIL_LEAD: Record<PaperKind, string> = {
-  invoice: 'Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
-  offer: 'Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.',
-  deposit: 'Gerne stelle ich Ihnen die vereinbarte Anzahlung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
-  partial: 'Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
-  credit: 'Gerne schicke ich Ihnen die Gutschrift zu unserer Rechnung {invoice}.',
-  cancel: 'Wie besprochen haben wir den Auftrag «{name}» storniert. Die Papiere dazu liegen bei.',
-  replace: 'Gerne schicke ich Ihnen unsere Rechnung neu. Sie ersetzt die Rechnung {invoice}.',
-  // Gutschrift, Storno, Ersetzen und Mahnung bringen ihren Satz vom Server (`lead` der Vorschau bzw. `reminder.lead`) –
-  // diese gelten nur, wenn er fehlt.
-  reminder: 'Unsere Rechnung {invoice} ist noch offen.',
-};
+/** **Der Text der Mail zu einem Papier** – Anrede und erster Satz kommen vom Server (`MoneyOut.mail`), in der Sprache des
+ *  Belegs; die Person ändert ihn in der Eingabe. */
+function mailText(mail: OrderMoney['mail'], lead: string | undefined, name: string, invoice: string): string {
+  const text = (lead ?? '').replace('{name}', name).replace('{invoice}', invoice);
+  return [mail?.hello, text].filter(Boolean).join('\n\n');
+}
 
 /** Was ein Papier ausser dem Auftrag trägt – Art, Leistung, gültig bis, Anteil (`lib/mail-draft`). */
 type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service> & {
@@ -51,6 +44,7 @@ type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & P
  */
 export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
   const nav = useErpNav();
+  const mail = useOrderMoney(order.object_id)?.mail;
   return (p = {}) => {
     const party = order.party;
     const kind = p.paper ?? 'invoice';
@@ -60,7 +54,7 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     offerMail({
       // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
       person: party.object_id, to: [party], subject: draft.word ?? PAPER_WORDS[kind],
-      body: `${GREETING} ${party.name}\n\n${(lead || MAIL_LEAD[kind]).replace('{name}', name).replace('{invoice}', invoice)}`,
+      body: mailText(mail, lead || mail?.leads[kind], name, invoice),
       about: [], documents: [], handgriff, place: party.object_id,
       invoice: { ...draft, order: { object_id: order.object_id, name }, paper: kind,
         ...(kind === 'invoice' ? servicePeriod(order) : { service_from: '', service_to: '' }),
@@ -77,12 +71,13 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
  */
 export function useSendReceipt(order: Order): (receipt: number) => void {
   const nav = useErpNav();
+  const mail = useOrderMoney(order.object_id)?.mail;
   return (receipt) => {
     const party = order.party;
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
     offerMail({
-      person: party.object_id, to: [party], subject: `Quittung ${receipt}`,
-      body: `${GREETING} ${party.name}\n\nGerne schicke ich Ihnen die Quittung für Ihre Vorauszahlung zu «${name}». Herzlichen Dank.`,
+      person: party.object_id, to: [party], subject: `${mail?.receipt ?? 'Quittung'} ${receipt}`,
+      body: mailText(mail, mail?.leads.receipt, name, ''),
       about: [], documents: [{ object_id: receipt, name: `Quittung ${receipt}` }],
     });
     nav?.(party.object_id);

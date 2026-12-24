@@ -29,6 +29,7 @@ from ..domain import loop as dl
 from ..domain import money as dm
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
+from ..domain.tongue import say
 from ..models import (Log, Order, OrderDeviation, OrderFinish, OrderLoop, Piece, UserProfile, Version, Voucher,
                       VoucherLine)
 from . import leadtime, log, objects, offers, orders, pieces, planning, supply, tasks, templates, tick
@@ -118,8 +119,10 @@ def words(db: Session, order: Order) -> Optional[str]:
         db.query(OrderLoop).filter(OrderLoop.order_id.in_(ids)).order_by(OrderLoop.id), "order_id")) or []), None)
     if row is None:
         return None
-    end = f"bis {clock.day(row.until)}" if row.until else "bis auf Widerruf"
-    return f"{dl.EVERY_WORDS[row.every]} ab {clock.day(row.first_on)}, {end}"
+    every, first = say(dl.EVERY_WORDS[row.every]), clock.day(row.first_on)
+    if row.until:
+        return say("{every} ab {first}, bis {until}", every=every, first=first, until=clock.day(row.until))
+    return say("{every} ab {first}, bis auf Widerruf", every=every, first=first)
 
 
 # ─── Wann entsteht der nächste? ─────────────────────────────────────────────────────────────────────

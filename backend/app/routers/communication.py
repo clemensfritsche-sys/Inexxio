@@ -35,9 +35,11 @@ def list_channels(db: Session = DB,
 @router.get("/letter", response_model=MailLetterOut)
 def mail_letter(channel: str = Query(description="Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels."),
                 to: list[int] = Query(default=[], description="Objektnummern der Personen im «An»."),
-                db: Session = DB, _: UserProfile = Depends(require_employee)):
+                documents: list[int] = Query(default=[], description="Objektnummern der Dokumente, die sie trägt."),
+                order: Optional[int] = Query(None, description="Objektnummer des Auftrags, dessen Papier sie stellt."),
+                db: Session = DB, me: UserProfile = Depends(require_employee)):
     """Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht."""
-    return svc.letter(db, channel, to)
+    return svc.letter(db, channel, to, documents, order, me)
 
 
 @router.get("/mailboxes", response_model=list[MailboxOut])

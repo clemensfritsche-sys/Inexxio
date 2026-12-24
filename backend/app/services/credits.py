@@ -26,10 +26,11 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..domain import money, policy, vat_place
+from ..domain import money, policy, tongue, vat_place
 from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
+from ..domain.tongue import say
 from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from . import a4, fx, invoices, log, objects, periods, seller, sites
 from . import money as beleg
@@ -243,7 +244,7 @@ class CreditDraft:
     #: des Zahlteils (``invoices._payslip`` liest ``rest``, ``voucher``, ``bill``); 0 = kein Zahlteil.
     rest: Decimal = Decimal(0)
     #: Die fette erste Zeile – nur, wenn eine neue Rechnung ihre ersetzt (``services/replacing``).
-    lead: str = ""
+    withdraws: bool = False
 
     @property
     def gross(self) -> Decimal:
@@ -343,7 +344,7 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
 # ---------------------------------------------------------------------------
 
 def _qty(line: money.LineLeft, quantity: Optional[Decimal]) -> str:
-    return f"{money.qty_text(quantity)} {line.unit}".strip() if quantity is not None else ""
+    return f"{money.qty_text(quantity)} {beleg.unit(line.unit)}".strip() if quantity is not None else ""
 
 
 def _taxable(code: str) -> bool:
@@ -363,6 +364,21 @@ def carries_slip(rest: Decimal) -> bool:
     return rest > money.TOLERANCE
 
 
+def _reason(text: str) -> str:
+    """Der Grund auf dem Papier: unsere Vorschläge in seiner Sprache, frei Geschriebenes bleibt."""
+    from . import replacing
+    return beleg.told(text, (*money.CREDIT_REASONS, money.STORNO_REASON, replacing.REASON))
+
+
+def _withdraws(c: CreditDraft) -> str:
+    """Die fette erste Zeile, wenn die Rechnung ersetzt wird (``services/replacing``)."""
+    if not c.withdraws:
+        return ""
+    return say("Widerruft die Rechnung {number} vom {day} ganz.", number=c.invoice.number,
+               day=clock.day(c.invoice.event.doc_date))
+
+
+@beleg.spoken
 def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Gutschrift** – Faden «Auftrag | Rechnung <Nr>», in den Angaben «Rechnung vom»
     und der Grund; je Position bzw. je Satz eine Zeile, Netto, MWST je Satz, «Gutschrift total». Bleibt an der
@@ -375,27 +391,26 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
         lines = [a4.Line(qty=_qty(ln, q), name=ln.text, sub="", price=invoices._shown(ln.price, code),
                          amount=invoices._shown(net, code)) for ln, q, net in c.lines]
     else:
-        lines = [a4.Line(qty="", name=f"Gutschrift zu Satz {r['word']} {Decimal(r['rate']):.1f} %", sub="",
-                         price="", amount=invoices._shown(r["net"], code)) for r in c.rows]
+        lines = [a4.Line(qty="", name=say("Gutschrift zu Satz {word} {rate} %", word=say(r["word"]),
+                                             rate=f"{Decimal(r['rate']):.1f}"), sub="", price="", amount=invoices._shown(r["net"], code)) for r in c.rows]
     net = sum((Decimal(r["net"]) for r in c.rows), Decimal(0))
-    sums = [("Netto", invoices._shown(net, code))]
-    sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {invoices._shown(r['net'], code)}",
-              invoices._shown(r["tax"], code)) for r in c.rows if _taxable(r["code"])]
+    sums = [(say("Netto"), invoices._shown(net, code))]
+    sums += [invoices.tax_line(r, code) for r in c.rows if _taxable(r["code"])]
     if not any(_taxable(r["code"]) for r in c.rows):
         sums = []
-    notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
+    notes = invoices.law_notes(c.rows)
     notes += invoices.rate_notes(c.voucher, fx.of_event(c.invoice.event), c.rows, francs(db, c))
-    facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
+    facts = [(say("Rechnung vom"), beleg.written(c.invoice.event.doc_date)), (say("Grund"), _reason(c.reason))]
     if c.bill.get("uid"):
-        facts.append(("Ihre UID", c.bill["uid"]))
+        facts.append((say("Ihre UID"), beleg.uid(c.bill["uid"])))
     payslip = invoices._payslip(c, company, c.invoice.number) if carries_slip(c.rest) else None
     if payslip is not None:
-        notes.append(NEW_OPEN.format(amount=f"{code} {cur.shown(c.rest, code)}", invoice=c.invoice.number))
-    doc = a4.Doc(word=ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(c.bill),
+        notes.append(say(NEW_OPEN, amount=f"{code} {cur.shown(c.rest, code)}", invoice=c.invoice.number))
+    doc = a4.Doc(word=say(ART), number=number_ or say(invoices.NO_NUMBER), to=beleg.addressee(c.bill),
                  day=clock.day(c.doc_date),
-                 refs=[("Auftrag", objects.obj_nr(c.order.object_id)), ("Rechnung", c.invoice.number)],
-                 facts=facts, lead=c.lead, lines=lines, currency=code, sums=sums, notes=notes,
-                 total=invoices._shown(c.gross, code), total_label="Gutschrift total",
+                 refs=[(say("Auftrag"), objects.obj_nr(c.order.object_id)), (say("Rechnung"), c.invoice.number)],
+                 facts=facts, lead=_withdraws(c), lines=lines, currency=code, sums=sums, notes=notes,
+                 total=invoices._shown(c.gross, code), total_label=say("Gutschrift total"),
                  payslip=payslip, sender=invoices.sender_of(company))
     return a4.render(doc)
 
@@ -433,11 +448,13 @@ def credit_note(db: Session, doc: Document) -> Optional[str]:
     if not carries_slip(slip):
         return None
     code = voucher.currency
-    open_ = f"Offen sind noch {code} {cur.shown(state.open, code)}"
-    if slip != state.open:
-        return open_ + "."
-    return (f"{open_} (Gutschrift {objects.obj_nr(paper_.object_id)} vom {clock.day(last.doc_date)}). Bitte mit "
-            "dem Zahlteil der Gutschrift bezahlen – der Zahlteil dieser Rechnung gilt nicht mehr.")
+    amount = f"{code} {cur.shown(state.open, code)}"
+    with tongue.speaking(beleg.language_of(db, doc)):
+        if slip != state.open:
+            return say("Offen sind noch {amount}.", amount=amount)
+        return say("Offen sind noch {amount} (Gutschrift {number} vom {day}). Bitte mit dem Zahlteil der Gutschrift "
+                   "bezahlen – der Zahlteil dieser Rechnung gilt nicht mehr.", amount=amount,
+                   number=objects.obj_nr(paper_.object_id), day=clock.day(last.doc_date))
 
 
 def _out(word: str, html: str, gross: Decimal, c_voucher: Voucher, db: Session, day: date) -> dict[str, Any]:
@@ -446,6 +463,7 @@ def _out(word: str, html: str, gross: Decimal, c_voucher: Voucher, db: Session, 
             "document_object_id": None, "journal_no": None}
 
 
+@beleg.spoken
 def lead(db: Session, c: CreditDraft) -> str:
     """Der Satz der Mail (``money.credit_lead``) – mit dem Saldo, wie er nach dieser Gutschrift stünde."""
     from . import payments
@@ -604,8 +622,9 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     if problem:
         raise Invalid(problem, field="fee.tax_code")
     seller.assert_ready(sites.require_own(db, order.company_object_id), [code], day, bill=bill)
-    text = (data.text or "").strip() or (money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
-                                         else money.FEE_TEXT)
+    with tongue.speaking(voucher.language):
+        text = (data.text or "").strip() or say(money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
+                                                else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
                     doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day),
@@ -640,6 +659,7 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
 FEE_BACK = "Was Sie darüber hinaus bezahlt haben ({amount}), überweisen wir Ihnen zurück."
 
 
+@beleg.spoken
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil über das, was nach dem
     Guthaben der Partei bleibt (gedeckt: keiner, statt dessen «Verrechnet mit Ihrer Zahlung»); Faden wie jede
@@ -649,24 +669,22 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     code = f.voucher.currency
     row = f.rows[0]
     taxable = money.CODES[row["code"]].taxable
-    facts = [("Leistungsdatum", clock.day(f.doc_date))]
+    facts = [(say("Leistungsdatum"), clock.day(f.doc_date))]
     if f.rest:
-        facts.append(("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days))))
+        facts.append((say("Zahlbar bis"), clock.day(f.doc_date + timedelta(days=f.voucher.due_days))))
     if f.bill.get("uid"):
-        facts.append(("Ihre UID", f.bill["uid"]))
-    facts += invoices.reference_facts(f.reference)
-    doc = a4.Doc(word=invoices.ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(f.bill),
+        facts.append((say("Ihre UID"), beleg.uid(f.bill["uid"])))
+    facts += invoices.reference_line(f.reference)
+    doc = a4.Doc(word=say(invoices.ART), number=number_ or say(invoices.NO_NUMBER), to=beleg.addressee(f.bill),
                  day=clock.day(f.doc_date), refs=invoices.thread_of(db, f.order, f.voucher), facts=facts,
                  lines=[a4.Line(qty="1", name=f.text, sub="", price=invoices._shown(f.net, code),
                                 amount=invoices._shown(f.net, code))],
                  currency=code,
-                 sums=[("Netto", invoices._shown(row["net"], code)),
-                       (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
-                        invoices._shown(row["tax"], code))] if taxable else [],
-                 notes=([row["note"]] if row.get("note") else []) + invoices.rate_notes(f.voucher, f.fx, f.rows)
-                 + ([FEE_BACK.format(amount=f"{code} {cur.shown(f.back, code)}")] if f.back > money.TOLERANCE else []),
+                 sums=[(say("Netto"), invoices._shown(row["net"], code)), invoices.tax_line(row, code)] if taxable else [],
+                 notes=invoices.law_notes(f.rows) + invoices.rate_notes(f.voucher, f.fx, f.rows)
+                 + ([say(FEE_BACK, amount=f"{code} {cur.shown(f.back, code)}")] if f.back > money.TOLERANCE else []),
                  total=invoices._shown(f.gross, code),
-                 received=[("Verrechnet mit Ihrer Zahlung", "−" + invoices._shown(f.gross - f.rest, code))]
+                 received=[(say("Verrechnet mit Ihrer Zahlung"), "−" + invoices._shown(f.gross - f.rest, code))]
                  if f.rest != f.gross else [],
                  rest=invoices._shown(f.rest, code) if f.rest != f.gross else "",
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
@@ -681,8 +699,9 @@ def cancel_preview(db: Session, actor: Optional[UserProfile], order_nr: int, dat
     if s.fee is not None:
         papers.append(_out(invoices.ART, fee_paper(db, s.fee, None), s.fee.gross, s.voucher, db,
                            s.fee.doc_date))
-    return {"papers": papers, "lead": money.storno_lead(credits=len(s.credits), fee=s.fee is not None)
-            if papers else ""}
+    with tongue.speaking(s.voucher.language):
+        text = money.storno_lead(credits=len(s.credits), fee=s.fee is not None) if papers else ""
+    return {"papers": papers, "lead": text}
 
 
 def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> list[Document]:

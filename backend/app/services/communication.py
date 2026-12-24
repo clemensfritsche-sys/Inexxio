@@ -17,6 +17,7 @@ Spalte da (``messages.topic``, aus dem Betreff, der sich nie ändert) – so ist
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy import func, text
@@ -81,12 +82,15 @@ def channels(db: Session, actor: Optional[UserProfile] = None) -> list[ChannelOu
     return out
 
 
-def letter(db: Session, channel: str, to: list[int]) -> MailLetterOut:
-    """►► **Womit eine Mail an diese Personen beginnt und endet** – Sprache, Anrede, Gruss, wie ``outbox.build`` sie setzt. ◄◄"""
-    from . import inquiry, mail_layout as layout, mail_link, outbox
+def letter(db: Session, channel: str, to: list[int], documents: list[int], order: Optional[int],
+           actor: UserProfile) -> MailLetterOut:
+    """►► **Womit eine Mail an diese Personen beginnt und endet** – Sprache (``sending.mail_language``: auch die Dokumente und
+    das Papier, das sie stellt, zählen), Anrede, Gruss, wie ``outbox.build`` sie setzt. ◄◄"""
+    from . import inquiry, mail_layout as layout, outbox
     if not dc.is_mail(channel):
         raise Invalid("Anrede und Gruss gibt es nur für eine E-Mail.", field="channel")
-    lang = mail_link.language_of(db, to)
+    stated = SimpleNamespace(order=order) if order is not None else None
+    lang = sending.mail_language(db, to, sending.documents_of(db, documents, actor), stated)
     return MailLetterOut(language=lang, hello=inquiry.hello("", lang).strip(), closing=layout.closing(outbox.firm(db, channel), lang))
 
 
@@ -215,7 +219,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         _assert_mail(data, roles)
     docs, papers = _documents(db, data, actor, roles)
     if papers:                                # die Mail heisst wie ihr (erstes) Papier: «Rechnung 100000207»
-        subject = sending.paper_subject(papers[0])
+        subject = sending.paper_subject(papers[0], sending.language_at(db, data.invoice))
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),
@@ -225,8 +229,9 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     order = [data.invoice.order] if data.invoice is not None else []
     write(db, msg, {**roles, "about": [*roles["about"], *order,
                                        *(d.object_id for d in docs if d.object_id is not None)]})
-    extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
-    _hand_to_mailbox(db, msg, roles, extra=extra)
+    lang = sending.mail_language(db, roles["to"], docs, data.invoice)
+    extra = _closed(sending.attach(db, msg, docs, roles, lang) if docs else None, data)
+    _hand_to_mailbox(db, msg, roles, extra=extra, lang=lang)
     return msg
 
 

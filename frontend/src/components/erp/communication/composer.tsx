@@ -423,11 +423,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const channel = mode === 'email'
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
     : channels.find((c) => c.kind === mode && !c.mail);
-  // ►► Anrede und Gruss stehen in der Sprache da, in der die Mail hinausgeht (`mail_link.language_of`). ◄◄
+  // ►► Anrede und Gruss stehen in der Sprache da, in der die Mail hinausgeht (`sending.mail_language`: wie ihr Papier, sonst wie die Empfängerin). ◄◄
   const lettered = mode === 'email' && !!channel?.mail;
   const reach = to.map((p) => p.object_id);
-  const { data: ends } = useQuery({ queryKey: ['mail-letter', channel?.key, ...reach], enabled: lettered,
-    queryFn: () => api.mailLetter(channel?.key ?? '', reach), placeholderData: keepPreviousData });
+  const carried = documents.map((d) => d.object_id);
+  const { data: ends } = useQuery({ queryKey: ['mail-letter', channel?.key, reach, carried, invoice?.order.object_id], enabled: lettered,
+    queryFn: () => api.mailLetter(channel?.key ?? '', reach, carried, invoice?.order.object_id), placeholderData: keepPreviousData });
   const hello = ends?.hello ?? GREETING;
   // Stand die deutsche Anrede schon allein da, bevor die Antwort kam, folgt sie nach.
   useEffect(() => {

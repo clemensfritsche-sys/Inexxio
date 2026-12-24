@@ -998,8 +998,8 @@ class ApiClient {
   }
 
   /** Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede, Gruss, wie sie hinausgeht. */
-  mailLetter(channel: string, to: number[]) {
-    return this.call('get', '/api/v1/erp/messages/letter', { query: { channel, to } });
+  mailLetter(channel: string, to: number[], documents: number[], order?: number) {
+    return this.call('get', '/api/v1/erp/messages/letter', { query: { channel, to, documents, order } });
   }
 
   messageChannels(req?: Req) {
@@ -1730,6 +1730,11 @@ class ApiClient {
   /** **Die Währung des Belegs** (E5b-1) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben Zahlen. */
   setOrderCurrency(objectId: number, currency: 'CHF' | 'EUR') {
     return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
+  }
+
+  /** **Die Sprache der Papiere** eines Auftrags – immer änderbar; ausgestellte bleiben. */
+  setOrderLanguage(objectId: number, language: 'de' | 'fr' | 'en' | 'it') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/language', { path: { object_id: objectId }, body: { language } });
   }
 
   /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */

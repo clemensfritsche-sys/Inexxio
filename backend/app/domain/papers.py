@@ -14,6 +14,14 @@ CREDIT_LEAD = ("Gerne schicken wir Ihnen die Gutschrift über {amount} zu unsere
 #: Der Satz der Mail eines Storno, ohne Grund (der bleibt intern); ``{papers}`` nennt, was beiliegt
 #: (``money.storno_lead``).
 STORNO_LEAD = "Wie besprochen haben wir den Auftrag storniert. {papers}.\n\n" + UNCLEAR
+#: Was einem Storno beiliegt – (Gutschriften: keine, eine, mehrere; mit Stornogebühr) → der ganze Satzteil.
+STORNO_PAPERS: dict[tuple[int, bool], str] = {
+    (1, False): "Die Gutschrift liegt bei",
+    (2, False): "Die Gutschriften liegen bei",
+    (0, True): "Die Rechnung über die Stornogebühr liegt bei",
+    (1, True): "Die Gutschrift und die Rechnung über die Stornogebühr liegen bei",
+    (2, True): "Die Gutschriften und die Rechnung über die Stornogebühr liegen bei",
+}
 
 #: Der Satz der Mail einer ersetzten Rechnung (``money.replace_lead``) – ``{credit}``: die Gutschrift liegt bei, ``{rest}``: was
 #: noch zu bezahlen ist.
@@ -24,6 +32,21 @@ REPLACE_LEAD = ("Gerne schicken wir Ihnen unsere Rechnung neu. Sie ersetzt die R
 PROFORMA_WORD = "Proforma-Rechnung"
 PROFORMA_LEAD = "Gerne schicken wir Ihnen die Proforma-Rechnung für den Zoll. Bezahlen müssen Sie nichts."
 PROFORMA_TOTAL = "Wert für Zollzwecke"
+
+#: Der erste Satz der Mail je Papier (``lib/mail-draft.PaperKind``) – die Person ändert ihn in der Eingabe. ``{name}`` ist der
+#: Auftrag, ``{invoice}`` die Rechnung. Gutschrift, Storno, Ersetzen und Mahnung bringen ihren genauen Satz mit der Vorschau;
+#: ihre hier gelten nur, wenn er fehlt.
+MAIL_LEADS: dict[str, str] = {
+    "invoice": "Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.",
+    "offer": "Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.",
+    "deposit": "Gerne stelle ich Ihnen die vereinbarte Anzahlung zu «{name}». Herzlichen Dank für Ihren Auftrag.",
+    "partial": "Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.",
+    "credit": "Gerne schicke ich Ihnen die Gutschrift zu unserer Rechnung {invoice}.",
+    "cancel": "Wie besprochen haben wir den Auftrag «{name}» storniert. Die Papiere dazu liegen bei.",
+    "replace": "Gerne schicke ich Ihnen unsere Rechnung neu. Sie ersetzt die Rechnung {invoice}.",
+    "reminder": "Unsere Rechnung {invoice} ist noch offen.",
+    "receipt": "Gerne schicke ich Ihnen die Quittung für Ihre Vorauszahlung zu «{name}». Herzlichen Dank.",
+}
 
 #: Die drei Mahnstufen; nichts geht von selbst.
 REMIND_LEVELS: tuple[str, ...] = ("Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung")

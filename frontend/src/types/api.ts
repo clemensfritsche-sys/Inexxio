@@ -5818,6 +5818,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Language
+         * @description Die Sprache der Papiere und Mails eines Auftrags an die Partei setzen (Offerte, Rechnung, Gutschrift, Mahnung, Quittung) – vorbelegt mit der Sprache der Person, jederzeit änderbar; was ausgestellt ist, bleibt, wie es ist.
+         */
+        put: operations["set_language_api_v1_erp_orders__object_id__money_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/abroad": {
         parameters: {
             query?: never;
@@ -9369,7 +9389,7 @@ export interface components {
             rates?: components["schemas"]["CreditRateIn"][];
             /**
              * Reason
-             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier.
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier; frei Geschriebenes in der Sprache des Belegs (`language`), die Beispiele übersetzt das ERP.
              */
             reason: string;
         };
@@ -10634,7 +10654,7 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung».
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung», in der Sprache des Belegs (`language`).
              */
             text?: string | null;
             /**
@@ -11711,6 +11731,18 @@ export interface components {
             landed: string;
         };
         /**
+         * LanguageIn
+         * @description **Die Sprache der Papiere eines Auftrags** – vorbelegt mit der Sprache der Person, jederzeit änderbar.
+         */
+        LanguageIn: {
+            /**
+             * Language
+             * @description Die Sprache der nächsten Papiere und ihrer Mails: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Ausgestellte Papiere bleiben. Das ERP übersetzt nur seine eigenen Wörter – die Positionen schreibst du in dieser Sprache.
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+        };
+        /**
          * LateSettleIn
          * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
          */
@@ -12104,7 +12136,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen).
+             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text: string;
             /**
@@ -12307,7 +12339,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung (1–500 Zeichen).
+             * @description Die Bezeichnung (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text?: string | null;
             /**
@@ -12755,6 +12787,29 @@ export interface components {
         MailPreview: {
             /** Html */
             html: string;
+        };
+        /**
+         * MailWordsOut
+         * @description **Womit eine Mail zu einem Papier beginnt** – in der Sprache des Belegs; die Person ändert es in der Eingabe.
+         */
+        MailWordsOut: {
+            /**
+             * Hello
+             * @description Die Anrede mit dem Namen («Bonjour Anne Dupont»).
+             */
+            hello: string;
+            /**
+             * Receipt
+             * @description Das Wort «Quittung» für den Betreff.
+             */
+            receipt: string;
+            /**
+             * Leads
+             * @description Der erste Satz je Papier; {name} ist der Auftrag, {invoice} die Rechnung.
+             */
+            leads: {
+                [key: string]: string;
+            };
         };
         /**
          * MailWriteIn
@@ -13280,6 +13335,19 @@ export interface components {
             rate_hint?: string | null;
             /** Due Days */
             due_days: number;
+            /**
+             * Language
+             * @description Die Sprache der Papiere an die Partei (de, fr, en, it) – neue Positionen (`text`) in dieser Sprache schreiben; das ERP übersetzt sie nicht.
+             * @default de
+             */
+            language: string;
+            /**
+             * Language Hint
+             * @description Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist.
+             */
+            language_hint?: string | null;
+            /** @description Womit eine Mail zu einem Papier dieses Auftrags beginnt. */
+            mail?: components["schemas"]["MailWordsOut"] | null;
             /**
              * Lines
              * @default []
@@ -22669,6 +22737,10 @@ export interface operations {
                 channel: string;
                 /** @description Objektnummern der Personen im «An». */
                 to?: number[];
+                /** @description Objektnummern der Dokumente, die sie trägt. */
+                documents?: number[];
+                /** @description Objektnummer des Auftrags, dessen Papier sie stellt. */
+                order?: number | null;
             };
             header?: never;
             path?: never;
@@ -30215,6 +30287,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CurrencyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_language_api_v1_erp_orders__object_id__money_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageIn"];
             };
         };
         responses: {

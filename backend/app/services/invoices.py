@@ -39,9 +39,10 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, reading
 from ..domain import currency as cur
-from ..domain import gates, incoterms, money, papers, policy, vat_place
+from ..domain import gates, incoterms, money, papers, policy, tongue, vat_place
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
+from ..domain.tongue import say
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
 from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, seller, sites
@@ -83,7 +84,7 @@ class Draft:
     #: «Ihre Referenz» – die Bestellnummer der Partei, nur auf diesem Papier.
     reference: str = ""
     #: Ersetzt sie eine andere (``services/replacing``): der Satz des Papiers – und was sie noch fordert.
-    replaces: str = ""
+    replaces: Optional[tuple[str, date]] = None
     open: Optional[Decimal] = None
 
     @property
@@ -120,11 +121,13 @@ class Draft:
         return self.word == papers.PROFORMA_WORD
 
 
-def issue_words(gross: Any, codes: list[str]) -> dict[str, Any]:
+def issue_words(gross: Any, codes: list[str], language: Optional[str] = None) -> dict[str, Any]:
     """►► **Wie der Knopf und die Mail der Rechnung heissen** (E5b-2, A4): über 0 mit Ausfuhr «Proforma-Rechnung»
     mit ihrem Satz für die Mail (``papers.PROFORMA_LEAD``), sonst «Rechnung» ohne eigenen Satz. ◄◄"""
     word = money.paper_word(Decimal(gross), codes)
-    return {"invoice_word": word, "invoice_lead": papers.PROFORMA_LEAD if word == papers.PROFORMA_WORD else None}
+    with tongue.speaking(language):
+        return {"invoice_word": word,
+                "invoice_lead": say(papers.PROFORMA_LEAD) if word == papers.PROFORMA_WORD else None}
 
 
 # ---------------------------------------------------------------------------
@@ -346,6 +349,11 @@ def reference_facts(value: str) -> list[tuple[str, str]]:
     return [(REFERENCE, value)] if value else []
 
 
+def reference_line(value: str) -> list[tuple[str, str]]:
+    """Dieselbe Angabe auf dem Papier – in seiner Sprache (am Dokument steht das deutsche Feld)."""
+    return [(say(k), v) for k, v in reference_facts(value)]
+
+
 def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
     """Alles, was die Rechnung braucht – oder die Abweisung mit dem Satz von ``issue_problem``."""
     order = beleg.order_of(db, order_nr)
@@ -409,19 +417,19 @@ def _shown(value: Any, code: str) -> str:
 def _facts(d: Draft) -> list[tuple[str, str]]:
     facts: list[tuple[str, str]] = []
     if d.service_from is not None and d.service_to not in (None, d.service_from):
-        facts.append(("Leistungszeitraum", f"{clock.day(d.service_from)} – {clock.day(d.service_to)}"))
+        facts.append((say("Leistungszeitraum"), f"{clock.day(d.service_from)} – {clock.day(d.service_to)}"))
     else:
-        facts.append(("Leistungsdatum", clock.day(d.service_from or d.doc_date)))
+        facts.append((say("Leistungsdatum"), clock.day(d.service_from or d.doc_date)))
     # Die Frist steht nur hier, als Tag – keine zweite Zeile «Zahlungsfrist» darunter (Inhaber 19.12.2026);
     # die Proforma-Rechnung hat nichts zu zahlen (A4).
     if not d.proforma and not (d.replaces and d.rest <= 0):
-        facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
+        facts.append((say("Zahlbar bis"), clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
     if d.bill.get("uid"):
-        facts.append(("Ihre UID", d.bill["uid"]))
-    facts += reference_facts(d.reference)
+        facts.append((say("Ihre UID"), beleg.uid(d.bill["uid"])))
+    facts += reference_line(d.reference)
     term = incoterms.sentence(d.voucher.incoterm, d.voucher.incoterm_place)
     if term:
-        facts.append((incoterms.LABEL, term))
+        facts.append((say(incoterms.LABEL), term))
     return facts
 
 
@@ -431,7 +439,8 @@ def extension_parts(ln: Any) -> list[str]:
     months = getattr(ln, "warranty_months", None)
     if not months:
         return []
-    return [f"Garantie + {months} Monate", f"Stück {objects.obj_nr(ln.warranty_piece_object_id)}"]
+    return [say("Garantie + {months} Monate", months=months),
+            say("Stück {pieces}", pieces=objects.obj_nr(ln.warranty_piece_object_id))]
 
 
 #: So viele Stücke nennt eine Position auf der Rechnung; der Rest steht auf dem Lieferschein.
@@ -443,29 +452,45 @@ def pieces_part(held: Sequence[Any]) -> str:
     if not held:
         return ""
     more = len(held) - PIECES_SHOWN
-    return ("Stück " + ", ".join(objects.obj_nr(p.object_id) for p in held[:PIECES_SHOWN])
-            + (f" und {more} weitere (Lieferschein)" if more > 0 else ""))
+    shown = ", ".join(objects.obj_nr(p.object_id) for p in held[:PIECES_SHOWN])
+    if more > 0:
+        return say("Stück {pieces} und {more} weitere (Lieferschein)", pieces=shown, more=more)
+    return say("Stück {pieces}", pieces=shown)
+
+
+def zero_part(ln: Any) -> str:
+    """Der Grund bei Preis 0 (``money.ZERO_REASONS``) – sonst leer."""
+    return say(money.ZERO_REASONS.get(ln.zero_reason or "", ""))
 
 
 def customs_sub(ln: Any, held: Sequence[Any] = ()) -> str:
     """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0, die Stücke (``held``) und –
     an einer Ware mit Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert
     (``a4.joined``). ◄◄"""
-    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", ""), pieces_part(held), *extension_parts(ln)]
+    parts = [zero_part(ln), pieces_part(held), *extension_parts(ln)]
     if money.needs_customs(ln.kind, ln.tax_code):
-        parts += [f"Zolltarif {ln.hs_code}" if ln.hs_code else "", f"Ursprung {ln.origin}" if ln.origin else ""]
+        parts += [say("Zolltarif {code}", code=ln.hs_code) if ln.hs_code else "",
+                  say("Ursprung {country}", country=ln.origin) if ln.origin else ""]
     return a4.joined(parts)
+
+
+def tax_line(row: dict[str, Any], code: str) -> tuple[str, str]:
+    """►► **Die Zeile der Steuer je Satz** – «MWST Normalsatz 8.1 % auf 1'000.00», auf jedem Papier dieselbe. ◄◄"""
+    return (say("MWST {word} {rate} % auf {net}", word=say(row["word"]), rate=f"{Decimal(row['rate']):.1f}",
+                net=_shown(row["net"], code)), _shown(row["tax"], code))
+
+
+def law_notes(rows: list[dict[str, Any]]) -> list[str]:
+    """Die Pflichtsätze der Steuercodes (``money.CODES``), jeder einmal."""
+    return list(dict.fromkeys(say(r["note"]) for r in rows if r.get("note")))
 
 
 def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
     code = d.voucher.currency
-    sums = [("Netto", _shown(d.sums["net"], code))]
-    notes: list[str] = []
+    sums = [(say("Netto"), _shown(d.sums["net"], code))]
+    notes = law_notes(d.split)
     for row in d.split:
-        sums.append((f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf "
-                     f"{_shown(row['net'], code)}", _shown(row["tax"], code)))
-        if row.get("note") and row["note"] not in notes:
-            notes.append(row["note"])
+        sums.append(tax_line(row, code))
     # Die Offerte ist kein Geldereignis und trägt keinen Kurs (ihr Entwurf hat kein ``fx``).
     rate = getattr(d, "fx", None)
     kurs = rate_notes(d.voucher, rate, d.rows) if rate is not None else []
@@ -481,7 +506,7 @@ def rate_notes(voucher: Voucher, rate: Optional[fx.Fx], rows: list[dict[str, Any
 
 def place_notes(split: list[dict[str, Any]], bill: dict[str, Any], voucher: Voucher) -> list[str]:
     """Was der Ort der Leistung ausser den Pflichtsätzen der Codes auf das Papier setzt (``vat_place.notes``)."""
-    return vat_place.notes((r["code"] for r in split), beleg.place_of(bill, voucher))
+    return [say(x) for x in vat_place.notes((r["code"] for r in split), beleg.place_of(bill, voucher))]
 
 
 def _creditor(company: Any) -> dict[str, Any]:
@@ -499,23 +524,29 @@ def _received(d: Draft) -> tuple[list[tuple[str, str]], str]:
     code = d.voucher.currency
     rows: list[tuple[str, str]] = []
     for e in getattr(d, "earlier", []):
-        rows.append((f"Abzüglich {e['word']} {e['number']} vom {clock.day(e['day'])}",
+        rows.append((say("Abzüglich {word} {number} vom {day}", word=say(e["word"]), number=e["number"],
+                         day=clock.day(e["day"])),
                      "−" + _shown(e["gross"], code)))
         for x in e["rows"]:
-            rows.append((f"darin netto {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["net"], code)))
-            rows.append((f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code)))
+            rows.append((say("darin netto {word} {rate} %", word=say(x["word"]), rate=f"{Decimal(x['rate']):.1f}"),
+                         _shown(x["net"], code)))
+            rows.append(_tax_in(x, code))
     for r in d.received:
-        rows.append((f"Bereits erhalten: Quittung {r['number']} vom {clock.day(r['day'])}",
+        rows.append((say("Bereits erhalten: Quittung {number} vom {day}", number=r["number"], day=clock.day(r["day"])),
                      "−" + _shown(r["gross"], code)))
-        rows += [(f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code))
-                 for x in r["rows"] if payments.shows_tax(r["day"])]
+        rows += [_tax_in(x, code) for x in r["rows"] if payments.shows_tax(r["day"])]
     # Ersetzt sie eine andere: was seit der alten ohne Quittung bezahlt bzw. zurückbezahlt wurde.
     paid = (d.gross if isinstance(d, Part) else d.own) - sum((r["gross"] for r in d.received), Decimal(0)) - d.rest
     if paid > 0:
-        rows.append(("Bereits bezahlt", "−" + _shown(paid, code)))
+        rows.append((say("Bereits bezahlt"), "−" + _shown(paid, code)))
     elif paid < 0:
-        rows.append(("Zurückbezahlt", _shown(-paid, code)))
+        rows.append((say("Zurückbezahlt"), _shown(-paid, code)))
     return rows, (_shown(d.rest, code) if rows else "")
+
+
+def _tax_in(x: dict[str, Any], code: str) -> tuple[str, str]:
+    return (say("darin MWST {word} {rate} %", word=say(x["word"]), rate=f"{Decimal(x['rate']):.1f}"),
+            _shown(x["tax"], code))
 
 
 def _payslip(d: Any, company: Any, number: Optional[str]) -> Optional[a4.Payslip]:
@@ -528,12 +559,13 @@ def _payslip(d: Any, company: Any, number: Optional[str]) -> Optional[a4.Payslip
     debtor = {"name": d.bill.get("name") or "", "street": d.bill.get("street"), "street_nr": "",
               "zip": d.bill.get("zip"), "city": d.bill.get("city"), "country": d.bill.get("country")}
     if number is None:
-        ref, qr = NO_NUMBER, f'<div style="padding:30% 6%;text-align:center">QR-Code: {NO_NUMBER}</div>'
+        ref = say(NO_NUMBER)
+        qr = f'<div style="padding:30% 6%;text-align:center">QR-Code: {ref}</div>'
     else:
         ref = qrbill.reference(number)
         qr = qrbill.svg(qrbill.payload(iban=iban or "", creditor=creditor, amount=gross,
                                        currency=code, debtor=debtor, number=number,
-                                       message=f"Rechnung {number}"))
+                                       message=say("Rechnung {number}", number=number)))
     plain = "".join((iban or "").split()).upper()
     return a4.Payslip(
         iban=" ".join(plain[i:i + 4] for i in range(0, len(plain), 4)),
@@ -541,11 +573,10 @@ def _payslip(d: Any, company: Any, number: Optional[str]) -> Optional[a4.Payslip
                                             " ".join(x for x in (creditor.get("zip"), creditor.get("city")) if x))],
         # Der Zahlende steht nur da, wo er auch im Code steht (vollständige Anschrift, erlaubte Zeichen) – sonst
         # das leere Feld «Zahlbar durch (Name/Adresse)».
-        debtor=[qrbill.typed(x) for x in (d.bill.get("name"), *(d.bill.get("address") or []))
-                if x and x not in HOME_LINES] if qrbill.payer(debtor) else [],
+        debtor=[qrbill.typed(x) for x in (d.bill.get("name"), *beleg.address_lines(d.bill))] if qrbill.payer(debtor) else [],
         reference=" ".join(ref[i:i + 4] for i in range(0, len(ref), 4)) if number else ref,
         currency=code, amount=_shown(gross, code).replace("'", " "),
-        info=f"Rechnung {number or NO_NUMBER}", qr_svg=qr)
+        info=say("Rechnung {number}", number=number or say(NO_NUMBER)), qr_svg=qr)
 
 
 def sender_of(company: Any) -> list[str]:
@@ -554,7 +585,7 @@ def sender_of(company: Any) -> list[str]:
     seat = address.of_company(company)
     return [x for x in (sites.legal_name(company) or "", seat.get("street1") or "",
                         " ".join(y for y in (seat.get("zip"), seat.get("city")) if y),
-                        sites.uid_of(company) or "") if x and x != address.DASH]
+                        beleg.uid(sites.uid_of(company))) if x and x != address.DASH]
 
 
 def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tuple[str, str]]:
@@ -562,14 +593,14 @@ def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tup
     der Auftrag und, wo es eine gibt, die angenommene Offerte; aus einer
     Wiederholung dazu der erste Auftrag, den die Partei kennt (E15). ◄◄"""
     from . import loops, offers
-    refs = [("Auftrag", objects.obj_nr(order.object_id))]
+    refs = [(say("Auftrag"), objects.obj_nr(order.object_id))]
     root = loops.root_of(db, order)
     if root.id != order.id:
-        refs.append(("Mietvertrag" if order.loop_to else "Wiederholung von", objects.obj_nr(root.object_id)))
+        refs.append((say("Mietvertrag") if order.loop_to else say("Wiederholung von"), objects.obj_nr(root.object_id)))
         voucher = beleg.voucher_of(db, root)
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
-        refs.append(("Offerte", offers.number_of(db, yes.offer_id) or ""))
+        refs.append((say("Offerte"), offers.number_of(db, yes.offer_id) or ""))
     return refs
 
 
@@ -578,9 +609,18 @@ def final_lead(earlier: list[dict[str, Any]]) -> str:
     abzüglich Anzahlungsrechnung <Nr>, …»; ohne frühere Rechnungen keine. ◄◄"""
     if not earlier:
         return ""
-    return "Schlussrechnung – abzüglich " + ", ".join(f"{e['word']} {e['number']}" for e in earlier)
+    return say("Schlussrechnung – abzüglich {papers}", papers=", ".join(f"{say(e['word'])} {e['number']}" for e in earlier))
 
 
+def _replaces(d: Draft) -> str:
+    """Ersetzt sie eine andere: «Ersetzt die Rechnung <Nr> vom <Datum>.» (``services/replacing``)."""
+    if d.replaces is None:
+        return ""
+    number, day = d.replaces
+    return say("Ersetzt die Rechnung {number} vom {day}.", number=number, day=clock.day(day))
+
+
+@beleg.spoken
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Rechnung** – ``number`` ``None`` = Vorschau. Dieselbe Funktion für
     Vorschau und Freigabe: was man sieht, ist, was gestellt wird. Die Proforma-Rechnung (A4) zeigt je
@@ -590,20 +630,20 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     code = d.voucher.currency
     from . import finish
     held = finish.line_pieces(db, [ln.id for ln in d.lines])
-    lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
+    lines = [a4.Line(qty=beleg.qty(ln),
                      name=ln.text, sub=customs_sub(ln, held.get(ln.id, [])),
                      price=_shown(money.customs_unit(ln) if d.proforma else ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, money.customs_unit(ln) if d.proforma else ln.price,
                                                   code), code))
              for ln in d.lines]
-    doc = a4.Doc(word=ART if d.earlier else d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
+    doc = a4.Doc(word=say(ART if d.earlier else d.word), number=number or say(NO_NUMBER), to=beleg.addressee(d.bill),
                  day=clock.day(d.doc_date), refs=thread_of(db, d.order, d.voucher), facts=_facts(d),
-                 lead=". ".join(x for x in (final_lead(d.earlier), d.replaces) if x), lines=lines, currency=code, sender=sender_of(company))
+                 lead=". ".join(x for x in (final_lead(d.earlier), _replaces(d)) if x), lines=lines, currency=code, sender=sender_of(company))
     if d.proforma:
-        doc.columns = ("Wert je Einheit", "Wert")
-        doc.total_label = papers.PROFORMA_TOTAL
+        doc.columns = (say("Wert je Einheit"), say("Wert"))
+        doc.total_label = say(papers.PROFORMA_TOTAL)
         doc.total = _shown(money.customs_total(d.lines, code), code)
-        doc.notes = [money.PROFORMA_NOTE, *place_notes(d.rows, d.bill, d.voucher)]
+        doc.notes = [say(money.PROFORMA_NOTE), *place_notes(d.rows, d.bill, d.voucher)]
         return a4.render(doc)
     doc.sums, doc.notes = _sums(d)
     doc.received, doc.rest = _received(d)
@@ -925,6 +965,7 @@ def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     raise Invalid(why)
 
 
+@beleg.spoken
 def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     """►► **Das Papier einer Anzahlungs- bzw. Teilrechnung** – gross «Rechnung», die Art als fette erste
     Zeile mit dem Bezug auf die Offerte (B2), der Betrag je Satz mit Steuer, der Zahlteil; dieselbe Funktion
@@ -933,23 +974,24 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     code = p.voucher.currency
     facts: list[tuple[str, str]] = []
     if p.service_from is not None:
-        facts.append(("Leistungszeitraum", f"{clock.day(p.service_from)} – "
-                                           f"{clock.day(p.service_to or p.service_from)}"))
-    facts.append(("Zahlbar bis", clock.day(p.doc_date + timedelta(days=p.voucher.due_days))))
+        facts.append((say("Leistungszeitraum"), f"{clock.day(p.service_from)} – "
+                                                f"{clock.day(p.service_to or p.service_from)}"))
+    facts.append((say("Zahlbar bis"), clock.day(p.doc_date + timedelta(days=p.voucher.due_days))))
     if p.bill.get("uid"):
-        facts.append(("Ihre UID", p.bill["uid"]))
-    facts += reference_facts(p.reference)
+        facts.append((say("Ihre UID"), beleg.uid(p.bill["uid"])))
+    facts += reference_line(p.reference)
     share = f"{p.percent} % " if p.percent else ""
-    what = "Anzahlung" if p.kind == money.DEPOSIT else "Teilrechnung"
-    lead = (f"{what} {share}auf das Total von {code} {_shown(p.total, code)}"
-            + (f" gemäss Offerte {p.offer}" if p.offer else ""))
-    sums = [(f"Netto {r['word']} {Decimal(r['rate']):.1f} %", _shown(r["net"], code)) for r in p.rows]
-    sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {_shown(r['net'], code)}",
-              _shown(r["tax"], code)) for r in p.rows]
-    notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
+    what = say("Anzahlung") if p.kind == money.DEPOSIT else say("Teilrechnung")
+    lead = say("{what} {share}auf das Total von {total}", what=what, share=share, total=f"{code} {_shown(p.total, code)}")
+    if p.offer:
+        lead += " " + say("gemäss Offerte {number}", number=p.offer)
+    sums = [(say("Netto {word} {rate} %", word=say(r["word"]), rate=f"{Decimal(r['rate']):.1f}"), _shown(r["net"], code))
+            for r in p.rows]
+    sums += [tax_line(r, code) for r in p.rows]
+    notes = law_notes(p.rows)
     notes += place_notes(p.rows, p.bill, p.voucher) + rate_notes(p.voucher, p.fx, p.rows)
     received, rest = _received(p)
-    doc = a4.Doc(word=ART, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
+    doc = a4.Doc(word=say(ART), number=number or say(NO_NUMBER), to=beleg.addressee(p.bill),
                  day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,
                  lead=lead, currency=code, sums=sums,
                  notes=notes, total=_shown(p.gross, code), received=received, rest=rest,

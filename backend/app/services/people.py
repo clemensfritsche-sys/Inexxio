@@ -89,6 +89,10 @@ def buying_firm(u: Optional[UserProfile]) -> Optional[Any]:
     return u.company if is_business(u) and not u.company.is_own else None
 
 
+#: Vor der Person unter der Firma – auf einem Papier in seiner Sprache (``money.addressee``).
+ATTENTION = "z. H. "
+
+
 def billing_name(u: Optional[UserProfile], *, firm: bool = True) -> list[str]:
     """►►► **Wie diese Partei auf einem BELEG steht** – Firma zuerst. ◄◄◄
 
@@ -102,7 +106,7 @@ def billing_name(u: Optional[UserProfile], *, firm: bool = True) -> list[str]:
     person = " ".join(p for p in (u.first_name, u.last_name) if p).strip()
     company = sites.legal_name(u.company) if (firm and is_business(u)) else ""
     if company and person:
-        return [company, f"z. H. {person}"]
+        return [company, f"{ATTENTION}{person}"]
     return [company or person or u.email]
 
 
