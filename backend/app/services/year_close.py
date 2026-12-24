@@ -47,6 +47,8 @@ MADE, SIGNED, OPENED, APPROVED = "books.year", "books.year_signed", "books.year_
 SMALL = Decimal(500)
 #: Diese Kosten gelten oft über Neujahr hinaus.
 AHEAD_KINDS = ("rent", "insurance", "leasing", "it", "vehicle")
+#: Rechnungen dieser Arten sind kein Aufwand: eine Anlage, und die Sozialversicherungen (der Lohnlauf hat sie schon gebucht).
+NO_COST = ("asset", "social")
 REASON_MAX = 200
 #: In diesen Zuständen ändert sich keine Zeile mehr.
 FIXED = ("signed", "approved")
@@ -269,7 +271,7 @@ class Year:
     def _bills(self) -> list[MoneyEvent]:
         gone = {e.reverses_id for e in self.book.events if e.reverses_id}
         return [e for e in self.book.events if e.kind == money.SUPPLIER_INVOICE and e.id not in gone and e.voucher_id in self.book.vouchers
-                and self.book.vouchers[e.voucher_id].cost_kind != "asset"]
+                and self.book.vouchers[e.voucher_id].cost_kind not in NO_COST]
 
     def _late_bills(self) -> list[MoneyEvent]:
         """Rechnungen, die im neuen Jahr gebucht sind, datiert bis Ende Februar – der Mensch sagt, welche ins alte gehören."""

@@ -149,7 +149,7 @@ def test_the_plan_changes_only_on_purpose():
     """►► **Schlägt dieser Test an, bucht der Code anders als bisher.** ◄◄ Gewollt? Dann hier die neue Prüfsumme eintragen (und
     ``ledger_plan.RULES`` hochzählen, wenn nur eine Regel in ``domain/ledger`` geändert ist): Festgeschriebenes wird im nächsten
     Monat berichtigt. Nicht gewollt? Dann ist es ein Fehler."""
-    assert plan.checksum() == "2168443330d0727bdc1088e2022e16c139bd2ae25888f92222762fcfc6eef384"
+    assert plan.checksum() == "57d08f358c9de9e26e03977b000221ae1297a68bc50b9b9799fe69ab93fb7e68"
 
 
 def test_an_insurance_payout_is_income_with_a_reason():

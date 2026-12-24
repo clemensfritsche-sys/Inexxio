@@ -119,6 +119,9 @@ PART = re.compile(r"^(time|staff|pay|qst|vat|books|money|article|piece|order):[0
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
 PRIVATE_PARTS = ("time", "staff", "pay", "qst", "vat", "books")
+#: ►► **Die eine Ausnahme**: den Zahlungsauftrag der Löhne (``pay:2027-01-order-1``) sieht auch, wer in seinem **Schloss** steht – die
+#: zweite Person unterschreibt, was sie liest, ohne Admin zu sein (Tor T11). Kein anderes Papier des Lohns, auch nicht mit Schloss. ◄◄
+SIGNED_PART = r"^pay:[0-9]{4}-[0-9]{2}-order-[0-9]+$"
 
 ART_MAX, NAME_MAX, REASON_MAX = 80, 200, 300
 

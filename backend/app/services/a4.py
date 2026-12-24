@@ -84,6 +84,9 @@ table.pos th{padding:0 0 10px;font-weight:600;text-align:left;white-space:nowrap
 table.pos th.r,table.pos td.r{text-align:right}
 table.pos td{padding:11px 0;border-top:1px solid var(--line);vertical-align:top}
 table.pos th:not(:last-child),table.pos td:not(:last-child){padding-right:12px}
+table.fit{table-layout:fixed;margin-top:0}
+table.fit th{line-height:1.25;padding-bottom:5px;vertical-align:bottom}
+table.fit .sub{font-size:.9em;margin-top:0}
 .sub{font-size:11.5px;color:var(--fg-3);margin-top:2px}
 .part{color:var(--fg-1)}
 .sum{margin:4px 0 0 auto;width:fit-content;min-width:300px;max-width:100%;display:grid;
@@ -356,6 +359,7 @@ def _html(title: str, sheets: str) -> str:
 
 WORD_PX = 56     # die Grösse des Worts im Kopf
 WORD_FITS = 19   # so viele Zeichen passen in dieser Grösse neben das Logo
+_WORD_ROOM = 478  # Platz für das Wort: die Breite des Texts ohne Logo und Abstand
 
 
 def _head(word: str, meta: str) -> str:
@@ -367,7 +371,8 @@ def _head(word: str, meta: str) -> str:
     # **Eine Grösse für jedes Papier** (56 px – «Auftragsbestätigung», das längste Wort eines
     # Belegs, passt neben das Logo); nur ein längeres Wort eines verfassten Papiers wird im
     # Verhältnis kleiner, nie abgeschnitten.
-    size = WORD_PX if len(word) <= WORD_FITS else max(28, WORD_PX * WORD_FITS // len(word))
+    size = WORD_PX if len(word) <= WORD_FITS else max(28, min(
+        WORD_PX * WORD_FITS // len(word), int(_WORD_ROOM / (_width(word, 1, 600) - .045 * len(word)))))
     return (f'<div class="top"><div class="word" aria-hidden="true" '
             f'style="--size:{size}px">{escape(word)}</div>'
             f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO}"></div>'
@@ -395,11 +400,24 @@ def _foot(sender: str | list[str], page: int, of: int) -> str:
             f'<span>Seite {page} von {of}</span></div></div>')
 
 
-def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
-    facts = _refs(doc.refs, bool(doc.facts)) + "".join(
-        f'<span class="lbl">{escape(a)}</span><span class="fact num">{escape(b)}</span>' for a, b in doc.facts)
+def _fact(word: str, value: str, room: float) -> str:
+    """Eine Angabe in den Fakten, in einer Zeile; was breiter ist als der Platz, bricht um, statt am Rand abgeschnitten zu sein."""
+    num = " num" if _width(value, 12.5, 400) <= room else ""
+    return f'<span class="lbl">{escape(word)}</span><span class="fact{num}">{escape(value)}</span>'
+
+
+def _fact_room(doc: Doc) -> float:
+    """Wie breit ein Wert der Fakten sein darf: die rechte Spalte ohne die Wörter davor."""
+    return _FACTS_W - 14 - max((_width(a, 10.5, 400) for a, _ in doc.facts), default=0)
+
+
+def _first_page(doc: Doc, pages: int, *, slip: bool = True, body: str = "") -> str:
+    """Seite 1; ``body`` statt der Positionen (``a4_flow``: Tabellen über mehrere Seiten)."""
+    room = _fact_room(doc)
+    facts = _refs(doc.refs, bool(doc.facts)) + "".join(_fact(a, b, room) for a, b in doc.facts)
     to = "<br>".join(escape(x) for x in doc.to if x)
-    body = _letter(doc) if doc.letter or (doc.lead and not doc.lines) else _positions(doc)
+    if not body:
+        body = _letter(doc) if doc.letter or (doc.lead and not doc.lines) else _positions(doc)
     terms = ""
     if doc.terms:
         cells = "".join(f'<div><div class="lbl">{escape(a)}</div><div class="v">{escape(b)}'
@@ -528,6 +546,7 @@ def _slip(p: Payslip) -> str:
 #: Absatz getrennt, die Unterschriften bleiben beisammen. Masse in px bei 96 dpi, aus ``_STYLE``.
 _WIDTHS = {int(k): v for k, v in json.loads((_ASSETS / "fonts" / "inter-widths.json").read_text()).items()}
 _TEXT_W = 642.5           # Breite des Texts: 210 mm − 2 × 20 mm Rand
+_FACTS_W = 272            # Breite der Spalte der Fakten: der Text ohne die 98 mm der Anschrift
 _BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
 #: Je Art: Schriftgrösse, Gewicht, Zeilenhöhe, Abstand davor (``.legal p`` · ``.intro p`` · ``h3``).
 _TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4), "row": (12, 400, 18.6, 7), "sum": (12, 600, 18.6, 7),

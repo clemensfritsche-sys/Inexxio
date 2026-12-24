@@ -20,7 +20,8 @@ from ..domain import iban as ib
 from ..domain.leaving import short
 from ..domain.words import joined
 from ..domain import payroll as pr
-from . import a4
+from . import a4, a4_flow
+from .a4_flow import Block, Col, Row, Table, paragraph
 
 MONTHS = clock.MONTHS
 
@@ -54,53 +55,37 @@ class Head:
     iban: str
 
 
-def _row(word: str, note: str = "", base: str = "", rate: str = "", amount: str = "",
-         strong: bool = False) -> str:
-    style = ' style="font-weight:600"' if strong else ""
-    return (f'<tr{style}><td class="t">{escape(word)}'
-            + (f'<div class="sub">{escape(note)}</div>' if note else "")
-            + f'</td><td class="r num">{escape(base)}</td><td class="r num">{escape(rate)}</td>'
-            f'<td class="r num">{escape(amount)}</td></tr>')
-
-
-def _lines(slip: dict) -> str:
+def _lines(slip: dict) -> Table:
     """Die Zeilen in der Reihenfolge des Solls §5: Lohn, Zulagen, Brutto, Abzüge, Netto, nach
     Netto, Auszahlung."""
-    rows = []
-    for ln in slip["earnings"]:
-        rows.append(_row(ln["word"], ln["note"], amount=chf(ln["amount"])))
-    rows.append(_row("Bruttolohn", amount=chf(slip["gross"]), strong=True))
+    def row(word: str, note: str = "", base: str = "", rate: str = "", amount: str = "", strong: bool = False) -> Row:
+        return Row([(word, note), base, rate, amount], strong)
+    rows = [row(ln["word"], ln["note"], amount=chf(ln["amount"])) for ln in slip["earnings"]]
+    rows.append(row("Bruttolohn", amount=chf(slip["gross"]), strong=True))
     for ln in slip["deductions"]:
         if ln["kind"] == "ded_ahv" and slip.get("ahv_from"):
             until = date.fromisoformat(slip["ahv_from"]).replace(day=1)
-            rows.append(_row(ln["word"], f"nicht pflichtig bis 31.12.{until.year - 1}"))
+            rows.append(row(ln["word"], f"nicht pflichtig bis 31.12.{until.year - 1}"))
             continue
-        rate = f'{ln["rate"]} %' if ln["rate"] else ""
-        rows.append(_row(ln["word"], ln["note"], chf(ln["base"]) if ln["base"] else "", rate,
-                         "−" + chf(ln["amount"])))
-    rows.append(_row("Total Abzüge", amount="−" + chf(slip["total_deductions"]), strong=True))
-    rows.append(_row("Nettolohn", amount=chf(slip["net"]), strong=True))
-    for ln in slip["after_net"]:
-        rows.append(_row(ln["word"], ln["note"], amount=chf(ln["amount"])))
-    rows.append(_row("Auszahlung", amount=chf(slip["payout"]), strong=True))
-    head = ('<th class="lbl">Lohnart</th><th class="lbl r">Basis</th><th class="lbl r">Satz</th>'
-            '<th class="lbl r">Betrag CHF</th>')
-    return (f'<table class="pos" style="margin-top:0"><thead><tr>{head}</tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table>')
+        rows.append(row(ln["word"], ln["note"], chf(ln["base"]) if ln["base"] else "", f'{ln["rate"]} %' if ln["rate"] else "",
+                        "−" + chf(ln["amount"])))
+    rows.append(row("Total Abzüge", amount="−" + chf(slip["total_deductions"]), strong=True))
+    rows.append(row("Nettolohn", amount=chf(slip["net"]), strong=True))
+    rows += [row(ln["word"], ln["note"], amount=chf(ln["amount"])) for ln in slip["after_net"]]
+    rows.append(row("Auszahlung", amount=chf(slip["payout"]), strong=True))
+    return Table([Col("Lohnart", wrap=True), Col("Basis", True), Col("Satz", True), Col("Betrag CHF", True)], rows, gap=40)
 
 
-def _time(slip: dict) -> str:
+def _time(slip: dict) -> list[Block]:
     """Der Block «Zeit (Vormonat)» (Lohn 2b, Soll d2b §1.9) – Stand und Absenzen, keine Beträge."""
     from ..domain import payroll_time as pt
     lines = pt.time_lines(slip.get("time"))
     if not lines:
-        return ""
-    body = "".join(f'<div>{escape(x)}</div>' for x in lines)
-    return (f'<p style="margin:14px 0 4px;font-size:12px;font-weight:600">Zeit (Vormonat)</p>'
-            f'<div style="font-size:11.5px;color:var(--fg-2)">{body}</div>')
+        return []
+    return [_h("Zeit (Vormonat)"), paragraph("\n".join(lines), size=11.5, before=0, color="--fg-2")]
 
 
-def _foot(slip: dict, pay: date, iban: str) -> str:
+def _foot(slip: dict, pay: date, iban: str) -> list[Block]:
     cum = slip["cum"]
     capped = Decimal(cum["alv"]) >= Decimal(cum["alv_ceiling"]) and Decimal(cum["alv"]) > 0
     small = [f"AHV-Lohn kumuliert {chf(cum['ahv'])}",
@@ -110,9 +95,8 @@ def _foot(slip: dict, pay: date, iban: str) -> str:
         small.append(f"Freibetrag kumuliert {chf(cum['allowance'])}")
     pay_line = (f"Zahlbar am {pay:%d.%m.%Y} auf {masked(iban)}" if Decimal(slip["payout"]) > 0
                 else "Keine Zahlung in diesem Monat.")
-    return (f'<p style="margin:14px 0 0;font-size:13px">{escape(pay_line)}</p>'
-            f'<p style="margin:10px 0 0;font-size:10.5px;color:var(--fg-3)">'
-            f'{a4.joined(small)}</p>')
+    return [paragraph(pay_line, size=13, before=14, keep=True),
+            paragraph(joined(small), size=10.5, before=8, color="--fg-3", html=a4.joined(small))]
 
 
 def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
@@ -132,8 +116,8 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     doc = a4.Doc(word="Schlussabrechnung" if final else "Lohnabrechnung", number="", numbered=True,
                  to=head.person,
                  facts=[(a, b) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
-                 letter=_lines(slip) + _time(slip) + _foot(slip, pay, head.iban), sender=head.sender)
-    return a4.render(doc)
+                 sender=head.sender)
+    return a4_flow.render(doc, [_lines(slip), *_time(slip), *_foot(slip, pay, head.iban)])
 
 
 # ─── Die Abrechnung der Quellensteuer (Formular 51.2.11) ─────────────────────────────────────
@@ -174,33 +158,31 @@ def qst_totals(rows: list[QstRow], commission_pct: Decimal) -> tuple[Decimal, De
 
 def qst_html(*, canton: str, label: str, start: date, end: date, employer: str, sender: str,
              debtor: Optional[str], rows: list[QstRow], commission_pct: Decimal) -> str:
-    """►►► **Abrechnung über die Quellensteuern** – die Spalten von Formular 51.2.11 SG. ◄◄◄"""
-    cols = ("Pers.-Nr.", "Geburtsdatum", "Name, Vorname", "BG/GBG %", "Gemeinde", "Mutation",
-            "Zahltagsperiode", "Bruttolohn", "Zulagen, Nebenleistungen", "Satzbestimmend", "Tarif",
-            "Kinder", "Satz %", "Quellensteuer")
-    th = "".join(f'<th class="lbl{" r" if i >= 7 else ""}">{escape(c)}</th>'
-                 for i, c in enumerate(cols))
-    body = "".join(
-        f"<tr><td class='num'>{r.number}</td><td class='num'>{r.born:%d.%m.%Y}</td>"
-        f"<td>{escape(r.name)}</td><td class='num'>{escape(r.bg)}</td><td>{escape(r.town)}</td>"
-        f"<td>{escape(r.mutation)}</td><td class='num'>{r.start:%d.%m.}–{r.end:%d.%m.%Y}</td>"
-        f"<td class='r num'>{chf(r.gross)}</td><td class='r num'>{chf(r.allowances)}</td>"
-        f"<td class='r num'>{chf(r.income)}</td><td>{escape(r.code)}</td>"
-        f"<td class='num'>{r.kids}</td><td class='r num'>{escape(r.rate)}</td>"
-        f"<td class='r num'>{chf(r.tax)}</td></tr>" for r in rows)
+    """►►► **Abrechnung über die Quellensteuern** – die Spalten von Formular 51.2.11 SG, alle auf der Breite einer Seite:
+    Personennummer und Geburtsdatum stehen unter dem Namen, die Kinder unter dem Tarif. ◄◄◄"""
+    cols = [Col("Name, Vorname\nPers.-Nr., geboren", wrap=True), Col("BG %\nGBG %"), Col("Gemeinde\nMutation"), Col("Zahltags-\nperiode"),
+            Col("Brutto-\nlohn", True), Col("Zulagen,\nNeben-\nleistungen", True), Col("Satz-\nbestimmend", True),
+            Col("Tarif\nKinder"), Col("Satz %", True), Col("Quellen-\nsteuer", True)]
+    body = [Row([(r.name, joined([str(r.number), f"{r.born:%d.%m.%Y}"])), _two(r.bg), (r.town, r.mutation),
+                 (f"{r.start:%d.%m.}–", f"{r.end:%d.%m.%Y}"), chf(r.gross), chf(r.allowances), chf(r.income),
+                 (r.code, str(r.kids)), r.rate, chf(r.tax)]) for r in rows]
     total, provision, due = qst_totals(rows, commission_pct)
-    table = (f'<table class="pos" style="margin-top:0;font-size:10px"><thead><tr>{th}</tr></thead>'
-             f"<tbody>{body}</tbody></table>")
     doc = a4.Doc(word="Quellensteuer", number="", numbered=True,
                  to=[f"Kanton {canton}", "Abrechnung über die Quellensteuern"],
                  facts=[("Periode", label), ("Von–bis", f"{start:%d.%m.%Y}–{end:%d.%m.%Y}"),
                         ("Arbeitgeberin", employer),
                         ("Abrechnungsnummer", debtor or "noch keine")],
-                 day=f"{clock.today():%d.%m.%Y}", letter=table, currency="CHF",
+                 day=f"{clock.today():%d.%m.%Y}", currency="CHF",
                  sums=[("Total Quellensteuer", chf(total)),
                        (f"abzüglich {commission_pct:.2f} % Bezugsprovision", "−" + chf(provision))],
                  total=chf(due), total_label="Ablieferungspflichtig", sender=sender)
-    return a4.render(doc)
+    return a4_flow.render(doc, [Table(cols, body, size=11, gap=8)])
+
+
+def _two(bg: str) -> tuple[str, str]:
+    """«100.0 / 80.0» – Beschäftigungsgrad oben, Gesamtgrad darunter."""
+    own, _, all_ = bg.partition(" / ")
+    return own, all_
 
 
 def uvg_html(*, person: list[str], employer: str, sender: str | list[str], exit_day: date, until: date,
@@ -264,6 +246,8 @@ CERTIFICATE_ROWS = (
     ("13.3", "Beiträge an die Weiterbildung"),
     ("14", "Weitere Gehaltsnebenleistungen (Art angeben)"),
 )
+#: Das Formular ist eine Seite: erst luftig, sonst so eng, dass alle Ziffern darauf Platz haben.
+CERTIFICATE_FITS = ((12, 5), (11, 2), (10.5, 1), (10, 1))
 #: Was abgezogen wird (Minus auf dem Formular).
 MINUS = ("9", "10.1", "10.2")
 
@@ -287,23 +271,15 @@ def _francs(n: Optional[int]) -> str:
     return "" if n is None else grouped(Decimal(n))
 
 
-def _certificate_rows(cert: dict) -> str:
+def _certificate_rows(cert: dict) -> Table:
     rows = []
     for digit, word in CERTIFICATE_ROWS:
-        value = cert["shown"].get(digit)
         art = cert["arts"].get(digit)
-        text = f"{word}" + (f' <span class="sub">– {escape(art)}</span>' if art else "")
-        strong = digit in ("8", "11")
-        shown = _francs(value) if digit in cert["shown"] else ""
+        shown = _francs(cert["shown"].get(digit)) if digit in cert["shown"] else ""
         if shown and digit in MINUS:
             shown = "−" + shown
-        style = ' style="font-weight:600"' if strong else ""
-        rows.append(f'<tr{style}><td class="num" style="width:52px">{escape(digit)}</td>'
-                    f'<td class="t">{text}</td><td class="r num">{escape(shown)}</td></tr>')
-    body = "".join(rows)
-    return (f'<table class="pos" style="margin-top:0"><thead><tr><th class="lbl">Ziffer</th>'
-            f'<th class="lbl"></th><th class="lbl r">CHF ohne Rappen</th></tr></thead>'
-            f'<tbody>{body}</tbody></table>')
+        rows.append(Row([digit, f"{word} – {art}" if art else word, shown], strong=digit in ("8", "11")))
+    return Table([Col("Ziffer"), Col("", wrap=True), Col("CHF ohne Rappen", True)], rows, gap=20)
 
 
 def certificate_html(cert: dict, head: CertificateHead) -> str:
@@ -311,43 +287,46 @@ def certificate_html(cert: dict, head: CertificateHead) -> str:
     1–15 in Nummer, Reihenfolge und Wortlaut des Formulars), ganze Franken, ohne Unterschrift
     (vollautomatisch, Rz 12); F angekreuzt mit Geschäftsauto (Rz 9), G leer (Entscheid 4). ◄◄◄"""
     start, end = date.fromisoformat(cert["from"]), date.fromisoformat(cert["to"])
-    facts = [("A", joined(["☒ Lohnausweis", "☐ Rentenbescheinigung"])),
-             ("C AHV-Nr.", head.ahv_nr),
+    facts = [("C AHV-Nr.", head.ahv_nr),
              ("C Geburtsdatum", f"{head.born:%d.%m.%Y}" if head.born else ""),
              ("D Jahr", str(cert["year"])),
-             ("E von – bis", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"),
-             ("F", ("☒" if cert.get("f") else "☐") + " Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort"),
-             ("G", "☐ Kantinenverpflegung / Lunch-Checks")]
-    remarks = "".join(f"<div>{escape(r)}</div>" for r in cert["remarks"]) or "<div>–</div>"
-    sign = (f'<p style="margin:16px 0 0;font-size:12px"><b>I</b>{a4.SEP}{escape(head.place)}, '
-            f'{head.day:%d.%m.%Y}{a4.SEP}{a4.joined(head.employer)}<br>'
-            f'Auskunft: {a4.joined([head.contact, head.phone or ""])}'
-            + '<br><span style="color:var(--fg-3)">Vollautomatisch erstellt – ohne Unterschrift '
-              '(Wegleitung Rz 12).</span></p>')
-    letter = (_certificate_rows(cert)
-              + '<p style="margin:12px 0 4px;font-size:12px;font-weight:600">15. Bemerkungen</p>'
-              + f'<div style="font-size:11.5px">{remarks}</div>' + sign)
+             ("E von – bis", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}")]
+    # Die Felder zum Ankreuzen über die ganze Breite – neben der Anschrift waren sie am Rand abgeschnitten.
+    boxes = [["A ☒ Lohnausweis", "☐ Rentenbescheinigung"],
+             [("F ☒" if cert.get("f") else "F ☐") + " Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort",
+              "G ☐ Kantinenverpflegung / Lunch-Checks"]]
+    ticks = paragraph("\n".join(map(joined, boxes)), size=11.5, before=0, after=10, html="<br>".join(map(a4.joined, boxes)))
+    remarks = "\n".join(cert["remarks"]) or "–"
+    note = "Vollautomatisch erstellt – ohne Unterschrift (Wegleitung Rz 12)."
+    place = ["I", f"{head.place}, {head.day:%d.%m.%Y}", *head.employer]
+    asks = [f"Auskunft: {head.contact}", head.phone or ""]
+    sign = paragraph("\n".join([joined(place), joined(asks), note]),
+                     html=f'{a4.joined(place)}<br>{a4.joined(asks)}<br><span style="color:var(--fg-3)">{escape(note)}</span>')
+    flow = [ticks, _certificate_rows(cert), _h("15. Bemerkungen"), paragraph(remarks, size=11.5, before=0), sign]
     doc = a4.Doc(word="Lohnausweis", number="", numbered=True, to=head.person,
                  facts=[(a, b) for a, b in facts if b], day=f"{head.day:%d.%m.%Y}",
-                 letter=letter, sender=head.sender)
-    return a4.render(doc)
+                 sender=head.sender)
+    return a4_flow.render(doc, flow, fits=CERTIFICATE_FITS)
 
 
 # ─── Die Jahreslisten (Soll d3 §4) ───────────────────────────────────────────────────────────
 
-def _table(cols: list[tuple[str, str, bool]], rows: list[dict], size: str = "10.5px") -> str:
-    """Eine Tabelle: Spalten (Schlüssel, Kopf, rechtsbündig mit Betrag)."""
-    th = "".join(f'<th class="lbl{" r" if money else ""}">{escape(w)}</th>' for _, w, money in cols)
-    body = "".join("<tr>" + "".join(
-        f'<td class="{"r num" if money else ""}">'
-        f'{escape(chf(r.get(k)) if money and r.get(k) is not None else str(r.get(k) or ""))}</td>'
-        for k, _, money in cols) + "</tr>" for r in rows)
-    return (f'<table class="pos" style="margin-top:6px;font-size:{size}"><thead><tr>{th}</tr>'
-            f'</thead><tbody>{body}</tbody></table>')
+def _table(cols: list[tuple[str, str, bool]], rows: list[dict], total: bool = False) -> Table:
+    """Eine Tabelle: Spalten (Schlüssel, Kopf, rechtsbündig mit Betrag); die erste Textspalte bricht um, ``total``: letzte Zeile fett."""
+    wrap = next((i for i, (k, _, money) in enumerate(cols) if not money and k in ("name", "word", "period")), 0)
+
+    def cell(r: dict, k: str, money: bool) -> str | tuple[str, str]:
+        if money:
+            return chf(r[k]) if r.get(k) is not None else ""
+        under = str(r.get(f"{k}_under") or "")
+        return (str(r.get(k) or ""), under) if under else str(r.get(k) or "")
+    return Table([Col(w, money, wrap=i == wrap) for i, (_, w, money) in enumerate(cols)],
+                 [Row([cell(r, k, money) for k, _, money in cols], strong=total and i == len(rows) - 1)
+                  for i, r in enumerate(rows)], size=11, gap=10)
 
 
-def _h(text: str) -> str:
-    return f'<p style="margin:14px 0 2px;font-size:12px;font-weight:600">{escape(text)}</p>'
+def _h(text: str) -> Block:
+    return paragraph(text, size=12, weight=600, before=16, after=5, keep=True)
 
 
 def _span(r: dict) -> str:
@@ -355,29 +334,27 @@ def _span(r: dict) -> str:
     return f"{a:%d.%m.}–{b:%d.%m.}"
 
 
-def ahv_html(data: dict) -> str:
-    rows = [{**r, "span": _span(r), "born": _born(r)} for r in data["rows"]]
-    cols = [("ahv_nr", "AHV-Nr.", False), ("name", "Name, Vorname", False), ("born", "Geburt", False),
-            ("canton", "Kanton", False), ("span", "Dauer", False),
-            ("ahv_due", "AHV-pflichtig", True), ("allowance", "Freibetrag", True),
+def ahv_flow(data: dict) -> list[Table | Block]:
+    rows = [{**r, "span": _span(r), "span_under": r["canton"], "name_under": _born(r)} for r in data["rows"]]
+    cols = [("ahv_nr", "AHV-Nr.", False), ("name", "Name, Vorname\ngeboren", False),
+            ("span", "Dauer\nKanton", False),
+            ("ahv_due", "AHV-\npflichtig", True), ("allowance", "Freibetrag", True),
             ("ahv_base", "AHV-Lohn", True), ("alv_base", "ALV-Lohn", True), ("fak_base", "FAK-Lohn", True)]
     total = {**data["totals"], "name": "Summe"}
     akonto = [{"period": a["period"], "amount": a["amount"],
                "note": "gemeldet ohne Betrag – zählt 0" if a["amount"] is None else ""}
               for a in data["akonto"]]
-    return (_table(cols, rows + [total])
-            + _h("Beiträge – Summe der Monatsabrechnungen")
-            + _table(_CONTRIB, data["contributions"] + [
-                {"word": "Total", "amount": data["total"], "kasse": data["kasse"]}])
-            + _note(data["rounding"])
-            + _h("Ausbezahlte Familienzulagen")
-            + _table([("name", "Person", False), ("child", "Kind", False), ("word", "Art", False),
-                      ("months", "Monate", False), ("amount", "Betrag", True)], data["allowances"])
-            + _h("Abgleich mit dem Akonto")
-            + _table([("period", "Periode", False), ("amount", "Akonto", True), ("note", "", False)],
-                     akonto + [{"period": "Total", "amount": data["akonto_total"]},
-                               {"period": "Ausgleich (Beiträge − Akonto)",
-                                "amount": data["balance"]}]))
+    out = [_table(cols, rows + [total], True), _h("Beiträge – Summe der Monatsabrechnungen"),
+           _table(_CONTRIB, data["contributions"] + [{"word": "Total", "amount": data["total"], "kasse": data["kasse"]}], True),
+           _note(data["rounding"])]
+    if data["allowances"]:
+        out += [_h("Ausbezahlte Familienzulagen"),
+                _table([("name", "Person", False), ("child", "Kind", False), ("word", "Art", False),
+                        ("months", "Monate", False), ("amount", "Betrag", True)], data["allowances"])]
+    return [*out, _h("Abgleich mit dem Akonto"),
+            _table([("period", "Periode", False), ("note", "", False), ("amount", "Akonto", True)],
+                   akonto + [{"period": "Total", "amount": data["akonto_total"]},
+                             {"period": "Ausgleich (Beiträge − Akonto)", "amount": data["balance"]}], True)]
 
 
 #: Die Spalten der Beiträge bzw. Prämien: gemeldet (Σ Abrechnungen), Hinweis der Kasse, Unterschied.
@@ -385,15 +362,15 @@ _CONTRIB = [("word", "Beitrag", False), ("amount", "Σ Abrechnungen", True),
             ("kasse", "Hinweis: auf der Jahressumme", True), ("difference", "Unterschied", True)]
 
 
-def _note(text: str) -> str:
-    return f'<p style="margin:4px 0 0;font-size:10px;color:var(--fg-3)">{escape(text)}</p>'
+def _note(text: str) -> Block:
+    return paragraph(text, size=10, before=5, color="--fg-3")
 
 
 def _born(r: dict) -> str:
     return f"{date.fromisoformat(r['born']):%d.%m.%Y}" if r.get("born") else ""
 
 
-def suva_html(data: dict) -> str:
+def suva_flow(data: dict) -> list[Table | Block]:
     cols = [("name", "Name, Vorname", False), ("span", "Dauer", False),
             ("uvg_due", "UVG-pflichtig", True), ("over", "über Höchstbetrag", True),
             ("bu", "BU-Lohn", True), ("nbu", "NBU-Lohn", True)]
@@ -402,36 +379,33 @@ def suva_html(data: dict) -> str:
              "nbu": data["nbu"]}
     groups = [{"word": {"female": "Frauen", "male": "Männer"}[k], **g}
               for k, g in data["groups"].items()]
-    out = _table(cols, rows + [total])
+    out: list[Table | Block] = [_table(cols, rows + [total], True)]
     if groups:
-        out += _h("Nach Frauen und Männern") + _table(
+        out += [_h("Nach Frauen und Männern"), _table(
             [("word", "", False), ("uvg_due", "UVG-pflichtig", True), ("bu", "BU-Lohn", True),
-             ("nbu", "NBU-Lohn", True)], groups)
+             ("nbu", "NBU-Lohn", True)], groups)]
     e = data["expected"]
-    return (out + _h("Prämien – Summe der Monatsabrechnungen") + _table(
-        [("word", "Prämie", False)] + _CONTRIB[1:], data["control"]) + _note(data["rounding"])
-        + _h("Erwartete Lohnsumme des Folgejahres") + _table(
-            [("word", "", False), ("amount", "CHF", True)],
-            [{"word": "eingetragen vom Arbeitgeber" if e["changed"] else
-              "aus den Verträgen am 1.1.", "amount": e["value"]}]))
+    return [*out, _h("Prämien – Summe der Monatsabrechnungen"),
+            _table([("word", "Prämie", False)] + _CONTRIB[1:], data["control"]), _note(data["rounding"]),
+            _h("Erwartete Lohnsumme des Folgejahres"),
+            _table([("word", "", False), ("amount", "CHF", True)],
+                   [{"word": "eingetragen vom Arbeitgeber" if e["changed"] else "aus den Verträgen am 1.1.", "amount": e["value"]}])]
 
 
-def pk_html(data: dict) -> str:
-    rows = [{**r, "born": _born(r), "left": (f"{date.fromisoformat(r['left_on']):%d.%m.%Y}"
-                                              if r.get("left_on") else ""),
+def pk_flow(data: dict) -> list[Table | Block]:
+    rows = [{**r, "name_under": _born(r),
+             "left": f"{date.fromisoformat(r['left_on']):%d.%m.%Y}" if r.get("left_on") else "",
              "pensum": f"{r['pensum']} %" if r.get("pensum") else ""} for r in data["rows"]]
-    return (_table([("ahv_nr", "AHV-Nr.", False), ("name", "Name, Vorname", False),
-                    ("born", "Geburt", False), ("pensum", "Pensum", False),
-                    ("yearly", f"Jahreslohn 1.1.{data['year']}", True), ("left", "Austritt", False),
-                    ("employee", f"Beiträge Person {data['year'] - 1}", True),
-                    ("employer", f"Beiträge Firma {data['year'] - 1}", True)],
-                   rows + [{"name": "Summe", "employee": data["employee"],
-                            "employer": data["employer"]}]))
+    before = data["year"] - 1
+    return [_table([("ahv_nr", "AHV-Nr.", False), ("name", "Name, Vorname\ngeboren", False), ("pensum", "Pensum", False),
+                    ("yearly", f"Jahreslohn\n1.1.{data['year']}", True), ("left", "Austritt", False),
+                    ("employee", f"Beiträge\nPerson {before}", True), ("employer", f"Beiträge\nFirma {before}", True)],
+                   rows + [{"name": "Summe", "employee": data["employee"], "employer": data["employer"]}], True)]
 
 
 #: Je Liste: Wort, Papier.
-LIST_PAPERS = {"ahv": ("AHV-Lohnbescheinigung", ahv_html), "suva": ("Suva-Lohnsummen", suva_html),
-               "pk": ("PK-Lohnmeldung", pk_html)}
+LIST_PAPERS = {"ahv": ("AHV-Lohnbescheinigung", ahv_flow), "suva": ("Suva-Lohnsummen", suva_flow),
+               "pk": ("PK-Lohnmeldung", pk_flow)}
 
 
 def list_html(kind: str, data: dict, *, year: int, employer: str, numbers: list[tuple[str, str]],
@@ -440,5 +414,5 @@ def list_html(kind: str, data: dict, *, year: int, employer: str, numbers: list[
     word, body = LIST_PAPERS[kind]
     doc = a4.Doc(word=word, number="", numbered=True, to=[employer, f"{word} {year}"],
                  facts=[("Jahr", str(year))] + [(a, b) for a, b in numbers if b],
-                 day=f"{day:%d.%m.%Y}", letter=body(data), sender=sender)
-    return a4.render(doc)
+                 day=f"{day:%d.%m.%Y}", sender=sender)
+    return a4_flow.render(doc, body(data))
