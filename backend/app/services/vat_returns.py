@@ -69,7 +69,7 @@ def event_of(e: MoneyEvent, rows: list[MoneyLine], original: Optional[MoneyEvent
     prepaid = (of.kind == money.PAYMENT and of.document_id is not None
                or of.kind == money.REFUND and of.credits_id is not None)
     return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid,
-                    sum((r.net + r.tax for r in rows), Decimal(0)))
+                    sum((r.net + r.tax for r in rows), Decimal(0)), e.credits_id if of.kind == money.CREDIT else None)
 
 
 def _late(e: MoneyEvent) -> str:

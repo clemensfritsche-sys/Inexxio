@@ -21,8 +21,8 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import money, policy, vat_place
 from ..domain.errors import Conflict, Invalid
-from ..models import CreditLine, Document, MoneyEvent, Order, UserProfile, Voucher
-from . import a4, credits, documents, fx, invoices, log, objects, payments, reminders, seller, sites
+from ..models import CreditLine, Document, MoneyEvent, Order, Reminder, ReminderPause, UserProfile, Voucher
+from . import a4, credits, documents, fx, invoices, log, payments, reminders, seller, sites
 from . import money as beleg
 from .credits import Bill
 
@@ -119,14 +119,16 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
             raise Invalid("Die Person ist keiner Firma zugeordnet – die Rechnung geht an sie privat.", field="business")
         business = False
     bill = beleg.billing(db, order, business)
-    why = tax_problem(db, order, voucher, bill)
+    missing = seller.party_problem(bill)
+    why = missing[1] if missing else tax_problem(db, order, voucher, bill)
     if why:
         raise Invalid(why, field="business")
     new = _invoice(db, order, voucher, old, bill, invoices.reference_of(data))
     credit = None
     if not old.credits:
         credit = credits.CreditDraft(
-            order=order, voucher=voucher, bill=bill, invoice=old, mode=money.BY_WHOLE, reason=REASON,
+            # Die Gutschrift geht an den Empfänger der alten Rechnung, auch wenn die neue an die Person privat geht.
+            order=order, voucher=voucher, bill=beleg.billing(db, order), invoice=old, mode=money.BY_WHOLE, reason=REASON,
             rows=money.credit_whole(old.left), doc_date=new.doc_date,
             lead=f"Widerruft die Rechnung {old.number} vom {clock.day(old.event.doc_date)} ganz.")
     return ReplaceDraft(order=order, voucher=voucher, old=old, business=business, credit=credit, invoice=new)
@@ -139,7 +141,7 @@ def _invoice(db: Session, order: Order, voucher: Voucher, old: Bill, bill: dict[
     last = old.event.service_to or first
     rows = beleg.lines_of(db, voucher)
     codes = list(dict.fromkeys(ln.tax_code for ln in rows))
-    seller.assert_ready(sites.require_own(db, voucher.company_object_id), codes, today, last)
+    seller.assert_ready(sites.require_own(db, voucher.company_object_id), codes, today, last, bill=bill)
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency)) for ln in rows],
                         voucher.currency, last)
     d = invoices.Draft(order=order, voucher=voucher, bill=bill, lines=rows, split=split, sums=money.totals(split, voucher.currency),
@@ -178,7 +180,8 @@ def preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
         papers.append(credits._out(credits.ART, credits.paper(db, r.credit, None), r.credit.gross, r.voucher, db, r.credit.doc_date))
     return {"papers": papers, "old_to": _recipient_then(db, r.old), "new_to": beleg.addressee(r.invoice.bill),
             "lead": money.replace_lead(invoice=r.old.number, day=clock.day(r.old.event.doc_date), credit=r.credit is not None,
-                                       rest=r.invoice.rest, currency=r.voucher.currency)}
+                                       rest=r.invoice.rest, currency=r.voucher.currency),
+            "halt": seller.payable_problem(sites.require_own(db, r.voucher.company_object_id)) if r.invoice.rest > 0 else None}
 
 
 def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> list[Document]:
@@ -191,10 +194,21 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     given = credits.book(db, actor, r.credit)[1] if r.credit is not None else None
     if r.business != r.order.business and beleg.firm_of(db, r.order) is not None:
         r.order.business = r.business           # die Mahnung geht an dieselbe Anschrift
-    doc = invoices.book(db, actor, r.invoice)[1]
+    event, doc = invoices.book(db, actor, r.invoice)
+    _keep_pause(db, actor, r, event)
     log.event(db, "money.replace", r.order.object_id,
               {"invoice": r.old.number, "by": doc.object_id, "credit": given.object_id if given is not None else None})
     return [doc] + ([given] if given is not None else [])
+
+
+def _keep_pause(db: Session, actor: Optional[UserProfile], r: ReplaceDraft, event: MoneyEvent) -> None:
+    """«Nicht mahnen bis» ist mit der Partei vereinbart – es gilt für die neue Rechnung weiter, solange der Tag nicht vorbei ist."""
+    old = db.query(ReminderPause).filter(ReminderPause.money_event_id == r.old.event.id).order_by(ReminderPause.id.desc()).first()
+    if old is None or old.until is None or old.until < clock.today() or r.invoice.rest <= 0:
+        return
+    db.add(ReminderPause(money_event_id=event.id, until=old.until, reason=old.reason,
+                         created_by=actor.id if actor is not None else None))
+    db.flush()
 
 
 def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any, preview_only: bool) -> list[Document]:
@@ -224,18 +238,33 @@ def out(db: Session, order: Order, voucher: Optional[Voucher], found: list[Bill]
             "replaced_by": _number(db, newer) if newer is not None else None, "replaces": older}
 
 
+def _links(db: Session, doc: Document) -> tuple[list[MoneyEvent], Optional[MoneyEvent]]:
+    """Die Rechnungen am Schluss dieses Belegs und die, zu der das Papier gehört (es selbst oder seine Mahnung)."""
+    event = db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id, MoneyEvent.kind == money.INVOICE).first()
+    if event is None:
+        event = (db.query(MoneyEvent).join(Reminder, Reminder.money_event_id == MoneyEvent.id)
+                 .filter(Reminder.document_id == doc.id, MoneyEvent.kind == money.INVOICE).first())
+    if event is None or event.voucher_id is None:
+        return [], None
+    return beleg.issued(db, db.get(Voucher, event.voucher_id)), event
+
+
 def is_replaced(db: Session, doc: Document) -> bool:
-    """Ist dieses Papier eine ersetzte Rechnung? – die Seite zeigt dann ihren Zahlteil nicht mehr."""
-    voucher = payments.voucher_by_invoice_number(db, objects.obj_nr(doc.object_id))
-    return voucher is not None and note(db, voucher, doc) is not None
+    """Ist dieses Papier eine ersetzte Rechnung (oder ihre Mahnung)? – die Seite zeigt dann ihren Zahlteil nicht mehr."""
+    found, event = _links(db, doc)
+    return event is not None and found[-1].id != event.id
 
 
-def note(db: Session, voucher: Voucher, doc: Document) -> Optional[str]:
-    """►► **Der Satz über einer ersetzten Rechnung** – auf der Seite des Links und statt «Mit Karte bezahlen»; ``None``: sie ist
-    nicht ersetzt. ◄◄"""
-    links = beleg.replaced(db, voucher)
-    old = next((e for e in beleg.issued(db, voucher) if e.document_id == doc.id and e.id in links), None)
-    if old is None:
+def standing(db: Session, doc: Document) -> Document:
+    """Die Rechnung, die an ihrer Stelle gilt – sie selbst, solange sie nicht ersetzt ist."""
+    found, _ = _links(db, doc)
+    return (db.get(Document, found[-1].document_id) or doc) if found and found[-1].document_id else doc
+
+
+def note(db: Session, doc: Document) -> Optional[str]:
+    """►► **Der Satz über einer ersetzten Rechnung** (und über ihrer Mahnung) – auf der Seite des Links und statt «Mit Karte
+    bezahlen»; ``None``: sie ist nicht ersetzt. ◄◄"""
+    if not is_replaced(db, doc):
         return None
-    last = beleg.issued(db, voucher)[-1]
+    last = _links(db, doc)[0][-1]
     return f"Ersetzt durch die Rechnung {_number(db, last)} vom {clock.day(last.doc_date)}. Bitte diese hier nicht mehr bezahlen."

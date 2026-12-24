@@ -1,4 +1,4 @@
-"""►►► **Was unsere Gesellschaft für eine Rechnung selbst haben muss** (MWSTG Art. 26, OR 958f). ◄◄◄
+"""►►► **Welche Angaben eine Rechnung braucht** – von unserer Gesellschaft und vom Empfänger (MWSTG Art. 26, OR 958f). ◄◄◄
 
 EINE Stelle für jede Rechnung (Schluss, Anzahlung, Teil, Stornogebühr): die Anschrift, mit Steuer die MWST-Nummer, solange
 sie Geld fordert die IBAN (``assert_payable``), und dass
@@ -62,19 +62,37 @@ def problem(company: Any, codes: Iterable[str], day: date, last: Optional[date] 
     return None
 
 
+def party_problem(bill: dict[str, Any]) -> Problem:
+    """►► **Wem die Rechnung gilt, muss darauf stehen: Name und Ort** (MWSTG Art. 26 Abs. 2 Bst. b) – (Feld, Satz) oder ``None``. ◄◄
+    Die Strasse verlangt das Gesetz nicht, sie hält nicht an. Eine Ausnahme für kleine Beträge gibt es nicht: die gilt nur für
+    Kassenzettel bis CHF 400 (Abs. 3), und den schreibt das ERP nicht. ``bill`` = ``money.billing``."""
+    if str(bill.get("city") or "").strip():
+        return None
+    where = "für die Firma" if bill.get("business") else "privat"
+    return "party", (f"Auf der Rechnung fehlt der Ort von «{bill.get('name') or 'der Partei'}»: {where} ist keine Anschrift mit Ort "
+                     "erfasst. Erfasse zuerst die Anschrift an der Person, dann geht die Rechnung.")
+
+
+def payable_problem(company: Any) -> Optional[str]:
+    """Der Satz, solange die IBAN der Gesellschaft fehlt – sonst ``None``. ↔ ``assert_payable``."""
+    if not _empty(company, "iban"):
+        return None
+    name = sites.legal_name(company) or "der Gesellschaft"
+    return (f"Es fehlt die IBAN der Firma «{name}», so kann der Kunde die Rechnung nicht bezahlen. Trage sie an der "
+            "Gesellschaft ein (ERP, Gesellschaft), dann geht die Rechnung. Ist schon bar bezahlt: erfasse zuerst die Zahlung.")
+
+
 def assert_payable(company: Any, rest: Decimal) -> None:
     """►► **Ohne IBAN geht keine Rechnung hinaus, die noch Geld fordert** (Inhaber 24.12.2026) – jede Art, auch die
     Stornogebühr, ohne Ausnahme für die Karte: ohne Zahlteil und Bankverbindung kann der Kunde nicht bezahlen. Frei ist, was
     nichts mehr fordert (``rest`` 0), dazu Offerte, Gutschrift und jede Vorschau. ◄◄"""
-    if rest > 0 and _empty(company, "iban"):
-        name = sites.legal_name(company) or "der Gesellschaft"
-        raise Invalid(f"Es fehlt die IBAN der Firma «{name}», so kann der Kunde die Rechnung nicht bezahlen. Trage sie an der "
-                      "Gesellschaft ein (ERP, Gesellschaft), dann geht die Rechnung. Ist schon bar bezahlt: erfasse zuerst die "
-                      "Zahlung.", field="company.iban")
+    why = payable_problem(company) if rest > 0 else None
+    if why:
+        raise Invalid(why, field="company.iban")
 
 
-def assert_ready(company: Any, codes: Iterable[str], day: date, last: Optional[date] = None) -> None:
-    """``problem`` als Tor – abgewiesen am Feld."""
-    found = problem(company, codes, day, last)
+def assert_ready(company: Any, codes: Iterable[str], day: date, last: Optional[date] = None, *, bill: dict[str, Any]) -> None:
+    """``problem`` und ``party_problem`` als Tor – abgewiesen am Feld."""
+    found = problem(company, codes, day, last) or party_problem(bill)
     if found:
         raise Invalid(found[1], field=found[0])

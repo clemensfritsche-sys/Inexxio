@@ -61,7 +61,7 @@ export function ReplaceForm({ order, money, inv, onDone }: { order: Order; money
         </div>
       )}
       <Quiet>
-        Die neue Anschrift kommt von <ObjId value={order.party.object_id} />. Stimmt sie noch nicht, ändere sie zuerst dort.
+        Die neue Anschrift kommt von {order.party.name} <ObjId value={order.party.object_id} />. Stimmt sie noch nicht, ändere sie zuerst dort.
         Leistung, Preise und Steuer bleiben, bezahlt bleibt bezahlt.
       </Quiet>
       <Quiet>
@@ -69,7 +69,7 @@ export function ReplaceForm({ order, money, inv, onDone }: { order: Order; money
         Für alles andere stornierst du den Auftrag und legst einen neuen an.
       </Quiet>
       <ReferenceField value={reference} onChange={setReference} />
-      <PaperButtons word={PAPER_WORDS.replace} busy={busy || !seen} onBack={onDone}
+      <PaperButtons word={PAPER_WORDS.replace} busy={busy || !seen} onBack={onDone} halt={seen?.halt}
         send="Ersetzen und senden" issue="Ohne Mail ersetzen" sure="Endgültig ersetzen – Nummern ziehen"
         onMail={() => void send()} onLook={() => void look()} onIssue={() => void issue()} />
       {(refusal || held) && <ErrorText msg={(refusal ?? refusalOf(held, 'Nicht ersetzt.'))!.msg} />}

@@ -150,6 +150,8 @@ class Event:
     rows: tuple[Row, ...]
     prepaid: bool = False
     gross: Optional[Decimal] = None
+    #: Eine Gutschrift: welche Rechnung (``id``) sie mindert.
+    credits: object = None
 
     @property
     def amount(self) -> Decimal:
@@ -213,6 +215,8 @@ class Prepaid:
     claimed: Decimal = ZERO
     #: Was die geltende Schlussrechnung beansprucht – die nächste nimmt es zurück.
     final: Decimal = ZERO
+    #: Je Anzahlungs- und Teilrechnung: was sie beansprucht, und was davon noch nicht gutgeschrieben ist.
+    early: dict[object, list[Decimal]] = field(default_factory=dict)
 
     def after(self, e: Event) -> list[Row]:
         """Was mit diesem Ereignis als Vorauszahlung dazukommt oder (Minus) wegfällt."""
@@ -227,6 +231,14 @@ class Prepaid:
             if e.kind == m.INVOICE:
                 self.claimed -= self.final
                 self.final = e.amount
+            elif e.kind in m.EARLIER_KINDS:
+                self.early[e.id] = [e.amount, e.amount]
+        elif e.kind == m.CREDIT and e.credits in self.early:
+            # Ganz gutgeschrieben beansprucht eine Anzahlung nichts mehr; ein Teil ist ein Nachlass (``services/money.counted``).
+            whole = self.early[e.credits]
+            whole[1] -= e.amount
+            if whole[1] == 0:
+                self.claimed -= self.early.pop(e.credits)[0]
         share = max(ZERO, self.paid - self.claimed) / self.paid if self.paid > 0 else ZERO
         out = []
         for key in list(self.held):

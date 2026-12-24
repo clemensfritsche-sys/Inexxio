@@ -15,7 +15,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { day } from '@/lib/when';
-import { BackButton, PaperButtons, PreviewSheet } from './order-offer';
+import { BackButton, PaperButtons, PreviewSheet, unpaidHalt } from './order-offer';
 import { ReferenceField, useOfferPaper } from './order-paper';
 import { todoChanged } from '@/lib/todo';
 import { DraftSheet } from '@/components/erp/document-draft';
@@ -389,7 +389,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
         </>
       )}
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
-        <PaperButtons word={PAPER_WORDS.cancel} busy={busy} onBack={onDone}
+        <PaperButtons word={PAPER_WORDS.cancel} busy={busy} onBack={onDone} halt={withFee === 'fee' ? unpaidHalt(money) : null}
           send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
           onMail={papered ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}

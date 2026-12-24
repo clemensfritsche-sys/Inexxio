@@ -88,11 +88,19 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 - **Unsere Pflichtangaben** (`services/seller`, `problem` ↔ `assert_ready`): ohne Anschrift und, bei Steuer, ohne unsere MWST-Nummer geht
   keine Rechnung (auch Anzahlung, Teil, Stornogebühr) – der Satz nennt, was am Betreiber fehlt.
+- **Kein Papier «Rechnung» ohne Ort des Empfängers** (`seller.party_problem`, MWSTG 26): Name und Ort gehören darauf. Fehlt die Anschrift
+  (häufig «Privat» ohne private Anschrift), steht das Schloss mit dem Satz schon am Abschnitt. Eine fehlende Strasse hält nicht an, eine Ausnahme
+  für kleine Beträge gibt es nicht (sie gilt nur für Kassenzettel). Offerte, Quittung und Gutschrift sind frei.
 - **Steuer erst ab der Steuerpflicht** (`domain/vat_return.LIABLE_FROM`, 1.1.2027): eine Rechnung mit Schweizer Steuer für eine Leistung oder eine
   Anzahlung davor hält an. Eine Vorauszahlung davor wird angenommen (das Geld ist da): die Quittung trägt ihren Tag, gebucht wird sie in der
-  ersten Periode der Steuerpflicht (`periods.booking_period(taxed=True)`) – so steht die Steuer in der ersten Abrechnung.
+  ersten Periode der Steuerpflicht (`periods.booking_period(taxed=True)`) – so steht die Steuer in der ersten Abrechnung. Diese Quittung
+  und ihre Gutschrift weisen keine MWST aus (`payments.shows_tax`), ausgewiesen wird sie auf der Rechnung.
 - **Zu viel bezahlt** ist immer eine Aufgabe (`money-refund:<Beleg>`, «Zu viel bezahlt klären»), auch bei einer doppelten Zahlung: der
   Mensch zahlt zurück oder behält (`money.overpaid_note`). Geld nach dem Ausbuchen (Konkursdividende) gehört uns: «Überzahlung behalten».
+- **Was im Saldo nicht mehr zählt** (`money.void`, gelesen von `payments._entries`): eine ersetzte Rechnung und eine unbezahlt ganz
+  gutgeschriebene Anzahlung oder Teilrechnung, je samt ihren Gutschriften. Nach dem Ersetzen lässt sich ein Zuviel darum behalten wie vorher,
+  und Geld nach der gutgeschriebenen Anzahlung ist wieder eine Vorauszahlung mit Quittung. War die Anzahlung bezahlt oder ist der Auftrag
+  storniert, zählt sie weiter: das Geld gehört dann der Partei.
 - **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
   Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
   das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.
@@ -133,11 +141,14 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   Satz oder anderer Kunde: Gutschrift bzw. Storno und neuer Auftrag;
 - **welche Rechnung ersetzt ist, ist abgeleitet** (`money.replaced`: eine zweite Schlussrechnung im selben Beleg gibt es nur so). Sie
   heisst «ersetzt», zählt nicht mehr als Guthaben (`invoices.credited`), ihre Seite `/dokument` nennt die neue und zeigt weder Zahlteil noch
-  Karte (`replacing.note`); eine Zahlung mit der alten Referenz findet den Auftrag;
+  Karte (`replacing.note`), ebenso die ihrer Mahnungen; eine Zahlung mit der alten Referenz findet den Auftrag, die Bestätigung einer
+  Kartenzahlung nennt die geltende (`replacing.standing`). Die Gutschrift geht an den Empfänger der alten Rechnung, «Nicht mahnen bis» gilt
+  für die neue weiter;
 - **«Ihre Referenz»** steht freiwillig im Dialog jeder Rechnung und nur auf dem Papier (`invoices.REFERENCE` in den Angaben des Dokuments), vorbelegt
   aus der letzten Rechnung des Auftrags (`invoices.last_reference`);
 - **keine Rechnung mit offenem Betrag ohne IBAN** der Gesellschaft (`seller.assert_payable`, Feld `company.iban`; auch Anzahlung, Teilrechnung und
-  Stornogebühr, keine Ausnahme für die Karte). Frei sind Offerte, Gutschrift, Vorschau und eine Rechnung, die schon bezahlt ist;
+  Stornogebühr, keine Ausnahme für die Karte). Frei sind Offerte, Gutschrift, Vorschau und eine Rechnung, die schon bezahlt ist. Der
+  Satz steht schon im offenen Formular (`iban_why`, beim Ersetzen `halt`), dort bleiben nur «Vorschau» und «Zurück»;
 - die **Stornogebühr verrechnet zuerst das Guthaben** der Partei (`FeeDraft.rest`): gedeckt ohne Zahlteil und mit dem Satz, was
   zurückgeht, sonst der Zahlteil über den Rest;
 - **«Nicht mahnen bis»** je Rechnung (`reminder_pauses`, append-only, Migration 265; `reminders.pause`, `money.pause_problem`): ein Tag, höchstens
@@ -162,7 +173,7 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
   Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
   Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
-  Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
+  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
   (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`
 
 ## E5b-1 – Währung und Kurs

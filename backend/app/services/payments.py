@@ -40,7 +40,7 @@ from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import camt, gates, money, number, pay_reference, policy
+from ..domain import camt, gates, money, number, pay_reference, policy, vat_return
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, fx, journal, log, objects, periods, qrbill, record_labels, sites
@@ -86,7 +86,11 @@ lines_by_event = _lines_by_event
 gross_of = _gross
 
 
-def _entries(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> list[money.Entry]:
+def _entries(db: Session, voucher: Optional[Voucher]) -> list[money.Entry]:
+    """Die Ereignisse für den Saldo – ohne, was nicht mehr zählt (``money.void``)."""
+    gone = beleg.void(db, voucher)
+    events = [e for e in events_of(db, voucher) if e.id not in gone]
+    lines = _lines_by_event(db, events)
     kinds = {e.id: e.kind for e in events}
     return [money.Entry(e.kind, _gross(lines[e.id]),
                         reverses=kinds.get(e.reverses_id) if e.reverses_id else None)
@@ -106,9 +110,8 @@ def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.En
     «beglichen»), ausser der Auftrag ist storniert (E5a, S4: dann ist nichts gefordert); danach zählen nur
     die gestellten Rechnungen und ihre Gutschriften. ``extra`` = Ereignisse, die erst entstünden (der Satz
     der Mail einer Gutschrift: wie steht der Saldo danach?). ◄◄◄"""
-    events = events_of(db, voucher)
-    entries = _entries(events, _lines_by_event(db, events)) + list(extra)
-    if voucher is not None and not _invoiced(events) and beleg.cancellation_of(db, voucher) is None:
+    entries = _entries(db, voucher) + list(extra)
+    if voucher is not None and not _invoiced(db, voucher) and beleg.cancellation_of(db, voucher) is None:
         gross = Decimal(money.totals(positions(db, voucher, clock.today()), voucher.currency)["gross"])
         entries.insert(0, money.Entry(money.INVOICE, gross))
     return money.balance(entries)
@@ -117,8 +120,7 @@ def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.En
 def balance_after_cancel(db: Session, voucher: Voucher, extra: Iterable[money.Entry]) -> money.Balance:
     """Der Saldo, wie er nach dem Storno mit seinen Gutschriften und der Gebühr (``extra``) stünde – gefordert ist dann nur
     noch, was gestellt ist, nie die Positionen (S4)."""
-    events = events_of(db, voucher)
-    return money.balance(_entries(events, _lines_by_event(db, events)) + list(extra))
+    return money.balance(_entries(db, voucher) + list(extra))
 
 
 def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
@@ -131,10 +133,12 @@ def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
     return rows[0]["due"] if rows else None
 
 
-def _invoiced(events: list[MoneyEvent]) -> bool:
+def _invoiced(db: Session, voucher: Optional[Voucher]) -> bool:
     """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil; E6-1: die
-    Lieferantenrechnung, ``money.CLAIM_KINDS``)? Eine gegengebuchte Einfuhr zählt nicht."""
-    undone = undone_ids(events)
+    Lieferantenrechnung, ``money.CLAIM_KINDS``)? Eine gegengebuchte Einfuhr zählt nicht, auch keine Anzahlung, die
+    unbezahlt ganz gutgeschrieben ist (``money.void``)."""
+    events = events_of(db, voucher)
+    undone = undone_ids(events) | beleg.void(db, voucher)
     return any(e.kind in money.CLAIM_KINDS and e.id not in undone for e in events)
 
 
@@ -288,7 +292,7 @@ def out_payment_problem(db: Session, voucher: Voucher, method: str) -> Optional[
         return PRIVATE_ONLY_OUT if method == money.PRIVATE else None
     if method == money.ONLINE:
         return "Einen Lieferanten bezahlen wir nie online – Überweisung, bar oder Karte am Terminal."
-    if not _invoiced(events_of(db, voucher)):
+    if not _invoiced(db, voucher):
         return "Zuerst die Lieferantenrechnung buchen – bezahlt wird, was gebucht ist."
     return None
 
@@ -520,10 +524,10 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     locks.xact(db, locks.JOURNAL, voucher.company_object_id)
     events = events_of(db, voucher)
     paper: Optional[Callable[[], Document]] = None
-    if not _invoiced(events):
+    if not _invoiced(db, voucher):
         beleg.assert_not_cancelled(db, None, voucher)
         _assert_receipt_place(db, voucher)
-    if _invoiced(events):
+    if _invoiced(db, voucher):
         weights, rates = _invoice_weights(events, _lines_by_event(db, events))
     else:
         split = positions(db, voucher, day)
@@ -536,9 +540,9 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     except ValueError:
         raise Invalid(f"Am Auftrag {objects.obj_nr(place_of(db, voucher))} ist nichts zu bezahlen – "
                       f"die Rechnung ist über 0.", field="amount") from None
-    official = money.official_rate(rows, prepaid=not _invoiced(events))
+    official = money.official_rate(rows, prepaid=not _invoiced(db, voucher))
     rate = pay_rate(db, voucher, method=method, day=day, amount=amount, chf=chf, official=official)
-    if not _invoiced(events):
+    if not _invoiced(db, voucher):
         paper = lambda: _receipt(db, actor, voucher, day=day, method=method, payer=who,  # noqa: E731
                                  rows=rows, rate=rate)
     return _book(db, actor, voucher, kind=money.PAYMENT, day=day, rows=rows, method=method,
@@ -573,7 +577,7 @@ def _settle(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind
     locks.xact(db, locks.JOURNAL, voucher.company_object_id)      # Saldo und Buchung in einem Zug
     events = events_of(db, voucher)
     nr = objects.obj_nr(place_of(db, voucher))
-    if not _invoiced(events):
+    if not _invoiced(db, voucher):
         raise Conflict(f"Am Auftrag {nr} ist noch keine Rechnung gestellt – ausgeglichen wird erst "
                        f"danach.", code="not_invoiced")
     b = balance_of(db, voucher)
@@ -933,7 +937,7 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
         assert_refund(db, voucher, amount)
     events = events_of(db, voucher)
     first: Optional[MoneyEvent] = None
-    if not _invoiced(events):
+    if not _invoiced(db, voucher):
         first, amount = _refund_receipts(db, actor, voucher, day=day, amount=amount, method=method, who=who,
                                          reference=reference, share=share)
         if amount <= 0 and first is not None:
@@ -1066,13 +1070,18 @@ def _refund_tasks(db: Session) -> list[tasks.Task]:
     """Aufgabe «Zu viel bezahlt klären» (``money-refund:<Beleg>``) – am Auftrag, «Büro», Datum = Tag der jüngsten
     Gutschrift (sonst des jüngsten Ereignisses): überzahlt, und das Geld ist noch da. Lässt sich alles behalten (Z3:
     doppelt bezahlt), erst nach der Schlussrechnung oder einer Ausbuchung – vorher ist das Zuviel eine Vorauszahlung
-    an die nächste Rechnung. Sie endet mit der Rückzahlung oder mit «Überzahlung behalten». EINE Abfrage."""
+    an die nächste Rechnung. Sie endet mit der Rückzahlung oder mit «Überzahlung behalten». Eine Abfrage findet die
+    wenigen überzahlten Belege, den Saldo sagt ``balance_of`` wie im Abschnitt."""
     out = []
-    for r in db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings():
-        b = money.Balance(claimed=r["claimed"], paid=r["paid"], written_off=r["written_off"], kept=r["kept"],
-                          open=r["open"], state="overpaid", refunded=r["refunded"])
+    rows = db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings().all()
+    vouchers = {v.id: v for v in db.query(Voucher).filter(Voucher.id.in_([r["voucher"] for r in rows]))} if rows else {}
+    for r in rows:
+        voucher = vouchers[r["voucher"]]
+        if not r["cancelled"] and not _invoiced(db, voucher):
+            continue                                  # vor der Rechnung ist eine Vorauszahlung kein Zuviel
+        b = balance_of(db, voucher)
         there = money.refundable(b)
-        early = not r["final"] and r["written_off"] <= money.TOLERANCE
+        early = not r["final"] and b.written_off <= money.TOLERANCE
         if early:
             there -= money.keepable(b, cancelled=r["cancelled"])
         if there <= money.TOLERANCE:
@@ -1108,6 +1117,12 @@ def receipt_for(db: Session, voucher: Voucher) -> tuple[str, Optional[str]]:
     return f"{what} gemäss Offerte {nr} vom {clock.day(offer.created_at)}", nr
 
 
+def shows_tax(day: date) -> bool:
+    """Weist eine Quittung vom ``day`` die MWST aus? Vor der Steuerpflicht nie (MWSTG 27) – gebucht ist sie dann in der ersten
+    Periode mit Steuer (``periods.booking_period``), ausgewiesen auf der Rechnung."""
+    return day >= vat_return.LIABLE_FROM
+
+
 def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date,
              method: str, payer: int, rows: list[dict[str, str]], rate: Optional[fx.Fx] = None) -> Document:
     """►► **Die Quittung** – Objektnummer ziehen, das A4-Papier aus derselben Vorlage (Beträge je Satz,
@@ -1137,9 +1152,13 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
         named = record_labels.labels(db, [payer]).get(payer)
         facts.append(("Bezahlt von", named.name if named else objects.obj_nr(payer)))
     # Ausfuhr, Lieferung im Ausland, Reverse Charge: keine Steuer – nur der Pflichtsatz (G).
+    taxed = [r for r in rows if Decimal(r["rate"]) != 0]
+    shows = shows_tax(day)
     sums = [(f"darin MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
-             cur.shown(Decimal(r["tax"]), code)) for r in rows if Decimal(r["rate"]) != 0]
+             cur.shown(Decimal(r["tax"]), code)) for r in taxed if shows]
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
+    if taxed and not shows:
+        notes.append("Diese Quittung weist keine MWST aus. Die MWST steht auf der Rechnung.")
     notes += invoices.place_notes(rows, bill, voucher) + invoices.rate_notes(voucher, rate, rows)
     html = a4.render(a4.Doc(
         word=RECEIPT_ART, number=number, day=clock.day(day), refs=refs, facts=facts,
@@ -1185,7 +1204,7 @@ def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher,
     net = sum((Decimal(r["net"]) for r in rows), Decimal(0))
     gross = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
     # Wie die Quittung (G): ein Code ohne Steuer (Ausfuhr, Lieferung im Ausland …) trägt nur seinen Pflichtsatz.
-    taxed = [r for r in rows if Decimal(r["rate"]) != 0]
+    taxed = [r for r in rows if Decimal(r["rate"]) != 0] if shows_tax(receipt.doc_date) else []
     sums = [("Netto", cur.shown(net, code))] + [
         (f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
          cur.shown(Decimal(r["tax"]), code)) for r in taxed] if taxed else []
@@ -1331,25 +1350,14 @@ ORDER BY t.due, t.voucher
 LIMIT :limit
 """
 
-#: ►► **Überzahlt je Beleg** – die Aufgabe «Zu viel bezahlt klären» (``_refund_tasks``): der Saldo und seine
-#: Teile, nur an Belegen mit Rechnung oder Storno (vorher ist eine Vorauszahlung kein Zuviel). ◄◄
+#: ►► **Welche Belege überzahlt sind** – für die Aufgabe «Zu viel bezahlt klären» (``_refund_tasks``), nur mit
+#: Rechnung oder Storno (vorher ist eine Vorauszahlung kein Zuviel). ◄◄
 _REFUND_SQL = f"""
 SELECT v.id AS voucher, ord.object_id AS order_nr,
        EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) AS cancelled,
        bool_or(e.kind = '{money.INVOICE}') AS final,
        max(e.doc_date) FILTER (WHERE e.kind = '{money.CREDIT}') AS credited_on,
-       max(e.doc_date) AS last_day,
-       sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open,
-       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
-                FILTER (WHERE coalesce(o.kind, e.kind) IN ({_KINDS_SQL})), 0) AS claimed,
-       coalesce(-sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
-                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.PAYMENT}'), 0) AS paid,
-       coalesce(-sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
-                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.WRITEOFF}'), 0) AS written_off,
-       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
-                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.REFUND}'), 0) AS refunded,
-       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
-                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.OVERPAYMENT}'), 0) AS kept
+       max(e.doc_date) AS last_day
   FROM vouchers v
   JOIN money_events e ON e.voucher_id = v.id
   LEFT JOIN money_events o ON o.id = e.reverses_id
@@ -1513,16 +1521,16 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
     events = events_of(db, voucher)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     gone = beleg.cancellation_of(db, voucher) is not None
-    if voucher is None or not events:
+    if voucher is None or beleg.void(db, voucher).issuperset(e.id for e in events):
         # Vor der ersten Rechnung bzw. Quittung ist nichts offen – auch nicht mit Positionen oder einer
         # Offerte; eine Vorauszahlung (Quittung) geht, sobald es Positionen gibt (nicht nach dem Storno).
-        return {"open": "0.00", "state": None, "due": None, "overdue": False, "events": [],
+        return {"open": "0.00", "state": None, "due": None, "overdue": False, "events": events_out(db, voucher, viewer),
                 "may_pay": allowed and voucher is not None and not gone
                 and bool(positions(db, voucher, clock.today())) and _receipt_halt(db, voucher) is None,
                 "may_write_off": False, "may_keep": False, "may_refund": False}
     b = balance_of(db, voucher)
     due = due_of(db, voucher)
-    invoiced = _invoiced(events)
+    invoiced = _invoiced(db, voucher)
     pay_ok = allowed and (invoiced or (not gone and bool(positions(db, voucher, clock.today()))
                                        and _receipt_halt(db, voucher) is None))
     keep = money.keepable(b, cancelled=gone)

@@ -13092,6 +13092,11 @@ export interface components {
              */
             reference?: string | null;
             /**
+             * Iban Why
+             * @description Die IBAN der Gesellschaft fehlt – der Satz, warum die Rechnung noch nicht hinausgeht. Leer, wenn sie da ist oder schon alles bezahlt ist.
+             */
+            iban_why?: string | null;
+            /**
              * Rate Line
              * @description In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder der Satz, dass er fehlt.
              */
@@ -16490,6 +16495,11 @@ export interface components {
              * @description Der Satz der Mail – was beiliegt und was noch zu bezahlen ist.
              */
             lead: string;
+            /**
+             * Halt
+             * @description Warum sich die neue noch nicht freigeben lässt (die IBAN der Gesellschaft fehlt, und sie fordert Geld) – sonst leer.
+             */
+            halt?: string | null;
         };
         /** RequirementOut */
         RequirementOut: {

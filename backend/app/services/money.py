@@ -133,6 +133,31 @@ def replaced(db: Session, voucher: Optional[Voucher]) -> dict[int, MoneyEvent]:
     return {old.id: new for old, new in zip(finals, finals[1:])}
 
 
+def void(db: Session, voucher: Optional[Voucher]) -> set[int]:
+    """►►► **Was im Saldo nicht mehr zählt** – Rechnungen samt ihren Gutschriften, als wären sie nie gestellt (zusammen immer 0). ◄◄◄
+    Eine **ersetzte** Rechnung: sonst gälte dieselbe Leistung als zweimal gestellt, und zu viel Bezahltes liesse sich nicht
+    behalten. Und eine Anzahlungs- oder Teilrechnung, die **ganz gutgeschrieben** ist, bevor Geld dafür kam: was danach
+    eingeht, ist wieder eine Vorauszahlung mit Quittung. War sie bezahlt oder ist der Auftrag storniert, zählt sie weiter –
+    das Geld gehört dann der Partei."""
+    if voucher is None or voucher.direction != money.IN:
+        return set()
+    events = events_of(db, voucher)
+    credits = [e for e in events if e.kind == money.CREDIT]
+    if not credits:
+        return set()
+    gone = set(replaced(db, voucher))
+    early = [e for e in events if e.kind in money.EARLIER_KINDS and any(c.credits_id == e.id for c in credits)]
+    if early and cancellation_of(db, voucher) is None:
+        lines = event_lines(db, [e.id for e in (*early, *credits)])
+        gross = {i: sum((ln.net + ln.tax for ln in rows), Decimal(0)) for i, rows in lines.items()}
+        paid = min((e.id for e in events if e.kind == money.PAYMENT and e.document_id is None), default=None)
+        for e in early:
+            mine = [c.id for c in credits if c.credits_id == e.id]
+            if sum((gross[i] for i in mine), Decimal(0)) == gross[e.id] and (paid is None or paid > max(mine)):
+                gone.add(e.id)
+    return gone | {c.id for c in credits if c.credits_id in gone}
+
+
 def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     """►► **Jede gestellte Rechnung eines Belegs** – Anzahlungs-, Teil- und Schlussrechnung
     (``money.INVOICE_KINDS``), älteste zuerst. ◄◄"""
@@ -847,11 +872,21 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, "reference": invoices.last_reference(db, order, voucher),
+            "iban_why": _iban_why(db, order, voucher, Decimal(money.totals(split, currency)["gross"])),
             **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
             "sample_hint": finish.sample_hint(db, order, voucher, rows),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
+
+
+def _iban_why(db: Session, order: Order, voucher: Optional[Voucher], gross: Decimal) -> Optional[str]:
+    """Warum die Rechnung noch nicht hinausgeht, weil unsere IBAN fehlt – ``None``, wenn schon alles bezahlt ist (dann fordert
+    sie nichts)."""
+    from . import payments, seller
+    if voucher is not None and payments.balance_of(db, voucher).paid >= gross:
+        return None
+    return seller.payable_problem(sites.require_own(db, order.company_object_id))
 
 
 #: Was ein Beleg aus einer Wiederholung (E15) von der Wurzel übernimmt – am Beleg und je Position.

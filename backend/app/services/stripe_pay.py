@@ -45,6 +45,7 @@ from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, MoneyEvent, Voucher
 from . import fx, objects, payments, people
+from . import money as beleg
 from . import log as events
 
 
@@ -192,9 +193,11 @@ def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Vouche
     if voucher is None:
         return f"Das Dokument {nr} ist keine Rechnung – online bezahlt wird nur eine Rechnung.", None, None
     from . import replacing
-    instead = replacing.note(db, voucher, doc)
+    instead = replacing.note(db, doc)
     if instead:
         return instead, None, None
+    if any(e.document_id == doc.id and e.id in beleg.void(db, voucher) for e in beleg.billed(db, voucher)):
+        return f"Die Rechnung {nr} ist ganz gutgeschrieben – es gibt nichts zu bezahlen.", None, None
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem, None, None
@@ -553,6 +556,9 @@ def _thank(db: Session, event: MoneyEvent, invoice: str) -> None:
     if payments.confirm_problem(db, event) is not None:
         return
     paper = db.query(Document).filter(Document.object_id == int(invoice)).first() if invoice.isdigit() else None
+    from . import replacing
+    if paper is not None:                          # bezahlt über den alten Link: es gilt die neue Rechnung
+        paper = replacing.standing(db, paper)
     try:
         with db.begin_nested():
             payments.confirm(db, None, event, invoice=paper)
