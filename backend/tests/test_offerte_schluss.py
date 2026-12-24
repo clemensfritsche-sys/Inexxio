@@ -1206,21 +1206,25 @@ def test_a_settled_deposit_still_takes_a_payment(db, staff):
     assert payments.balance_of(db, v).state == "overpaid"
 
 
-def test_the_mail_link_speaks_the_language_of_its_recipient(db, staff):
-    """Der Link der Mail trägt ``&lang=`` ihrer Empfängerin, wenn sie nicht Deutsch spricht, der Knopf ihr Wort.
-    Gegenprobe: Deutsch → kein ``lang``."""
-    order = _order(db, staff, before="offer")
-    party = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
-    assert mail_link.language_of(db, [party.object_id]) == "de"
+def test_the_mail_link_speaks_the_language_of_its_paper(db, staff):
+    """Der Link der Mail trägt ``&lang=`` des Papiers, das sie stellt, der Knopf ihr Wort – auch wenn die Person selbst
+    Deutsch spricht. Gegenprobe: ein deutscher Beleg an eine Person mit Französisch → kein ``lang``."""
+    def sent(paper: str, person: str) -> tuple[str, str]:
+        order = _order(db, staff, before="offer")
+        party = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
+        beleg.set_language(db, order.object_id, paper)
+        party.language = person
+        db.flush()
+        assert mail_link.language_of(db, [party.object_id]) == person
+        _offer, token = _sent_offer(db, staff, order)
+        link = db.query(MailLink).filter(MailLink.token == token).one()
+        return token, (db.get(Message, link.message_id).html or "").replace("&amp;", "&")
+
     assert "lang=" not in mail_link.url("abc", None)
-    party.language = "fr"
-    db.flush()
-    assert mail_link.language_of(db, [party.object_id]) == "fr"
-    _offer, token = _sent_offer(db, staff, order)
-    link = db.query(MailLink).filter(MailLink.token == token).one()
-    html = db.get(Message, link.message_id).html or ""
-    assert f"dokument?t={token}&amp;lang=fr" in html or f"dokument?t={token}&lang=fr" in html
-    assert "Voir l’offre" in html and "ansehen" not in html
+    token, html = sent("fr", "de")
+    assert f"dokument?t={token}&lang=fr" in html and "Voir l’offre" in html and "ansehen" not in html
+    token, html = sent("de", "fr")
+    assert f"dokument?t={token}" in html and "&lang=" not in html and "Offerte ansehen" in html
 
 
 def test_two_receipts_before_the_invoice_each_have_their_paper(db, staff):
