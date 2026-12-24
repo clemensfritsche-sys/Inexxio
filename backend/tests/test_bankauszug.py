@@ -519,7 +519,8 @@ def test_a_reference_typed_by_hand_after_the_file_is_known(db, staff, firm):
     with pytest.raises(Conflict) as e:
         payments.record(db, staff, voucher, day=date(2026, 11, 5), amount=D("100.00"), method="bank", reference="TT77")
     assert e.value.field == "reference" and "«TT77»" in e.value.detail
-    payments.record(db, staff, voucher, day=date(2026, 11, 5), amount=D("100.00"), method="bank", reference="TT7")
+    payments.record(db, staff, voucher, day=date(2026, 11, 5), amount=D("100.00"), method="bank", reference="TT7",
+                    sure=True)
 
 
 def test_without_references_the_running_number_of_the_file_is_no_key_but_the_account_is(db, staff, firm):
