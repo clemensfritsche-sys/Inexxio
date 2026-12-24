@@ -25,8 +25,8 @@
   vorige eingereicht, ist es eine
   **Korrekturabrechnung mit allen Zahlen** (ersetzt ganz, nie eine Differenz).
 - Aufgabe `vat-return:<Gesellschaft>:<Quartal>` (Admin, Teil `mwst`, Frist der ESTV) bis «Eingereicht», danach
-  `vat-pay:<Gesellschaft>:<Quartal>` bis zur Bankzeile «MWST bezahlt oder erhalten» (`vat_release.unpaid`: die Zahlungen decken die
-  Quartale der Reihe nach, unter CHF 1 ist nichts offen). Die Datei für die ESTV lädt man an der Freigabe direkt herunter; ohne Wahl
+  `vat-pay:<Gesellschaft>:<Quartal>` bis zur Bankzeile «MWST bezahlt oder erhalten» (`vat_release.unpaid`: offen ist höchstens die Summe
+  aller eingereichten Quartale minus alles Bezahlte, ein Guthaben verrechnet sich, zuerst offen ist das jüngste; unter CHF 1 nichts). Die Datei für die ESTV lädt man an der Freigabe direkt herunter; ohne Wahl
   zeigt die Ansicht das älteste
   offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen;
   Löhne ohne Betrag, Fehlendes heisst «fehlt».

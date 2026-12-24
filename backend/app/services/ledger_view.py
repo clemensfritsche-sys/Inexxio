@@ -237,7 +237,7 @@ def preview_move(db: Session, actor: UserProfile, object_id: int, *, origin: int
     debit, _ = ac.hand_sides(origin, to)
     lines = []
     for account in (origin, to):
-        before = _sign(account) * (running if ac.side_of(account) == ac.PROFIT else saldo).get(account, ZERO)
+        before = _sign(account) * (running if ac.side_of(account) == ac.PROFIT else saldo).get(account, ZERO) + ZERO    # nie «-0.00»
         step = _sign(account) * (amount if account == debit else -amount)
         lines.append({"account": account, "name": ac.ACCOUNTS[account].name, "before": before, "after": before + step})
     return {"month": f"{at:%Y-%m}", "lines": lines}

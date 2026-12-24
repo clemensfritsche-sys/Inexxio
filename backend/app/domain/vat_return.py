@@ -300,6 +300,18 @@ def due_day(first: date) -> date:
     return date(after.year, after.month + 2, 1) - timedelta(days=1)
 
 
+def unpaid(owed: dict[date, Decimal], paid: Decimal) -> dict[date, Decimal]:
+    """►► **Wie viel je eingereichtem Quartal noch offen ist** ◄◄ – zusammen nie mehr als alle Quartale minus alles Bezahlte: die ESTV
+    verrechnet Schuld und Guthaben. Bezahlt wird das älteste zuerst, offen ist darum das jüngste. Unter CHF 1 ist nichts offen."""
+    out: dict[date, Decimal] = {}
+    left = sum(owed.values(), Decimal(0)) - paid
+    for first in sorted(owed, reverse=True):
+        if (missing := min(left, owed[first])) >= 1:
+            out[first] = missing
+            left -= missing
+    return out
+
+
 # ─── Die Abrechnung ─────────────────────────────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)

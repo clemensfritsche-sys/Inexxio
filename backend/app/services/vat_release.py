@@ -229,7 +229,7 @@ def open_quarters(db: Session, companies: Iterable[CompanySettings]) -> dict[int
 
 def unpaid(db: Session, companies: Iterable[int]) -> dict[int, dict[date, Decimal]]:
     """►► **Eingereicht, aber noch nicht bezahlt** ◄◄ – je Gesellschaft die Quartale mit dem Betrag, der noch fehlt. Bezahlt ist, was an
-    Bankzeilen «MWST bezahlt oder erhalten» heisst; es deckt die Quartale der Reihe nach, ein Guthaben zählt mit. Unter CHF 1 ist nichts offen."""
+    Bankzeilen «MWST bezahlt oder erhalten» heisst; was davon je Quartal offen bleibt, sagt ``vat_return.unpaid``."""
     out: dict[int, dict[date, Decimal]] = {nr: {} for nr in companies}
     days = submitted(db, *out)
     owed: dict[int, dict[date, Decimal]] = {nr: {} for nr in out}
@@ -246,11 +246,7 @@ def unpaid(db: Session, companies: Iterable[int]) -> dict[int, dict[date, Decima
         BankExplanation.company_object_id.in_(out), BankExplanation.word == "vat", BankExplanation.undoes_id.is_(None),
         undone.id.is_(None)).group_by(BankExplanation.company_object_id).all())
     for nr, quarters in owed.items():
-        left = -paid.get(nr, Decimal(0))
-        for first, payable in quarters.items():
-            left += payable
-            if (missing := min(left, payable)) >= 1:
-                out[nr][first] = missing.quantize(Decimal("0.01"))
+        out[nr] = {first: chf.quantize(Decimal("0.01")) for first, chf in vr.unpaid(quarters, paid.get(nr, Decimal(0))).items()}
     return out
 
 

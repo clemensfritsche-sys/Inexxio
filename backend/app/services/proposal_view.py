@@ -137,6 +137,8 @@ def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optiona
     for key, raw in body.items():
         value = hg.unpacked(raw)
         after = shown(value, names)
+        if key == "sure" and h.payload.get("ask"):      # die Frage, die mit Ja beantwortet ist (``handgriff._question``)
+            after = f"{h.payload['ask']} {after}"
         known = now is not None and key in now
         before = shown(now[key], names) if known else ""
         if known and _same(before, after):

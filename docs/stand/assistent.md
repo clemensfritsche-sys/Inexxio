@@ -39,6 +39,8 @@
   jede lesende Route des Personals (auch die, die jede angemeldete Person sieht) (`handgriff.reads` · `look`), als die
   Person, für die sie arbeitet,
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
+- **Eine Rückfrage sieht die Person, bevor sie ja sagt** (`handgriff._question`): bestätigt ein Vorschlag mit `sure` eine Route, die sonst
+  mit 409 `ask` zurückfragt, steht die Frage auf der Karte; lautet sie beim Übernehmen anders, wird er abgewiesen (`stale`).
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
   Route. Auch eine Handlung mit Datei wird geprobt, mit der Datei aus dem Korb (`handgriff._file_of`).

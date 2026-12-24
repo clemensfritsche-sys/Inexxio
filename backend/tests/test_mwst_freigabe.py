@@ -11,6 +11,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core import clock as uhr
 from app.domain import task_order
+from app.domain import vat_return as vr
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from app.models import Document, Log, MoneyEvent, VatRelease
 from app.services import attachments, bank_explain, documents, history, periods, sites, tasks, vat_package, vat_release, vat_returns
@@ -277,3 +278,26 @@ def test_submitted_is_not_paid_until_the_bank_line(db, staff, quarter, on):  # n
     line_ = next(r for r in rows(db, staff, firm, when="2027-05") if r["id"] == second["id"])
     bank_explain.undo(db, staff, firm.object_id, line_["explained"]["id"], "Falsch")
     assert due()
+
+
+@pytest.mark.parametrize("owed,paid,want", [
+    ([81, -160], 0, {}), ([81, -160], -79, {}),                     # verrechnet, 79 ausbezahlt, Konto 0
+    ([81, -50], 0, {0: 31}), ([-50, 100], 0, {1: 50}),              # Schuld und Guthaben, in beiden Reihenfolgen
+    ([81, 100], 0, {0: 81, 1: 100}), ([81, 100], 20, {0: 61, 1: 100}), ([81, 100], 81, {1: 100}),
+    ([81], 100, {}), ([81, 100], 100, {1: 81}), ([81], "80.50", {}), ([], 5, {}),
+])
+def test_open_is_at_most_what_all_quarters_leave(owed, paid, want):
+    """Bug-Form: Q1 schuldet 81, Q2 bringt 160, die ESTV zahlt 79 aus – die Aufgabe verlangte die 81 weiter."""
+    days = [date(2027, 1 + 3 * i, 1) for i in range(len(owed))]
+    got = vr.unpaid({d: D(o) for d, o in zip(days, owed)}, D(paid))
+    assert got == {days[i]: D(w) for i, w in want.items()}
+
+
+def test_a_submitted_correction_replaces_what_is_owed(db, staff, quarter):  # noqa: F811
+    first = release(db, staff)
+    vat_release.submit(db, staff, home(db), first.id, date(2027, 4, 12))
+    _entry(db, staff)
+    second = release(db, staff)
+    assert vat_release.unpaid(db, [home(db)])[home(db)] == {date(2027, 1, 1): D("49.00")}, "erst eingereicht gilt sie"
+    vat_release.submit(db, staff, home(db), second.id, date(2027, 4, 12))
+    assert second.payable < 0 and vat_release.unpaid(db, [home(db)])[home(db)] == {}

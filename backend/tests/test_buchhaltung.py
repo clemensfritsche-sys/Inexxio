@@ -158,6 +158,7 @@ def test_from_and_to_mean_what_they_say(db, staff, firm, origin, to, debit, cred
     assert saldo(db, firm) == {debit: D("10.00"), credit: D("-10.00")}
     [shown] = ledger_view.view(db, staff, nr, None)["moves"]
     assert (shown["origin"], shown["to"]) == (ac.ACCOUNTS[origin].name, ac.ACCOUNTS[to].name)
+    assert not any(x["before"].is_signed() for x in seen["lines"]), "nie «-0.00»"
     assert [(x["account"], x["before"]) for x in seen["lines"]] == [(origin, 0), (to, 0)] and seen["month"] == "2026-11"
     assert [x["after"] for x in seen["lines"]] == [ledger_view.sheet(db, staff, nr, a, "2026-11")["closing"] for a in (origin, to)]
 

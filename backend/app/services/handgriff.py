@@ -756,6 +756,16 @@ def _carries(body: Any, key: str) -> bool:
     return value not in (None, "") and not isinstance(value, (dict, list))
 
 
+def _question(person: UserProfile, method: str, path: str, body: Any) -> Optional[str]:
+    """►► **Was mit ``sure`` bestätigt wird** ◄◄ – eine Route, die zurückfragt, weist ohne ``sure`` mit 409 ``ask`` und der Frage ab.
+    Setzt die KI es selbst, sähe die Person die Frage nie: darum ein Probelauf ohne ``sure``. ``None`` = nichts bestätigt, leer = keine
+    Frage."""
+    if not isinstance(body, dict) or not body.get("sure"):
+        return None
+    out = call(person.id, method, path, {k: v for k, v in body.items() if k != "sure"}, probe=True)
+    return out.detail if out.code == "ask" else ""
+
+
 def target_of(db: Session, path: str, body: Any, home: int) -> int:
     """►► **Der Datensatz, den ein Handgriff betrifft** – dort steht er im Verlauf. ◄◄ Nur einer, den es gibt: an einer
     falschen Nummer sähe ihn niemand, und niemand könnte ihn weglegen."""
@@ -787,6 +797,7 @@ def _tried(db: Session, person: UserProfile, method: str, path: str, body: Any, 
     lacks = incomplete(out)
     payload: dict[str, Any] = {"body": body, "line": " ".join(line.split())[:300],
                                "missing": out.detail if lacks else "", "missing_fields": out.fields if lacks else {}}
+    payload["ask"] = _question(person, method, path, body)
     now = _now(method, path, body, person, db)
     # Wie es war, als er entstand – ``run`` überschreibt nichts Neueres.
     payload["seen"] = {k: now[k] for k in body if k in now} if now is not None else None
@@ -807,7 +818,7 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
                  and h.payload.get("path") == path and dumps(h.payload.get("body")) == dumps(body)), None)
     if twin is not None:
         # Was er sah und was ihm fehlte, kann inzwischen anders sein – sonst wiese «Übernehmen» ihn ewig als veraltet ab.
-        if any(dumps(twin.payload.get(k)) != dumps(payload.get(k)) for k in ("seen", "missing", "missing_fields")):
+        if any(dumps(twin.payload.get(k)) != dumps(payload.get(k)) for k in ("seen", "missing", "missing_fields", "ask")):
             _locked(db, twin.id)
             log.event(db, "handgriff.changed", twin.object_id, {"handgriff": twin.id, **payload}, kind="ai",
                       actor=person.object_id)
@@ -938,6 +949,9 @@ def run(db: Session, viewer: UserProfile, hid: int, rev: Optional[int] = None) -
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})
     release(db)
+    asks = _question(viewer, h.payload["method"], h.payload["path"], h.payload.get("body"))
+    if asks and asks != h.payload.get("ask"):
+        raise Conflict(f"Die Rückfrage lautet jetzt anders: {asks} Bitte den Vorschlag weglegen oder ändern lassen.", code="stale", field="sure")
     out = call(viewer.id, h.payload["method"], h.payload["path"], h.payload.get("body"), probe=False, done=done, once=h)
     db.expire_all()
     if not out.ok:      # die KI liest im Gespräch, woran es lag
