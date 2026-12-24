@@ -39,8 +39,8 @@ const { BillSheet } = await load('components/erp/order/bill-sheet.tsx', {
   '@/components/erp/controls': nothing('Label', 'Segmented'),
   '@/components/erp/document-detail': nothing('DocumentPaper'),
   '@/components/erp/document-draft': 'export const Sheet = (p) => p.children;',
-  '@/components/erp/hints': 'export const ErrorText = () => null; export const Quiet = (p) => { globalThis.__said.push(p.children); return null; };',
-  '@/components/erp/object-select': 'export const ObjectSelect = () => null;',
+  '@/components/erp/hints': 'export const ErrorText = (p) => { globalThis.__errors.push(p.msg); return null; }; export const Quiet = (p) => { globalThis.__said.push(p.children); return null; };',
+  '@/components/erp/object-select': 'export const ObjectSelect = (p) => { if (p.label === "Lieferant") globalThis.__party = p; return null; };',
   '@/components/erp/search-select': nothing('SearchSelect'),
   '@/components/erp/skeleton': nothing('Skeleton'),
   '@/components/erp/ui/ledger': nothing('Amount', 'LedgerRow'),
@@ -57,7 +57,7 @@ const DOC = { object_id: 1, name: 'Hydro AG RE-7', read: { reference: 'RE-7', ne
   doubts: {}, supplier: { object_id: 9, name: 'Hydro AG', why: 'gleicher Name' }, cost_kind: 'rent' };
 
 async function open(preview, over = {}) {
-  Object.assign(globalThis, { __preview: preview, __booked: [], __jumps: [], __said: [], __bookable: false });
+  Object.assign(globalThis, { __preview: preview, __booked: [], __jumps: [], __said: [], __errors: [], __bookable: false });
   const root = createRoot(node('div'));
   await React.act(async () => root.render(React.createElement(BillSheet, {
     place: { objectId: 2, label: 'x', order: false }, doc: { ...DOC, ...over }, onClose() {} })));
@@ -75,9 +75,24 @@ test('geht alles auf, steht «Buchen» gleich da – gebucht ist nichts', async 
 });
 
 test('fehlt etwas, kommt sein Feld ins Bild, «Buchen» gibt es nicht', async () => {
-  await open(async () => { throw new globalThis.__ApiError('Von wem?', 'party'); }, { supplier: null });
+  await open(async () => { throw new globalThis.__ApiError('Welche Nummer?', 'party'); });
   assert.equal(globalThis.__bookable, false);
   assert.match(globalThis.__jumps[0], /"party"/);
+  assert.deepEqual([...new Set(globalThis.__errors)], ['Welche Nummer?']);
+  globalThis.__errors = [];
+  await React.act(async () => globalThis.__number.onChange('RE-8'));
+  assert.ok(globalThis.__errors.length, 'eine Änderung an einem anderen Feld lässt den Satz stehen');
+  globalThis.__errors = [];
+  await React.act(async () => globalThis.__party.onChange(9, { object_id: 9, label: 'Hydro AG' }));
+  assert.deepEqual(globalThis.__errors, [], 'nach der Wahl ist der Satz weg');
+});
+
+test('was noch niemand wählte, ist beim Öffnen kein Fehler', async () => {
+  for (const over of [{ supplier: null }, { cost_kind: null }]) {
+    const asked = [];
+    await open(async (b) => { asked.push(b); throw new globalThis.__ApiError('Von wem?', 'party'); }, over);
+    assert.deepEqual([asked, globalThis.__errors, globalThis.__bookable], [[], [], false]);
+  }
 });
 
 test('ist etwas zu prüfen, kommt es ins Bild – «Buchen» erst nach dem Hinsehen', async () => {

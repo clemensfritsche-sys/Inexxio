@@ -140,6 +140,7 @@ def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
         rows = db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(ids)).order_by(MoneyEvent.id).all()
         reading.expect("event", (e.id for e in rows))
         reading.expect("document", (e.document_id for e in rows if e.document_id))
+        reading.expect("record", (e.payer_object_id for e in rows if e.payer_object_id))
         return reading.grouped(rows, "voucher_id")
 
     return list(reading.one("voucher", "events", voucher.id, many) or [])

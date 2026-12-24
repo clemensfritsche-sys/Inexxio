@@ -628,10 +628,10 @@ def test_a_part_of_a_bank_line_is_never_taken_for_by_hand(db, staff, firm):
     done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
     second = db.get(MoneyEvent, done.event_ids[1])
     line_ = type("Row", (), {"day": second.doc_date, "key": "x"})()
-    assert second.reference is None and bank_file._ByHand(db, []).why(line_, b, D("108.10")) is None
+    assert second.reference is None and bank_file._ByHand(db, [], []).why(line_, b, D("108.10")) is None
     hand = sold(db, staff, "100.00")
     payments.record(db, staff, hand, day=second.doc_date, amount=D("108.10"), method="bank")
-    assert "von Hand" in bank_file._ByHand(db, []).why(line_, hand, D("108.10"))
+    assert "von Hand" in bank_file._ByHand(db, [], []).why(line_, hand, D("108.10"))
 
 
 # ── Zurückgekommen (B4) ─────────────────────────────────────────────────────────────────────
@@ -817,18 +817,23 @@ def test_the_page_of_expenses_does_not_read_every_explanation(db, staff, firm):
             paid.append(payments.record(db, staff, db.get(Voucher, bill.voucher_id), day=date(2026, 11, 3), amount=D("50.00"),
                                         method="bank"))
 
-    read(db, staff, firm, month("9000", *[one("-1.00", own=f"F{i}") for i in range(12)]))
+    read(db, staff, firm, month("9000", *[one("-1.00", own=f"F{i}") for i in range(12)], one("-50.00", own="Z")))
     for r in rows(db, staff, firm):
-        say(db, staff, firm, r, "fee")
+        if r["amount"] == D("-1.00"):
+            say(db, staff, firm, r, "fee")
     pay(1)
-    first = cost()
+    pay(1)
+    few = cost()
     pay(4, same=True)
-    second = cost()
     pay(4)
-    third = cost()
-    assert third["rows"] == 0, "die Erklärungen anderer Zeilen gehören nicht geladen"
-    assert second["n"] - first["n"] <= 4 * 3, "je weitere Rechnung desselben Lieferanten"
-    assert third["n"] - second["n"] <= 4 * 20, "je weiterer Lieferant"
+    say(db, staff, firm, _row_of(db, staff, firm, "-50.00"), "payment", events=[paid[0].id])
+    many = cost()
+    assert many["rows"] <= 2, "die Erklärungen anderer Zeilen gehören nicht geladen"
+    assert many["n"] <= few["n"] + 1, "je Rechnung oder Lieferant keine eigene Abfrage"
+
+
+def _row_of(db, staff, firm, amount):
+    return next(r for r in rows(db, staff, firm) if r["amount"] == D(amount))
 
 
 # ── Der Kurs der Karte (B13) ────────────────────────────────────────────────────────────────

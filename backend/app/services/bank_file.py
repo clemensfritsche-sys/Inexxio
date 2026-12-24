@@ -81,12 +81,26 @@ class _ByHand:
     noch einmal aus der Datei stünde doppelt im Journal. Je Zeile höchstens eine Zahlung von Hand, jede Zahlung von
     Hand höchstens einmal; mehr als eine Warnung ist es nie."""
 
-    def __init__(self, db: Session, chosen: Iterable[str]) -> None:
+    def __init__(self, db: Session, chosen: Iterable[str], rows: Iterable[camt.Credit | camt.Debit]) -> None:
         self.db, self.chosen, self.used = db, set(chosen), set[int]()
+        self.keys = {r.key for r in rows}
         #: Was in einer erklärten Bankzeile steckt, kam von der Bank (nur die erste ihrer Zahlungen trägt die Referenz).
         self.banked: Optional[set[int]] = None
 
     def why(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
+        return self._same_reference(row, voucher.company_object_id) or self._near(row, voucher, amount)
+
+    def _same_reference(self, row: camt.Credit | camt.Debit, company: int) -> Optional[str]:
+        """►► **Die Bank nannte diese Referenz schon einmal, mit anderem Tag oder Betrag** ◄◄ – meint sie dieselbe Buchung oder eine
+        zweite? Das weiss nur ein Mensch. Steht die frühere auch in dieser Datei, sind es zwei."""
+        ref = camt.shown_key(row.key)
+        if ref is None or row.key in self.chosen:
+            return None
+        known = next((k for k in bank_explain.used_keys(self.db, company, ref) if k not in self.keys), None)
+        return known and (f"Vielleicht schon erfasst: die Bank nannte die Referenz «{ref}» schon einmal, mit anderem Tag oder "
+                          f"Betrag. Nur wählen, wenn es eine zweite Zahlung ist.")
+
+    def _near(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
         if self.banked is None:
             self.banked = {i for x in bank_explain.explanations(self.db, voucher.company_object_id) for i in x.event_ids}
         events = payments.events_of(self.db, voucher)
@@ -296,7 +310,7 @@ def preview(db: Session, actor: UserProfile, company: int, raw: bytes) -> dict[s
     policy.require(actor, "money.payment")
     found = bank.plan(db, sites.require_own(db, company), raw)
     credits, debits = camt.both(raw)
-    hand = _ByHand(db, ())
+    hand = _ByHand(db, (), [*credits, *debits])
     rows = _rows(db, company, credits, hand)
     out = _debit_rows(db, company, debits, hand)
     return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None,
@@ -317,7 +331,7 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
     bank.lock(db, company)
     found = bank.plan(db, owner, raw)
     credits, debits = camt.both(raw)
-    hand = _ByHand(db, also)
+    hand = _ByHand(db, also, [*credits, *debits])
     rows = _rows(db, company, credits, hand)
     out = _debit_rows(db, company, debits, hand)
     booked = 0

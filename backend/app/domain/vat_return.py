@@ -393,7 +393,7 @@ def early_problem(day: date, way: str) -> Optional[str]:
     keiner Abrechnung und bliebe für immer als Guthaben in den Büchern; dasselbe macht ein Tippfehler im Jahr."""
     if day >= LIABLE_FROM:
         return None
-    return (f"Der Beleg vom {day:%d.%m.%Y} ist von vor der MWST-Pflicht ({LIABLE_FROM:%d.%m.%Y}): seine Steuer käme in keine "
+    return (f"Der Beleg vom {day:%d.%m.%Y} stammt aus der Zeit vor der MWST-Pflicht ({LIABLE_FROM:%d.%m.%Y}): seine Steuer käme in keine "
             f"Abrechnung. {way} Was davon abziehbar ist, kommt im ersten Quartal 2027 unter «MWST» in Ziffer 410. Stimmt das Jahr?")
 
 

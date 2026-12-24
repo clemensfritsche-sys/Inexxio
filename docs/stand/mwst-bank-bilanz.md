@@ -41,7 +41,11 @@
   Auszug, der nicht zu den früheren passt, wird abgewiesen; eine Lücke ist ein Satz, kein Halt. Dieselbe Buchung steht
   je Konto einmal (`bank_lines.entry`).
 - `bank_statements` · `bank_lines` append-only, Beträge und Namen geheim im Log; die Datei eingefroren. Ein Storno der
-  Bank ist eine eigene Zeile und bucht nie. Nennt die Bank dieselbe Referenz an zwei Zeilen, trägt die zweite «~2» (`camt._once`).
+  Bank ist eine eigene Zeile und bucht nie.
+- **Der Schlüssel einer Buchung** entsteht an einer Stelle (`camt.numbered`): die Referenz der Bank und eine Prüfsumme über Richtung,
+  Buchungstag, Betrag und Währung. Zahlung und Bankzeile tragen denselben, in jeder Datei und Reihenfolge (Tagesauszug, Monat, camt.054);
+  nur ganz gleiche Buchungen einer Datei zählt er. Nennt eine spätere Datei eine schon gebuchte Referenz mit anderem Tag oder Betrag, fragt
+  das ERP («Vielleicht schon erfasst»), statt zu buchen. Gezeigt wird die Referenz ohne Prüfsumme (`camt.shown_key`).
 - **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin
   hinzu; entfernt = von vorn einlesen.
 - Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im
@@ -60,7 +64,7 @@
   dem Namen der Bankzeile; nennt die Bank einen anderen, kommt der Vorschlag zuletzt und sagt es (`other_name`). «Wie letztes
   Mal» nur, wenn der Betrag passt (höchstens das Zehnfache), sonst mit dem früheren Betrag («damals 80.00»).
 - **Die Gebühr einer Kartenauszahlung** misst sich an dem, was die Kundschaft zahlte, ohne die Erstattungen darin (höchstens ein Zehntel).
-- **Eine Belastung ohne Vorschlag** nennt den Weg: zuerst die Rechnung oder Quittung unter «Ausgaben» buchen, mit Sprung dorthin.
+- **Belastungen mit Empfänger, aber ohne Vorschlag**: einmal über den Zeilen steht der Weg (`BillHint`): zuerst die Rechnung oder Quittung unter «Ausgaben» buchen, mit Sprung dorthin.
 - **Eine Bankzeile bezahlt eine oder mehrere offene Rechnungen** (`Ask.pays`, `bank_words.fill`): der gewählten Reihe
   nach gefüllt, an der letzten bleibt
   der Rest offen; mehr als offen nur mit Haken «bleibt als Guthaben» (`over`). Ergeben die offenen Rechnungen EINER

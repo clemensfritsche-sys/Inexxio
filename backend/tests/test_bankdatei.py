@@ -132,9 +132,9 @@ def test_credits_are_read_per_txdtls_and_debits_are_ignored():
                                      _tx("200.00", None, name="Beat Muster")], ref="E-9"),
                    _entry("50.00", [_tx("50.00", "X")], ind="DBIT", ref="E-10"))
     rows = _credits(raw)
-    assert [(r.key, r.amount, r.reference, r.debtor) for r in rows] == [
+    assert [(camt.shown_key(r.key), r.amount, r.reference, r.debtor) for r in rows] == [
         ("TX-A", D("100.00"), "RF18539007547034", "Muster AG"),
-        ("E-9-2", D("200.00"), None, "Beat Muster")]
+        ("E-9", D("200.00"), None, "Beat Muster")]
     assert _credits(_camt054(_entry("300.00", [_tx("300.00")], ind="DBIT"))) == []
 
 
@@ -142,14 +142,14 @@ def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
     """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef eine Prüfsumme; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
     entry = _entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 1))
     a, b = _credits(_camt054(entry)), _credits(_camt053(entry))
-    assert [r.key for r in a] == [r.key for r in b] == ["R1-1"]
+    assert [r.key for r in a] == [r.key for r in b] and camt.shown_key(a[0].key) == "R1"
     old = _camt054(entry).replace(b"camt.054.001.08", b"camt.054.001.04")
     assert _credits(old) == a
     no_val = _credits(_camt054(_entry("10.00", [_tx("10.00")], val=False, day=date(2026, 11, 3))))
     assert no_val[0].day == date(2026, 11, 3)
     plain = _camt054(_entry("10.00", [_tx("10.00")], ref="R1").replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
     # Ohne sie eine Prüfsumme – nie ``NtryRef`` allein: dort steht bei Sammelgutschriften die QR-IBAN, jeden Tag dieselbe.
-    assert _credits(plain)[0].key.startswith("#")
+    assert _credits(plain)[0].key.startswith(camt.MARK)
     other = _camt054(_entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 2))
                      .replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
     assert _credits(other)[0].key != _credits(plain)[0].key
@@ -209,7 +209,7 @@ def test_book_books_matched_rows_once_and_files_the_document(db, staff, company)
                                       _tx("62.24", None, acct_ref="BATCH-2")], ref="B", day=day))
     out = bank_file.book(db, staff, company, raw, "gutschriften.xml")
     assert out["booked"] == 1
-    ev = db.query(MoneyEvent).filter(MoneyEvent.reference == "BATCH-1").one()
+    ev = db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("BATCH-1" + camt.MARK)).one()
     assert (ev.method, ev.doc_date, ev.kind) == ("bank", day, "payment")
     assert payments.balance_of(db, v1).state == "settled"
     doc = db.query(Document).filter(Document.object_id == out["document_object_id"]).one()
@@ -219,7 +219,7 @@ def test_book_books_matched_rows_once_and_files_the_document(db, staff, company)
     again = bank_file.book(db, staff, company, raw, "gutschriften.xml")
     assert again["booked"] == 0 and again["document_object_id"] == doc.object_id
     assert [r["state"] for r in again["rows"]] == ["known", "unmatched"]
-    assert db.query(MoneyEvent).filter(MoneyEvent.reference == "BATCH-1").count() == 1
+    assert db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("BATCH-1" + camt.MARK)).count() == 1
 
 
 def test_a_second_credit_on_a_settled_invoice_is_not_booked(db, staff, company):
@@ -314,15 +314,33 @@ def _supplier_bill(db, staff, name, *, price="395.00", ref=None, number="R-1", c
     return expenses.book(db, staff, order.object_id, data, at_order=True)
 
 
-def test_two_payments_with_one_reference_of_the_bank_both_count():
-    """Nennt die Bank dieselbe Referenz zweimal (in einer Buchung oder an zwei), geht keine als «schon gebucht» verloren; die
-    erste behält ihren Schlüssel, und dieselbe Datei gibt immer dieselben."""
-    raw = _camt054(_entry("300.00", [_tx("100.00", QRR_A, acct_ref="S"), _tx("200.00", QRR_A, acct_ref="S")]),
-                   _entry("50.00", [_tx("50.00", acct_ref="S")], ref="E-2"), _entry("7.00", [], ref="E-3"),
-                   _entry("8.00", [], ref="E-3"), _entry("50.00", [_dbit("50.00", acct_ref="S")], ind="DBIT", ref="E-4"))
-    keys = [r.key for r in _credits(raw)]
-    assert keys == ["S", "S~2", "S~3", "E-3-1", "E-3-1~2"] and [r.key for r in _debits(raw)] == ["S"]
-    assert keys == [r.key for r in _credits(raw)]
+def test_the_key_belongs_to_the_booking_not_to_the_file():
+    """Dieselbe Referenz an mehreren Zahlungen: jede hat ihren Schlüssel, und er bleibt – in anderer Reihenfolge, allein in einer
+    anderen Datei, mit anderem davor. Zwei ganz gleiche zählen; Gutschrift und Belastung sind nie dieselbe."""
+    day, next_ = date(2026, 11, 3), date(2026, 11, 4)
+    a, b = _tx("100.00", QRR_A, acct_ref="S"), _tx("200.00", QRR_A, acct_ref="S")
+    one, two = _entry("300.00", [a, b], day=day), _entry("300.00", [b, a], day=day)
+    other, fee = _entry("50.00", [_tx("50.00", acct_ref="S")], ref="E-2", day=day), _entry("7.00", [], ref="E-3", day=day)
+    out = _entry("50.00", [_dbit("50.00", acct_ref="S")], ind="DBIT", ref="E-4", day=day)
+    later = _entry("50.00", [_tx("50.00", acct_ref="S")], ref="E-2", day=next_)
+
+    def keys(*entries, make=_camt054):
+        credits, debits = camt.both(make(*entries))
+        return {(r.amount, r.day, type(r).__name__): r.key for r in (*credits, *debits)}
+    whole = keys(one, other, fee, out, later)
+    assert len(set(whole.values())) == 6
+    assert keys(later, out, fee, other, two, make=_camt053) == whole
+    for alone in (one, other, fee, out, later):
+        assert keys(alone).items() <= whole.items()
+    twin = [r.key for r in _credits(_camt054(other, other))]
+    assert len(set(twin)) == 2 and twin[0] == whole[D("50.00"), day, "Credit"]
+
+
+def test_equal_payments_keep_their_key_in_another_order():
+    """Gleiche Referenz, Tag und Betrag, aber zwei Rechnungen: gezählt wird nach der Zahlungsreferenz, nicht nach der Stelle."""
+    a, b = _tx("100.00", QRR_A, acct_ref="S"), _tx("100.00", RF_B, acct_ref="S")
+    ways = [{r.reference: r.key for r in _credits(_camt054(_entry("200.00", txs)))} for txs in ([a, b], [b, a])]
+    assert ways[0] == ways[1] and len(set(ways[0].values())) == 2
 
 
 def test_debits_are_read_from_dbit_only():
@@ -332,10 +350,10 @@ def test_debits_are_read_from_dbit_only():
                    _entry("50.00", [_tx("50.00", "X", acct_ref="C-1")], ref="E-2"),
                    _entry("940.00", [_dbit("940.00", RF_B, instructed=("1000.00", "EUR"))], ind="DBIT", ref="E-3"))
     rows = _debits(raw)
-    assert [(r.key, r.amount, r.reference, r.creditor, r.instructed) for r in rows] == [
+    assert [(camt.shown_key(r.key), r.amount, r.reference, r.creditor, r.instructed) for r in rows] == [
         ("D-1", D("427.00"), QRR_A, "Verzinkerei Rheintal AG", None),
-        ("E-3-1", D("940.00"), RF_B, "Verzinkerei Rheintal AG", (D("1000.00"), "EUR"))]
-    assert [r.key for r in _credits(raw)] == ["C-1"]
+        ("E-3", D("940.00"), RF_B, "Verzinkerei Rheintal AG", (D("1000.00"), "EUR"))]
+    assert [camt.shown_key(r.key) for r in _credits(raw)] == ["C-1"]
     assert _debits(_camt054(_entry("10.00", [_tx("10.00")]))) == []
 
 
@@ -410,7 +428,7 @@ def test_debit_books_through_payments_record_once(db, staff, company):
                    _entry("108.10", [_dbit("108.10", None, acct_ref="P2")], ind="DBIT", ref="P2"))
     out = bank_file.book(db, staff, company, raw, "belastungen.xml")
     assert out["booked"] == 1
-    paid = db.query(MoneyEvent).filter(MoneyEvent.reference == "P1").one()
+    paid = db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("P1" + camt.MARK)).one()
     assert (paid.kind, paid.method, paid.voucher_id) == ("payment", "bank", va.id)
     assert payments.balance_of(db, va).open == 0
     assert not any(t.key == f"money-pay:{a.id}" for t in tasks.collect(db))
@@ -455,7 +473,7 @@ def test_debit_in_foreign_currency_needs_the_instructed_amount(db, staff, compan
                           ind="DBIT", ref="F1"))
     out = bank_file.book(db, staff, company, raw, None)
     assert out["booked"] == 1 and out["debits"][0]["bill"]["currency"] == "EUR"
-    paid = db.query(MoneyEvent).filter(MoneyEvent.reference == "F1").one()
+    paid = db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("F1" + camt.MARK)).one()
     assert (paid.rate, paid.rate_source) == (D("0.938500"), "Bank")
     assert payments.balance_of(db, db.get(Voucher, bill.voucher_id)).open == 0
 
@@ -503,7 +521,7 @@ def test_debit_pays_the_bill_of_its_reference_not_the_oldest(db, staff, company)
     assert bank_file.book(db, staff, company, second, None)["booked"] == 1
     assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "0.00"}
     # Die Zahlung von B gegengebucht: B ist wieder offen, A bleibt bezahlt (die Zahlung an A zielt auf A).
-    paid_b = db.query(MoneyEvent).filter(MoneyEvent.reference == "PB").one()
+    paid_b = db.query(MoneyEvent).filter(MoneyEvent.reference.startswith("PB" + camt.MARK)).one()
     assert paid_b.pays_id == b.id
     payments.reverse(db, staff, paid_b.id, reason="Falsch eingelesen")
     assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "427.00"}
@@ -543,7 +561,8 @@ def test_a_payment_entered_by_hand_makes_the_file_ask_instead_of_booking_twice(d
     # Zwei gleiche Gutschriften, eine Zahlung von Hand: nur eine ist fraglich.
     two = _camt054(_entry("800.00", [_tx("400.00", _qrr(nr), acct_ref="Z1"), _tx("400.00", _qrr(nr), acct_ref="Z2")]))
     assert [r["state"] for r in bank_file.preview(db, staff, company, two)["rows"]] == ["maybe", "matched"]
-    assert bank_file.book(db, staff, company, file("400.00", "K1"), None, also=["K1"])["booked"] == 1
+    asked = bank_file.preview(db, staff, company, file("400.00", "K1"))["rows"][0]["key"]
+    assert bank_file.book(db, staff, company, file("400.00", "K1"), None, also=[asked])["booked"] == 1
     assert payments.balance_of(db, voucher).open == Decimal("237.76")
     payments.reverse(db, staff, hand.id, reason="Doppelt")
     assert bank_file.preview(db, staff, company, file("400.00", "K4"))["rows"][0]["state"] == "matched"

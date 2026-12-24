@@ -165,7 +165,7 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   (`domain/bill_reading`, je Satz und gegen das Total, 0.05): geht genau eine Lesart auf, gilt sie, sonst bleibt das
   Feld leer mit «Bitte prüfen»; Lieferant (MWST-Nummer, dann IBAN früherer Rechnungen, dann exakter Name – nur wenn es
   genau einer ist, `services/bill_supplier`) und die Kostenart seiner letzten Rechnung sind vorbelegt, die Vorschau
-  steht beim Öffnen da, gebucht wird nie von selbst), Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
+  steht beim Öffnen da, sobald Lieferant und Kostenart erkannt sind; gebucht wird nie von selbst), Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
   `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten,
   eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`),
   Journal, Periode, Kurs;

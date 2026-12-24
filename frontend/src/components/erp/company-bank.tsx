@@ -16,7 +16,7 @@ import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { IdentText } from '@/components/erp/ident-text';
 import { IbanField } from '@/components/erp/iban-field';
 import { SelectField } from '@/components/form/field';
-import { BankRow } from './company-bank-line';
+import { BankRow, BillHint, WRAPS } from './company-bank-line';
 import { TakeoverPart } from './company-takeover';
 
 /**
@@ -53,7 +53,7 @@ function Beside({ view }: { view: BankView }) {
     <>
       {view.pockets.map((p) => (
         <div key={p.key} style={{ borderBottom: '1px solid var(--border-1)', padding: '4px 0 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <LedgerRow ident={<span style={{ color: 'var(--fg-1)' }}>{p.word}</span>}
+          <LedgerRow ident={<span style={{ ...WRAPS, color: 'var(--fg-1)' }}>{p.word}</span>}
             amount={<Amount value={String(Math.abs(Number(p.amount)))} sign={Number(p.amount) < 0 ? '−' : undefined} currency="CHF" />} />
           {p.warning && <span style={small}>{p.warning}</span>}
         </div>
@@ -80,12 +80,14 @@ function Account({ account: a, company }: { account: BankAccount; company: numbe
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
         style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', width: '100%' }}>
         <LedgerRow
-          ident={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--fg-1)', fontWeight: 600 }}><Icon size={13} />{a.name}</span>}
-          meta={left ? <span style={{ color: 'var(--warning)' }}>{left} zu klären</span> : undefined}
-          date={a.until ? `Stand ${day(a.until)}` : 'noch kein Auszug'}
+          ident={<span style={{ ...WRAPS, display: 'inline-flex', alignItems: 'baseline', gap: 4, color: 'var(--fg-1)', fontWeight: 600 }}><Icon size={13} style={{ flex: 'none', alignSelf: 'center' }} />{a.name}</span>}
           amount={a.balance != null ? <Amount value={a.balance} currency={a.currency} /> : ''} />
       </button>
-      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)', paddingLeft: 17 }}><IdentText text={a.iban} /></span>
+      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)', paddingLeft: 17, display: 'flex', flexWrap: 'wrap', gap: '0 12px' }}>
+        <span><IdentText text={a.iban} /></span>
+        <span>{a.until ? `Stand ${day(a.until)}` : 'noch kein Auszug'}</span>
+        {left > 0 && <span style={{ color: 'var(--warning)' }}>{left} zu klären</span>}
+      </span>
       {a.gaps.map((g) => <span key={g} style={{ fontSize: 12.5, color: 'var(--warning)', paddingLeft: 17 }}>{g}</span>)}
       {open && <Opened account={a} company={company} />}
     </div>
@@ -109,7 +111,8 @@ function Opened({ account: a, company }: { account: BankAccount; company: number
             options={a.months.map((m) => ({ value: m.month, label: m.open ? `${monthTitle(m.month)}, ${m.open} zu klären` : monthTitle(m.month) }))} />
         </div>
       )}
-      {!month ? <Quiet>Keine Zeilen.</Quiet> : !lines ? <Skeleton rows={3} /> : <div>{lines.map((l) => <BankRow key={l.id} line={l} currency={a.currency} company={company} />)}</div>}
+      {!month ? <Quiet>Keine Zeilen.</Quiet> : !lines ? <Skeleton rows={3} />
+        : <div><BillHint lines={lines} />{lines.map((l) => <BankRow key={l.id} line={l} currency={a.currency} company={company} />)}</div>}
       {!!lines?.length && (
         <span style={{ fontSize: 12, color: 'var(--fg-3)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           Kontoauszug {[...new Set(lines.map((l) => l.document))].map((d) => <ObjId key={d} value={d} />)}

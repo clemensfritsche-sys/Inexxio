@@ -21,12 +21,13 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import func, text
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import bank as rules
 from ..domain import bank_words as bw
+from ..domain import camt
 from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -55,8 +56,7 @@ SELECT l.id, l.account_id, a.company_object_id AS company, l.booked_on, l.amount
 
 _VALID_SQL = text(f"SELECT x.id FROM bank_explanations x WHERE x.company_object_id = :company AND {_VALID} ORDER BY x.id")
 
-_WITH_EVENT_SQL = text(f"SELECT x.id FROM bank_explanations x WHERE x.company_object_id = :company "
-                       f"AND x.event_ids @> ARRAY[CAST(:event AS bigint)] AND {_VALID} ORDER BY x.id LIMIT 1")
+_OF_EVENTS_SQL = text(f"SELECT x.id FROM bank_explanations x WHERE x.event_ids && CAST(:events AS bigint[]) AND {_VALID}")
 
 #: Jede Zahlung und Rückzahlung mit ihrem Betrag, wie ihn die Bank sieht (Minus = hinaus) – ohne gegengebuchte.
 _MOVES_SQL = text("""
@@ -88,6 +88,16 @@ def explained_keys(db: Session, company: int, keys: Iterable[str]) -> set[str]:
         return set()
     done = {i for x in explanations(db, company) for i in x.line_ids}
     return {k for i, k in rows if i in done}
+
+
+def used_keys(db: Session, company: int, reference: str) -> list[str]:
+    """Die Schlüssel mit dieser Referenz der Bank, die schon eine Zahlung oder eine erklärte Bankzeile tragen."""
+    def same(column: Any) -> Any:
+        return or_(column == reference, column.startswith(f"{reference}{camt.MARK}", autoescape=True))
+    booked = [k for (k,) in db.query(MoneyEvent.reference).filter(MoneyEvent.company_object_id == company, same(MoneyEvent.reference))]
+    lines = [k for (k,) in db.query(BankLine.key).join(BankAccount, BankAccount.id == BankLine.account_id).filter(
+        BankAccount.company_object_id == company, BankAccount.is_active, BankLine.reversal.is_(False), same(BankLine.key))]
+    return sorted({*booked, *explained_keys(db, company, lines)})
 
 
 # ---------------------------------------------------------------------------
@@ -614,9 +624,12 @@ bank.ON_REMOVE.append(forget_account)
 def _held(db: Session, event: MoneyEvent) -> Optional[str]:
     """Eine Kartenzahlung, die in einer erklärten Auszahlung steckt (ihre Gebühr rechnet mit ihr) – und eine von mehreren
     Zahlungen aus einer Bankzeile (einzeln aufgehoben, wäre die Zeile nur noch halb erklärt)."""
-    # Nur die Erklärung mit dieser Zahlung: gefragt wird je Zahlung einer Ansicht, alle zu laden dauerte mit den Jahren Minuten.
-    found = db.execute(_WITH_EVENT_SQL, {"company": event.company_object_id, "event": event.id}).scalar()
-    mine = db.get(BankExplanation, found) if found is not None else None
+    # Nur die Erklärungen der gefragten Zahlungen (in einem Lesedurchgang zusammen) – alle zu laden dauerte mit den Jahren Minuten.
+    def many(ids: list[int]) -> dict[int, BankExplanation]:
+        said = [i for (i,) in db.execute(_OF_EVENTS_SQL, {"events": ids})]
+        rows = db.query(BankExplanation).filter(BankExplanation.id.in_(said)) if said else []
+        return {i: x for x in rows for i in x.event_ids}
+    mine = reading.one("event", "explained", event.id, many)
     if mine is not None and mine.word == bw.INVOICE and len(mine.event_ids) > 1:
         return (f"Diese Zahlung (Journal Nr. {event.journal_no}) ist eine von {len(mine.event_ids)} aus derselben Bankzeile – "
                 f"unter «Bank» die Erklärung zurücknehmen und neu verteilen.")

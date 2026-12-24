@@ -23,6 +23,8 @@ import { Field, SelectField } from '@/components/form/field';
 type Ask = Parameters<typeof api.explainBankLine>[2];
 type Doc = { object_id: number; name: string };
 const quiet = { fontSize: 12, color: 'var(--fg-3)', overflowWrap: 'anywhere' } as const;
+/** Ein Name in einer Geldzeile bricht um, statt am Handy abgeschnitten zu sein. */
+export const WRAPS = { whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
 const column = { display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 } as const;
 
 /** Eine Erklärung schicken: die Antwort ist die ganze Bank; die Zeilen lädt der Feed-Plan nach. */
@@ -50,7 +52,7 @@ export function BankRow({ line: l, currency, company }: { line: BankLine; curren
     l.value_day !== l.day ? `Valuta ${day(l.value_day)}` : null, l.journal_no != null ? `Zahlung gebucht, Journal ${l.journal_no}` : null]);
   return (
     <div style={{ padding: '8px 0', borderTop: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <LedgerRow ident={<span style={{ color: 'var(--fg-1)' }}>{l.party ?? l.text ?? 'Ohne Angabe der Bank'}</span>} date={day(l.day)}
+      <LedgerRow ident={<span style={{ ...WRAPS, color: 'var(--fg-1)' }}>{l.party ?? l.text ?? 'Ohne Angabe der Bank'}</span>} date={day(l.day)}
         amount={<Amount value={String(Math.abs(Number(l.amount)))} sign={out ? '−' : undefined} currency={currency} />} />
       {extra && <span style={{ ...quiet, color: l.reversal ? 'var(--warning)' : 'var(--fg-3)' }}>{extra}</span>}
       {l.explained && <Explained company={company} said={l.explained} />}
@@ -110,14 +112,15 @@ function Open({ company, line, onAsk }: { company: number; line: BankLine; onAsk
         )}
         <button type="button" className={s ? 'erp-linkbtn' : 'erp-actbtn erp-actbtn-neutral'} onClick={onAsk}>{s ? 'Etwas anderes' : 'Erklären'}</button>
       </div>
-      {!s && Number(line.amount) < 0 && <NoBill />}
       {error && <ErrorText msg={error} />}
     </>
   );
 }
 
-/** **Bezahlt, aber keine Rechnung im ERP** – der häufigste Grund, warum eine Belastung nichts vorschlägt. Der Weg steht gleich da. */
-function NoBill() {
+/** **Bezahlt, aber keine Rechnung im ERP** – der häufigste Grund, warum eine Belastung nichts vorschlägt. Der Weg steht einmal über den
+ *  Zeilen, und nur, wenn er einer hilft: nicht bei einem Vorschlag und nicht bei einer Gebühr der Bank (sie nennt keinen Empfänger). */
+export function BillHint({ lines }: { lines: BankLine[] }) {
+  if (!lines.some((l) => l.open && !l.suggestion && !l.reversal && l.party && Number(l.amount) < 0)) return null;
   return (
     <span style={quiet}>
       Eine Rechnung oder Quittung? Zuerst unter{' '}
@@ -190,7 +193,6 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
           options={pairs.map((o) => ({ value: String(o.id), label: joined([o.about, day(o.day), `${formatAmount(o.amount)} ${o.currency ?? currency}`]) }))} />
       )}
       {word === 'returned' && <span style={quiet}>Was damit bezahlt war, wird gegengebucht und ist wieder offen.</span>}
-      {!word && Number(line.amount) < 0 && !choices.invoices.length && <NoBill />}
       {free && (
         <>
           <Field name="note" label="Wer, und wofür" value={note} onChange={setNote} maxLength={200} required={free.note} error={at('note')}
