@@ -1445,9 +1445,11 @@ export interface paths {
          *     Der **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die
          *     Bytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.
          *
-         *     Die Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem
+         *     Die Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem
          *     Ereignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht
          *     nicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.
+         *     **Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –
+         *     ``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.
          *     Ungültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,
          *     sondern ein fremder Absender.
          */
@@ -6068,6 +6070,26 @@ export interface paths {
          * @description Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder').
          */
         post: operations["reminder_release_api_v1_erp_orders__object_id__money_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reminder/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Pause
+         * @description «Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt.
+         */
+        post: operations["reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11332,6 +11354,16 @@ export interface components {
              */
             credit_why?: string | null;
             /**
+             * Credit Whole
+             * @description Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über den ganzen Rest an der Schlussrechnung ändert.
+             */
+            credit_whole?: string | null;
+            /**
+             * Credit Part
+             * @description Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass).
+             */
+            credit_part?: string | null;
+            /**
              * Reminders
              * @description Die gestellten Mahnungen.
              */
@@ -11348,6 +11380,22 @@ export interface components {
              * @description Warum (noch) keine Mahnung geht – mit dem Datum.
              */
             remind_why?: string | null;
+            /**
+             * Paused Until
+             * @description Bis und mit diesem Tag wird sie nicht gemahnt; leer = sie wird gemahnt.
+             */
+            paused_until?: string | null;
+            /**
+             * Pause Reason
+             * @description Warum sie nicht gemahnt wird.
+             */
+            pause_reason?: string | null;
+            /**
+             * May Pause
+             * @description «Nicht mahnen bis» lässt sich setzen (offen, «Büro»).
+             * @default false
+             */
+            may_pause: boolean;
             /**
              * May Collect
              * @description Dreimal gemahnt, Frist vorbei, noch offen und kein Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).
@@ -13113,7 +13161,7 @@ export interface components {
             refund_payee?: components["schemas"]["PartyOut"] | null;
             /**
              * Refund Note
-             * @description Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
+             * @description Zu viel bezahlt: was zu entscheiden ist (zurückzahlen oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
              */
             refund_note?: string | null;
             /**
@@ -14489,6 +14537,27 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at?: string | null;
+        };
+        /**
+         * PauseIn
+         * @description **«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen.
+         */
+        PauseIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung (9 Ziffern).
+             */
+            invoice: string;
+            /**
+             * Until
+             * @description Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein Jahr voraus); leer = ab jetzt wieder mahnen.
+             */
+            until?: string | null;
+            /**
+             * Reason
+             * @description Warum nicht gemahnt wird, z. B. «Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht.
+             */
+            reason?: string | null;
         };
         /**
          * PayIn
@@ -30106,6 +30175,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseIn"];
             };
         };
         responses: {

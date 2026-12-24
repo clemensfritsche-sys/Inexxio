@@ -245,6 +245,16 @@ class ReminderIn(BaseModel):
     invoice: str = Field(max_length=20, description="Die Nummer der Rechnung (9 Ziffern).")
 
 
+class PauseIn(BaseModel):
+    """**«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen."""
+
+    invoice: str = Field(max_length=20, description="Die Nummer der Rechnung (9 Ziffern).")
+    until: Optional[date] = Field(None, description="Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein "
+                                  "Jahr voraus); leer = ab jetzt wieder mahnen.")
+    reason: Optional[str] = Field(None, max_length=200, description="Warum nicht gemahnt wird, z. B. "
+                                  "«Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht.")
+
+
 class RefundIn(BaseModel):
     """**Eine Rückzahlung erfassen** – Geld geht an die Partei zurück; nur bei «überzahlt»."""
 
@@ -648,6 +658,10 @@ class IssuedOut(BaseModel):
                                                 "nichts offen.")
     may_remind: bool = False
     remind_why: Optional[str] = Field(None, description="Warum (noch) keine Mahnung geht – mit dem Datum.")
+    paused_until: Optional[date] = Field(None, description="Bis und mit diesem Tag wird sie nicht gemahnt; leer = "
+                                         "sie wird gemahnt.")
+    pause_reason: Optional[str] = Field(None, description="Warum sie nicht gemahnt wird.")
+    may_pause: bool = Field(False, description="«Nicht mahnen bis» lässt sich setzen (offen, «Büro»).")
     may_collect: bool = Field(False, description="Dreimal gemahnt, Frist vorbei, noch offen und kein "
                               "Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).")
     collect_part: Optional[str] = Field(None, description="Der Teil des Zahlungsbefehls im Feld "
@@ -774,8 +788,9 @@ class MoneyOut(BaseModel):
     refund_amount: Optional[str] = Field(None, description="Die Überzahlung – vorbelegter Betrag.")
     refund_payee: Optional[PartyOut] = Field(None, description="Wer zuletzt bezahlt hat – vorbelegter "
                                              "Empfänger.")
-    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: «Mit Karte erstatten» an "
-                                       "der Zahlung, gebucht durch den Zahlungsdienst.")
+    refund_note: Optional[str] = Field(None, description="Zu viel bezahlt: was zu entscheiden ist (zurückzahlen "
+                                       "oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der "
+                                       "Zahlung, gebucht durch den Zahlungsdienst.")
     may_card_refund: bool = Field(False, description="«Mit Karte erstatten» geht an einer Kartenzahlung (E2).")
     card_refund_amount: Optional[str] = Field(None, description="Was sich mit Karte höchstens erstatten lässt – "
                                               "ohne ausgelöste, noch nicht gebuchte Erstattungen.")

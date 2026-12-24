@@ -506,6 +506,8 @@ class FeeDraft:
     kind: str = money.FEE_REMUNERATION
     #: Der Kurs (E5b-1) – in CHF ``None``.
     fx: Optional[fx.Fx] = None
+    #: Der Saldo nach allen Gutschriften und dieser Gebühr (``_after``) – ein Guthaben der Partei deckt sie.
+    after: Optional[money.Balance] = None
 
     @property
     def gross(self) -> Decimal:
@@ -513,7 +515,14 @@ class FeeDraft:
 
     @property
     def rest(self) -> Decimal:
-        return self.gross
+        """Was von der Gebühr zu bezahlen bleibt – der Betrag des Zahlteils; bis zur Toleranz nichts."""
+        rest = self.gross if self.after is None else min(self.gross, self.after.open)
+        return rest if rest > money.TOLERANCE else Decimal(0)
+
+    @property
+    def back(self) -> Decimal:
+        """Was die Partei nach der Gebühr noch zurückbekommt."""
+        return money.refundable(self.after) if self.after is not None else Decimal(0)
 
 
 @dataclass
@@ -566,6 +575,7 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
     """►► **Was der Storno tut** – je Rechnung mit Rest eine Gutschrift «ganze Rechnung» (Grund «Storno»),
     dazu die Gebühr; oder die Abweisung. ◄◄"""
+    from . import payments
     order = beleg.order_of(db, order_nr)
     assert_cancel(db, actor, order, beleg.voucher_of(db, order))
     voucher = beleg.voucher_of(db, order, create=True)       # ein leerer Auftrag bekommt ihn erst hier
@@ -579,20 +589,29 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
     credits = [CreditDraft(order=order, voucher=voucher, bill=bill, invoice=b, mode=money.BY_WHOLE,
                            reason=money.STORNO_REASON, rows=money.credit_whole(b.left), doc_date=day)
                for b in bills(db, voucher) if b.gross != 0 and b.left]
-    return CancelDraft(order=order, voucher=voucher, reason=reason, credits=credits,
-                       fee=_fee(db, order, voucher, getattr(data, "fee", None), day))
+    fee = _fee(db, order, voucher, getattr(data, "fee", None), day)
+    if fee is not None:
+        fee.after = payments.balance_after_cancel(db, voucher, [
+            *(money.Entry(money.CREDIT, c.gross) for c in credits), money.Entry(money.FEE, fee.gross)])
+    return CancelDraft(order=order, voucher=voucher, reason=reason, credits=credits, fee=fee)
+
+
+#: Der Satz unter der Stornogebühr, wenn die Partei schon mehr bezahlt hat.
+FEE_BACK = "Was Sie darüber hinaus bezahlt haben ({amount}), überweisen wir Ihnen zurück."
 
 
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
-    """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil; Faden wie jede
+    """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil über das, was nach dem
+    Guthaben der Partei bleibt (gedeckt: keiner, statt dessen «Verrechnet mit Ihrer Zahlung»); Faden wie jede
     Rechnung (Auftrag, angenommene Offerte). Als Annullierungsentschädigung ohne Netto, ohne MWST und ohne
     Vermerk (G); die Zeile nennt die Klausel. ◄◄"""
     company = sites.require_own(db, f.order.company_object_id)
     code = f.voucher.currency
     row = f.rows[0]
     taxable = money.CODES[row["code"]].taxable
-    facts = [("Leistungsdatum", clock.day(f.doc_date)),
-             ("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days)))]
+    facts = [("Leistungsdatum", clock.day(f.doc_date))]
+    if f.rest:
+        facts.append(("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days))))
     if f.bill.get("uid"):
         facts.append(("Ihre UID", f.bill["uid"]))
     doc = a4.Doc(word=invoices.ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(f.bill),
@@ -603,8 +622,12 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
                  sums=[("Netto", invoices._shown(row["net"], code)),
                        (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
                         invoices._shown(row["tax"], code))] if taxable else [],
-                 notes=([row["note"]] if row.get("note") else []) + invoices.rate_notes(f.voucher, f.fx, f.rows),
+                 notes=([row["note"]] if row.get("note") else []) + invoices.rate_notes(f.voucher, f.fx, f.rows)
+                 + ([FEE_BACK.format(amount=f"{code} {cur.shown(f.back, code)}")] if f.back > money.TOLERANCE else []),
                  total=invoices._shown(f.gross, code),
+                 received=[("Verrechnet mit Ihrer Zahlung", "−" + invoices._shown(f.gross - f.rest, code))]
+                 if f.rest != f.gross else [],
+                 rest=invoices._shown(f.rest, code) if f.rest != f.gross else "",
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
     return a4.render(doc)
 

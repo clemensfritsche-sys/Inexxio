@@ -51,7 +51,7 @@ function actsOf(money: Money, keep: () => void): Act[] {
       tip: `Rechnung ${collect.number} – dreimal gemahnt, die Frist ist vorbei` },
     !!remind && { key: `remind:${remind.number}`, label: remind.reminder!.word, icon: Mail, tip: `Zu Rechnung ${remind.number}` },
     money.may_pay && owed && { key: 'pay', label: money.pay_word, icon: Banknote },
-    money.may_refund && { key: 'refund', label: 'Rückzahlung erfassen', icon: Redo2,
+    money.may_refund && { key: 'refund', label: 'Rückzahlung erfassen', icon: Redo2, aside: money.may_keep,
       tip: 'Geld geht an die Partei zurück – Überweisung, bar oder Karte am Terminal.' },
     money.may_reject && { key: 'reject', label: 'Ablehnung erfassen', icon: Ban, aside: true },
     money.may_partial && { key: 'partial', label: `${PAPER_WORDS.partial} stellen`, icon: CircleDollarSign, aside: true },

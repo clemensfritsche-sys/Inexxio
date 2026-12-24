@@ -101,7 +101,8 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
 | Bezugsteuer (Einkauf) | abgeleitet 8.1 % | Leistungen aus dem Ausland; angezeigt, nicht als Betrag gespeichert |
 | Einfuhrsteuer (Einkauf) | laut Zoll | nur aus der Veranlagungsverfügung |
 
-- **Vorauszahlung vor der Rechnung:** Die Steuer entsteht am Tag des Geldeingangs, der Kunde bekommt eine Quittung.
+- **Vorauszahlung vor der Rechnung:** Die Steuer entsteht am Tag des Geldeingangs, der Kunde bekommt eine Quittung. Geht sie vor dem Beginn
+  der Steuerpflicht (1.1.2027) ein, trägt die Quittung ihren Tag; gebucht wird sie in der ersten Periode der Steuerpflicht.
   Die spätere Rechnung zeigt die ganze Leistung und darunter, was schon bezahlt ist.
 - **Fremdwährung (EUR):** Es gilt das Monatsmittel der ESTV; Kurs und Frankenbeträge werden mit dem Ereignis fest
   gespeichert. Eine Vorauszahlung mit Schweizer MWST rechnet ebenfalls mit diesem Kurs, der Betrag der Bank in Franken

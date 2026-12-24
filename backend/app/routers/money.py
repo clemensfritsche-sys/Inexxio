@@ -13,7 +13,7 @@ from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
     AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, ConfirmIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
-    LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
+    LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PauseIn, PaymentIn, PeriodIn,
     PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
@@ -231,6 +231,14 @@ def reminder_release(object_id: int, data: ReminderIn, db: Session = DB,
                      user: UserProfile = Depends(require_employee)):
     """Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder')."""
     reminders.release(db, user, object_id, data)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/reminder/pause", response_model=MoneyOut)
+def reminder_pause(object_id: int, data: PauseIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """«Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt."""
+    reminders.pause(db, user, object_id, data)
     return money.view(db, object_id, user)
 
 

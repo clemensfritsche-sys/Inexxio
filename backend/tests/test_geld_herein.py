@@ -12,10 +12,10 @@ import pytest
 from app.core import clock
 from app.core.actor import act
 from app.domain import money
-from app.domain.errors import Conflict, Invalid, Rejected
-from app.models import MoneyEvent, MoneyLine
-from app.schemas.money import CancelIn, CreditIn, CreditRateIn, FeeIn, PartIn, ServiceIn
-from app.services import credits, invoices, offers, order_next, payments, periods, sites, tasks, vat_returns
+from app.domain.errors import Conflict, Invalid
+from app.models import MoneyLine
+from app.schemas.money import CancelIn, CreditIn, CreditRateIn, FeeIn, PartIn, PauseIn, ReminderIn, ServiceIn
+from app.services import credits, invoices, offers, order_next, payments, periods, reminders, sites, tasks, vat_returns
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -286,3 +286,134 @@ def test_a_prepayment_before_the_start_is_taxed_in_the_first_quarter(db, staff, 
     back = payments.refund(db, staff, _v(db, order), day=clock.today(), amount=D("108.10"), method="bank") \
         if credits.cancel(db, staff, order.object_id, CancelIn(reason="weg")) == [] else None
     assert back.period == date(2027, 1, 1)
+
+
+# ---------------------------------------------------------------------------
+# A6 – die Stornogebühr, wenn schon Geld da ist
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("paid,rest,back", [("1081.00", None, "972.90"), ("50.00", "58.10", None), (None, "108.10", None)])
+def test_a_cancellation_fee_uses_the_credit_first(db, staff, paid, rest, back):
+    """Gebühr 108.10: ist mehr bezahlt, kein Zahlteil und der Satz, was zurückgeht; ein Teil deckt einen Teil; ohne
+    Zahlung (Gegenprobe) der Zahlteil über alles."""
+    from app.services import documents
+    order = _order(db, staff)
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    if paid:
+        _pay(db, staff, order, paid)
+    data = CancelIn(reason="weg", fee=FeeIn(net="100", kind="remuneration", tax_code="normal"))
+    shown = credits.cancel_preview(db, staff, order.object_id, data)["papers"][-1]["html"]
+    fee = credits.cancel(db, staff, order.object_id, data)[-1]
+    for html in (shown, documents.raw_of(db, fee).decode()):
+        assert ("Empfangsschein" in html) is (rest is not None)
+        assert ("Zahlbar bis" in html) is (rest is not None)
+        assert ("Verrechnet mit Ihrer Zahlung" in html) is (paid is not None)
+        assert ("überweisen wir Ihnen zurück" in html) is (back is not None)
+        assert (back or rest) in html
+    b = payments.balance_of(db, _v(db, order))
+    assert b.open == (D(rest) if rest else -D(back))
+
+
+def test_a_fee_after_a_prepayment_without_an_invoice(db, staff):
+    """Vorausbezahlt, nie eine Rechnung: die Gebühr zählt gegen das Geld, nicht gegen die Positionen."""
+    order = _order(db, staff)
+    _pay(db, staff, order, "500")
+    data = CancelIn(reason="weg", fee=FeeIn(net="100", kind="damages"))
+    html = credits.cancel_preview(db, staff, order.object_id, data)["papers"][-1]["html"]
+    assert "Empfangsschein" not in html and "400.00" in html
+
+
+# ---------------------------------------------------------------------------
+# A9 – «Nicht mahnen bis»
+# ---------------------------------------------------------------------------
+
+def test_a_paused_invoice_is_not_reminded(db, staff, monkeypatch):
+    """Zahlungsvereinbarung bis zu einem Tag: bis und mit ihm keine Mahnung, keine Betreibung, keine Aufgabe – die
+    Rechnung bleibt offen und fällig. Am Tag danach ist die Aufgabe wieder da; ohne Tag gilt es sofort nicht mehr."""
+    day = {"now": clock.today()}
+    monkeypatch.setattr(clock, "today", lambda: day["now"])
+    order = _order(db, staff)
+    _, doc = invoices.release(db, staff, order.object_id, ServiceIn())
+    nr, last = _nr(doc), clock.today() + timedelta(days=60)
+
+    def pause(until=None, reason=None):
+        return reminders.pause(db, staff, order.object_id, PauseIn(invoice=nr, until=until, reason=reason))
+    for until, reason, field in ((None, None, "until"), (last, " ", "reason"), (clock.today() - timedelta(days=1), "x", "until"),
+                                 (clock.today() + timedelta(days=400), "x", "until")):
+        with pytest.raises(Invalid) as e:
+            pause(until, reason)
+        assert e.value.field == field
+    day["now"] += timedelta(days=40)
+    assert "money-due" in _keys(db, order)
+    pause(last, "Ratenzahlung vereinbart")
+    row = beleg.view(db, order.object_id, staff)["invoices"][0]
+    assert "money-due" not in _keys(db, order) and not row["may_remind"] and row["overdue"]
+    assert "Ratenzahlung vereinbart" in row["remind_why"] and row["paused_until"] == last
+    with pytest.raises(Conflict) as e:
+        reminders.release(db, staff, order.object_id, ReminderIn(invoice=nr))
+    assert "nicht gemahnt" in e.value.detail
+    pause()                                                              # wieder mahnen
+    assert "money-due" in _keys(db, order)
+    for _ in range(3):
+        reminders.release(db, staff, order.object_id, ReminderIn(invoice=nr))
+        day["now"] += timedelta(days=11)
+    assert "money-collect" in _keys(db, order)
+    pause(clock.today(), "Konkurs eröffnet")
+    row = beleg.view(db, order.object_id, staff)["invoices"][0]
+    assert "money-collect" not in _keys(db, order) and not row["may_collect"]
+    day["now"] += timedelta(days=1)
+    assert "money-collect" in _keys(db, order)
+    [task] = [t for t in tasks.collect(db) if t.key == f"money-collect:{nr}"]
+    assert task.since == tasks.start_of(clock.today())
+    _pay(db, staff, order, "1081.00")
+    with pytest.raises(Invalid) as e:
+        pause(clock.today(), "x")
+    assert "beglichen" in e.value.detail
+
+
+# ---------------------------------------------------------------------------
+# A11 – unsinnige Eingaben
+# ---------------------------------------------------------------------------
+
+def test_an_absurd_day_is_refused(db, staff):
+    """Technik T7: der 1.1.0001 und das Jahr 1900 sind Tippfehler – Zahlung, Rückzahlung und Ausbuchen sagen es am Tag;
+    im Vorjahr geht es."""
+    order = _order(db, staff)
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    v = _v(db, order)
+    for day in (date(1, 1, 1), date(1900, 5, 1)):
+        for go in (lambda: payments.record(db, staff, v, day=day, amount=D("10"), method="bank"),
+                   lambda: payments.refund(db, staff, v, day=day, amount=D("10"), method="bank"),
+                   lambda: payments.write_off(db, staff, v, day=day, reason="x")):
+            with pytest.raises(Invalid) as e:
+                go()
+            assert e.value.field == "day" and "stimmt das Jahr" in e.value.detail
+    payments.record(db, staff, v, day=clock.today() - timedelta(days=300), amount=D("10"), method="bank")
+
+
+def test_a_huge_line_and_a_null_character_are_a_sentence(db, staff, monkeypatch):
+    """Technik T8: Menge × Preis über dem, was eine Rechnung trägt, und ein Nullzeichen im Text – je ein Satz am Feld,
+    nie 500."""
+    from fastapi.testclient import TestClient
+    from app.core.auth import get_current_user, require_employee
+    from app.core.database import get_db
+    from app.main import app
+    order = _order(db, staff)
+    monkeypatch.setattr(db, "commit", db.flush)
+    over = {get_db: lambda: db, get_current_user: lambda: staff, require_employee: lambda: staff}
+    app.dependency_overrides.update(over)
+    try:
+        http = TestClient(app, raise_server_exceptions=False)
+        url = f"/api/v1/erp/orders/{order.object_id}/money"
+        lines = f"/api/v1/erp/orders/{order.object_id}/lines"
+        good = {"kind": "goods", "text": "Teil", "quantity": "1", "price": "1.00"}
+        for body, field in (({**good, "quantity": "1000000", "price": "99999999"}, "price"),
+                            ({**good, "text": "Teil\x00"}, "text")):
+            r = http.post(lines, json=body)
+            assert (r.status_code, r.json().get("field")) == (400, field), r.text
+        r = http.post(f"{url}/payments", json={"amount": "10", "method": "bank", "reference": "a\x00b"})
+        assert (r.status_code, r.json().get("field")) == (400, "reference"), r.text
+        assert http.post(lines, json=good).status_code == 200
+    finally:
+        for k in over:
+            app.dependency_overrides.pop(k, None)

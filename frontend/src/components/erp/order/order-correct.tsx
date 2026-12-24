@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlarmClock, Ban, CircleCheck, Clock, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Ban, Bell, BellOff, CircleCheck, Clock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -13,7 +13,8 @@ import { StatusBadge } from '@/components/erp/fields';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
+import { day } from '@/lib/when';
 import { BackButton, PaperButtons, PreviewSheet } from './order-offer';
 import { useOfferPaper } from './order-paper';
 import { todoChanged } from '@/lib/todo';
@@ -99,6 +100,8 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gutgeschrieben.');
   const mail = useOfferPaper(order);
+  // Was die Gutschrift an einer Anzahlung bewirkt – der Satz des Servers, ganz oder zum Teil.
+  const effect = mode === 'whole' ? inv.credit_whole : inv.credit_part;
   const body = creditBody(inv, mode, perLine, perRate, reason);
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gutgeschrieben.'));
   // Die Abweisung steht an ihrem Feld; nur was zu keinem Feld gehört, darunter.
@@ -128,6 +131,7 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
       <Segmented value={mode} onChange={(v) => setMode(v as CreditMode)} options={modes} />
       <CreditAmounts inv={inv} mode={mode} currency={money.currency}
         perLine={perLine} setPerLine={setPerLine} perRate={perRate} setPerRate={setPerRate} errAt={errAt} />
+      {effect && <Quiet>{effect}</Quiet>}
       <Segmented value={reason} onChange={setReason} options={(money.credit_reasons ?? []).map((r) => ({ value: r, label: r }))} />
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={200} required
         info="Steht auf dem Papier – die Partei muss die Minderung verstehen."
@@ -218,6 +222,57 @@ export function ReminderForm({ order, inv, onDone }: { order: Order; inv: Issued
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
       {paper !== null && <PreviewSheet word={next.word} html={paper} onClose={() => setPaper(null)} />}
+    </div>
+  );
+}
+
+/** **«Nicht mahnen bis»** – ein Tag mit Grund; bis dahin ruhen Mahnung und Betreibung, offen bleibt die Rechnung. */
+export function PauseForm({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [until, setUntil] = useState('');
+  const [reason, setReason] = useState('');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const { busy, run } = useAction('Nicht gespeichert.');
+  const at = (name: string) => (refusal && refusal.field === name ? refusal.msg : null);
+  const go = async () => {
+    setRefusal(null);
+    const res = await run(() => api.pauseReminders(order.object_id, { invoice: inv.number, until, reason: reason.trim() }),
+      (e) => setRefusal(refusalOf(e, 'Nicht gespeichert.')));
+    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); todoChanged(); onDone(); }
+  };
+  return (
+    <div style={FORM}>
+      <div style={GRID}>
+        <DayField name="until" label="Nicht mahnen bis" value={until} onChange={setUntil} error={at('until')} />
+        <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={200} required
+          placeholder="Zahlung in drei Raten vereinbart" info="Intern, steht an der Rechnung." error={at('reason')} />
+      </div>
+      <div style={ROW}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !until || !reason.trim()}
+          onClick={() => void go()}><BellOff size={14} /> Nicht mahnen</button>
+        <BackButton onClick={onDone} />
+      </div>
+      {refusal && !at('until') && !at('reason') && <ErrorText msg={refusal.msg} />}
+    </div>
+  );
+}
+
+/** Der Satz «Nicht mahnen bis …» an einer Rechnung und der Weg zurück. */
+export function Paused({ order, inv }: { order: Order; inv: IssuedInvoice }) {
+  const qc = useQueryClient();
+  const { busy, error, run } = useAction('Nicht gespeichert.');
+  const go = async () => {
+    const res = await run(() => api.pauseReminders(order.object_id, { invoice: inv.number }));
+    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); todoChanged(); }
+  };
+  return (
+    <div style={ROW}>
+      <span>Nicht mahnen bis {day(inv.paused_until!)}: «{inv.pause_reason}»</span>
+      {inv.may_pause && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ height: 30 }} disabled={busy}
+          onClick={() => void go()}><Bell size={13} /> Wieder mahnen</button>
+      )}
+      {error && <ErrorText msg={error} />}
     </div>
   );
 }

@@ -3768,7 +3768,7 @@
           "payments"
         ],
         "summary": "Webhook",
-        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist immer ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
+        "description": "**Eine Rückmeldung des Zahlungsdienstes.**\n\nDer **rohe** Rumpf wird geprüft, nicht das geparste JSON: die Signatur gilt für die\nBytes, und wer sie über ein neu serialisiertes Objekt prüfte, prüfte etwas anderes.\n\nDie Antwort ist ``200`` mit einem Wort, was geschehen ist – auch bei einem\nEreignis, das uns nicht betrifft. Ein Fehlercode auf eine Meldung, die wir schlicht\nnicht lesen wollen, brächte den Dienst nur dazu, sie endlos erneut zuzustellen.\n**Eine Ausnahme**: unser Geld, das sich (noch) nicht buchen liess (``stripe_pay.UNBOOKED``) –\n``500``, damit der Dienst dieselbe Meldung später noch einmal schickt.\nUngültige Signaturen sind davon ausgenommen (400): das ist kein fremdes Ereignis,\nsondern ein fremder Absender.",
         "operationId": "webhook_api_v1_payments_webhook_post",
         "parameters": [
           {
@@ -17826,6 +17826,64 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/reminder/pause": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Reminder Pause",
+        "description": "«Nicht mahnen bis»: eine offene Rechnung des Auftrags bis und mit einem Tag nicht mahnen und nicht betreiben, mit Grund (Zahlungsvereinbarung, Reklamation, Konkurs); ohne Tag wird wieder gemahnt.",
+        "operationId": "reminder_pause_api_v1_erp_orders__object_id__money_reminder_pause_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/{kind}/preview": {
       "post": {
         "tags": [
@@ -29289,6 +29347,30 @@
             "title": "Credit Why",
             "description": "Warum keine Gutschrift geht (leer: sie geht)."
           },
+          "credit_whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Whole",
+            "description": "Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über den ganzen Rest an der Schlussrechnung ändert."
+          },
+          "credit_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Part",
+            "description": "Nur an einer Anzahlungs- oder Teilrechnung: was eine Gutschrift über einen Teil bedeutet (Nachlass)."
+          },
           "reminders": {
             "items": {
               "$ref": "#/components/schemas/ReminderOut"
@@ -29324,6 +29406,37 @@
             ],
             "title": "Remind Why",
             "description": "Warum (noch) keine Mahnung geht – mit dem Datum."
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Bis und mit diesem Tag wird sie nicht gemahnt; leer = sie wird gemahnt."
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason",
+            "description": "Warum sie nicht gemahnt wird."
+          },
+          "may_pause": {
+            "type": "boolean",
+            "title": "May Pause",
+            "description": "«Nicht mahnen bis» lässt sich setzen (offen, «Büro»).",
+            "default": false
           },
           "may_collect": {
             "type": "boolean",
@@ -32685,7 +32798,7 @@
               }
             ],
             "title": "Refund Note",
-            "description": "Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
+            "description": "Zu viel bezahlt: was zu entscheiden ist (zurückzahlen oder behalten); bei einer Kartenzahlung dazu «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
           },
           "may_card_refund": {
             "type": "boolean",
@@ -35510,6 +35623,48 @@
         ],
         "title": "PasskeyResponse",
         "description": "Ein registrierter Passkey (Auflistung/Verwaltung im Konto). Ohne Krypto-Material."
+      },
+      "PauseIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung (9 Ziffern)."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Bis und mit diesem Tag wird nicht gemahnt (ab heute, höchstens ein Jahr voraus); leer = ab jetzt wieder mahnen."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum nicht gemahnt wird, z. B. «Zahlungsvereinbarung in drei Raten» – mit `until` Pflicht."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "PauseIn",
+        "description": "**«Nicht mahnen bis»** an einer offenen Rechnung – oder, ohne Tag, wieder mahnen."
       },
       "PayIn": {
         "properties": {

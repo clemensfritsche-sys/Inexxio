@@ -1589,6 +1589,32 @@ def remind_problem(*, number: str, owed: bool, due: date, sent: list[date],
     return None
 
 
+#: So weit voraus lässt sich eine Rechnung höchstens vom Mahnen ausnehmen – ein Tippfehler soll sie nicht vergessen.
+PAUSE_DAYS = 366
+
+
+def pause_problem(until: Optional[date], reason: Optional[str], *, owed: bool, paused: bool,
+                  today: date) -> Optional[tuple[str, str]]:
+    """►► **Warum «Nicht mahnen bis» nicht geht** – (Feld, Satz) oder ``None``: nur an einer offenen Rechnung, ein Tag ab
+    heute und höchstens ein Jahr voraus, mit Grund; ohne Tag wird wieder gemahnt – nur, wenn gerade nicht gemahnt wird. ◄◄"""
+    if until is None:
+        return None if paused else ("until", "Bis wann soll nicht gemahnt werden? Gib den Tag an.")
+    if not owed:
+        return "invoice", "Diese Rechnung ist beglichen – sie wird ohnehin nicht gemahnt."
+    if until < today:
+        return "until", f"Der Tag liegt in der Vergangenheit ({until:%d.%m.%Y}) – gib einen Tag ab heute an."
+    if until > today + timedelta(days=PAUSE_DAYS):
+        return "until", "Höchstens ein Jahr voraus – danach entscheidest du neu."
+    if not (reason or "").strip():
+        return "reason", "Warum wird nicht gemahnt? Der Grund steht an der Rechnung."
+    return None
+
+
+def paused_words(number: str, until: date, reason: str) -> str:
+    """Der Satz an einer Rechnung, die gerade nicht gemahnt wird."""
+    return f"Die Rechnung {number} wird bis {until:%d.%m.%Y} nicht gemahnt: «{reason}»."
+
+
 def assert_remind(*, number: str, owed: bool, due: date, sent: list[date], today: date) -> NextReminder:
     """Dieselbe Regel als Tor – die Stufe, sonst 409 ``remind`` mit dem Satz."""
     why = remind_problem(number=number, owed=owed, due=due, sent=sent, today=today)

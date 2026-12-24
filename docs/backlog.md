@@ -88,8 +88,6 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeil
 - **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
   ob es das darf.
 - **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
-- **Kartenzahlung:** der Webhook antwortet Stripe immer 200, auch wenn die Buchung abgewiesen wurde; Stripe fragt dann nicht nochmals
-  (`routers/payments`).
 - **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
 
 ## Eigene Akten

@@ -1801,6 +1801,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder', { path: { object_id: objectId }, body });
   }
 
+  /** «Nicht mahnen bis» an einer Rechnung – ohne Tag wird wieder gemahnt. */
+  pauseReminders(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/pause'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/pause', { path: { object_id: objectId }, body });
+  }
+
   /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
   /** «Bestätigung senden» an einer Zahlung oder Rückzahlung – eine Mail ohne Papier; `again` = «Neu senden». */
   confirmMoney(eventId: number, again: boolean) {

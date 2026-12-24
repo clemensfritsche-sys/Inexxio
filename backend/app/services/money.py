@@ -38,6 +38,8 @@ from . import address, address_book, objects, people, sites
 DUE_DAYS = 30
 #: Höchstbetrag eines Preises – gegen Tippfehler.
 MAX_PRICE = Decimal("99999999.99")
+#: Höchstbetrag einer Position (Menge × Preis) – mehr trägt kein Einzahlungsschein.
+MAX_NET = Decimal("999999999.99")
 
 
 def order_of(db: Session, object_id: int) -> Order:
@@ -476,6 +478,9 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
         line.unit = money.assert_unit(fields["unit"])
     if "price" in fields:
         line.price = _amount(fields["price"], "price", places=2)
+    if abs(line.quantity * line.price) > MAX_NET:
+        raise Invalid(f"Menge × Preis ergibt mehr als {number.grouped(MAX_NET)} – prüfe beide Zahlen.",
+                      field="quantity" if "quantity" in fields and "price" not in fields else "price")
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
     _customs(line, fields)

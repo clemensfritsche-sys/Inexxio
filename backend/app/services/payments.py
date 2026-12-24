@@ -114,6 +114,13 @@ def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.En
     return money.balance(entries)
 
 
+def balance_after_cancel(db: Session, voucher: Voucher, extra: Iterable[money.Entry]) -> money.Balance:
+    """Der Saldo, wie er nach dem Storno mit seinen Gutschriften und der Gebühr (``extra``) stünde – gefordert ist dann nur
+    noch, was gestellt ist, nie die Positionen (S4)."""
+    events = events_of(db, voucher)
+    return money.balance(_entries(events, _lines_by_event(db, events)) + list(extra))
+
+
 def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
     """«Zahlbar bis» – der Tag der **ältesten nicht gedeckten Rechnung** plus die Frist des Belegs
     (``_OPEN_SQL``, dieselbe Abfrage wie offene Posten und die Aufgabe «fällig»); nichts offen oder
@@ -191,7 +198,13 @@ def _amount(value: Any, currency: str, *, zero: str = PAY_POSITIVE) -> Decimal:
     return amount
 
 
+#: So weit zurück lässt sich Geld höchstens erfassen – davor ist es ein Tippfehler im Jahr.
+BACK_YEARS = 2
+
+
 def _day(day: date) -> date:
+    if day.year < clock.today().year - BACK_YEARS:
+        raise Invalid(f"Der {day:%d.%m.%Y} liegt mehr als {BACK_YEARS} Jahre zurück – stimmt das Jahr?", field="day")
     if day > clock.today():
         raise Invalid(f"Am {clock.day(day)} ist noch nichts eingegangen – das Datum liegt in der "
                       f"Zukunft.", field="day")
