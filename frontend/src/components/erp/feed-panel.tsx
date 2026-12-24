@@ -200,6 +200,7 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   rows: Row[];
   count: (t: ErpRecordType) => number;
+  /** Die graue Form statt der Zeilen (`lib/feed.feedWaits`). */
   loading: boolean;
   /** Die Suche ist noch unterwegs (entprellt oder beim Server) – dann die graue Form, nie «Keine Treffer». */
   pending: boolean;
@@ -276,35 +277,36 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
       </div>
       <div ref={scroller} className="erp-feed-list erp-scroll">
         <PullRefresh scroller={scroller} onRefresh={refresh} />
-        {loading && <Skeleton tiles={8} label="Datensätze werden geladen" />}
-        {!loading && rows.length === 0 && (pending
-          ? <Skeleton tiles={4} label="Suche läuft" />
-          : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
-        {own && line(own)}
-        {doing && (
-          <section aria-label="Zu tun" className="erp-feed-do">
-            <h3>Zu tun<span className="ix-tnum">{waiting}</span></h3>
-            {topRow && line(topRow)}
-            {loose && <div className="erp-row"><TaskItem task={loose} sel={selected === loose.object_id} onOpen={onOpen} /></div>}
-            {marked.map(line)}
-          </section>
-        )}
-        {/* Am Handy stehen meine Aufträge und die Woche unter «Zu tun» und scrollen mit weg (am Computer füllt «Jetzt» den
-            leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
-        {narrow && !search && !typeFilter && <Now compact />}
-        {list.length > 0 && (
-          <section aria-label="Alle" className="erp-feed-part">
-            {doing && <h3 className="erp-feed-h">Alle</h3>}
-            {list.slice(0, visible).map(line)}
-          </section>
-        )}
-        {(visible < list.length || more) && (
-          <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-3 text-xs">
-            <Loader2 size={15} className="animate-spin" />
-            <span>Weitere werden geladen…</span>
-          </div>
-        )}
-        {!pending && <MessageHits hits={hits} />}
+        {loading ? <Skeleton tiles={8} label="Datensätze werden geladen" /> : <>
+          {rows.length === 0 && (pending
+            ? <Skeleton tiles={4} label="Suche läuft" />
+            : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
+          {own && line(own)}
+          {doing && (
+            <section aria-label="Zu tun" className="erp-feed-do">
+              <h3>Zu tun<span className="ix-tnum">{waiting}</span></h3>
+              {topRow && line(topRow)}
+              {loose && <div className="erp-row"><TaskItem task={loose} sel={selected === loose.object_id} onOpen={onOpen} /></div>}
+              {marked.map(line)}
+            </section>
+          )}
+          {/* Am Handy stehen meine Aufträge und die Woche unter «Zu tun» und scrollen mit weg (am Computer füllt «Jetzt» den
+              leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
+          {narrow && !search && !typeFilter && <Now compact />}
+          {list.length > 0 && (
+            <section aria-label="Alle" className="erp-feed-part">
+              {doing && <h3 className="erp-feed-h">Alle</h3>}
+              {list.slice(0, visible).map(line)}
+            </section>
+          )}
+          {(visible < list.length || more) && (
+            <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-3 text-xs">
+              <Loader2 size={15} className="animate-spin" />
+              <span>Weitere werden geladen…</span>
+            </div>
+          )}
+          {!pending && <MessageHits hits={hits} />}
+        </>}
       </div>
     </div>
   );

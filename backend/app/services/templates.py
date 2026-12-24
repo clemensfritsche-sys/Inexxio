@@ -123,27 +123,10 @@ def draft(db: Session, found: Template) -> dict[str, Any]:
 
 # ─── Tor T9: eine geänderte Prüfung gilt erst mit der zweiten Person (R22, E11) ────────────────────
 
-def confirmed_ids(db: Session, version_ids: list[int]) -> dict[int, int]:
-    """Fassung (``versions.id``) → wer bestätigte (``user_profiles.id``)."""
-    if not version_ids:
-        return {}
-    return {c.version_id: c.confirmed_by for c in
-            db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(version_ids))}
-
-
-def _confirmed_of(db: Session, ids: list[int]) -> dict[Any, set[int]]:
-    """Je Vorlage die bestätigten Fassungen (``versions.id``) – eine Abfrage."""
-    out: dict[Any, set[int]] = {}
-    for nr, v in db.query(Version.thing_object_id, Version.id).join(
-            VersionConfirmation, VersionConfirmation.version_id == Version.id).filter(Version.thing_object_id.in_(ids)):
-        out.setdefault(nr, set()).add(v)
-    return out
-
-
 def states(db: Session, object_id: int) -> dict[int, str]:
     """►► **Der Zustand jeder Fassung einer Vorlage** – abgeleitet (``template.version_states``). ◄◄"""
     rows = versions.of(db, object_id)
-    ok = reading.one("thing", "confirmed", object_id, lambda ids: _confirmed_of(db, ids)) or set()
+    ok = versions.confirmations(db, object_id)
     return tpl.version_states(objects.obj_nr(object_id),
                               [(v.n, versions.cleaned(v.content), v.id in ok) for v in rows])
 
@@ -210,12 +193,13 @@ def _confirm_tasks(db: Session) -> list:
     rows = db.query(Version).filter(Version.thing_object_id.in_(db.query(multi))).order_by(Version.n).all()
     if not rows:
         return []
-    ok = confirmed_ids(db, [v.id for v in rows])
     by_thing: dict[int, list[Version]] = {}
     for v in rows:
         by_thing.setdefault(v.thing_object_id, []).append(v)
     waiting: list[Version] = []
+    reading.expect("thing", by_thing)
     for object_id, vs in by_thing.items():
+        ok = versions.confirmations(db, object_id)
         got = tpl.version_states(objects.obj_nr(object_id),
                                  [(v.n, versions.cleaned(v.content), v.id in ok) for v in vs])
         waiting += [v for v in vs if got[v.n] == "waiting"]

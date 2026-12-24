@@ -1469,14 +1469,6 @@ def papers_of(db: Session, events: list[MoneyEvent]) -> dict[int, int]:
     return {i: nr for i, nr in found.items() if nr is not None}
 
 
-def names_of(db: Session, object_ids: Iterable[int]) -> dict[int, record_labels.Record]:
-    """``record_labels.labels`` – in einem Lesedurchgang einmal für alle Belege."""
-    ids = set(object_ids)
-    reading.expect("record", ids)
-    found = {i: reading.one("record", "label", i, lambda wanted: record_labels.labels(db, wanted)) for i in ids}
-    return {i: row for i, row in found.items() if row is not None}
-
-
 def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] = None
                ) -> list[dict[str, Any]]:
     """Die Geldereignisse eines Belegs als Liste: Art, Datum, Brutto, Weg, Zahler, Referenz, Grund,
@@ -1487,7 +1479,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     by_id = {e.id: e for e in events}
     undone = {e.reverses_id: e.id for e in events if e.reverses_id}
     papers = papers_of(db, events)
-    names = names_of(db, {e.payer_object_id for e in events if e.payer_object_id})
+    names = record_labels.known(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     card = _card_rows(db, voucher, events, allowed)
     outgoing = voucher is not None and voucher.direction == money.OUT

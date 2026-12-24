@@ -3269,51 +3269,6 @@
         }
       }
     },
-    "/api/v1/erp/onshape/step": {
-      "post": {
-        "tags": [
-          "onshape"
-        ],
-        "summary": "Step",
-        "description": "Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.",
-        "operationId": "step_api_v1_erp_onshape_step_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OnshapeStepIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/public/document/{token}": {
       "get": {
         "tags": [
@@ -34563,35 +34518,6 @@
           "size"
         ],
         "title": "OnshapePart"
-      },
-      "OnshapeStepIn": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Url",
-            "description": "Link des Part Studios in Onshape."
-          },
-          "version": {
-            "type": "string",
-            "maxLength": 24,
-            "title": "Version",
-            "description": "Kennung der Version."
-          },
-          "part": {
-            "type": "string",
-            "maxLength": 40,
-            "title": "Part",
-            "description": "Kennung des Teils."
-          }
-        },
-        "type": "object",
-        "required": [
-          "url",
-          "version",
-          "part"
-        ],
-        "title": "OnshapeStepIn"
       },
       "OnshapeVersion": {
         "properties": {

@@ -812,7 +812,7 @@ def voucher_view(db: Session, voucher: Voucher, viewer: Optional[UserProfile]) -
     b = payments.balance_of(db, voucher)
     bills = bills_of(db, voucher, today)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
-    named = payments.names_of(db, [voucher.party_object_id]).get(voucher.party_object_id)
+    named = record_labels.known(db, [voucher.party_object_id]).get(voucher.party_object_id)
     open_due = [x["due_on"] for x in bills if Decimal(x["open"]) > money.TOLERANCE]
     state = "overpaid" if b.overpaid else "paid" if not b.owed else (
         "due" if any(x["state"] == "due" for x in bills) else "open")

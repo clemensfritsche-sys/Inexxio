@@ -26,6 +26,9 @@
   nach Onshape» holt nach), Stammdaten (Mindestbestand, Prüfintervall, Vorlauf und Vorlage einer Frist, Garantie –
   freiwillig und zusätzlich zur gesetzlichen Gewährleistung, beide ab Lieferung bzw. Abnahme, `domain/warranty`),
   Etikett 62 × 29 mm mit QR «Nr-n» – `services/articles`, `domain/article`, Migration 233, `PROCESS_CORE.md`
+- **Die Listen** Artikel, Vorlagen und Aufträge zeigen je Zeile dieselbe Ansicht wie der Datensatz, gelesen in einem
+  Durchgang (`core/reading`, `articles.expect` · `money.expect`): die Zahl der Abfragen hängt nicht an der Zahl der
+  Zeilen (Wächter `test_listen_tempo`).
 
 ## E9 – Stück, Ort, Lager
 

@@ -1,10 +1,10 @@
 name: Quality gates
 
 # ►►► EIN Gate. ◄◄◄ Es läuft auf jedem Push eines Feature-Branches, und deploy-dev.yml/
-# deploy-prod.yml rufen es auf, bevor etwas ausgerollt wird. Frontend, Backend und Website
-# laufen parallel. **Nicht auf Pull Requests**: der einzige PR ist der Release develop → main,
-# dessen Stand schon auf Dev geprüft wurde und den deploy-prod.yml vor dem Ausrollen noch
-# einmal prüft – ein dritter Lauf desselben Codes wäre nur Lärm in Actions.
+# deploy-prod.yml rufen es auf, bevor etwas ausgerollt wird. Frontend, Backend (Prüfungen,
+# Tests in zwei Teilen) und Website laufen parallel. **Nicht auf Pull Requests**: der einzige PR
+# ist der Release develop → main, dessen Stand schon auf Dev geprüft wurde und den deploy-prod.yml
+# vor dem Ausrollen noch einmal prüft – ein dritter Lauf desselben Codes wäre nur Lärm in Actions.
 #
 # ``build: false`` (nur aus dem Deploy): Frontend und Website baut dann der Deploy selbst
 # (.github/workflows/deploy.yml, Job «Build»), mit den Werten seiner Umgebung, und rollt
@@ -60,23 +60,9 @@ jobs:
         run: npm run build
 
   backend:
-    name: Backend (ruff, pytest, generierte Dateien)
+    name: Backend (ruff, generierte Dateien)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Die Tests brauchen echtes PostgreSQL; das Schema baut ``tests/runner.session`` selbst
-    # aus den Migrationen (``alembic upgrade head``) – der einzige Weg zum Schema.
-    services:
-      postgres:
-        # pgvector: das Gedächtnis der KI (Migration 170, ``ai_memory``) – wie Cloud SQL.
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v6
 
@@ -100,6 +86,57 @@ jobs:
           pip install ruff==0.16.8
           ruff check .
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Generierte Dateien aktuell (openapi.json, api.ts, pay-schema.ts, status-catalog.ts, vocab.ts, words.ts)
+        run: |
+          (cd backend && python -m scripts.dump_openapi && python -m scripts.dump_statuses && python -m scripts.dump_vocab && python -m scripts.dump_words)
+          (cd frontend && npm ci && npm run generate:types)
+          git diff --exit-code backend/openapi.json frontend/src/types/api.ts frontend/src/lib/pay-schema.ts frontend/src/lib/status-catalog.ts frontend/src/lib/vocab.ts frontend/src/lib/words.ts || \
+            (echo "::error::Generierte Dateien sind veraltet — 'python -m scripts.dump_openapi', 'python -m scripts.dump_statuses', 'python -m scripts.dump_vocab', 'python -m scripts.dump_words' und 'npm run generate:types' ausführen und committen" && exit 1)
+
+  # **Zwei Teile gleichzeitig, je mit eigener Datenbank** – der Testlauf bestimmt sonst die ganze
+  # Wartezeit. Welche Datei in welchem Teil läuft, rechnet ``tests/parts.py`` aus der Dateiliste;
+  # ``tests/test_ci.py`` prüft, dass die Teile zusammen alle Dateien ergeben.
+  backend-tests:
+    name: Backend-Tests (Teil ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false      # beide Teile zeigen, was rot ist
+      matrix:
+        part: ['1/2', '2/2']
+    # Die Tests brauchen echtes PostgreSQL; das Schema baut ``tests/runner.session`` selbst
+    # aus den Migrationen (``alembic upgrade head``) – der einzige Weg zum Schema.
+    services:
+      postgres:
+        # pgvector: das Gedächtnis der KI (Migration 170, ``ai_memory``) – wie Cloud SQL.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.lock
+
+      - name: Install backend deps
+        working-directory: backend
+        run: pip install --require-hashes -r requirements.lock
+
       # ``xmllint`` prüft die erzeugten Kontoauszüge gegen das amtliche Schema (test_bankauszug).
       - name: Install xmllint
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
@@ -113,20 +150,8 @@ jobs:
           DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/postgres
           FIREBASE_PROJECT_ID: test
           INEXXIO_REQUIRE_DB: '1'
+          INEXXIO_TEST_PART: ${{ matrix.part }}
         run: python -m pytest tests/ -q -rs --durations=15
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Generierte Dateien aktuell (openapi.json, api.ts, pay-schema.ts, status-catalog.ts, vocab.ts, words.ts)
-        run: |
-          (cd backend && python -m scripts.dump_openapi && python -m scripts.dump_statuses && python -m scripts.dump_vocab && python -m scripts.dump_words)
-          (cd frontend && npm ci && npm run generate:types)
-          git diff --exit-code backend/openapi.json frontend/src/types/api.ts frontend/src/lib/pay-schema.ts frontend/src/lib/status-catalog.ts frontend/src/lib/vocab.ts frontend/src/lib/words.ts || \
-            (echo "::error::Generierte Dateien sind veraltet — 'python -m scripts.dump_openapi', 'python -m scripts.dump_statuses', 'python -m scripts.dump_vocab', 'python -m scripts.dump_words' und 'npm run generate:types' ausführen und committen" && exit 1)
 
   # Die öffentliche Website (website/, Astro 7, Node ≥ 22.12). Der Build prüft: offene
   # Punkte (check-content), Links, JSON-LD, Sitemap, robots.txt, llms.txt, Weiterleitungen

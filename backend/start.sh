@@ -9,14 +9,25 @@
 # das ist eine ältere Revision, die nach einem Rollback oder während eines Rollouts startet.
 # Sie darf laufen; das Schema ist eines, das ihr Nachfolger schon kennt.
 
+# Braucht gerade jemand eine Tabelle, die eine Migration ändern will, gibt sie nach kurzer Zeit nach (``alembic/env.py``,
+# ``lock_timeout``) – das laufende ERP steht nie still. Dann ist nichts geschehen, und es folgt ein neuer Versuch;
+# erst wenn die Tabelle über alle Versuche (rund eine halbe Minute – Cloud Run gibt dem ganzen Start vier Minuten) nicht frei wird, startet er nicht.
+
 echo "=== Inexxio Backend Startup ==="
 
 MIGRATION_LOG=/tmp/migration.log
 
 echo "Running Alembic migrations..."
-alembic upgrade head > "$MIGRATION_LOG" 2>&1
-ALEMBIC_EXIT=$?
-cat "$MIGRATION_LOG"
+for LEFT in $(seq 9 -1 0); do
+    alembic upgrade head > "$MIGRATION_LOG" 2>&1
+    ALEMBIC_EXIT=$?
+    cat "$MIGRATION_LOG"
+    if [ $ALEMBIC_EXIT -eq 0 ] || [ "$LEFT" -eq 0 ] || ! grep -qE "LockNotAvailable|DeadlockDetected" "$MIGRATION_LOG"; then
+        break
+    fi
+    echo "Eine Tabelle ist gerade gesperrt – neuer Versuch (noch $LEFT)."
+    sleep 2
+done
 
 if [ $ALEMBIC_EXIT -ne 0 ]; then
     if grep -q "Can.t locate revision" "$MIGRATION_LOG"; then

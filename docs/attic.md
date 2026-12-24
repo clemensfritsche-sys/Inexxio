@@ -16,6 +16,12 @@ steckt – damit ein Wiederaufbau bei der Entscheidung anfängt und nicht bei de
 > **Entscheidungsprotokoll** wertvoll, nicht als Vorlage: die Fragen sind dieselben, die
 > Antworten müssen neu gegeben werden.
 
+## STEP-Datei ohne Artikel (24.12.2026)
+
+`POST /api/v1/erp/onshape/step`; letzte Fassung: Commit `cc97b696`. Sie gab die Datei eines Teils für den Dokument-Entwurf heraus.
+**Warum weg:** niemand ruft sie mehr – «STEP holen» steht am Artikel (`POST /erp/articles/{nr}/step`), derselbe `onshape.step`.
+Der KI und Claude über MCP war sie nie offen (`handgriff`).
+
 ## Aufnahmen in Stücken (23.12.2026)
 
 `services/recordings.py`, `models/recording_chunk.py`, `lib/recorder.ts`, `lib/transcribe.ts`, Takt `voice`, Bucket

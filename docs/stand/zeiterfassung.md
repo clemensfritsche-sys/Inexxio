@@ -10,7 +10,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Vier Dienste, eine Richtung**: `time_book` (das Buch einer Person, Vertrag am Tag, Absenzen, das Ende
   der Anstellung) → `time_ledger` (das Konto) → `time_entries` (die Schreibstelle) · `employment` (Verträge).
   Die Zeit liest vom Lohn nur `pay_slips` (welche Monate in einer Zahlungsdatei stehen); eine Vorschau
-  rechnet auf einer Kopie des Buchs (`time_book.trial`), nie auf dem geteilten.
+  rechnet auf einer Kopie des Buchs (`time_book.trial`), nie auf dem geteilten. Die geltenden Absenzen merkt sich
+  das Buch (`time_book.absences`, nur für genau diese Einträge) – das Konto liest jeden Eintrag nur wenige Male.
 - **Zwei Kacheln im Personendatensatz** («Zeit» mit der Bahn neben dem Überblick, Anker `stempeln` | «Kalender», Anker `zeiterfassung`; Stundenkonto und freie Ferien stehen im Überblick;
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`time_book.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.

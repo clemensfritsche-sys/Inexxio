@@ -6,12 +6,11 @@ gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
-- `mailboxes.picture`: sobald Produktion Migration 261 hat. Dann auch prüfen, ob das Google-Recht `userinfo.profile`
-  wegfallen soll (ändert den Zustimmungsdialog, jedes Postfach neu verbinden).
 
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|
+| Google-Recht `userinfo.profile` weglassen (`mailbox.SCOPES`, niemand liest es mehr) – ändert den Zustimmungsdialog | die Postfächer werden ohnehin neu verbunden |
 | HEIC lesen (iPhone-Fotos als Datei): braucht eine Bibliothek mit eigenem Maschinencode, die nur in einem eigenen Prozess laufen dürfte (wie PDFium) | wenn jemand HEIC-Dateien wirklich ablegt; der Scanner und das Foto im «+» liefern JPEG |
 | Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
@@ -42,7 +41,7 @@ gehört hierher, bis er behoben ist.
 | Schichtpläne | erste wechselnde Schicht |
 | Assistent: Lektionen | rund 100 Fälle |
 | Massenänderungen | erster echter Bedarf |
-| Bedeutungs-Zahlen löschen | erstes Löschgesuch |
+| Weg für ein Löschgesuch: Personalien an der Person, in den Nachrichten und im Log schwärzen (`log.redact`), Bedeutungs-Zahlen löschen; Belege bleiben zehn Jahre | erstes Löschgesuch |
 | Geschenke über CHF 500 je Person und Jahr (`mwst-ort-und-codes.md` §7) | es gibt welche |
 | Klick-Tests der Oberfläche | derselbe Fehler zum zweiten Mal |
 | TOTP für Admins | ein Admin ohne Passkey |
@@ -69,10 +68,6 @@ gehört hierher, bis er behoben ist.
 - **Jurist:** Hallenkran als bewegliches Werk (sonst gelten seit 1.1.2026 zwingend 5 Jahre und 60 Tage);
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
 - **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
-
-## Tempo
-- **Listen im Feed** fragen je Zeile einzeln (gemessen 23.12.2026: Artikel rund 23 Abfragen je Zeile, Vorlagen 9, Aufträge 5; `routers/articles`,
-  `templates`, `orders`). Bei 100 Artikeln in der Cloud mehrere Sekunden (geschätzt). Lösung: schmale Listen-Antwort, Fassungen einmal für alle Zeilen holen.
 
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`

@@ -68,6 +68,17 @@ def one(space: str, name: str, key: Hashable, many: Callable[[list], dict]) -> A
     return got[key]
 
 
+def each(space: str, name: str, keys: Iterable[Hashable], many: Callable[[list], dict]) -> dict:
+    """Dieselbe Frage an mehrere Dinge: im Durchgang über ``one``, ausserhalb EINE Abfrage für alle. Was es nicht gibt,
+    fehlt in der Antwort."""
+    ids = list(dict.fromkeys(keys))
+    if not ids:
+        return {}
+    expect(space, ids)
+    found = {i: one(space, name, i, many) for i in ids} if active() else many(ids)
+    return {i: v for i in ids if (v := found.get(i)) is not None}
+
+
 def grouped(rows: Iterable[T], by: str) -> dict[Any, list[T]]:
     """Zeilen je Wert eines Felds, in ihrer Reihenfolge."""
     out: dict[Any, list[T]] = {}

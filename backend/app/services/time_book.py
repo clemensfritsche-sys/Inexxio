@@ -57,8 +57,8 @@ class Book:
     contracts: list[TimeContract]
     #: Alle Einträge der Person (auch ersetzte) – die Vorgeschichte einer Zeile.
     rows: list[TimeEntry]
-    #: Was heute gilt: nicht ersetzt, keine Rücknahme.
-    live: list[TimeEntry]
+    #: Was heute gilt: nicht ersetzt, keine Rücknahme. Ein Tupel – wer etwas anderes rechnen will, nimmt ``trial``.
+    live: tuple[TimeEntry, ...]
     replaced: dict[int, TimeEntry]          # neuer Eintrag → der, den er ersetzt hat
     holidays: dict[tuple[int, date], str]   # (Gesellschaft, Tag) → Name
     names: dict[int, str]                   # user_profiles.id → Name
@@ -80,6 +80,10 @@ class Book:
     fixed: tuple[date, ...] = ()
     #: Welche Gesellschaft einen Monat abrechnete (``wage_slips``) – bei ihr bleibt er (``employer``).
     firms: dict[date, int] = field(default_factory=dict)
+    #: Gemerkt von ``absences``: (die Einträge, aus denen gelesen wurde, ihre Absenzen). ``init=False``: eine Kopie
+    #: (``trial``, ``dataclasses.replace``) beginnt ohne.
+    _absences: Optional[tuple[tuple[TimeEntry, ...], tuple[TimeEntry, ...]]] = field(
+        default=None, init=False, repr=False, compare=False)
 
     def root(self, r: TimeEntry) -> int:
         """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
@@ -103,7 +107,7 @@ def trial(book: Book, entry: TimeEntry, gone: Optional[TimeEntry] = None) -> Boo
     replaced = dict(book.replaced)
     if gone is not None:
         replaced[PENDING] = gone
-    return dataclasses.replace(book, live=[r for r in book.live if r is not gone] + [entry],
+    return dataclasses.replace(book, live=(*(r for r in book.live if r is not gone), entry),
                                replaced=replaced)
 
 
@@ -147,7 +151,7 @@ def _bare(db: Session, person: UserProfile) -> Book:
             .order_by(TimeEntry.id).all())
     by_id = {r.id: r for r in rows}
     gone = {r.replaces_id for r in rows if r.replaces_id}
-    live = [r for r in rows if r.id not in gone and r.kind != "void"]
+    live = tuple(r for r in rows if r.id not in gone and r.kind != "void")
     replaced = {r.id: by_id[r.replaces_id] for r in rows if r.replaces_id in by_id}
     # Die Feiertage der Gesellschaft der Person – und jeder, die einen Monat von ihr abrechnete (``employer``).
     firms = pay_slips.firms_of(db, oid) if contracts else {}
@@ -374,8 +378,14 @@ def minutes(a: datetime, b: datetime) -> float:
 
 # ─── Absenzen ───────────────────────────────────────────────────────────────────────
 
-def absences(book: Book) -> list[TimeEntry]:
-    return [r for r in book.live if r.kind == "absence"]
+def absences(book: Book) -> tuple[TimeEntry, ...]:
+    """►► **Die geltenden Absenzen – je Buch einmal herausgesucht.** ◄◄ Jeder Tag des Kontos fragt danach; jedes Mal
+    alle Einträge durchzugehen, kostete bei doppelt so vielen Jahren das Vierfache. Gemerkt am Buch und nur, solange
+    es dieselben Einträge sind (``is``): ``trial`` rechnet immer mit seinen eigenen."""
+    kept = book._absences
+    if kept is None or kept[0] is not book.live:
+        kept = book._absences = (book.live, tuple(r for r in book.live if r.kind == "absence"))
+    return kept[1]
 
 
 def absence_on(book: Book, d: date) -> Optional[TimeEntry]:

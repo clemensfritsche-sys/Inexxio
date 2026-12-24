@@ -87,9 +87,10 @@ def _issue_challenge(db: Session, purpose: str, user_id: int | None) -> bytes:
     return challenge
 
 
-def _consume_challenge(db: Session, credential: dict, purpose: str) -> bytes:
+def _consume_challenge(db: Session, credential: dict, purpose: str, user_id: int | None = None) -> bytes:
     """Challenge aus der signierten ``clientDataJSON`` lesen, in der DB nachschlagen
-    (muss von uns ausgestellt, passend, nicht abgelaufen sein) und einmalig löschen."""
+    (muss von uns für diesen Zweck und diese Person ausgestellt und nicht abgelaufen sein) und
+    einmalig löschen – die Sperre lässt von zwei gleichzeitigen Anfragen nur eine durch."""
     try:
         client_data_b64 = credential["response"]["clientDataJSON"]
         client_data = json.loads(base64url_to_bytes(client_data_b64))
@@ -99,7 +100,9 @@ def _consume_challenge(db: Session, credential: dict, purpose: str) -> bytes:
 
     row = (
         db.query(WebAuthnChallenge)
-        .filter(WebAuthnChallenge.challenge == challenge_b64, WebAuthnChallenge.purpose == purpose)
+        .filter(WebAuthnChallenge.challenge == challenge_b64, WebAuthnChallenge.purpose == purpose,
+                WebAuthnChallenge.user_id == user_id)
+        .with_for_update()
         .first()
     )
     if not row:
@@ -156,7 +159,7 @@ def complete_registration(
     db: Session, user: UserProfile, request: Request, credential: dict, device_name: str | None
 ) -> WebAuthnCredential:
     rp_id, origin = _resolve_rp(request)
-    challenge = _consume_challenge(db, credential, "register")
+    challenge = _consume_challenge(db, credential, "register", user.id)
     try:
         verified = verify_registration_response(
             credential=credential,

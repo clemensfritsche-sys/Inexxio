@@ -855,7 +855,7 @@ def test_preview_never_touches_the_shared_book(world, monkeypatch):
     real = time_entries.ledger
     with reading.once():
         shared = time_book.load(db, lena)
-        live, replaced = list(shared.live), dict(shared.replaced)
+        live, replaced = shared.live, dict(shared.replaced)
 
         def watched(book, *a, **k):
             assert shared.live == live and shared.replaced == replaced
@@ -1246,3 +1246,67 @@ def test_time_without_a_contract_stays_on_the_day_but_never_on_the_account(world
     assert before.ist == 5 * 60 and "contract" in before.hints
     assert led.account == 8 * 60 + 30 - 504                                   # nur der Tag mit Vertrag
     assert "contract" not in led.days[date(2026, 10, 22)].hints
+
+
+# ─── Das Buch merkt sich seine Absenzen (``time_book.absences``) ─────────────────────
+
+def test_the_preview_sees_the_new_absence_after_the_book_was_read(world):
+    """►► **Kein alter Stand.** ◄◄ Das Buch ist gelesen (Absenzen gemerkt), dann rechnet die Vorschau mit einer neuen
+    Absenz: die Kopie kennt sie, das geteilte Buch nicht. Bug-Formen (gegengeprüft): der Merker geht mit in die Kopie
+    und wird nicht an ``live`` geprüft; er prüft nur, ob es ihn gibt."""
+    import dataclasses
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    d = date(2026, 10, 28)
+    book = time_book.load(db, lena)
+    assert time_book.absences(book) == () and time_book.absence_on(book, d) is None
+    new = TimeEntry(kind="absence", art="ferien", day=d, until=d)
+    tried = time_book.trial(book, new)
+    assert time_book.absences(tried) == (new,) and time_book.absence_on(tried, d) is new
+    assert time_book.absences(book) == ()
+    # Dasselbe Buch mit anderen Einträgen: gemerkt gilt nur, was aus genau diesen Einträgen gelesen ist.
+    book.live = tried.live
+    assert time_book.absences(book) == (new,)
+    assert time_book.absences(dataclasses.replace(book, live=())) == ()
+    assert time_entries.preview(db, lena, lena, EntryIn(kind="absence", art="ferien", day=d, until=d))["workdays"] == 1
+
+
+class _Counted(tuple):
+    """Einträge, die zählen, wie viele von ihnen gelesen werden."""
+    seen = 0
+
+    def __iter__(self):
+        for r in super().__iter__():
+            _Counted.seen += 1
+            yield r
+
+
+def _read_over(lena, years: int) -> int:
+    """So viele Einträge liest ein Konto über ``years`` Jahre: je Werktag Kommen und Gehen, je Monat ein Ferientag."""
+    from app.models import TimeContract
+    first, last = date(2020, 1, 1), date(2019 + years, 12, 31)
+    rows, d = [], first
+    while d <= last:
+        if d.weekday() < 5 and d.day == 15:
+            rows.append(TimeEntry(kind="absence", art="ferien", day=d, until=d))
+        elif d.weekday() < 5:
+            rows += [TimeEntry(kind=k, day=d, at=datetime.combine(d, time(h), ZONE)) for k, h in (("in", 7), ("out", 15))]
+        d += timedelta(days=1)
+    for i, r in enumerate(rows, 1):
+        r.id = i
+    contract = TimeContract(valid_from=first, weekly_minutes=2400, workdays=0b0011111, vacation_weeks=5)
+    book = time_book.Book(lena, [contract], rows, _Counted(rows), {}, {}, {})
+    _Counted.seen = 0
+    now = datetime.combine(last, time(20), ZONE)
+    led = time_ledger.ledger(book, last, now)
+    time_ledger.tasks(book, now, late=True)
+    assert led.days[date(2020, 1, 15)].credit == 480                            # die Absenzen zählen wirklich
+    return _Counted.seen
+
+
+def test_five_years_read_five_times_as_much_as_one(world):
+    """►► **Der Aufwand wächst mit der Zeit, nicht mit ihrem Quadrat.** ◄◄ Gezählt, nicht gemessen: über fünf Jahre
+    liest das Konto rund fünfmal so viele Einträge wie über eines. Bug-Form (gegengeprüft): ``absences`` geht je Tag
+    alle Einträge durch – das Fünfundzwanzigfache."""
+    one, five = _read_over(world[3], 1), _read_over(world[3], 5)
+    assert five <= 6 * one, f"ein Jahr {one} Einträge, fünf Jahre {five}"
