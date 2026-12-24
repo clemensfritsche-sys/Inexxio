@@ -331,7 +331,7 @@ def agb_of(doc: Optional[Document]) -> Optional[a4.Agb]:
     """Der Satz auf dem Papier: die Fassung (gültig ab) und der Link auf die Seite ``/agb``."""
     if doc is None:
         return None
-    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=f"{sites.website_url()}/agb")
+    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=legal.page_url(legal.AGB))
 
 
 def preview(db: Session, order_nr: int, valid_until: Optional[date], *,

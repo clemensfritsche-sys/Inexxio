@@ -11,8 +11,10 @@ from pathlib import Path
 
 import pytest
 
+from app.domain import conformity as dk
+from app.domain import steps as ds
 from app.domain import tongue
-from app.services import a4
+from app.services import a4, legal
 
 APP = Path(__file__).resolve().parent.parent / "app"
 OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
@@ -21,6 +23,9 @@ OTHERS = [x for x in tongue.LANGUAGES if x != tongue.SOURCE]
 def _tables() -> set[str]:
     """Was über eine Variable gesagt wird (``say(word)``): die Listen der Fachschicht, aus denen das Wort kommt."""
     out: set[str] = set()
+    out |= {x for pair in legal.KINDS.values() for x in pair}                     # das Wort und der Titel eines Rechtstexts
+    out |= set(ds.DEVIATIONS.values())                                           # Abweichungen im Prüfprotokoll
+    out |= {*dk.MACHINES, *(x for act in dk.ACTS.values() for x in act[1:])}      # Vorschriften auf der Konformitätserklärung
     return out
 
 

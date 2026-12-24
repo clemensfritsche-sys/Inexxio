@@ -303,12 +303,21 @@ def joined(parts: list[str]) -> str:
 
 
 _LANG_OF = re.compile(r'<html lang="([a-z]{2})')
+#: So beginnt jedes Papier aus dieser Vorlage (``_html``).
+_OPENING = '<!doctype html><html lang="'
 
 
 def language_of(html: str) -> str:
     """Die Sprache eines Papiers, wie sie eingefroren ist (``_html``) – ohne Angabe Deutsch."""
     found = _LANG_OF.search(html[:200])
     return tongue.of(found.group(1) if found else None)
+
+
+def written_in(raw: bytes) -> Optional[str]:
+    """Die Sprache einer Datei, wenn sie ein Papier aus dieser Vorlage ist – sonst ``None`` (niemand weiss sie)."""
+    if not raw.startswith(_OPENING.encode()):
+        return None
+    return language_of(raw[:200].decode("utf-8", "replace"))
 
 
 def numbered(number: str) -> str:
@@ -366,7 +375,7 @@ def _sign(s: Sign) -> str:
 
 
 def _html(title: str, sheets: str) -> str:
-    return (f'<!doctype html><html lang="{tongue.current()}"><head><meta charset="utf-8">'
+    return (f'{_OPENING}{tongue.current()}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(title)}</title>{_FONTS}<style>{_STYLE}</style></head>'
             f'<body><div class="sheets">{sheets}</div></body></html>')

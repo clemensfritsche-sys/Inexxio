@@ -6,6 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ..services.composing import Paper
+from .admin import Language
 from .common import NamedRef
 
 
@@ -54,6 +55,8 @@ class DocumentSummary(BaseModel):
     #: Wer im Schloss steht (Objektnummern; ``None`` = offen) – die Eingabe einer Mail bietet ein
     #: vertrauliches Dokument nur an, wenn jeder Empfänger darin steht (``sending.send_problem``).
     lock: Optional[list[int]] = None
+    #: Die Sprache (de, fr, en, it) – leer: Deutsch bzw. unbekannt.
+    language: Optional[str] = None
 
 
 #: Eine Person hinter dem Schloss.
@@ -108,6 +111,10 @@ class DocumentDetail(DocumentSummary):
     unsent_to: Optional[ViewerOut] = None
     #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
     valid_until: Optional[date] = None
+    #: «Übersetzen» geht: im ERP verfasst und selbst keine Übersetzung (``services/translating``).
+    may_translate: bool = False
+    #: Nicht jedes Personal sieht es (Schloss, oder ein privater Teil wie die Anstellung) – eine Übersetzung bleibt es auch.
+    confidential: bool = False
 
 
 class FieldOut(DocumentDetail):
@@ -243,6 +250,13 @@ class ComposeIn(BaseModel):
         "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und "
         "Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle "
         "werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."))
+    language: Optional[Language] = Field(None, description=(
+        "Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der "
+        "Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt "
+        "ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch."))
+    translate: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
+        "Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem "
+        "Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei."))
 
 
 class ComposeOut(BaseModel):
@@ -254,6 +268,9 @@ class ComposeOut(BaseModel):
     art: str = ""
     name: str = ""
     signers: list[SignerOut] = []
+    language: Language = Field("de", description="Die Sprache dieses Papiers.")
+    differences: list[str] = Field(default_factory=list, description=(
+        "Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz."))
 
 
 class PublicSigner(BaseModel):

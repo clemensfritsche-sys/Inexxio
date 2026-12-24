@@ -261,7 +261,7 @@ def _data_lines(db: Session, found: Piece, data: dict[str, Any]) -> list[str]:
     out = [f"- Maschine: {data['product']}, Artikel {objects.version_nr(found.article_object_id, found.version_n)} "
            f"{v.name if v is not None and v.name else ''}".rstrip() + f", Stück {objects.obj_nr(found.object_id)}, Baujahr {data['year']}",
            f"- Beschreibung und Verwendung: {data['description']}", f"- Hebt Lasten: {yes(data['lifts'])}",
-           f"- Fährt: {yes(data['mobile'])}"]
+           f"- Fährt: {yes(data['mobile'])}", f"- Geht in die EU: {yes(data.get('eu'))}"]
     if data["lifts"]:
         static, dynamic = dk.load_factors(data)
         cap = dk.Decimal(data["capacity_kg"])
