@@ -136,8 +136,6 @@ const here = langs.find((l) => l.on)?.label ?? '';
 <style>
   /* Farben für den Kern (lib/wave): der Körper schwarz, sein Fuss rot, offen weiss. */
   .mnav { --wave-ink: var(--ink); --wave-red: var(--red); --wave-paper: var(--white); position: fixed; inset: 0; z-index: 61; white-space: normal; color: var(--ink); }
-  /* Eine helle Haarlinie hebt den schwarzen Körper von dunklen Fotos ab – auf Weiss sieht man sie nicht. */
-  .mnav__body path:first-child { stroke: rgba(255, 255, 255, 0.6); stroke-width: 1; }
   .mnav__grip { outline-offset: -6px; -webkit-tap-highlight-color: transparent; }
 
   /* ---------- Mail und Anrufen auf dem Körper ---------- */

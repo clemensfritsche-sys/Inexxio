@@ -34,5 +34,5 @@ zeigte ihre Aufgabe nicht | «Jetzt» nannte ein Ziel (`steps`), das es am Auftr
   zeigt ihn nur noch, wer mit Tab oder Escape bedient.
 - **Nach unten ziehen lädt auch den offenen Datensatz neu** – derselbe Baustein wie in der Liste (`PullRefresh`, in `RecordPane`). Nur ganz oben; über
   einer Unterschrift, einem 3D-Modell oder einer gescrollten Liste darin zieht der Finger dort. Frisch Getipptes bleibt stehen und wird gespeichert.
-- **Kein weisser Saum um die Wölbungen** (Entscheid des Inhabers, 24.12.2026): beide gleich, ohne Rand. In Kauf genommen: scrollt ein roter Knopf
-  unter das «+», verschmelzen die beiden kurz.
+- **Eine feine helle Linie an jeder Wölbung** (Entscheid des Inhabers, 24.12.2026): 1 px, 60 % Weiss, wie am Menü der Website – statt des weissen
+  Saums von 3 px nur am «+». Sie steht im Kern (`lib/wave.dress`), nicht mehr je Stylesheet.

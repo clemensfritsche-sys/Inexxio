@@ -221,6 +221,8 @@ function dress(p: Parts, side: WaveSide): void {
   css(p.root, { position: 'fixed', 'pointer-events': 'none', overflow: 'clip' });
   css(p.scrim, { position: 'absolute', inset: '0', opacity: '0', background: 'var(--wave-ink)' });
   css(p.svg, { position: 'absolute', inset: '0', width: '100%', height: '100%', 'pointer-events': 'none' });
+  // Eine helle Haarlinie hebt jede Wölbung von dunklen Fotos und gleichfarbigen Knöpfen ab – auf Weiss sieht man sie nicht.
+  css(p.body, { stroke: 'rgba(255, 255, 255, 0.6)', 'stroke-width': '1' });
   css(p.sheet, { position: 'absolute', overflow: 'hidden', 'pointer-events': 'auto',
     top: '0', bottom: '0', [side]: '0', 'touch-action': 'pan-y' });
   css(p.grip, { position: 'absolute', left: '0', top: '0', width: '56px', height: '56px', 'pointer-events': 'auto',

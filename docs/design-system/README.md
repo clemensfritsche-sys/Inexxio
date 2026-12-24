@@ -230,7 +230,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
 - **Links die Datensätze, rechts der Assistent** (Inhaber 24.12.2026): das «+» (`capture/plus`) ist auf jeder Breite und auf der Website eine
   rote Wölbung am **rechten Rand** (43 px, Mitte auf 80 % der Höhe, tiefer als die Liste), das Blatt kommt von rechts (höchstens 460 px), in der
-  Richtung des Fingers. Beide Wölbungen ohne Rand (Inhaber). Auf dem Blatt zieht nur der Finger, die Maus markiert Text. Darin Grau-50-Kacheln mit schwarzem Kästchen, unten immer das weisse Feld.
+  Richtung des Fingers. Jede Wölbung trägt dieselbe helle Haarlinie (1 px, im Kern `lib/wave`). Auf dem Blatt zieht nur der Finger, die Maus markiert Text. Darin Grau-50-Kacheln mit schwarzem Kästchen, unten immer das weisse Feld.
 - **Die Liste: «Zu tun» in einer Kachel, der Rest offen auf Weiss** (Inhaber 23.12.2026, gleich am Handy und am PC): oben ein graues
   Suchfeld, darunter der Filter als **Symbole**, gleich breit, das gewählte schwarz mit einem Strich (Name und Anzahl im Hover). Zuoberst
   der eigene Datensatz, dann die Kachel «Zu tun» (Grau-50, `.erp-feed-do`, höchstens drei Zeilen, `feed.TODO_ROWS`; rechts, wie viele Datensätze
