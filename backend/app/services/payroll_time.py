@@ -371,12 +371,13 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     why = expense_problem(data, clock.today())
     if why is not None:
         raise why
-    company = time_book.company_id(person)
+    from . import payroll, payroll_late
+    left = payroll_late.exit_of(db, person)        # nach dem Austritt zählt die Gesellschaft, die ihn abrechnet
+    company = left.company if left is not None else time_book.company_id(person)
     pay_slips.lock_lines(db, person, company)
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
-    from . import payroll
     payroll.assert_line(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
     again = _confirmations(db, person.object_id).filter(PayLine.document_id == doc.id).count() + 1

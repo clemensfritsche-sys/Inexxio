@@ -13,15 +13,16 @@ import pytest
 from app.domain import payroll as pr
 from app.domain import payroll_late as pl
 from app.domain.errors import Conflict, Invalid
-from app.models import Log, PayLine
+from app.models import Log, MoneyEvent, PayLine
 from app.schemas.timekeeping import ContractIn
-from app.services import (a4, address_book, employment, pay_rates, pay_slips, payroll, payroll_late,
+from app.services import (a4, address_book, employment, pay_rates, pay_slips, payroll, payroll_late, payroll_time,
                           payroll_view, payroll_year, staff_facts, tasks)
 from app.services.bank_explain import PayFile, Pool
 from tests.factories import new_person
 from tests.test_lohn_d1 import RATES
 from tests.test_lohn_d2a import (EARLY, JAN, _contract, _facts, _foreign, _home, _release, _tariff, clock,  # noqa: F401
                                  office)
+from tests.test_lohn_d2b import _receipt
 from tests.test_lohn_d3 import FEB, MARCH, _h1_filed, _notice, at, leaving_h1  # noqa: F401
 from tests.test_lohn_nachlauf import APRIL, DEC, _file, _keys, _late, _line, _run_late, _slips, _whole
 
@@ -398,3 +399,18 @@ def test_an_older_slip_tells_its_thirteenth_from_its_lines(db, leaving_h1, clock
     final = next(s for s in _slips(db, anna) if s.kind == "final").slip
     old = {**final, "sums": {k: v for k, v in final["sums"].items() if k != "thirteenth"}}
     assert D(pr.sums_of(old)["thirteenth"]) == D(final["sums"]["thirteenth"]) > 0
+
+
+def test_a_receipt_after_the_exit_belongs_to_the_company_of_the_exit(db, leaving_h1, clock, other_firm):  # noqa: F811
+    """Bug-Form: bestätigt nach Austritt und Wechsel, stand die Quittung im Journal der neuen Gesellschaft."""
+    company, admin, anna = leaving_h1
+    _h1_filed(db, admin, company, anna, clock)
+    doc = _receipt(db, anna, anna)
+    clock["t"] = at(2027, 4, 5)
+    anna.company_object_id = other_firm.object_id
+    db.flush()
+    payroll_time.confirm_expense(db, admin, anna, doc.object_id, payroll_time.ExpenseIn(
+        D("40.00"), "travel", date(2027, 3, 9)))
+    db.flush()
+    where = {e.company_object_id for e in db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id)}
+    assert where == {company.object_id}

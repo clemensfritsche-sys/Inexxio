@@ -23,3 +23,18 @@ Anlass: die Rundum-Prüfung des Lohns. Der gewöhnliche Fall rechnete auf den Ra
 ## Bewusst nicht
 Quellensteuer Thurgau · Quellensteuer im Nachlauf · Kleinstlohn · eigene Absenzarten für krankes Kind und Betreuung (nur ein Hinweis) ·
 «nochmals bezahlen» nach einer Rückweisung der Bank (Gefahr der Doppelzahlung).
+
+## Was die unabhängige Prüfung fand (und behoben ist)
+Zwei Prüfende bauten einen eigenen Rechner und stellten die Lagen gegen die Datenbank nach; ein dritter Durchgang lief im Browser.
+- **Doppelt oder nie bezahlt**: jede Abrechnung hält jetzt ihre Zeilen von Hand fest (`slip.lines`, `pay_slips.used_lines`). Vorher zahlte
+  der erste Monat nach einem Wiedereintritt eine schon ausbezahlte Zeile nochmals, und eine Zeile nach dem Austritt ging verloren.
+- **Austritt**: der im Januar 2027 las die Zeit nicht; eine geplante Lohnerhöhung nach dem Austritt galt als Wiedereintritt
+  (`time_book.lapsed`); freigegebene Monate danach ohne Datei galten als bezahlt.
+- **Sackgasse**: ein Nachlauf mit Quellensteuer oder nach einem Todesfall lässt sich «von Hand regeln», mit Grund.
+- **Konto und Gesellschaft**: es zählt das Konto am Tag der Zahlung und die Gesellschaft, die den Monat abrechnete; eine unbrauchbare
+  Anschrift hält nur diese Person auf.
+- **Abzüge**: alle Zeilen «Lohn entfällt» eines Monats zusammen höchstens der verdiente Lohn; Unfall im Austrittsmonat.
+- **Quellensteuer**: der 13. am Austritt und mit zweiter Stelle nach den Beispielen im KS 45.
+
+Gemessen: 325 Anstellungen mit 2'716 Abrechnungen gegen den eigenen Rechner ohne Abweichung; 10 Personen über 24 Monate: Aufgabenliste
+0,7 s, Lohnlauf 0,9 s. Offen: `docs/backlog.md`.
