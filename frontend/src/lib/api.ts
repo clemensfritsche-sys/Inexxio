@@ -853,9 +853,9 @@ class ApiClient {
   }
 
   /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
-  payPaid(company: number, month: string, day: string) {
+  payPaid(company: number, month: string, day: string, msgId: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid',
-      { path: { object_id: company, month }, body: { day } });
+      { path: { object_id: company, month }, body: { day, msg_id: msgId } });
   }
 
   /** Die Abrechnung der Quellensteuer eines Kantons für die Periode, in die `month` fällt. */
@@ -863,10 +863,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst', { path: { object_id: company }, body });
   }
 
-  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung. */
-  payAkonto(company: number, period: string, amount: string) {
+  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung;
+   *  `correction`: der gemeldete Betrag war falsch, dieser ersetzt ihn. */
+  payAkonto(company: number, period: string, amount: string, correction: boolean) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/akonto',
-      { path: { object_id: company }, body: { period, amount } });
+      { path: { object_id: company }, body: { period, amount, correction } });
   }
 
   /** Die Lohnzahlungen einer Gesellschaft je Monat. */

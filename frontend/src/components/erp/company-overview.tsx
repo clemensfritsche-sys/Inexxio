@@ -264,6 +264,8 @@ function Pay({ company }: { company: number }) {
 function PayState({ run }: { run: PayRunView }) {
   if (!run.people.length) return <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>;
   const at = payStep(run);
+  // Schlussabrechnung und Nachlauf derselben Person sind zwei Zeilen – hier zählt der Mensch einmal.
+  const faces = [...new Map(run.people.map((p) => [p.object_id, p])).values()];
   const halts = run.people.filter((p) => p.halts.length).length;
   const payout = run.people.reduce((n, p) => n + Number(p.slip?.payout ?? 0), 0);
   return (
@@ -271,11 +273,11 @@ function PayState({ run }: { run: PayRunView }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           <span className="erp-mid" style={{ fontSize: 28 }}>{formatAmount(payout, 0)}</span>
-          <span className="erp-lab">an {run.people.length === 1 ? '1 Person' : `${run.people.length} Personen`}, Zahltag {day(run.payday)}</span>
+          <span className="erp-lab">an {faces.length === 1 ? '1 Person' : `${faces.length} Personen`}, Zahltag {day(run.payday)}</span>
           {halts > 0 && <span className="erp-lab is-over">{halts === 1 ? '1 Abrechnung hält an' : `${halts} Abrechnungen halten an`}</span>}
         </div>
-        <span className="erp-avs" aria-hidden>{run.people.slice(0, FACES).map((p) => <Initials key={p.object_id} name={p.name} />)}
-          {run.people.length > FACES && <span className="erp-av">+{run.people.length - FACES}</span>}</span>
+        <span className="erp-avs" aria-hidden>{faces.slice(0, FACES).map((p) => <Initials key={p.object_id} name={p.name} />)}
+          {faces.length > FACES && <span className="erp-av">+{faces.length - FACES}</span>}</span>
       </div>
       <ol className="erp-steps">
         {STEPS.map((s, i) => (

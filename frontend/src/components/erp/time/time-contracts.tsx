@@ -25,7 +25,7 @@ import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
 import { CONTRACT_FIELDS } from '@/lib/pay-schema';
 import { formatAmount } from '@/lib/utils';
-import { day as dayText, today } from '@/lib/when';
+import { day as dayText, monthFirst, today } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
   IconButton, Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
@@ -152,7 +152,8 @@ interface Draft {
 /** Vorbelegt mit dem Vertrag `base`; ohne ihn die Normalarbeitszeit der Gesellschaft (Lohn-Sätze). */
 function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | null | undefined): Draft {
   return {
-    from: keepDay && base ? base.valid_from : today(),
+    // Der erste Vertrag ab dem 1.: ab heute wäre der erste Lohn still gekürzt.
+    from: !base ? monthFirst() : keepDay ? base.valid_from : today(),
     amount: base ? hours(base.weekly_minutes) : normal ? hours(normal) : '',
     days: base?.workdays.length ? [...base.workdays] : [0, 1, 2, 3, 4],
     weeks: base && Number(base.vacation_weeks) ? String(Number(base.vacation_weeks)) : '',
@@ -166,6 +167,14 @@ function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | n
     waived: !!base?.ahv_allowance_waived,
     included: !!base?.overtime_included,
   };
+}
+
+/** «17/31», wenn der Vertrag mitten im Monat beginnt – der Lohn zählt Kalendertage; am 1. nichts. */
+function partOfMonth(from: string): string | null {
+  const [y, m, d] = from.split('-').map(Number);
+  if (!d || d === 1) return null;
+  const days = new Date(y, m, 0).getDate();
+  return `${days - d + 1}/${days}`;
 }
 
 const num = (v: string) => (v.trim() ? v.trim().replace(',', '.') : null);
@@ -288,12 +297,14 @@ function NewContract({ view, base, replaces, onSave, onCancel }: {
     const e = await onSave(body);
     setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
+  const part = first ? partOfMonth(d.from) : null;
   const pensum = pensumOf(minutes, view.normal_minutes);
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {replaces && <Quiet>Berichtigt den Vertrag ab {dayText(replaces.valid_from)} – er gilt dann nie.</Quiet>}
       <ValidFrom word="Gilt ab" value={d.from} onChange={(v) => set('from', v)} required
         error={fe('valid_from')} info={INFO.valid_from} />
+      {part && <Quiet>Der erste Lohn ist anteilig: {part} Tage. Arbeitet die Person schon länger hier, den 1. des Monats wählen.</Quiet>}
       <div style={ROW_FORM}>
         <div style={{ display: 'grid', gap: 4 }}>
           <TimeField id="nc-amount" name="weekly_minutes" label="Wochenstunden" value={d.amount}
