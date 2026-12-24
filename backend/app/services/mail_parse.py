@@ -7,6 +7,7 @@ gelesen wird (``NEVER``). Reine Funktionen – darum auch einzeln prüfbar.
 
 import base64
 import re
+from collections import Counter
 from dataclasses import dataclass
 from email.utils import parseaddr
 from html.parser import HTMLParser
@@ -16,6 +17,11 @@ from ..domain import communication as dc
 
 
 MAX_BODY = 20_000
+
+
+#: ►► **Gesucht wird in einer kurzen Fassung** (``_short``): so viele Zeichen insgesamt und je Zeile. Das Muster
+#: kostet mit der Länge einer Zeile ein Vielfaches – der Text selbst wird nie gekürzt. ◄◄
+SEARCH_MAX, SEARCH_LINE = 100_000, 300
 
 
 #: Nie abgleichen: Entwürfe, Spam, Papierkorb.
@@ -58,6 +64,7 @@ class _Html(HTMLParser):
         self.out: list[str] = []
         self.skip = 0
         self.open: list[str] = []
+        self.count: Counter[str] = Counter()     # wie oft ein Element in ``open`` steht – ohne es zu durchsuchen
         self.hide_from: Optional[int] = None     # Tiefe des Zitat-Elements, das gerade wegfällt
         self.stopped = False                     # ab hier ist alles Zitat (Outlook)
         self.quoted = False
@@ -83,6 +90,7 @@ class _Html(HTMLParser):
             return
         if tag not in _VOID:
             self.open.append(tag)
+            self.count[tag] += 1
             if hide and self.hide_from is None:
                 self.hide_from, self.quoted = len(self.open), True
         if self.hide_from is not None:
@@ -97,9 +105,11 @@ class _Html(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if self.stopped or tag in _VOID:
             return
-        if tag in self.open:        # schliesst auch, was das HTML offen liess
+        if self.count[tag]:         # schliesst auch, was das HTML offen liess
             while self.open:
-                if self.open.pop() == tag:
+                gone = self.open.pop()
+                self.count[gone] -= 1
+                if gone == tag:
                     break
         if self.hide_from is not None and len(self.open) < self.hide_from:
             self.hide_from = None
@@ -144,7 +154,7 @@ class Bounce:
     reason: str             # der Satz des empfangenden Servers (gekürzt)
 
 
-_ID = re.compile(r"<[^<>\s]+@[^<>\s]+>")
+_ID = re.compile(r"<[^<>\s@]+@[^<>\s]+>")
 _DIAG = re.compile(r"^Diagnostic-Code:\s*(?:smtp;\s*)?(.+)$", re.I | re.M)
 _STATUS = re.compile(r"^Status:\s*(.+)$", re.I | re.M)
 
@@ -167,7 +177,7 @@ def bounce(payload: dict[str, Any], head: dict[str, str]) -> Optional[Bounce]:
                 if h.get("name", "").lower() in {"message-id", "references", "in-reply-to"}]
         if part.get("mimeType", "").startswith(("text/", "message/")):
             texts.append(_decode(part))
-    ids += [m for t in texts for m in re.findall(r"^Message-ID:\s*(<[^>]+>)", t, re.I | re.M)]
+    ids += [m for t in texts for m in re.findall(r"^Message-ID:\s*(<[^<>\s]+>)", t, re.I | re.M)]
     found_ids = tuple(dict.fromkeys(m for raw in ids for m in _ID.findall(raw)))
     if not found_ids:
         return None
@@ -208,20 +218,33 @@ _QUOTE = re.compile(
     re.I)
 
 
+def _short(lines: list[str]) -> str:
+    """Dieselben Zeilen für die Suche: von einer langen Anfang und Ende (dort steht der Doppelpunkt), insgesamt
+    höchstens ``SEARCH_MAX`` Zeichen."""
+    half = SEARCH_LINE // 2
+    return "\n".join(ln if len(ln) <= SEARCH_LINE else ln[:half] + ln[-half:]
+                     for ln in lines[:SEARCH_MAX])[:SEARCH_MAX]
+
+
 def split_quote(text: str) -> tuple[str, str]:
     """Der Text ohne den zitierten Verlauf – und das Zitat (an seinen Mustern, ``_QUOTE``,
-    oder an den Zeilen mit «>» am Schluss)."""
+    oder an den Zeilen mit «>» am Schluss). Gesucht wird in der kurzen Fassung, geteilt der ganze
+    Text an derselben Zeile."""
     quote = ""
-    m = _QUOTE.search("\n" + text + "\n")
-    if m and m.start() > 0:
-        text, quote = text[: m.start() - 1], text[m.start() - 1:]
-    lines = text.rstrip().split("\n")
-    tail: list[str] = []
-    while lines and lines[-1].lstrip().startswith(">"):
-        tail.insert(0, lines.pop())
-    if tail:
-        quote = "\n".join([*tail, quote]).strip()
-    return "\n".join(lines).strip(), quote.strip()
+    lines = text.split("\n")
+    short = "\n" + _short(lines) + "\n"
+    m = _QUOTE.search(short)
+    if m and m.start() > 0:         # der Treffer beginnt am Umbruch vor der ersten Zeile des Zitats
+        first = short.count("\n", 0, m.start())
+        quote = "\n" + "\n".join(lines[first:])
+        lines = lines[:first]
+    lines = "\n".join(lines).rstrip().split("\n")
+    end = len(lines)
+    while end and lines[end - 1].lstrip().startswith(">"):
+        end -= 1
+    if end < len(lines):
+        quote = "\n".join([*lines[end:], quote]).strip()
+    return "\n".join(lines[:end]).strip(), quote.strip()
 
 
 def _attachments(payload: dict[str, Any]) -> list[dict[str, Any]]:

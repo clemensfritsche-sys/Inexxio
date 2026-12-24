@@ -151,7 +151,8 @@
   ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
   markiert** (HTML-Teil: Gmail `gmail_quote`, Outlook `divRplyFwdMsg`, Apple `blockquote
   type=cite` …, `mail_parse.QUOTE_CLASSES` · `QUOTE_STOPS`), sonst an ihren Mustern im Text
-  (`mail_parse._QUOTE`) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
+  (`mail_parse._QUOTE`; gesucht in einer kurzen Fassung – je Zeile Anfang und Ende –, damit auch eine sehr lange Mail schnell
+  gelesen ist, geteilt wird der ganze Text) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
   es mit (im Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
