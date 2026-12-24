@@ -26,7 +26,7 @@ from tests.test_mailbox import CH, COMPANY, _gmail, _person
 FIRM = layout.Firm(name="INEXXIO GmbH", address=["Waldweg 1", "9546 Tuttwil"],
                    phone="+41 52 378 22 47", tel="+41523782247", email="info@inexxio.com",
                    city="Tuttwil")
-MONIKA = layout.Signer(name="Monika Fritsche")
+LEA = layout.Signer(name="Lea Beispiel")
 
 
 def words(text: str) -> list[str]:
@@ -43,7 +43,7 @@ def signets(html: str) -> list[str]:
 
 
 def test_the_headline_is_the_subject_without_re():
-    mail = layout.compose("Re: Traglast Hallenkran", "Guten Tag", FIRM, MONIKA)
+    mail = layout.compose("Re: Traglast Hallenkran", "Guten Tag", FIRM, LEA)
     assert ">Traglast Hallenkran</h1>" in mail.html
     assert layout.text("AW: Traglast", "x", FIRM, None).startswith("Traglast\n")
 
@@ -87,19 +87,19 @@ def test_a_reply_goes_out_as_it_stands_in_the_history(monkeypatch):
 def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
     """Wie ein Brief: der Name, darunter die E-Mail des Postfachs und die Nummer der
     Gesellschaft – ohne Funktion – und das Bild daneben (``SIGNET``)."""
-    text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Clemens Fritsche"))
+    text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Rita Beispiel"))
     sign = text.split("Beste Grüsse aus Tuttwil\n\n", 1)[1].split("\n")[:3]
-    assert sign == ["Clemens Fritsche", "info@inexxio.com", "+41 52 378 22 47"]
-    assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche | INEXXIO"
+    assert sign == ["Rita Beispiel", "info@inexxio.com", "+41 52 378 22 47"]
+    assert layout.sender_name(layout.Signer("Rita Beispiel")) == "Rita Beispiel | INEXXIO"
     assert layout.sender_name(None) == "INEXXIO"
-    plain = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
+    plain = layout.compose("x", "y", FIRM, layout.Signer("Rita Beispiel")).html
     assert len(signets(plain)) == 1
 
 
 def test_every_mail_signs_through_one_signer():
     """►►► EIN Unterzeichner für jede Mail (``as_signer``) – auch in Beleg- und Dokument-Mails."""
-    clemens = SimpleNamespace(display_name="Clemens Fritsche", photo_url="https://p/c.jpg")
-    assert layout.as_signer(clemens) == layout.Signer("Clemens Fritsche")
+    clemens = SimpleNamespace(display_name="Rita Beispiel", photo_url="https://p/c.jpg")
+    assert layout.as_signer(clemens) == layout.Signer("Rita Beispiel")
     assert layout.as_signer(SimpleNamespace(display_name=None, photo_url=None)) == layout.Signer("")
     app = Path(__file__).resolve().parents[1] / "app"
     built = [f.relative_to(app).as_posix() for f in app.rglob("*.py")
@@ -113,7 +113,7 @@ def test_every_mail_carries_the_one_signet():
     dreifach gerechnet), nichts rundet sie im HTML. Bug-Form: je Absender ein anderes Bild
     (Profilbild, Initialen) oder eine automatische Mail ohne Bild."""
     from PIL import Image
-    mails = [layout.compose("x", "y", FIRM, MONIKA).html, layout.compose("x", "y", FIRM, None).html,
+    mails = [layout.compose("x", "y", FIRM, LEA).html, layout.compose("x", "y", FIRM, None).html,
              layout.compose("x", "y", layout.Firm(name="INEXXIO GmbH"), None).html]
     assert [len(signets(m)) for m in mails] == [1, 1, 1]
     assert len({s for m in mails for s in signets(m)}) == 1
@@ -145,13 +145,13 @@ def test_an_automatic_mail_is_signed_by_the_company(db):
         == staff.display_name
     assert outbox.signer(db, Message(sender_object_id=kunde.object_id, created_by=7)) is None
     html = layout.compose("x", "y", FIRM, None).html
-    assert "Monika" not in html and ">INEXXIO GmbH</div>" in html
+    assert "Lea" not in html and ">INEXXIO GmbH</div>" in html
 
 
 def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
-    body = "Ja, 5 t reichen.\n\nFreundliche Grüsse\nMonika"
-    mail = layout.compose("x", body, FIRM, MONIKA)
-    assert mail.html.count("Freundliche Grüsse") == 1 and "Monika</p>" in inner(mail.html)
+    body = "Ja, 5 t reichen.\n\nFreundliche Grüsse\nLea"
+    mail = layout.compose("x", body, FIRM, LEA)
+    assert mail.html.count("Freundliche Grüsse") == 1 and "Lea</p>" in inner(mail.html)
     assert not layout.greeted("Danke für Ihre Nachricht.")
 
 
@@ -187,11 +187,11 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     **das Bild randlos** in der Sprache der Mail – Stichwort und Titel im Bild, der Satz im
     ``alt`` –, ganz unten unter der Karte die Fusszeile mit der Anschrift, einmal. Bug-Form: ein
     blasser, abgetrennter Gruss wirkte automatisch; ein Bild, das nur deutsch spricht. ◄◄◄"""
-    html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
+    html = layout.compose("x", "y", FIRM, layout.Signer("Rita Beispiel")).html
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
     assert 'class="ix-ink"' in greet[-300:] and f"font-size:{layout.TEXT_SIZE}px" in greet[-300:]
-    assert "border-top" not in rest.split("Clemens Fritsche", 1)[0], "kein Strich vor der Unterschrift"
+    assert "border-top" not in rest.split("Rita Beispiel", 1)[0], "kein Strich vor der Unterschrift"
     sign = rest
     assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-4-de.jpg")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
@@ -285,7 +285,7 @@ def test_an_internal_message_still_needs_no_mailbox():
 
 def test_the_mail_is_one_centered_column():
     """600 px, mittig – und dieselben Elemente tragen im dunklen Modus die dunkle Palette."""
-    html = layout.compose("x", "y", FIRM, MONIKA).html
+    html = layout.compose("x", "y", FIRM, LEA).html
     assert 'align="center"' in html and "max-width:600px" in html
     dark = html.split("prefers-color-scheme:dark", 1)[1]
     for cls in (".ix-bg", ".ix-card", ".ix-ink", ".ix-line", ".ix-btn"):

@@ -424,15 +424,15 @@ def test_the_confirmation_carries_nothing_a_stranger_typed(world):
 
 
 def test_a_real_name_is_greeted():
-    """«Guten Tag Clemens Fritsche» – Vor- und Nachname, ohne Herr/Frau. Nur Buchstaben,
+    """«Guten Tag Rita Beispiel» – Vor- und Nachname, ohne Herr/Frau. Nur Buchstaben,
     Bindestrich, Apostroph; höchstens vier Wörter und 40 Zeichen, sonst keine Anrede mit Namen."""
-    for ok in ("Clemens Fritsche", "Anne-Marie D'Amico", "Zoë Müller", "José da Silva Costa"):
+    for ok in ("Rita Beispiel", "Anne-Marie D'Amico", "Zoë Müller", "José da Silva Costa"):
         assert svc.salutation_name(ok) == ok, ok
     for bad in ("www.spam.ch", "Gewinn: 1000 CHF", "Max 2", "a b c d e", "x" * 41, "<b>Hi</b>", ""):
         assert svc.salutation_name(bad) == "", bad
     words = svc.words("de")["mail"]
-    assert svc.lead(words, "de", "  Clemens   Fritsche ").startswith("Guten Tag Clemens Fritsche\n")
-    assert svc.lead(words, "fr", "Clemens Fritsche").startswith("Bonjour Clemens Fritsche\n")
+    assert svc.lead(words, "de", "  Rita   Beispiel ").startswith("Guten Tag Rita Beispiel\n")
+    assert svc.lead(words, "fr", "Rita Beispiel").startswith("Bonjour Rita Beispiel\n")
 
 
 def test_the_form_never_writes_into_an_existing_person(world):

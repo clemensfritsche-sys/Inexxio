@@ -171,13 +171,13 @@ def test_a_person_comes_with_what_is_known_and_only_known_fields(people):
     import uuid
     db, staff, _boss = people
     mail = f"{uuid.uuid4().hex[:8]}@example.test"
-    body = {"first_name": "Marc", "last_name": "Kaeselau", "email": mail,
-            "phone": "+49 151 54860980", "language": "en"}
+    body = {"first_name": "Hans", "last_name": "Muster", "email": mail,
+            "phone": "+49 30 0000000", "language": "en"}
     out = _one(staff, "POST", "/api/v1/erp/records", body, probe=True)
     assert out.ok, out.detail
     assert out.data["phone"].startswith("+49") and out.data["language"] == "en"
     nested = _one(staff, "POST", "/api/v1/erp/records",
-                  {**body, "new_company": {"name": "Xometry Europe", "legal_form": "GmbH"}},
+                  {**body, "new_company": {"name": "Muster Teile", "legal_form": "GmbH"}},
                   probe=True)
     assert nested.status == 422 and nested.code == "unknown_field", nested.detail
     assert not handgriff.incomplete(nested)

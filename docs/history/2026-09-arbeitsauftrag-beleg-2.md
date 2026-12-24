@@ -69,7 +69,7 @@ gleiche Angabe = gleiche `y`-Koordinate, Δ 0,0 px, über alle sechs Breiten.*
 > aufführst.»*
 
 **Die Idee dahinter ist die Hausregel selbst:** ändern, wo man liest. Der Belegkopf sagt
-«Leistungsempfänger: Monika Fritsche» — dann gehört die Wahl genau dorthin, nicht in
+«Leistungsempfänger: Lea Beispiel» — dann gehört die Wahl genau dorthin, nicht in
 einen Abschnitt zwei Bildschirme tiefer.
 
 **Zu tun:**

@@ -48,7 +48,7 @@ def db():
 
 @pytest.fixture
 def staff(db):
-    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
     who.competences = ["Bauen", "Konstruieren", "Büro", "Lager"]
     act(db, "person", who.object_id, "test")
     return who

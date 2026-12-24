@@ -28,7 +28,7 @@ def db():
 
 
 def _staff(db):
-    return new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    return new_person(db, "admin", first_name="Rita", last_name="Beispiel")
 
 
 def _channel(db, staff):

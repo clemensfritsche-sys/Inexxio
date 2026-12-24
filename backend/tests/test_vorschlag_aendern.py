@@ -134,7 +134,7 @@ def test_a_person_brings_her_new_firm(db, house):  # noqa: F811
     (c) eine gewählte und eine genannte zugleich – still gewann eine."""
     boss, *_ = house
     name = f"Neu {uuid.uuid4().hex[:8]}"
-    body = {"first_name": "Jana", "last_name": "Ronner", "email": f"{uuid.uuid4().hex[:8]}@example.test",
+    body = {"first_name": "Jana", "last_name": "Muster", "email": f"{uuid.uuid4().hex[:8]}@example.test",
             "new_company": {"company_name": name, "legal_form": "AG"}}
     hid, out = _prepare(db, boss, RECORDS, body)
     assert hid and out.ok, out.detail

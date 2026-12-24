@@ -1,7 +1,7 @@
 # Runde «Chrome-Test» – Zahlung und Eigentum (26.10.2026)
 
 Ausgangslage: ein automatischer Test mit Claude for Chrome auf inexxio-dev (Auftrag 100000964–966,
-Testperson Monika Fritsche). Die Eigentums-Logik hat ohne Fehler funktioniert; die Runde
+Testperson Lea Beispiel). Die Eigentums-Logik hat ohne Fehler funktioniert; die Runde
 behebt, was beim Bedienen auffiel. Freigegeben vom Auftraggeber Punkt für Punkt.
 
 ## Was gemacht wurde

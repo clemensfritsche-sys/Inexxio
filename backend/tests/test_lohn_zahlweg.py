@@ -41,7 +41,7 @@ OTHER_IBAN = "CH6600762011623852958"
 def thomas(db, office):
     """Die zweite Person: ein Mitarbeiter ohne Rechte am Lohn; der Lauf ist frei, der Auftrag erstellt."""
     company, admin, _ = office
-    who = new_person(db, "employee", first_name="Thomas", last_name="Zweit", email="thomas@inexxio.com", company=company.object_id)
+    who = new_person(db, "employee", first_name="Lea", last_name="Zweit", email="zweite@inexxio.test", company=company.object_id)
     pay_journal.set_checker(db, admin, company.object_id, who.object_id)
     _release(db, admin, company)
     order = pay_journal.make_order(db, admin, company.object_id, JAN)

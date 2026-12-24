@@ -79,7 +79,7 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   aus dem Kontext oder mit der KI bestimmt, nie leer und nie nur die Art (`composing.title_problem` ↔
   `assert_title`; ein fertiges Papier ohne ihn wird abgewiesen, Feld `current.title`; in einer Runde
   mit der KI sagt es die Antwort). Er steht als Überschrift (fett, 17 px) unter dem blassen Wort im
-  Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt. **Blocksatz** mit Trennung für
+  Kopf («Arbeitsvertrag mit Lea Muster»), so steht nichts doppelt. **Blocksatz** mit Trennung für
   Absätze und Aufzählungen (verfasste Papiere und Rechtstexte; Kopf, Überschriften, Unterschriften
   linksbündig, Belege unberührt). **Der Unterschriftsblock** in gewöhnlicher grauer Schrift (keine
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;

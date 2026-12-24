@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { suggest } from '../src/lib/mail-typo.mjs';
 
 test('ein Tippfehler bei einem grossen Anbieter wird vorgeschlagen', () => {
-  assert.equal(suggest('clemens.fritsche@gmai.com'), 'clemens.fritsche@gmail.com');
+  assert.equal(suggest('lea.muster@gmai.com'), 'lea.muster@gmail.com');
   assert.equal(suggest('lea@gmial.com'), 'lea@gmail.com');
   assert.equal(suggest('lea@bluewin.cg'), 'lea@bluewin.ch');
   assert.equal(suggest('lea@hotmial.com'), 'lea@hotmail.com');

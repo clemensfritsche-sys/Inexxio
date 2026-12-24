@@ -222,18 +222,18 @@ def test_a_reply_goes_out_in_the_thread_of_its_subject(world):
 
 
 def test_last_comma_first_is_turned_around():
-    """«Fritsche, Clemens» ist «Nachname, Vorname» – gedreht, ohne Komma."""
-    assert people.split_name('"Fritsche, Clemens"') == ("Clemens", "Fritsche")
+    """«Beispiel, Rita» ist «Nachname, Vorname» – gedreht, ohne Komma."""
+    assert people.split_name('"Beispiel, Rita"') == ("Rita", "Beispiel")
     assert people.split_name("Lea  Maria Muster") == ("Lea", "Maria Muster")
     assert people.split_name("  ") is None
 
 
 def test_the_signature_folds_and_greeting_and_name_stay():
     from app.domain.communication import split_signature
-    text = ("Hallo\n\n\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
+    text = ("Hallo\n\n\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nRita Beispiel"
             "\n\n\nINEXXIO GmbH\n\nStrasse 1\n\nwww.inexxio.com <http://www.inexxio.com>")
-    body, sig = split_signature(text, "Clemens Fritsche")
-    assert body == "Hallo\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
+    body, sig = split_signature(text, "Rita Beispiel")
+    assert body == "Hallo\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nRita Beispiel"
     assert sig == "INEXXIO GmbH\nStrasse 1\nwww.inexxio.com <http://www.inexxio.com>"
     assert split_signature("Kurz.\n--\nCF\nTel 1") == ("Kurz.", "CF\nTel 1")
     # Nichts erkannt → der Text bleibt, wie er ist; lieber zu viel zeigen als verschlucken.

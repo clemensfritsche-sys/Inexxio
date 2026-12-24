@@ -29,7 +29,7 @@
  *
  * **Ein Anruf hat genau zwei**: mich und die Person dieses Datensatzes – wählbar ist nur
  * die Richtung. **Cc/Bcc wie in Gmail**: ein Klick klappt das Feld auf, leer verlassen klappt
- * es zu. **Intern stehen die Empfänger vorne im Text** («@Monika Fritsche …») – aus dem «An».
+ * es zu. **Intern stehen die Empfänger vorne im Text** («@Lea Beispiel …») – aus dem «An».
  *
  * **E-Mail geht über das Postfach einer eigenen Gesellschaft** (CRM Schritt 3), verbunden an
  * ihrem Datensatz. Persönliche Postfächer gibt es nicht: im Kommunikationstool ist jeder

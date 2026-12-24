@@ -172,7 +172,7 @@ Gegenstand.
 class DataGap(BaseModel):
     """Eine Angabe, die dieses Modul braucht und nicht findet."""
     record_object_id: int    # wo sie hingehört – klickbar
-    record_label: str        # «Inexxio AG» · «Monika Fritsche»
+    record_label: str        # «Inexxio AG» · «Lea Beispiel»
     field_label: str         # «MWST-Nummer» · «Anschrift» · «IBAN»
     why: str                 # ein Satz: warum dieser Beleg sie braucht
 ```

@@ -1,7 +1,7 @@
 # 24.11.2026 – Spam aus dem Formular, Betreff «Anfrage», Logo der Mail
 
 **Anlass:** die erste Anfrage auf Produktion war Spam («Hi, kam dashur të di çmimin tuaj», Name
-«Robertattaw», Firma «google») – durch Honigtopf, Mindestzeit und 5/h gerutscht. Sie legte eine
+«Werbebot», Firma «google») – durch Honigtopf, Mindestzeit und 5/h gerutscht. Sie legte eine
 Person an, stand offen in «zu tun» und bekam eine Bestätigung an eine vermutlich fremde Adresse.
 
 **Entschieden (Inhaber):**

@@ -296,13 +296,13 @@ def vertex(monkeypatch):
 
 
 def test_the_line_to_google(vertex):
-    url, headers, first = ai.live_line(["Fritsche"])
+    url, headers, first = ai.live_line(["Beispiel"])
     assert url == ("wss://aiplatform.eu.rep.googleapis.com/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/"
                    "BidiGenerateContent")
     assert headers == {"Authorization": "Bearer tok"}
     s = first["setup"]
     assert s["model"] == "projects/haus/locations/eu/publishers/google/models/gemini-transcribe-live-1"
-    assert s["inputAudioTranscription"] == {"languageCodes": ["de-DE"], "customVocabulary": ["Fritsche"]}
+    assert s["inputAudioTranscription"] == {"languageCodes": ["de-DE"], "customVocabulary": ["Beispiel"]}
     assert "sessionResumption" not in s, "sonst hält Google die Aufnahme einen Tag"
 
 
