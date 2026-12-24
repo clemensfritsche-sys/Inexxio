@@ -511,23 +511,24 @@ export type OfferState = keyof typeof OFFER_STATES;
 export const WRITEOFF_REASONS = ["Skonto", "Rundung", "Kulanz", "Uneinbringlich"] as const;
 export type WriteoffReason = (typeof WRITEOFF_REASONS)[number];
 
-/** Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – Schlüssel → Wort, Hover und ob stillgelegt. */
+/** Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – Schlüssel → Wort, Hover, ob stillgelegt und ob MWST darauf stehen kann. */
 export const COST_KINDS = {
-  "material": {"word": "Material und Waren", "hint": "Material und Handelsware, die an keinem Auftrag hängt", "retired": false},
-  "subcontract": {"word": "Fremdarbeiten", "hint": "Arbeiten Dritter für unsere Leistungen (Verzinken, Laser, Prüfstelle)", "retired": false},
-  "rent": {"word": "Miete und Nebenkosten", "hint": "Halle, Büro, Parkplätze, Nebenkosten", "retired": false},
-  "repair": {"word": "Unterhalt und Reparaturen", "hint": "Maschinen, Werkzeug, Einrichtung, Gebäude", "retired": false},
-  "leasing": {"word": "Leasing", "hint": "Leasing von Maschinen und Geräten", "retired": false},
-  "vehicle": {"word": "Fahrzeuge", "hint": "Service, Treibstoff, Abgaben, Leasing der Fahrzeuge", "retired": false},
-  "insurance": {"word": "Versicherungen und Gebühren", "hint": "Sachversicherungen, Haftpflicht, Bewilligungen, Gebühren", "retired": false},
-  "energy": {"word": "Energie und Entsorgung", "hint": "Strom, Gas, Wasser, Entsorgung", "retired": false},
-  "office": {"word": "Büro und Kommunikation", "hint": "Büromaterial, Telefon, Internet, Porto", "retired": false},
-  "it": {"word": "Informatik und Software", "hint": "Software-Abos (Onshape, Google), Hardware unter CHF 1'000", "retired": false},
-  "advice": {"word": "Treuhand und Beratung", "hint": "Treuhand, Prüfung der Jahresrechnung, Recht, Beratung", "retired": false},
-  "marketing": {"word": "Werbung", "hint": "Website, Inserate, Messen, Werbegeschenke", "retired": false},
-  "staff_other": {"word": "Weiterbildung und Personal", "hint": "Kurse, Personalsuche, Arbeitskleider", "retired": false},
-  "asset": {"word": "Anschaffung (Anlage)", "hint": "Maschine, Fahrzeug, Einrichtung ab CHF 1'000 – wird aktiviert", "retired": false},
-  "other": {"word": "Übriges", "hint": "Was in keine Art passt – der Treuhänder ordnet zu", "retired": false},
+  "material": {"word": "Material und Waren", "hint": "Material und Handelsware, die an keinem Auftrag hängt", "retired": false, "vat": true},
+  "subcontract": {"word": "Fremdarbeiten", "hint": "Arbeiten Dritter für unsere Leistungen (Verzinken, Laser, Prüfstelle)", "retired": false, "vat": true},
+  "rent": {"word": "Miete und Nebenkosten", "hint": "Halle, Büro, Parkplätze, Nebenkosten", "retired": false, "vat": true},
+  "repair": {"word": "Unterhalt und Reparaturen", "hint": "Maschinen, Werkzeug, Einrichtung, Gebäude", "retired": false, "vat": true},
+  "leasing": {"word": "Leasing", "hint": "Leasing von Maschinen und Geräten", "retired": false, "vat": true},
+  "vehicle": {"word": "Fahrzeuge", "hint": "Service, Treibstoff, Abgaben, Leasing der Fahrzeuge", "retired": false, "vat": true},
+  "insurance": {"word": "Versicherungen und Gebühren", "hint": "Sachversicherungen, Haftpflicht, Bewilligungen, Gebühren – AHV, Unfall (Suva) und Pensionskasse gehören zu «Sozialversicherungen»", "retired": false, "vat": true},
+  "social": {"word": "Sozialversicherungen (AHV, Unfall, PK)", "hint": "Rechnungen von Ausgleichskasse, Suva, Pensionskasse, Familienkasse – die Kosten stehen schon im Lohnlauf, die Rechnung gleicht die Schuld aus, ohne MWST", "retired": false, "vat": false},
+  "energy": {"word": "Energie und Entsorgung", "hint": "Strom, Gas, Wasser, Entsorgung", "retired": false, "vat": true},
+  "office": {"word": "Büro und Kommunikation", "hint": "Büromaterial, Telefon, Internet, Porto", "retired": false, "vat": true},
+  "it": {"word": "Informatik und Software", "hint": "Software-Abos (Onshape, Google), Hardware unter CHF 1'000", "retired": false, "vat": true},
+  "advice": {"word": "Treuhand und Beratung", "hint": "Treuhand, Prüfung der Jahresrechnung, Recht, Beratung", "retired": false, "vat": true},
+  "marketing": {"word": "Werbung", "hint": "Website, Inserate, Messen, Werbegeschenke", "retired": false, "vat": true},
+  "staff_other": {"word": "Weiterbildung und Personal", "hint": "Kurse, Personalsuche, Arbeitskleider", "retired": false, "vat": true},
+  "asset": {"word": "Anschaffung (Anlage)", "hint": "Maschine, Fahrzeug, Einrichtung ab CHF 1'000 – wird aktiviert", "retired": false, "vat": true},
+  "other": {"word": "Übriges", "hint": "Was in keine Art passt – der Treuhänder ordnet zu", "retired": false, "vat": true},
 } as const;
 export type CostKind = keyof typeof COST_KINDS;
 

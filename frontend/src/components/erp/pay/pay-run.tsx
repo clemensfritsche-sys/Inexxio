@@ -249,7 +249,7 @@ function RunBody({ run, company }: { run: PayRunView; company: number }) {
       <Quiet>Zahltag {day(run.payday)}{SEP}Ausführung {day(run.execution)}
         {run.journal_no.length > 0 && <>{SEP}Journal {run.journal_no.join(', ')}</>}</Quiet>
       {run.people.length
-        ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={`${p.object_id}:${p.kind}`} p={p} />)}</div>
+        ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={`${p.object_id}:${p.kind}:${p.released?.id ?? 0}`} p={p} />)}</div>
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
       <Release run={run} company={company} />
       {run.file_problem && !run.order && <GateLock sentence={run.file_problem} />}
