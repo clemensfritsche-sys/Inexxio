@@ -16,8 +16,11 @@ gehört hierher, bis er behoben ist.
 | Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
 | **Zeiterfassung, drittes Paket**: Monatsblatt zum Drucken | wenn eine Kontrolle oder die Treuhand es verlangt |
-| Zeiterfassung: Wiedereintritt (das alte Guthaben zählt sonst doppelt), ganzer unbezahlter Monat nach Arbeitstagen, zwei Absenzen am selben Tag, 45 Stunden in Wochen mit Feiertag | der erste Fall |
+| Zeiterfassung: Wiedereintritt (ausbezahlte Ferien und Überstunden zählen beim zweiten Austritt sonst nochmals), ganzer unbezahlter Monat nach Arbeitstagen, zwei Absenzen am selben Tag, 45 Stunden in Wochen mit Feiertag | der erste Fall; der Wiedereintritt, bevor jemand im selben Jahr wieder eingestellt wird |
 | Quellensteuer in einem anderen Kanton als St. Gallen (heute hält der Lohn an, auch im Thurgau); Wechsel des Wohnkantons im Monat | bevor eine quellensteuerpflichtige Person angestellt wird |
+| Lohn: der 13. im Dezember bei Eintritt unter dem Jahr und Quellensteuer – wird er für den Satz auf ein Jahr umgerechnet? (KS 45 nennt kein Beispiel) | Frage ans Steueramt, bevor so ein Fall eintritt |
+| Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
+| Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
