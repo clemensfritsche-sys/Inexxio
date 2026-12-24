@@ -386,6 +386,9 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
     doc = assert_document(db, data.document, actor)
     nr, day, due, code = _head(db, data, place)
     lines = _lines(db, place, data, country=supplier_country(db, party), currency=code)
+    for i, ln in enumerate(lines):
+        if ln["tax_code"] != money.NONE:
+            ck.assert_vat(kind, f"lines.{i}.tax_code")
     rows, hints = money.bill_rows(lines, [{"code": t.code, "tax": _decimal(t.tax, f"taxes.{i}.tax", 2)}
                                           for i, t in enumerate(data.taxes or [])], code, day)
     if not rows:
@@ -550,6 +553,7 @@ def prepare_import(db: Session, actor: UserProfile, object_id: int, data: Any, *
     policy.require(actor, "money.payment")
     place = place_of(db, object_id, at_order=at_order)
     kind = None if at_order else ck.assert_cost_kind(getattr(data, "cost_kind", None))
+    ck.assert_vat(kind)
     party = assert_party(db, data.party)
     doc = assert_document(db, data.document, actor, IMPORT_ART)
     nr, day, due, _ = _head(db, data, place, "Verfügung")

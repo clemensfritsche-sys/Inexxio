@@ -51,6 +51,8 @@ engine = create_engine(
     max_overflow=5,
     echo=settings.debug,
     json_serializer=_json_serializer,
+    #: Ein Fehler der Datenbank nennt die Anweisung, nie ihre Werte – sonst stünden Löhne, AHV-Nummern und Mails in den Meldungen.
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

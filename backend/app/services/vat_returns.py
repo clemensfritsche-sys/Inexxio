@@ -313,6 +313,7 @@ def enter(db: Session, actor: UserProfile, object_id: int, *, quarter: str, box:
     vr.assert_hand(box, amount, reason)
     if cost_kind not in cost_kinds.KINDS:
         raise Invalid(f"«{cost_kind}» ist keine Kostenart.", field="cost_kind")
+    cost_kinds.assert_vat(cost_kind)
     try:
         doc = documents.readable(db, document, actor)
     except NotFound as e:

@@ -259,10 +259,10 @@ def test_r58_one_place(db, staff):
 
 
 def test_cost_kind_is_a_fixed_list(db, staff):
-    """Eine Kostenart ausserhalb der Liste wird am Feld ``cost_kind`` abgewiesen; die Liste hat 15 Arten."""
+    """Eine Kostenart ausserhalb der Liste wird am Feld ``cost_kind`` abgewiesen; die Liste hat 16 Arten."""
     home = _home(db)
     firm = _supplier(db)
-    assert len(cost_kinds.KINDS) == 15
+    assert len(cost_kinds.KINDS) == 16
     with pytest.raises(Invalid) as err:
         expenses.preview(db, staff, home, _bill(_paper(db, home), firm.object_id, cost_kind="xyz"), at_order=False)
     assert err.value.field == "cost_kind"

@@ -22,7 +22,7 @@ import type { ImportIn, Landed, OpenImportDoc } from '@/types';
 /** Die Art des Papiers der Einfuhr (`services/expenses.IMPORT_ART`). */
 export const IMPORT_ART = 'Veranlagungsverfügung Einfuhr';
 
-const COST_OPTIONS = Object.entries(COST_KINDS).filter(([, c]) => !c.retired)
+const COST_OPTIONS = Object.entries(COST_KINDS).filter(([, c]) => !c.retired && c.vat)
   .map(([value, c]) => ({ value, label: c.word, name: c.hint }));
 
 /** Ein gelesenes Datum («21.12.2026» oder schon ISO) → ISO; unlesbar → leer. */

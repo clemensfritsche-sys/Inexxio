@@ -83,7 +83,7 @@ class VatEntryIn(BaseModel):
     reason: str = Field(max_length=vr.REASON_MAX, description=f"Warum, höchstens {vr.REASON_MAX} Zeichen.")
     document: int = Field(description="Objektnummer des Dokuments, das den Betrag zeigt.")
     cost_kind: str = Field(max_length=20, description="Wofür die Vorsteuer ist: "
-                           + ", ".join(f"{k} = {c.word}" for k, c in cost_kinds.KINDS.items()) + ".")
+                           + ", ".join(f"{k} = {cost_kinds.KINDS[k].word}" for k in cost_kinds.with_vat()) + ".")
 
 
 class VatVoidIn(BaseModel):

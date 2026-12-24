@@ -54,23 +54,26 @@ def _stamped(db: Session, person: UserProfile) -> dict[date, float]:
 
 def rate(db: Session, company: int, until: date) -> costing.Rate:
     """►► **Der Arbeitssatz der Gesellschaft** vor dem Monat von ``until`` – im Lesedurchgang je Monat einmal. ◄◄ Es
-    zählen nur Monate, zu denen eine freigegebene Abrechnung und gestempelte Zeit da sind."""
+    zählen nur Monate, zu denen eine freigegebene Abrechnung und gestempelte Zeit da sind. Je Person
+    ab dem ersten Monat mit Stempeln: wer nie stempelt (die Geschäftsführung), hätte Kosten ohne Stunden und machte jede Stunde
+    zu teuer; ein Monat Ferien danach zählt mit – er gehört zum Preis der Stunde."""
     first, last = costing.window(until)
 
     def read() -> costing.Rate:
-        costs: dict[date, Decimal] = defaultdict(Decimal)
-        months: dict[int, set[date]] = defaultdict(set)
+        paid: dict[tuple[int, date], Decimal] = defaultdict(Decimal)
         for s in pay_slips.slips(db, company=company):
             # Ein Nachlauf gehört zu seinem Austrittsmonat – in dem hat die Person gearbeitet.
             month = date.fromisoformat(s.slip["from"]).replace(day=1)
             if first <= month <= last:
-                costs[month] += costing.wage_cost(s.slip)
-                months[s.person_object_id].add(month)
+                paid[s.person_object_id, month] += costing.wage_cost(s.slip)
+        costs: dict[date, Decimal] = defaultdict(Decimal)
         minutes: dict[date, float] = defaultdict(float)
-        for person in _people(db, months):
-            for month, n in _stamped(db, person).items():
-                if month in months[person.object_id]:
-                    minutes[month] += n
+        for person in _people(db, {who for who, _ in paid}):
+            stamped = {month: n for month, n in _stamped(db, person).items() if n > 0}
+            for (who, month), cost in paid.items():
+                if who == person.object_id and stamped and month >= min(stamped):
+                    costs[month] += cost
+                    minutes[month] += stamped.get(month, 0)
         return costing.rate_of(costs, {m: round(n) for m, n in minutes.items()})
     return reading.cached(("labour-rate", company, last), read)
 

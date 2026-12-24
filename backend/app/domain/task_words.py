@@ -38,6 +38,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "pay-suva": ("Unfall melden", "Unfälle melden"),
     "pay-run": ("Löhne freigeben", "Lohnmonate freigeben"),
     "pay-file": ("Zahlungsdatei erstellen", "Zahlungsdateien erstellen"),
+    "pay-order": ("Zahlungsauftrag unterschreiben", "Zahlungsaufträge unterschreiben"),
     "pay-paid": ("Löhne bei der Bank bezahlen", None),
     "pay-pk-in": ("Bei der Pensionskasse anmelden und Betrag eintragen", None),
     "pay-akonto": ("AHV-Akonto melden", "AHV-Akontos melden"),

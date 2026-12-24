@@ -176,7 +176,7 @@ const BOXES = [
   { value: '420', label: 'Kürzung', tip: 'Ziffer 420 – z. B. wegen Subventionen; mindert die Vorsteuer.' },
 ];
 
-const KINDS = (Object.keys(COST_KINDS) as CostKind[]).filter((k) => !COST_KINDS[k].retired).map((k) => ({ value: k, label: COST_KINDS[k].word }));
+const KINDS = (Object.keys(COST_KINDS) as CostKind[]).filter((k) => !COST_KINDS[k].retired && COST_KINDS[k].vat).map((k) => ({ value: k, label: COST_KINDS[k].word }));
 
 /** Was das ERP nicht aus Belegen kennt: Ziffer, Betrag, Grund, wofür und das Dokument, das ihn zeigt. */
 function ByHand({ company, quarter, onDone, onCancel }: {
