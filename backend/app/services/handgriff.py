@@ -563,13 +563,13 @@ def call(person_id: int, method: str, path: str, body: Any = None, *, probe: boo
 def _file_of(db: Session, body: Any) -> tuple[Optional[tuple[str, bytes, str]], dict[str, Any]]:
     """Die Datei eines Vorschlags über ihren Schlüssel (``file``) – und die übrigen Werte. Ohne Schlüssel keine Datei:
     das sagt die Route. Ein Schlüssel, den es nicht gibt, ist ein Fehler der KI, kein fehlender Wert."""
-    from . import attachments
+    from . import attachments, documents
     values = dict(body) if isinstance(body, dict) else {}
     key = values.pop("file", None)
     if not key:
         return None, values
     try:
-        att = attachments.get_by_token(db, str(key))
+        att = documents.basket_file(db, str(key))
         return (att.filename or "datei", attachments.bytes_of(att), att.mime), values
     except NotFound as exc:
         raise NotFound(f"Die Datei «{key}» gibt es nicht. Nimm den Schlüssel genau so, wie er beim Hochladen kam, "

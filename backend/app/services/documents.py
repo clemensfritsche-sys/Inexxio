@@ -186,6 +186,16 @@ def of_file(db: Session, attachment_id: int) -> Optional[Document]:
     return db.query(Document).filter(Document.file_id == attachment_id).first()
 
 
+def basket_file(db: Session, token: str) -> Attachment:
+    """Eine Datei aus dem Korb über ihren Schlüssel (Gespräch, Vorschlag) – die Datei eines vertraulichen Dokuments
+    ist hier keine: sie öffnet nur über das Dokument."""
+    att = attachments.get_by_token(db, token)
+    doc = of_file(db, att.id)
+    if doc is not None and access.closed(db, [doc]):
+        raise NotFound("Diese Datei gibt es im Korb nicht.")
+    return att
+
+
 def is_public_file(db: Session, attachment_id: int) -> bool:
     """Ist diese Datei **öffentlich**? Nur die Rechtstexte einer eigenen Gesellschaft (AGB,
     Datenschutz – die Website zeigt sie jedem); alles andere ist privat."""

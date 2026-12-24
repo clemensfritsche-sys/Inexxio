@@ -53,8 +53,8 @@ def may(viewer: UserProfile | None, refs: list[DocumentRef], *,
 
 def closed(db: Session, docs: Iterable[Any]) -> set[int]:
     """►► **Welche Dokumente sind vertraulich?** – mit Schloss, oder mit einer aktiven Referenz an einem privaten
-    Teil (``docs``: Dokumente oder Zeilen mit ``id`` und ``viewers``). ◄◄ Ihr Name steht nirgends offen (``record_labels``), ihre Datei hat nur eine befristete Adresse
-    (``attachments.sealed_url``). Gibt die ``id`` der betroffenen zurück."""
+    Teil (``docs``: Dokumente oder Zeilen mit ``id`` und ``viewers``). ◄◄ ``record_labels`` nennt ihren Namen nicht,
+    ihre Datei hat nur eine befristete Adresse (``attachments.sealed_url``). Gibt die ``id`` der betroffenen zurück."""
     docs = list(docs)
     out = {d.id for d in docs if d.viewers is not None}
     rest = {d.id for d in docs} - out

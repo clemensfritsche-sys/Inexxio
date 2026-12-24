@@ -153,6 +153,18 @@ def test_the_file_of_a_confidential_document_needs_its_sealed_address(w, monkeyp
         assert w.client.get(docs.file_url(db, doc)).status_code == 200
 
 
+def test_the_file_of_a_confidential_document_is_no_basket_file(w):
+    """Bug-Form: Gespräch und Vorschlag nahmen jeden Schlüssel – auch den der Datei eines vertraulichen Dokuments."""
+    from app.services import attachments, handgriff
+    db = w.db
+    basket = attachments.store_raw(db, b"%PDF-1.4 Korb", "korb.pdf", "application/pdf")
+    assert handgriff._file_of(db, {"file": basket.token})[0][0] == "korb.pdf"
+    for doc in (_doc(db, w.me, lock=[]), _private(db, w)):
+        token = docs.file_url(db, doc).split("?")[0].rsplit("/", 1)[1]
+        with pytest.raises(Rejected):
+            handgriff._file_of(db, {"file": token})
+
+
 def test_the_file_of_an_open_document_keeps_its_fixed_address(w):
     doc = _doc(w.db, w.me, [docs.RefIn(w.lea.object_id)])
     url = docs.file_url(w.db, doc)

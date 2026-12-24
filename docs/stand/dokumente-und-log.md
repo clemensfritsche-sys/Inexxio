@@ -58,7 +58,7 @@
   einem privaten Teil (`access.closed`: Schloss oder privater Teil). **Seine Datei hat keine feste Adresse**: jeder
   Abruf verlangt die signierte, die das Dokument nach der Leseprüfung ausgibt (`documents.file_urls` →
   `attachments.sealed_url`, 8 bis 16 Stunden gültig, `no-store`; ändert sich das Schloss, gilt sie sofort nicht mehr –
-  410, neu öffnen). Offene Dokumente, Bilder und Rechtstexte behalten ihre feste. **Eine Nummer eines vertraulichen
+  410, neu öffnen); Gespräch und Vorschlag nehmen ihren Schlüssel nicht (`documents.basket_file`). Offene Dokumente, Bilder und Rechtstexte behalten ihre feste. **Eine Nummer eines vertraulichen
   Dokuments nimmt das ERP nur von dem, der es sehen darf** (Zeugnis am Stück, STEP-Datei, Antwort beim Prüfen, Frist am
   Auftrag, Lieferantenrechnung); was schon gesetzt ist, bleibt gültig. Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
