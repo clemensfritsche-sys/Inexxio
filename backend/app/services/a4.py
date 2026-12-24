@@ -26,12 +26,15 @@ from html import escape, unescape
 from pathlib import Path
 from typing import Optional
 
+from ..domain import tongue
+from ..domain.tongue import say
 from . import legal
 
 _ASSETS = Path(__file__).resolve().parent.parent / "assets"
 #: Die Wortmarke mit «Kranbau · Fahrzeugbau · Service» (Design System, Inhaber 07.12.2026), als
-#: Vektor im Papier – scharf in jeder Grösse und im Druck.
-_LOGO = base64.b64encode((_ASSETS / "logo-unterzeile.svg").read_bytes()).decode()
+#: Vektor im Papier – scharf in jeder Grösse und im Druck. Je Sprache eine Datei: das Logo folgt der Sprache des Texts.
+_LOGO = {lang: base64.b64encode((_ASSETS / f"logo-unterzeile{'' if lang == tongue.SOURCE else '-' + lang}.svg").read_bytes()).decode()
+         for lang in tongue.LANGUAGES}
 
 
 def _font(family: str, weight: str, file: str) -> str:
@@ -217,9 +220,11 @@ class Doc:
     sums: list[tuple[str, str]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     total: str = ""
-    total_label: str = "Total"
+    #: Das Wort vor dem Total, schon in der Sprache des Papiers – leer: «Total».
+    total_label: str = ""
     #: Die Köpfe der Spalten Preis und Betrag – die Proforma-Rechnung zeigt Werte für den Zoll (E5b-2, A4).
-    columns: tuple[str, str] = ("Preis", "Betrag")
+    #: Schon in der Sprache des Papiers – leer: «Preis» und «Betrag».
+    columns: Optional[tuple[str, str]] = None
     #: Unter dem Total: was schon bezahlt ist (Vorauszahlung, R65) – Zeilen (Text, Betrag) …
     received: list[tuple[str, str]] = field(default_factory=list)
     #: … und was danach noch zu bezahlen ist (leer = keine Zeile).
@@ -250,7 +255,7 @@ def render(doc: Doc) -> str:
     first = _first_page(doc, pages, slip=not apart)
     if apart and doc.payslip is not None:
         thread = [f"{a} {b}" for a, b in doc.refs[:1]]
-        meta = joined([f"Nr. {doc.number}" if doc.number else "", doc.day, *thread])
+        meta = joined([f"{say('Nr.')} {doc.number}" if doc.number else "", doc.day, *thread])
         first += (f'<section class="sheet">{_head(doc.word, meta)}'
                   f'{_foot(doc.sender, 2, pages)}{_slip(doc.payslip)}</section>')
     return _html(f"{doc.word} {doc.number}".strip(), first)
@@ -297,9 +302,18 @@ def joined(parts: list[str]) -> str:
     return SEP.join(escape(x) for x in parts if x)
 
 
+_LANG_OF = re.compile(r'<html lang="([a-z]{2})')
+
+
+def language_of(html: str) -> str:
+    """Die Sprache eines Papiers, wie sie eingefroren ist (``_html``) – ohne Angabe Deutsch."""
+    found = _LANG_OF.search(html[:200])
+    return tongue.of(found.group(1) if found else None)
+
+
 def numbered(number: str) -> str:
     """Was an die Stelle von ``NR_MARK`` kommt: «Nr. 100000149» und der Strich vor dem Datum."""
-    return f"Nr. {escape(number)}{SEP}"
+    return f"{escape(say('Nr.'))} {escape(number)}{SEP}"
 
 
 @dataclass
@@ -348,11 +362,11 @@ def _sign(s: Sign) -> str:
     # Die Zeile steht in jedem Block, auch leer – so liegen alle Linien auf einer Höhe.
     return (f'<div><div class="who">{joined([s.party, s.firm])}</div>'
             f'<div class="row"><div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
-            f'<div class="small">Datum, Unterschrift</div><div class="name">{escape(s.name)}{role}</div></div></div>')
+            f'<div class="small">{escape(say('Datum, Unterschrift'))}</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
 
 def _html(title: str, sheets: str) -> str:
-    return (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
+    return (f'<!doctype html><html lang="{tongue.current()}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(title)}</title>{_FONTS}<style>{_STYLE}</style></head>'
             f'<body><div class="sheets">{sheets}</div></body></html>')
@@ -376,7 +390,7 @@ def _head(word: str, meta: str) -> str:
         WORD_PX * WORD_FITS // len(word), int(_WORD_ROOM / (_width(word, 1, 600) - .045 * len(word)))))
     return (f'<div class="top"><div class="word" aria-hidden="true" '
             f'style="--size:{size}px">{escape(word)}</div>'
-            f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO}"></div>'
+            f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO[tongue.current()]}"></div>'
             f'<p class="meta num">{meta}</p>')
 
 
@@ -392,13 +406,13 @@ def _refs(refs: Optional[list[tuple[str, str]]], more: bool) -> str:
 
 def _nr_day(number: str, day: str) -> str:
     """Die Zeile im Kopf: «Nr. 100000167-1 | 07.12.2026» – was fehlt, fällt weg."""
-    return joined([f"Nr. {number}" if number else "", day])
+    return joined([f"{say('Nr.')} {number}" if number else "", day])
 
 
 def _foot(sender: str | list[str], page: int, of: int) -> str:
     line = joined(sender) if isinstance(sender, list) else escape(sender)
     return (f'<div class="foot"><div><span>{line}</span>'
-            f'<span>Seite {page} von {of}</span></div></div>')
+            f'<span>{escape(say("Seite {page} von {of}", page=page, of=of))}</span></div></div>')
 
 
 def _fact(word: str, value: str, room: float) -> str:
@@ -444,8 +458,8 @@ def _agb_line(agb: Optional[Agb]) -> str:
     if agb is None:
         return ""
     shown = re.sub(r"^https?://", "", agb.url)
-    return (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom '
-            f'{escape(agb.day)}): <a href="{escape(agb.url)}" target="_blank" rel="noopener">'
+    said = say("Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom {day}):", day=agb.day)
+    return (f'<p class="agbline">{escape(said)} <a href="{escape(agb.url)}" target="_blank" rel="noopener">'
             f'{escape(shown)}</a></p>')
 
 
@@ -460,9 +474,10 @@ def _letter(doc: Doc) -> str:
 
 
 def _positions(doc: Doc) -> str:
-    th = (f'<th class="lbl">Pos.</th><th class="lbl">Menge</th><th class="lbl">Bezeichnung'
-          f'</th><th class="lbl r">{escape(doc.columns[0])} {escape(doc.currency)}</th>'
-          f'<th class="lbl r">{escape(doc.columns[1])} {escape(doc.currency)}</th>')
+    price, amount = doc.columns or (say("Preis"), say("Betrag"))
+    th = (f'<th class="lbl">{escape(say("Pos."))}</th><th class="lbl">{escape(say("Menge"))}</th>'
+          f'<th class="lbl">{escape(say("Bezeichnung"))}</th><th class="lbl r">{escape(price)} {escape(doc.currency)}</th>'
+          f'<th class="lbl r">{escape(amount)} {escape(doc.currency)}</th>')
     rows = "".join(
         f'<tr><td class="num" style="color:var(--fg-3)">{i + 1}</td>'
         f'<td class="num">{escape(ln.qty)}</td>'
@@ -481,10 +496,10 @@ def _sums(doc: Doc) -> str:
     notes = "".join(f'<span class="note">{escape(n)}</span>' for n in doc.notes)
     paid = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
                    for a, b in doc.received)
-    rest = (f'<div class="tot"><span>Noch zu bezahlen {escape(doc.currency)}</span>'
+    rest = (f'<div class="tot"><span>{escape(say("Noch zu bezahlen"))} {escape(doc.currency)}</span>'
             f'<span>{escape(doc.rest)}</span></div>' if doc.rest else "")
     # Das Total ist EINE Zeile über die ganze Breite – die Linie darüber läuft durch.
-    return (f'<div class="sum num">{rows}<div class="tot"><span>{escape(doc.total_label)} '
+    return (f'<div class="sum num">{rows}<div class="tot"><span>{escape(doc.total_label or say("Total"))} '
             f'{escape(doc.currency)}</span><span>{escape(doc.total)}</span></div>'
             f'{paid}{rest}{notes}</div>')
 
@@ -524,23 +539,23 @@ def _slip(p: Payslip) -> str:
     Empfangsschein 52 × 20 mm)."""
     cred, ref = [p.iban, *p.creditor], [p.reference] if p.reference else []
     if p.debtor:
-        debt_r = debt_p = _block("Zahlbar durch", p.debtor)
+        debt_r = debt_p = _block(say("Zahlbar durch"), p.debtor)
     else:
-        debt_r = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(52, 20)}'
-        debt_p = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(65, 25)}'
-    money = (f'<div class="amt"><div><div class="k">Währung</div><div class="v">'
-             f'{escape(p.currency)}</div></div><div><div class="k">Betrag</div>'
+        debt_r = f'<div class="k gap">{escape(say("Zahlbar durch (Name/Adresse)"))}</div>{_blank(52, 20)}'
+        debt_p = f'<div class="k gap">{escape(say("Zahlbar durch (Name/Adresse)"))}</div>{_blank(65, 25)}'
+    money = (f'<div class="amt"><div><div class="k">{escape(say("Währung"))}</div><div class="v">'
+             f'{escape(p.currency)}</div></div><div><div class="k">{escape(say("Betrag"))}</div>'
              f'<div class="v">{escape(p.amount)}</div></div></div>')
-    receipt = (f'<div class="rc"><div class="t">Empfangsschein</div><div class="inf">'
-               f'{_block("Konto / Zahlbar an", cred, True)}'
-               f'{_block("Referenz", ref) if ref else ""}{debt_r}</div>{money}'
-               f'<div class="acc">Annahmestelle</div></div>')
-    info = (f'<div class="pi">{_block("Konto / Zahlbar an", cred, True)}'
-            f'{_block("Referenz", ref) if ref else ""}'
-            f'{_block("Zusätzliche Informationen", [p.info]) if p.info else ""}{debt_p}</div>')
-    return (f'<div class="slip"><div class="cut">Vor der Einzahlung abzutrennen</div>'
+    receipt = (f'<div class="rc"><div class="t">{escape(say("Empfangsschein"))}</div><div class="inf">'
+               f'{_block(say("Konto / Zahlbar an"), cred, True)}'
+               f'{_block(say("Referenz"), ref) if ref else ""}{debt_r}</div>{money}'
+               f'<div class="acc">{escape(say("Annahmestelle"))}</div></div>')
+    info = (f'<div class="pi">{_block(say("Konto / Zahlbar an"), cred, True)}'
+            f'{_block(say("Referenz"), ref) if ref else ""}'
+            f'{_block(say("Zusätzliche Informationen"), [p.info]) if p.info else ""}{debt_p}</div>')
+    return (f'<div class="slip"><div class="cut">{escape(say("Vor der Einzahlung abzutrennen"))}</div>'
             f'<div class="hl"></div><div class="vl"></div>{_SCISSORS.format("sch")}{_SCISSORS.format("scv")}{receipt}'
-            f'<div class="pp"><div class="t">Zahlteil</div><div class="qr">{p.qr_svg}</div>'
+            f'<div class="pp"><div class="t">{escape(say("Zahlteil"))}</div><div class="qr">{p.qr_svg}</div>'
             f'{money}</div>{info}</div>')
 
 

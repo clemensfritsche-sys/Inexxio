@@ -1,0 +1,23 @@
+{
+  "Nr.": "No.",
+  "Seite {page} von {of}": "Page {page} of {of}",
+  "Datum, Unterschrift": "Date, signature",
+  "Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom {day}):": "Our general terms and conditions apply (version of {day}):",
+  "Pos.": "Item",
+  "Menge": "Quantity",
+  "Bezeichnung": "Description",
+  "Preis": "Price",
+  "Betrag": "Amount",
+  "Total": "Total",
+  "Noch zu bezahlen": "Balance due",
+  "Vor der Einzahlung abzutrennen": "Separate before paying in",
+  "Empfangsschein": "Receipt",
+  "Zahlteil": "Payment part",
+  "Konto / Zahlbar an": "Account / Payable to",
+  "Referenz": "Reference",
+  "Zusätzliche Informationen": "Additional information",
+  "Zahlbar durch": "Payable by",
+  "Zahlbar durch (Name/Adresse)": "Payable by (name/address)",
+  "Währung": "Currency",
+  "Annahmestelle": "Acceptance point"
+}

@@ -1,0 +1,23 @@
+{
+  "Nr.": "N°",
+  "Seite {page} von {of}": "Page {page} sur {of}",
+  "Datum, Unterschrift": "Date, signature",
+  "Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom {day}):": "Nos conditions générales sont applicables (version du {day}) :",
+  "Pos.": "Pos.",
+  "Menge": "Quantité",
+  "Bezeichnung": "Désignation",
+  "Preis": "Prix",
+  "Betrag": "Montant",
+  "Total": "Total",
+  "Noch zu bezahlen": "Solde à payer",
+  "Vor der Einzahlung abzutrennen": "A détacher avant le versement",
+  "Empfangsschein": "Récépissé",
+  "Zahlteil": "Section paiement",
+  "Konto / Zahlbar an": "Compte / Payable à",
+  "Referenz": "Référence",
+  "Zusätzliche Informationen": "Informations supplémentaires",
+  "Zahlbar durch": "Payable par",
+  "Zahlbar durch (Name/Adresse)": "Payable par (nom/adresse)",
+  "Währung": "Monnaie",
+  "Annahmestelle": "Point de dépôt"
+}

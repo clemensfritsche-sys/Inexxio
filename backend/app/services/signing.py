@@ -33,6 +33,7 @@ from ..core import clock
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
 from . import a4, documents, people
+from ..domain import tongue
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
 #: So gross darf ein Unterschriftszug sein (PNG).
@@ -76,7 +77,8 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     """►►► **Das Papier mit seinen Unterschriften und seiner Nummer** – abgeleitet, nie
     gespeichert. ◄◄◄"""
     if number is not None:
-        html = html.replace(a4.NR_MARK, a4.numbered(str(number)))
+        with tongue.speaking(a4.language_of(html)):
+            html = html.replace(a4.NR_MARK, a4.numbered(str(number)))
     for s in sigs:
         mark = a4.SIG_MARK.format(s.person_object_id)
         if s.signed_at and s.image:
