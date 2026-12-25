@@ -1546,11 +1546,14 @@ class ApiClient {
       { path: { object_id: objectId, finish_id: finish }, body: { reason } });
   }
 
-  /** Ein Papier des Schlusses am Auftrag erstellen: Lieferschein oder Prüfprotokoll. */
-  finishPaper(objectId: number, paper: 'delivery' | 'protocol') {
-    return paper === 'delivery'
-      ? this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } })
-      : this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId } });
+  /** Den Lieferschein am Auftrag erstellen. */
+  makeDelivery(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } });
+  }
+
+  /** Je Stück ein eigenes Prüfprotokoll erstellen – alle oder keines. */
+  makeProtocols(objectId: number, rows: { piece: number; valid_until: string | null }[]) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId }, body: { rows } });
   }
 
   /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */

@@ -596,6 +596,7 @@ def claim_problem(db: Session, line: VoucherLine, day: date) -> Optional[tuple[s
 
 # ─── Die Ansicht ────────────────────────────────────────────────────────────────────────────────────
 
+@reading.once()
 def view(db: Session, actor: UserProfile, order: Order) -> Any:
     """►► **Der Schluss eines Auftrags** – je Stück Stand, Ziele, warum nicht, die KE; die Papiere; die Befunde. ◄◄"""
     from ..schemas.finish import FindingOut, FinishOut, FinishPaperOut, FinishUnitOut
@@ -635,10 +636,30 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         deliveries=[paper(r) for r in fp.papers_of(db, order.object_id, fp.DELIVERY_FIELD)],
         protocols=[paper(r) for r in fp.papers_of(db, order.object_id, fp.PROTOCOL_FIELD)],
         delivery_due=[p.object_id for p in fp.delivery_due(db, order)],
+        protocol_rows=_protocol_rows(db, order, got, through, labels),
         protocol_problem=None if through else "Kein Stück ist durch jeden Schritt.",
         findings=[FindingOut(fact=f.fact, step=f.step, what=f.what, piece=nr.get(f.piece) if f.piece else None,
                              by=names.get(f.by, "")) for f in found],
         unbilled=[p.object_id for p in unbilled(db, order)])
+
+
+def _protocol_rows(db: Session, order: Order, got: Any, through: list[Piece], labels: dict[int, Any]) -> list[Any]:
+    """Je Stück, das durch ist: das Protokoll, das gilt, der Vorschlag für «gültig bis» und was es ablöst – nur, wenn die
+    Vorlage Prüfprotokolle wählt."""
+    from ..schemas.finish import ProtocolRowOut
+    from . import deadlines
+    from . import finish_papers as fp
+    if "protocol" not in tpl.finish_papers(content_of(got)):
+        return []
+    good = fp.counting(db, order)
+    out = []
+    for p in through:
+        paper, named = good.get((order.object_id, p.id)), labels.get(p.object_id)
+        out.append(ProtocolRowOut(
+            piece=p.object_id, label=named.name if named else "", document=paper.doc.object_id if paper else None,
+            exam=bool(deadlines.exam_arts(db, order, p)), proposed=deadlines.proposal(db, p, fp.tested_on(got, p.id))["until"],
+            replaces=[f"{r.art} (gültig bis {clock.day(r.until)})" for r in deadlines.replaced_by(db, order, p)]))
+    return out
 
 
 def claims(db: Session, company: int, year: int) -> list[Any]:

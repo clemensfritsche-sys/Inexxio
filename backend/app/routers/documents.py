@@ -99,7 +99,8 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until, unsent_to=_unsent_to(db, doc),
+        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until,
+        valid_until_problem=docs.validity_problem(doc), unsent_to=_unsent_to(db, doc),
         may_translate=translating.translate_problem(doc) is None, confidential=bool(access.closed(db, [doc])),
     )
 
@@ -399,6 +400,8 @@ def set_valid_until(object_id: int, data: ValidUntilIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     if doc.deleted_at is not None:
         raise Conflict("Das Dokument ist gelöscht.", code="deleted")
+    if (why := docs.validity_problem(doc)) is not None:
+        raise Conflict(why, field="valid_until")
     doc.valid_until = data.valid_until
     db.flush()
     return detail(db, doc, user)

@@ -5197,7 +5197,8 @@ export interface paths {
         put?: never;
         /**
          * Make Protocol
-         * @description Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.
+         * @description Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»
+         *     löst es die bisherige Frist ab.
          */
         post: operations["make_protocol_api_v1_erp_orders__object_id__finish_protocol_post"];
         delete?: never;
@@ -9931,6 +9932,8 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
             /**
              * May Translate
              * @default false
@@ -10837,6 +10840,8 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
             /**
              * May Translate
              * @default false
@@ -10970,6 +10975,11 @@ export interface components {
              * @description Geliefert, auf keinem Lieferschein.
              */
             delivery_due: number[];
+            /**
+             * Protocol Rows
+             * @description Je Stück, das durch ist, sein Prüfprotokoll.
+             */
+            protocol_rows?: components["schemas"]["ProtocolRowOut"][];
             /**
              * Protocol Problem
              * @description Warum kein Prüfprotokoll erstellt wird.
@@ -15972,6 +15982,69 @@ export interface components {
             part?: string | null;
             /** Field */
             field?: string | null;
+        };
+        /**
+         * ProtocolIn
+         * @description Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines.
+         */
+        ProtocolIn: {
+            /**
+             * Rows
+             * @description Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses.
+             */
+            rows: components["schemas"]["ProtocolRowIn"][];
+        };
+        /**
+         * ProtocolRowIn
+         * @description Ein Prüfprotokoll: für welches Stück, bis wann es gilt.
+         */
+        ProtocolRowIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Valid Until
+             * @description Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter `protocol_rows` (`proposed`).
+             */
+            valid_until?: string | null;
+        };
+        /**
+         * ProtocolRowOut
+         * @description Ein Stück, für das ein Prüfprotokoll erstellt werden kann.
+         */
+        ProtocolRowOut: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Label
+             * @description Bezeichnung und Artikel des Stücks.
+             */
+            label: string;
+            /**
+             * Document
+             * @description Das Protokoll, das gilt (Nummer) – leer: es fehlt eines.
+             */
+            document?: number | null;
+            /**
+             * Exam
+             * @description Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt.
+             */
+            exam: boolean;
+            /**
+             * Proposed
+             * @description Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt.
+             */
+            proposed?: string | null;
+            /**
+             * Replaces
+             * @description Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»).
+             */
+            replaces: string[];
         };
         /**
          * PublicAddress
@@ -29259,7 +29332,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtocolIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

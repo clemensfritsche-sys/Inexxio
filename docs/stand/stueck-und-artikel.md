@@ -127,6 +127,11 @@
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
   Admin; ein Ja/Nein-Prüfpunkt kann sie verlangen, `paper_if`);
+  **je Stück ein eigenes Prüfprotokoll**, am Auftrag und am Stück (Kasten «Prüfprotokolle», ein Klick für alle, ganz oder gar
+  nicht), mit freiwilligem «gültig bis» (leer: die bisherige Frist gilt weiter). Es gilt nur das jüngste des Stücks in diesem
+  Auftrag, solange danach kein Schritt und keine Antwort dazukam und es dort nicht gesperrt abgeschlossen ist –
+  `finish_papers.protocols_that_count`, eine Lesart für T6, Fristen und Ablösung. Es bleibt, wie es ist; stimmt das Datum
+  nicht, gilt ein neues Protokoll (Migration 277 hängte die früheren Sammelpapiere auch an ihre Stücke);
   Lieferschein und Prüfprotokoll sprechen die Sprache des Belegs (`finish_papers.language_for`); was jemand eintrug, bleibt;
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
@@ -147,6 +152,11 @@
   durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; Vorlauf und Vorlage am
   Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
   mit Grund, beides nur für dieses Datum und dasselbe Ereignis `deadline.dropped`), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
+- **Die Prüfung eines Stücks** (`deadlines.exam_arts`): der Auftrag ist aus einer Frist gestartet oder nach der Prüfvorlage des
+  Artikels. Dann ist «gültig bis» am Prüfprotokoll vorbelegt (ab dem Prüftag), die Fristen der Art «Prüfprotokoll» und der Art
+  des Startdokuments ruhen, solange das Stück darin steckt (oder noch nicht gegriffen ist), und ein Protokoll mit Datum löst
+  sie ab, auch mit einem kürzeren (`supersede`, dasselbe Ereignis wie «Abgelöst durch …»). In jedem anderen Auftrag löst ein
+  Datum nur ein früheres «Prüfprotokoll» ab. Gilt das Protokoll nicht mehr, steht die alte Frist wieder da;
 - **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf;
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit

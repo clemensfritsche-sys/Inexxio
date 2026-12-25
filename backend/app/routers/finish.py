@@ -10,7 +10,7 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.finish import (ClaimOut, CompanyFinishOut, ConformityIn, FinishIn, FinishOut, FinishUndoIn, PieceIn, ProofConfirmIn,
-                              ProofRuleIn, ProofRulesIn, SignerIn)
+                              ProofRuleIn, ProofRulesIn, ProtocolIn, SignerIn)
 from ..schemas.money import MoneyOut
 from ..services import finish, finish_papers, money, orders, proofs, sites
 
@@ -52,10 +52,11 @@ def make_delivery(object_id: int, db: Session = DB, actor: UserProfile = Depends
 
 
 @router.post("/orders/{object_id}/finish/protocol", response_model=FinishOut)
-def make_protocol(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist."""
+def make_protocol(object_id: int, body: ProtocolIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»
+    löst es die bisherige Frist ab."""
     order = orders.get(db, object_id)
-    finish_papers.make_protocol(db, actor, order)
+    finish_papers.make_protocol(db, actor, order, [r.model_dump() for r in body.rows])
     return finish.view(db, actor, order)
 
 

@@ -36,6 +36,20 @@ class PieceIn(BaseModel):
     piece: int = Field(ge=100_000_001, le=999_999_999, description=f"{_NR} des Stücks.")
 
 
+class ProtocolRowIn(PieceIn):
+    """Ein Prüfprotokoll: für welches Stück, bis wann es gilt."""
+    valid_until: Optional[date] = Field(None, description=(
+        "Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. "
+        "Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter "
+        "`protocol_rows` (`proposed`)."))
+
+
+class ProtocolIn(BaseModel):
+    """Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines."""
+    rows: list[ProtocolRowIn] = Field(min_length=1, max_length=200, description=(
+        "Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses."))
+
+
 class ConformityIn(PieceIn):
     """Eine Konformitätserklärung: für welches Stück, in welcher Sprache."""
     language: Language = Field("de", description="Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' "
@@ -78,6 +92,16 @@ class FinishPaperOut(BaseModel):
     pieces: list[int] = Field(description="Die Stücke darauf.")
 
 
+class ProtocolRowOut(BaseModel):
+    """Ein Stück, für das ein Prüfprotokoll erstellt werden kann."""
+    piece: int = Field(description=f"{_NR} des Stücks.")
+    label: str = Field(description="Bezeichnung und Artikel des Stücks.")
+    document: Optional[int] = Field(None, description="Das Protokoll, das gilt (Nummer) – leer: es fehlt eines.")
+    exam: bool = Field(description="Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt.")
+    proposed: Optional[date] = Field(None, description="Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt.")
+    replaces: list[str] = Field(description="Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»).")
+
+
 class FindingOut(BaseModel):
     """Ein Befund ohne Nachweis (R47)."""
     fact: int
@@ -96,6 +120,7 @@ class FinishOut(BaseModel):
     deliveries: list[FinishPaperOut]
     protocols: list[FinishPaperOut]
     delivery_due: list[int] = Field(description="Geliefert, auf keinem Lieferschein.")
+    protocol_rows: list[ProtocolRowOut] = Field(default_factory=list, description="Je Stück, das durch ist, sein Prüfprotokoll.")
     protocol_problem: Optional[str] = Field(None, description="Warum kein Prüfprotokoll erstellt wird.")
     findings: list[FindingOut]
     unbilled: list[int] = Field(description="Geliefert, unser, auf keiner Position – der Vorschlag für Positionen.")

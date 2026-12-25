@@ -15234,7 +15234,7 @@
           "finish"
         ],
         "summary": "Make Protocol",
-        "description": "Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.",
+        "description": "Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»\nlöst es die bisherige Frist ab.",
         "operationId": "make_protocol_api_v1_erp_orders__object_id__finish_protocol_post",
         "security": [
           {
@@ -15252,6 +15252,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtocolIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -26607,6 +26617,17 @@
             ],
             "title": "Valid Until"
           },
+          "valid_until_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until Problem"
+          },
           "may_translate": {
             "type": "boolean",
             "title": "May Translate",
@@ -28701,6 +28722,17 @@
             ],
             "title": "Valid Until"
           },
+          "valid_until_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until Problem"
+          },
           "may_translate": {
             "type": "boolean",
             "title": "May Translate",
@@ -28937,6 +28969,14 @@
             "type": "array",
             "title": "Delivery Due",
             "description": "Geliefert, auf keinem Lieferschein."
+          },
+          "protocol_rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProtocolRowOut"
+            },
+            "type": "array",
+            "title": "Protocol Rows",
+            "description": "Je Stück, das durch ist, sein Prüfprotokoll."
           },
           "protocol_problem": {
             "anyOf": [
@@ -38801,6 +38841,117 @@
           "label"
         ],
         "title": "ProposedRef"
+      },
+      "ProtocolIn": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProtocolRowIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rows",
+            "description": "Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "ProtocolIn",
+        "description": "Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines."
+      },
+      "ProtocolRowIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until",
+            "description": "Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter `protocol_rows` (`proposed`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "ProtocolRowIn",
+        "description": "Ein Prüfprotokoll: für welches Stück, bis wann es gilt."
+      },
+      "ProtocolRowOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Bezeichnung und Artikel des Stücks."
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Das Protokoll, das gilt (Nummer) – leer: es fehlt eines."
+          },
+          "exam": {
+            "type": "boolean",
+            "title": "Exam",
+            "description": "Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt."
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed",
+            "description": "Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt."
+          },
+          "replaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replaces",
+            "description": "Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "label",
+          "exam",
+          "replaces"
+        ],
+        "title": "ProtocolRowOut",
+        "description": "Ein Stück, für das ein Prüfprotokoll erstellt werden kann."
       },
       "PublicAddress": {
         "properties": {

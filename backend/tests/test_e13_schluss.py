@@ -340,7 +340,7 @@ def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_custome
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Prüfprotokoll" in e.value.detail
-    finish_papers.make_protocol(db, staff, order)
+    finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Zuerst einordnen" in e.value.detail
@@ -442,7 +442,7 @@ def test_the_papers_of_an_order_speak_its_language(db, staff, monkeypatch, lang,
     assert finish_papers.language_for(db, order) == "de", "(d)"
     monkeypatch.setattr(finish_papers, "language_for", lambda _db, _order: lang)
     _done(db, staff, order, p)
-    protocol = finish_papers.make_protocol(db, staff, order)
+    (protocol,) = finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
     finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     delivery = finish_papers.make_delivery(db, staff, order)
     for doc, word, german in ((delivery, note, finish_papers.DELIVERY_ART), (protocol, report, finish_papers.PROTOCOL_ART)):

@@ -38,7 +38,9 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
    dieselbe Prüfung wie der Link).
 8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Papier des Geldes hängt immer
-   (`money.*`) und ist damit nie löschbar (10 Jahre).
+   (`money.*`) und ist damit nie löschbar (10 Jahre). Ein Prüfprotokoll des ERP wird nie gelöscht, nie von einem Scan
+   ersetzt, und sein «gültig bis» steht auf dem Papier (`documents.validity_problem`): ein neues Protokoll gilt statt seiner.
+   Löst ein Scan sonst ein Dokument ab, übernimmt er dessen «gültig bis», wenn er selbst keines hat (`documents.replace`).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
