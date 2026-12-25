@@ -39,7 +39,7 @@ _MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 20 MB Rohupload-Limit (vor Verkleinerun
 _MAX_PIXELS = 40_000_000   # ~40 MP – Schutz vor Decompression-Bombs (kleine Datei, riesige Fläche)
 
 
-def _flatten_to_rgb(img):
+def flat(img):
     """Ein Bild nach RGB bringen und dabei etwaige **Transparenz auf WEISS** legen.
 
     Für gezeichnete Unterschriften (transparentes PNG): ein direktes ``convert("RGB")``
@@ -86,7 +86,7 @@ def _shrink(img):
     if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
         img = img.convert("RGBA" if "transparency" in img.info else "RGB")
     img.thumbnail((_MAX_EDGE, _MAX_EDGE))
-    return _flatten_to_rgb(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
+    return flat(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
 
 
 def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:

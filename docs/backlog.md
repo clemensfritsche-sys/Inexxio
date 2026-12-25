@@ -36,7 +36,7 @@ gehört hierher, bis er behoben ist.
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
 | Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
-| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
+| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · Löschen räumt auch das Wissen und das Log · «Öffnen» am Handy, Rückfrage beim Verwerfen des Entwurfs · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
 | **KI messen (U52)**: nach vier Wochen zählen, wie viele Vorschläge unverändert, geändert oder weggelegt endeten; unter zehn echten Anliegen oder unter 60 % übernommen wird das Gespräch zurückgebaut. Später: Zeichen «aus der KI» an der Blase, Notizen der Stücke am laufenden Auftrag (`docs/history/2026-12-22-ki-variante-b.md`) | Ende Januar 2027 |
 | Lieferantenrechnung: «zahlbar innert 30 Tagen» als Fälligkeit; Positionen als «Ware» statt «Kosten» vorbelegen | zehn echte Rechnungen liegen vor |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |

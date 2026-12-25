@@ -213,18 +213,26 @@ function support(img: { data: Uint8Array; width: number; height: number }, q: Qu
   return all >= 20 ? good / all : 0;
 }
 
+/** Die längste Kante eines Blatts in Pixeln – A4 zu 300 dpi; vergrössert wird nie. */
+const MAX_SIDE = 3508;
+/** So nah am Verhältnis A4 (hoch oder quer) IST es A4: schräg fotografiert misst man die Seiten nur ungefähr. */
+const NEAR_A4 = 0.1;
+
 /** Die Grösse des gerade gezogenen Blatts – aus seinen Seitenlängen, höchstens `max` px. */
-function sizeOf(q: Quad, max = 2000): { width: number; height: number } {
+export function sizeOf(q: Quad, max = MAX_SIDE): { width: number; height: number } {
   const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-  const w = Math.max(d(q[0], q[1]), d(q[3], q[2]));
-  const h = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+  let w = Math.max(d(q[0], q[1]), d(q[3], q[2]));
+  let h = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+  if (Math.abs(Math.max(w, h) / Math.max(1, Math.min(w, h)) / Math.SQRT2 - 1) <= NEAR_A4) {
+    if (h >= w) w = h / Math.SQRT2; else h = w / Math.SQRT2;
+  }
   const k = Math.min(1, max / Math.max(w, h, 1));
   return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
 }
 
 /** ►► **Gerade ziehen** – das Blatt aus dem Bild, als eigene Pixel. ◄◄ */
-export function warp(cv: Cv, px: Pixels, q: Quad, max = 2000): Pixels {
-  const { width, height } = sizeOf(q, max);
+export function warp(cv: Cv, px: Pixels, q: Quad, size = sizeOf(q)): Pixels {
+  const { width, height } = size;
   const src = cv.matFromImageData(px);
   const dst = new cv.Mat();
   const from = cv.matFromArray(4, 1, cv.CV_32FC2, q.flatMap((p) => [p.x, p.y]));
@@ -236,6 +244,175 @@ export function warp(cv: Cv, px: Pixels, q: Quad, max = 2000): Pixels {
   } finally {
     src.delete(); dst.delete(); from.delete(); to.delete(); m.delete();
   }
+}
+
+/** Eine Kachel für das Licht: so viele davon hat die lange Kante des Blatts. */
+const CELLS = 48;
+/** So hell wird das Papier (0–255), und höchstens so viel heller wird eine Stelle. */
+const PAPER = 245, MAX_GAIN = 2.2;
+/** Dunkler als dieser Anteil des Papiers ist es kein Schatten, sondern gedruckt (ein Balken, ein Foto). */
+const PRINTED = 0.55;
+
+/**
+ * ►► **Schatten aufhellen** – das Papier überall gleich hell, die Farben bleiben. ◄◄
+ *
+ * Je Kachel das hellste Zehntel = das Papier dort. Gedrucktes (dunkler als `PRINTED`) und kleine Lücken füllt die
+ * Umgebung, dann wird geglättet; jede Stelle wird um dasselbe Mass für Rot, Grün und Blau heller, nie dunkler. Ein dunkles
+ * Bild ohne Papier bleibt, wie es ist.
+ */
+export function lift(px: Pixels): Pixels {
+  const { width: w, height: h, data } = px;
+  const cell = Math.max(8, Math.ceil(Math.max(w, h) / CELLS));
+  const gw = Math.ceil(w / cell), gh = Math.ceil(h / cell);
+  const light = paperLight(px, cell, gw, gh);
+  const paper = [...light].sort((a, b) => a - b)[Math.floor(light.length * 0.8)];
+  if (paper < 90) return px;
+  const known = light.map((v) => (v < paper * PRINTED ? 0 : v));
+  const map = blurred(closed(filled(known, gw, gh, paper), gw, gh), gw, gh, 1).map((v) => Math.min(MAX_GAIN, Math.max(1, PAPER / v)));
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(gh - 1, Math.max(0, (y + 0.5) / cell - 0.5)), y0 = Math.floor(gy), y1 = Math.min(gh - 1, y0 + 1), fy = gy - y0;
+    for (let x = 0; x < w; x++) {
+      const gx = Math.min(gw - 1, Math.max(0, (x + 0.5) / cell - 0.5)), x0 = Math.floor(gx), x1 = Math.min(gw - 1, x0 + 1), fx = gx - x0;
+      const k = (map[y0 * gw + x0] * (1 - fx) + map[y0 * gw + x1] * fx) * (1 - fy)
+        + (map[y1 * gw + x0] * (1 - fx) + map[y1 * gw + x1] * fx) * fy;
+      const i = (y * w + x) * 4;
+      out[i] = data[i] * k; out[i + 1] = data[i + 1] * k; out[i + 2] = data[i + 2] * k; out[i + 3] = 255;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/** Je Kachel die Helligkeit, die neun von zehn Stellen nicht überschreiten – das Papier zwischen der Schrift. */
+function paperLight({ data, width: w, height: h }: Pixels, cell: number, gw: number, gh: number): Float32Array {
+  const step = Math.max(1, Math.floor(cell / 16));
+  const out = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) {
+    for (let gx = 0; gx < gw; gx++) {
+      const seen = new Uint32Array(256);
+      let n = 0;
+      for (let y = gy * cell; y < Math.min(h, (gy + 1) * cell); y += step) {
+        for (let x = gx * cell; x < Math.min(w, (gx + 1) * cell); x += step) {
+          const i = (y * w + x) * 4;
+          seen[Math.round(data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11)]++; n++;
+        }
+      }
+      let v = 255;
+      for (let left = n * 0.1; v > 0 && (left -= seen[v]) > 0; v--);
+      out[gy * gw + gx] = v;
+    }
+  }
+  return out;
+}
+
+/** Je Stelle der grösste bzw. kleinste Wert im Umkreis `r`. */
+function extreme(src: Float32Array, w: number, h: number, r: number, pick: (a: number, b: number) => number): Float32Array {
+  return src.map((_, i) => {
+    const x = i % w, y = Math.floor(i / w);
+    let v = src[i];
+    for (let b = Math.max(0, y - r); b <= Math.min(h - 1, y + r); b++) {
+      for (let a = Math.max(0, x - r); a <= Math.min(w - 1, x + r); a++) v = pick(v, src[b * w + a]);
+    }
+    return v;
+  });
+}
+
+/** Kleine dunkle Stellen (dichte Schrift, eine Linie) mit ihrer Umgebung füllen. */
+const closed = (src: Float32Array, w: number, h: number) => extreme(extreme(src, w, h, 2, Math.max), w, h, 2, Math.min);
+
+/** Lücken (0) von ihrem Rand her füllen; ganz ohne Rand gilt `fallback`. */
+function filled(src: Float32Array, w: number, h: number, fallback: number): Float32Array {
+  let now = src;
+  for (let round = 0; round < w + h && now.includes(0); round++) {
+    const wide = extreme(now, w, h, 1, Math.max);
+    now = now.map((v, i) => v || wide[i]);
+  }
+  return now.map((v) => v || fallback);
+}
+
+/** So oft hintereinander muss das Blatt ruhig liegen, bis es von selbst aufnimmt (≈ 1.5 s). */
+const STEADY = 6;
+/** «Ruhig» heisst: keine Ecke bewegt sich um mehr als diesen Anteil der Bildbreite. */
+const STILL = 0.02;
+/** Kleiner im Bild (längste Seite des Blatts zur längsten des Bilds) wird es unscharf: dann nur von Hand. */
+const NEAR = 0.5;
+/** Ab hier ist es noch dasselbe Blatt (gemessen: dasselbe ab 0.77, ein anderes bis 0.59). */
+export const SAME = 0.68;
+
+/** Was der Auslöser sich merkt. */
+export interface Watch { last: Quad | null; steady: number }
+export const WATCH: Watch = { last: null, steady: 0 };
+/** Was gerade zu sagen ist: kein Blatt · zu weit weg · gleich so weit · schon aufgenommen · jetzt. */
+export type Seen = 'none' | 'far' | 'hold' | 'taken' | 'fire';
+
+/**
+ * ►► **Wann der Scanner von selbst aufnimmt**: das Blatt ist gross genug im Bild, liegt ruhig und ist nicht das
+ * eben aufgenommene. ◄◄ `isTaken` wird erst gefragt, wenn es ruhig liegt (der Vergleich kostet Zeit).
+ */
+export function watch(w: Watch, found: Quad | null, width: number, height: number, isTaken: (q: Quad) => boolean): [Watch, Seen] {
+  if (!found) return [WATCH, 'none'];
+  const steady = w.last && moved(found, w.last, width) < STILL ? w.steady + 1 : 0;
+  const { width: a, height: b } = sizeOf(found);
+  if (Math.max(a, b) < NEAR * Math.max(width, height)) return [{ last: found, steady: 0 }, 'far'];
+  if (steady < STEADY) return [{ last: found, steady }, 'hold'];
+  // Schon aufgenommen: der Zähler bleibt voll – liegt ein anderes Blatt da, geht es gleich weiter, sobald es ruhig ist.
+  return isTaken(found) ? [{ last: found, steady: STEADY - 1 }, 'taken'] : [WATCH, 'fire'];
+}
+
+/** So klein wird ein Blatt für den Vergleich – gross genug, dass sich zwei Textseiten unterscheiden. */
+const LOOK = { width: 120, height: 170 };
+
+/** ►► **Wie ein Blatt aussieht** – gerade gezogen, klein, ohne Licht und Schatten (je Stelle die Abweichung von ihrer
+ *  Umgebung). Damit lässt sich fragen, ob es noch dasselbe ist, auch wenn das Telefon inzwischen anders steht. ◄◄ */
+export function look(cv: Cv, px: Pixels, q: Quad): Float32Array {
+  const { width: w, height: h } = LOOK;
+  const flat = warp(cv, px, q, LOOK).data;
+  const g = new Float32Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = flat[i * 4] + flat[i * 4 + 1] + flat[i * 4 + 2];
+  const near = blurred(g, w, h, 1), around = blurred(g, w, h, 6);
+  for (let i = 0; i < g.length; i++) g[i] = near[i] - around[i];
+  return g;
+}
+
+/** Ein Mittelwert je Stelle über `r` Pixel in jede Richtung (zwei Durchgänge, am Rand über weniger). */
+function blurred(src: Float32Array, w: number, h: number, r: number): Float32Array {
+  const pass = (from: Float32Array, step: number, line: number, n: number, lines: number) => {
+    const out = new Float32Array(from.length);
+    for (let l = 0; l < lines; l++) {
+      for (let i = 0; i < n; i++) {
+        let sum = 0, k = 0;
+        for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { sum += from[l * line + j * step]; k++; }
+        out[l * line + i * step] = sum / k;
+      }
+    }
+    return out;
+  };
+  return pass(pass(src, 1, w, w, h), w, 1, h, w);
+}
+
+/** Weniger Zeichnung als das: eine leere Seite. */
+const BLANK = 5;
+
+/** Wie ähnlich zwei Blätter sind: 1 = gleich, 0 = nichts gemeinsam. Bis zu drei Pixel verschoben zählt nicht (die Ecken
+ *  sitzen nie zweimal gleich), der Rand auch nicht. */
+export function alike(a: Float32Array, b: Float32Array): number {
+  const { width: w, height: h } = LOOK;
+  const size = (m: Float32Array) => Math.sqrt(m.reduce((sum, v) => sum + v * v, 0) / m.length);
+  if (size(a) < BLANK && size(b) < BLANK) return 1;         // zwei leere Seiten: da ist nur Rauschen zu vergleichen
+  let best = 0;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      let ab = 0, aa = 1, bb = 1;
+      for (let y = 6; y < h - 6; y++) {
+        for (let x = 6; x < w - 6; x++) {
+          const p = a[y * w + x], q = b[(y + dy) * w + x + dx];
+          ab += p * q; aa += p * p; bb += q * q;
+        }
+      }
+      best = Math.max(best, ab / Math.sqrt(aa * bb));
+    }
+  }
+  return best;
 }
 
 /**

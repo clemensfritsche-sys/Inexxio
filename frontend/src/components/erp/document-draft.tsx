@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { ClipboardList, Files, FileText, Link2, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { jumpTo } from '@/lib/jump';
+import { notify } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import { useMe } from '@/lib/use-me';
 import { useDialog } from '@/lib/use-dialog';
@@ -15,6 +16,8 @@ import { ErrorText } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
+import type { ScanPage } from '@/lib/scan-page';
+import { useObjectUrls } from '@/lib/use-object-urls';
 import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople, OpenForAll, withCreator } from '@/components/erp/lock';
@@ -113,6 +116,8 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
   const [differences, setDifferences] = useState<string[] | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(seed?.start === 'scan');
+  /** Die Seiten aus dem Scanner mit ihrem ganzen Foto – so lässt sich ein Zuschnitt bis zur Freigabe berichtigen. */
+  const [scanned, setScanned] = useState<ScanPage[]>([]);
 
   // **Lesen, sobald es eine Datei gibt** – einmal je Entwurf. Gespeichert wird dabei nichts.
   // Ein verfasstes Papier liest niemand nach: die KI hat es eben geschrieben.
@@ -147,8 +152,13 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
 
   function choose(list: FileList | null, how: DraftSource) {
     if (!list?.length) return;
+    const chosen = Array.from(list);
+    if (chosen.length > 1 && !chosen.every((f) => f.type.startsWith('image/'))) {
+      notify('Mehrere Dateien auf einmal gehen nur mit Bildern, sie werden ein PDF. Anderes bitte einzeln.');
+      return;
+    }
     setSource(how);
-    setFiles(Array.from(list));
+    setFiles(chosen);
   }
 
   const release = () => run(async () => {
@@ -183,7 +193,8 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
       <span className="erp-lab" style={{ maxWidth: 260 }}>Hier steht das Papier, sobald die KI es geschrieben hat.</span>
     </Card>
   ) : (
-    <Card title="Dokument" icon={FileText}>
+    <Card title="Dokument" icon={FileText}
+      right={scanned.length > 0 && !existing && <HeaderAction label="Seiten bearbeiten" disabled={busy} onClick={() => setScanning(true)} />}>
       <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
         {compose ? <DocumentPaper url={null} mime="text/html" html={composed} wide />
           : files.length > 1 && files.every((f) => f.type.startsWith('image/')) ? <Pages files={files} />
@@ -258,12 +269,13 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
               // Aus einem Vorschlag: das vorhandene Dokument IST das Ergebnis – er ist damit erledigt.
               onTake={() => (onOpen && !fromProposal ? onOpen(existing.object_id) : onFiled(existing, proposal))} />
           )}
-          <input ref={picker} type="file" hidden onChange={(e) => choose(e.target.files, 'file')} />
+          <input ref={picker} type="file" multiple hidden onChange={(e) => { choose(e.target.files, 'file'); e.target.value = ''; }} />
           {scanning && (
-            <DocScanner onCancel={() => setScanning(false)} onDone={(pages) => {
+            <DocScanner start={scanned.length ? scanned : undefined} onCancel={() => setScanning(false)} onDone={(pages) => {
               setScanning(false);
               setSource('scan');
-              setFiles(pages.map((b, i) => new File([b], `seite-${i + 1}.jpg`, { type: 'image/jpeg' })));
+              setScanned(pages);
+              setFiles(pages.map((p, i) => new File([p.sheet], `seite-${i + 1}.jpg`, { type: 'image/jpeg' })));
             }} />
           )}
           {!source && (
@@ -438,21 +450,6 @@ export function Sheet({ label, onClose, children }: {
     </div>,
     host ?? document.body,
   );
-}
-
-/**
- * **Adressen für Dateien im Browser** – angelegt und freigegeben im selben Effekt. Mit
- * `useMemo` angelegt und im Aufräumen freigegeben, blieb nach einem zweiten Lauf des Effekts
- * (StrictMode) eine freigegebene Adresse stehen: das Bild war kaputt.
- */
-function useObjectUrls(files: Blob[]): string[] {
-  const [urls, setUrls] = useState<string[]>([]);
-  useEffect(() => {
-    const made = files.map((f) => URL.createObjectURL(f));
-    setUrls(made);
-    return () => made.forEach((u) => URL.revokeObjectURL(u));
-  }, [files]);
-  return urls;
 }
 
 /**

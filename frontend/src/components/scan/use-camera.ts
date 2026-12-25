@@ -62,20 +62,36 @@ function remember(id: string | null) {
 /**
  * Kapselt Stream, Linsenwahl, Taschenlampe und Aufräumen. `attach` läuft, sobald das Bild
  * steht, und darf ein eigenes Cleanup zurückgeben. Der Stream gehört diesem Hook, nicht dem,
- * der mitliest: ein Besitzer, ein Cleanup (Tracks werden explizit gestoppt).
+ * der mitliest: ein Besitzer, ein Cleanup (Tracks werden explizit gestoppt). `edge` = so viele Bildpunkte hat die lange
+ * Kante im Idealfall – ein Barcode braucht wenige (schnell), ein Blatt Papier viele; kann das Gerät weniger, gibt es das.
  */
-export function useCamera(active: boolean, attach?: Attach) {
+export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [state, setState] = useState<ScanState>('starting');
   // `null` = das Gerät kann es nicht; sonst der aktuelle Zustand der Lampe.
   const [torch, setTorchState] = useState<boolean | null>(null);
   // Die Kamera-Wahl steckt im State, damit ein Wechsel über das Cleanup des Effekts läuft.
-  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState<string | null>(remembered);
+  // Neu öffnen, wenn das Gerät die Kamera weggenommen hat (Anruf, andere App).
+  const [round, setRound] = useState(0);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const attachRef = useRef(attach);
   attachRef.current = attach;
+  const edgeRef = useRef(edge);
 
   useEffect(() => { if (active) setDeviceId(remembered()); }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    const back = () => {
+      const track = trackRef.current;
+      if (document.visibilityState !== 'visible' || !track) return;
+      if (track.readyState === 'ended' || track.muted) setRound((n) => n + 1);
+      else void videoRef.current?.play().catch(() => { /* das Bild kommt trotzdem */ });
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -94,23 +110,26 @@ export function useCamera(active: boolean, attach?: Attach) {
       const video: MediaTrackConstraints = id
         ? { deviceId: { exact: id } }
         : { facingMode: { ideal: 'environment' } };
-      video.width = { ideal: 1280 };
-      video.height = { ideal: 720 };
+      video.width = { ideal: edgeRef.current };
+      video.height = { ideal: (edgeRef.current * 9) / 16 };
       return navigator.mediaDevices.getUserMedia({ video });
     }
 
     async function start() {
       try {
         stream = await open(deviceId);
-      } catch {
+      } catch (e) {
         // Ein gemerktes Gerät kann verschwinden – dann zählt, dass die Kamera läuft.
-        if (deviceId) { remember(null); stream = await open(null).catch(() => null); }
+        if (!deviceId) throw e;
+        remember(null);
+        stream = await open(null);
       }
-      if (!stream) { if (!cancelled) setState('denied'); return; }
       if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
 
       const track = stream.getVideoTracks()[0] ?? null;
       trackRef.current = track;
+      // Weggenommen, während man hinschaut: gleich neu öffnen (sonst beim Zurückkommen, oben). `stop()` von uns meldet nichts.
+      if (track) track.onended = () => { if (!cancelled && document.visibilityState === 'visible') setRound((n) => n + 1); };
       const caps = track?.getCapabilities?.() as TorchCapabilities | undefined;
       setTorchState(caps?.torch ? false : null);
 
@@ -134,7 +153,10 @@ export function useCamera(active: boolean, attach?: Attach) {
       detach = (await attachRef.current?.(videoEl, stream)) ?? null;
     }
 
-    start().catch(() => { if (!cancelled) setState('denied'); });
+    // Keine Kamera da ist etwas anderes als eine, die man nicht benutzen darf.
+    start().catch((e: unknown) => {
+      if (!cancelled) setState(e instanceof DOMException && e.name === 'NotFoundError' ? 'unsupported' : 'denied');
+    });
 
     return () => {
       cancelled = true;
@@ -145,7 +167,7 @@ export function useCamera(active: boolean, attach?: Attach) {
       open?.getTracks?.().forEach((t) => t.stop());
       if (videoEl) videoEl.srcObject = null;
     };
-  }, [active, deviceId]);
+  }, [active, deviceId, round]);
 
   /** Taschenlampe schalten. In Halle und Regal ist sie der Unterschied zwischen geht und nicht. */
   const setTorch = useCallback(async (on: boolean) => {

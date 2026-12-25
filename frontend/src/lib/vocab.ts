@@ -623,6 +623,9 @@ export type AudioEnding = (typeof AUDIO_ENDINGS)[number];
 /** So gross darf eine Tondatei sein, in MB (`audio.MAX_MB`). */
 export const AUDIO_MAX_MB = 14;
 
+/** So gross darf eine Datei sein, in MB (`attachments.MAX_FILE_BYTES`). */
+export const FILE_MAX_MB = 30;
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];

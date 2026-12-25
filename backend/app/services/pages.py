@@ -34,7 +34,7 @@ PDF = "application/pdf"
 #: Weniger Zeichen als das auf einer Seite: sie ist ein Bild (Scan) – die KI liest sie.
 TEXT_LAYER_MIN = 30
 #: So lang wird die längere Kante des Seitenbilds für die KI (Pixel) – Schrift bleibt lesbar.
-IMAGE_EDGE = 1600
+IMAGE_EDGE = 2300
 MISSING = "noch nicht gelesen"
 #: Eine Seite, auf der nichts steht (die Rückseite eines Scans) – gelesen, kommt nicht wieder dran.
 EMPTY = "leer"

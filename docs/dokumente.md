@@ -54,10 +54,16 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
 
 - **«+» → Dokument**: Scannen · Datei · Verfassen.
-- **Scannen** (`components/scan/doc-scanner.tsx`, `lib/doc-scan.ts`): OpenCV.js
-  (`public/vendor/opencv-<Version>.js`, geladen erst beim Scannen) findet das Blatt, liegt es
-  ruhig, wird von selbst aufgenommen; Ecken ziehen, «Nächste Seite», «Fertig». Mehrere Seiten
-  werden beim Freigeben ein PDF. Ohne OpenCV bleibt es ein Fotoapparat.
+- **Scannen** (`components/scan/doc-scanner.tsx`, `lib/doc-scan.ts`, `lib/scan-page.ts`): OpenCV.js
+  (`public/vendor/opencv-<Version>.js`, geladen erst beim Scannen) findet das Blatt. Liegt es ruhig und gross genug im Bild,
+  wird es **von selbst aufgenommen, ohne Rückfrage je Seite**; dasselbe Blatt kommt nicht zweimal (`watch` · `alike`). Die Seiten
+  stehen unten als kleine Bilder. **«Prüfen» zeigt am Schluss jede Seite gross**: drehen, zuschneiden, neu, löschen, verschieben.
+  Das ganze Foto bleibt bis zur Freigabe im Browser, «Seiten bearbeiten» am Entwurf öffnet es wieder; ins ERP kommt der
+  Zuschnitt. Ein schräg fotografiertes A4 bekommt das Verhältnis A4, Schatten werden aufgehellt (`lift`, Farben bleiben), kein Schwarzweiss.
+  Schliessen fragt nach, sobald es Seiten gibt. «Fotos wählen» nimmt mehrere Bilder vom Gerät – auch ohne Kamera. Ohne OpenCV
+  bleibt es ein Fotoapparat (ohne Zuschneiden).
+- **Mehrere Seiten werden EIN PDF** (`services/scan_pdf`): A4, das JPEG unverändert darin, dieselben Seiten = dieselben Bytes = dasselbe
+  Dokument. Nur Bilder: mehrere andere Dateien auf einmal weist `documents.one_file` ab.
 - **Verfassen** (`compose-chat.tsx`, `services/composing.py`): im Gespräch mit der KI, gesetzt
   in der Vorlage (`a4.written`): **auf jeder Seite derselbe Kopf** (das Wort blass und gross, das
   Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei

@@ -22,7 +22,7 @@ from app.domain import document_states as st
 from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
-from app.services import access, documents as docs, objects, pdf, signing
+from app.services import access, documents as docs, objects, pdf, scan_pdf, signing
 from tests.test_pdf import _pdf
 
 PDF = _pdf(1)           # ein echtes: ein beschädigtes liest die KI nicht
@@ -545,7 +545,7 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
     from contextlib import contextmanager
     from app.services import ai, pages
     db, staff = world.db, world.staff
-    scan = docs.pages_to_pdf([_png(c) for c in ("red", "green", "blue")])
+    scan = scan_pdf.build([_png(c) for c in ("red", "green", "blue")])
     scan += f"%{random.random()}".encode()
     doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
                        name="Muster", source="file", refs=[], actor=staff,
@@ -587,7 +587,7 @@ def test_the_ai_reads_a_missing_page_through_its_door(world, monkeypatch):
     from app.core import outside
     from app.services import ai, pages
     db, staff = world.db, world.staff
-    scan = docs.pages_to_pdf([_png(c) for c in ("red", "green")]) + f"%{random.random()}".encode()
+    scan = scan_pdf.build([_png(c) for c in ("red", "green")]) + f"%{random.random()}".encode()
     doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
                        name="Muster", source="file", refs=[], actor=staff, text="Lebenslauf")
 

@@ -70,7 +70,7 @@ src/components/
 ├── account/   ← account-shell (Kopf mit dem Namen als grossem Wort, Sprungleiste), sections/ (profile, security – Passkeys und Claude kommen aus `erp/person-access`)
 ├── auth/      ← login-dialog, passkey-nudge, auth-gate (Schutz von /erp und /konto, `staffOnly`)
 ├── scan/      ← scan-provider (useScan), scan-dialog, use-camera, use-barcode-scanner,
-│                doc-scanner (Dokumentscanner: Blatt finden, Ecken, Seiten – `lib/doc-scan.ts`)
+│                doc-scanner (Dokumentscanner) · doc-camera (Bild, Auslöser) · doc-pages (Streifen, Kontrolle, Zuschneiden) – `lib/doc-scan.ts`, `lib/scan-page.ts`
 ├── form/      ← field + use-field (**der Feld-Baustein**, siehe unten), save-status, kt-section (Konto: Abschnitt, Feld, Datum «TT.MM.JJJJ»; Stile `.kt-*` – Adressbuch und Firmenfeld tragen sie über `cards`/`look`)
 └── layout/    ← site-shell, account-sync
 src/lib/       ← api.ts · scan.ts · when.ts (auch `NOTHING`) · status-catalog.ts · vocab.ts (beide generiert) ·
@@ -421,7 +421,9 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   (`scripts/vendor-opencv.mjs` legt es vor `dev`/`build` ab, nicht im Repo), erst beim Scannen
   geladen; ohne OpenCV ein Fotoapparat. Die Blatterkennung (`lib/doc-scan.detect`): drei Karten
   (hell · Kanten · Kanten fein), konvexe Hülle, ein Viereck zählt nur, wenn sein Rand trägt
-  (innen heller als aussen, an allen vier Seiten). Wächter `scripts/doc-scan.test.mjs`
+  (innen heller als aussen, an allen vier Seiten). Wann er auslöst, sagt `watch`; ob es noch dasselbe Blatt ist, `alike`
+  (gemessen: dasselbe ab 0.77, ein anderes bis 0.59, fast gleiche Formulare nur von Hand). Die Kamera läuft hinter der Kontrolle
+  weiter (`paused`), im Speicher liegen JPEGs. `useCamera(…, edge)`: Blatt 3840, Barcode 1280. Wächter `scripts/doc-scan.test.mjs`
   (nachgebildete Kamerabilder, echtes OpenCV.js).
 
 ## Referenz-Eingabe und Kamera-Scan
