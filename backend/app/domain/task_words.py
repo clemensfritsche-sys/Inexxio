@@ -18,6 +18,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "held": ("Aussortierte Anfrage prüfen", "Aussortierte Anfragen prüfen"),
     "proposal": ("Vorschlag prüfen", "Vorschläge prüfen"),
     "unfiled": ("Dokument zuordnen", "Dokumente zuordnen"),
+    "mailbox": ("Postfach neu verbinden", "Postfächer neu verbinden"),
     "legal": ("Rechtstext prüfen", "Rechtstexte prüfen"),
     "ai-cap": ("Tagesbudget der KI fast aufgebraucht", None),
     "deadline": ("Dokument erneuern", "Dokumente erneuern"),

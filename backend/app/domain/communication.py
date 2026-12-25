@@ -166,6 +166,11 @@ def topic(subject: Optional[str]) -> str:
     return re.sub(r"\s+", " ", _PREFIX.sub("", subject or "")).strip().casefold()
 
 
+def is_reply(subject: Optional[str]) -> bool:
+    """Trägt der Betreff eine Vorsilbe («Re:», «AW:», «Fwd:»)?"""
+    return _PREFIX.match(subject or "") is not None
+
+
 def subject_line(raw: Optional[str]) -> Optional[str]:
     """**Ein Betreff ist eine Zeile** – Umbrüche und Leerraum werden ein Leerzeichen, gekappt
     auf die Spalte (255). In einem Mail-Kopf brächte ein Umbruch den Versand zu Fall."""

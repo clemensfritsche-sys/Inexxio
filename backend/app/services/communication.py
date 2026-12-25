@@ -228,11 +228,22 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         msg.viewers = sending.lock_of(docs)
     order = [data.invoice.order] if data.invoice is not None else []
     write(db, msg, {**roles, "about": [*roles["about"], *order,
-                                       *(d.object_id for d in docs if d.object_id is not None)]})
+                                       *(d.object_id for d in docs if d.object_id is not None)]},
+          answers=_answered_by(db, data, actor))
     lang = sending.mail_language(db, roles["to"], docs, data.invoice)
     extra = _closed(sending.attach(db, msg, docs, roles, lang) if docs else None, data)
     _hand_to_mailbox(db, msg, roles, extra=extra, lang=lang)
     return msg
+
+
+def _answered_by(db: Session, data: MessageIn, actor: UserProfile) -> Optional[Message]:
+    """Die Nachricht, auf die diese antwortet (``MessageIn.answers``) – nur eine, die ``actor`` sieht."""
+    if data.answers is None:
+        return None
+    try:
+        return readable(db, data.answers, actor)
+    except NotFound as exc:
+        raise Invalid(str(exc), field="answers") from exc
 
 
 def preview(db: Session, data: MessageIn, actor: UserProfile) -> str:
@@ -362,14 +373,14 @@ def _incoming_call(data: MessageIn, roles: dict[str, list[int]], actor: UserProf
     return roles["to"][0], {**roles, "to": [actor.object_id]}
 
 
-def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
+def write(db: Session, msg: Message, roles: dict[str, list[int]], *,
+          answers: Optional[Message] = None, refs: Iterable[str] = ()) -> Message:
     """**Die eine Schreibstelle** – für eine erfasste wie für eine abgeglichene Nachricht
     (``services/mailbox``): Zeile und Beteiligte (ohne Dubletten). Das Anliegen
     (``topic``) setzt das Modell mit dem Betreff (``Message._topic``).
 
-    **Das Schloss erbt der Faden**: eine Nachricht ohne Schloss im Faden einer abgeschlossenen
-    (dieselbe Gmail-Unterhaltung, oder dasselbe Anliegen mit einer gemeinsamen Person) trägt
-    dasselbe – die Antwort, die Mail, die darauf kommt, der Vermerk «kam nicht an».
+    **Das Schloss erbt der Faden** (``_inherited``): eine Nachricht ohne eigenes Schloss trägt das der Nachricht, auf die
+    sie antwortet – ``answers`` (im ERP), ``refs`` (die Kennungen einer Mail). Ist jene wieder offen, ist sie es auch.
 
     **Intern an niemanden, mit Text, ist eine Notiz** (``dc.NOTE``): sie bittet um nichts und
     beantwortet nichts – das entscheidet der Server, nicht die Eingabe. Ohne Text bleibt sie,
@@ -377,7 +388,7 @@ def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
     if dc.is_note(msg.channel, msg.body or "", *(roles.get(r) for r in ("to", "cc", "bcc"))):
         msg.channel = dc.NOTE
     if msg.viewers is None:
-        msg.viewers = _inherited(db, msg, roles)
+        msg.viewers = _inherited(db, msg, roles, answers, list(refs))
     db.add(msg)
     db.flush()
     seen: set[tuple[int, str]] = set()
@@ -390,23 +401,41 @@ def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
     return msg
 
 
-_INHERIT = text("""
-SELECT m.viewers FROM messages m
- WHERE m.is_active AND m.viewers IS NOT NULL AND m.id <> :id
-   AND ((CAST(:thread AS text) IS NOT NULL AND m.thread_id = :thread AND m.channel = :channel)
-        OR (:topic <> '' AND m.topic = :topic
-            AND (m.sender_object_id = ANY(:p) OR EXISTS (
-                   SELECT 1 FROM message_parties x WHERE x.message_id = m.id
-                      AND x.object_id = ANY(:p)))))
- ORDER BY m.at DESC, m.id DESC LIMIT 1""")
+#: Die letzte Nachricht des Fadens – je Weg eine Bedingung, gefragt in dieser Reihenfolge (``_before``).
+_LAST = "SELECT m.viewers FROM messages m WHERE m.is_active AND m.id <> :id AND {} ORDER BY m.at DESC, m.id DESC LIMIT 1"
+_BY_REFS = text(_LAST.format("m.rfc_id = ANY(:refs)"))
+_BY_THREAD = text(_LAST.format("m.thread_id = :thread AND m.channel = :channel"))
+_BY_TOPIC = text(_LAST.format("""m.topic = :topic AND (m.sender_object_id = ANY(:p) OR EXISTS (
+    SELECT 1 FROM message_parties x WHERE x.message_id = m.id AND x.object_id = ANY(:p)))"""))
 
 
-def _inherited(db: Session, msg: Message, roles: dict[str, list[int]]) -> Optional[list[int]]:
-    """Das Schloss des Fadens, in dem ``msg`` steht – ``None``: keins."""
-    people = sorted({msg.sender_object_id, *(i for ids in roles.values() for i in ids)})
-    row = db.execute(_INHERIT, {"id": msg.id or 0, "thread": msg.thread_id, "channel": msg.channel,
-                                "topic": msg.topic or "", "p": people}).first()
-    return list(row[0]) if row else None
+def _before(db: Session, msg: Message, roles: dict[str, list[int]], refs: list[str]) -> Optional[Any]:
+    """►►► **Die Nachricht, an die ``msg`` anschliesst** – ihr Schloss als Zeile, ``None``: es gibt keine. ◄◄◄
+
+    Zuerst der wirkliche Faden: die Kennungen der Mail (``References``), dann Gmails Unterhaltung. Fehlt beides, das
+    Anliegen: was wir selbst unter demselben Betreff schreiben, und von aussen nur eine Antwort («Re:»), immer mit
+    derselben Person von aussen (intern: derselben Person). Eine fremde Anfrage mit zufällig gleichem Betreff
+    («Offerte») gehört nicht dazu."""
+    args = {"id": msg.id or 0}
+    if refs and (row := db.execute(_BY_REFS, {**args, "refs": refs}).first()):
+        return row
+    if msg.thread_id and (row := db.execute(_BY_THREAD, {**args, "thread": msg.thread_id,
+                                                          "channel": msg.channel}).first()):
+        return row
+    if not msg.topic or (msg.inbound and not dc.is_reply(msg.subject)):
+        return None
+    people = _people(db, [msg.sender_object_id, *(i for ids in roles.values() for i in ids)])
+    outside = [i for i, u in people.items() if not policy.is_staff(u)]
+    return db.execute(_BY_TOPIC, {**args, "topic": msg.topic, "p": outside or list(people)}).first()
+
+
+def _inherited(db: Session, msg: Message, roles: dict[str, list[int]], answers: Optional[Message],
+               refs: list[str]) -> Optional[list[int]]:
+    """Das Schloss der Nachricht, an die ``msg`` anschliesst – ``None``: sie ist offen, oder es gibt keine."""
+    if answers is not None:
+        return list(answers.viewers) if answers.viewers is not None else None
+    row = _before(db, msg, roles, refs)
+    return list(row[0]) if row and row[0] is not None else None
 
 
 def readable(db: Session, message_id: int, viewer: UserProfile) -> Message:

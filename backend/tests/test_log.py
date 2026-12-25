@@ -333,7 +333,8 @@ def test_a_long_value_stands_in_the_log_as_its_checksum(db, make_person):
     (row,) = _entries(db, "messages", msg.id)
     assert row.changes["html"] == {"sha256": hashlib.sha256(long_html.encode()).hexdigest(),
                                    "len": len(long_html)}
-    assert row.changes["body"] == "kurz", "kurze Werte bleiben, wie sie sind"
+    assert row.changes["channel"] == "intern", "kurze Werte bleiben, wie sie sind"
+    assert row.changes["body"] == "[geheim]", "was in einer Nachricht steht, kennt das Log nicht"
     msg.html = long_html + "x"
     db.flush()
     old, new = _entries(db, "messages", msg.id)[-1].changes["html"]

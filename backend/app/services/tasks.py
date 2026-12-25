@@ -130,6 +130,17 @@ def _held(db: Session) -> list[Task]:
             for g in spam.by_sender(spam.open_held(db))]
 
 
+def _mailboxes(db: Session) -> list[Task]:
+    """►► **Ein Postfach, dessen Verbindung abgelaufen ist** – an seiner Gesellschaft, für den Admin. ◄◄ Bis es neu
+    verbunden ist, kommt keine Mail herein und keine hinaus; danach macht es weiter, wo es aufhörte."""
+    from ..domain import communication as dc
+    from ..models import Mailbox
+    return [Task(key=f"mailbox:{oid}", object_id=oid, part="kommunikation", competence=None, rule="mailbox.connect",
+                 since=mb.synced_at or mb.created_at)
+            for mb in db.query(Mailbox).filter(Mailbox.is_active.is_(True), Mailbox.problem.isnot(None))
+            if (oid := dc.company_of(mb.channel)) is not None]
+
+
 def _proposals(db: Session) -> list[Task]:
     """Offene Vorschläge am Datensatz, aus dem «+» oder aus Claude – nur für die Person, die sie
     vorbereiten liess (privat, ``only``). Datum = der älteste offene Vorschlag dort."""
@@ -355,6 +366,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
 # Die Quellen der bleibenden Teile – je mit ihrer eigenen Form, hier auf ``Source`` gebracht.
 source(lambda db, staff, now: _messages(db))
 source(lambda db, staff, now: _held(db))
+source(lambda db, staff, now: _mailboxes(db))
 source(lambda db, staff, now: _proposals(db))
 source(lambda db, staff, now: _unfiled(db))
 source(_own_people)

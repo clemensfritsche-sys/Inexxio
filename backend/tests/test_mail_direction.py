@@ -380,6 +380,7 @@ def test_migration_242_takes_the_code_out_of_messages_and_log(world):
     told = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Anmelden", body=f"Hier: {link}"), staff)
     told.html = f'<a href="https://l.example.org/?q=oobCode%3DPLATZHALTER">{link}</a>'
     beside = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Kran", body="Text daneben"), staff)
+    beside.html = "Text daneben"
     db.flush()
     leaks = text("SELECT count(*) FROM log WHERE changes::text LIKE '%PLATZHALTER%'")
     redacted = text("SELECT count(*) FROM log WHERE event = 'log.redacted'")

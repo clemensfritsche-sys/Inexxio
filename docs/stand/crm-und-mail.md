@@ -110,11 +110,17 @@
   (`mailbox.watch`, 7 Tage) erneuert der Takt (`mailboxes.watch_until`; einmal
   `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
   (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
-  etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
-  Absender wird Person (`people.ensure`), Massenpost nicht; eine Mail an mehr als 20 Adressen legt keine Empfänger an (verknüpft
+  etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). **Welche Mail in den Verlauf kommt**, sagt eine Regel, die erste, die
+  passt (`mail_parse.belongs`): Entwurf, Spam, Papierkorb nie · Abwesenheitsnotiz nein · Antwort auf eine Mail von uns ja · Absender
+  schon im ERP ja · automatische Mail mit PDF ja · Massenpost (Werbung, Soziales, Foren, `List-Unsubscribe`, «noreply») nein · alles
+  andere ja, auch was Gmail unter «Benachrichtigungen» einordnet. **Ein Link behält seine Adresse**, auch wenn die Mail nur aus HTML
+  besteht («Jetzt ansehen <https://…>»). **Läuft die Verbindung ab, ist das eine Aufgabe des Admins** («Postfach neu verbinden», an der
+  Gesellschaft). Ein unbekannter
+  Absender wird Person (`people.ensure`); eine Mail an mehr als 20 Adressen legt keine Empfänger an (verknüpft
   werden die bekannten, `mailbox._recipients`); eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
-  Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
+  Mail genau einmal (einzeln gesperrt, sofort festgeschrieben; scheitert das Speichern, nachdem Gmail sie annahm, erkennt sie der
+  nächste Lauf an der Notiz `mail.sent`, `mailbox._went_out`), nur über ein verbundenes
   Postfach; **die Kennung vergibt Gmail** (eine eigene `Message-ID` ersetzt es beim Senden, gemessen
   14.12.2026): nach dem Senden hält das ERP **Gmails Nummer sofort fest** (`mail.sent`, eigene Sitzung –
   der Abgleich holt eine eigene Mail nie herein, auch eine an eine blosse Adresse wie Newsletter-Bitte
