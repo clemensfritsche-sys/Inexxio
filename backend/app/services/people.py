@@ -14,10 +14,10 @@ den Schlüssel **im Namen**.
 import re
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, exists, func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import CompanySettings, UserProfile
+from ..models import Address, CompanySettings, UserProfile
 from . import lookup, sites
 from . import phone as tel
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
@@ -320,31 +320,59 @@ def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
     return db.query(UserProfile).filter(func.lower(UserProfile.email) == key).first()
 
 
+#: Was ausser Ziffern in einer getippten Telefonnummer stehen darf, und ab wie vielen Ziffern im Kern sie eine ist.
+_PHONE, PHONE_DIGITS = re.compile(r"[0-9\s+/().-]+"), 6
+
+
+def phone_core(q: str) -> str:
+    """►► **Die Ziffern einer getippten Telefonnummer ohne führende Nullen** ◄◄ – «079 123 45 67», «0041 79 …» und
+    «+41 79 …» treffen dieselbe Nummer. Leer = keine: anderer Text, oder zu kurz («00787» meint eine Objektnummer).
+    Spiegel im Browser: ``lib/ident.phoneCore``."""
+    core = re.sub(r"\(0\)|[^0-9]", "", q).lstrip("0") if _PHONE.fullmatch(q) else ""
+    return core if len(core) >= PHONE_DIGITS else ""
+
+
+def _named(q: str):
+    """Nummer, Vorname, Nachname oder beides zusammen («Max Muster»)."""
+    return lookup.matches(q, UserProfile.object_id, UserProfile.first_name, UserProfile.last_name,
+                          func.concat_ws(" ", UserProfile.first_name, UserProfile.last_name))
+
+
+def matching(q: str):
+    """►►► **Wen meint die Eingabe?** – die EINE Bedingung auf ``UserProfile``, ein reiner Filter. ◄◄◄
+
+    Nummer, Name, E-Mail, Firma (Name oder Nummer, B26), Ort einer gültigen Anschrift, Telefon (``phone_core``).
+    Gelesen von der Personensuche (``search``) und von den Aufträgen (``orders.listing``)."""
+    q = (q or "").strip()
+    if not q:
+        return true()
+    firm = (select(CompanySettings.company_name)
+            .where(CompanySettings.object_id == UserProfile.company_object_id)
+            .correlate(UserProfile).scalar_subquery())
+    town = exists().where(Address.owner_id == UserProfile.id, Address.is_active.is_(True),
+                          lookup.holds(Address.city, q)).correlate(UserProfile)
+    tests = [_named(q), lookup.matches(q, UserProfile.company_object_id, UserProfile.email, firm), town]
+    core = phone_core(q)
+    if core:
+        tests.append(func.regexp_replace(UserProfile.phone, r"\(0\)|\D", "", "g").contains(core))
+    return or_(*tests)
+
+
 def search(db: Session, q: str = "", *, staff: bool = False,
            limit: int = 20) -> list[UserProfile]:
     """►►► **Welche Person ist gemeint?** – die EINE Personensuche. ◄◄◄
 
-    Nummer, Firma (Name oder Nummer), Vorname, Nachname oder E-Mail (``services/lookup``): wer «Muster»
-    oder die Nummer der Muster AG tippt, findet ihre Personen – in jedem Feld, das nach Personen fragt
-    (Gegenpartei, Halter, Empfänger). **Ohne Rollenfilter**; ``staff`` engt auf das
-    Personal ein (die Empfänger einer internen Nachricht).
+    Wer sie trifft, sagt ``matching``: wer «Muster» oder die Nummer der Muster AG tippt, findet ihre Personen – in
+    jedem Feld, das nach Personen fragt (Gegenpartei, Halter, Empfänger). **Treffer im Namen stehen zuerst**, sonst
+    verdrängten neun Personen in Wil den Wilhelm. **Ohne Rollenfilter**; ``staff`` engt auf das Personal ein (die
+    Empfänger einer internen Nachricht).
     """
-    firm = (select(CompanySettings.company_name)
-            .where(CompanySettings.object_id == UserProfile.company_object_id)
-            .scalar_subquery())
-    query = db.query(UserProfile)
+    query = db.query(UserProfile).filter(UserProfile.object_id.isnot(None), matching(q))
     if staff:
         query = query.filter(UserProfile.role.in_(policy.STAFF_ROLES))
-    return (
-        query
-        .filter(UserProfile.object_id.isnot(None),
-                or_(lookup.matches(q, UserProfile.object_id, firm, UserProfile.first_name,
-                                   UserProfile.last_name, UserProfile.email),
-                    lookup.matches(q, UserProfile.company_object_id)))   # die Nummer der Firma (B26)
-        .order_by(UserProfile.object_id.desc())
-        .limit(limit)
-        .all()
-    )
+    if (q or "").strip():
+        query = query.order_by(case((_named(q), 0), else_=1))
+    return query.order_by(UserProfile.object_id.desc()).limit(limit).all()
 
 
 def create_person(db: Session, data, actor: UserProfile) -> UserProfile:

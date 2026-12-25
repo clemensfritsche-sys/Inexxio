@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
@@ -42,9 +43,14 @@ def get(db: Session, object_id: int) -> Order:
 
 
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Order]:
-    """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer oder den Titel trifft."""
-    return (db.query(Order).filter(lookup.matches(q, Order.object_id, Order.title))
-            .order_by(Order.id.desc()).offset(offset).limit(limit).all())
+    """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer, den Titel oder die Person trifft
+    (``people.matching``: Name, Firma, Ort, Telefon). Eine Unterabfrage, kein Join: zwei Anschriften machten aus einem
+    Auftrag sonst zwei Zeilen, und die nächste Seite wiederholte sie."""
+    query = db.query(Order)
+    if (q or "").strip():
+        whose = select(UserProfile.object_id).where(people.matching(q))
+        query = query.filter(or_(lookup.matches(q, Order.object_id, Order.title), Order.party_object_id.in_(whose)))
+    return query.order_by(Order.id.desc()).offset(offset).limit(limit).all()
 
 
 def of_party(db: Session, object_id: int, limit: int = 50) -> list[Order]:

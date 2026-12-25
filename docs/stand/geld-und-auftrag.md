@@ -14,6 +14,10 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 (`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
 (`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
 
+**Gefunden** wird ein Auftrag über Nummer, Titel und seine Person: Name, Firma, Ort, Telefon (`orders.listing` mit
+`people.matching`, siehe ‹CRM›), im Feed, in jedem Referenzfeld und von der KI (`record_labels.numbers`) gleich. An der Person und
+an der fremden Firma stehen ihre Aufträge in der Kachel «Aufträge».
+
 ## E2 – Rechnung stellen
 
 - Vorlage mit Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`,

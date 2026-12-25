@@ -592,7 +592,7 @@ export interface paths {
         };
         /**
          * Search People
-         * @description **Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
+         * @description **Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon
          *     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
          *     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein.
          */
@@ -5372,7 +5372,7 @@ export interface paths {
         };
         /**
          * List Orders
-         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.
+         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft.
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;
@@ -29465,7 +29465,7 @@ export interface operations {
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
-                /** @description Nummer oder Titel (Teil). */
+                /** @description Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon. */
                 q?: string;
                 /** @description Höchstens so viele. */
                 limit?: number;

@@ -1340,7 +1340,7 @@
           "erp"
         ],
         "summary": "Search People",
-        "description": "**Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail\n(``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,\nPartner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein.",
+        "description": "**Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon\n(``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,\nPartner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein.",
         "operationId": "search_people_api_v1_erp_people_get",
         "security": [
           {
@@ -15718,7 +15718,7 @@
           "orders"
         ],
         "summary": "List Orders",
-        "description": "Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.",
+        "description": "Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft.",
         "operationId": "list_orders_api_v1_erp_orders_get",
         "security": [
           {
@@ -15733,11 +15733,11 @@
             "schema": {
               "type": "string",
               "maxLength": 200,
-              "description": "Nummer oder Titel (Teil).",
+              "description": "Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon.",
               "default": "",
               "title": "Q"
             },
-            "description": "Nummer oder Titel (Teil)."
+            "description": "Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon."
           },
           {
             "name": "limit",

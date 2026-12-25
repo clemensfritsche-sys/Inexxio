@@ -118,23 +118,24 @@ SEARCH_LIMIT = 8
 
 def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     """**Ein Datensatz für eine Referenz** – nur die Nummern: Personen und Firmen über ihre
-    eine Suche (``people.search`` · ``sites.search``, nur aktive), Aufträge und Vorlagen über
-    Nummer oder Titel bzw. Name (``lookup.matches``), Stücke über ``pieces_query``. Benannt wird über ``labels`` – EINE Regel für den Namen.
+    eine Suche (``people.search`` · ``sites.search``, nur aktive), Aufträge wie im Feed (``orders.listing``), Vorlagen
+    und Artikel über Nummer oder Name (``lookup.matches``), Stücke über ``pieces_query``. Benannt wird über ``labels`` – EINE Regel für den Namen.
     Ohne Eingabe nichts: eine Referenz wählt man, man blättert sie nicht durch."""
     from . import articles, templates  # spät: articles → documents → record_labels
     q = (q or "").strip()
     if not q:
         return []
-    from . import people
+    from . import orders, people
     found = [u.object_id for u in people.search(db, q, limit=limit)]
     found += [c.object_id for c in sites.search(db, q, limit=limit)]
-    for model, name in ((Order, Order.title), (Template, templates.NAME), (Article, articles.NAME)):
+    found += [o.object_id for o in orders.listing(db, q, limit)]
+    for model, name in ((Template, templates.NAME), (Article, articles.NAME)):
         found += [n for (n,) in db.query(model.object_id).filter(
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
     found += [n for (n,) in pieces_query(db, q, Piece.object_id).order_by(Piece.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))
     exact = [n for n in found if str(n) == lookup.plain(q)]
-    return (exact + [n for n in found if n not in exact])[: limit * 2]
+    return (exact + [n for n in found if n not in exact])[: limit * 3]
 
 
 def pieces_query(db: Session, q: str, *cols: Any):

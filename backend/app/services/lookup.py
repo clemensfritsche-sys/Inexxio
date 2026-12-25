@@ -37,6 +37,11 @@ def plain(query: Any) -> str:
     return bare
 
 
+def holds(col: Any, text: str):
+    """SQL-Bedingung «``col`` enthält ``text``» – ohne Gross-/Kleinschreibung; «%» und «_» sind gewöhnliche Zeichen."""
+    return func.lower(func.coalesce(col, "")).contains(text.lower(), autoescape=True)
+
+
 def matches(query: str, object_id_col: Any, *name_cols: Any):
     """SQL-Bedingung «Objektnummer-Teilstring **oder** Name enthält ``query``».
 
@@ -50,8 +55,7 @@ def matches(query: str, object_id_col: Any, *name_cols: Any):
     q = (query or "").strip()
     if not q:
         return True
-    like = f"%{q.lower()}%"
     number = _NUMBER.fullmatch(plain(q))
-    tests = [func.cast(object_id_col, String).like(f"%{(number[1] or number[2]) if number else q}%")]
-    tests += [func.lower(func.coalesce(c, "")).like(like) for c in name_cols]
+    tests = [holds(func.cast(object_id_col, String), (number[1] or number[2]) if number else q)]
+    tests += [holds(c, q) for c in name_cols]
     return or_(*tests)

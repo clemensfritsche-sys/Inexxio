@@ -12,6 +12,11 @@
   jüngsten zuerst, an der Firma die aller ihrer Personen, je Zeile die Person; zuerst fünf, höchstens 50 (dann verweist ein Satz
   auf die Suche). «Neuer Auftrag» öffnet den einen Entwurf mit vorbelegter Person, an der Firma nur, wenn ihr genau eine zugeordnet
   ist, denn ein Auftrag gehört immer einer Person. Am Personal steht die Kachel nur mit Aufträgen, an der eigenen Gesellschaft nie.
+- **Eine Person findet man über Nummer, Namen (auch «Vorname Nachname»), E-Mail, Firma, Ort einer gültigen Anschrift und Telefon**:
+  EINE Bedingung (`people.matching`), gelesen von der Personensuche (Treffer im Namen zuerst) und von den Aufträgen
+  (`orders.listing`). Beim Telefon zählen nur die Ziffern ohne führende Nullen, ab sechs; darunter meint die Eingabe eine
+  Objektnummer. Die Personenliste im Feed filtert der Browser nach derselben Regel (`lib/ident.phoneMatch`). «%» und «_» sind
+  gewöhnliche Zeichen (`lookup.holds`).
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
   (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter
