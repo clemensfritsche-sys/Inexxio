@@ -112,7 +112,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
       <KtSection id="adressen" title={t('Adressen')}
         text={t('Eine Anschrift für Rechnungen, dazu so viele Lieferadressen, wie Sie brauchen.')}>
         <AddressBook owner={null} account="private" addresses={profile.addresses ?? []}
-          loginEmail={profile.email} mapsKey={mapsKey}
+          loginEmail={profile.email ?? ''} mapsKey={mapsKey}
           onSaved={(u) => qc.setQueryData(['me'], u)} />
       </KtSection>
 
@@ -127,7 +127,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
           onCreate={(nc) => onSave({ new_company: nc })} />
         {profile.company && (
           <AddressBook owner={null} account="business" addresses={profile.addresses ?? []}
-            loginEmail={profile.email} mapsKey={mapsKey}
+            loginEmail={profile.email ?? ''} mapsKey={mapsKey}
             onSaved={(u) => qc.setQueryData(['me'], u)} />
         )}
       </KtSection>

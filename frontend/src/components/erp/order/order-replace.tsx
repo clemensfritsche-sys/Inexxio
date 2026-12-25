@@ -39,7 +39,7 @@ export function ReplaceForm({ order, money, inv, onDone }: { order: Order; money
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht ersetzt.'));
   const ask = async () => { setRefusal(null); return run(() => api.replacePreview(nr, body), fail); };
   const look = async () => { const res = await ask(); if (res) setPapers(res.papers.map((p) => p.html)); };
-  const send = async () => { const res = await ask(); if (res) mail({ paper: 'replace', replace: body, lead: res.lead }); };
+  const send = async () => { const res = await ask(); if (res) mail?.({ paper: 'replace', replace: body, lead: res.lead }); };
   const issue = async () => {
     setRefusal(null);
     const res = await run(() => api.replaceInvoice(nr, body), fail);
@@ -71,7 +71,7 @@ export function ReplaceForm({ order, money, inv, onDone }: { order: Order; money
       <ReferenceField value={reference} onChange={setReference} />
       <PaperButtons word={PAPER_WORDS.replace} busy={busy || !seen} onBack={onDone} halt={seen?.halt}
         send="Ersetzen und senden" issue="Ohne Mail ersetzen" sure="Endgültig ersetzen – Nummern ziehen"
-        onMail={() => void send()} onLook={() => void look()} onIssue={() => void issue()} />
+        onMail={mail && (() => void send())} onLook={() => void look()} onIssue={() => void issue()} />
       {(refusal || held) && <ErrorText msg={(refusal ?? refusalOf(held, 'Nicht ersetzt.'))!.msg} />}
       {papers !== null && <PreviewSheet word={PAPER_WORDS.replace} html={papers} onClose={() => setPapers(null)} />}
     </div>

@@ -9919,6 +9919,11 @@ export interface components {
              */
             may_lock: boolean;
             unsent_to?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Unsent By Mail
+             * @default false
+             */
+            unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
             /**
@@ -10817,6 +10822,11 @@ export interface components {
              */
             may_lock: boolean;
             unsent_to?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Unsent By Mail
+             * @default false
+             */
+            unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
             /**

@@ -246,7 +246,7 @@ function EventBody({ order, money, e, undo, meta }: {
   const undone = e.reversed_by != null;
   const receipt = e.kind === 'payment' && !undone && e.document_object_id != null ? e.document_object_id : null;
   const key = (k: string) => `${k}:${e.id}`;
-  const acts = !undone && (receipt != null || e.can_card_refund || e.can_reverse || e.can_confirm);
+  const acts = !undone && ((receipt != null && sendReceipt) || e.can_card_refund || e.can_reverse || e.can_confirm);
   return (
     <>
       {meta.length > 0 && <span>{meta.join(SEP)}</span>}
@@ -258,7 +258,7 @@ function EventBody({ order, money, e, undo, meta }: {
       )}
       {acts && !form.open?.key.endsWith(`:${e.id}`) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {receipt != null && (
+          {receipt != null && sendReceipt && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => sendReceipt(receipt)}
               data-tip="Eine Mail an die Partei – die Quittung steht schon darin"><Send size={13} /> Quittung senden</button>
           )}

@@ -237,7 +237,8 @@ function MainButton({ order }: { order: Order }) {
   const offer = useOfferPaper(order);
   const key = useMainStep(order);
   if (!money || !key) return null;
-  const direct = key === 'invoice' ? (money.may_issue ? () => offer() : null)
+  // Ohne E-Mail der Partei öffnet er das Formular: dort stellt man das Papier ohne Mail.
+  const direct = !offer ? null : key === 'invoice' ? (money.may_issue ? () => offer() : null)
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
       ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
   return (

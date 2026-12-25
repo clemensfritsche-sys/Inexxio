@@ -284,7 +284,8 @@ export function LockCard({ button, children }: { button: React.ReactNode; childr
 
 /**
  * **Gestellt, aber nicht gesendet** (`services/unsent`) – eine Offerte oder Rechnung, die noch niemand bekam: «Senden»
- * öffnet die Mail an die Partei mit dem Papier darin; «Von Hand übergeben» sagt, dass sie es schon hat.
+ * öffnet die Mail an die Partei mit dem Papier darin (nur, wenn sie eine E-Mail hat); «Von Hand übergeben» sagt, dass sie
+ * es schon hat.
  */
 function Unsent({ doc, to, act, busy }: {
   doc: Doc; to: { object_id: number; name: string }; act: Act; busy: boolean;
@@ -299,10 +300,12 @@ function Unsent({ doc, to, act, busy }: {
   };
   return (
     <>
-      <span className="erp-lab">{to.name} hat dieses Papier noch nicht bekommen.</span>
+      <span className="erp-lab">{to.name} hat dieses Papier noch nicht bekommen.{!doc.unsent_by_mail && ' Ohne E-Mail: als PDF drucken und mitgeben oder per Post schicken.'}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn" onClick={mail}
-          data-tip="Eine Mail an die Partei – das Papier steht schon darin"><Send size={14} /> Senden</button>
+        {doc.unsent_by_mail && (
+          <button type="button" className="erp-actbtn" onClick={mail}
+            data-tip="Eine Mail an die Partei – das Papier steht schon darin"><Send size={14} /> Senden</button>
+        )}
         <button type="button" className="erp-actbtn" disabled={busy}
           data-tip="Gedruckt mitgegeben oder per Post geschickt – dann ist nichts mehr zu senden"
           onClick={() => void act(() => api.handOver(doc.object_id))}><Check size={14} /> Von Hand übergeben</button>

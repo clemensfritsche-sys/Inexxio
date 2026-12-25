@@ -40,11 +40,13 @@ type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & P
  * ►►► **Ein Papier stellen = eine Mail an die Partei, mit dem Papier darin** (Senden U20, E4). ◄◄◄
  * Rechnung, Offerte, Anzahlungs- oder Teilrechnung: es gibt keine zweite Maske – der Entwurf geht in
  * die Eingabe der Person (`lib/mail-draft`), dort heisst «Senden» dann «Freigeben und senden» – erst
- * damit bekommt das Papier seine Nummer.
+ * damit bekommt das Papier seine Nummer. **Ohne E-Mail der Partei** (`MoneyOut.mail` leer) `undefined`: dann stellt man
+ * es ohne Mail und druckt es.
  */
-export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
+export function useOfferPaper(order: Order): ((paper?: PaperMail) => void) | undefined {
   const nav = useErpNav();
   const mail = useOrderMoney(order.object_id)?.mail;
+  if (!mail) return undefined;
   return (p = {}) => {
     const party = order.party;
     const kind = p.paper ?? 'invoice';
@@ -54,7 +56,7 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     offerMail({
       // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
       person: party.object_id, to: [party], subject: draft.word ?? PAPER_WORDS[kind],
-      body: mailText(mail, lead || mail?.leads[kind], name, invoice),
+      body: mailText(mail, lead || mail.leads[kind], name, invoice),
       about: [], documents: [], handgriff, place: party.object_id,
       invoice: { ...draft, order: { object_id: order.object_id, name }, paper: kind,
         ...(kind === 'invoice' ? servicePeriod(order) : { service_from: '', service_to: '' }),
@@ -69,15 +71,16 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
  * Dokument (derselbe Weg wie «Anfragen» an einem Dokument, `lib/mail-draft`); das Papier steht schon, es wird
  * nichts freigegeben.
  */
-export function useSendReceipt(order: Order): (receipt: number) => void {
+export function useSendReceipt(order: Order): ((receipt: number) => void) | undefined {
   const nav = useErpNav();
   const mail = useOrderMoney(order.object_id)?.receipt_mail;
+  if (!mail) return undefined;      // ohne E-Mail: drucken und mitgeben
   return (receipt) => {
     const party = order.party;
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
     offerMail({
-      person: party.object_id, to: [party], subject: `${mail?.receipt ?? 'Quittung'} ${receipt}`,
-      body: mailText(mail, mail?.leads.receipt, name, ''),
+      person: party.object_id, to: [party], subject: `${mail.receipt} ${receipt}`,
+      body: mailText(mail, mail.leads.receipt, name, ''),
       about: [], documents: [{ object_id: receipt, name: `Quittung ${receipt}` }],
     });
     nav?.(party.object_id);
