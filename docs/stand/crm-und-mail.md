@@ -88,7 +88,8 @@
   uns, Zeitpunkt erreicht, keine spätere Nachricht von uns mit demselben Betreff; **überfällig
   nach 2 h** – «beantwortet» ist EINE Abfrage (`communication._ANSWERED`), die je Kandidatin nur
   ihr Anliegen liest; eine Antwort zählt erst, wenn sie draussen ist (nicht wartend, nicht
-  aufgegeben – `mail.gave_up`). **Die Richtung ist eine Tatsache der Nachricht**
+  aufgegeben – `mail.gave_up`). Eine **Anfrage der Website** beantwortet auch, was zum Auftrag aus ihr an die Person hinausging
+  (die Offerte; `_SAME_ORDER`, nur mit `messages.wish`). **Die Richtung ist eine Tatsache der Nachricht**
   (`messages.inbound`, gesetzt, wenn sie entsteht) – nicht die Rolle des Absenders: schreibt ein
   Mitarbeiter von seiner privaten Adresse an das Postfach, kam die Mail von aussen. Intern heisst
   intern (nur Mitarbeitende); was von aussen kam, bekommt die Antwort nach aussen. Die Beteiligten sind **Datensätze**

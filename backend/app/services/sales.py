@@ -256,9 +256,9 @@ def parts(db: Session, lang: str = "de") -> list[Part]:
     return sorted(out, key=lambda p: (p.shelf, p.name.lower(), p.number))
 
 
-def part(db: Session, number: int) -> Optional[Part]:
-    """Ein Teil der Website, auf Deutsch – ``None``, wenn es nicht (mehr) dort steht."""
-    return next((p for p in parts(db) if p.number == number), None)
+def part(db: Session, number: int, lang: str = "de") -> Optional[Part]:
+    """Ein Teil der Website in einer Sprache – ``None``, wenn es nicht (mehr) dort steht."""
+    return next((p for p in parts(db, lang) if p.number == number), None)
 
 
 def picture(db: Session, number: int, view: str, width: int) -> bytes:

@@ -29,7 +29,7 @@ process.env.SITE_ERP = '0';
 const { site, contactEmail } = await import('../src/config/site.mjs');
 const { inquiry } = await import('../src/config/inquiry.mjs');
 const { newsletter } = await import('../src/config/newsletter.mjs');
-const { places, products, shelves } = await import('../src/config/products.mjs');
+const { offers, places, products, shelves } = await import('../src/config/products.mjs');
 const { formVocab } = await import('../src/lib/inquiry-vocab.mjs');
 const { plain, plainIn } = await import('../src/lib/text.mjs');
 const { tFor } = await import('../src/i18n/t.mjs');
@@ -129,7 +129,8 @@ const choices = {
     name: p.name,
     questions: p.questions.map((q) => ({
       id: q.id, short: q.short,
-      options: q.options.map((o) => ({ id: o.id, title: o.title, ...(o.place && { place: o.place }), ...(o.custom && { custom: true }) })),
+      options: q.options.map((o) => ({ id: o.id, title: o.title, ...(o.place && { place: o.place }), ...(o.custom && { custom: true }),
+        ...(offers[p.id]?.[q.id]?.[o.id] && { offer: offers[p.id][q.id][o.id] }) })),
     })),
   }])),
 };

@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 6 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 gebaut für Heukran, Trommel und Teile** (Test), Preise und Artikel fehlen noch | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 7 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (19 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -78,7 +78,7 @@ Jede nützt für sich allein. Die nächste beginnt erst, wenn die vorige fertig 
 
 Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext und die Anleitung auf Papier; der Code kommt später als kleines Schild daneben.
 
-**Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, mit Farbe bei der Trommel | die Kachel «Verkauf» am Artikel | Teile ganz aus dem ERP, mit Katalog, eigener Seite und Anfrage. Es fehlt: Preise und Teile im ERP (Inhaber), Service auf der Website, und dass aus der Anfrage ohne Abtippen eine Offerte wird. Stufe 1 ist damit **nicht fertig**.
+**Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, mit Farbe bei der Trommel | die Kachel «Verkauf» am Artikel | Teile ganz aus dem ERP, mit Katalog, eigener Seite und Anfrage | «Offerte erstellen» an der Anfrage: Person, Titel und Position stehen schon da, bei einem Teil auch der Preis. Es fehlen Preise und Teile im ERP (Inhaber). **Fertig ist Stufe 1 erst**, wenn eine echte Anfrage so zur Offerte wurde und jemand ausser dem Inhaber ein Teil online stellte (Tabelle oben).
 
 **Vom Inhaber beantwortet (25.12.2026):** Der Fahrmischer wird überall besichtigt | die Trommel gibt es in Kundenfarbe | beim Kran bestimmen Kranschiene, Grösse und Funktionsumfang den Preis, eine Liste «nicht dabei» lässt sich nicht sauber ziehen | fehlende Bilder vorerst mit vorhandenen überbrücken | die Trommelgrenzen klären Fachleute.
 
@@ -141,6 +141,8 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E15 | Besichtigung Fahrmischer | überall; kostet die Anfahrt etwas, sagen wir es vorher | entschieden | Inhaber |
 | E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | entschieden | Inhaber |
 | E14 | Weitergeben, Referenz, Baustelle | «Link weitergeben» trägt Teil, Menge und Gerät; Referenz und andere Adresse freiwillig | Vorschlag | N5, N6 |
+| E16 | Anfrage wird Offerte | ein Knopf an der Anfrage öffnet den Entwurf; ein Richtpreis wird nie zum Preis, das Feld bleibt leer | gebaut | Inhaber |
+| E17 | Service auf der Website | vorerst keine Sonderlösung: die normale Anfrage genügt | entschieden | Inhaber |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
 | E9 | Grenze je Bestellung | CHF 2'000 gegen gestohlene Karten | Frage 4 | P7 |
 | E10 | Stripe, TWINT, Gebühren | TWINT früh beantragen, Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
@@ -233,8 +235,10 @@ Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als 
 | 25.12.2026 | Inhalt der Website (A3) | im ERP gepflegt, nicht im Code | Inhaber |
 | 25.12.2026 | Trommelgrenzen | Fachleute bestimmen sie | Inhaber |
 | 25.12.2026 | Farbe der Trommel (B9), Besichtigung (E15), Platzhalterbilder | ja, überall, ja | Inhaber |
+| 25.12.2026 | Anfrage wird Offerte (E16) | ja, jetzt | Inhaber |
+| 25.12.2026 | Service (E17) | keine Sonderlösung im Moment | Inhaber |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105, U106).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U107).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -257,7 +261,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105, U106).
 | Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
 | Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
-Neue Migrationen beginnen bei 292 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
+Neue Migrationen beginnen bei 293 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
 Lücken, die schon heute bestehen und vor Stufe 2 zu sein müssen: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert

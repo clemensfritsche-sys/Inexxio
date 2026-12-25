@@ -112,6 +112,8 @@ class Inquiry:
     place: str = ""
     #: Das Teil, von dessen Seite die Anfrage kommt (Artikelnummer).
     part: Optional[int] = None
+    #: Was gewählt war, als Schlüssel (``messages.wish``) – daraus wird der Entwurf der Offerte (``services/wishes``).
+    wish: dict = field(default_factory=dict)
     #: Die Sprache der Seite – in ihr antworten Meldungen und Bestätigung (``words``).
     lang: str = "de"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -143,22 +145,25 @@ PRODUCTS: dict = json.loads(
 UNSURE = "unsure"
 
 
-def read_choice(form: dict[str, object]) -> tuple[str, str]:
-    """Was jemand zusammengestellt hat: die Zeilen für die Nachricht und der Platz im Verkauf. Beides leer, solange
+def read_choice(form: dict[str, object]) -> tuple[str, str, dict]:
+    """Was jemand zusammengestellt hat: die Zeilen für die Nachricht, der Platz im Verkauf und die Schlüssel (``wish``). Alles leer, solange
     nichts gewählt ist. Unbekanntes fällt still weg – daran scheitert nie eine Anfrage."""
     product = PRODUCTS["products"].get(clean(form.get("product")))
     if product is None:
-        return "", ""
-    lines, place, custom = [], "", False
+        return "", "", {}
+    lines, place, custom, chosen = [], "", False, {}
     for question in product["questions"]:
         given = clean(form.get(f"choice_{question['id']}"))
         option = next((o for o in question["options"] if o["id"] == given), None)
         if option is None and given != UNSURE:
             continue
         lines.append(f"{question['short']}: {option['title'] if option else PRODUCTS['unsure']}")
+        chosen[question["id"]] = given
         place = (option or {}).get("place", place)
         custom = custom or bool((option or {}).get("custom"))
-    return ("\n".join([product["name"], *lines]) if lines else ""), ("" if custom else place)
+    if not lines:
+        return "", "", {}
+    return "\n".join([product["name"], *lines]), ("" if custom else place), {"product": clean(form.get("product")), "choice": chosen}
 
 
 def with_price(db: Session, inq: Inquiry) -> None:
@@ -167,6 +172,8 @@ def with_price(db: Session, inq: Inquiry) -> None:
     part = sales.part(db, inq.part) if inq.part else None
     if part:
         price = f"CHF {grouped(part.price)}" if part.price is not None else "auf Anfrage"
+        if part.price is not None:
+            inq.wish["price"] = str(part.price)
         inq.message += f"\n{part.name}\nPreis auf der Website: {price}"
     span = sales.spans(db).get(inq.place) if inq.place else None
     if span:
@@ -226,11 +233,11 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
     errors: dict[str, str] = {}
     values = {name: clean(form.get(name), multiline=(name == "message")) for name in FIELDS}
     _check_fields(values, errors, msg)
-    choice, place = read_choice(form)
+    choice, place, wish = read_choice(form)
     nr = clean(form.get("part"))
     part = int(nr) if re.fullmatch(r"[1-9][0-9]{8}", nr) else None
     if part:                # Name und Preis kommen aus dem ERP dazu (``with_price``), die Nummer steht in jedem Fall da
-        choice = f"Teil: Artikel {objects.obj_nr(part)}"
+        choice, wish = f"Teil: Artikel {objects.obj_nr(part)}", {"part": part}
     if choice:              # die Wahl IST das Anliegen – der Text dazu ist freiwillig
         if not values["message"]:
             errors.pop("message", None)
@@ -240,7 +247,7 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
     inq = Inquiry(name=values["name"], email=values["email"].lower(), message=values["message"],
                   phone=tel.tidy(values["phone"]) or "", company=values["company"],
                   source=source if SOURCE_RE.match(source) else "/kontakt",
-                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part, lang=lang)
+                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part, wish=wish, lang=lang)
     return inq, errors
 
 
@@ -284,7 +291,7 @@ def record(db: Session, inq: Inquiry, country: Optional[str], *,
     files = store_photos(db, inq) if files is None else files
     msg = Message(sender_object_id=person, channel=dc.company(firm.object_id),
                   subject=SUBJECT, body=_body(inq), at=clock.utcnow(),
-                  created_by=None, attachments=files or None, inbound=True)
+                  created_by=None, attachments=files or None, inbound=True, wish=inq.wish)
     write(db, msg, {"to": [], "cc": [], "bcc": [], "about": []})
     db.flush()
     return msg

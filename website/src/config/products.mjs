@@ -31,6 +31,21 @@ export const shelves = {
   'teile-kran': 'Teil für Krane',
 };
 
+/** Wie eine Antwort als Position der Offerte heisst (nur im ERP zu lesen, darum nicht übersetzt); ohne Wort steht sie nur in der Anfrage. */
+export const offers = {
+  heukran: {
+    stock: { ein: 'Einschienenkran', mehrere: 'Brückenkran', winkel: 'Drehkran' },
+    gut: { heu: 'Greifer für Heu und Stroh', ballen: 'Greifer für Ballen', schwer: 'Greifer für Silage und Mist' },
+    bau: { kurve: 'Schiene mit Kurve oder Steigung' },
+  },
+  trommel: {
+    ladung: { m7: 'Trommel bis 7 m³', m9: 'Trommel 8 oder 9 m³', m10: 'Trommel ab 10 m³' },
+    farbe: { rot: 'Farbe Rot', blau: 'Farbe Blau', gruen: 'Farbe Grün', weiss: 'Farbe Weiss', andere: 'Farbe nach Wunsch' },
+    antrieb: { muede: 'Antrieb instand stellen' },
+    teile: { neu: 'Trichter, Schurre und Rinnen neu' },
+  },
+};
+
 export const products = t('produkte', {
   /** @type {Product} */
   heukran: {

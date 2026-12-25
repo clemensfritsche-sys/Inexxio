@@ -1405,6 +1405,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt wird nichts. */
+  inquiryDraft(messageId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/inquiries/{message_id}/order', { path: { message_id: messageId } }, req);
+  }
+
   /** Die Aufträge einer Person oder einer Firma (die aller ihrer Personen) – der jüngste zuerst, höchstens 50. */
   partyOrders(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/records/{object_id}/orders', { path: { object_id: objectId } }, req);

@@ -20,7 +20,7 @@ from . import record_labels
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
 WORDS = {"currency": "Währung", 
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
-    "bcc": "Bcc", "belongs_to": "Gehört zu", "body": "Text", "business": "Für die Firma",
+    "bcc": "Bcc", "belongs_to": "Gehört zu", "inquiry": "Aus der Anfrage", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
     "company_object_id": "Firma", "count": "Anzahl", "country": "Land", "day": "Tag", "deadline": "Frist aus",
     "device": "Gerät", "document": "Dokument", "documents": "Dokumente", "due": "Fertig bis", "holder": "Ort",

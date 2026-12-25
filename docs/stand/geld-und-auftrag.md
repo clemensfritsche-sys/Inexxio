@@ -141,6 +141,12 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 
 ## E4 – Offerte, Zusage, Anzahlung, Schlussrechnung
 
+- **Aus einer Anfrage der Website** (`services/wishes`): «Offerte erstellen» an der Nachricht öffnet den Entwurf des Auftrags mit
+  Person, Titel, Vorlage und Position (`GET /erp/inquiries/{id}/order`); die Anfrage steht daneben. Die Wahl hält `messages.wish`
+  (Schlüssel; `{}` = nur Text), die Wörter der Position `offers` in `website/src/config/products.mjs`. Ein Teil bringt den Preis, den
+  der Kunde sah, netto; **aus einem Richtpreis wird nie ein Preis**, das Feld bleibt leer und «Anlegen» wartet. Vorlage: die zuletzt für
+  eine solche Anfrage gewählte, sonst die einzige mit Offerte, sonst wählt der Mensch. `OrderIn.inquiry` hängt die Anfrage
+  samt Fotos an den Auftrag, **je Anfrage genau einer** (Sperre `locks.INQUIRY`).
 - **Hat die Partei keine E-Mail**, sagt der Server keinen Mailtext (`MoneyOut.mail` und `receipt_mail` leer): dann ist «Ohne Mail stellen»
   der eine schwarze Knopf, die Seite des Papiers bietet nur «Von Hand übergeben» (`unsent_by_mail`), und die Offerte nennt keinen Link,
   sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Die Zusage erfasst das Büro.

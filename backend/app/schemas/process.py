@@ -91,12 +91,32 @@ class OrderIn(BaseModel):
     deadline: Optional[int] = Field(None, description=(
         f"{_NR} des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; "
         "leer = keine."))
+    inquiry: Optional[int] = Field(None, ge=1, description=(
+        "Die Nummer der Anfrage der Website (Nachricht), aus der er entsteht – sie steht dann auch am Auftrag, und die "
+        "Offerte beantwortet sie; leer = keine."))
     lines: list[LineIn] = Field(default_factory=list, max_length=50, description=(
         "Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = "
         "später am Auftrag."))
     currency: Optional[Literal["CHF", "EUR"]] = Field(None, description=(
         "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie "
         "mit Positionen Pflicht."))
+
+
+class InquiryLineOut(BaseModel):
+    """Eine Position, wie sie im Entwurf steht."""
+    kind: str = Field("goods", description="Ware oder Arbeit – änderbar im Entwurf.")
+    text: str = Field(description="Die Bezeichnung.")
+    quantity: str = Field("1", description="Die Menge.")
+    price: str = Field(description="Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis.")
+
+
+class InquiryDraftOut(BaseModel):
+    """Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt ist noch nichts."""
+    party: int = Field(description=f"{_NR} der anfragenden Person.")
+    title: str = Field(description="Vorschlag für den Titel; leer = keiner.")
+    template: Optional[int] = Field(None, description=f"{_NR} der vorgeschlagenen Vorlage; leer = bitte wählen.")
+    lines: list[InquiryLineOut] = Field(description="Die Positionen; leer = nur Text.")
+    text: str = Field(description="Was der Kunde schrieb und wählte.")
 
 
 class PartyOrderOut(BaseModel):

@@ -102,8 +102,9 @@ function listed(raw: unknown): number {
  */
 export interface CaptureActions {
   openDraft: (d: DraftFromHandgriff) => void;
-  /** Den Auftrags-Entwurf mit Werten öffnen – «Starten» an einer Frist (E14); nur im Feed. */
-  startOrder?: (values: Record<string, string>) => void;
+  /** Den Auftrags-Entwurf mit Werten öffnen – «Starten» an einer Frist (E14); nur im Feed.
+   *  Mit `lines` kommen Positionen mit – «Offerte erstellen» an einer Anfrage der Website. */
+  startOrder?: (values: Record<string, string>, lines?: Record<string, unknown>[]) => void;
 }
 
 export const CaptureContext = createContext<CaptureActions | null>(null);

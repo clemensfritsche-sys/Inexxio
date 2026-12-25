@@ -5720,6 +5720,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/inquiries/{message_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inquiry Draft
+         * @description Der Entwurf eines Auftrags aus einer Anfrage der Website – Person, Titel, Position; angelegt wird nichts.
+         */
+        get: operations["inquiry_draft_api_v1_erp_inquiries__message_id__order_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}": {
         parameters: {
             query?: never;
@@ -11900,6 +11920,65 @@ export interface components {
             uses: number[];
         };
         /**
+         * InquiryDraftOut
+         * @description Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt ist noch nichts.
+         */
+        InquiryDraftOut: {
+            /**
+             * Party
+             * @description Objektnummer (9-stellig) der anfragenden Person.
+             */
+            party: number;
+            /**
+             * Title
+             * @description Vorschlag für den Titel; leer = keiner.
+             */
+            title: string;
+            /**
+             * Template
+             * @description Objektnummer (9-stellig) der vorgeschlagenen Vorlage; leer = bitte wählen.
+             */
+            template?: number | null;
+            /**
+             * Lines
+             * @description Die Positionen; leer = nur Text.
+             */
+            lines: components["schemas"]["InquiryLineOut"][];
+            /**
+             * Text
+             * @description Was der Kunde schrieb und wählte.
+             */
+            text: string;
+        };
+        /**
+         * InquiryLineOut
+         * @description Eine Position, wie sie im Entwurf steht.
+         */
+        InquiryLineOut: {
+            /**
+             * Kind
+             * @description Ware oder Arbeit – änderbar im Entwurf.
+             * @default goods
+             */
+            kind: string;
+            /**
+             * Text
+             * @description Die Bezeichnung.
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge.
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Price
+             * @description Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis.
+             */
+            price: string;
+        };
+        /**
          * InsideOut
          * @description Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau.
          */
@@ -13617,6 +13696,11 @@ export interface components {
              */
             planned: boolean;
             /**
+             * Offer
+             * @default false
+             */
+            offer: boolean;
+            /**
              * Pending
              * @default false
              */
@@ -14979,6 +15063,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine.
              */
             deadline?: number | null;
+            /**
+             * Inquiry
+             * @description Die Nummer der Anfrage der Website (Nachricht), aus der er entsteht – sie steht dann auch am Auftrag, und die Offerte beantwortet sie; leer = keine.
+             */
+            inquiry?: number | null;
             /**
              * Lines
              * @description Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = später am Auftrag.
@@ -31148,6 +31237,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyOrderOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inquiry_draft_api_v1_erp_inquiries__message_id__order_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDraftOut"];
                 };
             };
             /** @description Validation Error */

@@ -16889,6 +16889,54 @@
         }
       }
     },
+    "/api/v1/erp/inquiries/{message_id}/order": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Inquiry Draft",
+        "description": "Der Entwurf eines Auftrags aus einer Anfrage der Website – Person, Titel, Position; angelegt wird nichts.",
+        "operationId": "inquiry_draft_api_v1_erp_inquiries__message_id__order_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}": {
       "get": {
         "tags": [
@@ -31144,6 +31192,87 @@
         "title": "IncludeIn",
         "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."
       },
+      "InquiryDraftOut": {
+        "properties": {
+          "party": {
+            "type": "integer",
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) der anfragenden Person."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Vorschlag für den Titel; leer = keiner."
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template",
+            "description": "Objektnummer (9-stellig) der vorgeschlagenen Vorlage; leer = bitte wählen."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InquiryLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Die Positionen; leer = nur Text."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Was der Kunde schrieb und wählte."
+          }
+        },
+        "type": "object",
+        "required": [
+          "party",
+          "title",
+          "lines",
+          "text"
+        ],
+        "title": "InquiryDraftOut",
+        "description": "Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt ist noch nichts."
+      },
+      "InquiryLineOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Ware oder Arbeit – änderbar im Entwurf.",
+            "default": "goods"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Die Bezeichnung."
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "Die Menge.",
+            "default": "1"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price",
+            "description": "Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "price"
+        ],
+        "title": "InquiryLineOut",
+        "description": "Eine Position, wie sie im Entwurf steht."
+      },
       "InsideOut": {
         "properties": {
           "use": {
@@ -34495,6 +34624,11 @@
             "title": "Planned",
             "default": false
           },
+          "offer": {
+            "type": "boolean",
+            "title": "Offer",
+            "default": false
+          },
           "pending": {
             "type": "boolean",
             "title": "Pending",
@@ -37171,6 +37305,19 @@
             ],
             "title": "Deadline",
             "description": "Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine."
+          },
+          "inquiry": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inquiry",
+            "description": "Die Nummer der Anfrage der Website (Nachricht), aus der er entsteht – sie steht dann auch am Auftrag, und die Offerte beantwortet sie; leer = keine."
           },
           "lines": {
             "items": {

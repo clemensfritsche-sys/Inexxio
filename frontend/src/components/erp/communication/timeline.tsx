@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, MailOpen, MailX, Megaphone, MoreHorizontal, Newspaper, Paperclip, Reply, Undo2, type LucideIcon } from 'lucide-react';
+import { Clock, ExternalLink, FileCheck, FileText, Loader2, LockKeyhole, MailOpen, MailX, Megaphone, MoreHorizontal, Newspaper, Paperclip, Reply, Undo2, type LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -17,6 +17,7 @@ import type { Message } from '@/types';
 import { DELIVERIES, ICON_BTN, Person, kindIcon } from '@/components/erp/communication/shared';
 import { ErrorText } from '@/components/erp/hints';
 import { SEP, joined } from '@/lib/words';
+import { useCapture } from '@/components/erp/capture/capture-context';
 
 // ─── Eine Zeile im Verlauf ──────────────────────────────────────────────────
 // Der Verlauf selbst – in Seiten, mit Dokumenten und Änderungen – ist `components/erp/history.tsx`.
@@ -379,10 +380,11 @@ export function MessageRow({ m, at, mirror, onReply, onDone }: {
         <MailFoot m={m} />
         {m.answered_apart && <span className="erp-lab">Persönlich beantwortet von {m.answered_apart}.</span>}
         {m.house_before && <HouseBefore />}
-        {((onReply && !m.ours) || (onDone && open)) && (
+        {((onReply && !m.ours) || (onDone && open) || m.offer) && (
           <div className="erp-ev-acts">
             {onReply && !m.ours && (
               <button type="button" className="erp-linkbtn erp-ev-reply" onClick={() => onReply(m)}><Reply size={15} aria-hidden />Antworten</button>)}
+            {m.offer && <OfferButton m={m} />}
             {onDone && open && <button type="button" className="erp-linkbtn" onClick={() => onDone(m)}>Erledigt ohne Antwort</button>}
           </div>
         )}
@@ -391,6 +393,24 @@ export function MessageRow({ m, at, mirror, onReply, onDone }: {
         {original && <Original id={`message-${m.id}`} load={(pictures) => api.messageOriginal(m.id, pictures)} onClose={() => setOriginal(false)} />}
       </div>
     </Entry>
+  );
+}
+
+/** ►► **Aus einer Anfrage der Website wird eine Offerte** ◄◄ – öffnet den Entwurf des Auftrags mit dem, was der Kunde wählte. */
+function OfferButton({ m }: { m: Message }) {
+  const capture = useCapture();
+  const { busy, error, run } = useAction('Der Entwurf liess sich nicht öffnen.');
+  if (!capture?.startOrder) return null;
+  const start = () => run(async () => {
+    const d = await api.inquiryDraft(m.id);
+    capture.startOrder?.({ inquiry: String(m.id), party: String(d.party), title: d.title,
+      ...(d.template ? { template: String(d.template) } : {}) }, d.lines.map((l) => ({ ...l })));
+  });
+  return (
+    <>
+      <button type="button" className="erp-linkbtn erp-ev-reply" disabled={busy} onClick={() => void start()}><FileText size={15} aria-hidden />Offerte erstellen</button>
+      {error && <ErrorText msg={error} />}
+    </>
   );
 }
 

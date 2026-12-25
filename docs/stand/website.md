@@ -107,6 +107,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   **Die Wahl geht mit der Anfrage**: `product` und `choice_<frage>`; der Server schreibt sie auf Deutsch in die Nachricht, dazu
   den Richtpreis von heute (`inquiry.read_choice` · `with_price`, Liste `assets/website_products.json`, erzeugt von
   `export-erp.mjs`). Unbekanntes fällt weg, ein Fehler beim Preis hält die Anfrage nie auf. Mit einer Wahl ist das Anliegen freiwillig.
+  Im ERP wird daraus mit einem Knopf der Entwurf einer Offerte (`docs/stand/geld-und-auftrag.md` E4).
   Eine Antwort mit `paint` färbt das Bild um (Trommel in Kundenfarbe): ein SVG-Filter trifft nur, was rot ist, das graue Fahrgestell bleibt.
 - **Teile aus dem ERP** (`PartShelf.astro` · `scripts/parts.ts` · `lib/parts.mjs`): Der Katalog auf Verschleissteile und der Abschnitt
   «Ersatzteile für Ihren Kran» auf Kranservice holen `GET /api/v1/public/parts?lang=`; was im ERP gespeichert ist, steht wenige

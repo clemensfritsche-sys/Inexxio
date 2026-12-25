@@ -24,17 +24,20 @@
             {
               "id": "ein",
               "title": "Ein langer Heustock",
-              "place": "heukran-schiene"
+              "place": "heukran-schiene",
+              "offer": "Einschienenkran"
             },
             {
               "id": "mehrere",
               "title": "Mehrere Heustöcke",
-              "place": "heukran-bruecke"
+              "place": "heukran-bruecke",
+              "offer": "Brückenkran"
             },
             {
               "id": "winkel",
               "title": "Auch verwinkelte Stellen",
-              "place": "heukran-drehkran"
+              "place": "heukran-drehkran",
+              "offer": "Drehkran"
             }
           ]
         },
@@ -44,15 +47,18 @@
           "options": [
             {
               "id": "heu",
-              "title": "Loses Heu oder Stroh"
+              "title": "Loses Heu oder Stroh",
+              "offer": "Greifer für Heu und Stroh"
             },
             {
               "id": "ballen",
-              "title": "Ballen"
+              "title": "Ballen",
+              "offer": "Greifer für Ballen"
             },
             {
               "id": "schwer",
-              "title": "Silage oder Mist"
+              "title": "Silage oder Mist",
+              "offer": "Greifer für Silage und Mist"
             }
           ]
         },
@@ -71,7 +77,8 @@
             {
               "id": "kurve",
               "title": "Mit Kurve oder Steigung",
-              "custom": true
+              "custom": true,
+              "offer": "Schiene mit Kurve oder Steigung"
             }
           ]
         }
@@ -87,17 +94,20 @@
             {
               "id": "m7",
               "title": "Bis 7 m³",
-              "place": "trommel-bis-7"
+              "place": "trommel-bis-7",
+              "offer": "Trommel bis 7 m³"
             },
             {
               "id": "m9",
               "title": "8 oder 9 m³",
-              "place": "trommel-7-bis-9"
+              "place": "trommel-7-bis-9",
+              "offer": "Trommel 8 oder 9 m³"
             },
             {
               "id": "m10",
               "title": "10 m³ und mehr",
-              "place": "trommel-ueber-9"
+              "place": "trommel-ueber-9",
+              "offer": "Trommel ab 10 m³"
             }
           ]
         },
@@ -107,23 +117,28 @@
           "options": [
             {
               "id": "rot",
-              "title": "Rot"
+              "title": "Rot",
+              "offer": "Farbe Rot"
             },
             {
               "id": "blau",
-              "title": "Blau"
+              "title": "Blau",
+              "offer": "Farbe Blau"
             },
             {
               "id": "gruen",
-              "title": "Grün"
+              "title": "Grün",
+              "offer": "Farbe Grün"
             },
             {
               "id": "weiss",
-              "title": "Weiss"
+              "title": "Weiss",
+              "offer": "Farbe Weiss"
             },
             {
               "id": "andere",
-              "title": "Andere Farbe"
+              "title": "Andere Farbe",
+              "offer": "Farbe nach Wunsch"
             }
           ]
         },
@@ -137,7 +152,8 @@
             },
             {
               "id": "muede",
-              "title": "Verliert Öl, ist laut"
+              "title": "Verliert Öl, ist laut",
+              "offer": "Antrieb instand stellen"
             }
           ]
         },
@@ -151,7 +167,8 @@
             },
             {
               "id": "neu",
-              "title": "Gleich mit ersetzen"
+              "title": "Gleich mit ersetzen",
+              "offer": "Trichter, Schurre und Rinnen neu"
             }
           ]
         }

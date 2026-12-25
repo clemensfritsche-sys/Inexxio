@@ -51,6 +51,8 @@ export const qk = {
   piece: (id: number) => key('piece', id),
   /** Die Aufträge einer Person oder Firma – im Bereich «order»: jedes Schreiben an einem Auftrag lädt sie nach. */
   partyOrders: (id: number) => key('order', 'party', id),
+  /** Die Anfrage der Website, aus der ein Auftrag entsteht. */
+  inquiry: (message: number) => key('order', 'inquiry', message),
   orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),

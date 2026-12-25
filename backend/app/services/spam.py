@@ -153,7 +153,7 @@ def hold(db: Session, inq: inquiry.Inquiry, country: Optional[str], verdict: Fin
     firm = inquiry.company_for(db, country)
     payload = {"name": inq.name, "email": inq.email, "message": inq.message, "phone": inq.phone,
                "company": inq.company, "source": inq.source, "newsletter": inq.newsletter,
-               "lang": inq.lang,
+               "lang": inq.lang, "wish": inq.wish,
                "known": people.by_email(db, _key(inq.email)) is not None, "files": [] if verdict.auto else inquiry.store_photos(db, inq),
                "reason": verdict.reason}
     held = log.event(db, HELD, firm.object_id, payload)
@@ -235,7 +235,8 @@ def _release_one(db: Session, h: Held) -> int:
     inq = inquiry.Inquiry(name=p.get("name", ""), email=p.get("email", ""),
                           message=p.get("message", ""), phone=p.get("phone", ""),
                           company=p.get("company", ""), source=p.get("source", "/kontakt"),
-                          newsletter=bool(p.get("newsletter")), lang=inquiry.lang_of(p.get("lang")))
+                          newsletter=bool(p.get("newsletter")), lang=inquiry.lang_of(p.get("lang")),
+                          wish=dict(p.get("wish") or {}))
     firm = sites.by_object_id(db, h.company)
     if firm is None:
         raise Conflict(f"Die Gesellschaft «{h.company}» gibt es nicht mehr – die Anfrage lässt "
