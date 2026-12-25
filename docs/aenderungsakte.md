@@ -132,6 +132,7 @@ Stand: 09.11.2026
 | U99 | Produkte: fünf Stufen, Betreuung, Rückgabe (25.12.2026) | Begonnen wird mit Stufe 1 der fünf Stufen; betreuen dürfen alle mit Zugang zum ERP; Rückgabe 14 Tage, unbenutzte Lagerware, für alle | entschieden, noch nicht gebaut (`docs/konzept/produkte.md`) |
 | U100 | Produkte: Wann entsteht der Auftrag? (25.12.2026) | Zuerst das Geld, dann der Auftrag. Bezahltes Geld führt immer zu einem Auftrag. Vom Inhaber den Fachleuten übertragen | entschieden, noch nicht gebaut (`docs/history/2026-12-25-produkte-runde-2.md`) |
 | U101 | Produkte: Schild (25.12.2026) | `id.inexxio.com/<Stück>/<sechs Zeichen>`, nicht geheim, nie geändert; alles Wichtige im Klartext auf Metall. Vom Inhaber den Fachleuten übertragen | entschieden, noch nicht gebaut; vor dem ersten Schild muss die Domain gesichert sein |
+| U102 | Produkte, Runde 2 (25.12.2026) | «Glut und Frost» laut auf Startseite und Werbung, im Katalog ein warmer Schein; Kranpreis als Spanne; Besichtigung gratis in der ganzen Schweiz; Geld zurückgeben und Rechnungen freigeben dürfen alle mit Zugang zum ERP (jede Person erhält «Büro», ändert G9 vom 22.12.2026 in der Wirkung); Porto der Rückgabe zahlt der Kunde, bei unserem Fehler wir | entschieden, noch nicht umgesetzt (`docs/konzept/produkte.md`) |
 
 ## 3. Vorschläge: Entscheid offen
 
