@@ -14,7 +14,7 @@ Stand: 09.11.2026
 | E1 | Gutschrift-Nummer (4a) | Bleibt am Beleg – dort sichert die Datenbank, dass keine Nummer doppelt vorkommt. |
 | E2 | Lieferantenrechnung nach dem Buchen ersetzen (Befund F1) | Bleibt vorerst, wie es ist. |
 | E3 | Arztzeugnis geht beim Nachreichen zur KI (Befund F3) | Bleibt so. |
-| E4 | Umlagern und Inventur ohne Auftrag | **Bewusst nicht möglich.** Jede Bewegung eines Stücks geht durch einen Auftrag. |
+| E4 | Umlagern und Inventur ohne Auftrag | ~~Bewusst nicht möglich. Jede Bewegung eines Stücks geht durch einen Auftrag.~~ **Überholt durch U89** (25.12.2026): «Umlagern» gibt es, zum Kunden bei offener Arbeit oder fehlendem Geld nur mit Grund. |
 | E5 | Eine E-Mail-Adresse je Person | Bleibt so. |
 | E6 | Verlauf einer Firma wandert mit der Person, wenn sie die Stelle wechselt | Bleibt so. |
 | E7 | Zwei-Faktor-Anmeldung für den Admin | **Bewusst nicht.** |
@@ -117,6 +117,13 @@ Stand: 09.11.2026
 | U84 | Sprache der Dokumente (24.12.2026) | **Variante C**: was an Kunden geht, gibt es in de, fr, en und it. Ein Papier hat genau eine Sprache, fest ab dem Ausstellen; Lohn, Bücher und Internes bleiben deutsch; Positionen übersetzt niemand von selbst; bei Rechtstexten gilt die deutsche Fassung. Der Inhaber liest die Übersetzungen gegen, bevor sie in Produktion gehen | umgesetzt am 24.12.2026, Gegenlesen offen |
 | U85 | PDF eines Papiers (24.12.2026) | **Variante A**: «Als PDF speichern» lädt ein echtes PDF vom Server, auf jedem Gerät gleich; kein Anhang an der Mail (B) und kein eigener PDF-Dienst (C). Löst den Entscheid «kein PDF-Generator» vom 25.10.2026 ab | umgesetzt am 24.12.2026 |
 | U86 | Alle Mails an einem Ort (25.12.2026) | **Variante B**: das ERP ist der eine Ort für Mails, auch für das persönliche Postfach einer Person. Kein Zeichen = alle sehen es; «Nur du» = nur persönliche Adressen waren beteiligt, auch weitere Admins sehen es nicht; «Vertraulich» = von Hand gewählte Personen und die Admins. **Beides lässt sich jederzeit wieder für alle öffnen**, danach steht es überall (Verlauf, Suche, Aufgaben, KI). Was der Filter aussortiert, ist unter «Übrige Mails» zu sehen, ohne gespeichert zu werden. Löst «Persönliche Postfächer gibt es nicht» ab | Umgesetzt am 25.12.2026 in zwei Paketen (`docs/history/2026-12-25-mail-reparieren.md`, `docs/history/2026-12-25-mail-ein-ort.md`) |
+| U87 | Nachfassen (25.12.2026) | **Einmal nach 10 Tagen**: Ist die Offerte dann noch offen und gab es seither keinen Kontakt, steht am Auftrag eine Aufgabe «Nachfragen» für das Büro. Ein Kontakt vor dem zehnten Tag zählt nicht. An die Kundschaft geht nichts von selbst | umgesetzt am 25.12.2026 (`docs/history/2026-12-25-paket-elf-punkte.md`, wie U88 bis U93) |
+| U88 | Kunden ohne E-Mail (25.12.2026) | Das Büro kann sie anlegen, wenn Telefon oder Anschrift da ist; Personal braucht immer eine E-Mail. Ohne E-Mail keine Anmeldung, keine Mail, kein Link: Papiere gehen gedruckt, die Zusage erfasst das Büro. Die erste E-Mail trägt das Büro nach, eine vorhandene ändert oder leert nur der Admin. Zusammengeführt wird nie | umgesetzt am 25.12.2026 |
+| U89 | Umlagern zum Kunden (25.12.2026) | Bei offener Arbeit oder fehlendem Geld nur mit Grund und Namen. Gut abschliessen zum Kunden geht nicht, solange Zusage oder verlangte Anzahlung fehlt oder der Auftrag storniert oder widerrufen ist. Löst E4 ab | umgesetzt am 25.12.2026 |
+| U90 | Unterlagen am Arbeitsschritt (25.12.2026) | PDF, Bild, 3D-Modell und Video (MP4) stehen an der Vorlage und öffnen sich am Schritt, immer nach der Fassung des Auftrags. Montage-Animationen sind Videos (**Variante 2**, als Versuch); eine Animation im ERP selbst erst nach dem Praxistest | umgesetzt am 25.12.2026, Praxistest offen |
+| U91 | Prüfprotokoll (25.12.2026) | Je Stück ein eigenes, mit freiwilligem «gültig bis»; es gilt das jüngste | umgesetzt am 25.12.2026 |
+| U92 | Fristen und Bezeichnung (25.12.2026) | An Person und Firma zählt jedes Papier mit «gültig bis» einzeln, bis ein Mensch «Abgelöst durch …» oder «Nicht mehr erinnern» wählt. Ein Stück darf eine freie Bezeichnung tragen, unsere Nummer bleibt | umgesetzt am 25.12.2026 |
+| U93 | Service-Vertrag auf der Website (25.12.2026) | **Kürzen**: er nennt nur, was es gibt | umgesetzt am 25.12.2026 |
 
 ## 3. Vorschläge: Entscheid offen
 

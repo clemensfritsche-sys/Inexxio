@@ -27,6 +27,10 @@ gehört hierher, bis er behoben ist.
 | Vermietung: eigene Angaben an der Offerte (Mietzeitraum, wer versichert, Selbstbehalt), der Preis je Zeitraum neben dem Knopf zum Annehmen, bei Privaten Kündigung auf je drei Monate (AGB Ziff. 14.1) | die erste Vermietung; bis dahin im Text der Position |
 | Persönliches Postfach: Übernahme durch den Admin mit Grund und Eintrag im Log, Übergabe beim Austritt, eine Seite Reglement für Mitarbeitende, Satz in der Personalinformation | bevor eine zweite Person ihr Postfach verbindet |
 | Schreibt eine Person aus Gmail mit der Gesellschaft im Cc und holt deren Postfach zuerst ab, merkt sich die Nachricht nur das persönliche Postfach: Anhänge und Gmail-Link hängen dann an ihm | bevor eine Person mit eigenem Postfach austritt |
+| Unterlagen am Schritt auf echtem iPhone und Android durchspielen: MP4, MOV, HEVC, PDF mit zwei Seiten, 3D-Modell, Video von 25 MB im Mobilnetz | bevor die erste Vorlage mit Video in die Halle geht |
+| «Rechnungs-E-Mail» an der Geschäftsadresse wird gespeichert und angezeigt, beim Senden aber nicht verwendet: verwenden oder entfernen | Entscheid des Inhabers |
+| Telefonnummer ohne Landesvorwahl gilt beim Anlegen immer als Schweizer Nummer, auch bei Anschrift im Ausland | die erste falsch erfasste Nummer |
+| Abschluss-Ansicht: rund 15 Abfragen je Stück mit Prüfprotokoll | Lose mit sehr vielen Stücken |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
 | Rechnung geht aus dem Postfach der richtigen Gesellschaft | bevor das zweite Postfach verbunden wird |
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
@@ -79,14 +83,15 @@ gehört hierher, bis er behoben ist.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
+## Vorlagen: Befund (T9)
+Gefunden am 25.12.2026, nachgestellt. Wartet Fassung 2 wegen einer geänderten Prüfung auf die zweite Person und wird Fassung 3 mit derselben
+Prüfung freigegeben, gilt Fassung 3 sofort, ohne Bestätigung: `template.version_states` und `templates.needs_second` vergleichen mit der
+vorherigen statt mit der zuletzt gültigen Fassung. Die Behebung ist klein, kann aber schon geltende Fassungen auf «wartet» setzen. Entscheid
+des Inhabers.
+
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
-Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeile früher, sie besteht schon heute.
-- **Ware geht ohne Geld hinaus:** «Abschliessen» fragt weder Zusage noch Anzahlung noch Storno, wenn die Vorlage keine Schritte hat
-  (`services/finish.finish`); nur die Aufgabe verschwindet. Der Lieferschein geht mit. Behebung: `finish` fragt `offers.order_lock`, sobald
-  das Stück an die Partei geht.
-- **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
-  ob es das darf.
+Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
 - **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
 
