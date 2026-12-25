@@ -4,7 +4,8 @@ Fähigkeit»). ◄◄◄
 An einer eigenen Gesellschaft legt der Admin fest, welche Fähigkeit einen Nachweis braucht und welche Art von
 Dokument ihn trägt (``company_settings.proof_skills``: ``[{skill, art}]`` – etwa «Schweissen» ↔
 «Schweisszeugnis»). **Gültig an Tag d** ist eine solche Fähigkeit für eine Person, die sie hat, wenn an ihr ein
-Dokument dieser Art hängt (Referenz an der Person), nicht gelöscht, freigegeben am oder vor d, «gültig bis» ≥ d.
+Dokument dieser Art hängt (Referenz an der Person), nicht gelöscht, freigegeben am oder vor d, «gültig bis» ≥ d
+(ohne Datum gilt es unbefristet).
 Eine Fähigkeit ohne Eintrag gilt, wie bisher, immer.
 
 * **Keine Aufgabe ohne Nachweis** (``unfit``): wem heute jede Fähigkeit eines Schritts fehlt, dem wird seine
@@ -82,7 +83,7 @@ def set_rules(db: Session, actor: UserProfile, company: int, raw: Any) -> Compan
 
 @dataclass(frozen=True)
 class Proof:
-    """Ein Nachweis an einer Person: Art, ab wann (freigegeben), bis wann."""
+    """Ein Nachweis an einer Person: Art, ab wann (freigegeben), bis wann (ohne Datum: ``date.max``)."""
 
     art: str
     since: date
@@ -98,9 +99,9 @@ def proofs_of(db: Session, person_object_ids: Iterable[int], arts: Iterable[str]
     rows = (db.query(DocumentRef.object_id, Document.art, Document.created_at, Document.valid_until)
             .join(Document, Document.id == DocumentRef.document_id)
             .filter(DocumentRef.object_id.in_(ids), DocumentRef.is_active.is_(True), Document.deleted_at.is_(None),
-                    Document.art.in_(kinds), Document.valid_until.isnot(None)).all())
+                    Document.art.in_(kinds)).all())
     for oid, art, at, until in rows:
-        out[oid].append(Proof(art, clock.local_day(at), until))
+        out[oid].append(Proof(art, clock.local_day(at), until or date.max))
     return out
 
 

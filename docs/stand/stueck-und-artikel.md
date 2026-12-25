@@ -122,7 +122,7 @@
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);
-- **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne gültigen Nachweis kein
+- **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne Datum gilt er ab der Ablage unbefristet; ohne gültigen Nachweis kein
   Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
   `services/proofs`);
 - **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position,
@@ -134,9 +134,10 @@
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
-- **Fristen** aus `documents.valid_until` (je Ding und Art das längste, Vorlauf und Vorlage am Artikel, Aufgabe
-  `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern» mit Grund
-  nur für dieses Datum), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
+- **Fristen** aus `documents.valid_until` (am Stück je Art das längste; an Person und Firma jedes Papier, bis «Abgelöst
+  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; Vorlauf und Vorlage am
+  Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
+  mit Grund, beides nur für dieses Datum und dasselbe Ereignis `deadline.dropped`), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
 - **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf;
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit

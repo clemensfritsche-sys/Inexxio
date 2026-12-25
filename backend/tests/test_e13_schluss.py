@@ -5,7 +5,7 @@ unterscheiden."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from html import escape
 from types import SimpleNamespace
 from decimal import Decimal
@@ -21,7 +21,7 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
+from app.services import articles, attachments, deadlines, documents, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import fill_conformity, house, new_person, party
 from tests.runner import session
@@ -272,6 +272,27 @@ def test_r47_without_proof_no_task_and_a_finding_holds_the_finish(db, staff):
         proofs.confirm(db, worker, order, found[0].fact, "selbst")
     proofs.confirm(db, staff, order, found[0].fact, "Naht geprüft")
     assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
+
+
+def test_a_proof_without_a_date_holds_from_the_day_it_is_filed(db, staff):
+    """Ohne «gültig bis» gilt ein Nachweis unbefristet – ab der Ablage, nicht rückwirkend. Und wer die Frist des alten
+    Ausweises ablöst, macht frühere Arbeit nicht zum Befund."""
+    worker = new_person(db, "employee", first_name="Werner", last_name="Bauer")
+    worker.competences = ["Bauen"]
+    db.flush()
+    file = lambda name: documents.file(db, raw=f"%PDF-1.4 {name}".encode(), filename="z.pdf", mime="application/pdf",  # noqa: E731
+                                       art="Schweisszeugnis", name=name, source="file", actor=staff,
+                                       refs=[documents.RefIn(object_id=worker.object_id)])[0]
+    old, new = file("alt"), file("neu")
+    old.created_at, old.valid_until = clock.utcnow() - timedelta(days=100), DAY + timedelta(days=1)
+    db.flush()
+    filed = clock.local_day(new.created_at)
+    rules = {"Bauen": "Schweisszeugnis"}
+    valid = lambda day: proofs.valid_skills(worker, rules, proofs.proofs_of(db, [worker.object_id], rules.values())[worker.object_id], day)  # noqa: E731
+    assert valid(filed) == {"Bauen"} and valid(date(2090, 1, 1)) == {"Bauen"}
+    assert valid(filed - timedelta(days=101)) == set()
+    deadlines.drop(db, staff, worker.object_id, old.object_id, by=new.object_id)
+    assert deadlines.view(db, staff, worker.object_id) == [] and valid(filed - timedelta(days=60)) == {"Bauen"}
 
 
 # ── T10 «fassung_scan» ──────────────────────────────────────────────────────────────────────────────

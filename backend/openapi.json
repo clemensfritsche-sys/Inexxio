@@ -11500,7 +11500,7 @@
           "planning"
         ],
         "summary": "Drop Deadline",
-        "description": "An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».",
+        "description": "Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses\n«gültig bis».",
         "operationId": "drop_deadline_api_v1_erp_deadlines__object_id__drop_post",
         "security": [
           {
@@ -25927,6 +25927,14 @@
               }
             ],
             "title": "Template Name"
+          },
+          "replacements": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "Replacements",
+            "description": "Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst."
           }
         },
         "type": "object",
@@ -25935,7 +25943,8 @@
           "art",
           "until",
           "since",
-          "state"
+          "state",
+          "replacements"
         ],
         "title": "DeadlineOut",
         "description": "Eine Frist: ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma."
@@ -26814,20 +26823,38 @@
             "title": "Document",
             "description": "Die Objektnummer des Dokuments, an das nicht mehr erinnert wird."
           },
+          "by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr erinnern, dann mit Grund."
+          },
           "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Reason",
-            "description": "Der Grund."
+            "description": "Der Grund (Pflicht, wenn by leer ist)."
           }
         },
         "type": "object",
         "required": [
-          "document",
-          "reason"
+          "document"
         ],
-        "title": "DropDeadlineIn"
+        "title": "DropDeadlineIn",
+        "description": "Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund."
       },
       "DropIn": {
         "properties": {

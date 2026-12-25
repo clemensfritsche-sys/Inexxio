@@ -1339,9 +1339,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** **«Nicht mehr erinnern»** – mit Grund, nur für dieses «gültig bis». */
-  dropDeadline(objectId: number, document: number, reason: string) {
-    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, reason } });
+  /** **«Abgelöst durch …»** (`by`) oder **«Nicht mehr erinnern»** (mit Grund) – nur für dieses «gültig bis». */
+  dropDeadline(objectId: number, document: number, how: { by: number } | { reason: string }) {
+    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, ...how } });
   }
 
   /** Der Vorschlag für das nächste «gültig bis» eines Stücks (R55). */

@@ -4053,7 +4053,8 @@ export interface paths {
         put?: never;
         /**
          * Drop Deadline
-         * @description An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».
+         * @description Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses
+         *     «gültig bis».
          */
         post: operations["drop_deadline_api_v1_erp_deadlines__object_id__drop_post"];
         delete?: never;
@@ -9681,6 +9682,11 @@ export interface components {
             template?: number | null;
             /** Template Name */
             template_name?: string | null;
+            /**
+             * Replacements
+             * @description Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst.
+             */
+            replacements: components["schemas"]["NamedRef"][];
         };
         /** DeathPayOut */
         DeathPayOut: {
@@ -10026,7 +10032,10 @@ export interface components {
              */
             url: string;
         };
-        /** DropDeadlineIn */
+        /**
+         * DropDeadlineIn
+         * @description Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund.
+         */
         DropDeadlineIn: {
             /**
              * Document
@@ -10034,10 +10043,15 @@ export interface components {
              */
             document: number;
             /**
-             * Reason
-             * @description Der Grund.
+             * By
+             * @description Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr erinnern, dann mit Grund.
              */
-            reason: string;
+            by?: number | null;
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, wenn by leer ist).
+             */
+            reason?: string | null;
         };
         /**
          * DropIn

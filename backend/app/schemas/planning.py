@@ -65,11 +65,17 @@ class DeadlineOut(BaseModel):
     order: Optional[int] = Field(None, description="Der laufende Auftrag dafür.")
     template: Optional[int] = Field(None, description="Die Vorlage für «Starten» (am Artikel).")
     template_name: Optional[str] = None
+    replacements: list[NamedRef] = Field(description=(
+        "Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst."))
 
 
 class DropDeadlineIn(BaseModel):
+    """Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund."""
     document: int = Field(description="Die Objektnummer des Dokuments, an das nicht mehr erinnert wird.")
-    reason: str = Field(min_length=1, max_length=500, description="Der Grund.")
+    by: Optional[int] = Field(None, description=(
+        "Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr "
+        "erinnern, dann mit Grund."))
+    reason: Optional[str] = Field(None, max_length=500, description="Der Grund (Pflicht, wenn by leer ist).")
 
 
 class NextCheckOut(BaseModel):
