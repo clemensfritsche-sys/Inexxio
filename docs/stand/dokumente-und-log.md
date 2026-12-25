@@ -13,7 +13,7 @@
   (`domain/log.log_row`) an jeder Tabelle hält jede Änderung fest – wer (`actor_kind`
   person · ai · system · external, `actor_id` = Objektnummer), woher (`source`, `request_id`
   je Anfrage), an welchem Ding (`object_id`, `domain/log.OBJECT`), nur das Geänderte
-  (`changes`); Geheimes und Binäres nie im Klartext. **Wer handelt**, setzt `core/actor.act`
+  (`changes`); Geheimes und Binäres nie im Klartext, ebenso Betreff und Text einer Nachricht (`SECRET_BY_TABLE`): das Log kennt kein Schloss. **Wer handelt**, setzt `core/actor.act`
   an einer Stelle (Anmeldung, `public(…)` an öffentlichen Routen, Start, Migration) – **ohne
   Handelnden scheitert jedes Schreiben**. Fachliche Ereignisse ohne Zeilen-Änderung schreibt
   `services/log.event` (z. B. `ai.call`, `mail.send_failed`, `document.read`). Unveränderlich per
@@ -71,8 +71,10 @@
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
   (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
   gespeichert wird (das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
-  ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
-  erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
+  ohne eigenes Schloss trägt das der Nachricht, auf die sie antwortet (`communication._inherited`, in `write`): im ERP die gewählte
+  (`MessageIn.answers`), bei einer Mail der wirkliche Faden (`References`, sonst Gmails Unterhaltung); fehlt beides, dasselbe Anliegen mit
+  derselben Person von aussen – von aussen nur eine Antwort («Re:»). Ein gleicher Betreff allein schliesst nichts ab. Ist die Nachricht
+  wieder für alle offen, sind es auch die Antworten darauf; ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
   in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht. **Eine Ausnahme beim Lohn**: den Zahlungsauftrag der Löhne
   öffnet auch die zweite Person, die in seinem Schloss steht (`domain/documents.SIGNED_PART`, `access._by_name`) – sonst kein Lohnpapier.

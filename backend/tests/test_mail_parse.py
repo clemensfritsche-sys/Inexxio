@@ -61,3 +61,23 @@ def test_the_text_stays_whole_only_the_search_is_short():
     head, quote = mail_parse.split_quote(text)
     assert head == long.strip()
     assert quote.startswith("Am 3. Mai 2026") and quote.endswith("> Guten Tag") and "Muster " * 80 in quote
+
+
+@pytest.mark.parametrize("html, said", [
+    ('<p>Passwort <a href="https://bank.example/neu?c=1">hier zurücksetzen</a>.</p>',
+     "Passwort hier zurücksetzen <https://bank.example/neu?c=1>."),
+    ('<a href="https://www.kunde.example/">www.kunde.example</a>', "www.kunde.example"),      # steht schon da
+    ('<a href="https://kunde.example"><img src="x.png"></a>', ""),                             # nur ein Bild
+    ('<a href="mailto:a@b.example">Mail</a> <a href="javascript:alert(1)">los</a>', "Mail los"),
+    ('<a href="https://a.example/1">offen <a href="https://a.example/2">zwei</a>',
+     "offen <https://a.example/1>zwei <https://a.example/2>"),
+])
+def test_a_link_keeps_its_address(html, said):
+    """Bug-Form: aus einer Mail nur in HTML verschwand die Adresse hinter jedem Knopf."""
+    assert mail_parse._html_text(html)[0].strip() == said
+
+
+def test_a_link_in_the_quote_stays_in_the_quote():
+    out, quoted, quote = mail_parse._html_text(
+        'Ja.<div class="gmail_quote">Alt <a href="https://alt.example/x">Link</a></div>')
+    assert (out, quoted, quote.strip()) == ("Ja.", True, "Alt Link <https://alt.example/x>")

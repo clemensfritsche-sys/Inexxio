@@ -39,6 +39,9 @@ SECRET_COLUMNS = frozenset({"token", "challenge", "public_key", "credential_id"}
 #:    (``tests/test_lohn_d1.py``) verlangt, dass jede Spalte hier eine Spalte des Modells ist. ◄◄◄
 SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
+    # Was in einer Nachricht steht, sieht nur, wer sie sehen darf – das Log kennt kein Schloss. Die gebaute Mail
+    # (``html``) steht ohnehin nur als Prüfsumme da (``LONG_VALUE``) – sie belegt, was hinausging.
+    "messages": ("subject", "topic", "body", "quote"),
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
     "pay_lines": ("amount", "reason", "vat"),

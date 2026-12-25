@@ -584,3 +584,169 @@ def test_a_bounce_of_someone_else_is_ignored(world):
     plain = _gmail("lea@kunde.ch", to=COMPANY, body="Siehe Message-ID: <CA1@mail.gmail.com>")
     head = {h["name"].lower(): h["value"] for h in plain["payload"]["headers"]}
     assert bounce(plain["payload"], head) is None
+
+
+# ─── Was in den Verlauf gehört, und das Schloss des wirklichen Fadens ─────────────────
+
+
+def _pdf(raw):
+    """Dieselbe Mail mit einem PDF daran."""
+    inner = dict(raw["payload"], headers=[])
+    raw["payload"] = {"mimeType": "multipart/mixed", "headers": raw["payload"]["headers"], "parts": [
+        inner, {"mimeType": "application/pdf", "filename": "Rechnung.pdf", "partId": "1", "body": {"size": 9}}]}
+    return raw
+
+
+def test_what_someone_wrote_us_is_never_dropped(world):
+    """Bug-Form: «Benachrichtigungen» und ``List-Unsubscribe`` warfen auch Mails bekannter Kunden weg – still."""
+    db, _, box = world
+    _person(db, email="kunde@bekannt.example")
+    news = {"list_unsubscribe": "<mailto:u@x.example>"}
+    for raw in (_gmail("kunde@bekannt.example", labels=("INBOX", "CATEGORY_UPDATES")),
+                _gmail("kunde@bekannt.example", **news),
+                _gmail("neu@fremd.example", labels=("INBOX", "CATEGORY_UPDATES")),
+                _pdf(_gmail("noreply@lieferant.example", labels=("INBOX", "CATEGORY_UPDATES"), **news))):
+        assert mb.ingest(db, box, raw), raw["payload"]["headers"]
+
+
+def test_an_answer_to_our_mail_always_comes_in(world):
+    db, staff, box = world
+    db.add(Message(sender_object_id=staff.object_id, channel=CH, subject="Bestellung", rfc_id="<unsere@mail>"))
+    db.flush()
+    raw = _gmail("noreply@shop.example", In_Reply_To="<unsere@mail>", list_unsubscribe="<mailto:u@shop.example>")
+    assert mb.ingest(db, box, raw)
+    strange = _gmail("noreply@shop.example", In_Reply_To="<andere@mail>")
+    db.query(UserProfile).filter(UserProfile.email == "noreply@shop.example").one().email = "x@weg.example"
+    db.flush()
+    assert not mb.ingest(db, box, strange)
+
+
+@pytest.mark.parametrize("head", [{"auto_submitted": "auto-replied"}, {"X_Autoreply": "yes"},
+                                  {"precedence": "auto_reply"}])
+def test_an_absence_note_is_no_message(world, head):
+    """Eine Abwesenheitsnotiz ist keine Aufgabe – auch nicht von jemandem, den wir kennen."""
+    db, _, box = world
+    _person(db, email="weg@bekannt.example")
+    assert not mb.ingest(db, box, _gmail("weg@bekannt.example", **head))
+
+
+def _locked(db, staff, box, frm="k1@kunde.example", rfc="<erste@k1>"):
+    raw = _gmail(frm, to=COMPANY, subject="Offerte", rfc=rfc)
+    assert mb.ingest(db, box, raw)
+    msg = db.query(Message).filter(Message.rfc_id == rfc).one()
+    msg.viewers = [staff.object_id]
+    db.flush()
+    return msg
+
+
+def _in(db, box, raw):
+    assert mb.ingest(db, box, raw)
+    return db.query(Message).filter(Message.gmail_id == raw["id"]).one()
+
+
+def test_a_lock_does_not_spread_to_a_stranger_with_the_same_subject(world):
+    """Bug-Form: eine abgeschlossene «Offerte» schloss jede weitere «Offerte» ab – auch fremder Kunden."""
+    db, staff, box = world
+    first = _locked(db, staff, box)
+    us = _in(db, box, _gmail(COMPANY, to="k1@kunde.example", subject="Re: Offerte", labels=("SENT",),
+                             In_Reply_To="<erste@k1>"))
+    assert us.viewers == first.viewers
+    other = _in(db, box, _gmail("k2@fremd.example", to=COMPANY, subject="Offerte"))
+    assert other.viewers is None
+    answer = _in(db, box, _gmail(COMPANY, to="k2@fremd.example", subject="Re: Offerte", labels=("SENT",)))
+    assert answer.viewers is None
+    again = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="Offerte"))
+    assert again.viewers is None, "eine neue Anfrage, keine Antwort"
+
+
+def test_a_thread_keeps_its_lock_and_loses_it_when_opened(world):
+    """Der wirkliche Faden trägt das Schloss weiter; wieder für alle geöffnet, bleibt auch die Antwort offen."""
+    db, staff, box = world
+    first = _locked(db, staff, box)
+    refs = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="Anderer Betreff",
+                               References="<erste@k1>"))
+    assert refs.viewers == first.viewers
+    thread = dict(_gmail("k1@kunde.example", to=COMPANY, subject="Noch einer"), threadId=first.thread_id)
+    assert _in(db, box, thread).viewers == first.viewers
+    bare = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="AW: Offerte"))
+    assert bare.viewers == first.viewers, "ohne Kennung entscheidet «AW:» mit derselben Person"
+    first.viewers = None
+    db.flush()
+    opened = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="Re: Offerte", In_Reply_To="<erste@k1>"))
+    assert opened.viewers is None
+
+
+def test_an_answer_in_the_erp_follows_the_message_it_answers(world):
+    db, staff, box = world
+    quiet_outbox(db)
+    first = _locked(db, staff, box)
+    k1 = first.sender_object_id
+    said = comm.create(db, MessageIn(channel=CH, to=[k1], subject="Ganz anders", body="Ja", answers=first.id), staff)
+    assert said.viewers == first.viewers
+    stranger = _person(db, "employee")
+    with pytest.raises(Rejected) as no:
+        comm.create(db, MessageIn(channel=CH, to=[k1], subject="Re: Offerte", body="x", answers=first.id), stranger)
+    assert no.value.field == "answers"
+    # Ohne Angabe worauf: derselbe Betreff an dieselbe Kundin bleibt zu – lieber einmal zu viel als offen.
+    same = comm.create(db, MessageIn(channel=CH, to=[k1], subject="Offerte", body="Nochmals"), staff)
+    assert same.viewers == first.viewers
+    # Dieselbe Mitarbeiterin, derselbe Betreff, ein anderer Kunde: ein anderes Gespräch.
+    other = comm.create(db, MessageIn(channel=CH, to=[_person(db).object_id], subject="Offerte", body="Neu"), staff)
+    assert other.viewers is None
+
+
+def test_what_a_message_says_never_stands_in_the_log(world):
+    from sqlalchemy import text
+    db, _, box = world
+    msg = _in(db, box, _gmail("geheim@kunde.example", to=COMPANY, subject="Betreff-Xq7", body="Inhalt-Xq7"))
+    rows = [str(p) for (p,) in db.execute(text(
+        "SELECT changes FROM log WHERE table_name = 'messages' AND row_key = :i"), {"i": str(msg.id)})]
+    assert rows and "[geheim]" in rows[0] and not any("xq7" in r.lower() for r in rows)
+
+
+class _Gone:
+    status_code, text = 200, ""
+
+    def json(self):
+        return {"id": "g-weg", "threadId": "t-weg"}
+
+
+def test_a_mail_that_went_out_is_never_sent_again(world, monkeypatch):
+    """Scheitert nach Gmails Antwort das Speichern, wartet die Mail noch – hinaus geht sie nicht ein zweites Mal."""
+    from app.services import log
+    db, staff, box = world
+    msg = comm.create(db, MessageIn(channel=CH, to=[_person(db).object_id], subject="Offerte", body="Offerte"), staff)
+    calls = []
+    monkeypatch.setattr(mb, "_access", lambda _mb: "tok")
+    monkeypatch.setattr(mb.httpx, "post", lambda *a, **_k: calls.append(a) or _Gone())
+    log.event(db, mb.SENT, None, {"channel": CH, "gmail_id": "g-weg", "message": msg.id})
+    assert not mb.send(db, msg)
+    assert calls == [] and (msg.outgoing, msg.gmail_id) == (False, "g-weg")
+
+
+def test_a_known_message_id_does_not_undo_the_sending(world, monkeypatch):
+    """Bug-Form: die Kennung stand schon an einer anderen Nachricht (zweites Postfach) – der Fehler machte den Versand
+    ungeschehen, und der nächste Lauf sandte noch einmal."""
+    db, staff, box = world
+    monkeypatch.setattr(mb, "_note_sent", lambda *_a, **_k: None)
+    monkeypatch.setattr(mb, "_access", lambda _mb: "tok")
+    monkeypatch.setattr(mb.httpx, "post", lambda *_a, **_k: _Gone())
+    monkeypatch.setattr(mb, "_gmail_message_id", lambda *_a: "<schon@da>")
+    _in(db, box, _gmail("k@kunde.example", to=COMPANY, rfc="<schon@da>"))
+    msg = comm.create(db, MessageIn(channel=CH, to=[_person(db).object_id], subject="Offerte", body="Offerte"), staff)
+    assert mb.send(db, msg)
+    db.refresh(msg)
+    assert (msg.outgoing, msg.gmail_id, msg.rfc_id) == (False, "g-weg", None)
+
+
+def test_an_expired_mailbox_is_a_task_of_the_admin(world):
+    from app.services import tasks
+    db, staff, box = world
+
+    def mine(who):
+        return [t for t in tasks.collect(db) if t.key == f"mailbox:{CH[1:]}" and tasks.may(who, t)]
+    boss = _person(db, "admin")
+    assert mine(boss) == []
+    box.problem = mb.EXPIRED
+    db.flush()
+    assert len(mine(boss)) == 1 and mine(staff) == []

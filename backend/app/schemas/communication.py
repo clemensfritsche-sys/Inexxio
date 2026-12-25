@@ -132,6 +132,7 @@ class MessageIn(BaseModel):
     invoice: Optional[InvoiceIn] = Field(None, description="Nur E-Mail ('mail'): «Freigeben und senden» – das Papier dieses Auftrags (`paper`: Rechnung, Offerte, Anzahlungs- oder Teilrechnung) wird mit der Mail gestellt (Nummer, Papier, bei Rechnungen das Geldereignis) und geht als Dokument hinaus; der Auftrag steht als «Betrifft» an der Mail. In der Vorschau der Mail nur das Papier ohne Nummer.")
     closing: Optional[str] = Field(None, max_length=80, description="Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten.")
     viewers: Optional[list[int]] = Field(None, description="Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.")
+    answers: Optional[int] = Field(None, description="Worauf diese Nachricht antwortet: die `id` einer Nachricht aus dem Verlauf (auch bei «Erledigt ohne Antwort»). Ohne eigenes Schloss trägt sie deren Schloss. Leer = keine Antwort auf eine bestimmte Nachricht.")
 
 
 class MessageOut(BaseModel):

@@ -46,7 +46,8 @@ from .people import by_email, by_object_id, ensure, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
 from . import login_link
-from .mail_parse import MAX_BODY, NEVER, Bounce, _attachments, _bulk, _parts, bounce, text_and_quote
+from .mail_parse import (MAX_BODY, NEVER, Bounce, _attachments, _parts, answered_ids, belongs, bounce,
+                         text_and_quote)
 from ..core import report
 from ..core import clock
 
@@ -559,7 +560,10 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     back = bounce(payload, head) if inbound and not labels & NEVER else None
     if back is not None and _bounced(db, back):
         return False        # der Rückläufer selbst wird keine Nachricht – er steht an der Mail
-    if labels & NEVER or not sender_addr or (inbound and _bulk(labels, head, sender_addr)):
+    refs = answered_ids(head)
+    if labels & NEVER or not sender_addr or (inbound and not belongs(
+            labels, head, sender_addr, payload, answer=_answers_us(db, refs),
+            known=by_email(db, sender_addr) is not None)):
         return False
     rfc = (head.get("message-id") or "").strip()[:255] or None
     if rfc and db.query(Message.id).filter(Message.rfc_id == rfc).first():
@@ -582,10 +586,16 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
         rfc_id=rfc, attachments=_attachments(payload) or None, inbound=inbound)
     try:
         with db.begin_nested():
-            write(db, msg, roles)
+            write(db, msg, roles, refs=refs)
     except IntegrityError:
         return False        # ein paralleler Abgleich war schneller – dieselbe Mail
     return True
+
+
+def _answers_us(db: Session, refs: list[str]) -> bool:
+    """Antwortet eine Mail mit diesen Kennungen auf eine, die von uns hinausging?"""
+    return bool(refs) and db.query(Message.id).filter(
+        Message.rfc_id.in_(refs), Message.inbound.is_(False)).first() is not None
 
 
 #: Eine Mail an mehr Empfänger legt keine Personen an – verknüpft werden die, die es schon gibt.
@@ -792,7 +802,7 @@ def _tell_writer(db: Session, msg: Message, body: str) -> None:
     about = [p.object_id for p in db.query(MessageParty).filter(
         MessageParty.message_id == msg.id, MessageParty.role.in_(("to", "cc", "bcc"))).all()]
     note = Message(sender_object_id=to, channel="intern", subject=msg.subject, body=body,
-                   at=clock.utcnow(), created_by=None)
+                   at=clock.utcnow(), created_by=None, viewers=msg.viewers)
     write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
 
 
@@ -813,27 +823,53 @@ def send(db: Session, msg: Message,
     token = _token(mb, tokens) if mb is not None else None
     if not token:
         return False
+    if (gone := _went_out(db, msg)) is not None:
+        msg.outgoing, msg.gmail_id = False, gone     # draussen ist sie schon – nur das Speichern danach scheiterte
+        db.flush()
+        return False
     parent = _parent(db, msg)
     mime = _mime(db, mb, msg, parent)
     body: dict[str, Any] = {"raw": base64.urlsafe_b64encode(mime.as_bytes()).decode()}
     if parent is not None and parent.channel == msg.channel and parent.thread_id:
         body["threadId"] = parent.thread_id
-    # Doppelt ginge sie nur, stürbe der Dienst zwischen Gmails Antwort und dem Speichern (wenige
-    # Millisekunden, ``send_due`` speichert gleich danach). Nachfragen kann man Gmail nicht: es
-    # kennt die Mail erst unter seiner eigenen Kennung (das frühere ``rfc822msgid:`` fand nie etwas).
+    # Doppelt ginge sie nur, stürbe der Dienst zwischen Gmails Antwort und ``_note_sent`` (wenige
+    # Millisekunden). Nachfragen kann man Gmail nicht: es kennt die Mail erst unter seiner eigenen
+    # Kennung (das frühere ``rfc822msgid:`` fand nie etwas).
     sent, reason = _post(token, body, str(msg.id))
     if sent is None:
         _failed(db, msg, reason)
         return False
     # Ab hier IST die Mail draussen: nichts darf mehr werfen, sonst bliebe ``outgoing``
     # stehen und der nächste Abgleich schickte sie ein zweites Mal.
-    _note_sent(db, msg.channel, sent.get("id"))
+    _note_sent(db, msg.channel, sent.get("id"), msg.id)
     msg.outgoing = False
     msg.gmail_id, msg.thread_id = sent.get("id"), sent.get("threadId")
-    msg.rfc_id = _gmail_message_id(token, sent.get("id"))
     msg.subject = msg.subject or mime["Subject"] or None
     db.flush()
+    _keep_rfc(db, msg, _gmail_message_id(token, sent.get("id")))
     return True
+
+
+def _keep_rfc(db: Session, msg: Message, rfc: Optional[str]) -> None:
+    """Gmails Kennung an die gesendete Mail – im eigenen Savepoint: trägt sie schon eine andere Nachricht (dieselbe Mail,
+    aus einem zweiten Postfach abgeholt), bleibt der Versand trotzdem gespeichert."""
+    if rfc is None:
+        return
+    try:
+        with db.begin_nested():
+            msg.rfc_id = rfc
+            db.flush()
+    except IntegrityError:
+        db.refresh(msg)
+        report.warn(f"MAILBOX Message-ID of {msg.id} is already known")
+
+
+def _went_out(db: Session, msg: Message) -> Optional[str]:
+    """►► **Ging diese Mail schon hinaus?** – Gmails Nummer aus der Notiz ``SENT``, sonst ``None``. ◄◄ Die Notiz steht in
+    eigener Sitzung; scheitert danach das Speichern der Nachricht, wartet sie zwar noch, geht aber nie ein zweites Mal."""
+    from ..models import Log
+    return db.query(Log.payload["gmail_id"].astext).filter(
+        Log.event == SENT, Log.payload["message"].astext == str(msg.id)).limit(1).scalar()
 
 
 def _post(token: str, body: dict[str, Any], what: str
@@ -886,7 +922,7 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
 SENT = "mail.sent"
 
 
-def _note_sent(db: Session, channel: str, gmail_id: Optional[str]) -> None:
+def _note_sent(db: Session, channel: str, gmail_id: Optional[str], message: Optional[int] = None) -> None:
     """Gmails Nummer **sofort** festhalten – in eigener Sitzung, gespeichert, bevor Gmail den
     Abgleich anstösst (Push kommt nach 1–2 s, die eigene Sitzung speichert erst danach).
     Scheitert es, ist die Mail trotzdem hinaus – gemeldet als Warnung; der Abgleich erkennt
@@ -900,7 +936,8 @@ def _note_sent(db: Session, channel: str, gmail_id: Optional[str]) -> None:
     try:
         who = db.info.get(ACTOR_KEY) or {}
         act(s, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
-        log.event(s, SENT, None, {"channel": channel, "gmail_id": gmail_id})
+        log.event(s, SENT, None, {"channel": channel, "gmail_id": gmail_id,
+                                  **({"message": message} if message else {})})
         s.commit()
     except Exception as exc:        # die Mail ist draussen – das darf hier nicht mehr werfen
         s.rollback()

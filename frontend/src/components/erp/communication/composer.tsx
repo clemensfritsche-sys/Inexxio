@@ -656,6 +656,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       at: later ? laterAt(later) : null,
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
+      answers: reply?.id ?? null,
       ...(carries ? {
         documents: documents.map((d) => d.object_id),
         invoice: invoice ? { order: invoice.order.object_id, ...paperBody(invoice) } : null,

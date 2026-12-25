@@ -65,6 +65,7 @@ import { Mailboxes } from '@/components/erp/communication/mailboxes';
 import { errorText } from '@/lib/use-action';
 import { NoteLine } from '@/components/erp/note-line';
 import { ErrorText } from '@/components/erp/hints';
+import { TodoAt } from '@/components/erp/detail-frame';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
 
@@ -107,7 +108,7 @@ export function Communication({ person, company, ownCompany, me, kind = null }: 
   const done = (m: Message) => {
     if (!person) return;
     api.createMessage({ channel: 'intern', about: [m.sender.object_id], subject: m.reply_subject || null,
-      body: '', incoming: false, delivery: 'mail' })
+      body: '', incoming: false, delivery: 'mail', answers: m.id })
       .then(changed).catch((e) => setError(errorText(e, 'Konnte nicht gespeichert werden.')));
   };
   const writable = !!person && !!me && channels.length > 0;
@@ -126,7 +127,7 @@ export function Communication({ person, company, ownCompany, me, kind = null }: 
   return (
     <div>
       {error && <ErrorText msg={error} />}
-      <Mailboxes boxes={mailboxes} />
+      <TodoAt part="kommunikation" objectId={company}><Mailboxes boxes={mailboxes} /></TodoAt>
       {company && <NoteLine objectId={company} />}
       {writable && person && me && messages && (
         <Composer person={person} me={me} channels={channels}

@@ -1,8 +1,8 @@
 """►►► **Eine Mail von Gmail lesen – ohne Netz, ohne Datenbank.** ◄◄◄
 
 Was ``mailbox`` aus einer Gmail-Nachricht macht: Text und Zitat (``text_and_quote``, HTML zu
-Text, das Zitat abgetrennt – ``split_quote``), die Anhänge (``_attachments``), ob es Massenpost ist (``_bulk``), was nie
-gelesen wird (``NEVER``). Reine Funktionen – darum auch einzeln prüfbar.
+Text mit den Adressen seiner Links, das Zitat abgetrennt – ``split_quote``), die Anhänge (``_attachments``), ob sie in
+den Verlauf gehört (``belongs``), worauf sie antwortet (``answered_ids``), was nie gelesen wird (``NEVER``). Reine Funktionen – darum auch einzeln prüfbar.
 """
 
 import base64
@@ -28,21 +28,44 @@ SEARCH_MAX, SEARCH_LINE = 100_000, 300
 NEVER = {"DRAFT", "SPAM", "TRASH"}
 
 
-#: Was Gmail selbst als Massenpost einordnet – von aussen kommend legt es keine Kontakte an.
-BULK_LABELS = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES",
-               "CATEGORY_FORUMS"}
+#: Was Gmail selbst als Massenpost einordnet. «Benachrichtigungen» (``CATEGORY_UPDATES``) gehört nicht dazu: dort
+#: landen auch Rechnungen, Bestellungen und gewöhnliche Antworten.
+BULK_LABELS = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"}
 
 
 _ROBOT = re.compile(r"(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce)", re.I)
 
 
 def _bulk(labels: set[str], head: dict[str, str], addr: str) -> bool:
-    """Massenpost legt keine Kontakte an: Gmails eigene Einordnung, die üblichen Köpfe
-    automatischer Mails, und Absender, die niemand liest."""
+    """Massenpost: Gmails eigene Einordnung, die üblichen Köpfe automatischer Mails, und Absender,
+    die niemand liest."""
     auto = head.get("auto-submitted", "no").lower()
     return bool(labels & BULK_LABELS or "list-unsubscribe" in head
                 or head.get("precedence", "").lower() in {"bulk", "list", "junk"}
                 or auto != "no" or _ROBOT.search(addr.split("@")[0]))
+
+
+def _auto_reply(head: dict[str, str]) -> bool:
+    """Eine Abwesenheitsnotiz oder eine andere selbsttätige Antwort – sie sagt nichts und erledigt nichts."""
+    return (head.get("auto-submitted", "").lower().startswith("auto-replied")
+            or "x-autoreply" in head or "x-autorespond" in head
+            or head.get("precedence", "").lower() == "auto_reply")
+
+
+def _has_pdf(payload: dict[str, Any]) -> bool:
+    return any(p.get("filename") and (p.get("mimeType") == "application/pdf"
+                                      or p["filename"].lower().endswith(".pdf")) for p in _parts(payload))
+
+
+def belongs(labels: set[str], head: dict[str, str], addr: str, payload: dict[str, Any], *,
+            answer: bool, known: bool) -> bool:
+    """►►► **Gehört eine Mail von aussen in den Verlauf?** – die EINE Regel, die erste, die passt, gilt. ◄◄◄
+
+    Selbsttätige Antwort: nein · Antwort auf eine Mail von uns (``answer``): ja · Absender schon im ERP (``known``):
+    ja · automatische Mail mit PDF (eine Rechnung): ja · Massenpost: nein · alles andere: ja."""
+    if _auto_reply(head):
+        return False
+    return answer or known or not _bulk(labels, head, addr) or _has_pdf(payload)
 
 
 #: ►►► **Wo ein Mailprogramm das Zitat markiert** – im HTML-Teil, dasselbe Zeichen, nach dem
@@ -57,7 +80,8 @@ _VOID = {"br", "img", "hr", "meta", "input", "link", "col", "area", "base", "wbr
 
 class _Html(HTMLParser):
     """HTML zu Text – ohne Stil und Skript, und **ohne das Zitat**, wo das Mailprogramm es
-    markiert hat (``quoted`` sagt, ob es eines fand)."""
+    markiert hat (``quoted`` sagt, ob es eines fand). **Ein Link behält seine Adresse**: «Jetzt ansehen <https://…>»,
+    wie Gmail es im Klartext schreibt; steht sie schon als Text da, nur einmal."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -69,6 +93,7 @@ class _Html(HTMLParser):
         self.stopped = False                     # ab hier ist alles Zitat (Outlook)
         self.quoted = False
         self.quote: list[str] = []               # was wegfiel – das Zitat, als Text
+        self.link: Optional[tuple[str, list[str], int]] = None   # offener Link: Adresse, wohin, ab wo sein Text steht
 
     @staticmethod
     def _marks(tag: str, attrs: Any) -> tuple[bool, bool]:
@@ -79,7 +104,28 @@ class _Html(HTMLParser):
                 or (tag == "blockquote" and a.get("type", "").lower() == "cite"))
         return hide, stop
 
+    def _into(self) -> list[str]:
+        return self.quote if (self.stopped or self.hide_from is not None) else self.out
+
+    def _open_link(self, attrs: Any) -> None:
+        self._close_link()
+        href = next((v.strip() for k, v in attrs if k.lower() == "href" and v), "")
+        if href.lower().startswith(("https://", "http://")) and not re.search(r"[\s<>]", href):
+            into = self._into()
+            self.link = (href, into, len(into))
+
+    def _close_link(self) -> None:
+        if self.link is None:
+            return
+        href, into, start = self.link
+        self.link = None
+        shown = "".join(into[start:]).strip()
+        if shown and _bare(shown) != _bare(href):
+            into.append(f"<{href}>" if into[-1][-1:].isspace() else f" <{href}>")
+
     def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag == "a":
+            self._open_link(attrs)
         if self.stopped:
             if tag in ("br", "p", "div", "tr", "li"):
                 self.quote.append("\n")
@@ -103,6 +149,8 @@ class _Html(HTMLParser):
             self.out.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "a":
+            self._close_link()
         if self.stopped or tag in _VOID:
             return
         if self.count[tag]:         # schliesst auch, was das HTML offen liess
@@ -120,7 +168,12 @@ class _Html(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self.skip:
             return
-        (self.quote if (self.stopped or self.hide_from is not None) else self.out).append(data)
+        self._into().append(data)
+
+
+def _bare(url: str) -> str:
+    """Eine Adresse, wie man sie liest – ohne «https://», «www.» und Schrägstrich am Ende."""
+    return re.sub(r"^(https?://)?(www\.)?", "", url.strip(), flags=re.I).rstrip("/").lower()
 
 
 def _html_text(html: str) -> tuple[str, bool, str]:
@@ -157,6 +210,11 @@ class Bounce:
 _ID = re.compile(r"<[^<>\s@]+@[^<>\s]+>")
 _DIAG = re.compile(r"^Diagnostic-Code:\s*(?:smtp;\s*)?(.+)$", re.I | re.M)
 _STATUS = re.compile(r"^Status:\s*(.+)$", re.I | re.M)
+
+
+def answered_ids(head: dict[str, str]) -> list[str]:
+    """Die Kennungen der Mails, auf die diese antwortet (``In-Reply-To``, ``References``) – der wirkliche Faden."""
+    return list(dict.fromkeys(_ID.findall(f"{head.get('in-reply-to', '')} {head.get('references', '')}")))
 
 
 def bounce(payload: dict[str, Any], head: dict[str, str]) -> Optional[Bounce]:

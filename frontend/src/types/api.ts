@@ -13073,6 +13073,11 @@ export interface components {
              * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
              */
             viewers?: number[] | null;
+            /**
+             * Answers
+             * @description Worauf diese Nachricht antwortet: die `id` einer Nachricht aus dem Verlauf (auch bei «Erledigt ohne Antwort»). Ohne eigenes Schloss trägt sie deren Schloss. Leer = keine Antwort auf eine bestimmte Nachricht.
+             */
+            answers?: number | null;
         };
         /** MessageOut */
         MessageOut: {
