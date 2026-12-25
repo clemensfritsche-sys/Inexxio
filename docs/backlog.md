@@ -83,11 +83,6 @@ gehört hierher, bis er behoben ist.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
-## Artikel: Befund (T9)
-Am Code gelesen am 25.12.2026, nicht nachgestellt. Nimmt Fassung 2 «sicherheitsrelevant» weg und wartet auf die zweite Person, vergleicht
-die Freigabe von Fassung 3 mit Fassung 2 statt mit der zuletzt gültigen (`articles.release`, `articles.check`): Fassung 3 gilt ohne
-Bestätigung. An der Vorlage ist dasselbe behoben (U94). Entscheid des Inhabers.
-
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).

@@ -125,6 +125,7 @@ Stand: 09.11.2026
 | U92 | Fristen und Bezeichnung (25.12.2026) | An Person und Firma zählt jedes Papier mit «gültig bis» einzeln, bis ein Mensch «Abgelöst durch …» oder «Nicht mehr erinnern» wählt. Ein Stück darf eine freie Bezeichnung tragen, unsere Nummer bleibt | umgesetzt am 25.12.2026 |
 | U93 | Service-Vertrag auf der Website (25.12.2026) | **Kürzen**: er nennt nur, was es gibt | umgesetzt am 25.12.2026 |
 | U94 | Zweite Person an Vorlagen (25.12.2026) | **Lücke schliessen**: Eine Fassung wird mit der zuletzt gültigen verglichen, nicht mit der vorherigen. Eine geänderte Prüfung, die noch wartet, kommt mit der nächsten Fassung nicht mehr ohne Bestätigung durch. Bestehende Fassungen können dadurch auf «wartet» stehen | umgesetzt am 25.12.2026 (`template.version_states`) |
+| U95 | Zweite Person am Artikel (25.12.2026) | **Bleibt so.** Nimmt eine Fassung «sicherheitsrelevant» weg und wartet noch, vergleicht die Freigabe der nächsten mit ihr statt mit der zuletzt gültigen (`articles.release`, `articles.check`); die nächste gilt dann ohne Bestätigung. Am Code gelesen, nicht nachgestellt; selten. An der Vorlage ist es behoben (U94) | bleibt so |
 
 ## 3. Vorschläge: Entscheid offen
 
