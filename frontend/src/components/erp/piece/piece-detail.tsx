@@ -2,10 +2,11 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock, X } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
+import { useAutosaveValue } from '@/lib/use-autosave';
 import { printHtml } from '@/lib/print-paper';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { joined, SEP } from '@/lib/words';
@@ -24,6 +25,7 @@ import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
+import { SaveStatusIndicator } from '@/components/form/save-status';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
@@ -84,7 +86,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
               <Card title="Ort" icon={MapPin} jump anchor="ort" info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
                 <Place piece={piece} onChanged={put} />
               </Card>
-              <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
+              <Deadlines objectId={piece.object_id} piece called={piece.designation} start={startOf(piece, me)} />
               {piece.state === 'free' && Number(piece.rest) > 1 && (
                 <Card title="Abteilen" icon={Scissors} jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
                   <Split piece={piece} onChanged={put} />
@@ -96,9 +98,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
             </TileStack>
           </TileRow>
           <TodoTiles items={todo} />
-          <Card title="Stück" icon={Box} jump anchor="stueck">
-            <Facts piece={piece} />
-          </Card>
+          <PieceCard piece={piece} onChanged={put} />
           <div className={wide ? 'erp-tilerow is-fit is-wide' : 'erp-tilerow is-fit'}>
             <PieceConformityCard piece={piece.object_id} name={piece.name} />
             {linked && (
@@ -112,6 +112,25 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
         </DetailBody>
       </RecordPane>
     </div>
+  );
+}
+
+/** Die Kachel «Stück»: zuoberst, wie es heisst – frei, änderbar, solange es nicht verschrottet ist; darunter, was es ist. */
+function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [name, setName] = useState(piece.designation ?? '');
+  const { status, errorMsg } = useAutosaveValue(name, async (v) => {
+    onChanged(await api.namePiece(piece.object_id, v.trim() || null));
+  }, piece.object_id);
+  return (
+    <Card title="Stück" icon={Box} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
+      {piece.state === 'scrapped' ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
+        <div style={{ maxWidth: 520 }}>
+          <Field name="designation" label="Bezeichnung" value={name} onChange={setName} maxLength={120}
+            info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
+        </div>
+      )}
+      <Facts piece={piece} />
+    </Card>
   );
 }
 
@@ -200,7 +219,15 @@ function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 /** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
 function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [to, setTo] = useState<number | null>(null);
-  const { busy, error, run } = useAction('Nicht umgelagert.');
+  /** Was im Auftrag noch offen ist – der Satz des Servers; dann gehört ein Grund dazu. */
+  const [ask, setAsk] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const { busy, error, setError, run } = useAction('Nicht umgelagert.');
+  const close = () => { setAsk(null); setReason(''); setError(null); };
+  const go = () => void run(async () => {
+    onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false, reason: reason.trim() || null }));
+    setTo(null); close();
+  }, (e) => { if (e instanceof ApiError && e.field === 'reason') { setAsk(e.message); setError(null); } });
   const final = piece.state === 'scrapped';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -217,13 +244,23 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {!final && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => setTo(id)} find={findHolder} kind="object"
+            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => { setTo(id); close(); }} find={findHolder} kind="object"
               placeholder="Lagerplatz, Person oder Firma – Nummer oder Name" scanLabel="Ort" />
           </div>
           <Steady>
-            <ActionButton icon={ArrowRightLeft} label="Umlagern" tone="primary" height={ACT_H.main}
-              disabled={busy || to == null}
-              onClick={() => void run(async () => { onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false })); setTo(null); })} />
+            <ActionButton icon={ask ? X : ArrowRightLeft} label={ask ? 'Schliessen' : 'Umlagern'} tone={ask ? undefined : 'primary'}
+              height={ACT_H.main} disabled={busy || to == null} onClick={ask ? close : go} />
+          </Steady>
+        </div>
+      )}
+      {ask && (
+        <div className="erp-box">
+          <span style={{ fontSize: 13.5, color: 'var(--fg-1)' }}>{ask}</span>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required
+            info="Steht mit Ihrem Namen im Verlauf." />
+          <Steady>
+            <ActionButton icon={ArrowRightLeft} label="Trotzdem umlagern" worded tone="primary" height={ACT_H.main}
+              disabled={busy || !reason.trim()} onClick={go} />
           </Steady>
         </div>
       )}

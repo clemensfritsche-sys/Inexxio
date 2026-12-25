@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import competences as comp
+from ..domain import finish as dfin
 from ..domain import piece as dp
 from ..domain import uses as du
 from ..domain import gates, policy
@@ -411,6 +412,7 @@ class Incoming:
     holder: Optional[int] = None
     certificate: Optional[int] = None
     reason: Optional[str] = None
+    designation: Optional[str] = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -557,6 +559,10 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     lot = str(inc.lot or "").strip() or None
     if lot is not None and len(lot) > LOT_MAX:
         raise Invalid(f"«Los / Charge-Nr.» hat höchstens {LOT_MAX} Zeichen.", field="lot")
+    called = _designation(inc.designation)
+    if called is not None and count != 1:
+        raise Invalid("Die Bezeichnung nennt genau ein Stück – bei mehreren steht sie danach an jedem einzeln.",
+                      field="designation")
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
@@ -573,7 +579,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
-                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, created_by=actor.id)
+                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called, created_by=actor.id)
         db.add(p)
         db.flush()
         db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
@@ -583,6 +589,22 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
         out.append(p)
     db.flush()
     return out
+
+
+def _designation(raw: Any) -> Optional[str]:
+    text_ = str(raw or "").strip() or None
+    if text_ is not None and len(text_) > dp.DESIGNATION_MAX:
+        raise Invalid(f"Die Bezeichnung hat höchstens {dp.DESIGNATION_MAX} Zeichen.", field="designation")
+    return text_
+
+
+def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) -> Piece:
+    """►► **Wie das Stück heisst** – frei, jederzeit änderbar, leer erlaubt; die alte Bezeichnung steht im Verlauf. Die
+    Nummer bleibt unsere, ein Abgeteiltes erbt sie nicht. ◄◄"""
+    _scrapped(db, found)
+    found.designation = _designation(designation)
+    db.flush()
+    return found
 
 
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
@@ -635,8 +657,41 @@ def _scrapped(db: Session, found: Piece) -> None:
         raise Conflict("Das Stück ist verschrottet – an ihm geschieht nichts mehr.", code="scrapped")
 
 
-def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bool = False) -> Piece:
-    """►► **Umlagern** – ein neuer Halter, ohne Zyklus; mit Ziel-Scan bestätigt (``scanned``). ◄◄"""
+def outside(db: Session, holder: int) -> bool:
+    """Liegt dieser Halter ausserhalb – endet seine Kette bei jemand anderem?"""
+    return dp.outside(_chain(_nodes(db, {holder}), holder))
+
+
+def _leaving(db: Session, found: Piece, holder: int) -> Optional[str]:
+    """►► **Was im Auftrag noch offen ist, wenn das Stück jetzt zu dessen Kunden geht** – das Schloss, sonst der erste
+    offene Schritt. ``None``: es geht nicht zu ihm (oder zu seiner Firma), steckt in keinem Auftrag, oder nichts ist
+    offen. ◄◄"""
+    from . import finish, steps
+    running = _running(db, [found.id]).get(found.id)
+    chain = _chain(_nodes(db, {holder}), holder)
+    if running is None or not dp.outside(chain):
+        return None
+    order = db.get(Order, running.order_id)
+    firm = db.query(UserProfile.company_object_id).filter(UserProfile.object_id == order.party_object_id).scalar()
+    if not {h.object_id for h in chain} & {order.party_object_id, firm}:
+        return None
+    got = steps.load(db, order)
+    return finish.lock_of(db, order) or dfin.open_step(got.steps, got.prog, found.id)
+
+
+def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, scanned: bool = False,
+                 reason: Any = None) -> Piece:
+    """**«Umlagern»** – wie ``move``; zum Kunden seines Auftrags, obwohl Arbeit oder Geld offen ist, nur mit Grund."""
+    why = _reason(reason) if str(reason or "").strip() else None
+    _target(db, holder)
+    dp.assert_leave(_leaving(db, found, holder), why)
+    return move(db, actor, found, holder, scanned, why)
+
+
+def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bool = False,
+         reason: Optional[str] = None) -> Piece:
+    """►► **Umlagern** – ein neuer Halter, ohne Zyklus; mit Ziel-Scan bestätigt (``scanned``). Die eine Schreibstelle,
+    auch für den Schluss. ◄◄"""
     locks.xact(db, locks.PIECE, found.article_object_id)
     _scrapped(db, found)
     target = _target(db, holder)
@@ -644,7 +699,8 @@ def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bo
     dp.assert_move(found.object_id, target, _chain(nodes, holder))
     if _latest_holders(db, [found.id]).get(found.id) == holder:
         raise Invalid(f"Das Stück liegt schon bei {objects.obj_nr(holder)}.", field="holder")
-    db.add(PieceMove(piece_id=found.id, holder_object_id=holder, scanned=bool(scanned), created_by=actor.id))
+    db.add(PieceMove(piece_id=found.id, holder_object_id=holder, scanned=bool(scanned), reason=reason,
+                     created_by=actor.id))
     db.flush()
     return found
 

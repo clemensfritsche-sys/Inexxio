@@ -3603,7 +3603,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name Piece
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.
+         */
+        patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
     };
     "/api/v1/erp/articles/{object_id}/pieces": {
@@ -3663,7 +3667,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
+         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -4233,7 +4238,8 @@ export interface paths {
         put?: never;
         /**
          * Drop Deadline
-         * @description An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».
+         * @description Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses
+         *     «gültig bis».
          */
         post: operations["drop_deadline_api_v1_erp_deadlines__object_id__drop_post"];
         delete?: never;
@@ -5371,7 +5377,8 @@ export interface paths {
         put?: never;
         /**
          * Make Protocol
-         * @description Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.
+         * @description Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»
+         *     löst es die bisherige Frist ab.
          */
         post: operations["make_protocol_api_v1_erp_orders__object_id__finish_protocol_post"];
         delete?: never;
@@ -9866,6 +9873,11 @@ export interface components {
             template?: number | null;
             /** Template Name */
             template_name?: string | null;
+            /**
+             * Replacements
+             * @description Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst.
+             */
+            replacements: components["schemas"]["NamedRef"][];
         };
         /** DeathPayOut */
         DeathPayOut: {
@@ -10117,6 +10129,8 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
             /**
              * May Translate
              * @default false
@@ -10223,7 +10237,10 @@ export interface components {
              */
             url: string;
         };
-        /** DropDeadlineIn */
+        /**
+         * DropDeadlineIn
+         * @description Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund.
+         */
         DropDeadlineIn: {
             /**
              * Document
@@ -10231,10 +10248,15 @@ export interface components {
              */
             document: number;
             /**
-             * Reason
-             * @description Der Grund.
+             * By
+             * @description Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr erinnern, dann mit Grund.
              */
-            reason: string;
+            by?: number | null;
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, wenn by leer ist).
+             */
+            reason?: string | null;
         };
         /**
          * DropIn
@@ -11015,6 +11037,8 @@ export interface components {
             unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
             /**
              * May Translate
              * @default false
@@ -11149,6 +11173,11 @@ export interface components {
              */
             delivery_due: number[];
             /**
+             * Protocol Rows
+             * @description Je Stück, das durch ist, sein Prüfprotokoll.
+             */
+            protocol_rows?: components["schemas"]["ProtocolRowOut"][];
+            /**
              * Protocol Problem
              * @description Warum kein Prüfprotokoll erstellt wird.
              */
@@ -11225,9 +11254,15 @@ export interface components {
             targets: string[];
             /**
              * Problem
-             * @description Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.
+             * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Locked
+             * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
+             * @default false
+             */
+            locked: boolean;
             /**
              * Hold
              * @description Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.
@@ -14026,6 +14061,11 @@ export interface components {
              * @default false
              */
             scanned: boolean;
+            /**
+             * Reason
+             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             */
+            reason?: string | null;
         };
         /**
          * MySignature
@@ -15700,6 +15740,11 @@ export interface components {
              */
             object_id: number;
             /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
+            /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
              */
@@ -15749,6 +15794,14 @@ export interface components {
              */
             name: string;
         };
+        /** PieceNameIn */
+        PieceNameIn: {
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine.
+             */
+            designation: string | null;
+        };
         /**
          * PieceOut
          * @description Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12).
@@ -15759,6 +15812,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -15949,6 +16007,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -16194,6 +16257,69 @@ export interface components {
             part?: string | null;
             /** Field */
             field?: string | null;
+        };
+        /**
+         * ProtocolIn
+         * @description Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines.
+         */
+        ProtocolIn: {
+            /**
+             * Rows
+             * @description Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses.
+             */
+            rows: components["schemas"]["ProtocolRowIn"][];
+        };
+        /**
+         * ProtocolRowIn
+         * @description Ein Prüfprotokoll: für welches Stück, bis wann es gilt.
+         */
+        ProtocolRowIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Valid Until
+             * @description Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter `protocol_rows` (`proposed`).
+             */
+            valid_until?: string | null;
+        };
+        /**
+         * ProtocolRowOut
+         * @description Ein Stück, für das ein Prüfprotokoll erstellt werden kann.
+         */
+        ProtocolRowOut: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Label
+             * @description Bezeichnung und Artikel des Stücks.
+             */
+            label: string;
+            /**
+             * Document
+             * @description Das Protokoll, das gilt (Nummer) – leer: es fehlt eines.
+             */
+            document?: number | null;
+            /**
+             * Exam
+             * @description Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt.
+             */
+            exam: boolean;
+            /**
+             * Proposed
+             * @description Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt.
+             */
+            proposed?: string | null;
+            /**
+             * Replaces
+             * @description Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»).
+             */
+            replaces: string[];
         };
         /**
          * PublicAddress
@@ -20620,6 +20746,11 @@ export interface components {
              * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
              */
             reason?: string | null;
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück.
+             */
+            designation?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -26727,7 +26858,7 @@ export interface operations {
     search_pieces_api_v1_erp_pieces_get: {
         parameters: {
             query: {
-                /** @description Nummer des Stücks, Nummer oder Name seines Artikels (Teil). */
+                /** @description Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil). */
                 q?: string;
                 /** @description Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst). */
                 for: "grip" | "place";
@@ -26768,6 +26899,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_piece_api_v1_erp_pieces__object_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceNameIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -29943,7 +30109,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtocolIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

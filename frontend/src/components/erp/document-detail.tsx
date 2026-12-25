@@ -8,12 +8,12 @@ import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { documentStatus } from '@/lib/record-status';
 import { TodoContext, sectionItems } from '@/lib/todo';
-import { when } from '@/lib/when';
+import { day, when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Dialog } from '@/components/erp/controls';
 import { DayField, Field } from '@/components/form/field';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { LANGUAGES, type Language } from '@/lib/languages';
 import { DocumentDeleted, DocumentOverview } from '@/components/erp/document-overview';
@@ -250,9 +250,13 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
           <RefEditor count={doc.refs?.length ?? 0} onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>
             <RefChips refs={doc.refs ?? []} onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
           </RefEditor>
-          <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
-            info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
-            onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
+          {doc.valid_until_problem ? (
+            doc.valid_until && <Quiet>Gültig bis {day(doc.valid_until)}. {doc.valid_until_problem}</Quiet>
+          ) : (
+            <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
+              info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
+              onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
+          )}
         </Card>
         <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
       </>} />

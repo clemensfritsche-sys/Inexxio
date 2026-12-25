@@ -112,6 +112,8 @@ class DocumentDetail(DocumentSummary):
     unsent_to: Optional[ViewerOut] = None
     #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
     valid_until: Optional[date] = None
+    #: Warum «gültig bis» nicht von Hand änderbar ist (es steht auf dem Papier).
+    valid_until_problem: Optional[str] = None
     #: «Übersetzen» geht: im ERP verfasst und selbst keine Übersetzung (``services/translating``).
     may_translate: bool = False
     #: Nicht jedes Personal sieht es (Schloss, oder ein privater Teil wie die Anstellung) – eine Übersetzung bleibt es auch.

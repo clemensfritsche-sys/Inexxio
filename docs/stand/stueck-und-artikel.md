@@ -35,6 +35,10 @@
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
   Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
+- **die Bezeichnung** (Migration 275): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
+  nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
+  Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
+  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Sie ist die einzige änderbare Spalte an `pieces` (`log.CHANGEABLE`);
 - EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10);
 - **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
   eine Firma –, ohne Kreis;
@@ -129,15 +133,25 @@
   gesperrte «bleibt» oder «zurück zum Kunden»;
 - hinaus nur durch und gut (T6), nie gesperrt (T5), nie eine gesperrte oder noch nicht gültige Fassung (T10, auch beim
   Greifen und Entnehmen);
+- **gut zum Kunden geht nichts, solange das Schloss des Auftrags gilt** (T2: Zusage oder Anzahlung fehlt, storniert,
+  widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
+  an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
+- **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
+  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 276); jedes andere Umlagern fragt nichts;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
   Admin; ein Ja/Nein-Prüfpunkt kann sie verlangen, `paper_if`);
+  **je Stück ein eigenes Prüfprotokoll**, am Auftrag und am Stück (Kasten «Prüfprotokolle», ein Klick für alle, ganz oder gar
+  nicht), mit freiwilligem «gültig bis» (leer: die bisherige Frist gilt weiter). Es gilt nur das jüngste des Stücks in diesem
+  Auftrag, solange danach kein Schritt und keine Antwort dazukam und es dort nicht gesperrt abgeschlossen ist –
+  `finish_papers.protocols_that_count`, eine Lesart für T6, Fristen und Ablösung. Es bleibt, wie es ist; stimmt das Datum
+  nicht, gilt ein neues Protokoll (Migration 277 hängte die früheren Sammelpapiere auch an ihre Stücke);
   Lieferschein und Prüfprotokoll sprechen die Sprache des Belegs (`finish_papers.language_for`); was jemand eintrug, bleibt;
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);
-- **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne gültigen Nachweis kein
+- **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne Datum gilt er ab der Ablage unbefristet; ohne gültigen Nachweis kein
   Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
   `services/proofs`);
 - **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position,
@@ -149,9 +163,17 @@
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
-- **Fristen** aus `documents.valid_until` (je Ding und Art das längste, Vorlauf und Vorlage am Artikel, Aufgabe
-  `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern» mit Grund
-  nur für dieses Datum), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
+- **Fristen** aus `documents.valid_until` (am Stück je Art das längste; an Person und Firma jedes Papier, bis «Abgelöst
+  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; Vorlauf und Vorlage am
+  Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
+  mit Grund, beides nur für dieses Datum und dasselbe Ereignis `deadline.dropped`), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
+- **Die Prüfung eines Stücks** (`deadlines.exam_arts`): der Auftrag ist aus einer Frist gestartet oder nach der Prüfvorlage des
+  Artikels. Dann ist «gültig bis» am Prüfprotokoll vorbelegt (ab dem Prüftag), die Fristen der Art «Prüfprotokoll» und der Art
+  des Startdokuments ruhen, solange das Stück darin steckt (oder noch nicht gegriffen ist), und ein Protokoll mit Datum löst
+  sie ab, auch mit einem kürzeren (`supersede`, dasselbe Ereignis wie «Abgelöst durch …»). In jedem anderen Auftrag löst ein
+  Datum nur ein früheres «Prüfprotokoll» ab. Gilt das Protokoll nicht mehr, steht die alte Frist wieder da.
+  Fristen, Ablösungen und der Kasten nennen nur Papiere, die die Person sehen darf (`access.visible`); eine Frist an einem
+  privaten Teil ohne Schloss ist eine Aufgabe des Admins;
 - **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf;
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit

@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import currency as cur
-from ..domain import countries, money, policy, tongue
+from ..domain import countries, gates, money, policy, tongue
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Forbidden, Invalid
 from ..domain.tongue import say
@@ -860,11 +860,13 @@ def standing_of(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
 
 def order_lock(db: Session, order: Order) -> Optional[str]:
     """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen); an einem
-    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3)."""
-    from . import invoices
+    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3), an einem widerrufenen der Weg."""
+    from . import invoices, withdrawal
     voucher = beleg.voucher_of(db, order)
     gone = beleg.cancellation_of(db, voucher)
     if gone is not None:
         return beleg.cancelled_words(gone)
-    return money.work_problem(beleg.content_of(db, order), **invoices.work_state(db, voucher))
+    if withdrawal.of(db, acceptance_of(db, voucher)) is not None:
+        return "Die Kundschaft hat widerrufen, zuerst stornieren."
+    return gates.check("T2", beleg.content_of(db, order), **invoices.work_state(db, voucher))
 

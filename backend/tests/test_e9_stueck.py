@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import event, inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
@@ -22,7 +23,8 @@ from app.domain import warranty as w
 from app.domain.errors import Conflict, Invalid
 from app.models import OrderPiece, Piece, PieceMove, Voucher
 from app.schemas.expenses import BillLineIn
-from app.services import articles, expenses, pay_journal, payroll_exit, pieces, record_labels, signing, tasks
+from app.schemas.piece import PieceNameIn
+from app.services import articles, expenses, finish_papers, objects, pay_journal, payroll_exit, pieces, record_labels, signing, tasks
 from tests.factories import house, new_firm, new_person
 from tests.runner import session
 from tests.test_ausgaben import _bill, _paper
@@ -498,3 +500,68 @@ def test_a_quantity_has_one_text_form(raw, shown):
     """EINE Form für eine Menge als Text – ohne Nullen hinten, nie «1E+2» (B5)."""
     from app.domain import money
     assert money.qty_text(D(raw)) == shown
+
+
+# ── Die Bezeichnung (Punkt 6) ───────────────────────────────────────────────────────────────────────
+
+def _name(db, piece) -> str:
+    return record_labels.labels(db, [piece.object_id])[piece.object_id].name
+
+
+def test_a_designation_leads_the_name_and_finds_the_piece(db, staff):
+    """«4711» und «Halle 2» finden genau dieses Stück – in der Suche oben und beim Greifen. Ohne Bezeichnung heisst es
+    zeichengleich wie bisher. Gegenprobe: geleert findet es
+    niemand mehr."""
+    found = _article(db, staff, name="Hallenkran")
+    crane, other = _found(db, staff, found, count=2)
+    plain = f"{objects.version_nr(found.object_id, 1)} Hallenkran"
+    assert _name(db, crane) == _name(db, other) == plain
+    pieces.describe(db, staff, crane, "  Halle 2 Nr. 4711 ")
+    assert _name(db, crane) == f"Halle 2 Nr. 4711 | {plain}" and _name(db, other) == plain
+    for q in ("4711 ", "halle 2"):
+        assert [n for n in record_labels.numbers(db, q) if n in (crane.object_id, other.object_id)] == [crane.object_id]
+        assert [h.piece.object_id for h in pieces.search(db, q, "grip")] == [crane.object_id]
+    pieces.describe(db, staff, crane, "")
+    assert crane.designation is None and _name(db, crane) == plain
+    assert crane.object_id not in record_labels.numbers(db, "halle 2")
+
+
+def test_a_designation_is_never_cut_and_names_exactly_one_piece(db, staff):
+    found = _article(db, staff)
+    crane = _found(db, staff, found, designation="Halle 2")[0]
+    assert crane.designation == "Halle 2"
+    with pytest.raises(Invalid) as exc:
+        pieces.describe(db, staff, crane, "x" * 121)
+    assert exc.value.field == "designation" and crane.designation == "Halle 2"
+    assert pieces.describe(db, staff, crane, "x" * 120).designation == "x" * 120
+    with pytest.raises(Invalid) as exc:
+        _found(db, staff, found, count=2, designation="Halle 3")
+    assert exc.value.field == "designation"
+    with pytest.raises(ValidationError):
+        PieceNameIn(designation="x" * 121)
+    pieces.scrap(db, staff, crane, "Riss")
+    with pytest.raises(Conflict):
+        pieces.describe(db, staff, crane, "Neu")
+
+
+def test_a_split_piece_does_not_inherit_the_designation(db, staff):
+    bar = _found(db, staff, _article(db, staff, {**PART, "unit": "m"}), content="6", designation="Stange Halle 2")[0]
+    assert pieces.split(db, staff, bar, "2").designation is None
+
+
+def test_only_the_designation_of_a_piece_changes(db, staff):
+    """`log.CHANGEABLE`: die Bezeichnung geht, jede andere Spalte und das Löschen weist die Datenbank weiter ab."""
+    crane = _found(db, staff, _article(db, staff), designation="A")[0]
+    db.execute(text("UPDATE pieces SET designation = 'B' WHERE id = :i"), {"i": crane.id})
+    for sql in ("UPDATE pieces SET lot = 'L' WHERE id = :i", "UPDATE pieces SET designation = 'C', content = 9 WHERE id = :i",
+                "DELETE FROM pieces WHERE id = :i"):
+        with pytest.raises(DBAPIError), db.begin_nested():
+            db.execute(text(sql), {"i": crane.id})
+    db.refresh(crane)
+    assert crane.designation == "B"
+
+
+def test_a_designation_is_text_on_label_and_paper(db, staff):
+    crane = _found(db, staff, _article(db, staff), designation="<b>Halle</b>")[0]
+    assert "&lt;b&gt;Halle" in pieces.label_html(db, crane) and "<b>Halle" not in pieces.label_html(db, crane)
+    assert finish_papers._piece_line(db, crane).split(" | ")[1] == "<b>Halle</b>"   # roh – das Papier maskiert (e13)

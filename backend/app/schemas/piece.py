@@ -10,6 +10,8 @@ from ..domain import piece as dp
 from .common import NamedRef
 
 _NR = "Objektnummer (9-stellig)"
+_DESIGNATION = ("Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf "
+                "Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz.")
 
 
 def _words(table: dict[str, str]) -> str:
@@ -37,11 +39,20 @@ class PieceIn(BaseModel):
     certificate: Optional[int] = Field(None, description=(
         f"{_NR} des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant."))
     reason: Optional[str] = Field(None, max_length=500, description="Bei «gefunden» Pflicht, z. B. «Anfangsbestand».")
+    designation: Optional[str] = Field(None, max_length=dp.DESIGNATION_MAX, description=(
+        f"{_DESIGNATION} Nur bei einem einzigen Stück."))
+
+
+class PieceNameIn(BaseModel):
+    designation: Optional[str] = Field(max_length=dp.DESIGNATION_MAX, description=f"{_DESIGNATION} Leer = keine.")
 
 
 class MoveIn(BaseModel):
     holder: int = Field(description=f"{_NR} des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.")
     scanned: bool = Field(False, description="Mit Ziel-Scan bestätigt.")
+    reason: Optional[str] = Field(None, max_length=500, description=(
+        "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld "
+        "offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."))
 
 
 class ReasonIn(BaseModel):
@@ -59,6 +70,7 @@ class GripIn(BaseModel):
 class PieceRow(BaseModel):
     """Ein Stück in einer Liste."""
     object_id: int = Field(description=f"{_NR} des Stücks.")
+    designation: Optional[str] = Field(None, description="Wie es heisst, frei gewählt – leer: keine Bezeichnung.")
     version_nr: str = Field(description="Die Fassung des Artikels, nach der es entstand (R25).")
     content: Decimal
     rest: Decimal = Field(description="Der Rest (E12, R11): Inhalt − Σ entnommen.")

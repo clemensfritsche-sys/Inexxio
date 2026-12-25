@@ -1252,6 +1252,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
+  /** Wie das Stück heisst – frei, leer erlaubt (`pieces.describe`). */
+  namePiece(objectId: number, designation: string | null) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { designation } });
+  }
+
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
   movePiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/move'>) {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });
@@ -1389,9 +1394,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** **«Nicht mehr erinnern»** – mit Grund, nur für dieses «gültig bis». */
-  dropDeadline(objectId: number, document: number, reason: string) {
-    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, reason } });
+  /** **«Abgelöst durch …»** (`by`) oder **«Nicht mehr erinnern»** (mit Grund) – nur für dieses «gültig bis». */
+  dropDeadline(objectId: number, document: number, how: { by: number } | { reason: string }) {
+    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, ...how } });
   }
 
   /** Der Vorschlag für das nächste «gültig bis» eines Stücks (R55). */
@@ -1591,11 +1596,14 @@ class ApiClient {
       { path: { object_id: objectId, finish_id: finish }, body: { reason } });
   }
 
-  /** Ein Papier des Schlusses am Auftrag erstellen: Lieferschein oder Prüfprotokoll. */
-  finishPaper(objectId: number, paper: 'delivery' | 'protocol') {
-    return paper === 'delivery'
-      ? this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } })
-      : this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId } });
+  /** Den Lieferschein am Auftrag erstellen. */
+  makeDelivery(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } });
+  }
+
+  /** Je Stück ein eigenes Prüfprotokoll erstellen – alle oder keines. */
+  makeProtocols(objectId: number, rows: { piece: number; valid_until: string | null }[]) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId }, body: { rows } });
   }
 
   /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */

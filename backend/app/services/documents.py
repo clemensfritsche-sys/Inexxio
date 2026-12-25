@@ -500,6 +500,8 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
         r.is_active = False
     if new.viewers is None and old.viewers is not None:
         new.viewers = list(old.viewers)
+    if new.valid_until is None:
+        new.valid_until = old.valid_until
     add_refs(db, old, [RefIn(object_id=new.object_id)])
     return new
 
@@ -534,6 +536,11 @@ def field_document(db: Session, object_id: int, field: str,
     """Welches Dokument steht in diesem Pflichtfeld?"""
     ref = _field_refs(db, object_id, field, part).order_by(DocumentRef.id.desc()).first()
     return db.get(Document, ref.document_id) if ref is not None else None
+
+
+def validity_problem(doc: Document) -> Optional[str]:
+    """Warum sich «gültig bis» nicht von Hand ändern lässt – es steht auf dem Papier (``facts.valid_until``) – oder ``None``."""
+    return "Das Datum steht auf dem Papier. Ein neues Protokoll erstellen." if "valid_until" in (doc.facts or {}) else None
 
 
 def delete_problem(db: Session, doc: Document) -> Optional[str]:

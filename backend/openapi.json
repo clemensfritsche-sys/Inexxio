@@ -10001,11 +10001,11 @@
             "schema": {
               "type": "string",
               "maxLength": 200,
-              "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil).",
+              "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil).",
               "default": "",
               "title": "Q"
             },
-            "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil)."
+            "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil)."
           },
           {
             "name": "for",
@@ -10075,6 +10075,62 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Name Piece",
+        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.",
+        "operationId": "name_piece_api_v1_erp_pieces__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceNameIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -10290,7 +10346,7 @@
           "pieces"
         ],
         "summary": "Move Piece",
-        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.",
+        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines\nlaufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.",
         "operationId": "move_piece_api_v1_erp_pieces__object_id__move_post",
         "security": [
           {
@@ -12065,7 +12121,7 @@
           "planning"
         ],
         "summary": "Drop Deadline",
-        "description": "An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».",
+        "description": "Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses\n«gültig bis».",
         "operationId": "drop_deadline_api_v1_erp_deadlines__object_id__drop_post",
         "security": [
           {
@@ -15743,7 +15799,7 @@
           "finish"
         ],
         "summary": "Make Protocol",
-        "description": "Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.",
+        "description": "Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»\nlöst es die bisherige Frist ab.",
         "operationId": "make_protocol_api_v1_erp_orders__object_id__finish_protocol_post",
         "security": [
           {
@@ -15761,6 +15817,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtocolIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -26497,6 +26563,14 @@
               }
             ],
             "title": "Template Name"
+          },
+          "replacements": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "Replacements",
+            "description": "Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst."
           }
         },
         "type": "object",
@@ -26505,7 +26579,8 @@
           "art",
           "until",
           "since",
-          "state"
+          "state",
+          "replacements"
         ],
         "title": "DeadlineOut",
         "description": "Eine Frist: ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma."
@@ -27125,6 +27200,17 @@
             ],
             "title": "Valid Until"
           },
+          "valid_until_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until Problem"
+          },
           "may_translate": {
             "type": "boolean",
             "title": "May Translate",
@@ -27397,20 +27483,38 @@
             "title": "Document",
             "description": "Die Objektnummer des Dokuments, an das nicht mehr erinnert wird."
           },
+          "by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr erinnern, dann mit Grund."
+          },
           "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Reason",
-            "description": "Der Grund."
+            "description": "Der Grund (Pflicht, wenn by leer ist)."
           }
         },
         "type": "object",
         "required": [
-          "document",
-          "reason"
+          "document"
         ],
-        "title": "DropDeadlineIn"
+        "title": "DropDeadlineIn",
+        "description": "Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund."
       },
       "DropIn": {
         "properties": {
@@ -29201,6 +29305,17 @@
             ],
             "title": "Valid Until"
           },
+          "valid_until_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until Problem"
+          },
           "may_translate": {
             "type": "boolean",
             "title": "May Translate",
@@ -29438,6 +29553,14 @@
             "title": "Delivery Due",
             "description": "Geliefert, auf keinem Lieferschein."
           },
+          "protocol_rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProtocolRowOut"
+            },
+            "type": "array",
+            "title": "Protocol Rows",
+            "description": "Je Stück, das durch ist, sein Prüfprotokoll."
+          },
           "protocol_problem": {
             "anyOf": [
               {
@@ -29567,7 +29690,13 @@
               }
             ],
             "title": "Problem",
-            "description": "Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer."
+            "description": "Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer."
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "description": "Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).",
+            "default": false
           },
           "hold": {
             "anyOf": [
@@ -34991,6 +35120,19 @@
             "title": "Scanned",
             "description": "Mit Ziel-Scan bestätigt.",
             "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."
           }
         },
         "type": "object",
@@ -38438,6 +38580,18 @@
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
           },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
+          },
           "version_nr": {
             "type": "string",
             "title": "Version Nr",
@@ -38532,12 +38686,46 @@
         "title": "PieceHit",
         "description": "Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."
       },
+      "PieceNameIn": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine."
+          }
+        },
+        "type": "object",
+        "required": [
+          "designation"
+        ],
+        "title": "PieceNameIn"
+      },
       "PieceOut": {
         "properties": {
           "object_id": {
             "type": "integer",
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
           },
           "version_nr": {
             "type": "string",
@@ -38939,6 +39127,18 @@
             "type": "integer",
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
           },
           "version_nr": {
             "type": "string",
@@ -39389,6 +39589,117 @@
           "label"
         ],
         "title": "ProposedRef"
+      },
+      "ProtocolIn": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProtocolRowIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rows",
+            "description": "Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "ProtocolIn",
+        "description": "Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines."
+      },
+      "ProtocolRowIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until",
+            "description": "Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter `protocol_rows` (`proposed`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "ProtocolRowIn",
+        "description": "Ein Prüfprotokoll: für welches Stück, bis wann es gilt."
+      },
+      "ProtocolRowOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Bezeichnung und Artikel des Stücks."
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Das Protokoll, das gilt (Nummer) – leer: es fehlt eines."
+          },
+          "exam": {
+            "type": "boolean",
+            "title": "Exam",
+            "description": "Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt."
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed",
+            "description": "Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt."
+          },
+          "replaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replaces",
+            "description": "Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "label",
+          "exam",
+          "replaces"
+        ],
+        "title": "ProtocolRowOut",
+        "description": "Ein Stück, für das ein Prüfprotokoll erstellt werden kann."
       },
       "PublicAddress": {
         "properties": {
@@ -48974,6 +49285,19 @@
             ],
             "title": "Reason",
             "description": "Bei «gefunden» Pflicht, z. B. «Anfangsbestand»."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück."
           }
         },
         "type": "object",

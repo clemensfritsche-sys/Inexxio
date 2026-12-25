@@ -301,7 +301,7 @@ def test_the_declaration_follows_the_protocol(db, staff):
     """Bug-Form: die Konformitätserklärung lässt sich vor dem Protokoll erstellen, auf dem sie beruht."""
     order, p = _papers(db, staff)
     assert "Zuerst das Prüfprotokoll" in finish_papers.conformity_problem(db, order, steps.load(db, order), p)
-    finish_papers.make_protocol(db, staff, order)
+    finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
     assert finish_papers.conformity_problem(db, order, steps.load(db, order), p) is None
 
 
@@ -309,7 +309,7 @@ def test_a_paper_with_an_open_block_is_not_released(db, staff):
     """Bug-Formen: (a) die Erklärung heisst «Freigegeben», obwohl niemand unterschrieben hat; (b) die Liste und die
     Seite sagen Verschiedenes; (c) unterschrieben bleibt sie offen."""
     order, p = _papers(db, staff)
-    finish_papers.make_protocol(db, staff, order)
+    finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
     doc = finish_papers.make_conformity(db, staff, order, p.object_id)
     seen = {detail(db, doc, staff).status, summaries(db, [doc])[0].status}
     assert seen == {st.UNTERSCHRIFT_OFFEN}, "(a, b)"
