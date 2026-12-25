@@ -39,6 +39,8 @@ MADE = "made"
 REMOVED = "removed"
 #: Jede Herkunft mit ihrem Wort – zum Zeigen.
 ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt", REMOVED: "Ausgebaut"}
+#: So lang darf die Bezeichnung eines Stücks sein.
+DESIGNATION_MAX = 120
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",

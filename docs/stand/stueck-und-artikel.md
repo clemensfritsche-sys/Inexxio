@@ -35,6 +35,10 @@
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
   Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
+- **die Bezeichnung** (Migration 275): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
+  nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
+  Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
+  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Sie ist die einzige änderbare Spalte an `pieces` (`log.CHANGEABLE`);
 - EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10);
 - **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
   eine Firma –, ohne Kreis;

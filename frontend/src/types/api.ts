@@ -3423,7 +3423,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name Piece
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.
+         */
+        patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
     };
     "/api/v1/erp/articles/{object_id}/pieces": {
@@ -15439,6 +15443,11 @@ export interface components {
              */
             object_id: number;
             /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
+            /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
              */
@@ -15488,6 +15497,14 @@ export interface components {
              */
             name: string;
         };
+        /** PieceNameIn */
+        PieceNameIn: {
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine.
+             */
+            designation: string | null;
+        };
         /**
          * PieceOut
          * @description Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12).
@@ -15498,6 +15515,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -15688,6 +15710,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -20163,6 +20190,11 @@ export interface components {
              * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
              */
             reason?: string | null;
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück.
+             */
+            designation?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -25964,7 +25996,7 @@ export interface operations {
     search_pieces_api_v1_erp_pieces_get: {
         parameters: {
             query: {
-                /** @description Nummer des Stücks, Nummer oder Name seines Artikels (Teil). */
+                /** @description Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil). */
                 q?: string;
                 /** @description Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst). */
                 for: "grip" | "place";
@@ -26005,6 +26037,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_piece_api_v1_erp_pieces__object_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceNameIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -75,12 +75,14 @@ def _documents(db: Session, ids: set[int]) -> dict[int, str]:
 
 
 def _pieces(db: Session, ids: set[int]) -> dict[int, str]:
-    """Ein Stück heisst wie die Fassung seines Artikels: «<Artikelnr>-<n> <Name>» (R25)."""
+    """Ein Stück heisst wie die Fassung seines Artikels: «<Artikelnr>-<n> <Name>» (R25) – mit einer Bezeichnung steht sie
+    voran."""
     from . import articles  # spät: articles → documents → record_labels
-    rows = (db.query(Piece.object_id, Piece.article_object_id, Piece.version_n, articles.NAME)
+    rows = (db.query(Piece.object_id, Piece.article_object_id, Piece.version_n, articles.NAME, Piece.designation)
             .join(Article, Article.object_id == Piece.article_object_id)
             .filter(Piece.object_id.in_(ids)).all())
-    return {p: " ".join(x for x in (objects.version_nr(a, n), name or "") if x) for p, a, n, name in rows}
+    return {p: joined([called, " ".join(x for x in (objects.version_nr(a, n), name or "") if x)])
+            for p, a, n, name, called in rows}
 
 
 def _orders(db: Session, ids: set[int]) -> dict[int, str]:
@@ -139,11 +141,11 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
 
 def pieces_query(db: Session, q: str, *cols: Any):
     """►► **Welche Stücke meint die Eingabe?** – EINE Treffer-Regel für die Referenzsuche (``numbers``) und die
-    Suche der Stücke (``pieces.search``): ein Teil seiner Nummer, der Nummer oder des Namens seines Artikels
-    («Regal», «00249»; Frage 2 a). Verschrottete bleiben hier – ausblenden ist Sache des Zwecks. ◄◄"""
+    Suche der Stücke (``pieces.search``): ein Teil seiner Nummer oder Bezeichnung, der Nummer oder des
+    Namens seines Artikels («Halle 2», «Regal», «00249»; Frage 2 a). Verschrottete bleiben hier – ausblenden ist Sache des Zwecks. ◄◄"""
     from . import articles  # spät: articles → documents → record_labels
     return (db.query(*(cols or (Piece,))).join(Article, Article.object_id == Piece.article_object_id)
-            .filter(or_(lookup.matches(q, Piece.object_id, articles.NAME), lookup.matches(q, Article.object_id))))
+            .filter(or_(lookup.matches(q, Piece.object_id, articles.NAME, Piece.designation), lookup.matches(q, Article.object_id))))
 
 
 def named(db: Session, object_ids: list[int]) -> list[Record]:

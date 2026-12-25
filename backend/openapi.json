@@ -9436,11 +9436,11 @@
             "schema": {
               "type": "string",
               "maxLength": 200,
-              "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil).",
+              "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil).",
               "default": "",
               "title": "Q"
             },
-            "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil)."
+            "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil)."
           },
           {
             "name": "for",
@@ -9510,6 +9510,62 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Name Piece",
+        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.",
+        "operationId": "name_piece_api_v1_erp_pieces__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceNameIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -37717,6 +37773,18 @@
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
           },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
+          },
           "version_nr": {
             "type": "string",
             "title": "Version Nr",
@@ -37811,12 +37879,46 @@
         "title": "PieceHit",
         "description": "Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."
       },
+      "PieceNameIn": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine."
+          }
+        },
+        "type": "object",
+        "required": [
+          "designation"
+        ],
+        "title": "PieceNameIn"
+      },
       "PieceOut": {
         "properties": {
           "object_id": {
             "type": "integer",
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
           },
           "version_nr": {
             "type": "string",
@@ -38218,6 +38320,18 @@
             "type": "integer",
             "title": "Object Id",
             "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
           },
           "version_nr": {
             "type": "string",
@@ -47880,6 +47994,19 @@
             ],
             "title": "Reason",
             "description": "Bei «gefunden» Pflicht, z. B. «Anfangsbestand»."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück."
           }
         },
         "type": "object",

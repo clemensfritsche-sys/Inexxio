@@ -411,6 +411,7 @@ class Incoming:
     holder: Optional[int] = None
     certificate: Optional[int] = None
     reason: Optional[str] = None
+    designation: Optional[str] = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -557,6 +558,10 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     lot = str(inc.lot or "").strip() or None
     if lot is not None and len(lot) > LOT_MAX:
         raise Invalid(f"«Los / Charge-Nr.» hat höchstens {LOT_MAX} Zeichen.", field="lot")
+    called = _designation(inc.designation)
+    if called is not None and count != 1:
+        raise Invalid("Die Bezeichnung nennt genau ein Stück – bei mehreren steht sie danach an jedem einzeln.",
+                      field="designation")
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
@@ -573,7 +578,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
-                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, created_by=actor.id)
+                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called, created_by=actor.id)
         db.add(p)
         db.flush()
         db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
@@ -583,6 +588,22 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
         out.append(p)
     db.flush()
     return out
+
+
+def _designation(raw: Any) -> Optional[str]:
+    text_ = str(raw or "").strip() or None
+    if text_ is not None and len(text_) > dp.DESIGNATION_MAX:
+        raise Invalid(f"Die Bezeichnung hat höchstens {dp.DESIGNATION_MAX} Zeichen.", field="designation")
+    return text_
+
+
+def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) -> Piece:
+    """►► **Wie das Stück heisst** – frei, jederzeit änderbar, leer erlaubt; die alte Bezeichnung steht im Verlauf. Die
+    Nummer bleibt unsere, ein Abgeteiltes erbt sie nicht. ◄◄"""
+    _scrapped(db, found)
+    found.designation = _designation(designation)
+    db.flush()
+    return found
 
 
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:

@@ -585,19 +585,19 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         return FinishOut(applies=False, papers=[], units=[], deliveries=[], protocols=[], delivery_due=[],
                          findings=[], unbilled=[])
     rows = units(db, order, got)
-    labels = record_labels.labels(db, {u.seen.piece.article_object_id for u in rows})
+    labels = record_labels.labels(db, {u.seen.piece.object_id for u in rows})
     who = steps.names(db, {u.done.by for u in rows if u.done and u.done.by})
     nr = {p.id: p.object_id for p in steps_pieces(db, got)}
     out: list[FinishUnitOut] = []
     for u in rows:
         p = u.seen.piece
         ke = fp.conformity_of(db, p)
-        art = labels.get(p.article_object_id)
+        named = labels.get(p.object_id)
         row = db.get(OrderFinish, u.done.id) if u.done else None
         out.append(FinishUnitOut(
             piece=p.object_id, origin=p.origin, blocked=u.blocked, targets=u.targets, problem=u.problem,
             hold=piece_release.waits(db, p) if u.blocked and not u.done else None,
-            label=f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}".strip(),
+            label=named.name if named else "",
             trace=steps._trace(db, p), finish=u.done.id if u.done else None, target=u.done.target if u.done else None,
             day=u.done.day if u.done else None, by=who.get(u.done.by) if u.done else None,
             undo_problem=undo_problem(db, order, row) if row else None, conformity=ke.state, conformity_doc=ke.number,
@@ -632,15 +632,11 @@ def claims(db: Session, company: int, year: int) -> list[Any]:
                     ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists())
             .order_by(VoucherLine.id).all())
     hits = [(ln, o) for ln, o in rows if clock.local_day(ln.created_at).year == year]
-    found = {p.object_id: p for p in db.query(Piece).filter(
-        Piece.object_id.in_({ln.claim_piece_object_id for ln, _ in hits}))} if hits else {}
-    labels = record_labels.labels(db, {p.article_object_id for p in found.values()})
+    labels = record_labels.labels(db, {ln.claim_piece_object_id for ln, _ in hits})
     out = []
     for ln, o in hits:
-        p = found.get(ln.claim_piece_object_id)
-        art = labels.get(p.article_object_id) if p else None
+        named = labels.get(ln.claim_piece_object_id)
         out.append(ClaimOut(order=o.object_id, piece=ln.claim_piece_object_id, day=clock.local_day(ln.created_at),
-                            label=(f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}"
-                                   .strip() if p else ""),
+                            label=named.name if named else "",
                             minutes=sum(task_time.of_objects(db, [o.object_id]).values())))
     return out

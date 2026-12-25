@@ -99,6 +99,10 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Konformität: die Antworten in der Mappe eines Stücks
                "conformity_entries")
 
+#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6). ``updated_at`` läuft mit;
+#:    jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
+CHANGEABLE = {"pieces": ("designation", "updated_at")}
+
 
 def append_only_sql() -> str:
     """►►► **Eine Zeile wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
@@ -108,13 +112,16 @@ def append_only_sql() -> str:
     neue Zeile, die die alte ersetzt. Idempotent (``_trigger``); ohne Tabelle nichts."""
     parts = [
         "CREATE OR REPLACE FUNCTION append_only() RETURNS trigger AS $fn$ "
-        "BEGIN RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
+        # Nur die Spalten aus ``CHANGEABLE`` haben sich geändert (die Argumente des Triggers)
+        "BEGIN IF TG_OP = 'UPDATE' AND TG_NARGS > 0 AND to_jsonb(OLD) - TG_ARGV = to_jsonb(NEW) - TG_ARGV THEN "
+        "RETURN NEW; END IF; RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
         "eine Korrektur ist eine neue Zeile.', TG_TABLE_NAME USING ERRCODE = 'check_violation'; "
         "END; $fn$ LANGUAGE plpgsql;",
     ]
     for table in APPEND_ONLY:
+        free = ", ".join(_literal(c) for c in CHANGEABLE.get(table, ()))
         parts.append(_if_there(table, _trigger(
-            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION append_only()")))
+            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, f"ROW EXECUTE FUNCTION append_only({free})")))
     # Die frühere Funktion der Zeiterfassung trägt keinen Trigger mehr.
     parts.append("DROP FUNCTION IF EXISTS time_append_only();")
     return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \

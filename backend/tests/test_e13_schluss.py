@@ -411,10 +411,12 @@ def test_the_cover_starts_with_the_delivery(db, staff):
 def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     order, (p, q) = _order(db, staff, count=2)
     assert finish_papers.delivery_due(db, order) == []
+    pieces.describe(db, staff, p, "<b>Halle 2</b>")
     for x in (p, q):
         _done(db, staff, order, x)
         finish.finish(db, staff, order, x.object_id, "customer", scanned=True)
     assert {x.id for x in finish_papers.delivery_due(db, order)} == {p.id, q.id}
+    assert [u.label.split(" | ")[0] for u in finish.view(db, staff, order).units][0] == "<b>Halle 2</b>"
     doc = finish_papers.make_delivery(db, staff, order)
     assert doc.art == finish_papers.DELIVERY_ART
     assert finish_papers.delivery_due(db, order) == []
@@ -424,6 +426,10 @@ def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     html = attachments.bytes_of(paper).decode()
     for part in beleg.billing(db, order)["delivery_address"]:
         assert escape(part) in html or part in beleg.HOME_LINES, "im Inland steht das Land nicht auf dem Papier"
+    # Punkt 6: die Bezeichnung steht drauf, entschärft; später umbenannt, bleibt das Papier, wie es ging
+    assert escape("<b>Halle 2</b>") in html and "<b>Halle 2</b>" not in html
+    pieces.describe(db, staff, p, "Halle 9")
+    assert attachments.bytes_of(paper).decode() == html
 
 
 @pytest.mark.parametrize("lang, note, report, piece", [

@@ -16,7 +16,7 @@
 | Nr | Regel (gekürzt) | Etappe | Stand |
 |---|---|---|---|
 | R1 | Jedes Ding hat genau eine 9-stellige Objektnummer ohne Buchstaben; die Rechnungsnummer ist die Objektnummer des Rechnungspapiers, vergeben mit «Freigeben». | E2 | gebaut in E2 |
-| R2 | Jedes Stück, auch eines mit Inhalt, ist ein Ding mit eigener Nummer; keine Gruppe über Stücken, kein Suffix. | E9 | gebaut in E9 – je Stück eine Objektnummer (`objects.TYPES["piece"]`, Tabelle `pieces`, Migration 234), der Inhalt als Zahl am Stück; Wächter «kein Suffix-Feld» (`test_e9_stueck`) |
+| R2 | Jedes Stück, auch eines mit Inhalt, ist ein Ding mit eigener Nummer; keine Gruppe über Stücken, kein Suffix. Eine freie Bezeichnung darf daneben stehen, die Nummer bleibt. | E9 | gebaut in E9 – je Stück eine Objektnummer (`objects.TYPES["piece"]`, Tabelle `pieces`, Migration 234), der Inhalt als Zahl am Stück; Wächter «kein Suffix-Feld» (`test_e9_stueck`) |
 | R3 | Eine Fassung heisst `<Nummer>-<n>`, n ab 1, lückenlos je Artikel bzw. Vorlage. | E2 | gebaut in E2 (Vorlage) |
 | R4 | Ein Strich nach einer Objektnummer bedeutet überall Fassung, sonst nichts. | E2 | gebaut in E2 |
 | R5 | Jedes Geldereignis trägt eine lückenlose Journalnummer je eigener Gesellschaft; Rechnung bzw. Gutschrift und Geldereignis stehen 1:1. | E2 | gebaut in E2; Gutschrift und Rechnung Stornogebühr in E5a (I18) |

@@ -120,14 +120,14 @@ def language_for(db: Session, order: Order) -> str:
 def _piece_line(db: Session, found: Piece, day: Optional[Any] = None) -> str:
     art, content = _article(db, found)
     unit = content.get("unit") or ""
-    bits = [say("Stück {nr}", nr=objects.obj_nr(found.object_id)), art]
+    bits = [say("Stück {nr}", nr=objects.obj_nr(found.object_id)), found.designation, art]
     if found.lot:
         bits.append(say("Los {lot}", lot=found.lot))
     if found.content != 1 or unit not in ("", "C62"):
         bits.append(f"{found.content.normalize():f} {unit}".strip())
     if day is not None:
         bits.append(say("geliefert {day}", day=clock.day(day)))
-    return " | ".join(bits)
+    return " | ".join(b for b in bits if b)
 
 
 # ─── Lieferschein ───────────────────────────────────────────────────────────────────────────────────

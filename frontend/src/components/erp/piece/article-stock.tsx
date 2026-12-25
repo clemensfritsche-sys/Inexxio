@@ -148,9 +148,9 @@ function SupplyNotice({ article }: { article: number }) {
 /** Was der Eingang braucht, als Text, wie getippt. */
 interface Form {
   origin: Origin | ''; count: string; content: string; lot: string; party: number | null;
-  line: string; holder: number | null; certificate: number | null; reason: string;
+  line: string; holder: number | null; certificate: number | null; reason: string; name: string;
 }
-const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, reason: '' };
+const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, reason: '', name: '' };
 
 function findDocument(q: string) {
   return api.documentTargets(q).then((rows) => rows
@@ -177,7 +177,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
     await api.receivePieces(article, {
       origin: f.origin as Origin, count: Number(f.count || '1'), content: f.content.trim() || null,
       lot: f.lot.trim() || null, party: f.party, line: f.line ? Number(f.line) : null, holder: f.holder,
-      certificate: f.certificate, reason: f.reason.trim() || null,
+      certificate: f.certificate, reason: f.reason.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
     });
     onDone();
   }, (e) => {
@@ -218,6 +218,10 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           {f.origin === 'found' && (
             <Field name="reason" label="Grund" value={f.reason} onChange={(reason) => set({ reason })} maxLength={500}
               required error={at.reason} info="Etwa «Anfangsbestand» oder «bei der Inventur gefunden»." />
+          )}
+          {f.count.trim() === '1' && (
+            <Field name="designation" label="Bezeichnung" value={f.name} onChange={(name) => set({ name })} maxLength={120}
+              error={at.designation} info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
           )}
           <ObjectSelect label="Ort" value={f.holder} onChange={(holder) => set({ holder })} find={findHolder}
             kind="object" placeholder="Leer = die Gesellschaft" emptyOption="Die Gesellschaft" error={at.holder} />

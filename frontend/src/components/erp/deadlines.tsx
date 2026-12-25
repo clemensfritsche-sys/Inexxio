@@ -34,8 +34,10 @@ const STATE: Record<string, StatusCfg> = {
  * Person und Firma jedes, bis «Abgelöst durch …». Rechtzeitig wird sie eine Aufgabe; «Starten» öffnet den Auftrag, und
  * solange er läuft, ruht sie. `start` füllt den Auftrag vor. ◄◄◄
  */
-export function Deadlines({ objectId, start = {}, piece = false }: {
+export function Deadlines({ objectId, start = {}, piece = false, called }: {
   objectId: number; start?: Record<string, string>; piece?: boolean;
+  /** Wie das Stück heisst – dann trägt der Auftrag die Art und diese Bezeichnung als Titel. */
+  called?: string | null;
 }) {
   const q = useQuery({
     queryKey: qk.deadlines(objectId), queryFn: ({ signal }) => api.deadlines(objectId, { signal }), meta: { what: 'Fristen' },
@@ -52,7 +54,7 @@ export function Deadlines({ objectId, start = {}, piece = false }: {
         : 'Aus den Dokumenten mit «gültig bis». Jedes zählt für sich, bis jemand sagt, welches neue Papier es ablöst.'}>
       <TodoAt part="fristen" objectId={objectId}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {rows.map((d) => <Row key={d.document} d={d} thing={objectId} start={start} />)}
+          {rows.map((d) => <Row key={d.document} d={d} thing={objectId} start={start} called={called} />)}
           {next.data?.until && (
             <Quiet>
               Würde heute geprüft: gültig bis {day(next.data.until)}
@@ -65,7 +67,7 @@ export function Deadlines({ objectId, start = {}, piece = false }: {
   );
 }
 
-function Row({ d, thing, start }: { d: Deadline; thing: number; start: Record<string, string> }) {
+function Row({ d, thing, start, called }: { d: Deadline; thing: number; start: Record<string, string>; called?: string | null }) {
   const qc = useQueryClient();
   const capture = useCapture();
   const act = useAction('Nicht gespeichert.');
@@ -73,7 +75,7 @@ function Row({ d, thing, start }: { d: Deadline; thing: number; start: Record<st
   const [reason, setReason] = useState('');
   const cfg = lookup(STATE, d.state);
   const open = d.state === 'due' || d.state === 'over' || d.state === 'later';
-  const begin = () => capture?.startOrder?.({ ...start, deadline: String(d.document), title: d.name ?? d.art,
+  const begin = () => capture?.startOrder?.({ ...start, deadline: String(d.document), title: called ? `${d.art} ${called}` : d.name ?? d.art,
     ...(d.template ? { template: String(d.template) } : {}) });
   const drop = (how: { by: number } | { reason: string }) => void act.run(async () => {
     qc.setQueryData(qk.deadlines(thing), await api.dropDeadline(thing, d.document, how));

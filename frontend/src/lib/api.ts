@@ -1207,6 +1207,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
+  /** Wie das Stück heisst – frei, leer erlaubt (`pieces.describe`). */
+  namePiece(objectId: number, designation: string | null) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { designation } });
+  }
+
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
   movePiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/move'>) {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });

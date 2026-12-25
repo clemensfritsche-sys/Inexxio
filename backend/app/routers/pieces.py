@@ -14,7 +14,7 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
 from ..services import articles, documents, loops, objects, orders, piece_release, pieces, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -40,7 +40,7 @@ def rows_of(db: Session, rows: list[Piece]) -> list[PieceRow]:
     cost = pieces.costs(db, rows)
     names = _names(db, {s.holder for s in seen.values()})
     units, locked = _units(db, rows), pieces.version_locked(db, rows)
-    return [PieceRow(object_id=p.object_id, version_nr=objects.version_nr(p.article_object_id, p.version_n),
+    return [PieceRow(object_id=p.object_id, designation=p.designation, version_nr=objects.version_nr(p.article_object_id, p.version_n),
                      content=p.content, rest=seen[p.id].rest, unit=units[(p.article_object_id, p.version_n)], lot=p.lot, origin=p.origin,
                      state=seen[p.id].state, holder=names.get(seen[p.id].holder), cost=cost[p.id],
                      version_locked=p.id in locked,
@@ -166,7 +166,7 @@ def _bill_of(db: Session, found: Piece) -> Optional[NamedRef]:
 
 
 @router.get("/pieces", response_model=list[PieceHit])
-def search_pieces(q: str = Query("", max_length=200, description="Nummer des Stücks, Nummer oder Name seines Artikels (Teil)."),
+def search_pieces(q: str = Query("", max_length=200, description="Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil)."),
                   purpose: Literal["grip", "place"] = Query(..., alias="for", description=(
                       "Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern "
                       "(Lagerplätze zuerst).")),
@@ -219,6 +219,12 @@ def receive(object_id: int, body: PieceIn, db: Session = DB, actor: UserProfile 
     Belegzeile für den Einstand), vom Kunden oder gefunden (mit Grund) – je Stück eine Nummer."""
     made = pieces.receive(db, actor, articles.get(db, object_id), pieces.Incoming(**body.model_dump()))
     return rows_of(db, made)
+
+
+@router.patch("/pieces/{object_id}", response_model=PieceOut)
+def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran."""
+    return view(db, pieces.describe(db, actor, pieces.get(db, object_id), body.designation), actor)
 
 
 @router.post("/pieces/{object_id}/move", response_model=PieceOut)
