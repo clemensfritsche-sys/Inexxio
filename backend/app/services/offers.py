@@ -281,9 +281,9 @@ def _terms(d: Draft) -> str:
     return say("sofort nach Rechnung") if days == 0 else say("{days} Tage nach Rechnung", days=days)
 
 
-def _after(d: Draft) -> str:
+def _after(db: Session, d: Draft) -> str:
     """Was unter dem Total steht: die Anzahlung (D4) und wie man annimmt – das Datum «gültig bis» steht
-    nur einmal, in den Angaben oben (D3)."""
+    nur einmal, in den Angaben oben (D3). Wer keine E-Mail hat, bekommt keinen Link – dann nennt ihn das Papier nicht."""
     code = d.voucher.currency
     out = ""
     amount = d.deposit
@@ -291,6 +291,9 @@ def _after(d: Draft) -> str:
         share = f" {d.deposit_percent} %" if d.deposit_percent else ""
         out += "<p>" + say("Anzahlung{share} nach Zusage ({amount}), der Rest mit der Schlussrechnung.", share=share,
                            amount=f"{code} {cur.shown(amount, code)}") + "</p>"
+    party = people.by_object_id(db, d.order.party_object_id)
+    if party is not None and not party.email:
+        return out + "<p>" + say("Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum schriftlich.") + "</p>"
     return out + "<p>" + say("Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum über den Link in "
                              "unserer Mail oder schriftlich.") + "</p>"
 
@@ -318,7 +321,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                  to=beleg.addressee(d.bill), day=clock.day(d.doc_date),
                  refs=[(say("Auftrag"), objects.obj_nr(d.order.object_id))], facts=facts, lines=lines,
                  currency=code, sums=sums, notes=notes, total=cur.shown(d.gross, code),
-                 after=_after(d), sender=invoices.sender_of(company), agb=agb_of(agb_document(db, d)))
+                 after=_after(db, d), sender=invoices.sender_of(company), agb=agb_of(agb_document(db, d)))
     return a4.render(doc)
 
 

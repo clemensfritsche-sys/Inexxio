@@ -110,6 +110,7 @@
   "gemäss Offerte {number}": "selon l'offre {number}",
   "Anzahlung{share} nach Zusage ({amount}), der Rest mit der Schlussrechnung.": "Acompte{share} après acceptation ({amount}), le reste avec la facture finale.",
   "Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum über den Link in unserer Mail oder schriftlich.": "Vous pouvez accepter ou refuser l'offre jusqu'à cette date via le lien dans notre e-mail ou par écrit.",
+  "Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum schriftlich.": "Vous pouvez accepter ou refuser l'offre jusqu'à cette date par écrit.",
   "Gutschrift total": "Total de la note de crédit",
   "Gutschrift zu Satz {word} {rate} %": "Note de crédit, {word} {rate} %",
   "Neu offen: {amount} aus Rechnung {invoice}. Bitte mit diesem Zahlteil bezahlen, der Zahlteil der Rechnung gilt nicht mehr.": "Nouveau solde dû : {amount} de la facture {invoice}. Veuillez payer avec cette section paiement, celle de la facture n'est plus valable.",

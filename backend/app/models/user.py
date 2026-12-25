@@ -19,7 +19,9 @@ class UserProfile(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     object_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     firebase_uid: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    #: Leer = ``None`` (nie ein leerer Text): eine Person, die das Büro ohne E-Mail anlegte. Sie meldet sich nicht an und
+    #: bekommt keine Mail (``sending.address_problem``). Personal hat immer eine (``people.employment_problem``).
+    email: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
     photo_url: Mapped[Optional[str]] = mapped_column(Text)
     #: **Die hinterlegte Unterschrift** – ein kleines PNG, nur von der Person selbst gesetzt
     #: (``signing.keep``); an einem Papier liegt immer eine Kopie. Erst geladen, wenn man sie liest.
@@ -109,7 +111,7 @@ class UserProfile(Base, TimestampMixin):
     @property
     def display_name(self) -> str:
         """Anzeigename – EINE Regel für alle Anzeigen und ALLE Rollen:
-        **«Vorname Nachname» → E-Mail** (Notiz #291). Es wird immer der **Name der
+        **«Vorname Nachname» → E-Mail → Objektnummer** (Notiz #291). Es wird immer der **Name der
         Person** gezeigt; die Firma ist ein eigener Datensatz mit eigenem Namen."""
         name = " ".join(p for p in [self.first_name, self.last_name] if p).strip()
-        return name or self.email
+        return name or self.email or str(self.object_id or "")

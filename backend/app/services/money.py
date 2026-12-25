@@ -420,7 +420,10 @@ def language_view(db: Session, order: Order, voucher: Optional[Voucher]) -> dict
             return {"hello": say(dc.greeting("{name}"), name=people.name(u) if u is not None else ""),
                     "receipt": say("Quittung"), "leads": {k: say(x) for k, x in papers.MAIL_LEADS.items()}}
 
-    return {"language": lang, "mail": words_in(lang), "receipt_mail": words_in(receipt_language(db, voucher) or lang),
+    # Ohne E-Mail keine Mail: beides ``None`` – die Oberfläche stellt das Papier dann ohne Mail.
+    reach = u is not None and bool(u.email)
+    return {"language": lang, "mail": words_in(lang) if reach else None,
+            "receipt_mail": words_in(receipt_language(db, voucher) or lang) if reach else None,
             "language_hint": f"Positionen bitte auf {tongue.NAMES[lang]} schreiben." if foreign else None}
 
 

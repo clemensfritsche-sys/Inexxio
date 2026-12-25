@@ -6,8 +6,8 @@ hier sie selbst oder der Admin (``policy`` «person.access») – mit **denselbe
 ruft (``routers/passkey``, ``routers/mcp``). Einen Passkey **einrichten** kann nur die Person auf
 ihrem Gerät (``policy.SELF_SERVICE``).
 
-Dazu die **E-Mail eines Kontakts**, der sich noch nie angemeldet hat – nur der Admin (``person.email``,
-``people.change_contact_email``).
+Dazu die **E-Mail eines Kontakts**, der sich noch nie angemeldet hat – die erste trägt das Personal ein, eine
+vorhandene ändert oder leert nur der Admin (``people.email_rule`` · ``people.change_contact_email``).
 
 Kein Handgriff: Anmeldewege fasst die KI nicht an (``handgriff._routes`` lässt diesen Router aus).
 """
@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..core.auth import require_admin, require_employee
+from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import policy
 from ..models import UserProfile
@@ -26,9 +26,9 @@ from ..services import mcp, passkey, people, sessions
 
 
 class ContactEmailIn(BaseModel):
-    """Die neue E-Mail einer Person ohne Anmeldekonto."""
-    email: str = Field(max_length=160, description="Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner "
-                       "anderen Person.")
+    """Die E-Mail einer Person ohne Anmeldekonto."""
+    email: str = Field(max_length=160, description="Die E-Mail-Adresse («name@firma.ch») – frei, bei keiner "
+                       "anderen Person. Leer = keine mehr (nur der Admin, nie bei Personal).")
 
 
 router = APIRouter(prefix="/api/v1/erp/records/{object_id}", tags=["erp"])
@@ -82,8 +82,10 @@ def sign_out_everywhere(object_id: int, db: Session = DB, viewer: UserProfile = 
 
 @router.post("/email", status_code=204)
 def change_contact_email(object_id: int, data: ContactEmailIn, db: Session = DB,
-                         viewer: UserProfile = Depends(require_admin)):
-    """Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin."""
-    policy.require(viewer, "person.email")
-    people.change_contact_email(db, people.get(db, object_id), data.email)
+                         viewer: UserProfile = Depends(require_employee)):
+    """Die E-Mail einer Person eintragen, berichtigen oder leeren, die sich noch nie angemeldet hat. Die erste trägt
+    das Personal ein; eine vorhandene ändert oder leert nur der Admin."""
+    person = people.get(db, object_id)
+    policy.require(viewer, people.email_rule(person))
+    people.change_contact_email(db, person, data.email)
     return Response(status_code=204)

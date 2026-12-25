@@ -86,6 +86,26 @@ def _recipients(roles: dict[str, list[int]]) -> list[int]:
     return list(dict.fromkeys(i for r in ("to", "cc", "bcc") for i in roles.get(r, [])))
 
 
+def address_problem(db: Session, roles: dict[str, list[int]]) -> Optional[tuple[str, str]]:
+    """►►► **Das eine Tor vor jeder Mail: hat jede Person im An, Cc und Bcc eine E-Mail?** ◄◄◄ ``None``: ja; sonst das
+    Feld und der Satz. Gefragt, bevor etwas entsteht (``communication.create`` – alle Empfänger zuerst, vor jeder
+    Papiernummer; ``outbox.deliver``), und noch einmal beim Hinausgehen (``mailbox.send``): zwischen Schreiben und
+    Senden kann eine Adresse geleert worden sein."""
+    for role, word in (("to", "An"), ("cc", "Cc"), ("bcc", "Bcc")):
+        ids = roles.get(role) or []
+        for u in db.query(UserProfile).filter(UserProfile.object_id.in_(ids)).order_by(UserProfile.id) if ids else ():
+            if not u.email:
+                return role, (f"«{u.display_name}» hat keine E-Mail. Trag sie an der Person ein oder nimm die Person "
+                              f"aus dem «{word}».")
+    return None
+
+
+def assert_address(db: Session, roles: dict[str, list[int]]) -> None:
+    problem = address_problem(db, roles)
+    if problem:
+        raise Invalid(problem[1], field=problem[0])
+
+
 def send_problem(db: Session, actor: UserProfile, docs: list[Document],
                  roles: dict[str, list[int]]) -> Optional[str]:
     """►► **Warum diese Dokumente nicht in diese Mail dürfen** – ``None``: sie dürfen. ◄◄

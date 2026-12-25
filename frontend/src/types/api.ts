@@ -573,7 +573,7 @@ export interface paths {
         /**
          * Create Erp Record
          * @description ►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
-         *     Vorname, Nachname, E-Mail, Rolle; Objektnummer und Anmeldekonto entstehen sofort
+         *     Vorname, Nachname, Rolle und eine E-Mail, sonst Telefon oder Anschrift; die Objektnummer entsteht sofort
          *     (``people.create_person``). Personal-Rollen vergibt nur ein Admin.
          */
         post: operations["create_erp_record_api_v1_erp_records_post"];
@@ -810,7 +810,8 @@ export interface paths {
         put?: never;
         /**
          * Change Contact Email
-         * @description Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.
+         * @description Die E-Mail einer Person eintragen, berichtigen oder leeren, die sich noch nie angemeldet hat. Die erste trägt
+         *     das Personal ein; eine vorhandene ändert oder leert nur der Admin.
          */
         post: operations["change_contact_email_api_v1_erp_records__object_id__email_post"];
         delete?: never;
@@ -8672,7 +8673,7 @@ export interface components {
             /** Name */
             name: string;
             /** Email */
-            email: string;
+            email?: string | null;
             /** Role */
             role: string;
         };
@@ -9110,12 +9111,12 @@ export interface components {
         };
         /**
          * ContactEmailIn
-         * @description Die neue E-Mail einer Person ohne Anmeldekonto.
+         * @description Die E-Mail einer Person ohne Anmeldekonto.
          */
         ContactEmailIn: {
             /**
              * Email
-             * @description Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person.
+             * @description Die E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person. Leer = keine mehr (nur der Admin, nie bei Personal).
              */
             email: string;
         };
@@ -15295,8 +15296,8 @@ export interface components {
         };
         /**
          * PersonCreate
-         * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
-         *     ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
+         * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, Rolle und eine E-Mail,
+         *     ohne sie ein Telefon oder eine Anschrift. ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
          *     E-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.
          *
          *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
@@ -15317,9 +15318,9 @@ export interface components {
             last_name: string;
             /**
              * Email
-             * @description E-Mail – mit ihr meldet sie sich an und bekommt Belege.
+             * @description E-Mail – mit ihr meldet sie sich an und bekommt Belege. Leer = keine (nie eine erfinden): dann braucht es ein Telefon oder eine Anschrift, und ihre Papiere werden gedruckt. Personal hat immer eine.
              */
-            email: string;
+            email?: string | null;
             /**
              * Role
              * @description 'user' für Kunden und Lieferanten; Personal ('employee', 'admin') legt nur der Admin an.
@@ -15354,6 +15355,12 @@ export interface components {
              * @description Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine.
              */
             addresses?: components["schemas"]["AddressIn"][];
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: vielleicht gibt es diese Person schon) beantwortet ist und sie trotzdem neu ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PersonPayView
@@ -18680,7 +18687,7 @@ export interface components {
             /** Firebase Uid */
             firebase_uid: string;
             /** Email */
-            email: string;
+            email: string | null;
             /** Photo Url */
             photo_url: string | null;
             /** Role */

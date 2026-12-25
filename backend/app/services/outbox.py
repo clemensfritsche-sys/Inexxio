@@ -82,8 +82,9 @@ def deliver(db: Session, *, channel: str, to: list[int], subject: str, lead: str
     Mail – so steht sie im Verlauf jedes Dokuments. ``about``: weitere Datensätze, die sie
     betrifft (der Auftrag). ``lang``: die Sprache von ``subject`` und ``lead``; ohne Angabe die der
     Empfängerinnen (``mail_link.language_of``)."""
-    from . import mail_link, mailbox
+    from . import mail_link, mailbox, sending
     from .communication import write
+    sending.assert_address(db, {"to": to})
     staff = author is not None and policy.is_staff(author) and author.object_id
     msg = Message(sender_object_id=author.object_id if staff else dc.company_of(channel),
                   channel=channel, subject=subject, body=lead, at=clock.utcnow(),

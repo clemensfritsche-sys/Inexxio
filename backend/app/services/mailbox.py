@@ -805,6 +805,7 @@ def send(db: Session, msg: Message,
     ►►► **Ein Newsletter fragt die Einwilligung beim Senden noch einmal** ◄◄◄ – wer sich
     zwischen Schreiben und Senden abgemeldet hat, bekommt ihn nicht: die Nachricht wird
     zurückgezogen (Soft-Delete), sie ging ja nie hinaus."""
+    from . import communication, sending
     if msg.newsletter and not _consents(db, msg):
         msg.outgoing, msg.is_active = False, False
         db.flush()
@@ -812,6 +813,10 @@ def send(db: Session, msg: Message,
     mb = usable(db, msg.channel)
     token = _token(mb, tokens) if mb is not None else None
     if not token:
+        return False
+    lost = sending.address_problem(db, communication._roles(db, [msg.id])[msg.id])
+    if lost:                    # die Adresse wurde seit dem Schreiben geleert
+        _failed(db, msg, lost[1])
         return False
     parent = _parent(db, msg)
     mime = _mime(db, mb, msg, parent)

@@ -208,6 +208,8 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
                       "Anliegen, zu dem sie gehört.", field="subject")
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
+    if dc.is_mail(data.channel) and not data.incoming and policy.is_staff(actor):
+        sending.assert_address(db, roles)           # vor allem anderen: keine Zeile, keine Papiernummer
     if data.delivery != "mail":
         if data.documents or data.invoice is not None:
             raise Invalid("Dokumente gehen in einer gewöhnlichen Mail hinaus – nicht in einem "
@@ -571,6 +573,7 @@ def resend(db: Session, message_id: int, actor: UserProfile) -> Message:
     if message_id not in failed(db, [message_id]):
         raise Invalid(f"Die Mail «{msg.subject or ''}» wartet nicht auf einen neuen Versuch.")
     mailbox.assert_may_send(db, msg.channel, actor)
+    sending.assert_address(db, _roles(db, [msg.id])[msg.id])
     msg.outgoing = True
     log.event(db, "mail.resend", msg.sender_object_id, {}, table="messages", row=msg.id)
     mailbox.send_after(db)

@@ -1293,7 +1293,7 @@
           "erp"
         ],
         "summary": "Create Erp Record",
-        "description": "►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄\nVorname, Nachname, E-Mail, Rolle; Objektnummer und Anmeldekonto entstehen sofort\n(``people.create_person``). Personal-Rollen vergibt nur ein Admin.",
+        "description": "►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄\nVorname, Nachname, Rolle und eine E-Mail, sonst Telefon oder Anschrift; die Objektnummer entsteht sofort\n(``people.create_person``). Personal-Rollen vergibt nur ein Admin.",
         "operationId": "create_erp_record_api_v1_erp_records_post",
         "requestBody": {
           "content": {
@@ -2009,7 +2009,7 @@
           "erp"
         ],
         "summary": "Change Contact Email",
-        "description": "Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.",
+        "description": "Die E-Mail einer Person eintragen, berichtigen oder leeren, die sich noch nie angemeldet hat. Die erste trägt\ndas Personal ein; eine vorhandene ändert oder leert nur der Admin.",
         "operationId": "change_contact_email_api_v1_erp_records__object_id__email_post",
         "security": [
           {
@@ -23726,7 +23726,14 @@
             "title": "Name"
           },
           "email": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Email"
           },
           "role": {
@@ -23738,7 +23745,6 @@
         "required": [
           "object_id",
           "name",
-          "email",
           "role"
         ],
         "title": "CompanyPerson",
@@ -24739,7 +24745,7 @@
             "type": "string",
             "maxLength": 160,
             "title": "Email",
-            "description": "Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person."
+            "description": "Die E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person. Leer = keine mehr (nur der Admin, nie bei Personal)."
           }
         },
         "type": "object",
@@ -24747,7 +24753,7 @@
           "email"
         ],
         "title": "ContactEmailIn",
-        "description": "Die neue E-Mail einer Person ohne Anmeldekonto."
+        "description": "Die E-Mail einer Person ohne Anmeldekonto."
       },
       "ContractIn": {
         "properties": {
@@ -37449,9 +37455,16 @@
             "description": "Nachname. Bei einem Shop der Shop, z. B. «Galaxus»."
           },
           "email": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Email",
-            "description": "E-Mail – mit ihr meldet sie sich an und bekommt Belege."
+            "description": "E-Mail – mit ihr meldet sie sich an und bekommt Belege. Leer = keine (nie eine erfinden): dann braucht es ein Telefon oder eine Anschrift, und ihre Papiere werden gedruckt. Personal hat immer eine."
           },
           "role": {
             "type": "string",
@@ -37538,17 +37551,22 @@
             "type": "array",
             "title": "Addresses",
             "description": "Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: vielleicht gibt es diese Person schon) beantwortet ist und sie trotzdem neu ist.",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "first_name",
-          "last_name",
-          "email"
+          "last_name"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser\nE-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, Rolle und eine E-Mail,\nohne sie ein Telefon oder eine Anschrift. ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser\nE-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
       },
       "PersonPayView": {
         "properties": {
@@ -44901,7 +44919,14 @@
             "title": "Firebase Uid"
           },
           "email": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Email"
           },
           "photo_url": {

@@ -143,7 +143,10 @@ def unsubscribe_url(oid: int) -> str:
 
 def confirm(db: Session, link: Link) -> int:
     """**Der Klick in der Bitte um Bestätigung** – angemeldet, mit Quelle und Wortlaut. Gibt die
-    Objektnummer zurück; committet nicht."""
+    Objektnummer zurück; committet nicht. ``ValueError``, wenn die Person inzwischen keine E-Mail mehr hat."""
+    person = by_object_id(db, link.person)
+    if person is not None and not person.email:
+        raise ValueError(WORDS["invalid"])
     set_state(db, link.person, True, link.source if link.source in dn.SOURCES else "invitation",
               lang=link.lang)
     return link.person
