@@ -1379,6 +1379,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Die Aufträge einer Person oder einer Firma (die aller ihrer Personen) – der jüngste zuerst, höchstens 50. */
+  partyOrders(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/orders', { path: { object_id: objectId } }, req);
+  }
+
   /** Die Fristen an einem Stück, einer Person oder einer Firma (R54). */
   deadlines(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);

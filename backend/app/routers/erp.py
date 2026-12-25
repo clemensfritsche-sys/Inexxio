@@ -116,7 +116,7 @@ def search_people(
     db: Session = DB,
     _: UserProfile = Depends(require_employee),
 ):
-    """**Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
+    """**Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon
     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein."""
     return [NamedRef(object_id=u.object_id or 0, name=u.display_name)

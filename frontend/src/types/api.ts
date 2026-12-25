@@ -592,7 +592,7 @@ export interface paths {
         };
         /**
          * Search People
-         * @description **Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
+         * @description **Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon
          *     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
          *     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein.
          */
@@ -5552,7 +5552,7 @@ export interface paths {
         };
         /**
          * List Orders
-         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.
+         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft (Nummer und Titel zuerst).
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;
@@ -13246,7 +13246,7 @@ export interface components {
             body: string;
             /**
              * At
-             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden.
+             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden. Eine interne Erinnerung ohne Empfänger geht an die Person, die sie setzt.
              */
             at?: string | null;
             /**
@@ -14380,6 +14380,12 @@ export interface components {
              * @description Die jüngste Offerte des Belegs (nur sie gilt).
              */
             current: boolean;
+            /**
+             * Ask
+             * @description Steht die Aufgabe «Nachfragen»? – zehn Tage draussen, noch offen, und seither kein Anruf und keine Mail mit der Kundschaft dazu.
+             * @default false
+             */
+            ask: boolean;
             /**
              * Deposit Percent
              * @description Die Anzahlung, die sie nennt, als Anteil (%).
@@ -30204,7 +30210,7 @@ export interface operations {
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
-                /** @description Nummer oder Titel (Teil). */
+                /** @description Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon. */
                 q?: string;
                 /** @description Höchstens so viele. */
                 limit?: number;

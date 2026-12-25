@@ -6,8 +6,17 @@
 
 ## CRM
 
-- **Die Person ist eine Kachelseite** (`user-overview`): Überblick und Zeit (ohne Zeit: Person), Zu tun, Verlauf, Kalender, Stammdaten, Lohn,
+- **Die Person ist eine Kachelseite** (`user-overview`): Überblick und Zeit (ohne Zeit: Person), Zu tun, Verlauf, Aufträge, Kalender, Stammdaten, Lohn,
   Sicherheit, Dokumente; «Neue Person» ist dieselbe Seite.
+- **«Aufträge» an jeder Person und jeder fremden Firma** (`components/erp/party-orders`, `GET /erp/records/{nr}/orders`): die
+  jüngsten zuerst, an der Firma die aller ihrer Personen, je Zeile die Person; zuerst fünf, höchstens 50 (dann verweist ein Satz
+  auf die Suche). «Neuer Auftrag» öffnet den einen Entwurf mit vorbelegter Person, an der Firma nur, wenn ihr genau eine zugeordnet
+  ist, denn ein Auftrag gehört immer einer Person. Am Personal steht die Kachel nur mit Aufträgen, an der eigenen Gesellschaft nie.
+- **Eine Person findet man über Nummer, Namen (auch «Vorname Nachname»), E-Mail, Firma, Ort einer gültigen Anschrift und Telefon**:
+  EINE Bedingung (`people.matching`), gelesen von der Personensuche (Treffer im Namen zuerst) und von den Aufträgen
+  (`orders.listing`). Beim Telefon zählen nur die Ziffern ohne führende Nullen, ab sechs; darunter meint die Eingabe eine
+  Objektnummer. Die Personenliste im Feed filtert der Browser nach derselben Regel (`lib/ident.phoneMatch`). «%» und «_» sind
+  gewöhnliche Zeichen (`lookup.holds`).
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
   (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter
@@ -84,13 +93,16 @@
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
   nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server
   entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern
-  («Erledigt ohne Antwort» schliesst das Anliegen). **Ein Betreff ist
+  («Erledigt ohne Antwort» schliesst das Anliegen), und **mit einem Zeitpunkt in der Zukunft ist sie eine Erinnerung an
+  die Person, die sie setzt** (`communication.create` setzt sie ins «An»; mit Betreff). **Ein Betreff ist
   freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
   (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
   `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Nachricht steht, welche
   anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
   alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
   «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
+- **Später senden, erinnern** (Uhr in der Eingabe, `lib/later`): in einer Stunde, morgen oder Montag 09:00, oder jeder
+  andere Tag ab morgen, um 09:00 Ortszeit (`dayAt`). Wer die Art wechselt, beginnt ohne Zeit.
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
   `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Dokument –, gemischt nach Zeit
   und **in Seiten** (30, Cursor `before` =

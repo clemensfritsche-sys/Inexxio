@@ -226,7 +226,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
     if (e.key === 'Tab') setOpen(false);
     if (e.key !== 'Enter' || !q) return;
     e.preventDefault();
-    const hit = pending ? null : enterHit(filtered);
+    const hit = pending ? null : enterHit(filtered, q);
     if (hit) pick(hit.value);
   }
 

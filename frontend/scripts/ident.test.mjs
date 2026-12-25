@@ -87,3 +87,15 @@ test('die Form einer Kennung steht an einer Stelle', () => {
   assert.deepEqual(bad, []);
   assert.equal(homemade(parse("String(x).padStart(9, '0'); y.replace(/(.{4})(?=.)/g, '$1 ');", { text: true })).length, 2);
 });
+
+test('ein Telefon findet man in jeder Schreibweise, eine kurze Zahl ist keines', () => {
+  for (const q of ['079 123 45 67', '+41791234567', '0041 79 123 4', '123 45 67', '+41 (0)79 123 45 67']) {
+    assert.ok(id.phoneMatch('+41 79 123 45 67', q), q);
+  }
+  // Bug-Form: «00787» oder fünf Ziffern trafen irgendeine Telefonnummer.
+  for (const q of ['00787', '0079123', '12345', '', 'Halle 1234567']) {
+    assert.equal(id.phoneCore(q), '', q);
+    assert.ok(!id.phoneMatch('+41 79 007 87 12', q), q);
+  }
+  assert.ok(!id.phoneMatch(null, '079 123 45 67') && !id.phoneMatch('+41 79 765 43 21', '079 123 45 67'));
+});

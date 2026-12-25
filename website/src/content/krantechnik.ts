@@ -224,7 +224,7 @@ export const kranservice: SubPage = t('krantechnik', {
     primary: anfrage('Kranservice anfragen'),
   },
   summary:
-    '{{brand.name}} prüft, wartet, repariert und modernisiert Krane: Brücken-, Hänge-, Schwenk- und Drehkrane, Boots- und Mastkrane und Heukrane. Drei Stufen: Auf Abruf (die erste Inspektion ist gratis), Service-Vertrag (gesetzliche Prüfung, Wartung, digitales Kranbuch mit Erinnerung an Fristen, feste Reaktionszeit, fester Ansprechpartner) und INEXXIO 365 (dazu vereinbarte Teile und Reparaturen zur festen Monatsrate, in der Schweiz und in Liechtenstein). Verbindliche Offerte vor jeder Arbeit.',
+    '{{brand.name}} prüft, wartet, repariert und modernisiert Krane: Brücken-, Hänge-, Schwenk- und Drehkrane, Boots- und Mastkrane und Heukrane. Drei Stufen: Auf Abruf (die erste Inspektion ist gratis), Service-Vertrag (gesetzliche Prüfung, Wartung, nachgeführtes Kranbuch, Erinnerung an Fristen, fester Ansprechpartner) und INEXXIO 365 (dazu vereinbarte Teile und Reparaturen zur festen Monatsrate, in der Schweiz und in Liechtenstein). Verbindliche Offerte vor jeder Arbeit.',
   glance: {
     forWhom: 'Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs – und alle, deren Kran laufen muss.',
     what: 'Prüfung, Wartung, Reparatur und Modernisierung durch Kranfachleute – vom einzelnen Einsatz bis INEXXIO 365.',
@@ -274,7 +274,7 @@ export const serviceTiers = t('krantechnik', {
   lead: 'Jede Stufe enthält die vorherige.',
   tiers: [
     { name: 'Auf Abruf', claim: 'Einzeln bestellt, wenn Sie es brauchen.', items: ['Service, Wartung, Prüfung oder Reparatur', 'Die erste Inspektion ist gratis'] },
-    { name: 'Service-Vertrag', claim: 'Pflicht erledigt, Kran gepflegt.', items: ['Gesetzliche Prüfung, mit Protokoll', 'Wartung nach Herstellervorgabe', 'Digitales Kranbuch, Erinnerung an Fristen', 'Feste Reaktionszeit, fester Ansprechpartner'] },
+    { name: 'Service-Vertrag', claim: 'Pflicht erledigt, Kran gepflegt.', items: ['Gesetzliche Prüfung, mit Protokoll', 'Wartung nach Herstellervorgabe', 'Kranbuch nachgeführt, Erinnerung an Fristen', 'Fester Ansprechpartner'] },
     { name: 'INEXXIO 365', claim: 'Feste Monatsrate, auf Offerte.', items: ['Vereinbarte Teile und Reparaturen', 'Keine Rate, solange der Kran wegen eines gedeckten Defekts stillsteht', 'Umfang und Höchstbetrag pro Jahr in der Offerte'], featured: true },
   ],
 });
@@ -302,7 +302,7 @@ export const inspectionDuty = t('krantechnik', {
   lead: 'Nach Kranverordnung und EKAS-Richtlinie 6511. Mehr im Ratgeber [Kranprüfung in der Schweiz](/ratgeber/kranpruefung-schweiz).',
   items: [
     { icon: 'clipboard-check' as IconName, title: 'Jeder Kran', text: 'Regelmässige Überprüfung nach Herstellervorgabe durch Kranfachleute. Das übernehmen wir.' },
-    { icon: 'file-text' as IconName, title: 'Kranbuch', text: 'Zu jedem Kran gehört ein Kranbuch. Wir führen es nach, digital.' },
+    { icon: 'file-text' as IconName, title: 'Kranbuch', text: 'Zu jedem Kran gehört ein Kranbuch. Wir führen es nach.' },
     { icon: 'shield-check' as IconName, title: 'Fahrzeug- und Turmdrehkrane', text: 'Zusätzlich die periodische Kontrolle durch einen von der Suva anerkannten Kranexperten – sie gehört nicht zu unserem Angebot.' },
   ],
 });

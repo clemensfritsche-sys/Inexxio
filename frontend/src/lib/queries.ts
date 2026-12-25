@@ -45,6 +45,8 @@ export const qk = {
   /** Die offenen Ware-Zeilen eines Lieferanten für den Eingang – unter dem Artikel, ein Eingang lädt sie nach. */
   openLines: (article: number, party: number | null) => key('article', article, 'lines', party),
   piece: (id: number) => key('piece', id),
+  /** Die Aufträge einer Person oder Firma – im Bereich «order»: jedes Schreiben an einem Auftrag lädt sie nach. */
+  partyOrders: (id: number) => key('order', 'party', id),
   orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),

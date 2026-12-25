@@ -23,6 +23,9 @@ test('Enter wählt nur den einen Treffer, nie «nichts»', () => {
   assert.equal(enterHit([none, a]), a);
   assert.equal(enterHit([a, b]), null);
   assert.equal(enterHit([none]), null);
+  const [person, order] = [{ value: '100000207' }, { value: '100000310' }];
+  assert.equal(enterHit([none, person, order], '100 000 207'), person, 'die ganze Nummer meint genau sie, nicht ihre Aufträge');
+  assert.equal(enterHit([person, order], '100 000 2'), null);
 });
 
 test('der eine Klick aus dem Feld auf einen Knopf hält, der zweite gilt; anderes hält nie', () => {
