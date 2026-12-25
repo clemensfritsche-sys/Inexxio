@@ -24,7 +24,9 @@ import { greetingFor, openGap, takeAsk, withoutGreeting } from '@/lib/mail-draft
 import { useNarrow } from '@/lib/use-narrow';
 import { ComposeFrame } from '@/components/erp/communication/compose-frame';
 import { SEP } from '@/lib/words';
-import { when, whenTitle } from '@/lib/when';
+import { addDays, today, when, whenTitle } from '@/lib/when';
+import { LATER, dayAt, isExact, laterAt, laterDay } from '@/lib/later';
+import { DayField } from '@/components/form/field';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
 
@@ -60,18 +62,6 @@ function SendButton({ mode, verb, problem, busy, held }: {
     </span>
   );
 }
-
-const LATER = [
-  { key: '1h', label: 'In 1 Std.', at: () => new Date(Date.now() + 3_600_000) },
-  { key: 'tomorrow', label: 'Morgen 09:00', at: () => {
-    const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; } },
-  { key: 'monday', label: 'Montag 09:00', at: () => {
-    const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0); return d; } },
-];
-
-/** Der Zeitpunkt zu `Draft.later` – eine der drei Wahlen oder der genaue aus einem Vorschlag (ISO). */
-const laterAt = (later: string) => LATER.find((l) => l.key === later)?.at().toISOString() ?? later;
-const isExact = (later: string) => !LATER.some((l) => l.key === later);
 
 /** Die Leiste: die gewählte Art trägt Symbol und Wort (dunkle Pille), die übrigen nur ihr
  *  Symbol – der Name steht im Hover. So bleibt sie kurz. */
@@ -169,7 +159,6 @@ function From({ mails, value, onChange, me }: {
 
 type Set<T> = (v: T) => void;
 
-/** Wann: später senden bzw. erinnern – drei Zeitpunkte, ein Klick. */
 /** ►►► **Die Zeile «Versand»** – nur, wenn zwei oder mehr im «An» stehen: alle sehen einander
  *  (eine Mail), oder jede Person bekommt ihre eigene, mit Anrede (Rundschreiben); als
  *  Newsletter nur an Angemeldete, mit Abmeldelink. Keine eigene Maske – dieselbe Eingabe. ◄◄◄ */
@@ -204,21 +193,34 @@ function Spread({ delivery, setDelivery }: { delivery: Delivery; setDelivery: Se
   );
 }
 
-function LaterRow({ mode, later, setLater }: { mode: Mode; later: string; setLater: Set<string | null> }) {
+/** Senden bzw. erinnern: eine der festen Zeiten oder jeder andere Tag ab morgen, um 09:00. */
+function LaterRow({ mode, later, setLater, setDayOff }: {
+  mode: Mode; later: string; setLater: Set<string | null>;
+  /** Im Feld steht gerade kein Tag ab morgen – dann wird nicht gesendet (sonst ginge es still zur vorigen Zeit). */
+  setDayOff: Set<boolean>;
+}) {
+  const first = addDays(today(), 1);
+  const chosen = laterDay(later);
+  /** Eine feste Zeit leert das Feld – auch, was darin noch kein Tag war. */
+  const [round, setRound] = useState(0);
   return (
     <ComposerRow label={mode === 'phone' ? 'Zeitpunkt' : mode === 'internal' ? 'Erinnern' : 'Senden'}>
-      <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {isExact(later) && (
+      <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', minWidth: 0 }}>
+        {isExact(later) && later !== dayAt(chosen) && (
           <span className="tabular-nums" data-tip={when(later)} style={{ height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
             display: 'inline-flex', alignItems: 'center', background: 'var(--fg-1)', color: 'var(--bg-1)' }}>
             {whenTitle(later)}</span>
         )}
         {LATER.map((l) => (
-          <button key={l.key} type="button" onClick={() => setLater(l.key)}
+          <button key={l.key} type="button" onClick={() => { setRound(round + 1); setLater(l.key); }}
             style={{ border: 0, height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
               cursor: 'pointer', background: later === l.key ? 'var(--fg-1)' : 'var(--bg-3)',
               color: later === l.key ? 'var(--bg-1)' : 'var(--fg-1)' }}>{l.label}</button>
         ))}
+        <span style={{ flex: '0 1 230px', minWidth: 0, marginTop: 6 }}>
+          <DayField key={round} name="later_day" label="Anderer Tag, 09:00" value={chosen >= first ? chosen : ''} min={first}
+            onChange={(iso) => setLater(iso ? dayAt(iso) : 'tomorrow')} onInvalid={setDayOff} />
+        </span>
       </span>
     </ComposerRow>
   );
@@ -235,7 +237,7 @@ function Fields(p: {
   topics: string[];
   /** Bei einer Antwort steht der Betreff fest – wie in Gmail. */
   fixed: boolean; locked: ReadonlySet<number>;
-  later: string | null; setLater: Set<string | null>;
+  later: string | null; setLater: Set<string | null>; setDayOff: Set<boolean>;
   incoming: boolean; setIncoming: Set<boolean>;
   delivery: Delivery;
   /** Stehen zwei oder mehr im «An» einer neuen Mail, fragt die Zeile «Versand», wie sie
@@ -244,7 +246,7 @@ function Fields(p: {
 }) {
   const { mode, me, person, channel, mails, setChannel, to, setTo, cc, setCc, bcc, setBcc,
     showCc, setShowCc, showBcc, setShowBcc, subject, setSubject, topics, fixed, locked, later,
-    setLater, incoming, setIncoming, delivery, spread, setDelivery } = p;
+    setLater, setDayOff, incoming, setIncoming, delivery, spread, setDelivery } = p;
   // Rundschreiben und Newsletter gehen an jede Person einzeln – ohne Cc und Bcc.
   const single = mode === 'email' && delivery !== 'mail';
   const chip = (x: Person) => <span style={{ flex: 1, minWidth: 0 }}>
@@ -256,7 +258,7 @@ function Fields(p: {
     <People value={to} onChange={setTo} locked={locked}
       onMove={mode === 'email' ? toCc : undefined} moveTip="Ins «Cc» schieben"
       staff={mode === 'internal'}
-      placeholder={mode === 'internal' ? 'Kollegin oder Kollege – leer lassen für eine Notiz' : 'Name eintippen'} />
+      placeholder={mode !== 'internal' ? 'Name eintippen' : later ? SELF : 'Kollegin oder Kollege – leer lassen für eine Notiz'} />
   );
   // ►►► Ein Anruf hat immer genau zwei: mich und die Person dieses Datensatzes. ◄◄◄ Wählbar
   // ist nur die Richtung – wer hat wen angerufen?
@@ -303,16 +305,19 @@ function Fields(p: {
           <ComposerRow label="Betreff">
             {/* Ein bestehendes Anliegen wählen oder ein neues tippen – Pflicht, ausser bei einer Notiz. */}
             <input value={subject} onChange={(e) => setSubject(e.target.value)} list="msg-topics"
-              aria-label="Betreff" placeholder={mode === 'internal' && !to.length ? 'Freiwillig bei einer Notiz' : 'Worum geht es?'}
+              aria-label="Betreff" placeholder={mode === 'internal' && !to.length && !later ? 'Freiwillig bei einer Notiz' : 'Worum geht es?'}
               style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1,
                 minWidth: 0, background: 'transparent', minHeight: 28 }} />
             <datalist id="msg-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>
           </ComposerRow>
         )}
-        {later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+        {later !== null && <LaterRow mode={mode} later={later} setLater={setLater} setDayOff={setDayOff} />}
       </div>
   );
 }
+
+/** Intern ohne Empfänger, aber mit Zeit: der Server setzt, wer schreibt, ins «An» (`communication.create`). */
+const SELF = 'Erinnerung an Sie selbst';
 
 const MODE_OF: Record<string, Mode> = { email: 'email', phone: 'phone', internal: 'internal', note: 'internal' };
 
@@ -393,6 +398,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const setIncoming: Set<boolean> = (v) => patch({ incoming: v });
   // Bei einer Antwort stehen die Empfänger als eine Zeile da; «ändern» klappt sie auf.
   const [edit, setEdit] = useState(false);
+  const [dayOff, setDayOff] = useState(false);
   const { busy, error, setError, run } = useAction('Konnte nicht gespeichert werden.');
   // ►►► Zugeklappt EINE Zeile wie bei WhatsApp – der Rest erscheint beim Hineinklicken. ◄◄◄
   // Offen bleibt sie, solange darin etwas steht oder eine Nachricht ihre drei Sekunden wartet.
@@ -515,6 +521,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     setError(null);
     setDraft((d) => ({
       ...d, mode: k.key, incoming: false, delivery: 'mail',
+      // Sonst würde aus der geplanten Mail ein Anruf in der Zukunft.
+      later: k.key === d.mode ? d.later : null,
       // Die vorbelegte Anrede gehört zur Mail – in einer Notiz oder einem Anruf stünde sie sonst mit.
       body: k.key !== 'email' && d.to.length === 1 ? withoutGreeting(d.body, d.to[0].name, hello) : d.body,
       to: !d.reply ? (k.key === 'internal' ? [] : [person]) : k.key === 'internal' ? [] : d.to,
@@ -537,8 +545,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const home = away && (!homeOff || orphan);
   const homeChip = home ? { ref: { object_id: person.object_id, name: person.name },
     onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
-  /** Intern an niemanden: Wissen, keine Bitte – sie braucht keinen Betreff (`domain.is_note`). */
-  const isNote = mode === 'internal' && !to.length;
+  /** Intern an niemanden: Wissen, keine Bitte – sie braucht keinen Betreff (`domain.is_note`). Mit einer Zeit ist es
+   *  eine Erinnerung an mich. */
+  const isNote = mode === 'internal' && !to.length && !later;
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (isNote ? 'Notiz speichern' : later ? 'Erinnerung setzen' : 'Speichern')
       : later ? 'Später senden'
@@ -553,6 +562,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       : !theSubject.trim() && !isNote ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
             : !body.trim() ? 'Text fehlt'
+              : dayOff ? 'Einen Tag ab morgen wählen'
               : mode === 'email' && openGap(body) != null ? `Noch offen im Text: [prüfen: ${openGap(body)}]` : null;
 
   /** ►► **«Entwurf»: die KI schreibt den Text**, der Mensch ändert und sendet. ◄◄ Was bis dahin im Feld stand, holt
@@ -753,7 +763,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           {reply.topic && <span style={{ fontWeight: 600, color: topicColor(reply.topic) }}>{reply.topic}</span>}
           {!edit && <span className="truncate" style={{ minWidth: 0 }}>
             {mode === 'phone' ? `mit ${person.name}`
-              : to.length ? `an ${to.map((p) => p.name).join(', ')}` : 'Notiz'}
+              : to.length ? `an ${to.map((p) => p.name).join(', ')}` : isNote ? 'Notiz' : SELF}
             {cc.length > 0 && `, Cc ${cc.map((p) => p.name).join(', ')}`}
             {mode === 'email' && channel?.name && `${SEP}von ${channel.name}`}</span>}
           {!edit && <button type="button" onClick={() => setEdit(true)}
@@ -769,10 +779,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           person={person} to={to} setTo={setTo} cc={cc} setCc={setCc} bcc={bcc} setBcc={setBcc}
           showCc={showCc} setShowCc={setShowCc} showBcc={showBcc} setShowBcc={setShowBcc}
           subject={subject} setSubject={setSubject} topics={topics} fixed={fixed} locked={locked}
-          later={later} setLater={setLater} incoming={incoming} setIncoming={setIncoming}
+          later={later} setLater={setLater} setDayOff={setDayOff} incoming={incoming} setIncoming={setIncoming}
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
-      {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+      {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} setDayOff={setDayOff} />}
       {!carries && kind === 'mail' && <Concerns home={homeChip} about={about} setAbout={(v) => patch({ about: v })} />}
       {carries && (
         <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}

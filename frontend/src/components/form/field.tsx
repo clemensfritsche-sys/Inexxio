@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { InfoHint } from '@/components/erp/hints';
 import { day, parseDay, typeDay } from '@/lib/when';
@@ -164,6 +164,9 @@ interface DayFieldProps {
   /** Früheste und späteste erlaubte Tage («JJJJ-MM-TT») – z. B. ein Geburtstag nicht in der Zukunft. */
   min?: string; max?: string;
   info?: string; error?: string | null; placeholder?: string; autoComplete?: string;
+  /** Steht im Feld gerade Text, der kein erlaubter Tag ist? (`onChange` kommt dann nicht) – wer daneben einen Knopf hat,
+   *  sperrt ihn damit. */
+  onInvalid?: (invalid: boolean) => void;
 }
 
 /**
@@ -173,7 +176,7 @@ interface DayFieldProps {
  * `min`…`max` (oder leer): mit vierstelligem Jahr sofort, sonst beim Verlassen (Enter, Fokus weg) –
  * dann steht er als «TT.MM.JJJJ» da. `invalid`: der Text ist kein solcher Tag.
  */
-function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, error }: Omit<DayFieldProps, 'label' | 'id' | 'info' | 'placeholder' | 'autoComplete'>) {
+function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, error, onInvalid }: Omit<DayFieldProps, 'label' | 'id' | 'info' | 'placeholder' | 'autoComplete'>) {
   const [text, setText] = useState(() => dayText(value));
   const [left, setLeft] = useState(false);
   // Ein neuer Wert von aussen (anderer Datensatz) ersetzt die Eingabe – der eigene nicht.
@@ -181,6 +184,10 @@ function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, 
     setText((cur) => (dayOf(cur, min, max) === value ? cur : dayText(value)));
   }, [value, min, max]);
   const iso = dayOf(text, min, max);
+  const wrong = iso === null;
+  const tell = useRef(onInvalid);
+  tell.current = onInvalid;
+  useEffect(() => { tell.current?.(wrong); return () => tell.current?.(false); }, [wrong]);
   const settle = () => {
     setLeft(true);
     if (iso !== null && iso !== value) onChange?.(iso);

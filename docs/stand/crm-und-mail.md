@@ -93,13 +93,16 @@
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
   nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server
   entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern
-  («Erledigt ohne Antwort» schliesst das Anliegen). **Ein Betreff ist
+  («Erledigt ohne Antwort» schliesst das Anliegen), und **mit einem Zeitpunkt in der Zukunft ist sie eine Erinnerung an
+  die Person, die sie setzt** (`communication.create` setzt sie ins «An»; mit Betreff). **Ein Betreff ist
   freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
   (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
   `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Nachricht steht, welche
   anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
   alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
   «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
+- **Später senden, erinnern** (Uhr in der Eingabe, `lib/later`): in einer Stunde, morgen oder Montag 09:00, oder jeder
+  andere Tag ab morgen, um 09:00 Ortszeit (`dayAt`). Wer die Art wechselt, beginnt ohne Zeit.
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
   `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Dokument –, gemischt nach Zeit
   und **in Seiten** (30, Cursor `before` =

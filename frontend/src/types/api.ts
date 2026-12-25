@@ -13040,7 +13040,7 @@ export interface components {
             body: string;
             /**
              * At
-             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden.
+             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden. Eine interne Erinnerung ohne Empfänger geht an die Person, die sie setzt.
              */
             at?: string | null;
             /**

@@ -193,6 +193,8 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         raise Invalid(str(exc), field="channel") from exc
     if not actor.object_id:
         raise Invalid("Ohne Objektnummer lässt sich nichts schreiben.")
+    if data.channel == dc.INTERN and not (data.to or data.cc or data.bcc) and data.at and _aware(data.at) > clock.utcnow():
+        data = data.model_copy(update={"to": [actor.object_id]})    # eine Erinnerung an mich, keine Notiz
     roles = {"to": data.to, "cc": data.cc, "bcc": data.bcc, "about": data.about}
     _assert_people(db, {i for r in ("to", "cc", "bcc") for i in roles[r]})
     _assert_records(db, set(data.about))
