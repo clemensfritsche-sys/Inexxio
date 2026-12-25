@@ -16,7 +16,8 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 **Gefunden** wird ein Auftrag über Nummer, Titel und seine Person: Name, Firma, Ort, Telefon (`orders.listing` mit
 `people.matching`, siehe ‹CRM›), im Feed, in jedem Referenzfeld und von der KI (`record_labels.numbers`) gleich. An der Person und
-an der fremden Firma stehen ihre Aufträge in der Kachel «Aufträge».
+an der fremden Firma stehen ihre Aufträge in der Kachel «Aufträge». Der Server nennt Treffer in
+Nummer oder Titel zuerst: ein Referenzfeld zeigt nur acht Aufträge.
 
 ## E2 – Rechnung stellen
 

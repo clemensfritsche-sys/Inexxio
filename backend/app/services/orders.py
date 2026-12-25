@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
@@ -44,12 +44,14 @@ def get(db: Session, object_id: int) -> Order:
 
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Order]:
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer, den Titel oder die Person trifft
-    (``people.matching``: Name, Firma, Ort, Telefon). Eine Unterabfrage, kein Join: zwei Anschriften machten aus einem
+    (``people.matching``: Name, Firma, Ort, Telefon). **Treffer in Nummer oder Titel stehen zuerst**: ein Referenzfeld
+    zeigt nur acht, und die Aufträge der Leute in Wil verdrängten sonst die «Halle Wil». Eine Unterabfrage, kein Join: zwei Anschriften machten aus einem
     Auftrag sonst zwei Zeilen, und die nächste Seite wiederholte sie."""
     query = db.query(Order)
     if (q or "").strip():
         whose = select(UserProfile.object_id).where(people.matching(q))
-        query = query.filter(or_(lookup.matches(q, Order.object_id, Order.title), Order.party_object_id.in_(whose)))
+        direct = lookup.matches(q, Order.object_id, Order.title)
+        query = query.filter(or_(direct, Order.party_object_id.in_(whose))).order_by(case((direct, 0), else_=1))
     return query.order_by(Order.id.desc()).offset(offset).limit(limit).all()
 
 

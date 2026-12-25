@@ -1,3 +1,5 @@
+import { typedNumber } from './ident';
+
 /**
  * ►►► **Getippt ist nicht gewählt – jedes Referenzfeld sagt es** (`components/erp/search-select`). ◄◄◄
  *
@@ -13,8 +15,11 @@ export function unchosen(text: string, chosen: string | null): string | null {
   return chosen ? `«${t}» ist nicht gewählt, es gilt weiter ${chosen}` : `«${t}» ist nicht gewählt – aus der Liste wählen`;
 }
 
-/** Was Enter wählt: den einen Treffer – bei mehreren (oder keinem) nichts. Die Zeile «nichts» ist kein Treffer. */
-export function enterHit<T extends { value: string }>(rows: T[]): T | null {
+/** Was Enter wählt: den einen Treffer – bei mehreren (oder keinem) nichts. Die Zeile «nichts» ist kein Treffer. Eine ganze
+ *  Objektnummer meint genau ihren Datensatz, auch wenn die Aufträge dieser Person mit in der Liste stehen. */
+export function enterHit<T extends { value: string }>(rows: T[], typed = ''): T | null {
+  const exact = rows.find((r) => r.value === String(typedNumber(typed)));
+  if (exact) return exact;
   const hits = rows.filter((r) => r.value !== '');
   return hits.length === 1 ? hits[0] : null;
 }
