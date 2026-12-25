@@ -3,7 +3,7 @@
  *
  * Mail, Menü und Anrufen in einer Wölbung. **Auf Unterseiten steht er immer da**, von Anfang an und
  * ohne Bewegung (U67); der Seitenkopf lässt ihm rechts Platz (global.css). **Auf der Startseite**
- * (`data-hero="stage"`, die Bühne) fliesst er erst herein, wenn sie aus dem Bild ist, stupst beim ersten
+ * (`data-hero="stage"`, die Bühne) und bei einem Konfigurator fliesst er erst herein, wenn sie aus dem Bild ist, stupst beim ersten
  * Mal je Sitzung nach innen und weicht über der Anfrage und dem Fuss. Solange jemand etwas eintippt,
  * macht er überall Platz.
  */
@@ -30,7 +30,7 @@ export function initRim(root: HTMLElement, wave: Wave): void {
   /** Was ihn gerade fernhält – leer heisst: er ist da. */
   const away = new Set<unknown>();
   let shown = false;
-  const stage = document.querySelector('[data-hero="stage"]');
+  const stage = document.querySelector('[data-hero="stage"], [data-konfig]');
   const update = () => {
     if (shown === !away.size) return;
     shown = !away.size;

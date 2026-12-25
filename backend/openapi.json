@@ -10004,6 +10004,132 @@
         }
       }
     },
+    "/api/v1/erp/articles/{object_id}/sale": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Get Sale",
+        "description": "Der Verkauf eines Artikels: sein Platz auf der Website, die Preisspanne und ob die Website sie zeigt.",
+        "operationId": "get_sale_api_v1_erp_articles__object_id__sale_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Update Sale",
+        "description": "Platz auf der Website und Preisspanne eines Artikels setzen – gilt sofort auf der öffentlichen Website.",
+        "operationId": "update_sale_api_v1_erp_articles__object_id__sale_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleSaleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/prices": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Prices",
+        "description": "Die Preisspannen der Website – für alle gleich, darum kurz zwischengespeichert.",
+        "operationId": "public_prices_api_v1_public_prices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPrices"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/pieces": {
       "get": {
         "tags": [
@@ -21125,6 +21251,128 @@
         "type": "object",
         "title": "ArticlePatch",
         "description": "Was am Artikel ohne Fassung steht – was fehlt, bleibt."
+      },
+      "ArticleSaleIn": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel."
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From",
+            "description": "Anfang der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website."
+          },
+          "price_to": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price To",
+            "description": "Ende der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs."
+          }
+        },
+        "type": "object",
+        "title": "ArticleSaleIn",
+        "description": "Platz und Spanne eines Artikels – was fehlt, bleibt."
+      },
+      "ArticleSaleOut": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "Der Platz auf der Website; leer = keiner."
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From",
+            "description": "Anfang der Preisspanne, CHF inkl. MWST."
+          },
+          "price_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price To",
+            "description": "Ende der Preisspanne, CHF inkl. MWST."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum die Website keinen Betrag zeigt; leer = sie zeigt ihn."
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/SalePlace"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "Alle Plätze der Website."
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "price_from",
+          "price_to",
+          "problem",
+          "places"
+        ],
+        "title": "ArticleSaleOut",
+        "description": "Der Verkauf eines Artikels, wie er jetzt steht."
       },
       "ArticleVersionIn": {
         "properties": {
@@ -40332,6 +40580,24 @@
         "title": "PublicPay",
         "description": "Was der Knopf «Mit Karte bezahlen» zeigt."
       },
+      "PublicPrices": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicSpan"
+            },
+            "type": "object",
+            "title": "Prices",
+            "description": "Je Platz der Website seine Spanne."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prices"
+        ],
+        "title": "PublicPrices",
+        "description": "Die Spannen der Website: Platz → Spanne. Was fehlt, hat keinen Betrag."
+      },
       "PublicSigner": {
         "properties": {
           "name": {
@@ -40368,6 +40634,27 @@
           "name"
         ],
         "title": "PublicSigner"
+      },
+      "PublicSpan": {
+        "properties": {
+          "low": {
+            "type": "string",
+            "title": "Low",
+            "description": "Von, CHF inkl. MWST."
+          },
+          "high": {
+            "type": "string",
+            "title": "High",
+            "description": "Bis, CHF inkl. MWST."
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "PublicSpan",
+        "description": "Eine Spanne auf der Website."
       },
       "PublicWithdrawal": {
         "properties": {
@@ -42579,6 +42866,27 @@
         ],
         "title": "RunView",
         "description": "Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."
+      },
+      "SalePlace": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Schlüssel des Platzes, z. B. «heukran-bruecke»."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "So heisst der Platz, z. B. «Heukran: Brückenkran»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "SalePlace",
+        "description": "Ein Platz auf der Website."
       },
       "Section": {
         "properties": {

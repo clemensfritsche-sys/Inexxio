@@ -3567,6 +3567,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/articles/{object_id}/sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sale
+         * @description Der Verkauf eines Artikels: sein Platz auf der Website, die Preisspanne und ob die Website sie zeigt.
+         */
+        get: operations["get_sale_api_v1_erp_articles__object_id__sale_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Sale
+         * @description Platz auf der Website und Preisspanne eines Artikels setzen – gilt sofort auf der öffentlichen Website.
+         */
+        patch: operations["update_sale_api_v1_erp_articles__object_id__sale_patch"];
+        trace?: never;
+    };
+    "/api/v1/public/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Prices
+         * @description Die Preisspannen der Website – für alle gleich, darum kurz zwischengespeichert.
+         */
+        get: operations["public_prices_api_v1_public_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pieces": {
         parameters: {
             query?: never;
@@ -7258,6 +7302,58 @@ export interface components {
              * @description Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung.
              */
             warranty_months?: number | null;
+        };
+        /**
+         * ArticleSaleIn
+         * @description Platz und Spanne eines Artikels – was fehlt, bleibt.
+         */
+        ArticleSaleIn: {
+            /**
+             * Place
+             * @description Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel.
+             */
+            place?: string | null;
+            /**
+             * Price From
+             * @description Anfang der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website.
+             */
+            price_from?: number | string | null;
+            /**
+             * Price To
+             * @description Ende der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs.
+             */
+            price_to?: number | string | null;
+        };
+        /**
+         * ArticleSaleOut
+         * @description Der Verkauf eines Artikels, wie er jetzt steht.
+         */
+        ArticleSaleOut: {
+            /**
+             * Place
+             * @description Der Platz auf der Website; leer = keiner.
+             */
+            place: string | null;
+            /**
+             * Price From
+             * @description Anfang der Preisspanne, CHF inkl. MWST.
+             */
+            price_from: string | null;
+            /**
+             * Price To
+             * @description Ende der Preisspanne, CHF inkl. MWST.
+             */
+            price_to: string | null;
+            /**
+             * Problem
+             * @description Warum die Website keinen Betrag zeigt; leer = sie zeigt ihn.
+             */
+            problem: string | null;
+            /**
+             * Places
+             * @description Alle Plätze der Website.
+             */
+            places: components["schemas"]["SalePlace"][];
         };
         /**
          * ArticleVersionIn
@@ -16618,6 +16714,19 @@ export interface components {
              */
             currency: string;
         };
+        /**
+         * PublicPrices
+         * @description Die Spannen der Website: Platz → Spanne. Was fehlt, hat keinen Betrag.
+         */
+        PublicPrices: {
+            /**
+             * Prices
+             * @description Je Platz der Website seine Spanne.
+             */
+            prices: {
+                [key: string]: components["schemas"]["PublicSpan"];
+            };
+        };
         /** PublicSigner */
         PublicSigner: {
             /** Name */
@@ -16626,6 +16735,22 @@ export interface components {
             signed_at?: string | null;
             /** Declined At */
             declined_at?: string | null;
+        };
+        /**
+         * PublicSpan
+         * @description Eine Spanne auf der Website.
+         */
+        PublicSpan: {
+            /**
+             * Low
+             * @description Von, CHF inkl. MWST.
+             */
+            low: string;
+            /**
+             * High
+             * @description Bis, CHF inkl. MWST.
+             */
+            high: string;
         };
         /**
          * PublicWithdrawal
@@ -17743,6 +17868,22 @@ export interface components {
              * @default []
              */
             journal_no: number[];
+        };
+        /**
+         * SalePlace
+         * @description Ein Platz auf der Website.
+         */
+        SalePlace: {
+            /**
+             * Key
+             * @description Schlüssel des Platzes, z. B. «heukran-bruecke».
+             */
+            key: string;
+            /**
+             * Label
+             * @description So heisst der Platz, z. B. «Heukran: Brückenkran».
+             */
+            label: string;
         };
         /** Section */
         Section: {
@@ -26923,6 +27064,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sale_api_v1_erp_articles__object_id__sale_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_sale_api_v1_erp_articles__object_id__sale_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleSaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_prices_api_v1_public_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPrices"];
                 };
             };
         };

@@ -17,6 +17,7 @@ from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
 from .auto_mail import AutoMail
 from .process import Article, Order, OrderLoop, Template, Version, VersionConfirmation
+from .sales import ArticleSale
 from .piece import OrderFinish, OrderPiece, Piece, PieceMark, PieceMove, PieceRemoval, PieceAsset, AssetBooking
 from .step import CheckAnswer, OrderDeviation, StepDate, StepFact, StepUse, TaskTake
 from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder, ReminderPause, Withdrawal,
@@ -34,6 +35,6 @@ __all__ = ["ConformityEntry", "LedgerClosing", "LedgerMove", "LedgerPost", "Year
     "MailLink", "Message", "MessageCopy", "MessageParty", "Mailbox", "MailSender", "NewsletterConsent",
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "TaskFocus",
     "SiteHit", "SiteSalt", "AutoMail", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
-    "Template", "Version", "Article", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
+    "Template", "Version", "Article", "ArticleSale", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
     "CreditLine", "Cancellation", "Reminder", "ReminderPause", "Rejection", "Withdrawal", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece", "StepFact", "TaskTake", "CheckAnswer", "OrderDeviation", "StepUse", "OrderFinish", "VoucherLinePiece",
 ]

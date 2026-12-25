@@ -1,0 +1,197 @@
+---
+/**
+ * ►►► Der Konfigurator – das Bild antwortet (Projekt Produkte, Stufe 1; design-system/README §6). ◄◄◄
+ *
+ * Links steht das Bild, rechts wird gefragt, unten stehen Preis und EIN roter Knopf. Er ist zugleich der Seitenkopf
+ * (H1). Fragen, Sätze und Bilder kommen aus config/products.mjs, der Preis zur Laufzeit aus dem ERP
+ * (scripts/products.ts), die Anfrage ist das eine Formular des Hauses, gleich in der Spalte.
+ *
+ * Ohne Skript: Die Antworten sind gewöhnliche Radios dieses Formulars, alles lässt sich wählen und senden.
+ */
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import Icon from './Icon.astro';
+import InquiryForm from './InquiryForm.astro';
+import { products } from '../config/products.mjs';
+import { UNSURE } from '../lib/choice.mjs';
+
+interface Props { product: 'heukran' | 'trommel'; id: string }
+const { product, id } = Astro.props;
+const p = products[product];
+const w = products.words;
+const form = `${product}-form`;
+
+const files = import.meta.glob<{ default: ImageMetadata }>(
+  ['../assets/photos/heukran-*.{jpg,webp}', '../assets/illustrations/{karten,produkte}/*.webp', '../assets/illustrations/*-titel.webp'], { eager: true });
+const image = (src: string): ImageMetadata => {
+  const [dir, name] = src.startsWith('foto/') ? ['photos', src.slice(5)] : ['illustrations', src];
+  const hit = Object.entries(files).find(([path]) => path.replace(/\.(jpg|webp)$/, '') === `../assets/${dir}/${name}`);
+  if (!hit) throw new Error(`Konfigurator «${p.name}»: Bild «${src}» fehlt.`);
+  return hit[1].default;
+};
+const photo = (src: string) => src.startsWith('foto/');
+const widths = (img: ImageMetadata) => [640, 960, 1400, 1800].filter((x) => x <= img.width);
+
+/** Kleinbilder nur, wo jede Antwort ein eigenes Foto hat und das Bild die Frage entscheidet: die erste Frage. */
+const thumb = (q: number, option: string) => {
+  const own = (o: string) => p.pictures.find((x) => photo(x.src) && x.when[p.questions[q].id] === o)?.src;
+  return q === 0 && p.questions[0].options.every((o) => own(o.id)) ? own(option) : undefined;
+};
+const setup = JSON.stringify({
+  questions: p.questions.map((q) => ({ id: q.id, options: q.options.map(({ id, place, custom }) => ({ id, place, custom })) })),
+  pictures: p.pictures.map(({ when, asks }) => ({ when, asks })),
+  sum: p.sum,
+  words: { range: w.range, noRange: w.noRange, noRangeText: w.noRangeText, custom: w.custom, price: p.price },
+});
+---
+<section class="kf" id={id} aria-labelledby={`${id}-title`} data-konfig={setup} data-form={form}>
+  <div class="kf__stage" data-stage>
+    {p.pictures.map((v, i) => {
+      const img = image(v.src);
+      return (
+        <div class:list={['kf__view', photo(v.src) && 'kf__view--photo', i === 0 && 'is-on']} data-view={v.says} aria-hidden={i > 0 ? 'true' : undefined} hidden={i > 0}>
+          <Picture src={img} alt={v.says} formats={['avif', 'webp']} fallbackFormat="webp" widths={widths(img)}
+            sizes="(min-width: 1200px) 936px, (min-width: 960px) 60vw, 100vw" decoding="async"
+            loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : 'auto'} data-later={i > 0 ? '' : undefined}
+            style={v.at ? `object-position: ${v.at}` : undefined} />
+        </div>
+      );
+    })}
+    <span class="kf__says plate--dark" data-says aria-hidden="true">{p.pictures[0].says}</span>
+  </div>
+
+  <div class="kf__col">
+    <header class="kf__head" data-hero>
+      <h1 id={`${id}-title`}>{p.title}</h1>
+      <p class="v4-sub">{p.lead}</p>
+    </header>
+
+    <input type="hidden" name="product" value={p.id} form={form} />
+    {p.questions.map((q, qi) => (
+      <fieldset class="kf__q" data-ask={q.id}>
+        <legend class="h3">{q.ask}</legend>
+        <p class="kf__help">{q.help}</p>
+        {q.options.map((o) => {
+          const small = thumb(qi, o.id);
+          return (
+            <label class="kf__opt">
+              <input type="radio" name={`choice_${q.id}`} value={o.id} form={form} data-says={o.title} />
+              <span class:list={['kf__box', small && 'kf__box--pic']}>
+                {small && <span class="kf__thumb" aria-hidden="true"><Picture src={image(small)} alt={o.title} formats={['avif', 'webp']} fallbackFormat="webp" widths={[144, 216]} sizes="72px" loading="lazy" decoding="async" width={144} height={108} /></span>}
+                <span class="kf__txt"><b>{o.title}</b><small>{o.text}</small></span>
+                <Icon name="check" size={18} />
+              </span>
+            </label>
+          );
+        })}
+        <label class="kf__unsure">
+          <input type="radio" name={`choice_${q.id}`} value={UNSURE} form={form} data-says={`${q.short}: ${w.unsure}`} />
+          <span>{w.unsure} <Icon name="check" size={16} /></span>
+        </label>
+      </fieldset>
+    ))}
+    <p class="kf__fine">{p.caption}</p>
+
+    <div class="kf__bar">
+      <div class="kf__price">
+        <p class="kf__amount tnum" data-price="amount" role="status">{w.noRange}</p>
+        <p class="kf__note" data-price="note">{w.noRangeText}</p>
+      </div>
+      <a class="btn btn--primary btn--lg" href={`#${id}-anfrage`}><span class="kf__long">{w.button}</span><span class="kf__short" aria-hidden="true">{w.buttonShort}</span></a>
+    </div>
+
+    {/* Beim Formular steht wieder das Bild der ersten Antwort: das gewählte Produkt. */}
+    <div class="kf__form" id={`${id}-anfrage`} data-ask={p.questions[0].id}>
+      <h2 class="h3">{w.form}</h2>
+      <p class="kf__help">{p.near}</p>
+      <InquiryForm id={form} start={2} />
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initProducts } from '../scripts/products';
+  initProducts();
+</script>
+
+<style>
+  .kf { --pad: 16px; --stage: min(75vw, 40svh); position: relative; }
+  .kf__stage { position: sticky; top: 64px; z-index: 2; height: var(--stage); overflow: hidden; background: linear-gradient(180deg, var(--white), var(--paper)); }
+  html:not(.js) .kf__stage { position: relative; top: 0; }
+  .kf__view { position: absolute; inset: 0; opacity: 0; transition: opacity 0.45s var(--ease); }
+  .kf__view.is-on { opacity: 1; z-index: 1; }
+  .kf__view :global(picture) { display: contents; }
+  .kf__view :global(img) { width: 100%; height: 100%; object-fit: contain; padding: 4% 3%; }
+  .kf__view--photo :global(img) { object-fit: cover; padding: 0; }
+  /* Fotos: das alte bleibt deckend darunter, bis das neue steht – sonst blitzt der Grund. */
+  .kf__view--photo.is-under:not(.is-on) { opacity: 1; transition: none; }
+  .kf__view--photo :global(img) { transform: scale(1.015); transition: transform 0.9s var(--ease); }
+  .kf__view--photo.is-on :global(img) { transform: none; }
+  .kf__says { position: absolute; z-index: 2; left: 12px; bottom: 12px; padding: 7px 12px; border-radius: var(--r); font-size: 0.8125rem; font-weight: 500; }
+
+  .kf__col { max-width: 640px; margin-inline: auto; padding: 28px var(--pad) 0; }
+  .kf__head h1 { font-weight: 600; font-size: 2rem; line-height: 1.05; }
+  .kf__head .v4-sub { margin-top: 12px; }
+  .kf__q { display: grid; gap: 8px; min-width: 0; margin: 56px 0 0; padding: 0; border: 0; }
+  .kf__q legend { padding: 0; scroll-margin-top: calc(88px + var(--stage)); }
+  .kf__help { margin: 4px 0 8px; font-size: 0.9375rem; line-height: 1.45; color: var(--ink-3); }
+  .kf__opt, .kf__unsure { position: relative; display: block; cursor: pointer; }
+  .kf__opt input, .kf__unsure input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  /* Mit der Tastatur gewählt: die Antwort bleibt sichtbar zwischen Bild und Leiste. */
+  .kf__opt input, .kf__unsure input { scroll-margin-block: calc(80px + var(--stage)) 110px; }
+  .kf__box { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 11px 16px; border: 1px solid var(--field-line); border-radius: var(--r); background: var(--white); transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease); }
+  .kf__box--pic { padding: 7px 16px 7px 7px; }
+  .kf__thumb { flex: none; }
+  .kf__box :global(img) { width: 72px; height: 54px; object-fit: cover; border-radius: 2px; }
+  .kf__txt { flex: 1; min-width: 0; }
+  .kf__txt b { display: block; font-weight: 600; font-size: 1rem; line-height: 1.35; color: var(--ink); }
+  .kf__txt small { display: block; margin-top: 1px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-3); }
+  .kf__box > :global(svg), .kf__unsure :global(svg) { flex: none; color: var(--ink); opacity: 0; transition: opacity var(--t-base) var(--ease); }
+  .kf__opt:hover .kf__box { border-color: var(--field-line-empty); }
+  .kf__opt input:checked + .kf__box { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .kf__opt input:checked + .kf__box > :global(svg), .kf__unsure input:checked + span :global(svg) { opacity: 1; }
+  .kf__opt input:focus-visible + .kf__box, .kf__unsure input:focus-visible + span { box-shadow: var(--focus-ring); }
+  .kf__unsure { justify-self: start; }
+  .kf__unsure span { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 0.875rem; color: var(--ink-3); text-decoration: underline; text-underline-offset: 0.18em; border-radius: var(--r); }
+  .kf__unsure:hover span, .kf__unsure input:checked + span { color: var(--ink); }
+  .kf__fine { margin-top: 24px; font-size: 0.8125rem; line-height: 1.45; color: var(--ink-3); }
+
+  /* Preis und Knopf stehen unten, bis das Formular kommt – dann ist «Anfrage senden» der eine rote Knopf. */
+  .kf__bar { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px calc(-1 * var(--pad)) 0; padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--line); }
+  .kf__price { min-width: 0; min-height: 56px; display: flex; flex-direction: column; justify-content: center; }
+  .kf__amount { font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; line-height: 1.2; letter-spacing: var(--tracking-snug); color: var(--ink); }
+  .kf__note { margin-top: 3px; font-size: 0.75rem; line-height: 1.35; color: var(--ink-3); }
+  .kf__bar .btn { flex: none; }
+  .kf__long { display: none; }
+  .kf__form { padding-top: 56px; scroll-margin-top: calc(64px + var(--stage)); }
+  .kf__form > .kf__help { margin-bottom: 24px; }
+  .kf__form :global(.iform__count) { visibility: hidden; }
+  .kf__form :global(.iform__row) { grid-template-columns: minmax(0, 1fr); }
+  /* Beim Tippen am Handy löst sich das Bild, sonst bleibt über der Tastatur kein Platz. */
+  @media (max-width: 959px) { .kf:has(.kf__form :focus) .kf__stage { position: relative; top: 0; } }
+  @media (max-width: 959px) and (max-height: 519px) { .kf__stage { position: relative; top: 0; } }
+  @media (min-width: 768px) { .kf { --pad: 24px; } }
+
+  @media (min-width: 960px) {
+    .kf { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; padding: 0 24px; }
+    .kf__stage { top: 76px; height: calc(100svh - 100px); min-height: 420px; border-radius: var(--r); }
+    .kf__col { width: 100%; max-width: none; padding: 24px 0 0; }
+    .kf__q { margin-top: 72px; }
+    .kf__q legend, .kf__form { scroll-margin-top: 104px; }
+    .kf__opt input, .kf__unsure input { scroll-margin-block: 104px 190px; }
+    .kf__head h1 { font-size: 2.5rem; }
+    .kf__bar { flex-direction: column; align-items: stretch; gap: 14px; margin: 48px 0 0; padding: 16px 0 24px; }
+    .kf__price { min-height: 72px; justify-content: flex-start; }
+    .kf__amount { font-size: 1.5rem; }
+    .kf__note { font-size: 0.8125rem; }
+    .kf__long { display: inline; }
+    .kf__short { display: none; }
+    .kf__says { left: 16px; bottom: 16px; }
+  }
+  @media (min-width: 1200px) {
+    .kf { grid-template-columns: minmax(0, 1fr) 408px; gap: 48px; max-width: 1440px; margin: 12px auto 0; }
+    .kf__stage { top: 88px; height: calc(100svh - 112px); }
+    .kf__col { padding-top: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .kf__view, .kf__view--photo :global(img) { transition: none; transform: none; } }
+</style>

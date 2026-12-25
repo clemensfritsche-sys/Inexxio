@@ -308,7 +308,7 @@ function elementAt(html, m) {
  * daneben, nicht darin). Kein Bild dort mit `loading="lazy"`, das erste mit `fetchpriority="high"`. Ein Video
  * davor trägt sein Standbild selbst (`poster`) – dann gilt die Regel für das Video. Kleine Bilder
  * (jede Grösse in `sizes` höchstens 320px, z. B. ein Porträt neben der Telefonnummer) sind nie
- * das LCP-Element und zählen nicht.
+ * das LCP-Element und zählen nicht, ebenso die weiteren Bilder des Konfigurators (`data-later`, erst auf Wahl).
  */
 const small = (img) => {
   const sizes = attr(img, 'sizes');
@@ -319,7 +319,7 @@ function checkHeroImages(p, hero) {
   const main = p.html.search(/<main\b/);
   const el = p.html.slice(main >= 0 && main < hero.index ? main : hero.index, hero.index + elementAt(p.html, hero).length);
   const video = el.indexOf('<video');
-  const imgs = [...el.matchAll(/<img\b[^>]*>/g)].filter((m) => (video < 0 || m.index < video) && !small(m[0]));
+  const imgs = [...el.matchAll(/<img\b[^>]*>/g)].filter((m) => (video < 0 || m.index < video) && !small(m[0]) && !/\sdata-later/.test(m[0]));
   for (const m of imgs) if (/\sloading="lazy"/.test(m[0])) fail(p.path, `Bild im Seitenkopf lädt verzögert (loading="lazy"): ${m[0].slice(0, 90)}`);
   if (imgs.length && !/\sfetchpriority="high"/.test(imgs[0][0])) fail(p.path, `erstes Bild im Seitenkopf ohne fetchpriority="high": ${imgs[0][0].slice(0, 90)}`);
   if (video >= 0 && !imgs.length && !/<video\b[^>]*\sposter="/.test(el.slice(video))) fail(p.path, 'Video im Seitenkopf ohne Standbild (poster)');

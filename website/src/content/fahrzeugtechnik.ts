@@ -158,7 +158,7 @@ export const trommeltausch: SubPage = t('fahrzeugtechnik', {
     },
     {
       q: 'Was kostet ein Trommeltausch?',
-      a: 'Das hängt von Trommel, Fahrzeug und Zustand ab. Nach der Kontrolle erhalten Sie eine verbindliche Offerte.',
+      a: 'Das hängt vor allem davon ab, wie viel Beton Sie laden. Oben auf dieser Seite wählen Sie, was zu Ihrem Fahrmischer passt. Können wir dafür einen Richtpreis nennen, steht er gleich dabei. Verbindlich ist die Offerte nach der Besichtigung.',
     },
     promiseFaq.garantie,
     faqBrands,

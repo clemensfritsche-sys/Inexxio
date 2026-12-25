@@ -40,6 +40,8 @@ export const qk = {
   order: (id: number) => key('order', id),
   /** Neubau E8: ein Artikel (mit Fassungen, Zustand je Fassung, Schloss). */
   article: (id: number) => key('article', id),
+  /** Der Verkauf: Platz und Spanne auf der Website. */
+  articleSale: (id: number) => key('article', id, 'sale'),
   /** Die Merkmale, die Artikel schon tragen – Vorschläge beim Tippen. */
   articleTags: (q: string) => key('article', 'tags', q),
   /** Neubau E9: der Bestand am Artikel (unter dem Artikel, lädt mit ihm nach), ein Stück, die Stücke eines Auftrags. */

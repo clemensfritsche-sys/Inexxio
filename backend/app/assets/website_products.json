@@ -1,0 +1,131 @@
+{
+  "_comment": "Generiert aus website/src/config/products.mjs mit «npm run export:erp» – nicht von Hand ändern.",
+  "places": {
+    "heukran-schiene": "Heukran: Einschienenkran",
+    "heukran-bruecke": "Heukran: Brückenkran",
+    "heukran-drehkran": "Heukran: Drehkran",
+    "trommel-bis-7": "Trommel: bis 7 m³",
+    "trommel-7-bis-9": "Trommel: über 7 bis 9 m³",
+    "trommel-ueber-9": "Trommel: über 9 m³"
+  },
+  "unsure": "Weiss ich nicht",
+  "products": {
+    "heukran": {
+      "name": "Heukran",
+      "questions": [
+        {
+          "id": "stock",
+          "short": "Reichweite",
+          "options": [
+            {
+              "id": "ein",
+              "title": "Ein langer Heustock",
+              "place": "heukran-schiene"
+            },
+            {
+              "id": "mehrere",
+              "title": "Mehrere Heustöcke",
+              "place": "heukran-bruecke"
+            },
+            {
+              "id": "winkel",
+              "title": "Auch verwinkelte Stellen",
+              "place": "heukran-drehkran"
+            }
+          ]
+        },
+        {
+          "id": "gut",
+          "short": "Greifgut",
+          "options": [
+            {
+              "id": "heu",
+              "title": "Loses Heu oder Stroh"
+            },
+            {
+              "id": "ballen",
+              "title": "Ballen"
+            },
+            {
+              "id": "schwer",
+              "title": "Silage oder Mist"
+            }
+          ]
+        },
+        {
+          "id": "bau",
+          "short": "Scheune",
+          "options": [
+            {
+              "id": "neu",
+              "title": "Neubau geplant"
+            },
+            {
+              "id": "steht",
+              "title": "Die Scheune steht schon"
+            },
+            {
+              "id": "kurve",
+              "title": "Mit Kurve oder Steigung",
+              "custom": true
+            }
+          ]
+        }
+      ]
+    },
+    "trommel": {
+      "name": "Trommeltausch",
+      "questions": [
+        {
+          "id": "ladung",
+          "short": "Ladung",
+          "options": [
+            {
+              "id": "m7",
+              "title": "Bis 7 m³",
+              "place": "trommel-bis-7"
+            },
+            {
+              "id": "m9",
+              "title": "Über 7 bis 9 m³",
+              "place": "trommel-7-bis-9"
+            },
+            {
+              "id": "m10",
+              "title": "Über 9 m³",
+              "place": "trommel-ueber-9"
+            }
+          ]
+        },
+        {
+          "id": "antrieb",
+          "short": "Antrieb",
+          "options": [
+            {
+              "id": "gut",
+              "title": "Läuft gut"
+            },
+            {
+              "id": "muede",
+              "title": "Verliert Öl, ist laut"
+            }
+          ]
+        },
+        {
+          "id": "teile",
+          "short": "Trichter und Rinnen",
+          "options": [
+            {
+              "id": "bleiben",
+              "title": "Sind noch gut"
+            },
+            {
+              "id": "neu",
+              "title": "Gleich mit ersetzen"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -61,7 +61,6 @@
   "Revision oder Trommeltausch – was ist der Unterschied?": "Revisione o sostituzione del tamburo: qual è la differenza?",
   "Bei der Revision überholen wir die bestehende Trommel: Lager, Dichtungen, Laufring, Rollen und Mischspiralen. Beim Tausch kommt eine neue Trommel auf das bestehende Fahrgestell.": "Con la revisione rimettiamo a nuovo il tamburo esistente: cuscinetti, guarnizioni, anello di rotolamento, rulli e spirali di miscelazione. Con la sostituzione un nuovo tamburo viene montato sul telaio esistente.",
   "Was kostet ein Trommeltausch?": "Quanto costa una sostituzione del tamburo?",
-  "Das hängt von Trommel, Fahrzeug und Zustand ab. Nach der Kontrolle erhalten Sie eine verbindliche Offerte.": "Dipende da tamburo, veicolo e stato. Dopo il controllo riceve un'offerta vincolante.",
   "Auf Bestellung, schnell beschafft.": "Su ordinazione, procurate in fretta.",
   "Verschleissteile am Fahrmischer": "Parti di usura dell'autobetoniera",
   "Wann Rinne, Schurre und Spiralschutz ersetzen?": "Quando sostituire canala, tramoggia e protezione delle spirali?",
@@ -122,5 +121,6 @@
   "Sie wählen: abholen oder Einbau": "Lei sceglie: ritiro o montaggio",
   "Zeichnung: Fahrmischer, der Trommelantrieb mit Getriebe und Hydraulikmotor ist rot": "Disegno: autobetoniera, l'azionamento del tamburo con riduttore e motore idraulico in rosso",
   "{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle – etwa für {{marks.mixerList}}. Verbindliche Offerte vor jeder Arbeit, und mit der Funktionsgarantie bessern wir auf unsere Kosten nach, wenn etwas nicht wie vereinbart funktioniert – sonst zahlen wir 50 % zurück. Ist die Trommel noch zu retten, überholen wir sie (Trommel-Revision). Am besten im Winter – bei uns in {{address.home}}.": "{{brand.name}} monta nuovi tamburi di miscelazione su telai esistenti, ad esempio per {{marks.mixerList}}. Offerta vincolante prima di ogni lavoro, e con la garanzia di buon funzionamento interveniamo a nostre spese se qualcosa non funziona come concordato, altrimenti rimborsiamo il 50 %. Se il tamburo si può ancora salvare, lo revisioniamo (revisione del tamburo). Idealmente in inverno, da noi a {{address.home}}.",
-  "Wenn nur die Trommel verschlissen ist und der Rest noch gut ist. Wir prüfen das vorher und beraten Sie ehrlich.": "Quando solo il tamburo è consumato e il resto è ancora in buono stato. Lo verifichiamo prima e La consigliamo con onestà."
+  "Wenn nur die Trommel verschlissen ist und der Rest noch gut ist. Wir prüfen das vorher und beraten Sie ehrlich.": "Quando solo il tamburo è consumato e il resto è ancora in buono stato. Lo verifichiamo prima e La consigliamo con onestà.",
+  "Das hängt vor allem davon ab, wie viel Beton Sie laden. Oben auf dieser Seite wählen Sie, was zu Ihrem Fahrmischer passt. Können wir dafür einen Richtpreis nennen, steht er gleich dabei. Verbindlich ist die Offerte nach der Besichtigung.": "Dipende soprattutto da quanto calcestruzzo carica. In cima a questa pagina sceglie ciò che si adatta alla sua autobetoniera. Se possiamo indicare un prezzo, lo vede subito accanto. Vincolante è l'offerta dopo il sopralluogo."
 }

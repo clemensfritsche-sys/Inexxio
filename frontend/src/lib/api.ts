@@ -1189,6 +1189,16 @@ class ApiClient {
     return this.call('patch', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId }, body });
   }
 
+  /** Der Verkauf eines Artikels: Platz auf der Website, Spanne, was sie zeigt. */
+  articleSale(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId } }, req);
+  }
+
+  /** Platz und Spanne setzen – gilt sofort auf der öffentlichen Website. */
+  updateArticleSale(objectId: number, body: In<'patch', '/api/v1/erp/articles/{object_id}/sale'>) {
+    return this.call('patch', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId }, body });
+  }
+
   /** **Prüfen** – Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person; nichts gespeichert. */
   checkArticle(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/check'>, req?: Req) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);

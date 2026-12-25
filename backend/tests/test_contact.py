@@ -506,3 +506,59 @@ def test_the_person_keeps_the_language(world):
     assert world.client.post("/api/v1/contact?lang=de", data=again, headers=JSON).status_code == 200
     world.db.refresh(person)
     assert person.language == "fr", "das Formular schreibt nie in eine bestehende Person"
+
+
+# ─── Produkte mit Wahl (Produkte, Stufe 1) ────────────────────────────────────────────────
+
+CRANE = {"message": "", "product": "heukran", "choice_stock": "mehrere", "choice_gut": "ballen", "choice_bau": "unsure"}
+
+
+def _body(world, data) -> str:
+    assert world.client.post("/api/v1/contact?lang=fr", data=data, headers=JSON).json()["ok"]
+    return inquiries(world.db, data["email"])[0].body
+
+
+def test_a_choice_is_the_message_in_german_with_todays_price(world):
+    """Niemand tippt ab: was gewählt ist, steht als Klartext in der Nachricht – mit dem Richtpreis, den die Seite zeigt."""
+    from decimal import Decimal
+
+    from app.models import ArticleSale
+    world.db.add(ArticleSale(article_object_id=_article(world), place="heukran-bruecke",
+                             price_from=Decimal("41000"), price_to=Decimal("69000")))
+    world.db.flush()
+    body = _body(world, form(**CRANE))
+    assert body.startswith("Heukran\nReichweite: Mehrere Heustöcke\nGreifgut: Ballen\nScheune: Weiss ich nicht\n"
+                           "Richtpreis auf der Website: CHF 41'000 bis 69'000")
+
+
+def _article(world) -> int:
+    from app.models import Article
+    from app.services import objects
+    found = Article(object_id=objects.next_object_id(world.db, "article"), name="Heukran Brücke")
+    world.db.add(found)
+    world.db.flush()
+    return found.object_id
+
+
+def test_own_words_stand_before_the_choice_and_custom_has_no_price(world):
+    body = _body(world, form(**{**CRANE, "message": "Bitte anrufen.", "choice_bau": "kurve"}))
+    assert body.startswith("Bitte anrufen.\n\nHeukran\n") and "Mit Kurve oder Steigung" in body and "Richtpreis" not in body
+
+
+def test_an_invented_choice_never_breaks_an_inquiry_and_is_not_written(world):
+    body = _body(world, form(product="heukran", choice_stock="<b>gratis</b>", choice_neu="x"))
+    assert "gratis" not in body and body.startswith("Hubwerk bleibt stehen.\n\nFirma:")
+
+
+def test_without_a_choice_the_message_is_still_required(world):
+    r = world.client.post("/api/v1/contact", data=form(message="", product="heukran"), headers=JSON)
+    assert r.status_code == 422 and "message" in r.json()["fields"]
+
+
+def test_a_failing_price_does_not_fail_the_inquiry(world, monkeypatch):
+    from app.services import sales
+
+    def broken(_db):
+        raise RuntimeError("weg")
+    monkeypatch.setattr(sales, "spans", broken)
+    assert "Mehrere Heustöcke" in _body(world, form(**CRANE))
