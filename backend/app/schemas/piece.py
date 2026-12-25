@@ -50,6 +50,9 @@ class PieceNameIn(BaseModel):
 class MoveIn(BaseModel):
     holder: int = Field(description=f"{_NR} des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.")
     scanned: bool = Field(False, description="Mit Ziel-Scan bestätigt.")
+    reason: Optional[str] = Field(None, max_length=500, description=(
+        "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld "
+        "offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."))
 
 
 class ReasonIn(BaseModel):

@@ -54,7 +54,8 @@ class FinishUnitOut(BaseModel):
     origin: str = Field(description="Woher das Stück kommt (`domain/piece.ORIGINS`, dazu `made`, `split`).")
     blocked: bool = Field(description="Gesperrt – es geht nicht als gut hinaus (T5).")
     targets: list[str] = Field(description="Wohin es gehen kann (Schlüssel aus «Wohin»).")
-    problem: Optional[str] = Field(None, description="Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.")
+    problem: Optional[str] = Field(None, description="Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.")
+    locked: bool = Field(False, description="Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).")
     hold: Optional[str] = Field(None, description="Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite "
                                 "Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.")
     trace: Optional[str] = Field(None, description="Die Rückverfolgung (`single` · `lot`): ohne Scan mit Grund.")

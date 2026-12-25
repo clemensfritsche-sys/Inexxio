@@ -118,6 +118,11 @@
   gesperrte «bleibt» oder «zurück zum Kunden»;
 - hinaus nur durch und gut (T6), nie gesperrt (T5), nie eine gesperrte oder noch nicht gültige Fassung (T10, auch beim
   Greifen und Entnehmen);
+- **gut zum Kunden geht nichts, solange das Schloss des Auftrags gilt** (T2: Zusage oder Anzahlung fehlt, storniert,
+  widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
+  an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
+- **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
+  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 276); jedes andere Umlagern fragt nichts;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem

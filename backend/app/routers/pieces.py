@@ -229,8 +229,9 @@ def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserP
 
 @router.post("/pieces/{object_id}/move", response_model=PieceOut)
 def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus."""
-    found = pieces.move(db, actor, pieces.get(db, object_id), body.holder, body.scanned)
+    """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
+    laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund."""
+    found = pieces.move_by_hand(db, actor, pieces.get(db, object_id), body.holder, scanned=body.scanned, reason=body.reason)
     return view(db, found, actor)
 
 

@@ -2,8 +2,8 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock, X } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
@@ -219,7 +219,15 @@ function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 /** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
 function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [to, setTo] = useState<number | null>(null);
-  const { busy, error, run } = useAction('Nicht umgelagert.');
+  /** Was im Auftrag noch offen ist – der Satz des Servers; dann gehört ein Grund dazu. */
+  const [ask, setAsk] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const { busy, error, setError, run } = useAction('Nicht umgelagert.');
+  const close = () => { setAsk(null); setReason(''); setError(null); };
+  const go = () => void run(async () => {
+    onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false, reason: reason.trim() || null }));
+    setTo(null); close();
+  }, (e) => { if (e instanceof ApiError && e.field === 'reason') { setAsk(e.message); setError(null); } });
   const final = piece.state === 'scrapped';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -236,13 +244,23 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {!final && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => setTo(id)} find={findHolder} kind="object"
+            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => { setTo(id); close(); }} find={findHolder} kind="object"
               placeholder="Lagerplatz, Person oder Firma – Nummer oder Name" scanLabel="Ort" />
           </div>
           <Steady>
-            <ActionButton icon={ArrowRightLeft} label="Umlagern" tone="primary" height={ACT_H.main}
-              disabled={busy || to == null}
-              onClick={() => void run(async () => { onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false })); setTo(null); })} />
+            <ActionButton icon={ask ? X : ArrowRightLeft} label={ask ? 'Schliessen' : 'Umlagern'} tone={ask ? undefined : 'primary'}
+              height={ACT_H.main} disabled={busy || to == null} onClick={ask ? close : go} />
+          </Steady>
+        </div>
+      )}
+      {ask && (
+        <div className="erp-box">
+          <span style={{ fontSize: 13.5, color: 'var(--fg-1)' }}>{ask}</span>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required
+            info="Steht mit Ihrem Namen im Verlauf." />
+          <Steady>
+            <ActionButton icon={ArrowRightLeft} label="Trotzdem umlagern" worded tone="primary" height={ACT_H.main}
+              disabled={busy || !reason.trim()} onClick={go} />
           </Steady>
         </div>
       )}

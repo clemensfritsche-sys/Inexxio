@@ -3487,7 +3487,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
+         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -11046,9 +11047,15 @@ export interface components {
             targets: string[];
             /**
              * Problem
-             * @description Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.
+             * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Locked
+             * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
+             * @default false
+             */
+            locked: boolean;
             /**
              * Hold
              * @description Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.
@@ -13802,6 +13809,11 @@ export interface components {
              * @default false
              */
             scanned: boolean;
+            /**
+             * Reason
+             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             */
+            reason?: string | null;
         };
         /**
          * MySignature

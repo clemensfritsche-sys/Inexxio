@@ -118,7 +118,7 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
         <Segmented value={target} onChange={setPicked}
           options={u.targets.map((t) => ({ value: t, label: targetWord(t) ?? t }))} />
       )}
-      {held && <Quiet>{u.problem}</Quiet>}
+      {held && <Quiet>{u.problem}{u.locked && ' Soll es trotzdem weg: am Stück umlagern, mit Grund.'}</Quiet>}
       {u.hold && (
         <Steady>
           <Quiet>{u.hold}</Quiet>

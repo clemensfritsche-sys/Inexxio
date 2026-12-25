@@ -9781,7 +9781,7 @@
           "pieces"
         ],
         "summary": "Move Piece",
-        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.",
+        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines\nlaufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.",
         "operationId": "move_piece_api_v1_erp_pieces__object_id__move_post",
         "security": [
           {
@@ -29067,7 +29067,13 @@
               }
             ],
             "title": "Problem",
-            "description": "Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer."
+            "description": "Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer."
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "description": "Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).",
+            "default": false
           },
           "hold": {
             "anyOf": [
@@ -34385,6 +34391,19 @@
             "title": "Scanned",
             "description": "Mit Ziel-Scan bestätigt.",
             "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."
           }
         },
         "type": "object",
