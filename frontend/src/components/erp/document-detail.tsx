@@ -24,6 +24,7 @@ import type { DocumentDetail as Doc, Todo } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
 import { ModelView } from '@/components/erp/model-view';
+import { VideoView } from '@/components/erp/video-view';
 import { isStep } from '@/lib/model';
 import { Paper } from '@/components/beleg/paper';
 import { offerMail } from '@/lib/mail-draft';
@@ -49,7 +50,7 @@ const SHOWN_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'ima
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
  * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
  * `/dokument`, «Als PDF speichern» nur gespeichert), ein PDF im Betrachter des Browsers, ein
- * Bild als Bild; alles andere als Kachel zum Herunterladen.
+ * Bild als Bild, ein Video in `VideoView`; alles andere als Kachel zum Herunterladen.
  */
 export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, wide }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
@@ -77,7 +78,7 @@ export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, 
   }
   if (url && isStep(mime, filename)) return <ModelView url={url} file={file} objectId={objectId} wide={wide} />;
   if (url && mime.startsWith('video/')) {
-    return <video src={url} controls style={{ ...box, display: 'block' }} />;
+    return <VideoView url={url} mime={mime} style={box} />;
   }
   const Icon = mimeIcon(mime);
   return (
@@ -86,7 +87,17 @@ export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, 
       <Icon size={34} />
       <span style={{ font: '600 13px var(--font-body)', color: 'var(--fg-2)', textAlign: 'center',
                      padding: '0 16px', overflowWrap: 'anywhere' }}>{filename || mime}</span>
+      {url && objectId && <FileLink url={url} />}
     </div>
+  );
+}
+
+/** Die gespeicherte Datei holen; wie sie heisst, sagt der Server. */
+export function FileLink({ url }: { url: string }) {
+  return (
+    <a href={url} download target="_blank" rel="noreferrer" className="erp-actbtn erp-actbtn-neutral">
+      <Download size={16} aria-hidden /> Herunterladen
+    </a>
   );
 }
 

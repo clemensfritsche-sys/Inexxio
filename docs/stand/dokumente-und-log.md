@@ -80,6 +80,11 @@
   AGB der Website), jede andere Datei wird heruntergeladen (`Content-Disposition: attachment`). **Eine abgelegte Datei führt nie
   Skripte aus**: `firebase.json` gibt `/api/v1/attachments/**` eine eigene Richtlinie, weil Hosting die des Dienstes ersetzt
   (Wächter `frontend/scripts/hosting.test.mjs`). 3D-Modell, Video und eingebettete Bilder zeigt das ERP trotzdem.
+- **Ein Video wird ganz geholt und aus dem Speicher gespielt** (`video-view`, `blob:`; Safari spielt eine Adresse nur mit einzelnen
+  Bereichen). Kennt das Gerät das Format nicht, steht ein Satz da, mit «Herunterladen». MP4 und MOV erkennt der Inhalt (`file_text.kind`);
+  sagt der Absender Ton, bleibt es Ton. Umgerechnet wird nichts, die Grenze ist 30 MB wie für jede Datei.
+- **Unterlagen einer freigegebenen Fassung** werden nie gelöscht, abgelöst oder vertraulich (`services/step_documents`, siehe
+  «Unterlagen am Schritt» in `stueck-und-artikel.md`).
 - **Der Speicher darf höchstens rund 10 Sekunden schweigen** (`attachments._PATIENCE`), Stripe rund eine halbe Minute
   (`stripe_pay.PATIENCE`): danach bleibt die Datei in der Datenbank, eine Erstattung gilt als offen.
 - **Ein Fehler der Datenbank nennt nie Werte** (`core/database`, `hide_parameters`): Löhne, AHV-Nummern und Mails stehen in keiner Meldung.

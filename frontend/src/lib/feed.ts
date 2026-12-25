@@ -119,7 +119,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/tasks', ['todo', 'now', 'order', 'time']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
   // E11: eine Fassung wartet auf die zweite Person (Aufgabe) – «Bestätigen» nimmt sie weg.
-  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', ...LOGGED]],
+  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
   // Dokument am Artikel.
   ['erp/articles/*/check', []],

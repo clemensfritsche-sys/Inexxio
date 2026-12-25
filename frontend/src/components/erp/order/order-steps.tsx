@@ -33,6 +33,7 @@ import { groupNr } from '@/lib/ident';
 import { answersOut, missingAnswers, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
 import { FactUses, MaterialBlock, UseInputs, UsePlans } from './order-uses';
+import { StepDocuments } from './order-documents';
 import { StepTermin, useOrderDates } from './order-dates';
 import type { OrderStep, OrderSteps as Steps, StepDate, StepFact } from '@/types';
 
@@ -140,6 +141,7 @@ function StepBlock({ order, step, data, lead, date, onDone }: {
       <div id={body} hidden={!shown}>
        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12 }}>
         {step.text && <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-2)', whiteSpace: 'pre-wrap' }}>{step.text}</p>}
+        {shown && <StepDocuments documents={step.documents} models={data.models} />}
         {step.task && <Crew task={step.task} order={order} />}
         {!!step.check_task?.holders.length && (
           <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : `${step.check_task.holder_names[0]} prüft ihn.`}</Quiet>
