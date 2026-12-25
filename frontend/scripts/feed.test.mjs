@@ -112,6 +112,13 @@ test('die Detailansichten hängen an derselben Tabelle', () => {
     assert.ok(areas(p).has('history'), p);
   }
   assert.ok(areas(`${API}/erp/newsletter/${oid}/invite`).has('newsletter'));
+  // Eine übrige Mail holen legt eine Nachricht an; über den Absender entscheiden ändert nur die Liste der übrigen.
+  const rest = areas(`${API}/erp/messages/mailboxes/u${oid}/rest/18f/take`);
+  for (const d of ['rest', 'people', 'todo', 'history']) assert.ok(rest.has(d), d);
+  assert.deepEqual([...areas(`${API}/erp/messages/mailboxes/u${oid}/senders`)], ['rest']);
+  // «Gehört nicht ins ERP» und «Für alle öffnen»: Verlauf, Suche (liegt unter `history`) und Aufgaben sofort neu.
+  for (const w of ['dismiss', 'open']) for (const d of ['history', 'todo']) assert.ok(areas(`${API}/erp/messages/7/${w}`).has(d), `${w}: ${d}`);
+  assert.ok(areas(`${API}/erp/messages/7/dismiss`).has('rest'));
   assert.ok(areas(`${API}/erp/messages/mailboxes/c${oid}/connect`).has('mailboxes'));
   assert.deepEqual([...areas(`${API}/erp/documents/compose`)], []);
   // Unbekannt heisst alles – auch jede Detailansicht.

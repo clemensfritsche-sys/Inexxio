@@ -180,6 +180,8 @@ export type PayRegistration = components['schemas']['RegistrationOut'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];
+export type RestMail = components['schemas']['RestMail'];
+export type RestDetail = components['schemas']['RestDetail'];
 
 // ─── Website-Statistik (Reiter «Website» am Betreiber) ───────────────────────
 export type SiteStats = components['schemas']['SiteStatsOut'];

@@ -33,7 +33,7 @@ def firm(db: Session, channel: str) -> layout.Firm:
     ihrer Kontakt-E-Mail."""
     from . import mailbox
     box = mailbox.active(db, channel)
-    company = mailbox.company(db, channel)
+    company = mailbox.firm_of(db, channel)
     address = box.address if box is not None else ((company.email or "") if company else "")
     return layout.firm_of(company, address)
 

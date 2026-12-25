@@ -57,6 +57,11 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
     #: ►►► **Das Schloss** (``services/viewers``): wer sie sehen darf – Objektnummern von
     #: Personal. Leer = offen; der Admin sieht immer. ◄◄◄
     viewers: Mapped[Optional[list[int]]] = mapped_column(ARRAY(BigInteger), nullable=True)
+    #: ►►► **Nur diese Personen** (``services/viewers``): die Mail ging allein an persönliche Adressen – niemand
+    #: sonst sieht sie, auch kein weiterer Admin. Leer = das Haus. «Für alle öffnen» leert es. ◄◄◄
+    personal: Mapped[Optional[list[int]]] = mapped_column(ARRAY(BigInteger), nullable=True)
+    #: Stand das Haus (info@) im «An»? Sonst gehört die Aufgabe, wer von uns dort steht (``communication.asked``).
+    to_house: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     #: ►►► **Kam sie von aussen zu uns?** ◄◄◄ Die Richtung ist eine Tatsache der Nachricht,
     #: nicht der Person: schreibt ein Mitarbeiter von seiner privaten Adresse an das
     #: Postfach, kam die Mail von aussen; schickt die Gesellschaft selbst (Bestätigung,
@@ -66,11 +71,9 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
                                           server_default="false")
 
     # ── Postfach (CRM Schritt 3, ``services/mailbox``) ─────────────────────────────
-    #: Die Mail selbst bleibt in Gmail; hier steht nur, wie man sie dort wiederfindet.
-    gmail_id: Mapped[Optional[str]] = mapped_column(String(64))
-    thread_id: Mapped[Optional[str]] = mapped_column(String(64))
     #: Der ``Message-ID``-Kopf – weltweit eindeutig, also die Dublettensperre über alle
-    #: Postfächer (dieselbe Mail an info@ **und** in Cc an einen Mitarbeiter ist EINE).
+    #: Postfächer (dieselbe Mail an info@ **und** in Cc an einen Mitarbeiter ist EINE). Wo sie in
+    #: Gmail liegt, sagt ``MessageCopy``.
     rfc_id: Mapped[Optional[str]] = mapped_column(String(255))
     #: **Muss noch hinaus** – gesetzt beim Anlegen einer Mail an aussen, gelöscht beim
     #: Versand. Eine geplante Mail wartet hier, bis ihr Zeitpunkt da ist.
@@ -81,11 +84,6 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
     #: **Die Mail, wie sie hinausging** (``services/mail_layout``) – ein Beleg behält, was
     #: auf ihm stand. Leer = sie wird beim Versand aus Text und Absender gebaut.
     html: Mapped[Optional[str]] = mapped_column(Text)
-    #: **In Gmail als gelesen markiert** – erledigt im ERP heisst gelesen im Postfach,
-    #: und zwar genau einmal (``mailbox._mark_read``).
-    read_marked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
-                                              server_default="false")
-
     # ── Versandart (``domain.DELIVERIES``) ─────────────────────────────────────────
     #: ►►► **Was zusammen geschrieben wurde** – ein Rundschreiben oder ein Newsletter ist
     #: je Empfänger eine eigene Nachricht (so steht im Verlauf, was hinausging, Wort für
@@ -98,8 +96,6 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
     __table_args__ = (
         Index("uq_messages_rfc_id", "rfc_id", unique=True,
               postgresql_where=text("rfc_id IS NOT NULL")),
-        Index("uq_messages_gmail", "channel", "gmail_id", unique=True,
-              postgresql_where=text("gmail_id IS NOT NULL")),
         # «offen» fragt je Anliegen nach späteren Nachrichten (``communication.answered``).
         Index("ix_messages_topic_at", "topic", "at"),
     )
@@ -121,6 +117,28 @@ class MessageParty(Base):
     object_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     #: ``to`` · ``cc`` · ``bcc`` · ``about``.
     role: Mapped[str] = mapped_column(String(5), nullable=False)
+
+
+class MessageCopy(Base, TimestampMixin):
+    """►► **Wo eine Mail in Gmail liegt** – je Postfach eine Zeile: dieselbe Mail an info@ und an eine persönliche
+    Adresse ist EINE Nachricht an zwei Orten. ◄◄ Der Text bleibt in Gmail; hier steht, wie man sie dort wiederfindet."""
+
+    __tablename__ = "message_copies"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("messages.id"), nullable=False, index=True)
+    #: Das Postfach (``c<Gesellschaft>`` · ``u<Person>``).
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    gmail_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    thread_id: Mapped[Optional[str]] = mapped_column(String(64))
+    #: **In diesem Postfach als gelesen markiert** – erledigt im ERP heisst gelesen in Gmail, genau einmal
+    #: (``mailbox._mark_read``).
+    read_marked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+
+    __table_args__ = (
+        Index("uq_message_copies_gmail", "channel", "gmail_id", unique=True),
+        Index("ix_message_copies_thread", "channel", "thread_id"),
+    )
 
 
 class MailLink(Base, TimestampMixin):

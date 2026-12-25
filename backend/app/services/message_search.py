@@ -30,7 +30,7 @@ _BEFORE, _AFTER = 30, 90
 #: Der Datensatz einer Fundstelle: eine Notiz und alles mit «Betrifft» steht dort; was hereinkam, bei der
 #: Absenderin; was hinausging, bei der ersten Empfängerin.
 _FIND = """
-SELECT m.id, m.at, m.subject, m.body, m.channel, m.inbound, m.sender_object_id,
+SELECT m.id, m.at, m.subject, m.body, m.channel, m.inbound, m.sender_object_id, m.personal, m.viewers,
        (SELECT p.object_id FROM message_parties p WHERE p.message_id = m.id AND p.role = 'about'
          ORDER BY p.id LIMIT 1) AS about,
        (SELECT p.object_id FROM message_parties p WHERE p.message_id = m.id AND p.role = 'to'
@@ -80,6 +80,7 @@ def search(db: Session, q: str, viewer: UserProfile) -> list[MessageHit]:
         if place and place not in first and all(w.lower() in shown for w in words):
             first[place] = r
     labels = record_labels.labels(db, first)
+    sign = lock.signs(db, first.values())
     out: list[MessageHit] = []
     for place, r in first.items():
         if place not in labels:
@@ -89,7 +90,7 @@ def search(db: Session, q: str, viewer: UserProfile) -> list[MessageHit]:
         except Rejected:
             continue
         out.append(MessageHit(message_id=r.id, object_id=place, type=labels[place].type, name=labels[place].name,
-                              at=r.at, subject=r.subject,
+                              at=r.at, subject=r.subject, **sign(r),
                               snippet=snippet(door_links.strip(r.body), words)))
         if len(out) == LIMIT:
             break

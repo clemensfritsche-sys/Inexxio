@@ -66,8 +66,7 @@ def _reply(db, kunde, channel, token) -> Message:  # noqa: F811
     """Die Antwort der Kundin – mit unserer Mail als Zitat."""
     link = mail_link.url(token)
     msg = Message(sender_object_id=kunde.object_id, channel=channel, subject="Re: Hallo", inbound=True,
-                  body=f"Hier: {link}", quote=f"> Dokument ansehen <{link}>", at=datetime.now(timezone.utc),
-                  gmail_id=f"g{kunde.object_id}")
+                  body=f"Hier: {link}", quote=f"> Dokument ansehen <{link}>", at=datetime.now(timezone.utc))
     communication.write(db, msg, {"to": [], "cc": [], "bcc": [], "about": []})
     return msg
 

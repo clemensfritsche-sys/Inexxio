@@ -1017,10 +1017,40 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/messages/channels', {}, req);
   }
 
-  /** Das Postfach einer eigenen Gesellschaft – Adresse, Zustand, darf ich verbinden?
-   *  Persönliche Postfächer gibt es nicht. */
-  mailboxes(company: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/messages/mailboxes', { query: { company } }, req);
+  /** Das Postfach einer eigenen Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden, darf
+   *  ich die übrigen Mails lesen? */
+  mailboxes(of: { company?: number; person?: number }, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes', { query: of }, req);
+  }
+
+  // Übrige Mails: gelesen aus Gmail, nichts gespeichert (`services/mail_rest`).
+  restMails(channel: string, q: { spam: boolean; q: string; page?: string }, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest', { path: { channel }, query: q }, req);
+  }
+
+  restMail(channel: string, id: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}', { path: { channel, gmail_id: id } }, req);
+  }
+
+  restOriginal(channel: string, id: string) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original', { path: { channel, gmail_id: id } });
+  }
+
+  /** Ein Anhang einer übrigen Mail als Datei – für den Entwurf eines Dokuments. */
+  async restAttachment(channel: string, id: string, index: number, name: string): Promise<File> {
+    const route: Route<'get'> = '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}';
+    const blob = await this.request<Blob>(fill(route, { path: { channel, gmail_id: id, index } }), {}, 'blob');
+    return new File([blob], name, { type: blob.type });
+  }
+
+  /** «Ins ERP holen» – `always`: von diesem Absender künftig immer. */
+  takeRest(channel: string, id: string, always: boolean) {
+    return this.call('post', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/take', { path: { channel, gmail_id: id }, body: { always } });
+  }
+
+  /** Über einen Absender entscheiden: immer (`true`), nie (`false`), wieder die gewöhnliche Regel (`null`). */
+  decideSender(channel: string, address: string, keep: boolean | null) {
+    return this.call('put', '/api/v1/erp/messages/mailboxes/{channel}/senders', { path: { channel }, body: { address, keep } });
   }
 
   /** Die Adresse bei Google, an der die Zustimmung erteilt wird. */
@@ -1048,6 +1078,21 @@ class ApiClient {
   /** Nachrichten und Notizen nach Wörtern – je Datensatz die neueste Fundstelle. */
   searchMessages(q: string, req?: Req) {
     return this.call('get', '/api/v1/erp/messages/search', { query: { q } }, req);
+  }
+
+  /** «Für alle öffnen» an einer persönlichen Mail – `whole`: das ganze Gespräch. */
+  openMessage(id: number, whole: boolean) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/open', { path: { message_id: id }, body: { whole } });
+  }
+
+  /** «Gehört nicht ins ERP» – in Gmail bleibt sie; `never`: vom selben Absender kommt nichts mehr herein. */
+  dismissMessage(id: number, never: boolean) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/dismiss', { path: { message_id: id }, body: { never } });
+  }
+
+  /** Eine Mail aus dem Verlauf, wie sie kam. */
+  messageOriginal(id: number) {
+    return this.call('get', '/api/v1/erp/messages/{message_id}/original', { path: { message_id: id } });
   }
 
   /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */
@@ -2101,7 +2146,8 @@ class ApiClient {
     text?: string; keywords?: string; facts?: Record<string, unknown>;
     /** Der Anhang einer Mail, aus dem die Datei kam – die Mail zeigt danach das Dokument. */
     origin?: { message: number; index: number } | null;
-    /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
+    /** Das Schloss: wer es sehen darf. `null` heisst ausdrücklich offen; nichts gesagt = offen, ausser die Datei kommt aus
+     *  einer persönlichen oder vertraulichen Mail (`origin`) – dann erbt das Dokument deren Schloss. */
     viewers?: number[] | null;
     /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
     replaces?: number | null;
@@ -2119,7 +2165,7 @@ class ApiClient {
     if (data.keywords) form.append('keywords', data.keywords);
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
-    if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
+    if (data.viewers !== undefined) form.append('viewers', JSON.stringify(data.viewers));
     if (data.replaces) form.append('replaces', String(data.replaces));
     if (data.translates) form.append('translates', String(data.translates));
     return this.upload('/api/v1/erp/documents', form);

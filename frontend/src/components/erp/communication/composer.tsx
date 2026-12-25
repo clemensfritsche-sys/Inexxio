@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, Sparkles, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Reply, Send, Sparkles, X } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
@@ -13,6 +13,7 @@ import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor }
 import { Sending } from '@/components/erp/communication/timeline';
 import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
+import { MailSign } from '@/components/erp/communication/sign';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { settleProposal } from '@/lib/assistant';
 import { errorText, useAction } from '@/lib/use-action';
@@ -44,7 +45,7 @@ function ComposerRow({ label, children }: { label: string; children: ReactNode }
 function SendButton({ mode, verb, problem, busy, held }: {
   mode: Mode; verb: string; problem: string | null; busy: boolean; held: boolean;
 }) {
-  const Icon = mode === 'internal' ? Lock : mode === 'phone' ? Check : Send;
+  const Icon = mode === 'internal' ? MessagesSquare : mode === 'phone' ? Check : Send;
   const off = held || busy || !!problem;
   const tip = held ? 'Wird gesendet …' : problem ?? verb;
   return (
@@ -130,14 +131,15 @@ function From({ mails, value, onChange, me }: {
       data-tip="Ein Postfach verbindet ein Admin am Datensatz der Gesellschaft">
       Kein Postfach verbunden</span>;
   }
-  // ►►► Wie der Absender im Verlauf (`author`): «Gesellschaft · Mensch». ◄◄◄
-  // Die Adresse des Postfachs steht im Hover, nicht im Chip.
-  const text = (c: MessageChannel) => (c.name ? `${c.name}${SEP}${me.name}` : me.name);
+  // ►► **Die Adresse steht da** (U86) – sie sagt, ob die Mail vom Haus oder von mir persönlich kommt; im Hover, wer sie sieht. ◄◄
+  const text = (c: MessageChannel) => c.label;
+  const tip = (c: MessageChannel) => (c.personal ? `${me.name}${SEP}persönlich: nur die Beteiligten sehen die Mail`
+    : [c.name, me.name, 'alle im ERP sehen die Mail'].filter(Boolean).join(SEP));
   // Ohne Wahl (die Mail kam in einem Postfach an, das nicht mehr verbunden ist) wählt der
   // Mensch – es wird nie still ein anderes genommen.
   const cur = value;
   if (mails.length === 1 && cur) {
-    return <span style={CHIP} data-tip={cur.label}><span className="truncate">{text(cur)}</span></span>;
+    return <span style={CHIP} data-tip={tip(cur)}><span className="truncate">{text(cur)}</span></span>;
   }
   return (
     <div ref={box} style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex',
@@ -146,7 +148,7 @@ function From({ mails, value, onChange, me }: {
         aria-expanded={open} aria-label="Von" style={{ ...CHIP, border: 0, cursor: 'pointer',
           fontFamily: 'inherit', fontWeight: 400, lineHeight: '26px', padding: '0 6px 0 10px',
           ...(cur ? {} : { color: 'var(--danger)' }) }}>
-        {cur ? <span className="truncate" data-tip={cur.label}>{text(cur)}</span>
+        {cur ? <span className="truncate" data-tip={tip(cur)}>{text(cur)}</span>
           : <span className="truncate" data-tip="Das Postfach, in dem diese Mail ankam, ist nicht verbunden">
             Postfach wählen</span>}
         <ChevronDown size={13} style={{ flex: 'none', color: 'var(--fg-3)' }} />
@@ -158,7 +160,7 @@ function From({ mails, value, onChange, me }: {
               onClick={() => { onChange(c.key); setOpen(false); }} style={HIT}
               className="bg-transparent hover:bg-bg-2">
               <span className="truncate" style={{ fontWeight: c.key === cur?.key ? 600 : 400 }}>{text(c)}</span>
-              <span className="truncate" style={{ marginLeft: 'auto', color: 'var(--fg-3)', fontSize: 12 }}>{c.label}</span>
+              <span className="truncate" style={{ marginLeft: 'auto', color: 'var(--fg-3)', fontSize: 12 }}>{c.personal ? 'nur die Beteiligten' : c.name}</span>
             </button>
           ))}
         </div>
@@ -414,7 +416,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const free = mode === 'phone' || mode === 'internal';
   const locked = new Set(asker !== null && !free ? [asker] : []);
   const reached = asker === null || free || [...to, ...cc].some((p) => p.object_id === asker);
-  const cameIn = reply && mails.find((c) => c.key === reply.channel.key)?.key;
+  // Woraus eine Antwort hinausgeht, sagt der Server: war das Haus beteiligt, aus seinem Postfach, sonst aus meinem.
+  const cameIn = reply && mails.find((c) => c.key === (reply.reply_channel ?? reply.channel.key))?.key;
   // Die Mail kam in einem Postfach an, das nicht mehr verbunden ist: gewählt wird von Hand.
   // Ebenso, wenn ein Vorschlag ein Postfach nennt, das es hier nicht gibt – nie still ein anderes.
   const lost = mode === 'email' && (mailKey ? mails.length > 0 && !mails.some((c) => c.key === mailKey)
@@ -544,11 +547,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       : later ? 'Später senden'
         : kind === 'mail' ? (invoice ? 'Freigeben und senden' : 'Senden') : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
+  // Persönlich: aus dem eigenen Postfach, oder ein Anruf bzw. eine Notiz zu einer persönlichen Mail – der Kreis steht
+  // schon fest (`communication._personal_of`), ein Schloss braucht es nicht.
+  const apart = !!channel?.personal || (!!reply?.personal && mode !== 'email');
   /** Warum noch nicht gesendet werden kann – dieselben Regeln wie im Dienst, hier nur
    *  früher gesagt: am Knopf, im Hover. ``null`` = vollständig. */
   const problem = !channel ? (mode === 'email'
     ? (lost ? 'Postfach wählen – das dieser Mail ist nicht verbunden' : 'Kein Postfach verbunden')
     : 'Kein Kanal verfügbar')
+    : channel.personal && (kind !== 'mail' || (carries && invoice)) ? 'Rundschreiben und Papiere gehen immer von der Adresse der Gesellschaft hinaus – im «Von» wählen'
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
       : !theSubject.trim() && !isNote ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
@@ -655,7 +662,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       body: kind === 'mail' ? body : body.replace(new RegExp(`^(${hello}|${GREETING}) [^\n]*\n+`), ''),
       at: later ? laterAt(later) : null,
       incoming: calledIn, delivery: kind,
-      viewers: viewers ? viewers.map((p) => p.object_id) : null,
+      viewers: viewers && !apart ? viewers.map((p) => p.object_id) : null,
       answers: reply?.id ?? null,
       ...(carries ? {
         documents: documents.map((d) => d.object_id),
@@ -726,6 +733,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
+        {reply && <MailSign m={reply} />}
         {reply?.topic && <span style={{ flex: 'none', fontSize: 13, fontWeight: 600,
           color: topicColor(reply.topic) }}>{reply.topic}</span>}
         <span className="truncate" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--fg-3)' }}>{hint}</span>
@@ -743,7 +751,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         padding: '12px 16px 14px' }}>
       {/* Wartet eine Mail ihre drei Sekunden, ist die Eingabe gesperrt – «Rückgängig» holt
           sie hierher zurück, und eine zweite Nachricht stünde dabei im Weg. */}
-      <fieldset disabled={!!held} style={{ border: 0, margin: 0, padding: 0, minWidth: 0,
+      <fieldset disabled={!!held} style={{ display: 'block', border: 0, margin: 0, padding: 0, minWidth: 0,
         opacity: held ? 0.5 : 1 }}>
       <ProposalLeft items={draft.lost} />
       <KindBar value={mode} onPick={pick} />
@@ -751,12 +759,13 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {reply && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10,
           fontSize: 12, color: 'var(--fg-3)', minWidth: 0 }}>
+          <MailSign m={reply} />
           {reply.topic && <span style={{ fontWeight: 600, color: topicColor(reply.topic) }}>{reply.topic}</span>}
           {!edit && <span className="truncate" style={{ minWidth: 0 }}>
             {mode === 'phone' ? `mit ${person.name}`
               : to.length ? `an ${to.map((p) => p.name).join(', ')}` : 'Notiz'}
             {cc.length > 0 && `, Cc ${cc.map((p) => p.name).join(', ')}`}
-            {mode === 'email' && channel?.name && `${SEP}von ${channel.name}`}</span>}
+            {mode === 'email' && channel && `${SEP}von ${channel.label}`}</span>}
           {!edit && <button type="button" onClick={() => setEdit(true)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12,
               color: 'var(--accent)', cursor: 'pointer' }}>ändern</button>}
@@ -773,6 +782,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           later={later} setLater={setLater} incoming={incoming} setIncoming={setIncoming}
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
+      {/* Eine persönliche Mail, vom Haus aus beantwortet: ab hier lesen alle mit – das soll niemand erst danach merken. */}
+      {reply?.personal && mode === 'email' && channel && !channel.personal && (
+        <p className="erp-lab" style={{ margin: '8px 0 0' }}>Geht von {channel.label} hinaus: diese Antwort sehen alle im ERP.</p>
+      )}
+      {channel?.personal && !reply?.personal && <p className="erp-lab" style={{ margin: '8px 0 0' }}>Geht von {channel.label} hinaus: im ERP sehen sie nur die Beteiligten.</p>}
       {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
       {!carries && kind === 'mail' && <Concerns home={homeChip} about={about} setAbout={(v) => patch({ about: v })} />}
       {carries && (
@@ -783,7 +797,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
           person={{ object_id: person.object_id, name: person.name }} />
       )}
-      {viewers !== null && (
+      {viewers !== null && !apart && (
         <ComposerRow label="Vertraulich">
           <LockPeople value={viewers} onChange={(v) => patch({ viewers: v })} creator={me.object_id} />
         </ComposerRow>
@@ -821,7 +835,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             background: later ? 'var(--fg-1)' : 'transparent', color: later ? 'var(--bg-1)' : 'var(--fg-3)' }}>
           <Clock size={16} />
         </button>
-        <LockButton value={viewers} onChange={(v) => patch({ viewers: v })} me={me} />
+        {/* Eine persönliche Mail braucht kein Schloss: sie sehen ohnehin nur die Beteiligten. */}
+        {!apart && <LockButton value={viewers} onChange={(v) => patch({ viewers: v })} me={me} />}
         {draft.handgriff && (
           <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>aus Vorschlag – mit «{verb}» erledigt</span>
         )}

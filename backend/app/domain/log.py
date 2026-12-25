@@ -42,6 +42,7 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     # Was in einer Nachricht steht, sieht nur, wer sie sehen darf – das Log kennt kein Schloss. Die gebaute Mail
     # (``html``) steht ohnehin nur als Prüfsumme da (``LONG_VALUE``) – sie belegt, was hinausging.
     "messages": ("subject", "topic", "body", "quote"),
+    "mail_senders": ("address",),       # wem jemand persönlich schreibt, geht niemanden etwas an
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
     "pay_lines": ("amount", "reason", "vat"),
@@ -180,11 +181,13 @@ OBJECT: dict[str, str | None] = {
     "document_signatures": _via("document_id", "documents"),
     "documents": _own("object_id"),
     "holidays": _own("company_object_id"),
-    # Das Postfach gehört der Gesellschaft (Kanal ``c<Objektnummer>``), nicht der Person,
-    # die es verbunden hat – sonst stünde jeder Abgleich im Verlauf dieser Person.
-    "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^c[0-9]+$' "
+    # Das Postfach gehört, wessen Kanal es ist (``c`` Gesellschaft, ``u`` Person), nicht wer es verbunden hat.
+    "mail_senders": ("SELECT CASE WHEN $1->>'channel' ~ '^[cu][0-9]+$' "
+                     "THEN substr($1->>'channel', 2)::bigint END"),
+    "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^[cu][0-9]+$' "
                   "THEN substr($1->>'channel', 2)::bigint END"),
     "mail_links": _via("message_id", "messages", number="sender_object_id"),
+    "message_copies": None,         # wo eine Mail in Gmail liegt – die Nachricht selbst steht schon da
     "message_parties": _own("object_id"),
     "messages": _own("sender_object_id"),
     "newsletter_consents": _own("person_object_id"),
@@ -304,7 +307,9 @@ TABLE_WORDS: dict[str, str] = {
     "document_signatures": "Unterschrift",
     "documents": "Dokument",
     "holidays": "Feiertag",
+    "mail_senders": "Absender",
     "mailboxes": "Postfach",
+    "message_copies": "Ort in Gmail",
     "message_parties": "Beteiligte",
     "messages": "Nachricht",
     "newsletter_consents": "Einwilligung",

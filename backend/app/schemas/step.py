@@ -401,6 +401,12 @@ class StepsOut(BaseModel):
     material: list[MaterialOut] = []
 
 
+class SeenBy(BaseModel):
+    """Eine Person, die etwas Persönliches oder Vertrauliches sieht."""
+    object_id: int
+    name: str = ""
+
+
 class NowTaskOut(BaseModel):
     """Eine Aufgabe in «Jetzt» – kein Knopf: «Nehmen» steht am Datensatz (R78)."""
     key: str
@@ -419,6 +425,9 @@ class NowTaskOut(BaseModel):
     until: Optional[date] = None
     #: So viele Aufgaben stehen an dieser Stelle (dieselbe Zeile, B27).
     n: int = 1
+    #: Persönlich (nur diese Personen) und vertraulich (das Schloss) – das Zeichen vor der Zeile; ``None``: für alle.
+    personal: Optional[list[SeenBy]] = None
+    viewers: Optional[list[SeenBy]] = None
 
 
 class NowOut(BaseModel):

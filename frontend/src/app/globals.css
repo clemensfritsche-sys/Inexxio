@@ -747,6 +747,45 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-ev-text.is-cut { max-height: 160px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
 .erp-ev-box .erp-linkbtn { font-size: 13.5px; font-weight: 600; }
 .erp-ev-reply { gap: 6px; min-height: 28px; }
+.erp-ev-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+/* Wer es sieht, wenn nicht alle: Schloss und Wort vor dem Betreff, farblos (`communication/sign`). */
+.erp-sign { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-right: 8px; padding: 1px 8px; border-radius: var(--r); background: var(--bg-3); color: var(--fg-1); font: 600 12.5px/1.6 var(--font-body); white-space: nowrap; vertical-align: -4px; }
+form .erp-sign { background: var(--gray-100); }
+.erp-sign svg { flex: none; }
+/* Der Absender ist ein Knopf: ein Klick zeigt, wer an wen, mit Adressen. */
+.erp-who { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.erp-who:hover { text-decoration: underline; text-underline-offset: 3px; }
+.erp-parties { display: grid; gap: 4px; margin: 0; font-size: 13px; color: var(--fg-1); }
+.erp-parties > div { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+.erp-parties dt { color: var(--fg-3); }
+.erp-parties dd { display: grid; gap: 2px; margin: 0; overflow-wrap: anywhere; }
+.erp-parties-a { color: var(--fg-3); }
+/* Eine Frage unter der Nachricht: der Satz, darunter die Wahlen. */
+.erp-ask { display: grid; gap: 8px; width: 100%; padding: 10px 12px; border-radius: var(--r); background: var(--bg-3); color: var(--fg-1); font-size: 13.5px; }
+.erp-ask > div { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.erp-ask .is-quiet { color: var(--fg-3); }
+/* Das Original einer Mail: der Rahmen füllt das Fenster und scrollt selbst (`communication/original`). */
+.erp-original { max-width: 860px; height: calc(100dvh - 32px); gap: 0; border-radius: var(--r); overflow: hidden; background: var(--bg-1); }
+.erp-original iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.erp-original-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-1); }
+.erp-original-h .erp-idbtn { flex: none; }
+.erp-original-b { padding: 16px; }
+/* Übrige Mails (`communication/rest`). */
+.erp-rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.erp-rest-top { display: flex; flex-wrap: wrap; gap: 8px; }
+.erp-rest-top input { flex: 1 1 200px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1); color: var(--fg-1); font: 400 14px/1 var(--font-body); }
+.erp-rest-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-1); }
+.erp-rest-list li { border-bottom: 1px solid var(--border-1); }
+.erp-rest-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 4px; border: 0; background: none; color: var(--fg-2); font: 400 13.5px/1.45 var(--font-body); text-align: left; cursor: pointer; }
+.erp-rest-row:hover { background: var(--bg-2); }
+.erp-rest-row b { color: var(--fg-1); font-size: 14px; font-weight: 600; }
+.erp-rest-row > :last-child { grid-column: 1 / -1; }
+.erp-rest-open { max-width: none; margin-bottom: 12px; }
+.erp-rest-text { font-size: 14px; max-height: 420px; width: 100%; overflow-y: auto; }
+.erp-rest-chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.erp-rest-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1); color: var(--fg-1); font: 500 13px/1.3 var(--font-body); text-decoration: none; cursor: pointer; }
+.erp-rest-chip:hover { background: var(--bg-3); }
+.erp-rest-chip svg, .erp-rest-chip .erp-lab { flex: none; }
 .erp-ev-state { padding: 2px 8px; border-radius: var(--r); font: 600 12.5px/1.5 var(--font-body); }
 .erp-ev-diff { font: 12.5px/1.6 var(--font-mono); color: var(--fg-2); overflow-wrap: anywhere; }
 .erp-ev-diff s { color: var(--fg-3); }
@@ -762,7 +801,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-ev-r:empty { display: none; }
   .erp-ev-time { grid-column: 3 / -1; }
 }
-@media (hover: none) { .erp-fil button { height: 44px; } }
+@media (hover: none) { .erp-fil button { height: 44px; } .erp-rest-chip { min-height: 44px; } .erp-rest-top input { height: 44px; font-size: 16px; } .erp-who { position: relative; } .erp-who::after { content: ''; position: absolute; inset: -12px 0; } }
 @media (max-width: 480px) { .erp-tiles .erp-sec .erp-sec-right:has(> .erp-fil) { width: 100%; } .erp-fil { flex-wrap: nowrap; width: 100%; gap: 4px; } .erp-fil button { flex: 1 1 auto; padding: 0 2px; font-size: 13px; } }
 
 /* ── Zuklappen (`detail-frame.useFold` · `FoldPage`) ───────────────────────────

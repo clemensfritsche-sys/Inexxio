@@ -9,7 +9,8 @@
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
   angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
   meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
-  (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
+  (`communication.open_threads`; wer von uns im «An» steht, hat sie, bei Abwesenheit alle; eine persönliche Mail nur ihre
+  Personen, sie steht auch in der Übersicht des Admins nicht: `Task.asked`, `Task.personal`) · aussortierte Anfragen der Website (`spam.open_held`, an der
   Gesellschaft) · eigene Vorschläge der KI · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine
   abgelöste Fassung hängt man ans neue Dokument, und der Scan, der ein Papier in einem Pflichtfeld ablöst, ist damit zugeordnet) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
   Feiertage und

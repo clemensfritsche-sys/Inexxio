@@ -249,7 +249,7 @@ def test_the_tick_sends_a_due_mail_signed_by_its_writer(monkeypatch):
     import email
     import email.policy
 
-    from app.models import Mailbox, Message, MessageParty, UserProfile
+    from app.models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
     from app.services import mailbox as mb
     from tests.factories import new_person
 
@@ -288,6 +288,7 @@ def test_the_tick_sends_a_due_mail_signed_by_its_writer(monkeypatch):
         assert len(_events("mail")) == before + 1
     finally:
         a.rollback()
+        a.query(MessageCopy).filter(MessageCopy.message_id == msg.id).delete()
         a.query(MessageParty).filter(MessageParty.message_id == msg.id).delete()
         a.query(Message).filter(Message.id == msg.id).delete()
         a.query(Mailbox).filter(Mailbox.id == box.id).delete()

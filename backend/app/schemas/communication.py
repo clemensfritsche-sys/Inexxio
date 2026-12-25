@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..domain import communication as _domain
 from .money import InvoiceIn
+from .step import SeenBy
 
 
 class PersonRef(BaseModel):
@@ -27,8 +28,10 @@ class ChannelOut(BaseModel):
     #: ``email`` · ``phone`` · ``internal`` – bestimmt allein das Symbol.
     kind: str
     outside: bool
-    #: Das Postfach einer eigenen Gesellschaft? Dann ist ``label`` seine Adresse.
+    #: Ein Postfach? Dann ist ``label`` seine Adresse.
     mail: bool = False
+    #: Das eigene persönliche Postfach – was von dort hinausgeht, sehen nur die Beteiligten.
+    personal: bool = False
     #: Für wen das Postfach steht – die Gesellschaft («INEXXIO GmbH»). Ein Verlauf nennt
     #: damit nie eine nackte Adresse.
     name: Optional[str] = None
@@ -89,6 +92,8 @@ class MailboxOut(BaseModel):
     #: Warum der Abgleich nicht geht (z. B. «Verbindung abgelaufen») – leer = in Ordnung.
     problem: Optional[str] = None
     may_connect: bool = False
+    #: Darf ich hier die übrigen Mails lesen (``GET …/mailboxes/{channel}/rest``)? Das eigene, oder als Admin info@.
+    may_read: bool = False
 
 
 class LatestOut(BaseModel):
@@ -105,7 +110,9 @@ class MessageIn(BaseModel):
     channel: str = Field(description="Der Kanal: " + ", ".join(
         f"'{k}' ({c.label})" for k, c in _domain.CHANNELS.items())
         + f" oder für eine E-Mail das Postfach '{_domain.COMPANY_PREFIX}<Objektnummer der eigenen "
-          "Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. "
+          "Gesellschaft>' – oder von der eigenen Adresse der Person "
+          f"'{_domain.PERSON_PREFIX}<ihre Objektnummer>' (dann sehen die Mail nur die Beteiligten; Papiere und "
+          "Rundschreiben gehen immer von der Gesellschaft aus) – welche es gibt, nennt GET /erp/messages/channels. "
           f"'{_domain.NOTE}' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit "
           "`body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.")
     #: Kein ``sender``: geschrieben wird **immer im eigenen Namen** – der Absender ist, wer
@@ -177,6 +184,22 @@ class MessageOut(BaseModel):
     undelivered: Optional[str] = None
     #: Anhänge – nur Name und Grösse; die Datei liegt in Gmail.
     attachments: list[Attachment] = []
+    #: ►►► **Persönlich** – nur diese Personen sehen sie, auch kein weiterer Admin (``None``: alle). ◄◄◄
+    #: ``may_open``: darf ich sie für alle öffnen?
+    personal: Optional[list[PersonRef]] = None
+    may_open: bool = False
+    #: Darf ich sie aus dem ERP nehmen («Gehört nicht ins ERP»)?
+    may_dismiss: bool = False
+    #: Das Haus (info@) stand im «An» einer Mail, die hereinkam.
+    to_house: bool = False
+    #: Aus welchem Postfach eine Antwort hinausgeht: war das Haus beteiligt, aus seinem, sonst aus meinem.
+    reply_channel: Optional[str] = None
+    #: Dieses Gespräch lief bisher für alle sichtbar – diese Mail kam nur an mich.
+    house_before: bool = False
+    #: Erledigt durch eine persönliche Antwort, die ich nicht sehe: von wem.
+    answered_apart: Optional[str] = None
+    #: Lässt sich die Mail zeigen, wie sie kam (``GET …/{id}/original``)?
+    original: bool = False
     #: Wo die Mail in Gmail steht (nur für eine abgeglichene bzw. gesendete).
     gmail_url: Optional[str] = None
     #: Die Versandart (``mail`` · ``circular`` · ``newsletter``) und, bei den beiden
@@ -201,8 +224,78 @@ class MessageHit(BaseModel):
     at: datetime
     subject: Optional[str] = None
     snippet: str = ""
+    #: Persönlich (nur diese Personen) und vertraulich (das Schloss) – das Zeichen vor der Zeile; ``None``: für alle.
+    personal: Optional[list[SeenBy]] = None
+    viewers: Optional[list[SeenBy]] = None
+
+
+class OpenIn(BaseModel):
+    """**«Für alle öffnen»** – an einer persönlichen Mail."""
+    whole: bool = Field(False, description="true = das ganze Gespräch: jede persönliche Mail desselben Betreffs mit denselben Personen von aussen; false = nur diese Mail.")
+
+
+class DismissIn(BaseModel):
+    """**«Gehört nicht ins ERP»** – die Mail verschwindet hier, in Gmail bleibt sie."""
+    never: bool = Field(False, description="true = von diesem Absender kommt künftig keine Mail mehr herein.")
 
 
 class ViewersIn(BaseModel):
     """**Das Schloss ändern** – an einem Dokument oder einer Nachricht."""
     viewers: Optional[list[int]] = Field(description="null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).")
+
+
+class RestMail(BaseModel):
+    """Eine Zeile unter «Übrige Mails» – sie steht nur in Gmail, nicht im ERP."""
+    id: str
+    sender: str = ""
+    address: str = ""
+    subject: str = ""
+    at: Optional[datetime] = None
+    snippet: str = ""
+
+
+class RestPage(BaseModel):
+    mails: list[RestMail] = []
+    #: Weiter hinten gibt es mehr – so geht die nächste Seite.
+    next: Optional[str] = None
+
+
+class RestLink(BaseModel):
+    """Ein Knopf oder Link einer Mail – mit der Domain, zu der er führt."""
+    text: str
+    url: str
+    host: str
+
+
+class RestDetail(RestMail):
+    """**Eine übrige Mail, geöffnet** – gelesen aus Gmail, nichts davon wird gespeichert."""
+    to: str = ""
+    body: str = ""
+    links: list[RestLink] = []
+    #: Codes zum Kopieren («482913»).
+    codes: list[str] = []
+    attachments: list[Attachment] = []
+    #: Liegt sie im Spam? Dann steht nur Text da, ohne Links.
+    spam: bool = False
+    #: Was über den Absender entschieden ist: ``true`` immer ins ERP, ``false`` nie, ``null`` nichts.
+    keep: Optional[bool] = None
+
+
+class RestTakeIn(BaseModel):
+    always: bool = Field(False, description="true = von diesem Absender künftig immer ins ERP.")
+
+
+class RestSenderIn(BaseModel):
+    address: str = Field(min_length=3, max_length=255, description="Die genaue Adresse des Absenders.", examples=["buchhaltung@lieferant.example"])
+    keep: Optional[bool] = Field(None, description="true = künftig immer ins ERP, false = nie, leer = es gilt wieder die gewöhnliche Regel.")
+
+
+class RestTaken(BaseModel):
+    """Wo die geholte Mail jetzt steht: ihre Nummer und der Datensatz ihres Absenders."""
+    message_id: int
+    object_id: int
+
+
+class OriginalOut(BaseModel):
+    """Die Mail, wie sie kam (HTML, sonst leer) – nur in einem Rahmen ohne Skript und ohne Bilder von aussen zu zeigen."""
+    html: str = ""

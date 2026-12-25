@@ -55,6 +55,9 @@
 - **Sprache und Übersetzung**: `documents.language` (leer = Deutsch bzw. unbekannt beim Scan), gewählt beim Verfassen, sonst von der
   Person, an die es geht; eine Übersetzung ist ein eigenes Dokument, das am Original hängt und es nennt (`services/translating`).
   Einzelheiten: `docs/dokumente.md`.
+- **Persönlich ist nicht vertraulich**: eine Mail nur an persönliche Adressen (`messages.personal`) sieht auch kein Admin; geöffnet
+  wird sie mit «Für alle öffnen» (`docs/stand/crm-und-mail.md`). Ein Anhang daraus wird als Dokument vorbelegt abgeschlossen; ab
+  dann gelten die Regeln des Schlosses, der Admin sieht es also.
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personen, auch von aussen; `NULL` = offen). Abgeschlossen sehen
   es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet

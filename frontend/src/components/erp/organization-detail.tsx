@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Building2, CreditCard, Globe, Map as MapIcon, Pencil, Phone, RotateCcw, Star, Users } from 'lucide-react';
 import { Communication } from '@/components/erp/communication';
+import { RestMails } from '@/components/erp/communication/rest';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
@@ -467,6 +468,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
       <HistoryCard objectId={company}>
         {(kind) => <Communication company={company} ownCompany={own} kind={kind} />}
       </HistoryCard>
+      {own && <RestMails of={{ company }} />}
     </>
   );
 }

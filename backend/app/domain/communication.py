@@ -22,9 +22,8 @@ stille interne Nachricht mit demselben Betreff – dieselbe Regel, kein Sonderfa
 **Ein Kanal ist ein Katalogeintrag, kein Datensatz**: ein neuer Kanal ist eine Zeile
 hier. Postfächer haben eine **Form** statt einer Zeile: jede **eigene Gesellschaft** hat
 eines (``c<Objektnummer>``, seine Adresse ist ihre Kontakt-E-Mail – dieselbe, die die
-Website je Besucherland zeigt). **Persönliche Postfächer gibt es nicht**: im
-Kommunikationstool ist jeder Benutzer gleich – auch ein Mitarbeiter kann Kunde sein, und
-ein Postfach, das nur einer Person gehört, wäre die eine Ausnahme davon.
+Website je Besucherland zeigt), und **jede Person im ERP** kann ihr eigenes verbinden (``u<Objektnummer>``, seine
+Adresse ist ihre E-Mail). Ist das Haus an einer Mail beteiligt, sehen sie alle; sonst nur, an wen sie ging.
 Zwei Eigenschaften tragen die ganze Unterscheidung:
 
 * ``outside`` – verlässt die Nachricht das Haus? (Intern: nie.)
@@ -120,12 +119,16 @@ def quiet(key: str) -> bool:
     return c.live or not c.asks
 
 #: Ein **Postfach** ist ein Kanal einer festen Form – kein Katalogeintrag je Gesellschaft:
-#: die Form ist die Regel. ``c`` = eigene Gesellschaft.
-COMPANY_PREFIX = "c"
+#: die Form ist die Regel. ``c`` = eigene Gesellschaft, ``u`` = eine Person im ERP.
+COMPANY_PREFIX, PERSON_PREFIX = "c", "u"
 
 
 def company(object_id: int) -> str:
     return f"{COMPANY_PREFIX}{object_id}"
+
+
+def person(object_id: int) -> str:
+    return f"{PERSON_PREFIX}{object_id}"
 
 
 def _number(key: str, prefix: str) -> Optional[int]:
@@ -138,18 +141,25 @@ def company_of(key: str) -> Optional[int]:
     return _number(key, COMPANY_PREFIX)
 
 
+def person_of(key: str) -> Optional[int]:
+    """Die Person hinter einem persönlichen Postfach – sonst ``None``."""
+    return _number(key, PERSON_PREFIX)
+
+
 def channel(key: str) -> Channel:
     """Der Kanal zu einem Schlüssel – ein unbekannter ist ein Fehler, kein Rückfall."""
     if key in CHANNELS:
         return CHANNELS[key]
     if company_of(key) is not None:
         return Channel(key, "Unternehmen", "email", None, outside=True, live=False)
+    if person_of(key) is not None:
+        return Channel(key, "Persönlich", "email", None, outside=True, live=False)
     raise ValueError(f"Kanal «{key}» gibt es nicht.")
 
 
 def is_mail(key: str) -> bool:
-    """Geht dieser Kanal über ein Postfach? (das einer eigenen Gesellschaft)"""
-    return company_of(key) is not None
+    """Geht dieser Kanal über ein Postfach? (das einer eigenen Gesellschaft oder ein persönliches)"""
+    return company_of(key) is not None or person_of(key) is not None
 
 
 #: Vorsilben einer Antwort oder Weiterleitung – sie ändern das Anliegen nicht.

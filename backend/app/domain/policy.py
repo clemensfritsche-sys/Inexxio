@@ -79,6 +79,8 @@ RULES: dict[str, Rule] = {
     "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
     # Der Zugang einer Person: Passkeys, Verbindungen mit Claude, überall abmelden (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
+    "mail.dismiss": Rule(ADMIN, "Eine Mail des Hauses nimmt nur der Admin aus dem ERP."),
+    "mail.rest": Rule(ADMIN, "Die übrigen Mails eines Postfachs der Gesellschaft sieht nur der Admin."),
     # Die E-Mail eines Kontakts, der sich noch nie angemeldet hat (``people.change_contact_email``)
     "person.email": Rule(ADMIN, "Die E-Mail einer Person ändert nur der Admin."),
     # Privates: Gespräche, Handgriffe aus dem eigenen Claude, private Dokumentteile

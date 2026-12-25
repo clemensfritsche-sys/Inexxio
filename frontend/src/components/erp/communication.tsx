@@ -31,9 +31,9 @@
  * die Richtung. **Cc/Bcc wie in Gmail**: ein Klick klappt das Feld auf, leer verlassen klappt
  * es zu. **Intern stehen die Empfänger vorne im Text** («@Lea Beispiel …») – aus dem «An».
  *
- * **E-Mail geht über das Postfach einer eigenen Gesellschaft** (CRM Schritt 3), verbunden an
- * ihrem Datensatz. Persönliche Postfächer gibt es nicht: im Kommunikationstool ist jeder
- * Benutzer gleich. Gmail ist der Speicher, abgeglichen wird im Hintergrund (`erp/page`).
+ * **E-Mail geht über das Postfach einer eigenen Gesellschaft oder über die eigene Adresse** (U85), verbunden an
+ * ihrem Datensatz bzw. an der eigenen Person. Was über die eigene Adresse läuft, sehen nur die Beteiligten
+ * (`communication/sign`), bis jemand es öffnet. Gmail ist der Speicher, abgeglichen wird im Hintergrund (`erp/page`).
  *
  * An einer **Firma** ist der Verlauf ein Spiegel: dieselbe Liste, kein offen/überfällig –
  * geschrieben wird immer von Person zu Person; eine Notiz geht auch hier (`note-line.tsx`).
@@ -89,15 +89,16 @@ export function Communication({ person, company, ownCompany, me, kind = null }: 
   const history = useHistory(objectId, 'message', !!person);
   const messages: Message[] | null = history.data
     ? loadedMessages(entriesOf(history.data.pages)) : null;
-  // Ein Postfach hat nur eine eigene Gesellschaft – es steht an ihrem Datensatz.
-  // Persönliche gibt es nicht: im Kommunikationstool ist jeder Benutzer gleich.
+  // Ein Postfach steht an der eigenen Gesellschaft und an der eigenen Person, sonst nirgends.
+  const own = !!me && personId === me.object_id;
   const channels: MessageChannel[] = useQuery({
     queryKey: qk.senders(), queryFn: ({ signal }) => api.messageChannels({ signal }),
     enabled: !!personId, meta: { what: 'Absender' },
   }).data ?? [];
   const mailboxes: Mailbox[] = useQuery({
-    queryKey: qk.mailboxes(company ?? 0), queryFn: ({ signal }) => api.mailboxes(company!, { signal }),
-    enabled: !!company && !!ownCompany, meta: { what: 'Postfach' },
+    queryKey: qk.mailboxes(objectId),
+    queryFn: ({ signal }) => api.mailboxes(company ? { company } : { person: personId }, { signal }),
+    enabled: company ? !!ownCompany : own, meta: { what: 'Postfach' },
   }).data ?? [];
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState<Target | null>(null);

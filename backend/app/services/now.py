@@ -36,7 +36,7 @@ def _count(db: Session, mark: TaskMark) -> Optional[str]:
 
 
 def _out(db: Session, mark: TaskMark, n: int = 1, at: Optional[StepDate] = None) -> NowTaskOut:
-    return NowTaskOut(key=mark.key, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
+    return NowTaskOut(key=mark.key, personal=mark.personal, viewers=mark.viewers, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
                       since=mark.since, why=mark.why, what=mark.what, count=_count(db, mark), n=n,
                       day=at.day if at else None, until=at.until if at else None)
 
@@ -54,9 +54,10 @@ def _dates(db: Session, marks: list[TaskMark]) -> dict[str, StepDate]:
 def _places(marks: list[TaskMark]) -> list[tuple[TaskMark, int]]:
     """►► **Eine Stelle, eine Zeile** (B27): Aufgaben am selben Datensatz und Teil sind für den Menschen eine Sache –
     die erste vertritt sie, mit ihrer Anzahl. Die Reihenfolge bleibt. ◄◄"""
-    groups: dict[tuple[int, str], list[TaskMark]] = {}
+    groups: dict[tuple, list[TaskMark]] = {}
     for m in marks:
-        groups.setdefault((m.object_id, m.part), []).append(m)
+        groups.setdefault((m.object_id, m.part, *(tuple(p.object_id for p in who) if who is not None else None
+                                                   for who in (m.personal, m.viewers))), []).append(m)
     return [(g[0], len(g)) for g in groups.values()]
 
 
