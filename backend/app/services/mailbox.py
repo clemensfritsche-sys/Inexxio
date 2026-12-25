@@ -59,7 +59,7 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 #: ``gmail.modify`` statt ``readonly``: erledigt im ERP heisst gelesen im Postfach
 #: (``_mark_read``) – dafür muss das ERP das Label «UNREAD» entfernen dürfen.
-#: ``userinfo.profile`` braucht heute nichts mehr (das Bild der Unterschrift ist fest, ``mail_layout.SIGNET``);
+#: ``userinfo.profile`` braucht heute nichts (das Foto der Unterschrift kommt aus der Anmeldung, ``services/portrait``);
 #: bestehende Verbindungen tragen es.
 SCOPES = ("https://www.googleapis.com/auth/gmail.modify "
           "https://www.googleapis.com/auth/gmail.send "

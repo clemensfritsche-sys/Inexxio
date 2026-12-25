@@ -58,6 +58,8 @@
   --border-focus:var(--gray-950); --border-on-dark:rgba(255,255,255,.12);
   /* Das Feld: gefüllt leise, leer deutlich (3:1 gegen Weiss, Grau-50 und Grau-100). */
   --field-line:var(--gray-300); --field-line-empty:var(--gray-450);
+  /* Die Fläche eines gefüllten Feldes in Ruhe; die Kachel eines Datensatzes setzt ihr eigenes Grau ein (`.erp-tiles`). */
+  --field-rest:var(--bg-1);
   /* Rot – der EINE laute Akzent: Anfrage, aktiver Zustand, echter Fehler. Nie in Überschriften. */
   --inexxio-red:var(--red-500); --inexxio-red-hover:var(--red-600); --inexxio-red-deep:var(--red-700);
   --inexxio-black:var(--gray-950);

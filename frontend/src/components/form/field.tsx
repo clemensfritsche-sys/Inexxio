@@ -39,7 +39,8 @@ function Note({ note }: { note: FieldNote | null }) {
 /**
  * ►►► **Der Rahmen jedes Feldes – EINE Form im ganzen ERP und im Konto** (Inhaber 06.12.2026). ◄◄◄
  * Die Beschriftung (13 px, `fg-3`) sitzt in der oberen Linie, immer sichtbar, mit ihrem Feld verbunden
- * (`htmlFor`); die Fläche ist weiss, die Linie gefüllt hell und leer kräftig (U60), darunter höchstens
+ * (`htmlFor`); die Linie ist gefüllt hell und leer kräftig (U60), die Fläche in der Kachel eines Datensatzes gefüllt
+ * grau und sonst weiss (U98, `globals.css` «Das Feld»), darunter höchstens
  * eine Meldung. **Ein Pflichtwert, der fehlt, sagt «| fehlt»** in Rot an der Beschriftung – nur
  * solange das Feld leer ist; ein `*` gibt es nicht. `info` ist der Satz im Hover (ⓘ).
  *

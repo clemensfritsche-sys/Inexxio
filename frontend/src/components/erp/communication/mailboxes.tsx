@@ -33,7 +33,8 @@ export function Mailboxes({ boxes }: { boxes: Mailbox[] }) {
           <span className="truncate">{b.address || 'Kein Postfach'}</span>
           {b.may_connect && (b.connected
             ? <button type="button" style={link} onClick={() => void drop(b)}>Trennen</button>
-            : <button type="button" style={link} onClick={() => void connect(b)}>
+            : <button type="button" style={link} onClick={() => void connect(b)}
+                data-tip={b.channel.startsWith('u') ? 'Dein Google-Profilbild steht danach in der Unterschrift deiner Mails' : undefined}>
                 {b.problem ? 'Neu verbinden' : 'Verbinden'}</button>)}
         </span>
       ))}

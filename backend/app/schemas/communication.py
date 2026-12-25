@@ -297,5 +297,13 @@ class RestTaken(BaseModel):
 
 
 class OriginalOut(BaseModel):
-    """Die Mail, wie sie kam (HTML, sonst leer) – nur in einem Rahmen ohne Skript und ohne Bilder von aussen zu zeigen."""
-    html: str = ""
+    """Die Mail, wie sie kam – nur in einem Rahmen zu zeigen, der kein Skript ausführt und nichts nachlädt."""
+    html: str = Field("", description="Die gestaltete Fassung; leer = es gibt keine, oder die Mail liegt im Spam.")
+    subject: str = Field("", description="Der Betreff, wie er kam.")
+    sender: str = Field("", description="Der Name, den der Absender sich gab.")
+    address: str = Field("", description="Die Adresse, von der die Mail kam.")
+    to: str = Field("", description="An wen sie ging, wie im Kopf der Mail.")
+    at: datetime = Field(description="Wann sie ankam.")
+    spam: bool = Field(False, description="true = sie liegt im Spam, dann ohne gestaltete Fassung.")
+    outside: int = Field(0, description="So viele Bilder liegen draussen und sind nicht geladen.")
+    missing: int = Field(0, description="So viele Bilder liessen sich nicht laden.")

@@ -182,6 +182,12 @@ def _mail(db, deadline: float) -> dict[str, int]:
     return {"new": new, "sent": sent}
 
 
+def _portrait(db, deadline: float) -> dict[str, int]:
+    """Das Foto der Unterschrift holen, das von Ausgetretenen löschen (``portrait.refresh``)."""
+    from . import portrait
+    return portrait.refresh(db, deadline)
+
+
 #: So viele Einträge ohne Bedeutungs-Zahlen holt ein Lauf nach.
 MEMORY_PER_RUN = 20
 
@@ -244,6 +250,7 @@ TASKS: tuple[Task, ...] = (
     Task("leave", _leave),
     Task("loop", _loop),
     Task("mail", _mail),
+    Task("portrait", _portrait),
     Task("ai", _ai),
     Task("seals", _seals),
     Task("files", _files),

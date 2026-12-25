@@ -184,7 +184,7 @@ function Decide({ channel, d, onGone }: { channel: string; d: RestDetail; onGone
         {!d.spam && <button type="button" className="erp-linkbtn" onClick={() => setOriginal(true)}>Original ansehen</button>}
       </div>
       {error && <ErrorText msg={error} />}
-      {original && <Original id={`${channel}-${d.id}`} load={() => api.restOriginal(channel, d.id)} onClose={() => setOriginal(false)} />}
+      {original && <Original id={`${channel}-${d.id}`} load={(pictures) => api.restOriginal(channel, d.id, pictures)} onClose={() => setOriginal(false)} />}
     </>
   );
 }

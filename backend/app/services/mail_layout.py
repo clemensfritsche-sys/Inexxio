@@ -17,12 +17,13 @@ Die übrigen Regeln:
 * **Die Überschrift ist der Betreff** – ohne «Re:» (``dc.title``).
 * **Unterschrieben wird mit dem Menschen, im Namen des Unternehmens** – EIN Unterzeichner
   (``as_signer``) für jede Mail; eine automatische Mail unterschreibt das Unternehmen. Das
-  Bild daneben ist immer dasselbe (``SIGNET``). Telefon
+  **Bild gehört zur Adresse** (U98): aus dem persönlichen Postfach das Foto der Person
+  (``services/portrait``), sonst das Zeichen des Hauses (``SIGNET``). Telefon
   und E-Mail sind die der Gesellschaft – keine Funktion, keine Direktnummer, nie «Ihr Team».
 * **Wie ein Brief** (Inhaber 28.11.2026, Artefakt «Mail-Layout INEXXIO»): der Gruss («Beste
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
-  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Zeichen von INEXXIO in der Schräge
-  (``SIGNET``), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
+  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild in der Schräge,
+  daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
@@ -74,7 +75,7 @@ HEAD_W, HEAD_H = 600, 64
 #: à 20 px: vom oberen Rand der ersten bis zur Grundlinie der letzten ≈ 50 px), mittig gestellt.
 #: ◄◄ Ältere Mails fragen ``/api/v1/mail/portrait/…`` – sie bekommen dieses Bild
 #: (``routers/communication``); ältere Fassungen bleiben im Ordner liegen.
-SIGNET = "/mail/signet-74431de8.png"
+SIGNET = "/mail/signet-9cd4a0f9.gif"
 SIGNET_SIZE = 50
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
@@ -100,13 +101,16 @@ class Firm:
 class Signer:
     """Der Mensch, der geschrieben hat."""
     name: str
+    #: Die Adresse seines Fotos – leer: das Zeichen des Hauses steht da.
+    photo: str = ""
 
 
-def as_signer(person: Any) -> Signer:
+def as_signer(person: Any, photo: str = "") -> Signer:
     """►►► **Der Unterzeichner – EINE Stelle** für jede Mail (Postfach, Beleg, Dokument):
     der Name der Person. Wer überhaupt unterschreibt (Mensch oder Unternehmen),
-    entscheidet der Absender; wie er unterschreibt, steht nur hier."""
-    return Signer(name=getattr(person, "display_name", None) or "")
+    entscheidet der Absender; wie er unterschreibt, steht nur hier. ``photo`` nur, wenn sie aus ihrem
+    eigenen Postfach schreibt (``outbox.signer``)."""
+    return Signer(name=getattr(person, "display_name", None) or "", photo=photo)
 
 
 @dataclass
@@ -345,11 +349,13 @@ def _extra(x: Optional[Extra], firm: Firm) -> str:
     return _call(x.call, firm) + _action(x.action)
 
 
-def _avatar() -> str:
-    """Das Bild neben der Unterschrift – immer dasselbe (``SIGNET``); die Form steckt im Bild."""
-    src = escape(get_settings().frontend_base_url.rstrip("/") + SIGNET)
+def _avatar(signer: Optional[Signer]) -> str:
+    """Das Bild neben der Unterschrift – das Foto der Person oder das Zeichen; die Form steckt im Bild."""
+    photo = signer.photo if signer else ""
+    src = escape(photo or get_settings().frontend_base_url.rstrip("/") + SIGNET)
+    alt = "" if photo else "INEXXIO"        # der Name steht daneben
     w = SIGNET_SIZE
-    return (f'<img src="{src}" width="{w}" height="{w}" alt="INEXXIO" style="display:block;'
+    return (f'<img src="{src}" width="{w}" height="{w}" alt="{alt}" style="display:block;'
             f'width:{w}px;height:{w}px;border:0">')
 
 
@@ -367,7 +373,7 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
         lines.append(f'<div><a {link} href="tel:{escape(firm.tel or firm.phone)}">'
                      f'{escape(firm.phone)}</a></div>')
     pic = (f'<td width="{SIGNET_SIZE}" valign="middle" style="width:{SIGNET_SIZE}px;'
-           f'padding:0 14px 0 0">{_avatar()}</td>')
+           f'padding:0 14px 0 0">{_avatar(signer)}</td>')
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
            f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:{TEXT_SIZE}px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')

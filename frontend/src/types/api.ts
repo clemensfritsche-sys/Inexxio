@@ -14971,14 +14971,63 @@ export interface components {
         };
         /**
          * OriginalOut
-         * @description Die Mail, wie sie kam (HTML, sonst leer) – nur in einem Rahmen ohne Skript und ohne Bilder von aussen zu zeigen.
+         * @description Die Mail, wie sie kam – nur in einem Rahmen zu zeigen, der kein Skript ausführt und nichts nachlädt.
          */
         OriginalOut: {
             /**
              * Html
+             * @description Die gestaltete Fassung; leer = es gibt keine, oder die Mail liegt im Spam.
              * @default
              */
             html: string;
+            /**
+             * Subject
+             * @description Der Betreff, wie er kam.
+             * @default
+             */
+            subject: string;
+            /**
+             * Sender
+             * @description Der Name, den der Absender sich gab.
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @description Die Adresse, von der die Mail kam.
+             * @default
+             */
+            address: string;
+            /**
+             * To
+             * @description An wen sie ging, wie im Kopf der Mail.
+             * @default
+             */
+            to: string;
+            /**
+             * At
+             * Format: date-time
+             * @description Wann sie ankam.
+             */
+            at: string;
+            /**
+             * Spam
+             * @description true = sie liegt im Spam, dann ohne gestaltete Fassung.
+             * @default false
+             */
+            spam: boolean;
+            /**
+             * Outside
+             * @description So viele Bilder liegen draussen und sind nicht geladen.
+             * @default 0
+             */
+            outside: number;
+            /**
+             * Missing
+             * @description So viele Bilder liessen sich nicht laden.
+             * @default 0
+             */
+            missing: number;
         };
         /**
          * OtherIn
@@ -23478,7 +23527,10 @@ export interface operations {
     };
     rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true = der Server holt auch die Bilder von aussen. */
+                pictures?: boolean;
+            };
             header?: never;
             path: {
                 channel: string;
@@ -23612,7 +23664,10 @@ export interface operations {
     };
     message_original_api_v1_erp_messages__message_id__original_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true = der Server holt auch die Bilder von aussen. */
+                pictures?: boolean;
+            };
             header?: never;
             path: {
                 message_id: number;
