@@ -399,13 +399,18 @@ function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPl
     const field = spoken.preview === null ? null : box.current?.querySelector('textarea');
     if (field) field.scrollTop = field.scrollHeight;
   }, [spoken.preview]);
+  /** Was nicht hinaufging: es bleibt hier, mit «Nochmals» – sechs gescannte Seiten sind nicht einfach weg. */
+  const [stuck, setStuck] = useState<{ id: number; parts: Blob[]; name: string }[]>([]);
   /** Eine Datei in den Korb – mehrere gescannte Seiten werden dort EIN PDF. */
   async function upload(parts: Blob[], name: string) {
     setUploading((n) => n + 1);
     try {
       const ref = await api.addTalkFile(parts, name);
       setFiles((x) => [...x, ref]);
-    } catch (e) { tell(`Datei «${name}»`, 'Nicht angehängt')(e); }
+    } catch (e) {
+      tell(`Datei «${name}»`, 'Nicht angehängt')(e);
+      setStuck((x) => [...x, { id: Date.now() + Math.random(), parts, name }]);
+    }
     finally { setUploading((n) => n - 1); }
   }
   async function attach(list: FileList | File[] | null) {
@@ -429,7 +434,7 @@ function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPl
         setOver(false);
         void attach(e.dataTransfer.files);
       }}>
-      {(draft.place || files.length > 0 || uploading > 0 || spoken.busy) && (
+      {(draft.place || files.length > 0 || stuck.length > 0 || uploading > 0 || spoken.busy) && (
         <div className="erp-composer-files">
           {draft.place && (
             <span className="erp-talk-file erp-composer-pin" data-tip={draft.place}>
@@ -445,6 +450,16 @@ function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPl
                 aria-label={`«${f.name}» entfernen`} className="erp-capture-x"><X size={12} /></button>
             </span>
           ))}
+          {stuck.map((f) => {
+            const drop = () => setStuck((x) => x.filter((y) => y.id !== f.id));
+            return (
+              <span key={f.id} className="erp-talk-file" style={{ color: 'var(--danger)' }}>
+                <FileText size={13} aria-hidden />{f.name} nicht angehängt
+                <button type="button" onClick={() => { drop(); void upload(f.parts, f.name); }} className="underline">Nochmals</button>
+                <button type="button" onClick={drop} aria-label={`«${f.name}» weglassen`} className="erp-capture-x"><X size={12} /></button>
+              </span>
+            );
+          })}
           {uploading > 0 && <span className="erp-talk-file"><Loader2 size={13} className="animate-spin" />lädt …</span>}
           {spoken.busy && <span className="erp-talk-file" aria-hidden><Loader2 size={13} className="animate-spin" />schreibt ab …</span>}
         </div>
@@ -478,7 +493,7 @@ function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPl
             {scanning && (
               <DocScanner onCancel={() => setScanning(false)} onDone={(pages) => {
                 setScanning(false);
-                void upload(pages, pages.length > 1 ? 'scan.pdf' : 'scan.jpg');
+                void upload(pages.map((p) => p.sheet), pages.length > 1 ? 'scan.pdf' : 'scan.jpg');
               }} />
             )}
             <input ref={file} type="file" multiple hidden
