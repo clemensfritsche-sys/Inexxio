@@ -86,6 +86,8 @@ FIELDS: dict[str, str] = {
     # E8: der STEP-Abzug aus Onshape je Artikel-Fassung (Teil ``article:<n>``, gesetzt nur durch die Freigabe, danach
     # eingefroren)
     "article.step": "STEP-Abzug einer Fassung",
+    # Produkte, Stufe 1: die Bilder eines Teils auf der Website (Teil ``article:frei`` · ``article:masse`` · ``article:eingebaut``)
+    "article.picture": "Bild auf der Website",
     # E9: das Zeugnis eines Stücks (R12, nach der Rückverfolgung) und der Auftrag zum Verschrotten für die zweite
     # Person (T12, Teil ``piece:scrap-<n>``)
     "piece.certificate": "Zeugnis",

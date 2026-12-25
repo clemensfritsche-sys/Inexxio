@@ -1,7 +1,7 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 5 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 gebaut für Heukran und Trommel** (Test), die Preise fehlen noch | Entscheid: Inhaber | Führung: Claude
-> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (18 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
+> **Kopfstatus:** Fassung 6 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 gebaut für Heukran, Trommel und Teile** (Test), Preise und Artikel fehlen noch | Entscheid: Inhaber | Führung: Claude
+> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (19 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
 
@@ -78,22 +78,13 @@ Jede nützt für sich allein. Die nächste beginnt erst, wenn die vorige fertig 
 
 Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext und die Anleitung auf Papier; der Code kommt später als kleines Schild daneben.
 
-**Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, die Kachel «Verkauf» am Artikel, die Wahl in der Anfrage. Es fehlt: die sechs Preisspannen, Teile und Service auf der Website, und dass aus der Anfrage ohne Abtippen eine Offerte wird. Stufe 1 ist damit **nicht fertig**.
+**Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, mit Farbe bei der Trommel | die Kachel «Verkauf» am Artikel | Teile ganz aus dem ERP, mit Katalog, eigener Seite und Anfrage. Es fehlt: Preise und Teile im ERP (Inhaber), Service auf der Website, und dass aus der Anfrage ohne Abtippen eine Offerte wird. Stufe 1 ist damit **nicht fertig**.
 
-**Zu bestätigen vom Inhaber:**
+**Vom Inhaber beantwortet (25.12.2026):** Der Fahrmischer wird überall besichtigt | die Trommel gibt es in Kundenfarbe | beim Kran bestimmen Kranschiene, Grösse und Funktionsumfang den Preis, eine Liste «nicht dabei» lässt sich nicht sauber ziehen | fehlende Bilder vorerst mit vorhandenen überbrücken | die Trommelgrenzen klären Fachleute.
 
-1. Stimmen die Grenzen der Trommel: bis 7 m³ drei Achsen, bis 9 m³ vier, darüber fünf oder Sattel?
-2. Was ist im Richtpreis nicht dabei (Statiker, Bewilligung, Strom)? Das müsste dabeistehen.
-3. Wo wird der Fahrmischer besichtigt, und kostet die Anfahrt etwas?
-4. Gibt es die Trommel in Kundenfarbe? Es wäre die beste nächste Frage.
-5. Bilder: Heukran in einer alten Scheune, weit aufgenommen, und ein Greifer mit Silage oder Mist.
+**Trommelgrenzen, geprüft:** bis 7, 8 oder 9, 10 m³ und mehr, als Trommelgrösse gefragt und nicht als Ladung: Auf einem Vierachser sitzt oft eine 9er-Trommel, laden darf er gerechnet nur gut 7 m³. Die Achsen stehen als «meist» da, nicht als Regel.
 
-### Das Schild
-- **Inhalt des Codes:** `https://id.inexxio.com/<Stück>/<sechs Zeichen>`, zum Beispiel `100000825/K7M2Q9`. Eine gewöhnliche Webadresse nach IEC 61406-1, ohne fremden Dienst, ohne GS1, ohne NFC.
-- **Die sechs Zeichen sind nicht geheim** und werden nie gewechselt. Sie verhindern nur das Durchzählen. Ohne Konto sieht man, was jeder am Gerät sehen darf.
-- **Schild am Kran:** Edelstahl 120 × 80 mm, Schrift und Code gelasert, vernietet; alles Wichtige auch im Klartext. Hängt der Kran hoch, dasselbe nochmals beim Hauptschalter. Greifer und Motor kleiner, Zinken nur am Beutel. CE nur, wenn das Gerät in die EU geht. Kosten etwa CHF 25 bis 45 (Schätzung).
-- **Das grösste Risiko ist die Domain:** `inexxio.com` läuft am **3.5.2029** ab. Fällt sie weg, sind Schilder, Website und E-Mail zusammen weg.
-- Die sieben Regeln, die nie gebrochen werden, und der Notfallplan: N1.
+**Noch offen beim Inhaber:** Bilder vom Heukran in einer alten Scheune und vom Greifer mit Silage oder Mist.
 
 ## 5 Alle Themen
 
@@ -106,11 +97,11 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | **A** | **Website** | | | |
 | A1 | Seite «Produkte» | alle Produkte, Suche nach Name, Nummer, Gerät; Menüpunkt erst ab acht fertigen Produkten | Vorschlag | P2 |
 | A2 | Produkte in jeder Rubrik | dieselbe Karte, dieselbe Quelle | Vorschlag | P2 |
-| A3 | Produktseite | links das Bild (frei, Masse, eingebaut), rechts Satz, «passt zu», Preis mit Versand, **ein** roter Knopf | Vorschlag | N3 |
+| A3 | Produktseite | links das Bild (frei, Masse, eingebaut), rechts Satz, «passt zu», Preis, Anfrage. Alles aus dem ERP, ohne Auslieferung; Versand kommt mit Stufe 2 | gebaut | Inhaber |
 | A4 | Wie wenig Klicks | Apple oder Google Pay 2 Tipper ohne Feld; TWINT ohne Konto 4 Tipper und 3 Felder; bezahlt wird in derselben Spalte | Vorschlag | N3 |
 | A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
-| A7 | Suchmaschinen | feste Seiten, Produktdaten für Google, sprechende Adresse `/produkte/<name>-<nummer>`, die nie wechselt | Vorschlag | P2, P5 |
+| A7 | Suchmaschinen | die Adresse `/produkte/<name>-<nummer>` steht, die Nummer wechselt nie. Eigene Treffer je Teil bei Google: noch nicht, erst mit genug Teilen; bis dahin findet man sie über die Katalogseite | Vorschlag | P2, P5 |
 | A8 | Sprachen | jede gebaute Sprache, wie heute auf der Website | entschieden | Inhaber |
 | A9 | Vorbilder | **Tesla ist das Leitbild für Produkte mit Wahl:** das Bild steht, man scrollt durch die Fragen, das Bild folgt jeder Wahl. Dazu Apple. Immer gepaart mit unserer heutigen Website, nichts neu erfinden | entschieden | Inhaber |
 | **B** | **Bilder und Inhalt** | | | |
@@ -120,7 +111,9 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | B4 | Teile ohne Foto | Bild aus dem 3D-Modell | entschieden | Inhaber |
 | B5 | Video | zuerst ein Film von 15 Sekunden für die Bühne, danach «So wird es montiert» | Vorschlag | N6 |
 | B6 | 3D auf der Website | eigener Betrachter aus der STEP-Datei am Artikel; nie aus Onshape, die Anbindung fällt demnächst weg | Vorschlag | Inhaber |
-| B7 | Texte | ein Satz bis 90 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
+| B8 | Übersetzungen | die KI schlägt vor, der Mensch übernimmt; ändert sich der deutsche Text, zeigt die Website bis dahin Deutsch | gebaut | Claude |
+| B9 | Farbe der Trommel | als Frage im Konfigurator, das Bild färbt sich mit | gebaut | Inhaber |
+| B7 | Texte | ein Satz bis 120 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
 | **C** | **Preis** | | | |
 | C1 | Preis am Artikel | ein Feld netto, brutto eintippen ist erlaubt; eingefroren an Offerte und Bestellung | Vorschlag | P5, P7 |
 | C2 | Eigener Preis für Kunden, Rabatte | erst mit dem ersten solchen Kunden; bis dahin per Offerte | Vorschlag | N6 |
@@ -145,6 +138,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E6 | Rückgabe | 14 Tage, unbenutzte Lagerware, für alle; bei unserem Fehler zahlen wir das Porto | entschieden | P4, N6 |
 | E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
 | E12 | Besichtigung gratis? | ja, in der ganzen Schweiz | entschieden | Inhaber |
+| E15 | Besichtigung Fahrmischer | überall; kostet die Anfahrt etwas, sagen wir es vorher | entschieden | Inhaber |
 | E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | entschieden | Inhaber |
 | E14 | Weitergeben, Referenz, Baustelle | «Link weitergeben» trägt Teil, Menge und Gerät; Referenz und andere Adresse freiwillig | Vorschlag | N5, N6 |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
@@ -236,8 +230,11 @@ Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als 
 | 25.12.2026 | Vorbild (A9) | Tesla in den Grundzügen, gepaart mit unserer Website | Inhaber |
 | 25.12.2026 | Teileliste (H12) | aus dem Verbauten im ERP, nie aus Onshape | Inhaber |
 | 25.12.2026 | Stufe 1 | bauen | Inhaber |
+| 25.12.2026 | Inhalt der Website (A3) | im ERP gepflegt, nicht im Code | Inhaber |
+| 25.12.2026 | Trommelgrenzen | Fachleute bestimmen sie | Inhaber |
+| 25.12.2026 | Farbe der Trommel (B9), Besichtigung (E15), Platzhalterbilder | ja, überall, ja | Inhaber |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105, U106).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -260,7 +257,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105).
 | Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
 | Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
-Neue Migrationen beginnen bei 291 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
+Neue Migrationen beginnen bei 292 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
 Lücken, die schon heute bestehen und vor Stufe 2 zu sein müssen: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert

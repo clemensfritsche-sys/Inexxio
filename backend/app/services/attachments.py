@@ -91,6 +91,24 @@ def _shrink(img):
     return flat(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
 
 
+def as_jpeg(raw: bytes, width: int) -> bytes:
+    """Ein Bild verkleinert als JPEG – für die öffentliche Website (``sales.picture``); nie grösser als das Original."""
+    from PIL import ImageOps
+    try:
+        with one_picture():
+            img = open_picture(raw)
+            if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
+                img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+            img.thumbnail((width, width * 2))
+            out = io.BytesIO()
+            flat(ImageOps.exif_transpose(img)).save(out, format="JPEG", quality=_JPEG_QUALITY, optimize=True, progressive=True)
+            return out.getvalue()
+    except Rejected:
+        raise
+    except Exception as exc:                                   # noqa: BLE001 – ein kaputtes Bild ist kein 500
+        raise Invalid("Das Bild lässt sich nicht lesen.") from exc
+
+
 def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
     """Rohes Bild normalisieren (EXIF/Grösse/JPEG) und als ``Attachment`` ablegen (flush,
     kein commit – der Aufrufer schliesst ab). Wirft 400 bei ungültigem Bild, 413 zu gross.

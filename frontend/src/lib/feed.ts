@@ -63,6 +63,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
+  // Übersetzungen eines Teils: ein Vorschlag, gespeichert wird nichts.
+  ['=erp/articles/*/sale/suggestion', []],
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung

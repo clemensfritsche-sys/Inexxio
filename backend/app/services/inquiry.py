@@ -34,7 +34,7 @@ from . import phone as tel
 from ..domain import communication as dc
 from ..domain.number import grouped
 from ..models import Message
-from . import attachments, auto_mail, mail_layout, mailbox, outbox, people, sites
+from . import attachments, auto_mail, mail_layout, mailbox, objects, outbox, people, sites
 from .communication import write
 
 #: Das Vokabular der Website (``website/src/config``, generiert von
@@ -110,6 +110,8 @@ class Inquiry:
     newsletter: bool = False
     #: Der Platz im Verkauf, den die Wahl trifft (``services/sales``) – daraus der Richtpreis von heute.
     place: str = ""
+    #: Das Teil, von dessen Seite die Anfrage kommt (Artikelnummer).
+    part: Optional[int] = None
     #: Die Sprache der Seite – in ihr antworten Meldungen und Bestätigung (``words``).
     lang: str = "de"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -162,6 +164,10 @@ def read_choice(form: dict[str, object]) -> tuple[str, str]:
 def with_price(db: Session, inq: Inquiry) -> None:
     """Den Richtpreis, den die Website zu dieser Wahl zeigt, in die Nachricht – so steht er auch morgen noch da."""
     from . import sales
+    part = sales.part(db, inq.part) if inq.part else None
+    if part:
+        price = f"CHF {grouped(part.price)}" if part.price is not None else "auf Anfrage"
+        inq.message += f"\n{part.name}\nPreis auf der Website: {price}"
     span = sales.spans(db).get(inq.place) if inq.place else None
     if span:
         inq.message += f"\nRichtpreis auf der Website: CHF {grouped(span.low.quantize(Decimal(1)))} bis {grouped(span.high.quantize(Decimal(1)))}"
@@ -221,6 +227,10 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
     values = {name: clean(form.get(name), multiline=(name == "message")) for name in FIELDS}
     _check_fields(values, errors, msg)
     choice, place = read_choice(form)
+    nr = clean(form.get("part"))
+    part = int(nr) if re.fullmatch(r"[1-9][0-9]{8}", nr) else None
+    if part:                # Name und Preis kommen aus dem ERP dazu (``with_price``), die Nummer steht in jedem Fall da
+        choice = f"Teil: Artikel {objects.obj_nr(part)}"
     if choice:              # die Wahl IST das Anliegen – der Text dazu ist freiwillig
         if not values["message"]:
             errors.pop("message", None)
@@ -230,7 +240,7 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
     inq = Inquiry(name=values["name"], email=values["email"].lower(), message=values["message"],
                   phone=tel.tidy(values["phone"]) or "", company=values["company"],
                   source=source if SOURCE_RE.match(source) else "/kontakt",
-                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, lang=lang)
+                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part, lang=lang)
     return inq, errors
 
 

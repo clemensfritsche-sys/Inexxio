@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ..services.sales import Wording, Wordings
+
 _PRICE = "in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website."
 
 
@@ -12,17 +14,22 @@ class SalePlace(BaseModel):
     """Ein Platz auf der Website."""
     key: str = Field(description="Schlüssel des Platzes, z. B. «heukran-bruecke».")
     label: str = Field(description="So heisst der Platz, z. B. «Heukran: Brückenkran».")
+    shelf: bool = Field(description="Ein Regal für Teile: trägt viele Artikel, der ganze Inhalt kommt aus dem ERP.")
 
 
 class ArticleSaleIn(BaseModel):
     """Platz und Spanne eines Artikels – was fehlt, bleibt."""
     place: Optional[str] = Field(None, max_length=60, description=(
         "Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; "
-        "leer = nicht auf der Website. Je Platz ein Artikel."))
+        "leer = nicht auf der Website. Je Platz ein Artikel; ein Platz «teile-…» trägt beliebig viele Teile."))
     price_from: Optional[Decimal] = Field(None, gt=0, max_digits=14, decimal_places=2, description=(
-        f"Preis von: der Anfang der Spanne {_PRICE}"))
+        f"Preis von: der Anfang der Spanne, bei einem Teil sein Preis, {_PRICE}"))
     price_to: Optional[Decimal] = Field(None, gt=0, max_digits=14, decimal_places=2, description=(
-        f"Preis bis: das Ende der Spanne {_PRICE} Höchstens das Vierfache des Anfangs."))
+        f"Preis bis: das Ende der Spanne {_PRICE} Höchstens das Vierfache des Anfangs. Bei einem Teil leer."))
+    sentence: Optional[str] = Field(None, max_length=120, description=(
+        "Satz: nur bei einem Teil, was es für den Kunden tut, höchstens 120 Zeichen, z. B. «Leitet den Beton aus der Trommel in die Rinne.»"))
+    fits: Optional[str] = Field(None, max_length=160, description=(
+        "Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9»."))
 
 
 class ArticleSaleOut(BaseModel):
@@ -30,7 +37,12 @@ class ArticleSaleOut(BaseModel):
     place: Optional[str] = Field(description="Der Platz auf der Website; leer = keiner.")
     price_from: Optional[Decimal] = Field(description="Anfang der Preisspanne, CHF inkl. MWST.")
     price_to: Optional[Decimal] = Field(description="Ende der Preisspanne, CHF inkl. MWST.")
-    problem: Optional[str] = Field(description="Warum die Website keinen Betrag zeigt; leer = sie zeigt ihn.")
+    sentence: Optional[str] = Field(description="Der Satz zum Teil.")
+    fits: Optional[str] = Field(description="Wozu das Teil passt.")
+    pictures: dict[str, Optional[int]] = Field(description="Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments.")
+    translations: Optional[Wordings] = Field(description="Die übernommenen Übersetzungen des Teils; leer = keine.")
+    translated: bool = Field(description="Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche.")
+    problem: Optional[str] = Field(description="Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn.")
     places: list[SalePlace] = Field(description="Alle Plätze der Website.")
 
 
@@ -43,3 +55,30 @@ class PublicSpan(BaseModel):
 class PublicPrices(BaseModel):
     """Die Spannen der Website: Platz → Spanne. Was fehlt, hat keinen Betrag."""
     prices: dict[str, PublicSpan] = Field(description="Je Platz der Website seine Spanne.")
+
+
+class PublicPicture(BaseModel):
+    """Ein Bild eines Teils."""
+    view: str = Field(description="Die Ansicht: frei, masse oder eingebaut.")
+    url: str = Field(description="Die Adresse; «{w}» ist die Breite, 700 oder 1400.")
+
+
+class PublicPart(BaseModel):
+    """Ein Teil auf der Website."""
+    number: int = Field(description="Die Artikelnummer.")
+    slug: str = Field(description="Der Name in der Adresse der Produktseite.")
+    shelf: str = Field(description="Das Regal, z. B. «teile-kran».")
+    name: str = Field(description="Der Name in der Sprache der Seite.")
+    sentence: str = Field(description="Was es tut; kann leer sein.")
+    fits: str = Field(description="Wozu es passt; kann leer sein.")
+    price: Optional[Decimal] = Field(description="CHF inkl. MWST; leer = Preis auf Anfrage.")
+    pictures: list[PublicPicture] = Field(description="Die Bilder, das erste ist das Hauptbild.")
+
+
+class PublicParts(BaseModel):
+    """Alle Teile der Website."""
+    parts: list[PublicPart] = Field(description="Die Teile, je Regal nach Namen.")
+
+
+__all__ = ["ArticleSaleIn", "ArticleSaleOut", "PublicPart", "PublicParts", "PublicPicture", "PublicPrices", "PublicSpan",
+           "SalePlace", "Wording", "Wordings"]

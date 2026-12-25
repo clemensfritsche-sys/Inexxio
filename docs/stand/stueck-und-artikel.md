@@ -18,7 +18,13 @@
 - **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
   («Heukran: Brückenkran») und die Preisspanne in CHF inkl. MWST. Je Platz ein Artikel; «bis» höchstens das Vierfache von «von»
   (Schutz vor einer Null zu viel). Sie hängt am Artikel, nicht an der Fassung: ein neuer Preis braucht keine Freigabe. Zeigt die
-  Website keinen Betrag, sagt die Kachel warum;
+  Website keinen Betrag, sagt die Kachel warum.
+  **Ein Teil steht ganz hier** (Migration 291): Sein Platz ist ein **Regal** («Teil für Fahrmischer», «Teil für Krane»), das beliebig
+  viele Artikel trägt; dazu ein Preis (leer = «Preis auf Anfrage»), ein Satz (höchstens 120 Zeichen), «Passt zu» und bis zu drei
+  Bilder als Dokumente im Feld `article.picture` (Teil `article:frei` · `masse` · `eingebaut`). Ohne das erste Bild steht es nicht auf
+  der Website. Ein Bild ist immer offen: ein vertrauliches Dokument wird abgewiesen, und wird es später vertraulich, verschwindet das
+  Teil. Name und Satz übersetzt die KI auf Knopfdruck als Vorschlag, gespeichert wird erst mit «Übernehmen»; ändert sich der deutsche
+  Text, gilt die Übersetzung nicht mehr und die Website zeigt Deutsch (`sales.translation`);
 - der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
   sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt
   das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder

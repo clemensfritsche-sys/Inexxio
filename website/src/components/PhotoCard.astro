@@ -5,6 +5,7 @@
  * Anfrage). Die Karte füllt ihren Platz (Seitenverhältnis 4:5) – das Raster bestimmt der Abschnitt.
  * Mit `illo`: solange das Foto keine Datei hat, steht die Zeichnung auf der hellen Karte; kommt das Foto,
  * ersetzt es die Zeichnung von selbst.
+ * Mit `live` setzt ein Skript Bild und Text (components/PartShelf: Teile aus dem ERP).
  * Gebraucht im Verschleissteile-Katalog und auf Krane nach Mass (Situationen, Scheune und Halle).
  */
 import Icon from './Icon.astro';
@@ -22,24 +23,26 @@ interface Props {
   /** Zeichnung (src/assets/illustrations), solange das Foto fehlt; dazu ihr Alt-Text. */
   illo?: string;
   alt?: string;
+  live?: boolean;
   /** Ohne Bild, nur so hoch wie der Text – der Abschluss einer Reihe («… nicht dabei?»). */
   compact?: boolean;
   /** Titel-Ebene (im Katalog h3, als eigener Abschnitt h3 unter der Abschnitts-H2). */
   as?: 'h2' | 'h3';
 }
-const { photo, label, title, text, cta, illo, alt = '', compact = false, as: H = 'h3' } = Astro.props;
+const { photo, label, title, text, cta, illo, alt = '', compact = false, live = false, as: H = 'h3' } = Astro.props;
 const art = illo && !(photo && photoOf(photo).file) ? illo : undefined;
 const shown = art ? undefined : photo;
 ---
-<div class:list={['pc', shown && 'zoom-on-hover', !shown && 'pc--light', art && 'pc--art', compact && 'pc--compact']}>
+<div class:list={['pc', (shown || live) && 'zoom-on-hover', !shown && !live && 'pc--light', art && 'pc--art', compact && 'pc--compact']}>
   {shown && <Photo id={shown} sizes="(min-width: 960px) 600px, 100vw" />}
+  {live && <img alt="" width="700" height="875" loading="lazy" decoding="async" />}
   {art && <img class="pc__art" src={illustration(art, 'Bildkarte')} alt={alt} width="400" height="300" loading="lazy" decoding="async" />}
   <div class="pc__body">
     {label && <span class="pc__label">{label}</span>}
     <H class="pc__title">{title}</H>
     <Rich as="p" class="pc__text" text={text} />
     <slot />
-    {cta && <a class:list={['btn', 'pc__cta', !shown && 'btn--primary pc__cta--ask']} href={cta.href}>{cta.label} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>}
+    {cta && <a class:list={['btn', 'pc__cta', !shown && !live && 'btn--primary pc__cta--ask']} href={cta.href}>{cta.label} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>}
   </div>
 </div>
 

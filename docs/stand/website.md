@@ -107,6 +107,15 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   **Die Wahl geht mit der Anfrage**: `product` und `choice_<frage>`; der Server schreibt sie auf Deutsch in die Nachricht, dazu
   den Richtpreis von heute (`inquiry.read_choice` · `with_price`, Liste `assets/website_products.json`, erzeugt von
   `export-erp.mjs`). Unbekanntes fällt weg, ein Fehler beim Preis hält die Anfrage nie auf. Mit einer Wahl ist das Anliegen freiwillig.
+  Eine Antwort mit `paint` färbt das Bild um (Trommel in Kundenfarbe): ein SVG-Filter trifft nur, was rot ist, das graue Fahrgestell bleibt.
+- **Teile aus dem ERP** (`PartShelf.astro` · `scripts/parts.ts` · `lib/parts.mjs`): Der Katalog auf Verschleissteile und der Abschnitt
+  «Ersatzteile für Ihren Kran» auf Kranservice holen `GET /api/v1/public/parts?lang=`; was im ERP gespeichert ist, steht wenige
+  Minuten später da, ohne Auslieferung. Liefert das ERP nichts, bleibt der feste Katalog (`config/catalog.mjs`) stehen, bei den Kranen
+  fehlt der Abschnitt. **Eine gebaute Seite für alle Teile**: `/produkte/<name>-<nummer>` (`pages/produkte.astro`), je Sprache in
+  `firebase.json` hierher geleitet; gefunden wird über die Nummer, der Name darf wechseln. Bild links, rechts Name, Preis, «Passt zu»
+  und die Anfrage (`part` = Artikelnummer; Name und Preis schreibt der Server dazu). Unbekannt oder keine Antwort: ein Satz und der Weg
+  zum Katalog. Die Seite ist `noindex`, Google findet die Teile über die Katalogseite. Bilder gibt es in 700 und 1400 px
+  (`/api/v1/public/parts/<nr>/<ansicht>-<breite>-<marke>.jpg`, einen Tag im Zwischenspeicher, die Marke wechselt mit der Datei).
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.

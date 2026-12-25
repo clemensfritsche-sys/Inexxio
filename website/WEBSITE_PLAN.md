@@ -189,6 +189,10 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   (Weisung 21.11.2026; die frühere Regel «erste Nennung = INEXXIO (ehemals HS Steiner)» ist aufgehoben).
   `check-site` bricht ab, wenn Titel oder Beschreibung ihn nennen. Die Kontakt-E-Mail kommt aus dem ERP
   (Postfach der Betreiber-Gesellschaft); ohne Angabe dort steht info@inexxio.com.
+- **139 · Teile kommen aus dem ERP** (Inhaber, 25.12.2026, Akte U106): Katalog und Produktseite eines Teils liest der
+  Browser zur Laufzeit aus dem ERP, damit ein neues Teil ohne Auslieferung dasteht. Der Preis eines Teils darf dort stehen.
+  Bewusst nicht: vom Backend gebaute Seiten (kalter Start) und eigene Suchtreffer je Teil; beides erst, wenn es genug
+  Teile gibt. Bei der Trommel fragt der Konfigurator neu die Trommelgrösse in ganzen Zahlen und die Farbe.
 - **138 · Konfigurator auf Heukran und Trommeltausch** (Inhaber, 25.12.2026, Akte U103 und U105): Zuoberst auf beiden
   Seiten steht statt `StageHero` der Konfigurator nach dem Vorbild von Tesla: links steht das Bild, rechts rollen drei
   Fragen vorbei, das Bild folgt der Antwort. Ein **Richtpreis als Spanne** ist damit erlaubt, aber nur dort und nur aus

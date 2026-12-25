@@ -29,7 +29,7 @@ process.env.SITE_ERP = '0';
 const { site, contactEmail } = await import('../src/config/site.mjs');
 const { inquiry } = await import('../src/config/inquiry.mjs');
 const { newsletter } = await import('../src/config/newsletter.mjs');
-const { places, products } = await import('../src/config/products.mjs');
+const { places, products, shelves } = await import('../src/config/products.mjs');
 const { formVocab } = await import('../src/lib/inquiry-vocab.mjs');
 const { plain, plainIn } = await import('../src/lib/text.mjs');
 const { tFor } = await import('../src/i18n/t.mjs');
@@ -123,6 +123,7 @@ const { words: productWords, ...configurable } = products;
 const choices = {
   _comment: 'Generiert aus website/src/config/products.mjs mit «npm run export:erp» – nicht von Hand ändern.',
   places,
+  shelves,
   unsure: productWords.unsure,
   products: Object.fromEntries(Object.values(configurable).map((p) => [p.id, {
     name: p.name,

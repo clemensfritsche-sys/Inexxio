@@ -97,5 +97,18 @@
   "Do": "Thu",
   "Fr": "Fri",
   "Sa": "Sat",
-  "So": "Sun"
+  "So": "Sun",
+  "Ansehen": "View",
+  "Preis auf Anfrage": "Price on request",
+  "Ersatzteil": "Spare part",
+  "Ersatzteil von INEXXIO: Bild, Preis und Anfrage auf einer Seite.": "Spare part from INEXXIO: picture, price and enquiry on one page.",
+  "Passt zu": "Fits",
+  "inkl. MWST": "incl. VAT",
+  "Teil anfragen.": "Request this part.",
+  "Unverbindlich. Nennen Sie uns am besten auch Marke und Typ Ihres Fahrzeugs oder Krans.": "No obligation. If possible, tell us the make and model of your vehicle or crane.",
+  "Dieses Teil können wir gerade nicht zeigen.": "We cannot show this part right now.",
+  "Vielleicht führen wir es nicht mehr. Alle Teile stehen im Katalog, und wir helfen Ihnen gern persönlich.": "We may no longer offer it. All parts are in the catalogue, and we are happy to help you in person.",
+  "Bild des Teils": "Picture of the part",
+  "Bild mit Massen": "Picture with dimensions",
+  "Bild eingebaut": "Picture of the part fitted"
 }

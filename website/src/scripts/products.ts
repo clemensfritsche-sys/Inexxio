@@ -6,6 +6,7 @@
  *
  * - **Bild:** es zählt, was zuletzt geschah – gewählt oder zu einer Frage gescrollt. Gewechselt wird erst, wenn das neue
  *   Bild fertig ist; kommt es nicht, bleibt das alte. Geladen wird je Frage, sobald sie dran ist.
+ * - **Farbe:** eine Antwort mit `data-paint` färbt das Bild um (SVG-Filter im Konfigurator).
  * - **Preis:** `GET /api/v1/public/prices` (Artikel im ERP, Kachel «Verkauf»). Ohne Antwort bleibt der Satz stehen.
  */
 import { francs, isCustom, pictureOf, spanOf } from '../lib/choice.mjs';
@@ -76,6 +77,8 @@ function setup(root: HTMLElement): void {
 
   const write = () => {
     const now = answers();
+    const paint = root.querySelector<HTMLInputElement>('input[data-paint]:checked')?.dataset.paint;
+    stage?.style.setProperty('--paint', paint ? `url("#${paint}")` : 'none');
     const span = spanOf(questions, now, prices);
     const text = span ? words.range.replace('{low}', francs(span.low)).replace('{high}', francs(span.high)) : words.noRange;
     if (amount && amount.textContent !== text) amount.textContent = text;

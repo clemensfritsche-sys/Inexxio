@@ -1199,6 +1199,16 @@ class ApiClient {
     return this.call('patch', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId }, body });
   }
 
+  /** Name und Satz eines Teils von der KI übersetzt – ein Vorschlag, gespeichert ist nichts. */
+  suggestSaleTranslations(objectId: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/sale/suggestion', { path: { object_id: objectId } });
+  }
+
+  /** Die Übersetzungen eines Teils übernehmen. */
+  setSaleTranslations(objectId: number, body: In<'put', '/api/v1/erp/articles/{object_id}/sale/translations'>) {
+    return this.call('put', '/api/v1/erp/articles/{object_id}/sale/translations', { path: { object_id: objectId }, body });
+  }
+
   /** **Prüfen** – Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person; nichts gespeichert. */
   checkArticle(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/check'>, req?: Req) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);

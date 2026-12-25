@@ -10056,7 +10056,7 @@
           "articles"
         ],
         "summary": "Update Sale",
-        "description": "Platz auf der Website und Preisspanne eines Artikels setzen – gilt sofort auf der öffentlichen Website.",
+        "description": "Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz und «Passt zu» – gilt gleich\ndanach auf der öffentlichen Website.",
         "operationId": "update_sale_api_v1_erp_articles__object_id__sale_patch",
         "security": [
           {
@@ -10108,6 +10108,112 @@
         }
       }
     },
+    "/api/v1/erp/articles/{object_id}/sale/suggestion": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Suggest Translations",
+        "description": "Name und Satz eines Teils von der KI übersetzen lassen – ein Vorschlag, gespeichert wird nichts.",
+        "operationId": "suggest_translations_api_v1_erp_articles__object_id__sale_suggestion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wordings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/sale/translations": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Set Translations",
+        "description": "Die Übersetzungen eines Teils übernehmen – sie gelten, bis sich Name oder Satz auf Deutsch ändern.",
+        "operationId": "set_translations_api_v1_erp_articles__object_id__sale_translations_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Wordings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/prices": {
       "get": {
         "tags": [
@@ -10123,6 +10229,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicPrices"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/parts": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Parts",
+        "description": "Die Teile der Website in einer Sprache – aus dieser Liste entstehen Katalog und Produktseite.",
+        "operationId": "public_parts_api_v1_public_parts_get",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "de",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicParts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/parts/{number}/{view}-{width}-{mark}.jpg": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Picture",
+        "description": "Ein Bild eines Teils – nur, solange das Teil auf der Website steht. ``mark`` wechselt mit der Datei.",
+        "operationId": "public_picture_api_v1_public_parts__number___view___width___mark__jpg_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "View"
+            }
+          },
+          {
+            "name": "width",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Width"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -21265,7 +21481,7 @@
               }
             ],
             "title": "Place",
-            "description": "Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel."
+            "description": "Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel; ein Platz «teile-…» trägt beliebig viele Teile."
           },
           "price_from": {
             "anyOf": [
@@ -21281,7 +21497,7 @@
               }
             ],
             "title": "Price From",
-            "description": "Preis von: der Anfang der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website."
+            "description": "Preis von: der Anfang der Spanne, bei einem Teil sein Preis, in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website."
           },
           "price_to": {
             "anyOf": [
@@ -21297,7 +21513,33 @@
               }
             ],
             "title": "Price To",
-            "description": "Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs."
+            "description": "Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs. Bei einem Teil leer."
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence",
+            "description": "Satz: nur bei einem Teil, was es für den Kunden tut, höchstens 120 Zeichen, z. B. «Leitet den Beton aus der Trommel in die Rinne.»"
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fits",
+            "description": "Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9»."
           }
         },
         "type": "object",
@@ -21342,6 +21584,61 @@
             "title": "Price To",
             "description": "Ende der Preisspanne, CHF inkl. MWST."
           },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence",
+            "description": "Der Satz zum Teil."
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fits",
+            "description": "Wozu das Teil passt."
+          },
+          "pictures": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Pictures",
+            "description": "Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments."
+          },
+          "translations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wordings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die übernommenen Übersetzungen des Teils; leer = keine."
+          },
+          "translated": {
+            "type": "boolean",
+            "title": "Translated",
+            "description": "Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche."
+          },
           "problem": {
             "anyOf": [
               {
@@ -21352,7 +21649,7 @@
               }
             ],
             "title": "Problem",
-            "description": "Warum die Website keinen Betrag zeigt; leer = sie zeigt ihn."
+            "description": "Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn."
           },
           "places": {
             "items": {
@@ -21368,6 +21665,11 @@
           "place",
           "price_from",
           "price_to",
+          "sentence",
+          "fits",
+          "pictures",
+          "translations",
+          "translated",
           "problem",
           "places"
         ],
@@ -40559,6 +40861,91 @@
         "title": "PublicOffer",
         "description": "Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."
       },
+      "PublicPart": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Die Artikelnummer."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Der Name in der Adresse der Produktseite."
+          },
+          "shelf": {
+            "type": "string",
+            "title": "Shelf",
+            "description": "Das Regal, z. B. «teile-kran»."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name in der Sprache der Seite."
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "Was es tut; kann leer sein."
+          },
+          "fits": {
+            "type": "string",
+            "title": "Fits",
+            "description": "Wozu es passt; kann leer sein."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "CHF inkl. MWST; leer = Preis auf Anfrage."
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPicture"
+            },
+            "type": "array",
+            "title": "Pictures",
+            "description": "Die Bilder, das erste ist das Hauptbild."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "slug",
+          "shelf",
+          "name",
+          "sentence",
+          "fits",
+          "price",
+          "pictures"
+        ],
+        "title": "PublicPart",
+        "description": "Ein Teil auf der Website."
+      },
+      "PublicParts": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPart"
+            },
+            "type": "array",
+            "title": "Parts",
+            "description": "Die Teile, je Regal nach Namen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parts"
+        ],
+        "title": "PublicParts",
+        "description": "Alle Teile der Website."
+      },
       "PublicPay": {
         "properties": {
           "open": {
@@ -40579,6 +40966,27 @@
         ],
         "title": "PublicPay",
         "description": "Was der Knopf «Mit Karte bezahlen» zeigt."
+      },
+      "PublicPicture": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "title": "View",
+            "description": "Die Ansicht: frei, masse oder eingebaut."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Adresse; «{w}» ist die Breite, 700 oder 1400."
+          }
+        },
+        "type": "object",
+        "required": [
+          "view",
+          "url"
+        ],
+        "title": "PublicPicture",
+        "description": "Ein Bild eines Teils."
       },
       "PublicPrices": {
         "properties": {
@@ -42878,12 +43286,18 @@
             "type": "string",
             "title": "Label",
             "description": "So heisst der Platz, z. B. «Heukran: Brückenkran»."
+          },
+          "shelf": {
+            "type": "boolean",
+            "title": "Shelf",
+            "description": "Ein Regal für Teile: trägt viele Artikel, der ganze Inhalt kommt aus dem ERP."
           }
         },
         "type": "object",
         "required": [
           "key",
-          "label"
+          "label",
+          "shelf"
         ],
         "title": "SalePlace",
         "description": "Ein Platz auf der Website."
@@ -48141,6 +48555,54 @@
           "note"
         ],
         "title": "WordOut"
+      },
+      "Wording": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Name: so heisst das Teil in dieser Sprache, z. B. «Goulotte»."
+          },
+          "sentence": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Sentence",
+            "description": "Satz: was das Teil tut, in dieser Sprache, höchstens 120 Zeichen.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Wording",
+        "description": "Ein Teil in einer Sprache – für die KI wie für den Menschen."
+      },
+      "Wordings": {
+        "properties": {
+          "fr": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Französisch: Name und Satz."
+          },
+          "en": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Englisch: Name und Satz."
+          },
+          "it": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Italienisch: Name und Satz."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fr",
+          "en",
+          "it"
+        ],
+        "title": "Wordings",
+        "description": "Ein Teil in jeder Sprache der Website neben Deutsch."
       },
       "WorkIn": {
         "properties": {

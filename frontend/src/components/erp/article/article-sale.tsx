@@ -2,20 +2,23 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe } from 'lucide-react';
+import { Check, Globe, Languages } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
+import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatAmount } from '@/lib/utils';
 import { Card } from '@/components/erp/detail-frame';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { Field, SelectField } from '@/components/form/field';
-import type { ArticleSale } from '@/types';
+import { DocumentField } from '@/components/erp/document-field';
+import type { ArticleSale, Wordings } from '@/types';
 
 /**
- * ►►► **Verkauf** – der Platz des Artikels auf der Website und die Preisspanne, die dort steht. ◄◄◄ Fragen und Bilder
- * gehören der Website; gepflegt wird hier nur der Preis. Speichert selbst (Auto-Save) und gilt sofort öffentlich – darum
- * sagt ein Satz, was die Website jetzt zeigt.
+ * ►►► **Verkauf** – was die Website von diesem Artikel zeigt. ◄◄◄ Bei einem Produkt mit Wahl (Heukran, Trommel) gehören
+ * Fragen und Bilder der Website, hier steht die Preisspanne. Ein **Teil** steht ganz hier: Preis, Satz, «Passt zu», Bilder und
+ * Übersetzungen. Alles speichert selbst (Auto-Save) und ist wenige Minuten später öffentlich – darum sagt ein Satz, was die
+ * Website zeigt. Nur die Übersetzungen übernimmt der Mensch ausdrücklich: die KI schlägt sie bloss vor.
  */
 export function ArticleSaleCard({ articleId }: { articleId: number }) {
   const { data } = useQuery({
@@ -28,16 +31,21 @@ export function ArticleSaleCard({ articleId }: { articleId: number }) {
 
 const str = (v: unknown): string => (v == null ? '' : String(Number(v)));
 const amount = (v: string): string | null => (v.trim() ? v.trim().replace(/['’\s]/g, '').replace(',', '.') : null);
+const GRID = { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' } as const;
 
 function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ place: sale.place ?? '', low: str(sale.price_from), high: str(sale.price_to) });
+  const [form, setForm] = useState({
+    place: sale.place ?? '', low: str(sale.price_from), high: str(sale.price_to), sentence: sale.sentence ?? '', fits: sale.fits ?? '',
+  });
   const [wrong, setWrong] = useState<{ field?: string; message: string } | null>(null);
+  const shelf = sale.places.some((p) => p.key === form.place && p.shelf);
   const value = useMemo(() => form, [form]);
   const { status, errorMsg } = useAutosaveValue(value, async (v) => {
     try {
       const saved = await api.updateArticleSale(articleId, {
-        place: v.place || null, price_from: amount(v.low), price_to: amount(v.high),
+        place: v.place || null, price_from: amount(v.low), price_to: shelf ? null : amount(v.high),
+        sentence: v.sentence || null, fits: v.fits || null,
       });
       qc.setQueryData(qk.articleSale(articleId), saved);
       setWrong(null);
@@ -48,22 +56,85 @@ function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale })
   });
   const set = (p: Partial<typeof form>) => { setForm((x) => ({ ...x, ...p })); setWrong(null); };
   const at = (field: string) => (wrong?.field === field ? wrong.message : null);
-  const grid = { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' } as const;
   return (
     <Card title="Verkauf" icon={Globe} jump anchor="verkauf" right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
-      info="Was die öffentliche Website zu diesem Artikel zeigt – gilt sofort.">
-      <div style={grid}>
+      info="Was die öffentliche Website zu diesem Artikel zeigt – nach dem Speichern in wenigen Minuten.">
+      <div style={GRID}>
         <SelectField name="place" label="Auf der Website als" value={form.place} onChange={(place) => set({ place })} error={at('place')}
           options={[{ value: '', label: 'Nicht auf der Website' }, ...sale.places.map((p) => ({ value: p.key, label: p.label }))]}
-          info="Je Platz ein Artikel." />
-        <Field name="price_from" label="Preis von" value={form.low} onChange={(low) => set({ low })} currency="CHF"
-          error={at('price_from')} info="Inkl. MWST und Montage, so wie er auf der Website steht." />
-        <Field name="price_to" label="Preis bis" value={form.high} onChange={(high) => set({ high })} currency="CHF"
-          error={at('price_to')} info="Höchstens das Vierfache von «von», damit kein Tippfehler hinausgeht." />
+          info="Kran und Trommel: je Platz ein Artikel. Teile: so viele Sie wollen." />
+        <Field name="price_from" label={shelf ? 'Preis' : 'Preis von'} value={form.low} onChange={(low) => set({ low })} currency="CHF"
+          error={at('price_from')} info={shelf ? 'Inkl. MWST. Leer = «Preis auf Anfrage».' : 'Inkl. MWST und Montage, so wie er auf der Website steht.'} />
+        {!shelf && <Field name="price_to" label="Preis bis" value={form.high} onChange={(high) => set({ high })} currency="CHF"
+          error={at('price_to')} info="Höchstens das Vierfache von «von», damit kein Tippfehler hinausgeht." />}
+        {shelf && <Field name="fits" label="Passt zu" value={form.fits} onChange={(fits) => set({ fits })} maxLength={160}
+          error={at('fits')} info="Marken und Typen, z. B. «Liebherr HTM 904». Wird nicht übersetzt." />}
       </div>
+      {shelf && (
+        <div style={{ display: 'grid', gap: 16, marginTop: 16 }}>
+          <Field name="sentence" label="Satz" value={form.sentence} onChange={(sentence) => set({ sentence })} maxLength={120}
+            error={at('sentence')} info="Was das Teil für den Kunden tut, in einem Satz." />
+          <div style={GRID}><Pictures articleId={articleId} sale={sale} /></div>
+          <Translations key={JSON.stringify(sale.translations)} articleId={articleId} sale={sale} />
+        </div>
+      )}
       <p className="ix-tnum" style={{ marginTop: 12, fontSize: 13, color: 'var(--fg-2)' }}>
-        {sale.problem ?? `Auf der Website steht: CHF ${formatAmount(sale.price_from)} bis ${formatAmount(sale.price_to)}.`}
+        {sale.problem ?? (shelf
+          ? `Auf der Website steht: ${sale.price_from == null ? 'Preis auf Anfrage' : `CHF ${formatAmount(sale.price_from)}`}.`
+          : `Auf der Website steht: CHF ${formatAmount(sale.price_from)} bis ${formatAmount(sale.price_to)}.`)}
       </p>
     </Card>
+  );
+}
+
+const VIEWS = [['frei', 'Bild'], ['masse', 'Bild mit Massen'], ['eingebaut', 'Bild eingebaut']] as const;
+
+/** Die Bilder des Teils: Dokumente am Artikel. Ohne das erste steht das Teil nicht auf der Website. */
+function Pictures({ articleId, sale }: { articleId: number; sale: ArticleSale }) {
+  const qc = useQueryClient();
+  return VIEWS.map(([view, label]) => (
+    <DocumentField key={view} value={sale.pictures[view]} label={label} field={label} required={view === 'frei'}
+      target={{ object_id: articleId, part: `article:${view}`, field: 'article.picture', extra: {}, label }}
+      onChange={() => void qc.invalidateQueries({ queryKey: qk.articleSale(articleId) })} />
+  ));
+}
+
+const LANGS = [['fr', 'Französisch'], ['en', 'Englisch'], ['it', 'Italienisch']] as const;
+const EMPTY: Wordings = { fr: { name: '', sentence: '' }, en: { name: '', sentence: '' }, it: { name: '', sentence: '' } };
+
+/** Name und Satz je Sprache: die KI schlägt vor, der Mensch übernimmt. Bis dahin steht auf der Website das Deutsche. */
+function Translations({ articleId, sale }: { articleId: number; sale: ArticleSale }) {
+  const qc = useQueryClient();
+  const [said, setSaid] = useState<Wordings>(sale.translations ?? EMPTY);
+  const [touched, setTouched] = useState(false);
+  const { busy, error, run } = useAction();
+  const full = LANGS.every(([l]) => said[l].name.trim());
+  const suggest = () => void run(async () => { setSaid(await api.suggestSaleTranslations(articleId)); setTouched(true); });
+  const accept = () => void run(async () => {
+    qc.setQueryData(qk.articleSale(articleId), await api.setSaleTranslations(articleId, said));
+    setTouched(false);
+  });
+  const change = (l: keyof Wordings, p: Partial<Wordings['fr']>) => { setSaid((x) => ({ ...x, [l]: { ...x[l], ...p } })); setTouched(true); };
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <span style={{ flex: '1 1 min(100%, 240px)', fontSize: 13, color: 'var(--fg-2)' }}>
+          {touched ? 'Noch nicht übernommen.' : sale.translated ? 'Übersetzt in alle Sprachen der Website.'
+            : sale.translations ? 'Name oder Satz haben sich geändert: In den anderen Sprachen steht wieder Deutsch.'
+              : 'Noch nicht übersetzt: In den anderen Sprachen steht Deutsch.'}
+        </span>
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={suggest}><Languages size={14} /> Übersetzen</button>
+        {full && (touched || !sale.translated) && (
+          <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={accept}><Check size={14} /> Übernehmen</button>
+        )}
+      </div>
+      {error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</span>}
+      {(full || touched) && LANGS.map(([l, word]) => (
+        <div key={l} style={GRID}>
+          <Field name={`${l}.name`} label={`Name ${word}`} value={said[l].name} onChange={(name) => change(l, { name })} maxLength={120} />
+          <Field name={`${l}.sentence`} label={`Satz ${word}`} value={said[l].sentence} onChange={(sentence) => change(l, { sentence })} maxLength={120} />
+        </div>
+      ))}
+    </div>
   );
 }

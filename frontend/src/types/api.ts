@@ -3586,9 +3586,50 @@ export interface paths {
         head?: never;
         /**
          * Update Sale
-         * @description Platz auf der Website und Preisspanne eines Artikels setzen – gilt sofort auf der öffentlichen Website.
+         * @description Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz und «Passt zu» – gilt gleich
+         *     danach auf der öffentlichen Website.
          */
         patch: operations["update_sale_api_v1_erp_articles__object_id__sale_patch"];
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/sale/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Translations
+         * @description Name und Satz eines Teils von der KI übersetzen lassen – ein Vorschlag, gespeichert wird nichts.
+         */
+        post: operations["suggest_translations_api_v1_erp_articles__object_id__sale_suggestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/sale/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Translations
+         * @description Die Übersetzungen eines Teils übernehmen – sie gelten, bis sich Name oder Satz auf Deutsch ändern.
+         */
+        put: operations["set_translations_api_v1_erp_articles__object_id__sale_translations_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/public/prices": {
@@ -3603,6 +3644,46 @@ export interface paths {
          * @description Die Preisspannen der Website – für alle gleich, darum kurz zwischengespeichert.
          */
         get: operations["public_prices_api_v1_public_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Parts
+         * @description Die Teile der Website in einer Sprache – aus dieser Liste entstehen Katalog und Produktseite.
+         */
+        get: operations["public_parts_api_v1_public_parts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/parts/{number}/{view}-{width}-{mark}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Picture
+         * @description Ein Bild eines Teils – nur, solange das Teil auf der Website steht. ``mark`` wechselt mit der Datei.
+         */
+        get: operations["public_picture_api_v1_public_parts__number___view___width___mark__jpg_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7310,19 +7391,29 @@ export interface components {
         ArticleSaleIn: {
             /**
              * Place
-             * @description Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel.
+             * @description Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel; ein Platz «teile-…» trägt beliebig viele Teile.
              */
             place?: string | null;
             /**
              * Price From
-             * @description Preis von: der Anfang der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website.
+             * @description Preis von: der Anfang der Spanne, bei einem Teil sein Preis, in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website.
              */
             price_from?: number | string | null;
             /**
              * Price To
-             * @description Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs.
+             * @description Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs. Bei einem Teil leer.
              */
             price_to?: number | string | null;
+            /**
+             * Sentence
+             * @description Satz: nur bei einem Teil, was es für den Kunden tut, höchstens 120 Zeichen, z. B. «Leitet den Beton aus der Trommel in die Rinne.»
+             */
+            sentence?: string | null;
+            /**
+             * Fits
+             * @description Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9».
+             */
+            fits?: string | null;
         };
         /**
          * ArticleSaleOut
@@ -7345,8 +7436,32 @@ export interface components {
              */
             price_to: string | null;
             /**
+             * Sentence
+             * @description Der Satz zum Teil.
+             */
+            sentence: string | null;
+            /**
+             * Fits
+             * @description Wozu das Teil passt.
+             */
+            fits: string | null;
+            /**
+             * Pictures
+             * @description Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments.
+             */
+            pictures: {
+                [key: string]: number | null;
+            };
+            /** @description Die übernommenen Übersetzungen des Teils; leer = keine. */
+            translations: components["schemas"]["Wordings"] | null;
+            /**
+             * Translated
+             * @description Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche.
+             */
+            translated: boolean;
+            /**
              * Problem
-             * @description Warum die Website keinen Betrag zeigt; leer = sie zeigt ihn.
+             * @description Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn.
              */
             problem: string | null;
             /**
@@ -16699,6 +16814,63 @@ export interface components {
             why?: string | null;
         };
         /**
+         * PublicPart
+         * @description Ein Teil auf der Website.
+         */
+        PublicPart: {
+            /**
+             * Number
+             * @description Die Artikelnummer.
+             */
+            number: number;
+            /**
+             * Slug
+             * @description Der Name in der Adresse der Produktseite.
+             */
+            slug: string;
+            /**
+             * Shelf
+             * @description Das Regal, z. B. «teile-kran».
+             */
+            shelf: string;
+            /**
+             * Name
+             * @description Der Name in der Sprache der Seite.
+             */
+            name: string;
+            /**
+             * Sentence
+             * @description Was es tut; kann leer sein.
+             */
+            sentence: string;
+            /**
+             * Fits
+             * @description Wozu es passt; kann leer sein.
+             */
+            fits: string;
+            /**
+             * Price
+             * @description CHF inkl. MWST; leer = Preis auf Anfrage.
+             */
+            price: string | null;
+            /**
+             * Pictures
+             * @description Die Bilder, das erste ist das Hauptbild.
+             */
+            pictures: components["schemas"]["PublicPicture"][];
+        };
+        /**
+         * PublicParts
+         * @description Alle Teile der Website.
+         */
+        PublicParts: {
+            /**
+             * Parts
+             * @description Die Teile, je Regal nach Namen.
+             */
+            parts: components["schemas"]["PublicPart"][];
+        };
+        /**
          * PublicPay
          * @description Was der Knopf «Mit Karte bezahlen» zeigt.
          */
@@ -16713,6 +16885,22 @@ export interface components {
              * @description Die Währung (ISO 4217).
              */
             currency: string;
+        };
+        /**
+         * PublicPicture
+         * @description Ein Bild eines Teils.
+         */
+        PublicPicture: {
+            /**
+             * View
+             * @description Die Ansicht: frei, masse oder eingebaut.
+             */
+            view: string;
+            /**
+             * Url
+             * @description Die Adresse; «{w}» ist die Breite, 700 oder 1400.
+             */
+            url: string;
         };
         /**
          * PublicPrices
@@ -17884,6 +18072,11 @@ export interface components {
              * @description So heisst der Platz, z. B. «Heukran: Brückenkran».
              */
             label: string;
+            /**
+             * Shelf
+             * @description Ein Regal für Teile: trägt viele Artikel, der ganze Inhalt kommt aus dem ERP.
+             */
+            shelf: boolean;
         };
         /** Section */
         Section: {
@@ -20209,6 +20402,35 @@ export interface components {
              * @description Braucht einen Satz.
              */
             note: boolean;
+        };
+        /**
+         * Wording
+         * @description Ein Teil in einer Sprache – für die KI wie für den Menschen.
+         */
+        Wording: {
+            /**
+             * Name
+             * @description Name: so heisst das Teil in dieser Sprache, z. B. «Goulotte».
+             */
+            name: string;
+            /**
+             * Sentence
+             * @description Satz: was das Teil tut, in dieser Sprache, höchstens 120 Zeichen.
+             * @default
+             */
+            sentence: string;
+        };
+        /**
+         * Wordings
+         * @description Ein Teil in jeder Sprache der Website neben Deutsch.
+         */
+        Wordings: {
+            /** @description Französisch: Name und Satz. */
+            fr: components["schemas"]["Wording"];
+            /** @description Englisch: Name und Satz. */
+            en: components["schemas"]["Wording"];
+            /** @description Italienisch: Name und Satz. */
+            it: components["schemas"]["Wording"];
         };
         /**
          * WorkIn
@@ -27134,6 +27356,72 @@ export interface operations {
             };
         };
     };
+    suggest_translations_api_v1_erp_articles__object_id__sale_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_translations_api_v1_erp_articles__object_id__sale_translations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Wordings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     public_prices_api_v1_public_prices_get: {
         parameters: {
             query?: never;
@@ -27150,6 +27438,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPrices"];
+                };
+            };
+        };
+    };
+    public_parts_api_v1_public_parts_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicParts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_picture_api_v1_public_parts__number___view___width___mark__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+                view: string;
+                width: number;
+                mark: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -148,6 +148,15 @@
         ]
       },
       {
+        "source": "/api/v1/public/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300"
+          }
+        ]
+      },
+      {
         "source": "/@(erp|konto|login|abmelden|dokument){,/**}",
         "headers": [
           {
@@ -196,6 +205,22 @@
           "serviceId": "inexxio-backend-dev",
           "region": "europe-west6"
         }
+      },
+      {
+        "source": "/produkte/**",
+        "destination": "/produkte.html"
+      },
+      {
+        "source": "/fr/produits/**",
+        "destination": "/fr/produits.html"
+      },
+      {
+        "source": "/en/products/**",
+        "destination": "/en/products.html"
+      },
+      {
+        "source": "/it/prodotti/**",
+        "destination": "/it/prodotti.html"
       }
     ]
   }

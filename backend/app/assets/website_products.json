@@ -5,8 +5,12 @@
     "heukran-bruecke": "Heukran: Brückenkran",
     "heukran-drehkran": "Heukran: Drehkran",
     "trommel-bis-7": "Trommel: bis 7 m³",
-    "trommel-7-bis-9": "Trommel: über 7 bis 9 m³",
-    "trommel-ueber-9": "Trommel: über 9 m³"
+    "trommel-7-bis-9": "Trommel: 8 oder 9 m³",
+    "trommel-ueber-9": "Trommel: 10 m³ und mehr"
+  },
+  "shelves": {
+    "teile-fahrmischer": "Teil für Fahrmischer",
+    "teile-kran": "Teil für Krane"
   },
   "unsure": "Weiss ich nicht",
   "products": {
@@ -78,7 +82,7 @@
       "questions": [
         {
           "id": "ladung",
-          "short": "Ladung",
+          "short": "Trommelgrösse",
           "options": [
             {
               "id": "m7",
@@ -87,13 +91,39 @@
             },
             {
               "id": "m9",
-              "title": "Über 7 bis 9 m³",
+              "title": "8 oder 9 m³",
               "place": "trommel-7-bis-9"
             },
             {
               "id": "m10",
-              "title": "Über 9 m³",
+              "title": "10 m³ und mehr",
               "place": "trommel-ueber-9"
+            }
+          ]
+        },
+        {
+          "id": "farbe",
+          "short": "Farbe",
+          "options": [
+            {
+              "id": "rot",
+              "title": "Rot"
+            },
+            {
+              "id": "blau",
+              "title": "Blau"
+            },
+            {
+              "id": "gruen",
+              "title": "Grün"
+            },
+            {
+              "id": "weiss",
+              "title": "Weiss"
+            },
+            {
+              "id": "andere",
+              "title": "Andere Farbe"
             }
           ]
         },

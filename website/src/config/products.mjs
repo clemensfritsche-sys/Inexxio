@@ -10,7 +10,7 @@ import { t } from '../i18n/t.mjs';
  * `scripts/export-erp.mjs` schreibt daraus `backend/app/assets/website_products.json`: der Server prüft die Wahl gegen
  * dieselben Schlüssel und nennt sie im ERP mit denselben deutschen Wörtern.
  *
- * @typedef {{ id: string, title: string, text: string, place?: string, custom?: boolean }} Option
+ * @typedef {{ id: string, title: string, text?: string, place?: string, custom?: boolean, paint?: number[] }} Option
  * @typedef {{ id: string, short: string, ask: string, help: string, options: Option[] }} Question
  * @typedef {{ src: string, when: Record<string, string>, says: string, asks?: string, at?: string }} Picture
  * @typedef {{ id: string, name: string, title: string, lead: string, caption: string, price: string, near: string, sum?: boolean, pictures: Picture[], questions: Question[] }} Product
@@ -22,8 +22,13 @@ export const places = {
   'heukran-bruecke': 'Heukran: Brückenkran',
   'heukran-drehkran': 'Heukran: Drehkran',
   'trommel-bis-7': 'Trommel: bis 7 m³',
-  'trommel-7-bis-9': 'Trommel: über 7 bis 9 m³',
-  'trommel-ueber-9': 'Trommel: über 9 m³',
+  'trommel-7-bis-9': 'Trommel: 8 oder 9 m³',
+  'trommel-ueber-9': 'Trommel: 10 m³ und mehr',
+};
+/** Die Regale für Teile: jedes trägt beliebig viele Artikel, der ganze Inhalt kommt aus dem ERP (components/PartShelf). */
+export const shelves = {
+  'teile-fahrmischer': 'Teil für Fahrmischer',
+  'teile-kran': 'Teil für Krane',
 };
 
 export const products = t('produkte', {
@@ -33,7 +38,7 @@ export const products = t('produkte', {
     name: 'Heukran',
     title: 'Ihr Heukran',
     lead: 'Ohne Kabine, per Funk: Sie steuern vom Boden, vom Wagen oder vom Heustock aus.',
-    caption: 'Die Fotos zeigen gebaute Anlagen. Ihren Kran planen wir nach Mass. Verbindlich ist die Offerte nach der Besichtigung.',
+    caption: 'Die Fotos zeigen gebaute Anlagen. Den Preis bestimmen vor allem Kranschiene, Grösse und Ausstattung. Verbindlich ist die Offerte nach der Besichtigung.',
     price: 'Richtpreis mit Montage, inkl. MWST.',
     near: 'Gratis und unverbindlich, in der ganzen Schweiz.',
     /** Echte Anlagen: jede Antwort hat ihr Foto, die Bühne zeigt die zuletzt berührte Frage. */
@@ -82,25 +87,37 @@ export const products = t('produkte', {
     name: 'Trommeltausch',
     title: 'Ihre neue Trommel',
     lead: 'Neue Trommel, gleicher Fahrmischer: Es lohnt sich, wenn das Fahrgestell noch gut ist.',
-    caption: 'Das Bild zeigt das Prinzip. Rot ist, was neu kommt. Verbindlich ist die Offerte nach der Besichtigung.',
+    caption: 'Das Bild zeigt das Prinzip. Farbig ist, was neu kommt. Verbindlich ist die Offerte nach der Besichtigung.',
     price: 'Richtpreis mit Einbau bei uns, inkl. MWST.',
-    near: 'Unverbindlich. Kostet die Anfahrt etwas, sagen wir es vorher.',
-    /** EIN Fahrmischer auf derselben Leinwand: er steht still, rot wird, was neu kommt – alles Gewählte zusammen (`sum`). */
+    near: 'Wir kommen zu Ihnen, überall. Kostet die Anfahrt etwas, sagen wir es vorher.',
+    /** EIN Fahrmischer auf derselben Leinwand: er steht still, farbig wird, was neu kommt – alles Gewählte zusammen (`sum`). */
     sum: true,
     pictures: [
       { src: 'produkte/trommel-start', when: {}, says: 'Ihr Fahrmischer heute' },
       { src: 'produkte/trommel-trommel', when: { ladung: '*' }, says: 'Neue Trommel, Ihr Fahrgestell' },
+      { src: 'produkte/trommel-trommel', when: { farbe: '*' }, says: 'Neue Trommel, Ihr Fahrgestell' },
       { src: 'produkte/trommel-antrieb', when: { antrieb: 'muede' }, says: 'Dazu Getriebe und Hydraulik' },
       { src: 'produkte/trommel-teile', when: { teile: 'neu' }, says: 'Dazu Trichter, Schurre und Rinnen' },
       { src: 'produkte/trommel-aufbau', when: { antrieb: 'muede', teile: 'neu' }, says: 'Der ganze Aufbau neu' },
     ],
     questions: [
       {
-        id: 'ladung', short: 'Ladung', ask: 'Wie viel Beton laden Sie?', help: 'Gemeint ist die Ladung, nicht das Volumen der leeren Trommel.',
+        id: 'ladung', short: 'Trommelgrösse', ask: 'Wie gross ist Ihre Trommel?', help: 'Gemeint ist die Füllmenge an Beton. Oft steht sie in der Typenbezeichnung: AM 9 heisst 9 m³.',
         options: [
-          { id: 'm7', place: 'trommel-bis-7', title: 'Bis 7 m³', text: 'Typisch für Fahrmischer mit drei Achsen.' },
-          { id: 'm9', place: 'trommel-7-bis-9', title: 'Über 7 bis 9 m³', text: 'Typisch für Fahrmischer mit vier Achsen.' },
-          { id: 'm10', place: 'trommel-ueber-9', title: 'Über 9 m³', text: 'Typisch für fünf Achsen oder Sattelauflieger.' },
+          { id: 'm7', place: 'trommel-bis-7', title: 'Bis 7 m³', text: 'Meist auf Fahrmischern mit drei Achsen.' },
+          { id: 'm9', place: 'trommel-7-bis-9', title: '8 oder 9 m³', text: 'Meist auf Fahrmischern mit vier Achsen.' },
+          { id: 'm10', place: 'trommel-ueber-9', title: '10 m³ und mehr', text: 'Meist auf fünf Achsen oder Sattelaufliegern.' },
+        ],
+      },
+      {
+        id: 'farbe', short: 'Farbe', ask: 'In welcher Farbe?', help: 'Wir lackieren die Trommel in Ihrer Farbe.',
+        // `paint` = die neue Farbe der roten Fläche (Anteil Rot, Grün, Blau) – umgefärbt wird das Bild selbst (Konfigurator).
+        options: [
+          { id: 'rot', paint: [1, 0, 0], title: 'Rot' },
+          { id: 'blau', paint: [0, 0.35, 0.8], title: 'Blau' },
+          { id: 'gruen', paint: [0, 0.6, 0.2], title: 'Grün' },
+          { id: 'weiss', paint: [1.05, 1.05, 1.05], title: 'Weiss' },
+          { id: 'andere', paint: [0.45, 0.47, 0.5], title: 'Andere Farbe' },
         ],
       },
       {
@@ -130,4 +147,4 @@ export const products = t('produkte', {
     buttonShort: 'Anfragen',
     form: 'Wir schauen es uns an.',
   },
-}, { keep: ['*.name', '*.questions.*.options.*.place', '*.pictures.*.when', '*.pictures.*.at', '*.pictures.*.asks'] });
+}, { keep: ['*.name', '*.questions.*.options.*.place', '*.pictures.*.when', '*.pictures.*.at', '*.pictures.*.asks', '*.questions.*.options.*.paint'] });

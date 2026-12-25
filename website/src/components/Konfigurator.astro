@@ -43,8 +43,15 @@ const setup = JSON.stringify({
   sum: p.sum,
   words: { range: w.range, noRange: w.noRange, noRangeText: w.noRangeText, custom: w.custom, price: p.price },
 });
+/** Die Farbe einer Antwort: der Filter färbt nur, was im Bild rot ist – Grau (das Fahrgestell) bleibt, weil dort Rot = Grün. */
+const paints = p.questions.flatMap((q) => q.options.flatMap((o) => (o.paint ? [{ id: `${id}-${q.id}-${o.id}`, paint: o.paint }] : [])));
+const matrix = ([r, g, b]: number[]) => [[r, 1 - r, 0], [g, 1 - g, 0], [b, -b, 1]].map((row) => `${row.join(' ')} 0 0`).join(' ') + ' 0 0 0 1 0';
+const swatch = (paint: number[]) => `rgb(${paint.map((x) => Math.min(255, Math.round(30 + 185 * x))).join(' ')})`;
 ---
 <section class="kf" id={id} aria-labelledby={`${id}-title`} data-konfig={setup} data-form={form}>
+  {paints.length > 0 && <svg class="kf__paints" width="0" height="0" aria-hidden="true"><defs>
+    {paints.map((x) => <filter id={x.id} color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values={matrix(x.paint)} /></filter>)}
+  </defs></svg>}
   <div class="kf__stage" data-stage>
     {p.pictures.map((v, i) => {
       const img = image(v.src);
@@ -68,17 +75,18 @@ const setup = JSON.stringify({
 
     <input type="hidden" name="product" value={p.id} form={form} />
     {p.questions.map((q, qi) => (
-      <fieldset class="kf__q" data-ask={q.id}>
+      <fieldset class:list={['kf__q', q.options.some((o) => o.paint) && 'kf__q--paint']} data-ask={q.id}>
         <legend class="h3">{q.ask}</legend>
         <p class="kf__help">{q.help}</p>
         {q.options.map((o) => {
           const small = thumb(qi, o.id);
           return (
             <label class="kf__opt">
-              <input type="radio" name={`choice_${q.id}`} value={o.id} form={form} data-says={o.title} />
+              <input type="radio" name={`choice_${q.id}`} value={o.id} form={form} data-says={o.title} data-paint={o.paint && `${id}-${q.id}-${o.id}`} />
               <span class:list={['kf__box', small && 'kf__box--pic']}>
                 {small && <span class="kf__thumb" aria-hidden="true"><Picture src={image(small)} alt={o.title} formats={['avif', 'webp']} fallbackFormat="webp" widths={[144, 216]} sizes="72px" loading="lazy" decoding="async" width={144} height={108} /></span>}
-                <span class="kf__txt"><b>{o.title}</b><small>{o.text}</small></span>
+                {o.paint && <span class="kf__swatch" style={`background: ${swatch(o.paint)}`} aria-hidden="true"></span>}
+                <span class="kf__txt"><b>{o.title}</b>{o.text && <small>{o.text}</small>}</span>
                 <Icon name="check" size={18} />
               </span>
             </label>
@@ -121,7 +129,8 @@ const setup = JSON.stringify({
   .kf__view { position: absolute; inset: 0; opacity: 0; transition: opacity 0.45s var(--ease); }
   .kf__view.is-on { opacity: 1; z-index: 1; }
   .kf__view :global(picture) { display: contents; }
-  .kf__view :global(img) { width: 100%; height: 100%; object-fit: contain; padding: 4% 3%; }
+  .kf__view :global(img) { width: 100%; height: 100%; object-fit: contain; padding: 4% 3%; filter: var(--paint, none); }
+  .kf__paints { position: absolute; }
   .kf__view--photo :global(img) { object-fit: cover; padding: 0; }
   /* Fotos: das alte bleibt deckend darunter, bis das neue steht – sonst blitzt der Grund. */
   .kf__view--photo.is-under:not(.is-on) { opacity: 1; transition: none; }
@@ -143,6 +152,10 @@ const setup = JSON.stringify({
   .kf__box--pic { padding: 7px 16px 7px 7px; }
   .kf__thumb { flex: none; }
   .kf__box :global(img) { width: 72px; height: 54px; object-fit: cover; border-radius: 2px; }
+  .kf__swatch { flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--r); }
+  /* Farben sind kurz: zwei nebeneinander. */
+  .kf__q--paint { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kf__q--paint > :is(legend, .kf__help, .kf__unsure) { grid-column: 1 / -1; }
   .kf__txt { flex: 1; min-width: 0; }
   .kf__txt b { display: block; font-weight: 600; font-size: 1rem; line-height: 1.35; color: var(--ink); }
   .kf__txt small { display: block; margin-top: 1px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-3); }

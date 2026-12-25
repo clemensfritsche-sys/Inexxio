@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { francs, isCustom, pictureOf, spanOf } from '../src/lib/choice.mjs';
+import { partMoney, partNumber } from '../src/lib/parts.mjs';
 import { places, products } from '../src/config/products.mjs';
 
 const { words, ...all } = products;
@@ -43,6 +44,8 @@ test('Trommel: das Bild zeigt alles Gewählte zusammen und verliert nie etwas', 
   assert.equal(at({ ladung: 'm7', antrieb: 'muede', teile: 'bleiben' }), 'antrieb');
   assert.equal(at({ ladung: 'm7', antrieb: 'gut', teile: 'neu' }), 'teile');
   assert.equal(at({ antrieb: 'muede', teile: 'neu' }), 'aufbau');
+  assert.equal(at({ farbe: 'blau' }), 'trommel', 'eine Farbe zeigt die neue Trommel');
+  assert.equal(at({ farbe: 'blau', antrieb: 'muede' }), 'antrieb');
 });
 
 test('die Spanne: die gewählte, sonst die weite – und nie zu wenig versprochen', () => {
@@ -63,4 +66,24 @@ test('Beträge schweizerisch, ganze Franken', () => {
   assert.equal(francs(41000), "41'000");
   assert.equal(francs(1234567.4), "1'234'567");
   assert.equal(francs(900), '900');
+});
+
+test('Teile: Preis und Nummer aus der Adresse', () => {
+  assert.equal(partMoney('480.00'), 'CHF 480');
+  assert.equal(partMoney('1089.5'), "CHF 1'089.50");
+  assert.equal(partMoney(null), '');
+  assert.equal(partNumber('/produkte/auslaufrinne-100000123'), 100000123);
+  assert.equal(partNumber('/fr/produits/goulotte-2-m-100000123/'), 100000123);
+  assert.equal(partNumber('/produkte'), 0);
+  assert.equal(partNumber('/produkte/rinne-1234'), 0);
+});
+
+test('jede Sprache leitet die Adressen der Teile auf ihre Produktseite', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { hosting } = JSON.parse(readFileSync('../firebase.json', 'utf8'));
+  const { languages, SOURCE } = await import('../src/config/languages.mjs');
+  for (const l of languages.filter((x) => x.status !== 'planned')) {
+    const base = l.code === SOURCE ? '/produkte' : JSON.parse(readFileSync(`src/i18n/${l.code}/pfade.json`, 'utf8'))['/produkte'];
+    assert.ok(hosting.rewrites.some((r) => r.source === `${base}/**` && r.destination === `${base}.html`), `${l.code}: ${base}`);
+  }
 });

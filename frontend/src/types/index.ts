@@ -45,6 +45,7 @@ export type TemplateVersion = components['schemas']['VersionOut'];
 export type Article = components['schemas']['ArticleOut'];
 /** Eine Fassung eines Artikels – eingefroren, mit Zustand (gültig · wartet · aufbrauchen · gesperrt). */
 export type ArticleSale = components['schemas']['ArticleSaleOut'];
+export type Wordings = components['schemas']['Wordings'];
 export type ArticleVersion = components['schemas']['ArticleVersionOut'];
 /** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
 export type Piece = components['schemas']['PieceOut'];
