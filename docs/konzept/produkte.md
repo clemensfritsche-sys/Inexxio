@@ -1,7 +1,7 @@
 # Projektakte «Produkte»
 
 > **Kopfstatus:** Fassung 7 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
-> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (19 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
+> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
 
