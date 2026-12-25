@@ -2,10 +2,10 @@
 Seiten sind dieselbe Datei. ◄◄◄"""
 
 import io
+import re
 
 import pytest
 from PIL import Image
-from pypdf import PdfReader
 
 from app.domain.errors import Invalid
 from app.services import attachments, documents, pdf, scan_pdf
@@ -18,8 +18,8 @@ def _jpeg(size=(1240, 1754), color=(200, 40, 40), mode="RGB", **kw) -> bytes:
 
 
 def _box(raw: bytes, n: int = 0) -> tuple[int, int]:
-    box = PdfReader(io.BytesIO(raw)).pages[n].mediabox
-    return round(box.width), round(box.height)
+    w, h = re.findall(rb"/MediaBox\[0 0 ([\d.]+) ([\d.]+)\]", raw)[n]
+    return round(float(w)), round(float(h))
 
 
 def test_a_photo_stays_byte_for_byte_and_the_same_pages_are_the_same_file():
