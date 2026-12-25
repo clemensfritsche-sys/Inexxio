@@ -10,19 +10,24 @@ import { useObjectUrls } from '@/lib/use-object-urls';
 /** Was sich an einer Seite tun lässt. */
 export type PageAct = 'turn' | 'crop' | 'again' | 'drop' | 'up' | 'down';
 
+/** Ein Bild aus dem Speicher – je Bild seine Adresse: kommt eine Seite dazu, laden die anderen nicht neu. */
+function Pic({ blob, ...img }: { blob: Blob } & React.ImgHTMLAttributes<HTMLImageElement>) {
+  const url = useObjectUrls(useMemo(() => [blob], [blob]))[0];
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img alt="" decoding="async" {...img} src={url} /> : null;
+}
+
 /** Die aufgenommenen Seiten als kleine Bilder – antippen öffnet die Kontrolle bei dieser Seite. */
 export function PageStrip({ pages, onOpen }: { pages: ScanPage[]; onOpen: (id: number) => void }) {
-  const urls = useObjectUrls(useMemo(() => pages.map((p) => p.sheet), [pages]));
   const end = useRef<HTMLDivElement>(null);
   // Die neuste Seite steht immer da.
-  useEffect(() => { if (end.current) end.current.scrollLeft = end.current.scrollWidth; }, [urls]);
+  useEffect(() => { if (end.current) end.current.scrollLeft = end.current.scrollWidth; }, [pages]);
   return (
     <div ref={end} style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 14px 0', minHeight: 82 }}>
       {pages.map((p, i) => (
         <button key={p.id} type="button" onClick={() => onOpen(p.id)} aria-label={`Seite ${i + 1} ansehen`}
           style={{ position: 'relative', flex: 'none', width: 52, height: 72, padding: 0, border: 0, borderRadius: 'var(--r)', overflow: 'hidden', background: '#fff' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {urls[i] && <img src={urls[i]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
+          <Pic blob={p.thumb} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
           <span className="ix-tnum" style={{ position: 'absolute', left: 0, bottom: 0, padding: '1px 5px', background: 'rgba(0,0,0,.7)', color: '#fff', fontSize: 11 }}>{i + 1}</span>
         </button>
       ))}
@@ -38,10 +43,8 @@ const TOOLS: [PageAct, string, LucideIcon][] = [
 export function PageReview({ pages, at, working, canCrop, onAct }: {
   pages: ScanPage[]; at: number | null; working: number | null; canCrop: boolean; onAct: (page: ScanPage, act: PageAct) => void;
 }) {
-  const urls = useObjectUrls(useMemo(() => pages.map((p) => p.sheet), [pages]));
   const target = useRef<HTMLElement>(null);
-  const ready = urls.length > 0;
-  useEffect(() => { if (ready) target.current?.scrollIntoView({ block: 'start' }); }, [at, ready]);
+  useEffect(() => { target.current?.scrollIntoView({ block: 'start' }); }, [at]);
   return (
     <div style={{ height: '100%', overflowY: 'auto', padding: '4px 14px 14px', display: 'grid', gap: 28, justifyItems: 'center', alignContent: 'start' }}>
       {pages.map((p, i) => (
@@ -54,8 +57,7 @@ export function PageReview({ pages, at, working, canCrop, onAct }: {
           </div>
           {/* Bis das Bild da ist, hält das Blatt seinen Platz – sonst springt die Seite, zu der man wollte. */}
           <div style={{ display: 'grid', justifyItems: 'center', minHeight: 'min(60vh, 120vw)', opacity: working === p.id ? 0.4 : 1 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {urls[i] && <img src={urls[i]} alt={`Seite ${i + 1}`} style={{ maxWidth: '100%', maxHeight: '78vh', background: '#fff', borderRadius: 'var(--r)' }} />}
+            <Pic blob={p.sheet} alt={`Seite ${i + 1}`} loading="lazy" style={{ maxWidth: '100%', maxHeight: '78vh', background: '#fff', borderRadius: 'var(--r)' }} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
             {TOOLS.filter(([act]) => act !== 'crop' || canCrop).map(([act, label, Icon]) => (

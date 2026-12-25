@@ -50,6 +50,8 @@ def flat(img):
         bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         bg.alpha_composite(rgba)
         return bg.convert("RGB")
+    if img.mode.startswith("I;16"):       # 16 Bit Grau: ``convert`` schnitte ab statt zu teilen – die Seite wäre weiss
+        img = img.convert("I").point(lambda v: v * (1 / 256)).convert("L")
     return img.convert("RGB")
 
 

@@ -5,12 +5,14 @@ import { CameraOff, Images, Zap, ZapOff } from 'lucide-react';
 import { useCamera } from '@/components/scan/use-camera';
 import { BTN, BTN_MAIN } from '@/components/scan/doc-look';
 import { type Cv, type Quad, type Seen, WATCH, alike, detect, look, moved, SAME, watch } from '@/lib/doc-scan';
-import { PROBE_W, drawn, find, pixels } from '@/lib/scan-page';
+import { PROBE_W, drawn, find, small } from '@/lib/scan-page';
 
 /** Alle wie viele Millisekunden gesucht wird. */
 const PROBE_MS = 250;
 /** Ein Blatt Papier braucht Bildpunkte: 4K hochkant sind rund 225 dpi (ein Barcode kommt mit einem Neuntel aus). */
 const SHARP = 3840;
+/** So viele Fehler hintereinander, dann hört das Suchen auf (der Auslöser geht weiter). */
+const MISSES = 5;
 /** So weit darf sich das Blatt zwischen Suche und Aufnahme höchstens bewegt haben (Anteil der Bildbreite). */
 const JOLT = 0.04;
 
@@ -18,7 +20,7 @@ const SAYS: Record<Seen, string> = {
   none: 'Blatt ins Bild halten',
   far: 'Näher heran',
   hold: 'Ruhig halten …',
-  taken: 'Aufgenommen. Nächstes Blatt hinlegen oder prüfen',
+  taken: 'Schon aufgenommen? Sonst selbst auslösen',
   fire: 'Aufgenommen',
 };
 
@@ -26,7 +28,7 @@ const SAYS: Record<Seen, string> = {
  * ►►► **Das laufende Bild** – sucht das Blatt, zeigt es, nimmt auf, wenn es ruhig liegt (`doc-scan.watch`). ◄◄◄
  *
  * Es bleibt stehen, solange der Scanner offen ist, auch hinter der Kontrolle (`paused`): so startet die Kamera nicht je
- * Seite neu. Der Auslöser geht immer. `fresh` ändern heisst: das letzte Blatt darf noch einmal.
+ * Seite neu. Der Auslöser geht immer. `fresh` ändern heisst: das zuletzt aufgenommene Blatt darf noch einmal.
  */
 export function DocCamera({ cv, cvFailed, paused, busy, fresh, onShot, onPick, onFail, children }: {
   cv: Cv | null; cvFailed: boolean; paused: boolean; busy: boolean; fresh: number;
@@ -38,8 +40,8 @@ export function DocCamera({ cv, cvFailed, paused, busy, fresh, onShot, onPick, o
   const [seen, setSeen] = useState<Seen>('none');
   const [flash, setFlash] = useState(0);
   const watching = useRef(WATCH);
-  /** Wie das zuletzt aufgenommene Blatt aussieht; `next`: ohne Blatt ausgelöst – was als Nächstes ruhig liegt, ist es. */
-  const taken = useRef<Float32Array | 'next' | null>(null);
+  /** Wie das zuletzt aufgenommene Blatt aussieht. */
+  const taken = useRef<Float32Array | null>(null);
   const live = state === 'starting' || state === 'scanning';
 
   useEffect(() => { taken.current = null; watching.current = WATCH; }, [fresh]);
@@ -53,7 +55,7 @@ export function DocCamera({ cv, cvFailed, paused, busy, fresh, onShot, onPick, o
     const k = photo.width / PROBE_W;
     if (auto && (!found || moved(found, auto.map((p) => ({ x: p.x * k, y: p.y * k })) as Quad, photo.width) > JOLT)) return;
     taken.current = cv && found
-      ? look(cv, pixels(drawn(photo, photo.width, photo.height, PROBE_W)), found.map((p) => ({ x: p.x / k, y: p.y / k })) as Quad) : 'next';
+      ? look(cv, small(photo, photo.width, photo.height), found.map((p) => ({ x: p.x / k, y: p.y / k })) as Quad) : null;
     watching.current = WATCH;
     setFlash((n) => n + 1);
     navigator.vibrate?.(30);
@@ -64,23 +66,23 @@ export function DocCamera({ cv, cvFailed, paused, busy, fresh, onShot, onPick, o
   again.current = { capture, onFail };
   useEffect(() => {
     if (!cv || paused || busy) return;
+    let misses = 0;
     const t = setInterval(() => {
       const v = videoRef.current;
       if (!v?.videoWidth || v.paused) return;
       try {
-        const px = pixels(drawn(v, v.videoWidth, v.videoHeight, PROBE_W));
+        const px = small(v, v.videoWidth, v.videoHeight);
         const found = detect(cv, px);
-        const [now, what] = watch(watching.current, found, px.width, px.height, (q) => {
-          if (!taken.current) return false;
-          const it = look(cv, px, q);
-          if (taken.current === 'next') { taken.current = it; return true; }
-          return alike(it, taken.current) >= SAME;
-        });
+        const [now, what] = watch(watching.current, found, px.width, px.height,
+          (q) => !!taken.current && alike(look(cv, px, q), taken.current) >= SAME);
+        misses = 0;
         watching.current = now;
         setQuad(found);
         setSeen(what);
         if (what === 'fire') again.current.capture(found);
       } catch (e) {
+        misses += 1;
+        if (misses < MISSES) return;
         clearInterval(t);
         again.current.onFail(e);
       }
@@ -95,7 +97,8 @@ export function DocCamera({ cv, cvFailed, paused, busy, fresh, onShot, onPick, o
         <CameraOff size={28} strokeWidth={1.5} aria-hidden />
         <span style={{ fontSize: 14, maxWidth: 300 }}>
           {state === 'denied' ? 'Kein Zugriff auf die Kamera. Erlauben lässt er sich in den Einstellungen des Browsers.'
-            : 'Dieses Gerät hat keine nutzbare Kamera.'}
+            : state === 'occupied' ? 'Die Kamera ist gerade besetzt, etwa durch einen Anruf. Danach hierher zurückkehren.'
+              : 'Dieses Gerät hat keine nutzbare Kamera.'}
         </span>
         <button type="button" onClick={onPick} style={BTN_MAIN}><Images size={18} aria-hidden /> Fotos wählen</button>
         {children}

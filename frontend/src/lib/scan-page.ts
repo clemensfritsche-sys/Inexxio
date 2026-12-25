@@ -20,6 +20,8 @@ export interface ScanPage {
   turn: number;
   /** Was ins Dokument kommt: gerade gezogen, Schatten weg, gedreht. */
   sheet: Blob;
+  /** Klein, für den Streifen – viele ganze Seiten zugleich entpackt wären dem Handy zu viel. */
+  thumb: Blob;
 }
 
 /** So breit wird ein Bild für die Suche nach dem Blatt verkleinert – schnell genug für vier je Sekunde. */
@@ -47,6 +49,17 @@ export function drawn(src: CanvasImageSource, w: number, h: number, width = w): 
 
 export const pixels = (c: HTMLCanvasElement): Pixels => c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
 
+/** Die Fläche gleich hergeben – Safari hält sie sonst, bis der Speicher ausgeht. */
+function free(c: HTMLCanvasElement): void { c.width = 0; c.height = 0; }
+
+/** Ein Bild klein, als Bildpunkte – für die Suche. */
+export function small(src: CanvasImageSource, w: number, h: number): Pixels {
+  const c = drawn(src, w, h, PROBE_W);
+  const px = pixels(c);
+  free(c);
+  return px;
+}
+
 function jpeg(c: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     c.toBlob((b) => (b ? resolve(b) : reject(new Error('Das Bild liess sich nicht speichern.'))), 'image/jpeg', quality);
@@ -63,32 +76,43 @@ async function opened(photo: Blob): Promise<HTMLCanvasElement> {
 
 function turned(px: Pixels, turn: number): HTMLCanvasElement {
   const [flat, f] = canvas(px.width, px.height);
-  f.putImageData(new ImageData(new Uint8ClampedArray(px.data), px.width, px.height), 0, 0);
+  f.putImageData(new ImageData(px.data as Uint8ClampedArray<ArrayBuffer>, px.width, px.height), 0, 0);
   if (!turn) return flat;
   const [c, g] = canvas(turn % 2 ? px.height : px.width, turn % 2 ? px.width : px.height);
   g.translate(c.width / 2, c.height / 2);
   g.rotate((turn * Math.PI) / 2);
   g.drawImage(flat, -px.width / 2, -px.height / 2);
+  free(flat);
   return c;
 }
 
 /** Aus dem Foto das Ergebnis rechnen. */
-async function rendered(cv: Cv | null, photo: Blob, src: HTMLCanvasElement, quad: Quad | null, turn: number): Promise<Blob> {
-  if (!quad && !turn) return photo;
-  const px = pixels(src);
-  return jpeg(turned(quad && cv ? lift(warp(cv, px, quad)) : px, turn), 0.85);
+async function rendered(cv: Cv | null, photo: Blob, src: HTMLCanvasElement, quad: Quad | null, turn: number): Promise<{ sheet: Blob; thumb: Blob }> {
+  const out = quad || turn ? turned(quad && cv ? lift(warp(cv, pixels(src), quad)) : pixels(src), turn) : src;
+  const little = drawn(out, out.width, out.height, 160);
+  try {
+    return { sheet: out === src ? photo : await jpeg(out, 0.85), thumb: await jpeg(little, 0.7) };
+  } finally {
+    free(little);
+    if (out !== src) free(out);
+  }
 }
 
 /** Das Blatt in einem Bild, in dessen eigenen Bildpunkten. */
 export function find(cv: Cv, src: HTMLCanvasElement): Quad | null {
   const k = src.width / PROBE_W;
-  return detect(cv, pixels(drawn(src, src.width, src.height, PROBE_W)))?.map((p) => ({ x: p.x * k, y: p.y * k })) as Quad ?? null;
+  return detect(cv, small(src, src.width, src.height))?.map((p) => ({ x: p.x * k, y: p.y * k })) as Quad ?? null;
 }
 
-/** Eine neue Seite aus einem Bild und dem Blatt darin. */
+/** Eine neue Seite aus einem Bild und dem Blatt darin. Scheitert das Zuschneiden, bleibt das ganze Foto: die Seite geht nicht verloren. */
 export async function newPage(cv: Cv | null, src: HTMLCanvasElement, quad: Quad | null): Promise<ScanPage> {
   const photo = await jpeg(src, 0.9);
-  return { id: nextId++, photo, width: src.width, height: src.height, quad, turn: 0, sheet: await rendered(cv, photo, src, quad, 0) };
+  const page = { id: nextId++, photo, width: src.width, height: src.height, turn: 0 };
+  try {
+    return { ...page, quad, ...await rendered(cv, photo, src, quad, 0) };
+  } catch {
+    return { ...page, quad: null, sheet: photo, thumb: photo };
+  } finally { free(src); }
 }
 
 /** Eine neue Seite aus einem Foto vom Gerät. */
@@ -101,7 +125,8 @@ export async function pageOf(cv: Cv | null, file: Blob): Promise<ScanPage> {
 export async function changed(cv: Cv | null, page: ScanPage, to: { quad?: Quad | null; turn?: number }): Promise<ScanPage> {
   const quad = to.quad === undefined ? page.quad : whole(page, to.quad) ? null : to.quad;
   const turn = (to.turn ?? page.turn) % 4;
-  return { ...page, quad, turn, sheet: await rendered(cv, page.photo, await opened(page.photo), quad, turn) };
+  const src = await opened(page.photo);
+  try { return { ...page, quad, turn, ...await rendered(cv, page.photo, src, quad, turn) }; } finally { free(src); }
 }
 
 const whole = (page: ScanPage, q: Quad | null) => !q || frame(page.width, page.height).every((p, i) => p.x === q[i].x && p.y === q[i].y);

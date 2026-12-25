@@ -46,6 +46,13 @@ def test_every_kind_of_jpeg_opens_and_shows_its_colour(raw):
     assert all(abs(x - y) < 12 for x, y in zip(want, seen)), (want, seen)
 
 
+def test_sixteen_bit_grey_is_not_a_white_page():
+    buf = io.BytesIO()
+    Image.new("I;16", (300, 400), 30000).save(buf, "PNG")
+    seen = Image.open(io.BytesIO(pdf.image(scan_pdf.build([buf.getvalue()]), 1, 400))).getpixel((100, 100))
+    assert all(abs(x - 117) < 5 for x in seen), seen
+
+
 def test_a_turned_photo_is_turned():
     exif = Image.Exif()
     exif[0x0112] = 6

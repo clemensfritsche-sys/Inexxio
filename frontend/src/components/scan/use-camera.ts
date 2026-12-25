@@ -12,8 +12,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 //   starting     → Kamera wird angefragt/initialisiert
 //   scanning     → Live-Bild läuft (und wer mitliest, liest mit)
 //   denied       → Kein Zugriff (Berechtigung abgelehnt / keine Kamera)
+//   occupied     → Die Kamera gehört gerade etwas anderem (Anruf, andere App)
 //   unsupported  → Browser kann nicht auf die Kamera zugreifen (kein getUserMedia)
-export type ScanState = 'starting' | 'scanning' | 'denied' | 'unsupported';
+export type ScanState = 'starting' | 'scanning' | 'denied' | 'occupied' | 'unsupported';
 
 /** Welche Kamera zuletzt getaugt hat – damit die Wahl nur EINMAL je Gerät passiert. */
 const CAMERA_KEY = 'inexxio_scan_camera';
@@ -78,6 +79,7 @@ export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
   const attachRef = useRef(attach);
   attachRef.current = attach;
   const edgeRef = useRef(edge);
+  const failedRef = useRef(false);
 
   useEffect(() => { if (active) setDeviceId(remembered()); }, [active]);
 
@@ -85,7 +87,9 @@ export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
     if (!active) return;
     const back = () => {
       const track = trackRef.current;
-      if (document.visibilityState !== 'visible' || !track) return;
+      if (document.visibilityState !== 'visible') return;
+      // Ging es nicht, ist jetzt der Moment für einen neuen Versuch: man kommt vom Anruf oder aus den Einstellungen.
+      if (!track) { if (failedRef.current) setRound((n) => n + 1); return; }
       if (track.readyState === 'ended' || track.muted) setRound((n) => n + 1);
       else void videoRef.current?.play().catch(() => { /* das Bild kommt trotzdem */ });
     };
@@ -99,11 +103,12 @@ export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
     const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
     if (!supported) { setState('unsupported'); return; }
 
-    // Video-Element einmal festhalten – stabil für die Lebensdauer dieses Effekts.
-    const videoEl = videoRef.current;
+    // Das Element zum Stream – gelesen, wenn er da ist: nach einem gescheiterten Versuch hängt es erst mit «starting» wieder da.
+    let videoEl: HTMLVideoElement | null = null;
     let cancelled = false;
     let detach: (() => void) | null = null;
     let stream: MediaStream | null = null;
+    failedRef.current = false;
     setState('starting');
 
     async function open(id: string | null): Promise<MediaStream> {
@@ -126,10 +131,16 @@ export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
       }
       if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
 
+      videoEl = videoRef.current;
       const track = stream.getVideoTracks()[0] ?? null;
+      const since = Date.now();
       trackRef.current = track;
       // Weggenommen, während man hinschaut: gleich neu öffnen (sonst beim Zurückkommen, oben). `stop()` von uns meldet nichts.
-      if (track) track.onended = () => { if (!cancelled && document.visibilityState === 'visible') setRound((n) => n + 1); };
+      // Endet sie gleich wieder, ist sie besetzt – nie ein Versuch im Kreis.
+      if (track) track.onended = () => {
+        if (cancelled || document.visibilityState !== 'visible') return;
+        if (Date.now() - since > 3000) setRound((n) => n + 1); else failed('occupied');
+      };
       const caps = track?.getCapabilities?.() as TorchCapabilities | undefined;
       setTorchState(caps?.torch ? false : null);
 
@@ -153,9 +164,12 @@ export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
       detach = (await attachRef.current?.(videoEl, stream)) ?? null;
     }
 
-    // Keine Kamera da ist etwas anderes als eine, die man nicht benutzen darf.
+    function failed(why: ScanState) { failedRef.current = true; trackRef.current = null; setState(why); }
+    // Keine da, gerade besetzt und nicht erlaubt sind drei verschiedene Dinge.
     start().catch((e: unknown) => {
-      if (!cancelled) setState(e instanceof DOMException && e.name === 'NotFoundError' ? 'unsupported' : 'denied');
+      if (cancelled) return;
+      const name = e instanceof DOMException ? e.name : '';
+      failed(name === 'NotFoundError' ? 'unsupported' : name === 'NotReadableError' || name === 'AbortError' ? 'occupied' : 'denied');
     });
 
     return () => {

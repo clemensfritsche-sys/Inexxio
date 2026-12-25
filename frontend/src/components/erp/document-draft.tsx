@@ -126,6 +126,8 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
     let gone = false;
     setReading(true);
     setReadError('');
+    // Andere Seiten: was die KI zur vorigen Fassung sagte, gehört nicht zu dieser.
+    setProposal(null);
     api.readDraft(files, { sender: seed?.sender ?? null, hint: seed?.hint })
       .then((p) => {
         if (gone) return;

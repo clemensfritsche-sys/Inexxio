@@ -40,11 +40,17 @@ export function DocScanner({ start, onDone, onCancel }: {
   const [ask, setAsk] = useState<{ text: string; yes: string; run: () => void } | null>(null);
   const [fresh, setFresh] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  /** Die Seite, deren Blatt vielleicht noch unter der Kamera liegt. */
+  const last = useRef<number | null>(null);
+  /** Der Riegel zu `working` – der gilt erst nach dem nächsten Zeichnen, ein Tippen kann schneller sein. */
+  const locked = useRef(false);
+  const instead = at.k === 'camera' ? at.instead : undefined;
   const touched = pages !== start && (pages.length > 0 || !!start?.length);
 
   function close() {
     if (ask) setAsk(null);
     else if (at.k === 'crop') setAt({ k: 'review', page: at.page });
+    else if (instead !== undefined) setAt({ k: 'review', page: instead });
     else if (!touched && working === null) onCancel();
     else if (start) setAsk({ text: 'Änderungen an den Seiten verwerfen?', yes: 'Verwerfen', run: onCancel });
     else setAsk({ text: `${count(Math.max(1, pages.length))} verwerfen?`, yes: 'Verwerfen', run: onCancel });
@@ -61,50 +67,61 @@ export function DocScanner({ start, onDone, onCancel }: {
   const failed = useCallback((e: unknown) => setProblem(e instanceof Error && e.message ? e.message : 'Das ging nicht. Bitte noch einmal.'), []);
   /** Eine Seite rechnen – der Grund steht da, wenn es nicht geht. */
   const work = useCallback(async (on: number, run: () => Promise<void>) => {
+    if (locked.current) return;
+    locked.current = true;
     setWorking(on);
     setProblem('');
     // Erst zeigen, dass gerechnet wird, dann rechnen (das Geradeziehen hält den Browser kurz an).
     await new Promise((ok) => { setTimeout(ok, 30); });
-    try { await run(); } catch (e) { failed(e); } finally { setWorking(null); }
+    try { await run(); } catch (e) { failed(e); } finally { locked.current = false; setWorking(null); }
   }, [failed]);
 
-  const instead = at.k === 'camera' ? at.instead : undefined;
   /** Eine neue Seite: hinten an – oder an die Stelle der einen, dann zurück zur Kontrolle. */
   const add = useCallback((page: ScanPage) => {
     if (instead === undefined) { setPages((all) => [...all, page]); return; }
     setPages((all) => all.map((p) => (p.id === instead ? page : p)));
     setAt({ k: 'review', page: page.id });
   }, [instead]);
+  /** Das zuletzt aufgenommene Blatt darf noch einmal: seine Seite gibt es nicht (mehr), oder genau sie wird ersetzt. */
+  const again = useCallback(() => setFresh((n) => n + 1), []);
   const shoot = useCallback((photo: HTMLCanvasElement, quad: Quad | null) => {
-    void work(0, async () => add(await newPage(cv, photo, quad)));
-  }, [cv, work, add]);
+    void work(0, async () => {
+      try {
+        const page = await newPage(cv, photo, quad);
+        last.current = page.id;
+        add(page);
+      } catch (e) { again(); throw e; }
+    });
+  }, [cv, work, add, again]);
 
   function pick(list: FileList | null) {
     const files = Array.from(list ?? []);
     if (!files.length) return;
     void work(0, async () => {
       const one = instead !== undefined;
-      for (const f of one ? files.slice(0, 1) : files) add(await pageOf(cv, f));
-      if (!one) setAt({ k: 'review', page: null });
+      const lost: string[] = [];
+      for (const f of one ? files.slice(0, 1) : files) await pageOf(cv, f).then(add, () => lost.push(f.name));
+      if (!one && lost.length < files.length) setAt({ k: 'review', page: null });
+      if (lost.length) throw new Error(`Nicht lesbar, bitte als JPEG: ${lost.join(', ')}`);
     });
   }
 
   function toCamera(next: At) {
     setCamera(true);
-    setFresh((n) => n + 1);
     setProblem('');
     setAt(next);
   }
 
   function act(page: ScanPage, what: PageAct) {
     if (what === 'crop') setAt({ k: 'crop', page: page.id });
-    else if (what === 'again') toCamera({ k: 'camera', instead: page.id });
+    else if (what === 'again') { if (page.id === last.current) again(); toCamera({ k: 'camera', instead: page.id }); }
     else if (what === 'turn') void work(page.id, async () => replace(await changed(cv, page, { turn: page.turn + 1 })));
     else if (what === 'drop') {
       setAsk({ text: `Seite ${pages.indexOf(page) + 1} löschen?`, yes: 'Löschen', run: () => {
         setAsk(null);
         const left = pages.filter((p) => p.id !== page.id);
         setPages(left);
+        if (page.id === last.current) again();
         if (!left.length) toCamera({ k: 'camera' });
       } });
     } else {

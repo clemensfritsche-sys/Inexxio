@@ -422,7 +422,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   geladen; ohne OpenCV ein Fotoapparat. Die Blatterkennung (`lib/doc-scan.detect`): drei Karten
   (hell · Kanten · Kanten fein), konvexe Hülle, ein Viereck zählt nur, wenn sein Rand trägt
   (innen heller als aussen, an allen vier Seiten). Wann er auslöst, sagt `watch`; ob es noch dasselbe Blatt ist, `alike`
-  (gemessen: dasselbe ab 0.77, ein anderes bis 0.59, fast gleiche Formulare nur von Hand). Die Kamera läuft hinter der Kontrolle
+  (gemessen: dasselbe ab 0.77, ein anderes bis 0.59, dasselbe Formular anders ausgefüllt nur von Hand – die Anzeige sagt es). Die Kamera läuft hinter der Kontrolle
   weiter (`paused`), im Speicher liegen JPEGs. `useCamera(…, edge)`: Blatt 3840, Barcode 1280. Wächter `scripts/doc-scan.test.mjs`
   (nachgebildete Kamerabilder, echtes OpenCV.js).
 

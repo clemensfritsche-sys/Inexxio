@@ -336,7 +336,8 @@ const STEADY = 6;
 const STILL = 0.02;
 /** Kleiner im Bild (längste Seite des Blatts zur längsten des Bilds) wird es unscharf: dann nur von Hand. */
 const NEAR = 0.5;
-/** Ab hier ist es noch dasselbe Blatt (gemessen: dasselbe ab 0.77, ein anderes bis 0.59). */
+/** Ab hier ist es noch dasselbe Blatt (gemessen: dasselbe ab 0.77, ein anderes bis 0.59). Dasselbe Formular, anders ausgefüllt,
+ *  liegt auch darüber: das nimmt man von Hand auf, und die Anzeige sagt es. */
 export const SAME = 0.68;
 
 /** Was der Auslöser sich merkt. */
