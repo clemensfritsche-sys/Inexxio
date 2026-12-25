@@ -20,12 +20,17 @@ export const qk = {
   documentsOf: (id: number) => key('documentsOf', id),
   /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
   model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
+  /** Ein Video, ganz geholt – die Datei hinter dieser Adresse ändert sich nie. */
+  video: (url: string) => key('catalog', 'video', url),
   /** Je Filter (alles, Nachrichten, Dokumente, Änderungen) eine Abfrage – der Server gibt nur, was gezeigt wird. */
   history: (objectId: number, kind: string | null = null) => key('history', objectId, kind),
   /** Unter `history`: eine neue oder zurückgenommene Nachricht lädt auch die Suche neu. */
   messageHits: (q: string) => key('history', 'search', q),
   senders: () => key('senders'),
-  mailboxes: (company: number) => key('mailboxes', company),
+  mailboxes: (of: number) => key('mailboxes', of),
+  /** Übrige Mails eines Postfachs – die Liste (Suche, Spam) und eine geöffnete; beides steht nur in Gmail. */
+  rest: (channel: string, spam: boolean, q: string) => key('rest', channel, spam, q),
+  restMail: (channel: string, id: string) => key('rest', channel, 'mail', id),
   newsletter: (person: number) => key('newsletter', person),
   /** Der Zugang einer Person am Datensatz: Passkeys, Verbindungen mit Claude (`person-access`). */
   access: (person: number, what: 'passkeys' | 'mcp') => key('access', person, what),
@@ -42,6 +47,8 @@ export const qk = {
   /** Die offenen Ware-Zeilen eines Lieferanten für den Eingang – unter dem Artikel, ein Eingang lädt sie nach. */
   openLines: (article: number, party: number | null) => key('article', article, 'lines', party),
   piece: (id: number) => key('piece', id),
+  /** Die Aufträge einer Person oder Firma – im Bereich «order»: jedes Schreiben an einem Auftrag lädt sie nach. */
+  partyOrders: (id: number) => key('order', 'party', id),
   orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),

@@ -20,7 +20,7 @@ from app.domain.errors import Conflict, Invalid
 from app.models import StepUse, TaskFocus, TaskTake, Version
 from app.services import (articles, deadlines, documents, now, orders, pieces, planning, removals, steps, tasks, time_book,
                           uses)
-from tests.factories import new_person, party
+from tests.factories import new_firm, new_person, party
 from tests.test_e12_womit import PART, _article, _done, _flow, _order, bar, db, staff  # noqa: F401
 from tests.test_geld import make_order
 
@@ -166,10 +166,132 @@ def _proof(db, staff, p, until, name="Zeugnis"):  # noqa: F811
     return doc
 
 
-def test_the_newest_paper_replaces_the_deadline_of_the_old():
+def test_at_a_piece_the_newest_paper_replaces_the_deadline_of_the_old():
     old, new = dd.Paper(1, 9, "Zeugnis", DAY), dd.Paper(2, 9, "Zeugnis", DAY + timedelta(days=365))
     other = dd.Paper(3, 9, "Police", DAY)
-    assert dd.current([old, new, other]) == [other, new]
+    assert dd.current([old, new, other], {9}) == [other, new]
+    assert dd.current([old, new, other]) == [old, other, new]              # an Person und Firma zählt jedes
+    assert dd.current([old, new, other], {9}, {(2, 9)}) == [old, other]    # abgelöst fällt vorher weg
+
+
+def test_what_may_replace_a_deadline():
+    """Gleiche Art zuoberst, länger gültig; ohne Datum nur gleiche Art; nie kürzer, nie an einem anderen Ding."""
+    old = dd.Paper(1, 9, "Police", DAY)
+    same, other = dd.Paper(2, 9, "Police", DAY + timedelta(days=10)), dd.Paper(3, 9, "Vertrag", DAY + timedelta(days=99))
+    papers = [old, other, same, dd.Paper(4, 9, "Police", DAY), dd.Paper(5, 8, "Police", DAY + timedelta(days=9))]
+    endless = [dd.Paper(6, 9, "Police", date.max), dd.Paper(7, 9, "Vertrag", date.max)]
+    assert [p.document for p in dd.replacements(old, papers, endless)] == [6, 2, 3]
+
+
+def _doc(db, staff, thing, name, until, art="Police", viewers=None):  # noqa: F811
+    doc, _ = documents.file(db, raw=f"%PDF-1.4 {name} {thing.object_id}".encode(), filename="p.pdf", mime="application/pdf",
+                            art=art, name=name, source="file", refs=[documents.RefIn(object_id=thing.object_id)],
+                            actor=staff, viewers=viewers)
+    doc.valid_until = until
+    db.flush()
+    return doc
+
+
+def _open(db, staff, thing):  # noqa: F811
+    return [d["document"] for d in deadlines.view(db, staff, thing.object_id)]
+
+
+def test_at_a_firm_every_paper_counts_until_someone_says_what_replaces_it(db, staff):  # noqa: F811
+    """Bug-Form: die längere Haftpflicht verschwieg die Maschinenversicherung derselben Art."""
+    firm = new_firm(db, "Kunde")
+    a = _doc(db, staff, firm, "Haftpflicht", DAY + timedelta(days=20))
+    b = _doc(db, staff, firm, "Maschinen", DAY + timedelta(days=300))
+    assert list(_keys(db, "deadline")) == [f"deadline:{a.object_id}:{firm.object_id}"]
+    deadlines.drop(db, staff, firm.object_id, a.object_id, by=b.object_id)
+    assert not _keys(db, "deadline") and _open(db, staff, firm) == [b.object_id]
+    c = _doc(db, staff, firm, "Neu", DAY + timedelta(days=600), art="Vertrag")
+    deadlines.drop(db, staff, firm.object_id, b.object_id, by=c.object_id)
+    assert _open(db, staff, firm) == [c.object_id]
+    assert deadlines.view(db, staff, firm.object_id)[0]["replacements"] == []
+    a.valid_until = DAY + timedelta(days=21)                               # ein anderes Datum ist eine neue Frist
+    db.flush()
+    assert _open(db, staff, firm) == [a.object_id, c.object_id]
+
+
+@pytest.mark.parametrize("how", ["deleted", "detached", "scan"])
+def test_a_replacement_works_only_while_the_new_paper_hangs_there(db, staff, how):  # noqa: F811
+    firm = new_firm(db, "Kunde")
+    a = _doc(db, staff, firm, "Alt", DAY + timedelta(days=5))
+    b = _doc(db, staff, firm, "Neu", DAY + timedelta(days=370))
+    deadlines.drop(db, staff, firm.object_id, a.object_id, by=b.object_id)
+    if how == "scan":                                                      # der Scan des neuen gilt an seiner Stelle
+        scan = _doc(db, staff, staff, "Scan", None)
+        documents.replace(db, scan, b.object_id, staff)
+        assert a.object_id not in _open(db, staff, firm)
+        return
+    documents.detach(db, b, documents.refs_of(db, [b.id])[b.id][0].id)
+    if how == "deleted":
+        documents.delete(db, b, "falsch", staff)
+    assert _open(db, staff, firm) == [a.object_id]
+    assert _keys(db, f"deadline:{a.object_id}")
+
+
+def test_a_wrong_replacement_is_refused_at_its_field_without_a_name(db, staff, worker):  # noqa: F811
+    firm, elsewhere = new_firm(db, "Kunde"), new_firm(db, "Andere")
+    a = _doc(db, staff, firm, "Alt", DAY + timedelta(days=50))
+    closed = _doc(db, staff, firm, "Geheim", DAY + timedelta(days=90), viewers=[staff.object_id])
+    bad = [_doc(db, staff, firm, "Kurz", DAY), _doc(db, staff, elsewhere, "Fremd", DAY + timedelta(days=90)), a, closed,
+           _doc(db, staff, firm, "Offen", None, art="Vertrag")]
+    for doc in bad:
+        with pytest.raises(Invalid) as e:
+            deadlines.drop(db, worker, firm.object_id, a.object_id, by=doc.object_id)
+        assert e.value.field == "by" and doc.name not in e.value.detail and str(doc.object_id) not in e.value.detail
+    with pytest.raises(Invalid) as e:
+        deadlines.drop(db, worker, firm.object_id, a.object_id)
+    assert e.value.field == "reason"
+    endless = _doc(db, staff, firm, "Unbefristet", None)
+    deadlines.drop(db, worker, firm.object_id, a.object_id, by=endless.object_id)
+    assert a.object_id not in _open(db, staff, firm)
+
+
+def test_a_private_paper_of_a_person_is_no_deadline_for_others(db, staff, worker):  # noqa: F811
+    """Bug-Form: gefragt wurde nur das Schloss – ein Papier am privaten Teil (Absenz, Anstellung) stand jedem da."""
+    who = new_person(db, "employee")
+    _doc(db, staff, who, "Offen", DAY + timedelta(days=50))
+    for name, until in (("Privat", DAY + timedelta(days=90)), ("Privat ohne Ende", None)):
+        doc = _doc(db, staff, who, name, until)
+        documents.refs_of(db, [doc.id])[doc.id][0].part = "staff:1"
+    db.flush()
+    (row,) = deadlines.view(db, worker, who.object_id)
+    assert row["name"] == "Offen" and row["replacements"] == []
+    assert len(deadlines.view(db, staff, who.object_id)[0]["replacements"]) == 2
+    doc = _doc(db, staff, who, "Ausweis", DAY + timedelta(days=5))
+    worker.competences = ["Büro"]
+    assert any(t.key.startswith("deadline:") for t in tasks.view(db, worker).visible)
+    documents.refs_of(db, [doc.id])[doc.id][0].part = "staff:2"
+    db.flush()
+    assert not any(t.key.startswith("deadline:") for t in tasks.view(db, worker).visible)
+    assert any(t.key == f"deadline:{doc.object_id}:{who.object_id}" for t in tasks.view(db, staff).visible)
+
+
+def test_at_a_piece_a_paper_without_a_date_replaces_nothing_by_itself(db, staff, bar):  # noqa: F811
+    a = _doc(db, staff, bar[1], "Zeugnis", DAY, art="Zeugnis")
+    _doc(db, staff, bar[1], "Ohne", None, art="Zeugnis")
+    assert _open(db, staff, bar[1]) == [a.object_id]
+
+
+def test_the_migration_keeps_only_the_long_gone_quiet(db, staff, monkeypatch):  # noqa: F811
+    """Verdeckt und abgelaufen: still. Verdeckt, aber noch gültig: eine Aufgabe. Ein Papier an zwei Dingen nur dort still,
+    wo es verdeckt ist. Ein zweites Mal gerechnet: nichts Neues."""
+    from app.models import Log
+    monkeypatch.undo()
+    today, one, two = clock.today(), new_firm(db, "Eins"), new_firm(db, "Zwei")
+    gone = _doc(db, staff, one, "Alt", today - timedelta(days=30))
+    documents.attach(db, gone, two.object_id)
+    soon = _doc(db, staff, one, "Bald", today + timedelta(days=20))
+    new = _doc(db, staff, one, "Neu", today + timedelta(days=400))
+    raw = (APP.parent / "alembic/versions/275_frist_abgeloest.py").read_text(encoding="utf-8")
+    sql = "DO $do$" + raw.split("DO $do$", 1)[1].split("$do$;", 1)[0] + "$do$;"
+    for _ in range(2):
+        db.connection().exec_driver_sql(sql)
+    said = db.query(Log).filter(Log.event == deadlines.EVENT, Log.object_id.in_([one.object_id, two.object_id])).all()
+    assert [(e.object_id, e.payload["document"], e.payload["by"]) for e in said] == [(one.object_id, gone.object_id, new.object_id)]
+    assert _open(db, staff, one) == [soon.object_id, new.object_id] and _open(db, staff, two) == [gone.object_id]
 
 
 def test_a_deadline_becomes_a_task_rests_while_an_order_runs_and_comes_back(db, staff, bar):  # noqa: F811

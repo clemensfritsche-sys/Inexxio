@@ -22,15 +22,19 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
-from typing import Any, Iterable, Optional
+from functools import wraps
+from typing import Any, Callable, Iterable, Optional, TypeVar
 
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
-from ..domain import hs, incoterms, money, number, policy, vat_place, warranty
+from ..domain import countries, hs, incoterms, money, number, papers, policy, tongue, vat_place, warranty, words
+from ..domain import communication as dc
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Cancellation, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
+from ..domain.tongue import say
+from ..models import Cancellation, Document, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
 from . import address, address_book, objects, people, sites
 
@@ -89,7 +93,7 @@ def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[V
         currency = money.sale_currency(address.iso2(country) if country else None)
         row = Voucher(order_id=order.id, company_object_id=order.company_object_id,
                       party_object_id=order.party_object_id, direction=money.IN,
-                      currency=currency, due_days=DUE_DAYS)
+                      currency=currency, due_days=DUE_DAYS, language=party_language(db, order))
         db.add(row)
         db.flush()
     return row
@@ -312,8 +316,115 @@ def addressee(bill: dict[str, Any]) -> list[str]:
     """►► **Die Anschrift der Partei, wie sie auf dem Papier steht** – EINE Stelle für Offerte,
     Rechnungen und Quittung (und den Fingerabdruck der Offerte): die Namen, dann jede Zeile der Anschrift –
     Strasse, PLZ und Ort (``address.lines`` nennt keinen Namen). ◄◄"""
-    return [x for x in (*bill.get("lines", []), *(bill.get("address") or []))
-            if x and x not in HOME_LINES]
+    return [_attention(x) for x in bill.get("lines", []) if x and x not in HOME_LINES] + address_lines(bill)
+
+
+def address_lines(bill: dict[str, Any]) -> list[str]:
+    """Strasse, PLZ und Ort, Land (nur im Ausland, in der Sprache des Papiers)."""
+    return [told(x, countries.NAMES.values()) for x in (bill.get("address") or []) if x and x not in HOME_LINES]
+
+
+def _attention(line: str) -> str:
+    """«z. H. Muster» in der Sprache des Papiers (``people.billing_name``)."""
+    mark = people.ATTENTION
+    return say("z. H. {person}", person=line[len(mark):]) if line.startswith(mark) else line
+
+
+# ---------------------------------------------------------------------------
+# Die Sprache des Belegs
+# ---------------------------------------------------------------------------
+
+Built = TypeVar("Built")
+
+
+def spoken(build: Callable[..., Built]) -> Callable[..., Built]:
+    """►►► **Ein Papier in der Sprache seines Belegs** ◄◄◄ – ``build(db, entwurf, …)``; Vorschau und Freigabe gehen durch
+    dieselbe Funktion, also durch dieselbe Sprache (``vouchers.language``)."""
+    @wraps(build)
+    def run(db: Session, d: Any, *args: Any, **kw: Any) -> Built:
+        with tongue.speaking(d.voucher.language):
+            return build(db, d, *args, **kw)
+    return run
+
+
+def told(text: str, known: Iterable[str]) -> str:
+    """Ein Wort aus unserer Liste in der Sprache des Papiers – frei Geschriebenes bleibt, wie es ist."""
+    return say(text) if text in known else text
+
+
+def uid(value: Optional[str]) -> str:
+    """Die UID mit dem Zusatz in der Sprache des Papiers («CHE-… MWST», «… TVA», «… IVA» – UIDV; englisch gibt es keinen eigenen)."""
+    text = value or ""
+    return text[:-len("MWST")] + say("MWST") if text.endswith(" MWST") else text
+
+
+def unit(sign: Optional[str]) -> str:
+    return told(sign or "", money.UNITS)
+
+
+def qty(ln: Any) -> str:
+    """Die Menge einer Position mit ihrer Einheit («2 Stk»)."""
+    return " ".join(x for x in (money.qty_text(ln.quantity), unit(ln.unit)) if x)
+
+
+def written(day: Optional[date]) -> str:
+    """Ein Tag im Satz: deutsch «9. Januar 2027», sonst «09.01.2027»."""
+    return clock.written(day) if tongue.current() == tongue.SOURCE else clock.day(day)
+
+
+def party_language(db: Session, order: Order) -> str:
+    """Womit der Beleg beginnt: die Sprache der Person, für die der Auftrag ist (bei einer Firma ihre Kontaktperson)."""
+    u = people.by_object_id(db, order.party_object_id)
+    return tongue.of(u.language if u is not None else None)
+
+
+def language_of(db: Session, doc: Any) -> str:
+    """Die Sprache, in der ein ausgestelltes Papier geschrieben ist – aus ihm selbst, nicht aus dem Beleg."""
+    from . import a4, documents
+    raw = documents.raw_of(db, doc)
+    return a4.language_of(raw.decode("utf-8", "replace")) if raw else tongue.SOURCE
+
+
+def set_language(db: Session, order_nr: int, language: str) -> Voucher:
+    """►► **Die Sprache der Papiere dieses Auftrags** – immer änderbar, auch nach Offerte, Zusage und Rechnung: ausgestellte
+    Papiere bleiben, wie sie sind, das nächste folgt. Sie gehört nicht zum Vereinbarten (``offers.fingerprint_of``). ◄◄"""
+    order = order_of(db, order_nr)
+    lock(db, order)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    if language not in tongue.LANGUAGES:
+        raise Invalid(f"«{language}» ist keine Sprache unserer Papiere – {words.either(tongue.LANGUAGES)}.", field="language")
+    voucher.language = language
+    db.flush()
+    return voucher
+
+
+def receipt_language(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """Die Sprache der jüngsten Quittung – sie steht schon, ihre Mail spricht wie sie, auch wenn der Beleg seither wechselte."""
+    from . import payments
+    found = payments.receipts(db, voucher) if voucher is not None else []
+    if not found:
+        return None
+    doc = db.query(Document).filter(Document.object_id == int(found[-1]["number"])).first()
+    return tongue.of(doc.language) if doc is not None else None
+
+
+def language_view(db: Session, order: Order, voucher: Optional[Voucher]) -> dict[str, Any]:
+    """Die Sprache, der Hinweis für die Positionen (nur, wenn nicht Deutsch) und die Texte der Mails dazu."""
+    lang = voucher.language if voucher is not None else party_language(db, order)
+    foreign = lang != tongue.SOURCE
+    u = people.by_object_id(db, order.party_object_id)
+
+    def words_in(spoken: str) -> dict[str, Any]:
+        with tongue.speaking(spoken):
+            return {"hello": say(dc.greeting("{name}"), name=people.name(u) if u is not None else ""),
+                    "receipt": say("Quittung"), "leads": {k: say(x) for k, x in papers.MAIL_LEADS.items()}}
+
+    # Ohne E-Mail keine Mail: beides ``None`` – die Oberfläche stellt das Papier dann ohne Mail.
+    reach = u is not None and bool(u.email)
+    return {"language": lang, "mail": words_in(lang) if reach else None,
+            "receipt_mail": words_in(receipt_language(db, voucher) or lang) if reach else None,
+            "language_hint": f"Positionen bitte auf {tongue.NAMES[lang]} schreiben." if foreign else None}
 
 
 def place_of(bill: dict[str, Any], voucher: Optional[Voucher]) -> vat_place.Place:
@@ -864,11 +975,12 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
     from . import credits, expenses, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
-            "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
+            "due_days": voucher.due_days if voucher is not None else DUE_DAYS, **language_view(db, order, voucher),
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
             **abroad_view(db, order, voucher, bill),
             "invoices": [invoices.issued_out(db, e) for e in billed(db, voucher)],
-            **invoices.issue_words(money.totals(split, currency)["gross"], [ln.tax_code for ln in rows]),
+            **invoices.issue_words(money.totals(split, currency)["gross"], [ln.tax_code for ln in rows],
+                                   voucher.language if voucher is not None else None),
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, "reference": invoices.last_reference(db, order, voucher),
@@ -890,7 +1002,7 @@ def _iban_why(db: Session, order: Order, voucher: Optional[Voucher], gross: Deci
 
 
 #: Was ein Beleg aus einer Wiederholung (E15) von der Wurzel übernimmt – am Beleg und je Position.
-TERMS = ("currency", "due_days", "ownership", "incoterm", "incoterm_place", "assembly")
+TERMS = ("currency", "language", "due_days", "ownership", "incoterm", "incoterm_place", "assembly")
 COPIED = ("kind", "text", "quantity", "unit", "price", "tax_code", "zero_reason", "work_place", "hs_code", "origin",
           "customs_value")
 

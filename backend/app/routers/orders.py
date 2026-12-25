@@ -82,11 +82,12 @@ def _more(db: Session, order: Order) -> dict[str, Any]:
 
 
 @router.get("/orders", response_model=list[OrderOut])
-def list_orders(q: str = Query("", max_length=200, description="Nummer oder Titel (Teil)."),
+def list_orders(q: str = Query("", max_length=200, description=(
+                    "Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon.")),
                 limit: int = Query(200, ge=1, le=200, description="Höchstens so viele."),
                 offset: int = Query(0, ge=0, description="Ab dem wievielten."),
                 db: Session = DB, _: UserProfile = Depends(require_employee)):
-    """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft."""
+    """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft (Nummer und Titel zuerst)."""
     found = orders.listing(db, q, limit, offset)
     with reading.once():
         beleg.expect(found)

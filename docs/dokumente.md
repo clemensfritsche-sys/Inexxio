@@ -38,7 +38,9 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
    dieselbe Prüfung wie der Link).
 8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Papier des Geldes hängt immer
-   (`money.*`) und ist damit nie löschbar (10 Jahre).
+   (`money.*`) und ist damit nie löschbar (10 Jahre). Ein Prüfprotokoll des ERP wird nie gelöscht, nie von einem Scan
+   ersetzt, und sein «gültig bis» steht auf dem Papier (`documents.validity_problem`): ein neues Protokoll gilt statt seiner.
+   Löst ein Scan sonst ein Dokument ab, übernimmt er dessen «gültig bis», wenn er selbst keines hat (`documents.replace`).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
@@ -87,6 +89,17 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;
   jeder Block nennt seine Partei, auch wer für sich selbst unterschreibt. **Keine Überschrift** über den
   Blöcken (Inhaber 09.12.2026): 12 mm Abstand trennen sie vom Text.
+- **Die Sprache** (`documents.language`, Migration 273; de, fr, en, it): ein Papier hat genau eine, fest ab Freigabe. Beim
+  Verfassen wählt man sie; ohne Wahl gilt die der ersten Person von aussen, die unterschreibt oder in der Referenz steht, sonst
+  Deutsch (`composing.language_for`). Ihr folgen der Auftrag an die KI, Kopf, Beschriftung, Silbentrennung und «Datum, Unterschrift»;
+  Art und Name bleiben deutsch. Arbeitsvertrag und Arbeitszeugnis entstehen immer deutsch. Ein Papier aus unserer Vorlage bringt
+  seine Sprache selbst mit (`a4.written_in`); ein Scan hat keine, niemand muss sie angeben. Im ERP steht sie nur, wenn sie nicht
+  Deutsch ist.
+- **Übersetzen** (`services/translating`, Knopf am Dokument): nur für Verfasstes, nie für eine Übersetzung. Die KI schreibt aus dem
+  eingefrorenen Papier einen Entwurf, ein Mensch liest und gibt ihn frei. Das neue Dokument nennt zuoberst das Original
+  («Übersetzung. Massgebend ist Dokument Nr. …»), hängt an ihm (Regel 4), trägt keine Unterschriftsblöcke und ist nie offener als
+  das Original (`lock_of`). Der Code zählt nach: jede Ziffernfolge so oft wie im Original, gleich viele Abschnitte, Absätze und
+  Punkte; was abweicht, steht vor der Freigabe da (`differences`).
 - **Ein Pflichtfeld** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
@@ -122,7 +135,7 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   nicht nennt, hat keinen Knopf (kein Hinweis). Ein vertrauliches Dokument fehlt ohne Anmeldung, die
   Seite bittet um sie (`login`) und kehrt danach zurück.
 - **Unterschreiben ist eine Knopfreihe** (`beleg/consent.Consent`): grün «Als <Name> unterschreiben», rot «Ablehnen»
-  (fragt einmal nach, mit Grund). Eine Offerte nimmt man dort mit dem eigenen Namen an («Offerte annehmen»).
+  (fragt einmal nach, mit Grund). Eine Offerte nimmt man dort mit dem eigenen Namen an («Zahlungspflichtig annehmen», direkt darüber das Total).
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
@@ -138,6 +151,27 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   Bei einem Prüfpunkt der Form «Unterschrift» wird sie nicht angeboten – dort unterschreibt oft
   jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
   elektronische Signatur.
+
+## Dateiname
+
+**Beim Herunterladen aus dem ERP heisst die Datei nach dem Dokument**: «100000149 Rechnung Hydro AG.pdf» (Nummer, Art, Name;
+`documents.download_name`, gesetzt vom Server über `?nr=` in der Adresse, `documents.erp_url`). Ein vertrauliches heisst nur
+nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
+sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
+
+## Ein Papier als PDF
+
+**«Als PDF speichern» lädt ein PDF, das der Server macht** (`services/paper_pdf`, Inhaber 24.12.2026, Änderungsakte U85) –
+auf jedem Gerät dasselbe, für jedes Papier aus unserer Vorlage: Geldpapiere, Verfasstes, Lohnabrechnung, Rechtstexte.
+- **Der Beleg bleibt das eingefrorene HTML**; das PDF entsteht bei jedem Abruf daraus, mit den heutigen Unterschriften, und
+  wird nirgends abgelegt. Eine ersetzte Rechnung hat darin keinen Zahlteil.
+- **Dieselbe Adresse wie die Datei, dazu `pdf=1`** (`pdf_url` neben `html`): dasselbe Schloss, dieselbe Frist. Die
+  Rechtstexte der Website: `GET /public/legal/{kind}/pdf`.
+- **Name**: aus dem ERP wie oben, nach aussen der Titel des Papiers in seiner Sprache («Rechnung 100000149.pdf»).
+- Chromium (Debian-Paket `chromium-headless-shell` im Image) als eigener Prozess: einer zur Zeit, höchstens vier warten, 20 s
+  Zeitgrenze, ohne Netz, ohne Skripte, ohne die Umgebung des Dienstes. Scheitert es, sagt es ein Satz am Papier, und die
+  Meldung geht an den Betrieb.
+- An Mails hängt kein PDF: der Kunde öffnet den Link (Variante A). Etiketten druckt weiterhin der Browser.
 
 ## KI (optional)
 
@@ -196,3 +230,6 @@ Dokument fest (`offers.terms_document_id` – die Zusage belegt so, welche Fassu
 Quittungen nennen keine AGB. Die
 Website zeigt die AGB der Gesellschaft zum Land des Besuchers, Datenschutz und Impressum des
 Betreibers. `app/assets/legal/` ist die Vorlage («Aus Vorlage übernehmen», nur Admin).
+**Gespeichert ist der Text (Markdown), gezeigt wird immer das Papier**: im ERP, auf der Website und über den Link in einer
+Mail derselbe Beleg mit PDF, benannt nach seiner Fassung («AGB, gültig ab …», `legal.name_of`). Die Angaben darin sind die der
+Gesellschaft, an der das Dokument hängt. AGB, die eine Offerte nennt, lassen sich ersetzen, nie löschen (`documents.KEPT`).

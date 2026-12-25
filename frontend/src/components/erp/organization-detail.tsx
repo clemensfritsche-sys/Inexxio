@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Building2, CreditCard, Globe, Map as MapIcon, Pencil, Phone, RotateCcw, Star, Users } from 'lucide-react';
 import { Communication } from '@/components/erp/communication';
+import { RestMails } from '@/components/erp/communication/rest';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, WhenSeen } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -17,6 +18,7 @@ import { CompanyFinish } from '@/components/erp/company-finish';
 import { CompanyLedger } from './company-ledger';
 import { CompanyOverview, Initials } from '@/components/erp/company-overview';
 import { CompanyVat } from '@/components/erp/company-vat';
+import { PartyOrders } from '@/components/erp/party-orders';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
@@ -128,6 +130,8 @@ interface OrgForm {
   uid_number: string;
   vat_number: string;
   phone: string;
+  opening_hours: string;
+  maps_url: string;
   iban: string;
 }
 
@@ -144,6 +148,8 @@ function buildForm(s: CompanySettings): OrgForm {
     uid_number: s.uid_number ?? '',
     vat_number: s.vat_number ?? '',
     phone: s.phone ?? '',
+    opening_hours: s.opening_hours ?? '',
+    maps_url: s.maps_url ?? '',
     iban: s.iban ?? '',
   };
 }
@@ -201,6 +207,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
           street: v.street, street_nr: nn(v.street_nr),
           zip_code: v.zip_code, city: v.city, country: v.country,
           vat_number: nn(v.vat_number), phone: nn(v.phone),
+          opening_hours: nn(v.opening_hours), maps_url: nn(v.maps_url),
           iban: nn(v.iban), currency: v.currency,
         });
       }
@@ -248,9 +255,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
   const legal = own && record.object_id != null && (
-    <TodoAt part="dokumente" objectId={record.object_id}>
-      <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
-    </TodoAt>
+    <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
   );
   /** **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der Person; gepflegt wird sie dort. An einer fremden
    *  Firma steht die Kachel neben den Stammdaten, an einer eigenen in voller Breite. */
@@ -322,6 +327,11 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
           <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
         )}
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
+        {/* Es bestellt immer eine Person: bei genau einer ist «Für» vorbelegt, sonst wählt man sie im Entwurf. */}
+        {!own && record.object_id != null && (
+          <PartyOrders objectId={record.object_id} firm
+            party={base.people?.length === 1 ? base.people[0].object_id : null} />
+        )}
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
           <TileRow cols="7-5">
           {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
@@ -386,6 +396,13 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
                   placeholder="+41 44 000 00 00" required onEnter={saveNow} />
               )}
             </div>
+            {/* Beides liest die Website: für Besucher und für Google und Bing (`domain/opening`). */}
+            <Field name="opening_hours" label="Öffnungszeiten" value={form.opening_hours} onChange={str('opening_hours')}
+              placeholder="Mo–Fr 07:30–17:00" onEnter={saveNow}
+              info="So stehen sie auf der Website. Mehrere Zeiten mit Komma: «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»." />
+            <Field name="maps_url" label="Google-Maps-Profil" value={form.maps_url} onChange={str('maps_url')} type="url"
+              placeholder="https://maps.app.goo.gl/…" onEnter={saveNow}
+              info="In Google Maps das Profil öffnen, «Teilen», «Link kopieren». Daran erkennen Google und Bing, dass Website und Profil dieselbe Firma sind – mit der nächsten Auslieferung der Website." />
             {/* Website: abgeleitet aus dem Deployment, nicht editierbar. */}
             {own && <ReadField label="Website" link={base.website ?? undefined} value={base.website ? undefined : NOTHING} />}
           </Card>}
@@ -455,6 +472,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
       <HistoryCard objectId={company}>
         {(kind) => <Communication company={company} ownCompany={own} kind={kind} />}
       </HistoryCard>
+      {own && <RestMails of={{ company }} />}
     </>
   );
 }

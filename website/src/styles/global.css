@@ -257,8 +257,8 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 }
 
 /* Die Schemata bewegen sich ruhig: die Hälfte geht zurück; INEXXIO 365 zeigt erst die Kosten
-   ohne (unregelmässig, Ausfall rot), dann gleichen sich die Balken an (mit) und der Ausfall ist
-   «zahlen wir». Jede Bewegung beginnt, wenn das Schema ins Bild kommt (scripts/play.ts), läuft
+   ohne (unregelmässig, Ausfall rot), dann gleichen sich die Balken an (mit) und die Reparatur ist
+   «in der Rate». Jede Bewegung beginnt, wenn das Schema ins Bild kommt (scripts/play.ts), läuft
    zweimal und hält dann an (WCAG 2.2.2, keine Endlosschleife);
    danach und ohne Bewegung steht der Endzustand («mit») – er trägt die Aussage allein. */
   .gv-half { transform-box: fill-box; transform-origin: 0 50%; animation: gv-half 5s cubic-bezier(0.45, 0, 0.2, 1) 2; }

@@ -53,6 +53,10 @@ class Task:
     rule: str = "erp"
     #: Hinter einem Schloss (``services/viewers``): nur diese Personen – ``None``: offen.
     viewers: Optional[tuple[int, ...]] = None
+    #: Eine persönliche Mail: nur diese Personen – auch in der Übersicht des Admins steht sie nicht (U86).
+    personal: Optional[tuple[int, ...]] = None
+    #: Zuerst diese Personen: sie stehen im «An» – ``None``: wer es darf und kann.
+    asked: Optional[tuple[int, ...]] = None
     #: Nie diese Personen (Objektnummern) – die zweite Person ist nie, wer es tat (T3, T8, T9; E11).
     not_for: tuple[int, ...] = ()
     #: Die zweite Person (T3, T8, T9, Nachweis): der Admin kann es auch ohne die Fähigkeit – wie am Schritt selbst.
@@ -105,17 +109,24 @@ def source(fn: Source) -> Source:
     return fn
 
 
-def _messages(db: Session) -> list[Task]:
-    """Offene Nachrichten (``communication.open_threads``): von aussen → an der fremden Person,
-    «Büro»; intern an eine Mitarbeiterin → nur sie."""
+def _messages(db: Session, staff: list[UserProfile]) -> list[Task]:
+    """Offene Nachrichten (``communication.open_threads``): von aussen → an der fremden Person, «Büro» – oder wer von uns
+    im «An» steht; ist diese Person heute abwesend, wieder alle. Persönlich → nur diese Personen; intern an eine
+    Mitarbeiterin → nur sie."""
     from . import communication
+    people = {p.object_id: p for p in staff}
     out: list[Task] = []
     for t in communication.open_threads(db):
-        locked = "" if t.viewers is None else ":" + _hash(",".join(map(str, t.viewers)))
-        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}{locked}", object_id=t.place,
+        asked = t.asked
+        if asked is not None and t.personal is None and all(_away(db, people[i]) for i in asked if i in people):
+            asked = None
+        # Der Schlüssel folgt der Nachricht, nicht der Abwesenheit – sonst endete eine genommene Aufgabe über Nacht.
+        extra = "".join(f":{mark}{_hash(','.join(map(str, who)))}" for mark, who in (
+            ("", t.viewers), ("p", t.personal), ("a", t.asked if t.personal is None else None)) if who is not None)
+        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}{extra}", object_id=t.place,
                         part="kommunikation", since=t.at,
-                        competence=None if t.only else comp.COMMUNICATION, only=t.only,
-                        viewers=t.viewers))
+                        competence=None if t.only or asked else comp.COMMUNICATION, only=t.only,
+                        viewers=t.viewers, personal=t.personal, asked=asked))
     return out
 
 
@@ -128,6 +139,22 @@ def _held(db: Session) -> list[Task]:
     return [Task(key=f"held:{g[-1].id}", object_id=g[0].company, part="aussortiert",
                  since=g[-1].at, competence=comp.COMMUNICATION)
             for g in spam.by_sender(spam.open_held(db))]
+
+
+def _mailboxes(db: Session) -> list[Task]:
+    """►► **Ein Postfach, dessen Verbindung abgelaufen ist** – an seiner Gesellschaft, für den Admin; ein persönliches an
+    der Person, nur für sie. ◄◄ Bis es neu verbunden ist, kommt keine Mail herein und keine hinaus; danach macht es
+    weiter, wo es aufhörte."""
+    from ..domain import communication as dc
+    from ..models import Mailbox
+    out: list[Task] = []
+    for mb in db.query(Mailbox).filter(Mailbox.is_active.is_(True), Mailbox.problem.isnot(None)):
+        person = dc.person_of(mb.channel)
+        oid = person or dc.company_of(mb.channel)
+        if oid is not None:
+            out.append(Task(key=f"mailbox:{oid}", object_id=oid, part="kommunikation", competence=None, only=person,
+                            rule="erp" if person else "mailbox.connect", since=mb.synced_at or mb.created_at))
+    return out
 
 
 def _proposals(db: Session) -> list[Task]:
@@ -267,7 +294,7 @@ def _companies(db: Session) -> list[Task]:
                                 rule="admin"))
             newer = legal.outdated(db, c, kind)
             if newer is not None:
-                # Eine neue Fassung der Vorlage gilt (z. B. AGB mit Ziff. 12.2 ab 1.1.2027): «Aus Vorlage».
+                # Eine neue Fassung der Vorlage gilt (z. B. AGB vom 24.12.2026): «Aus Vorlage».
                 out.append(Task(key=f"legal:{c.object_id}:{kind}:{newer.isoformat()}", object_id=c.object_id,
                                 part="dokumente", since=start_of(newer), competence=None, rule="admin"))
         for found in holidays.holiday_tasks(db, c, today):
@@ -353,8 +380,9 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
 
 
 # Die Quellen der bleibenden Teile – je mit ihrer eigenen Form, hier auf ``Source`` gebracht.
-source(lambda db, staff, now: _messages(db))
+source(lambda db, staff, now: _messages(db, staff))
 source(lambda db, staff, now: _held(db))
+source(lambda db, staff, now: _mailboxes(db))
 source(lambda db, staff, now: _proposals(db))
 source(lambda db, staff, now: _unfiled(db))
 source(_own_people)
@@ -372,6 +400,8 @@ source(lambda db, staff, now: _leaving(db, staff))
 def may(person: UserProfile, task: Task) -> bool:
     """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz. ◄◄"""
     if task.viewers is not None and person.object_id not in task.viewers:
+        return False
+    if any(who is not None and person.object_id not in who for who in (task.personal, task.asked)):
         return False
     if person.object_id in task.not_for:
         return False
@@ -448,7 +478,7 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
     staff = staff_of(db)
     by_key = {t.key: t for t in collect(db, staff)}
     task = by_key.get(key)
-    if task is None or (task.viewers is not None and actor.object_id not in task.viewers):
+    if task is None or any(who is not None and actor.object_id not in who for who in (task.viewers, task.personal)):
         raise NotFound("Diese Aufgabe gibt es nicht mehr – sie ist erledigt.")
     _give(db, actor, task, _holders(db, by_key, staff).get(key, []), {p.object_id: p for p in staff})
 
@@ -585,14 +615,18 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     admin = policy.may(actor, "overview")
     shown: list[tuple[Task, str, bool, bool, bool, list[int]]] = []
     for t, at in _order(tasks, actor.object_id):
+        if t.personal is not None and actor.object_id not in t.personal:
+            continue            # eine persönliche Mail steht nirgends sonst – auch nicht in der Übersicht
         has = holders.get(t.key, [])
         mine = actor.object_id in has
         offered, _ = stand(db, actor, t, has, people)
-        orphan = (not has and t.only is None and t.viewers is None
+        orphan = (not has and t.only is None and t.viewers is None and t.personal is None
                   and not any(may(p, t) for p in staff))
         if mine or offered or orphan or admin:
             shown.append((t, at.why, mine, offered, orphan, has if admin else []))
     names = record_labels.labels(db, {t.object_id for t, *_ in shown} | {h for *_, has in shown for h in has})
+    from . import viewers
+    sign = viewers.signs(db, [t for t, *_ in shown])
     out: list[TaskMark] = []
     for t, why, mine, offered, orphan, has in shown:
         record = names.get(t.object_id)
@@ -600,7 +634,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
                             what=task_words.word(t.key, t.part, t.name), what_many=task_words.many(t.key, t.part),
                             type=record.type if record else None,
                             name=record.name if record else None,
-                            mine=mine, offered=offered, orphan=orphan, holders=has,
+                            mine=mine, offered=offered, orphan=orphan, holders=has, **sign(t),
                             holder_names=[names[h].name or "" for h in has if h in names]))
     return TasksOut(mine=next((m for m in out if m.mine), None), visible=out)
 

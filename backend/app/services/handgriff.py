@@ -145,10 +145,10 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         # Das Gespräch selbst, die Anmeldung von Claude, der Zugang einer Person (Passkeys,
         # Verbindungen) und Onshape (ein fremder Dienst, gelesen beim Wählen eines
         # Teils am Artikel; «Nummer nach Onshape» an einer Fassung geht nach
-        # aussen und lässt sich nicht proben) sind keine Handlungen der KI.
+        # aussen und lässt sich nicht proben) sind keine Handlungen der KI; «Übrige Mails» liest nur die Person.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
                                                "routers.passkey", "routers.onshape",
-                                               "routers.dictation")) \
+                                               "routers.dictation", "routers.mail_rest")) \
                 or c.path.endswith("/onshape"):
             continue
         # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.

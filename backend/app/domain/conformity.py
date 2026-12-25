@@ -23,6 +23,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable, Optional
 
 from .errors import Invalid
+from .tongue import say
 from .words import either
 
 #: Ab diesem Tag gilt das neue Recht (MaschV Art. 14). Vorher erstellt das ERP keine Erklärung.
@@ -118,8 +119,9 @@ def paper_for(case: Optional[dict[str, Any]], day: date, delivered: bool = False
 # ─── Die Angaben der Maschine ───────────────────────────────────────────────────────────────────────
 
 #: Weitere Erlasse auf derselben Erklärung (Art. 21 Abs. 3): Wort, EU, Schweiz.
-MACHINES = ("Verordnung (EU) 2023/1230 über Maschinen (ABl. L 165 vom 29.6.2023, S. 1, berichtigt in ABl. L 169 vom 4.7.2023, S. 35)",
-            "Maschinenverordnung (MaschV) vom 4. Dezember 2026, SR 819.14")
+_UNION = "Verordnung (EU) 2023/1230 über Maschinen (ABl. L 165 vom 29.6.2023, S. 1, berichtigt in ABl. L 169 vom 4.7.2023, S. 35)"
+#: Das Maschinenrecht: der Union, und der Schweiz (es verweist auf das der Union).
+MACHINES = (_UNION, f"Maschinenverordnung (MaschV) vom 4. Dezember 2026, SR 819.14, in Verbindung mit der {_UNION}")
 ACTS = {
     "emc": ("Elektromagnetische Verträglichkeit", "Richtlinie 2014/30/EU (ABl. L 96 vom 29.3.2014, S. 79)",
             "Verordnung über die elektromagnetische Verträglichkeit (VEMV), SR 734.5"),
@@ -216,10 +218,10 @@ def acts_of(data: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Die Zeilen unter Nummer 6: das Recht der EU (nur, wenn die Maschine dorthin geht) und das der Schweiz (immer; es
     verweist auf die Verordnung der EU). Was von Hand dazukommt, steht beim Recht, das gilt."""
     acts, more = [ACTS[a] for a in data.get("acts") or []], list(data.get("more_acts") or [])
-    swiss = [f"{MACHINES[1]}, in Verbindung mit der {MACHINES[0]}", *(a[2] for a in acts)]
+    swiss = [say(MACHINES[1]), *(say(a[2]) for a in acts)]
     if not data.get("eu"):
         return [], [*swiss, *more]
-    return [MACHINES[0], *(a[1] for a in acts), *more], swiss
+    return [say(MACHINES[0]), *(say(a[1]) for a in acts), *more], swiss
 
 
 # ─── Normen ─────────────────────────────────────────────────────────────────────────────────────────
@@ -268,7 +270,9 @@ POINTS: tuple[Point, ...] = (
     Point("overload", "Überlastsicherung", "Wie sie eingestellt und geprüft ist (Pflicht ab 1000 kg oder 40'000 Nm).", must=True,
           when=heavy),
     Point("load", "Lastprobe", "Protokoll mit den gehobenen Lasten, nach der Montage.", must=True, when=lambda d: bool(d.get("lifts"))),
-    Point("manual", "Betriebsanleitung", "In der Sprache des Kunden, mit Wartung und Restrisiken.", must=True, draft="manual"),
+    Point("manual", "Betriebsanleitung", "In der Amtssprache am Einsatzort, in der EU in der Sprache, die der Staat verlangt. In der Schweiz "
+          "stehen ihre Warnhinweise auf Deutsch, Französisch und Italienisch, oder als klare Symbole. Mit Wartung und Restrisiken.", must=True,
+          draft="manual"),
     Point("plate", "Typenschild", "Ein Foto des montierten Schilds: Firma, Anschrift, Website, E-Mail, Typ, Seriennummer, Baujahr, "
           "Tragfähigkeit; bei fahrenden Maschinen Gewicht und Leistung.", must=True),
     Point("book", "Kranbuch", "Pflicht ab 1000 kg oder 40'000 Nm mit motorischem Hubwerk, wenn der Haken seitlich fährt. Liegt es beim "

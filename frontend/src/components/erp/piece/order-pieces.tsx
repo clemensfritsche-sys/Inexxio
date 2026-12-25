@@ -51,7 +51,7 @@ export function OrderPieces({ order }: { order: number }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <ObjectSelect label="Stück greifen" value={piece} onChange={(id) => { setPiece(id); grip.setError(null); }}
-              find={findPiece} kind="object" placeholder="Nummer, Artikel oder scannen" scanLabel="Stück" />
+              find={findPiece} kind="object" placeholder="Nummer, Bezeichnung, Artikel oder scannen" scanLabel="Stück" />
           </div>
           <Steady>
             <ActionButton icon={Hand} label="Greifen" tone="primary" height={ACT_H.main}

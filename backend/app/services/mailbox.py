@@ -6,7 +6,8 @@ Drei Dinge, und jedes an genau einer Stelle:
   mit dauerhaftem Zugang. **Jede eigene Gesellschaft hat eines** (``c<Objektnummer>``),
   und ►►► **ihre Kontakt-E-Mail IST seine Adresse** ◄◄◄ – gesetzt allein durch das
   Verbinden, geleert allein durch das Trennen. Verbunden am **Firmen-Datensatz** (nur ein
-  Admin). **Persönliche Postfächer gibt es nicht.**
+  Admin). **Jede Person im ERP** verbindet dazu ihr eigenes (``u<Objektnummer>``), nur sie selbst und nur
+  unter ihrer E-Mail. Wer eine Mail sieht, sagt ``services/mail_place``.
 * **Abgleichen** (``sync_all``): neue Mails seit dem letzten Stand (Gmail ``history``)
   werden zu Nachrichten. Der Absender wird einer Person zugeordnet – **unbekannte werden
   angelegt** (ohne Anmeldekonto: meldet sie sich später mit dieser Adresse an, übernimmt
@@ -27,26 +28,28 @@ import hashlib
 import time
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import formataddr, getaddresses, parseaddr
+from email.utils import formataddr, parseaddr
 from typing import Any, Optional
 from urllib.parse import urlencode
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import func, or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import any_, func, or_, select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from ..core.actor import act
 from ..core import outside, signed
 from ..core.config import get_settings
 from ..domain import communication as dc
-from ..models import Mailbox, Message, MessageParty, UserProfile
+from ..models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
 from .people import by_email, by_object_id, ensure, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
-from . import login_link
-from .mail_parse import MAX_BODY, NEVER, Bounce, _attachments, _bulk, _parts, bounce, text_and_quote
+from . import login_link, mail_place
+from .mail_place import MANY as MANY
+from .mail_parse import (MAX_BODY, NEVER, Bounce, _attachments, _parts, answered_ids, auto_reply, belongs, bounce,
+                         text_and_quote)
 from ..core import report
 from ..core import clock
 
@@ -56,7 +59,7 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 #: ``gmail.modify`` statt ``readonly``: erledigt im ERP heisst gelesen im Postfach
 #: (``_mark_read``) – dafür muss das ERP das Label «UNREAD» entfernen dürfen.
-#: ``userinfo.profile`` braucht heute nichts mehr (das Bild der Unterschrift ist fest, ``mail_layout.SIGNET``);
+#: ``userinfo.profile`` braucht heute nichts (das Foto der Unterschrift kommt aus der Anmeldung, ``services/portrait``);
 #: bestehende Verbindungen tragen es.
 SCOPES = ("https://www.googleapis.com/auth/gmail.modify "
           "https://www.googleapis.com/auth/gmail.send "
@@ -94,6 +97,17 @@ def company(db: Session, channel: str):
     return c if c is not None and c.is_own else None
 
 
+def firm_of(db: Session, channel: str):
+    """Die Gesellschaft, in deren Namen aus diesem Postfach geschrieben wird – hinter einem persönlichen die eigene
+    der Person, sonst der Betreiber."""
+    if dc.person_of(channel) is None:
+        return company(db, channel)
+    from .sites import by_object_id as firm, find_operator
+    who = by_object_id(db, dc.person_of(channel))
+    own = firm(db, who.company_object_id) if who is not None and who.company_object_id else None
+    return own if own is not None and own.is_own else find_operator(db)
+
+
 def company_address(db: Session, channel: str) -> str:
     """Die Adresse eines Unternehmens-Postfachs = die Kontakt-E-Mail seiner Gesellschaft."""
     c = company(db, channel)
@@ -123,17 +137,17 @@ def address_of(db: Session, channel: str) -> str:
     """Die Adresse hinter einem Mail-Kanal – angezeigt als sein Name."""
     if dc.company_of(channel) is not None:
         return company_address(db, channel)     # leer = (noch) kein Postfach verbunden
+    if (person := dc.person_of(channel)) is not None:
+        box = active(db, channel)
+        who = by_object_id(db, person)
+        return box.address if box is not None else normalize_email(who.email if who else "")
     return channel
 
 
-def _ours(db: Session) -> dict[str, Optional[int]]:
-    """Eigene Adresse → die Gesellschaft, die dahinter schreibt (Objektnummer). **Was von
-    einer eigenen Adresse hinausgeht, schreibt die Gesellschaft** – nicht der Mensch, der
-    das Postfach verbunden hat; wer es in Gmail tippte, weiss das ERP nicht."""
-    out: dict[str, Optional[int]] = dict(_company_addresses(db))
-    for mb in db.query(Mailbox).filter(Mailbox.is_active.is_(True)).all():
-        out[mb.address] = dc.company_of(mb.channel)
-    return out
+def _ours(db: Session) -> mail_place.Own:
+    """Unsere Adressen (``mail_place.own``). **Was von der Adresse einer Gesellschaft hinausgeht, schreibt die
+    Gesellschaft** – wer es in Gmail tippte, weiss das ERP nicht; was von einer persönlichen, schreibt die Person."""
+    return mail_place.own(db, _company_addresses(db))
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +155,10 @@ def _ours(db: Session) -> dict[str, Optional[int]]:
 # ---------------------------------------------------------------------------
 
 def may_connect(actor: UserProfile, channel: str) -> bool:
-    """Ein Postfach gibt es nur je eigener Gesellschaft – und verbinden darf es ein Admin."""
+    """Das einer Gesellschaft verbindet ein Admin, das persönliche nur die Person selbst."""
+    person = dc.person_of(channel)
+    if person is not None:
+        return policy.is_staff(actor) and actor.object_id == person
     return dc.company_of(channel) is not None and policy.may(actor, "mailbox.connect")
 
 
@@ -152,7 +169,8 @@ def _assert_may(db: Session, actor: UserProfile, channel: str) -> None:
         raise NotFound(f"«{dc.company_of(channel)}» ist keine eigene "
                                         f"Gesellschaft – nur sie hat ein Postfach.")
     if not may_connect(actor, channel):
-        raise Forbidden("Das Postfach einer Gesellschaft verbindet ein Admin.")
+        raise Forbidden("Ein persönliches Postfach verbindet nur die Person selbst."
+                        if dc.person_of(channel) is not None else "Das Postfach einer Gesellschaft verbindet ein Admin.")
 
 
 def _redirect_uri() -> str:
@@ -163,7 +181,7 @@ def connect_url(db: Session, channel: str, actor: UserProfile) -> str:
     if not ready():
         raise NotFound("Es ist keine Postfach-Anbindung eingerichtet.")
     _assert_may(db, actor, channel)
-    hint = company_address(db, channel)
+    hint = address_of(db, channel)
     state = signed.sign({"c": channel, "a": actor.object_id}, STATE_PURPOSE, STATE_TTL)
     return AUTH_URL + "?" + urlencode({
         "client_id": get_settings().google_client_id, "redirect_uri": _redirect_uri(),
@@ -225,6 +243,9 @@ def _store(db: Session, channel: str, actor: UserProfile, address: str, refresh:
     zugleich **die Kontakt-E-Mail der Gesellschaft** (die eine Schreibstelle dafür)."""
     if not address:
         return "Google hat keine Adresse genannt – bitte erneut verbinden."
+    if dc.person_of(channel) is not None and address != (mine := normalize_email(actor.email)):
+        return (f"Bei Google angemeldet war «{address}», Ihre Adresse im ERP ist «{mine}» – bitte mit dieser Adresse "
+                f"verbinden.")
     other = db.query(Mailbox).filter(Mailbox.address == address, Mailbox.channel != channel,
                                      Mailbox.is_active.is_(True)).first()
     firm = company(db, channel)
@@ -263,8 +284,12 @@ def disconnect(db: Session, channel: str, actor: UserProfile) -> None:
     firm = company(db, channel)
     if firm is not None:
         _contact(db, firm, "", actor)
-    if mb is None:
-        return
+    if mb is not None:
+        _drop(db, mb)
+
+
+def _drop(db: Session, mb: Mailbox) -> None:
+    """Die Verbindung kappen – bei uns sofort, bei Google nach dem Speichern."""
     mb.is_active = False
     token = _open(mb.token)
     db.flush()
@@ -326,8 +351,8 @@ def _over(deadline: Optional[float]) -> bool:
 
 
 def sync_all(db: Session, *, deadline: Optional[float] = None) -> tuple[int, int]:
-    """Alle verbundenen Postfächer abgleichen und Fälliges senden. Gibt die Zahl neuer
-    und die Zahl versendeter Nachrichten zurück. Ein Postfach, das gerade ein anderer
+    """Alle verbundenen Postfächer abgleichen und Fälliges senden – das am längsten nicht abgeglichene zuerst,
+    gespeichert je Postfach. Gibt die Zahl neuer und die Zahl versendeter Nachrichten zurück. Ein Postfach, das gerade ein anderer
     abgleicht, wird übersprungen (``SKIP LOCKED``) – zwei Instanzen holen dieselbe Mail nie
     gleichzeitig. «Wir» (``_ours``) und die Zugangs-Tokens gelten für den ganzen Lauf.
 
@@ -340,26 +365,49 @@ def sync_all(db: Session, *, deadline: Optional[float] = None) -> tuple[int, int
     Lauf, bevor sie abläuft. ◄◄◄"""
     if not ready():
         return 0, 0
-    boxes = (db.query(Mailbox)
-             .filter(Mailbox.is_active.is_(True), Mailbox.problem.is_(None))
-             .with_for_update(skip_locked=True).all())
     new = 0
     ours = _ours(db)
     tokens: dict[int, Optional[str]] = {}
-    for mb in boxes:
+    ids = [i for (i,) in db.query(Mailbox.id).filter(Mailbox.is_active.is_(True), Mailbox.problem.is_(None))
+           .order_by(Mailbox.synced_at.asc().nullsfirst(), Mailbox.id)]
+    for box_id in ids:
         if _over(deadline):
             break
-        watch(db, mb, tokens)
-        try:        # ein gestörtes Postfach hält die übrigen und den Versand nicht auf
-            with db.begin_nested():
-                new += _sync_one(db, mb, ours, tokens, deadline)
-                if not _over(deadline):     # sonst holt es der nächste Lauf nach
-                    _mark_read(db, mb, tokens)
-        except Exception as exc:
-            report.warn(f"MAILBOX sync {mb.channel} failed: {exc!r}")
+        new += _sync_box(db, box_id, ours, tokens, deadline)
+        db.commit()         # je Postfach: was geholt ist, steht – auch wenn das nächste scheitert
     sent = send_due(db, tokens, deadline)
     db.commit()
     return new, sent
+
+
+def _sync_box(db: Session, box_id: int, ours: mail_place.Own, tokens: dict[int, Optional[str]],
+              deadline: Optional[float]) -> int:
+    """Ein Postfach abgleichen – gesperrt, solange es läuft; ein gestörtes hält die übrigen nicht auf."""
+    mb = (db.query(Mailbox).filter(Mailbox.id == box_id, Mailbox.is_active.is_(True), Mailbox.problem.is_(None))
+          .with_for_update(skip_locked=True).first())
+    if mb is None or _left(db, mb):
+        return 0
+    watch(db, mb, tokens)
+    new = 0
+    try:
+        with db.begin_nested():
+            new = _sync_one(db, mb, ours, tokens, deadline)
+            if not _over(deadline):     # sonst holt es der nächste Lauf nach
+                _mark_read(db, mb, tokens)
+    except Exception as exc:
+        report.warn(f"MAILBOX sync {mb.channel} failed: {exc!r}")
+        return 0
+    return new
+
+
+def _left(db: Session, mb: Mailbox) -> bool:
+    """►► **Wer nicht mehr im ERP arbeitet, dessen Postfach holt nichts mehr ab** – es wird getrennt. ◄◄ An dieser einen
+    Stelle, gleich, ob der Austritt oder der Admin den Zugang nahm."""
+    person = dc.person_of(mb.channel)
+    if person is None or policy.is_staff(by_object_id(db, person)):
+        return False
+    _drop(db, mb)
+    return True
 
 
 def watch(db: Session, mb: Mailbox,
@@ -402,6 +450,9 @@ def push(db: Session, address: str) -> int:
           .with_for_update(skip_locked=True).first())
     if mb is None:
         return 0
+    if _left(db, mb):
+        db.commit()
+        return 0
     tokens: dict[int, Optional[str]] = {}
     new = _sync_one(db, mb, _ours(db), tokens)
     _mark_read(db, mb, tokens)
@@ -409,7 +460,7 @@ def push(db: Session, address: str) -> int:
     return new
 
 
-def _sync_one(db: Session, mb: Mailbox, ours: dict[str, Optional[int]],
+def _sync_one(db: Session, mb: Mailbox, ours: mail_place.Own,
               tokens: Optional[dict[int, Optional[str]]] = None,
               deadline: Optional[float] = None) -> int:
     """Die neuen Mails eines Postfachs. **Eine Mail, die sich nicht verarbeiten lässt, hält
@@ -425,8 +476,7 @@ def _sync_one(db: Session, mb: Mailbox, ours: dict[str, Optional[int]],
         if _over(deadline):
             latest = None       # der Stand bleibt stehen – der nächste Lauf holt den Rest
             break
-        if db.query(Message.id).filter(Message.channel == mb.channel,
-                                       Message.gmail_id == gid).first():
+        if mail_place.at(db, mb.channel, gid) is not None:
             continue
         r = _get(token, f"messages/{gid}", format="full")
         if r.status_code == 404:
@@ -443,11 +493,13 @@ def _sync_one(db: Session, mb: Mailbox, ours: dict[str, Optional[int]],
 
 
 def _ingest_one(db: Session, mb: Mailbox, raw: dict[str, Any],
-                ours: dict[str, Optional[int]]) -> int:
+                ours: mail_place.Own) -> int:
     """Eine Mail in eigenem Savepoint – 1 = übernommen, 0 = übersprungen oder kaputt."""
     try:
         with db.begin_nested():
             return int(ingest(db, mb, raw, ours))
+    except OperationalError:        # die Datenbank, nicht die Mail (Sperre, Verbindung): der Stand bleibt, der nächste Lauf holt sie
+        raise
     except Exception as exc:        # eine kaputte Mail hält die übrigen nicht auf
         report.warn(f"MAILBOX skipped {mb.channel}/{raw.get('id')}: {exc!r}")
         return 0
@@ -463,26 +515,25 @@ def _mark_read(db: Session, mb: Mailbox,
     verbunden), bleibt alles, wie es ist – bis es neu verbunden wird."""
     from .communication import answered
     since = clock.utcnow() - MARK_WITHIN
-    msgs = db.query(Message).filter(
-        Message.channel == mb.channel, Message.gmail_id.isnot(None),
-        Message.read_marked.is_(False), Message.is_active.is_(True),
-        Message.at >= since).all()
-    if not msgs:
+    places = (db.query(MessageCopy).join(Message, Message.id == MessageCopy.message_id)
+              .filter(MessageCopy.channel == mb.channel, MessageCopy.read_marked.is_(False),
+                      Message.is_active.is_(True), Message.at >= since).all())
+    if not places:
         return
-    replied = answered(db, [m.id for m in msgs])     # einmal gefragt, nicht je Nachricht
-    done = [m for m in msgs if m.id in replied]
+    replied = answered(db, [c.message_id for c in places])     # einmal gefragt, nicht je Nachricht
+    done = [c for c in places if c.message_id in replied]
     token = _token(mb, tokens) if done else None
     if not token:
         return
     try:
         r = httpx.post(f"{API}/messages/batchModify", timeout=20,
                        headers={"Authorization": f"Bearer {token}"},
-                       json={"ids": [m.gmail_id for m in done], "removeLabelIds": ["UNREAD"]})
+                       json={"ids": [c.gmail_id for c in done], "removeLabelIds": ["UNREAD"]})
     except httpx.HTTPError:
         return
     if r.status_code in (200, 204):
-        for m in done:
-            m.read_marked = True
+        for c in done:
+            c.read_marked = True
         db.flush()
     else:
         report.warn(f"MAILBOX mark-read {mb.channel} failed: {r.status_code}")
@@ -527,7 +578,7 @@ def _new_ids(token: str, start: Optional[str], since: Optional[datetime] = None
     page: Optional[str] = None
     latest = start
     while True:
-        params: dict[str, Any] = {"startHistoryId": start, "historyTypes": "messageAdded"}
+        params: dict[str, Any] = {"startHistoryId": start, "historyTypes": ["messageAdded", "labelRemoved"]}
         if page:
             params["pageToken"] = page
         r = _get(token, "history", **params)
@@ -539,74 +590,126 @@ def _new_ids(token: str, start: Optional[str], since: Optional[datetime] = None
         latest = str(data.get("historyId") or latest)
         for h in data.get("history", []):
             ids += [a["message"]["id"] for a in h.get("messagesAdded", [])]
+            # Aus dem Spam geholt: beim Eintreffen übergangen, jetzt gehört sie dazu.
+            ids += [a["message"]["id"] for a in h.get("labelsRemoved", []) if "SPAM" in a.get("labelIds", [])]
         page = data.get("nextPageToken")
         if not page:
             return list(dict.fromkeys(ids)), latest
 
 
-def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
-           ours: Optional[dict[str, Optional[int]]] = None) -> bool:
-    """**Eine Gmail-Nachricht wird eine Nachricht.** ``False`` = übersprungen. Ein
-    unbekannter Absender oder Empfänger wird Person (``people.ensure``)."""
-    from .communication import write
+def ingest(db: Session, mb: Mailbox, raw: dict[str, Any], ours: Optional[mail_place.Own] = None, *,
+           wanted: bool = False) -> bool:
+    """**Eine Gmail-Nachricht wird eine Nachricht.** ``False`` = keine neue: übersprungen, oder sie steht schon da (dann
+    merkt sie sich auch dieses Postfach). Ein unbekannter Absender oder Empfänger wird Person (``people.ensure``).
+    ``wanted``: ein Mensch holt sie selbst («Ins ERP holen») – dann fragt niemand den Filter."""
     labels = set(raw.get("labelIds") or [])
     payload = raw.get("payload") or {}
     head = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
     ours = _ours(db) if ours is None else ours
     name, sender_addr = parseaddr(head.get("from", ""))
     sender_addr = normalize_email(sender_addr)
-    inbound = sender_addr not in ours
-    back = bounce(payload, head) if inbound and not labels & NEVER else None
-    if back is not None and _bounced(db, back):
+    if not sender_addr or labels & NEVER and not wanted:
+        return False
+    # Unser Postfach, das sie schrieb – was unter «Gesendet» liegt, ist von uns, gleich mit welcher Adresse («Senden als»).
+    writer = ours.channel_of(sender_addr) or (mb.channel if "SENT" in labels else None)
+    if writer is None and (back := bounce(payload, head)) is not None and _bounced(db, back):
         return False        # der Rückläufer selbst wird keine Nachricht – er steht an der Mail
-    if labels & NEVER or not sender_addr or (inbound and _bulk(labels, head, sender_addr)):
-        return False
+    refs = answered_ids(head)
     rfc = (head.get("message-id") or "").strip()[:255] or None
-    if rfc and db.query(Message.id).filter(Message.rfc_id == rfc).first():
+    known = db.query(Message).filter(Message.rfc_id == rfc).first() if rfc else None
+    box = dc.person_of(mb.channel)
+    gone: set[int] = set()
+    if known is not None and not known.is_active and not known.outgoing and (
+            wanted or (known.personal and box not in known.personal)):
+        # Geleert, und jetzt geholt, oder sie liegt auch beim Haus oder bei jemand anderem: die Kennung ist frei für die
+        # neue Zeile – ohne die, die sie herausnahmen.
+        gone = set(known.personal or []) - {box}
+        known.rfc_id = None
+        db.flush()
+    elif known is not None:
+        if wanted or known.personal is None or box not in mail_place.unwilling(db, sender_addr, [box] if box else []):
+            _known(db, known, mb, raw, head, ours, writer)
         return False
-    if not inbound and _sent_by_us(db, mb.channel, raw.get("id")):
-        return False        # das ERP hat sie geschickt (``SENT``) – sie steht schon da oder soll nicht
+    if writer is None and not wanted and not _wanted(db, mb, labels, head, sender_addr, payload, refs):
+        return False
+    if writer is not None and not _ours_to_tell(db, mb, writer, raw, head, labels, wanted):
+        return False
     text, quote = text_and_quote(payload)
-    if not inbound and login_link.carries_code(text):
+    if writer is not None and login_link.carries_code(text):
         return False        # ein Anmeldelink, dessen Notiz ``SENT`` fehlt: er meldet jeden an, der ihn liest
     text, quote = login_link.without_code(text), login_link.without_code(quote)
-    sender = (ensure(db, sender_addr, name).object_id if inbound
-              else ours.get(sender_addr) or dc.company_of(mb.channel))
-    roles = _recipients(db, head, ours)
+    who = mail_place.addressed(db, mb.channel, head, ours, sent=writer is not None)
+    if writer is not None:
+        who.house = who.house or (writer if dc.company_of(writer) is not None else None)
+        who.ours |= {p for p in (dc.person_of(writer),) if p}
+    else:
+        gone |= mail_place.unwilling(db, sender_addr, who.ours - {box})
+    who.ours -= gone
+    # An uns: was von aussen kam, und was eine Person von uns nur an uns schreibt (weitergeleitet, an eine Kollegin).
+    inbound = writer is None or (dc.person_of(writer) is not None and not who.to_outside
+                                 and bool(who.to_house or who.roles["to"]))
+    sender = (ensure(db, sender_addr, name).object_id if writer is None
+              else dc.person_of(writer) or dc.company_of(writer) or dc.company_of(mb.channel))
     msg = Message(
-        sender_object_id=sender, channel=mb.channel,
+        sender_object_id=sender, channel=who.house or mb.channel,
         subject=dc.subject_line(head.get("subject")) or dc.NO_SUBJECT,
         body=text[:MAX_BODY], quote=quote[:MAX_BODY] or None,
         at=datetime.fromtimestamp(int(raw.get("internalDate", 0)) / 1000, timezone.utc),
-        created_by=None, gmail_id=raw.get("id"), thread_id=raw.get("threadId"),
-        rfc_id=rfc, attachments=_attachments(payload) or None, inbound=inbound)
+        created_by=None, rfc_id=rfc, attachments=_attachments(payload) or None, inbound=inbound,
+        personal=who.personal, to_house=who.to_house)
+    return _take(db, mb, msg, who, raw, refs)
+
+
+def _take(db: Session, mb: Mailbox, msg: Message, who: mail_place.Addressed, raw: dict[str, Any],
+          refs: list[str]) -> bool:
+    """Schreiben, mit ihrem Ort – war ein paralleler Abgleich schneller, merkt sich seine Nachricht dieses Postfach."""
+    from .communication import write
+    rfc = msg.rfc_id
     try:
         with db.begin_nested():
-            write(db, msg, roles)
+            write(db, msg, who.roles, refs=refs, thread=(mb.channel, raw.get("threadId")))
+            mail_place.place(db, msg.id, mb.channel, raw.get("id"), raw.get("threadId"))
     except IntegrityError:
-        return False        # ein paralleler Abgleich war schneller – dieselbe Mail
+        there = db.query(Message).filter(Message.rfc_id == rfc).first() if rfc else None
+        if there is not None:
+            mail_place.also_here(db, there, mb.channel, raw, who)
+        return False
     return True
 
 
-#: Eine Mail an mehr Empfänger legt keine Personen an – verknüpft werden die, die es schon gibt.
-MANY = 20
+def _known(db: Session, msg: Message, mb: Mailbox, raw: dict[str, Any], head: dict[str, str], ours: mail_place.Own,
+           writer: Optional[str]) -> None:
+    """Dieselbe Mail in einem weiteren Postfach (oder im selben noch einmal)."""
+    if msg.is_active:
+        mail_place.also_here(db, msg, mb.channel, raw,
+                             mail_place.addressed(db, mb.channel, head, ours, sent=writer is not None))
 
 
-def _recipients(db: Session, head: dict[str, str], ours: dict[str, Optional[int]]) -> dict[str, list[int]]:
-    """An und Cc als Personen – ohne unsere eigenen Adressen; eine unbekannte wird Person, ausser es sind mehr als
-    ``MANY``."""
-    found = {role: [(normalize_email(a), n) for n, a in getaddresses([head.get(role, "")])] for role in ("to", "cc")}
-    found = {role: [(a, n) for a, n in pairs if a and "@" in a and a not in ours] for role, pairs in found.items()}
-    count = len({a for pairs in found.values() for a, _ in pairs})
-    roles: dict[str, list[int]] = {"to": [], "cc": [], "bcc": [], "about": []}
-    for role, pairs in found.items():
-        for addr, name in pairs:
-            person = ensure(db, addr, name) if count <= MANY else by_email(db, addr)
-            if person is not None and person.object_id:
-                roles[role].append(person.object_id)
-    if count > MANY:
-        report.info(f"MAILBOX mail to {count} addresses: only known people linked")
-    return roles
+def _wanted(db: Session, mb: Mailbox, labels: set[str], head: dict[str, str], addr: str, payload: dict[str, Any],
+            refs: list[str]) -> bool:
+    """Gehört eine Mail von aussen ins ERP? Zuerst, was über den Absender entschieden ist, dann die Regel."""
+    decided = mail_place.decision(db, mb.channel, addr)
+    if decided is not None:
+        return decided
+    return belongs(labels, head, addr, payload, answer=_answers_us(db, refs), known=by_email(db, addr) is not None)
+
+
+def _ours_to_tell(db: Session, mb: Mailbox, writer: str, raw: dict[str, Any], head: dict[str, str], labels: set[str],
+                  wanted: bool) -> bool:
+    """Eine Mail von uns kommt aus dem Postfach herein, in dem sie unter «Gesendet» liegt («Senden als»: nicht immer das
+    ihrer Adresse) – aus einem anderen nur, wenn jenes gerade nicht abholt oder ein Mensch sie holt. Nie: was das ERP
+    selbst schickte (steht schon da), und eine selbsttätige Antwort."""
+    if _sent_by_us(db, mb.channel, raw.get("id")):
+        return False
+    if wanted:
+        return True
+    return not auto_reply(head) and ("SENT" in labels or writer == mb.channel or usable(db, writer) is None)
+
+
+def _answers_us(db: Session, refs: list[str]) -> bool:
+    """Antwortet eine Mail mit diesen Kennungen auf eine, die von uns hinausging?"""
+    return bool(refs) and db.query(Message.id).filter(
+        Message.rfc_id.in_(refs), Message.inbound.is_(False)).first() is not None
 
 
 def _bounced(db: Session, back: Bounce) -> bool:
@@ -625,7 +728,7 @@ def _bounced(db: Session, back: Bounce) -> bool:
             Log.event == "mail.bounced", Log.table_name == "messages",
             Log.row_key == str(msg.id)).first() is not None:
         return True
-    log.event(db, "mail.bounced", msg.sender_object_id,
+    log.event(db, "mail.bounced", None if msg.personal else msg.sender_object_id,
               {"recipients": back.recipients, "reason": back.reason},
               table="messages", row=msg.id)
     whom = f" an {back.recipients}" if back.recipients else ""
@@ -651,24 +754,40 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
         token = str(item["url"]).rsplit("/", 1)[-1]
         att = korb.get_by_token(db, token)
         return korb.bytes_of(att), att.mime, name
-    mb = usable(db, msg.channel)
-    token = _access(mb) if mb is not None and msg.gmail_id else None
+    token, gid = _where(db, msg)
     if token is None:
         raise Conflict(f"Der Anhang «{name}» liegt in Gmail – das Postfach ist gerade nicht verbunden.")
+    raw, mime = _file(token, gid, item)
+    return raw, mime, name
+
+
+def _where(db: Session, msg: Message) -> tuple[Optional[str], str]:
+    """Ein Ort, an dem die Mail gerade zu lesen ist: ``(Zugang, Gmail-Nummer)`` – zuerst das Postfach ihres Kanals."""
+    for c in sorted(mail_place.copies(db, [msg.id]).get(msg.id, []), key=lambda c: c.channel != msg.channel):
+        mb = usable(db, c.channel)
+        token = _access(mb) if mb is not None else None
+        if token:
+            return token, c.gmail_id
+    return None, ""
+
+
+def _file(token: str, gid: str, item: dict[str, Any]) -> tuple[bytes, str]:
+    """Die Bytes eines Anhangs und seine Sorte – ``item`` wie in ``messages.attachments``."""
+    name = str(item.get("name") or "Anhang")
     try:
-        full = _get(token, f"messages/{msg.gmail_id}", format="full").json()
+        full = _get(token, f"messages/{gid}", format="full").json()
         part = next((p for p in _parts(full.get("payload") or {}) if p.get("filename") and (
             p.get("partId") == item.get("part") if item.get("part") else p.get("filename") == name)),
             None)
         if part is None:
             raise NotFound(f"Den Anhang «{name}» gibt es in Gmail nicht mehr.")
         body = part.get("body") or {}
-        data = body.get("data") or (_get(token, f"messages/{msg.gmail_id}/attachments/"
+        data = body.get("data") or (_get(token, f"messages/{gid}/attachments/"
                                             f"{body.get('attachmentId')}").json().get("data") or "")
     except httpx.HTTPError:
         raise Unavailable(f"Gmail antwortet gerade nicht – «{name}» später öffnen.")
     raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-    return raw, str(part.get("mimeType") or item.get("mime") or "application/octet-stream"), name
+    return raw, str(part.get("mimeType") or item.get("mime") or "application/octet-stream")
 
 
 # ---------------------------------------------------------------------------
@@ -676,7 +795,10 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
 # ---------------------------------------------------------------------------
 
 def assert_may_send(db: Session, channel: str, sender: UserProfile) -> None:
-    """Hinaus geht nur, was ein verbundenes Postfach hat."""
+    """Hinaus geht nur, was ein verbundenes Postfach hat – und aus einem persönlichen schreibt nur die Person selbst."""
+    person = dc.person_of(channel)
+    if person is not None and (sender is None or sender.object_id != person or not policy.is_staff(sender)):
+        raise Forbidden("Von einer persönlichen Adresse schreibt nur die Person selbst.")
     if usable(db, channel) is None:
         raise Invalid(f"Das Postfach «{address_of(db, channel)}» ist nicht "
                                         f"verbunden – erst verbinden, dann senden.")
@@ -722,7 +844,7 @@ def send_due(db: Session, tokens: Optional[dict[int, Optional[str]]] = None,
     ids = [i for (i,) in db.query(Message.id).filter(
         Message.outgoing.is_(True), Message.is_active.is_(True),
         Message.at <= clock.utcnow(), Message.channel.in_(ready_boxes))
-        .order_by(Message.at, Message.id).limit(20)]
+        .order_by(Message.group_id.isnot(None), Message.at, Message.id).limit(20)]     # Rundschreiben zuletzt
     sent = 0
     for mid in ids:
         if _over(deadline):
@@ -758,7 +880,7 @@ def _failed(db: Session, msg: Message, reason: str) -> None:
     Nach ``MAX_ATTEMPTS`` gibt der Versand auf (``_give_up``)."""
     from ..models import Log
     from . import log
-    log.event(db, "mail.send_failed", msg.sender_object_id, {"reason": reason[:500]},
+    log.event(db, "mail.send_failed", None if msg.personal else msg.sender_object_id, {"reason": reason[:500]},
               table="messages", row=msg.id)
     mine = (Log.table_name == "messages", Log.row_key == str(msg.id))
     since = db.query(func.max(Log.id)).filter(Log.event == "mail.resend", *mine).scalar() or 0
@@ -773,7 +895,7 @@ def _give_up(db: Session, msg: Message, reason: str) -> None:
     Verlauf steht unter ihrem Betreff eine interne Nachricht mit dem Grund (``_tell_writer``)."""
     from . import log
     msg.outgoing = False
-    log.event(db, "mail.gave_up", msg.sender_object_id, {"reason": reason[:500]},
+    log.event(db, "mail.gave_up", None if msg.personal else msg.sender_object_id, {"reason": reason[:500]},
               table="messages", row=msg.id)
     _tell_writer(db, msg, f"Diese Mail ging nach {MAX_ATTEMPTS} Versuchen nicht hinaus: {reason} "
                           f"Bitte prüfen und neu senden.")
@@ -792,7 +914,7 @@ def _tell_writer(db: Session, msg: Message, body: str) -> None:
     about = [p.object_id for p in db.query(MessageParty).filter(
         MessageParty.message_id == msg.id, MessageParty.role.in_(("to", "cc", "bcc"))).all()]
     note = Message(sender_object_id=to, channel="intern", subject=msg.subject, body=body,
-                   at=clock.utcnow(), created_by=None)
+                   at=clock.utcnow(), created_by=None, viewers=msg.viewers, personal=msg.personal)
     write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
 
 
@@ -805,6 +927,7 @@ def send(db: Session, msg: Message,
     ►►► **Ein Newsletter fragt die Einwilligung beim Senden noch einmal** ◄◄◄ – wer sich
     zwischen Schreiben und Senden abgemeldet hat, bekommt ihn nicht: die Nachricht wird
     zurückgezogen (Soft-Delete), sie ging ja nie hinaus."""
+    from . import communication, sending
     if msg.newsletter and not _consents(db, msg):
         msg.outgoing, msg.is_active = False, False
         db.flush()
@@ -813,27 +936,58 @@ def send(db: Session, msg: Message,
     token = _token(mb, tokens) if mb is not None else None
     if not token:
         return False
+    if (gone := _went_out(db, msg)) is not None:
+        msg.outgoing = False        # draussen ist sie schon – nur das Speichern danach scheiterte
+        mail_place.place(db, msg.id, msg.channel, gone)
+        return False
+    lost = sending.address_problem(db, communication._roles(db, [msg.id])[msg.id])
+    if lost:                    # die Adresse wurde seit dem Schreiben geleert
+        _failed(db, msg, lost[1])
+        return False
     parent = _parent(db, msg)
     mime = _mime(db, mb, msg, parent)
     body: dict[str, Any] = {"raw": base64.urlsafe_b64encode(mime.as_bytes()).decode()}
-    if parent is not None and parent.channel == msg.channel and parent.thread_id:
-        body["threadId"] = parent.thread_id
-    # Doppelt ginge sie nur, stürbe der Dienst zwischen Gmails Antwort und dem Speichern (wenige
-    # Millisekunden, ``send_due`` speichert gleich danach). Nachfragen kann man Gmail nicht: es
-    # kennt die Mail erst unter seiner eigenen Kennung (das frühere ``rfc822msgid:`` fand nie etwas).
+    if parent is not None and (thread := next((c.thread_id for c in mail_place.copies(db, [parent.id]).get(parent.id, [])
+                                               if c.channel == msg.channel and c.thread_id), None)):
+        body["threadId"] = thread
+    # Doppelt ginge sie nur, stürbe der Dienst zwischen Gmails Antwort und ``_note_sent`` (wenige
+    # Millisekunden). Nachfragen kann man Gmail nicht: es kennt die Mail erst unter seiner eigenen
+    # Kennung (das frühere ``rfc822msgid:`` fand nie etwas).
     sent, reason = _post(token, body, str(msg.id))
     if sent is None:
         _failed(db, msg, reason)
         return False
     # Ab hier IST die Mail draussen: nichts darf mehr werfen, sonst bliebe ``outgoing``
     # stehen und der nächste Abgleich schickte sie ein zweites Mal.
-    _note_sent(db, msg.channel, sent.get("id"))
+    _note_sent(db, msg.channel, sent.get("id"), msg.id)
     msg.outgoing = False
-    msg.gmail_id, msg.thread_id = sent.get("id"), sent.get("threadId")
-    msg.rfc_id = _gmail_message_id(token, sent.get("id"))
     msg.subject = msg.subject or mime["Subject"] or None
+    mail_place.place(db, msg.id, msg.channel, sent.get("id"), sent.get("threadId"))
     db.flush()
+    _keep_rfc(db, msg, _gmail_message_id(token, sent.get("id")))
     return True
+
+
+def _keep_rfc(db: Session, msg: Message, rfc: Optional[str]) -> None:
+    """Gmails Kennung an die gesendete Mail – im eigenen Savepoint: trägt sie schon eine andere Nachricht (dieselbe Mail,
+    aus einem zweiten Postfach abgeholt), bleibt der Versand trotzdem gespeichert."""
+    if rfc is None:
+        return
+    try:
+        with db.begin_nested():
+            msg.rfc_id = rfc
+            db.flush()
+    except IntegrityError:
+        db.refresh(msg)
+        report.warn(f"MAILBOX Message-ID of {msg.id} is already known")
+
+
+def _went_out(db: Session, msg: Message) -> Optional[str]:
+    """►► **Ging diese Mail schon hinaus?** – Gmails Nummer aus der Notiz ``SENT``, sonst ``None``. ◄◄ Die Notiz steht in
+    eigener Sitzung; scheitert danach das Speichern der Nachricht, wartet sie zwar noch, geht aber nie ein zweites Mal."""
+    from ..models import Log
+    return db.query(Log.payload["gmail_id"].astext).filter(
+        Log.event == SENT, Log.payload["message"].astext == str(msg.id)).limit(1).scalar()
 
 
 def _post(token: str, body: dict[str, Any], what: str
@@ -886,7 +1040,7 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
 SENT = "mail.sent"
 
 
-def _note_sent(db: Session, channel: str, gmail_id: Optional[str]) -> None:
+def _note_sent(db: Session, channel: str, gmail_id: Optional[str], message: Optional[int] = None) -> None:
     """Gmails Nummer **sofort** festhalten – in eigener Sitzung, gespeichert, bevor Gmail den
     Abgleich anstösst (Push kommt nach 1–2 s, die eigene Sitzung speichert erst danach).
     Scheitert es, ist die Mail trotzdem hinaus – gemeldet als Warnung; der Abgleich erkennt
@@ -900,7 +1054,8 @@ def _note_sent(db: Session, channel: str, gmail_id: Optional[str]) -> None:
     try:
         who = db.info.get(ACTOR_KEY) or {}
         act(s, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
-        log.event(s, SENT, None, {"channel": channel, "gmail_id": gmail_id})
+        log.event(s, SENT, None, {"channel": channel, "gmail_id": gmail_id,
+                                  **({"message": message} if message else {})})
         s.commit()
     except Exception as exc:        # die Mail ist draussen – das darf hier nicht mehr werfen
         s.rollback()
@@ -965,7 +1120,10 @@ def _thread(db: Session, msg: Message) -> list[Message]:
     if not people:
         return []
     involved = select(MessageParty.message_id).where(MessageParty.object_id.in_(people))
-    return (db.query(Message).filter(
+    # Eine Mail des Hauses nennt nie eine persönliche; eine persönliche nur, was ihre Schreiberin sieht.
+    seen = (Message.personal.is_(None) if msg.personal is None
+            else or_(Message.personal.is_(None), any_(Message.personal) == msg.sender_object_id))
+    return (db.query(Message).filter(seen,
         Message.id != msg.id, Message.is_active.is_(True), Message.rfc_id.isnot(None),
         Message.at <= msg.at, Message.topic == key,
         or_(Message.sender_object_id.in_(people), Message.id.in_(involved)))
@@ -999,7 +1157,7 @@ def _mime(db: Session, mb: Mailbox, msg: Message, parent: Optional[Message]) -> 
         mime["References"] = " ".join(m.rfc_id for m in _thread(db, msg) if m.rfc_id)
     # Gebaut beim Anlegen (``outbox.build``): ``html`` geht hinaus, ``body`` ist sein Inhalt.
     mime.set_content(layout.text(msg.subject or "", msg.body or "",
-                                 outbox.firm(db, msg.channel), signer))
+                                 outbox.firm(db, msg.channel), signer, lang=layout.language_of(msg.html)))
     mime.add_alternative(msg.html or "", subtype="html")
     return mime
 
@@ -1019,24 +1177,24 @@ def _unsubscribe(mime: EmailMessage, parties: list[MessageParty]):
 # Auskunft
 # ---------------------------------------------------------------------------
 
-def status(db: Session, actor: UserProfile, company_id: Optional[int] = None
+def status(db: Session, actor: UserProfile, company_id: Optional[int] = None, person_id: Optional[int] = None
            ) -> list[dict[str, Any]]:
-    """Das Postfach einer Gesellschaft (nur eine eigene hat eines) – mit Adresse, Zustand
-    und ob dieser Betrachter verbinden darf. Ohne Gesellschaft: keines."""
+    """Das Postfach einer eigenen Gesellschaft (``company_id``) oder das persönliche (``person_id``, nur die Person
+    selbst sieht es) – mit Adresse, Zustand und ob dieser Betrachter verbinden darf. Sonst: keines."""
     keys = [dc.company(company_id)] if (
         company_id is not None and company(db, dc.company(company_id))) else []
+    if person_id is not None and policy.is_staff(actor) and actor.object_id == person_id:
+        keys.append(dc.person(person_id))
     out = []
     for key in keys:
         mb = active(db, key)
         out.append({"channel": key, "address": address_of(db, key),
                     "connected": mb is not None and not mb.problem,
                     "problem": mb.problem if mb is not None else None,
-                    "may_connect": ready() and may_connect(actor, key)})
+                    "may_connect": ready() and may_connect(actor, key),
+                    "may_read": mb is not None and not mb.problem and may_connect(actor, key)})
     return out
 
 
-def gmail_url(address: str, msg: Message) -> Optional[str]:
-    ref = msg.thread_id or msg.gmail_id
-    if not ref:
-        return None
-    return f"https://mail.google.com/mail/?authuser={address}#all/{ref}"
+def gmail_url(address: str, copy: MessageCopy) -> str:
+    return f"https://mail.google.com/mail/?authuser={address}#all/{copy.thread_id or copy.gmail_id}"

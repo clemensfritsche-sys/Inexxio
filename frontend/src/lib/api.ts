@@ -471,9 +471,20 @@ class ApiClient {
     return this.call('post', '/api/v1/mcp/oauth/approve', { body: { r, allow } });
   }
 
-  /** **Ein Rechtstext, wie er heute gilt** (AGB · Datenschutz · Impressum) – als A4-Dokument. */
-  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum') {
-    return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind } });
+  /** **Ein Rechtstext, wie er heute gilt** (AGB · Datenschutz · Impressum) – als A4-Dokument, in der Sprache
+   *  der Seite, wenn es die Übersetzung gibt (`lang` der Antwort sagt es). */
+  publicLegal(kind: 'agb' | 'datenschutz' | 'impressum', lang: string) {
+    return this.call('get', '/api/v1/public/legal/{kind}', { path: { kind }, query: { lang } });
+  }
+
+  /** **Ein Papier als PDF, bereit zum Öffnen** (`pdf_url`) – erst geholt: scheitert es, ist es ein Fehler wie jeder
+   *  andere. Zurück kommt die Adresse, unter der der Browser die Datei gleich noch einmal bekommt und selbst ablegt. */
+  async readyPdf(url: string): Promise<string> {
+    const at = assetUrl(url);
+    const response = await reach(at, {});
+    if (!response.ok) throw new ApiError('PDF nicht erstellt', response.status);
+    await response.arrayBuffer();
+    return at;
   }
 
   // ─── Öffentliche Einstellungen ─────────────────────────────────────────────
@@ -566,10 +577,11 @@ class ApiClient {
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
                   signers?: number[], contract?: number,
                   reference?: In<'post', '/api/v1/erp/documents/compose'>['reference'],
-                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine']) {
-    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine };
-    // Risikobeurteilung und Anleitung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
-    if (machine && turns?.length) {
+                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine'],
+                  more: Pick<In<'post', '/api/v1/erp/documents/compose'>, 'language' | 'refs' | 'translate'> = {}) {
+    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine, ...more };
+    // Ein Papier für die Maschine und eine Übersetzung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
+    if ((machine || more.translate) && turns?.length) {
       return this.talkDoor().then((base) => this.request<Res<'post', '/api/v1/erp/documents/compose'>>(
         '/api/v1/erp/documents/compose', { method: 'POST', body: JSON.stringify(body) }, 'json', base));
     }
@@ -996,14 +1008,50 @@ class ApiClient {
       { path: { object_id: company }, query: { year }, body });
   }
 
+  /** Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede, Gruss, wie sie hinausgeht. */
+  mailLetter(channel: string, to: number[], documents: number[], order?: number) {
+    return this.call('get', '/api/v1/erp/messages/letter', { query: { channel, to, documents, order } });
+  }
+
   messageChannels(req?: Req) {
     return this.call('get', '/api/v1/erp/messages/channels', {}, req);
   }
 
-  /** Das Postfach einer eigenen Gesellschaft – Adresse, Zustand, darf ich verbinden?
-   *  Persönliche Postfächer gibt es nicht. */
-  mailboxes(company: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/messages/mailboxes', { query: { company } }, req);
+  /** Das Postfach einer eigenen Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden, darf
+   *  ich die übrigen Mails lesen? */
+  mailboxes(of: { company?: number; person?: number }, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes', { query: of }, req);
+  }
+
+  // Übrige Mails: gelesen aus Gmail, nichts gespeichert (`services/mail_rest`).
+  restMails(channel: string, q: { spam: boolean; q: string; page?: string }, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest', { path: { channel }, query: q }, req);
+  }
+
+  restMail(channel: string, id: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}', { path: { channel, gmail_id: id } }, req);
+  }
+
+  /** Eine übrige Mail, wie sie kam; `pictures`: der Server holt auch die Bilder von aussen. */
+  restOriginal(channel: string, id: string, pictures: boolean) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original', { path: { channel, gmail_id: id }, query: { pictures } });
+  }
+
+  /** Ein Anhang einer übrigen Mail als Datei – für den Entwurf eines Dokuments. */
+  async restAttachment(channel: string, id: string, index: number, name: string): Promise<File> {
+    const route: Route<'get'> = '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}';
+    const blob = await this.request<Blob>(fill(route, { path: { channel, gmail_id: id, index } }), {}, 'blob');
+    return new File([blob], name, { type: blob.type });
+  }
+
+  /** «Ins ERP holen» – `always`: von diesem Absender künftig immer. */
+  takeRest(channel: string, id: string, always: boolean) {
+    return this.call('post', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/take', { path: { channel, gmail_id: id }, body: { always } });
+  }
+
+  /** Über einen Absender entscheiden: immer (`true`), nie (`false`), wieder die gewöhnliche Regel (`null`). */
+  decideSender(channel: string, address: string, keep: boolean | null) {
+    return this.call('put', '/api/v1/erp/messages/mailboxes/{channel}/senders', { path: { channel }, body: { address, keep } });
   }
 
   /** Die Adresse bei Google, an der die Zustimmung erteilt wird. */
@@ -1031,6 +1079,21 @@ class ApiClient {
   /** Nachrichten und Notizen nach Wörtern – je Datensatz die neueste Fundstelle. */
   searchMessages(q: string, req?: Req) {
     return this.call('get', '/api/v1/erp/messages/search', { query: { q } }, req);
+  }
+
+  /** «Für alle öffnen» an einer persönlichen Mail – `whole`: das ganze Gespräch. */
+  openMessage(id: number, whole: boolean) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/open', { path: { message_id: id }, body: { whole } });
+  }
+
+  /** «Gehört nicht ins ERP» – in Gmail bleibt sie; `never`: vom selben Absender kommt nichts mehr herein. */
+  dismissMessage(id: number, never: boolean) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/dismiss', { path: { message_id: id }, body: { never } });
+  }
+
+  /** Eine Mail aus dem Verlauf, wie sie kam. */
+  messageOriginal(id: number, pictures: boolean) {
+    return this.call('get', '/api/v1/erp/messages/{message_id}/original', { path: { message_id: id }, query: { pictures } });
   }
 
   /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */
@@ -1190,6 +1253,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
+  /** Wie das Stück heisst – frei, leer erlaubt (`pieces.describe`). */
+  namePiece(objectId: number, designation: string | null) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { designation } });
+  }
+
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
   movePiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/move'>) {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });
@@ -1317,14 +1385,19 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Die Aufträge einer Person oder einer Firma (die aller ihrer Personen) – der jüngste zuerst, höchstens 50. */
+  partyOrders(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/orders', { path: { object_id: objectId } }, req);
+  }
+
   /** Die Fristen an einem Stück, einer Person oder einer Firma (R54). */
   deadlines(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** **«Nicht mehr erinnern»** – mit Grund, nur für dieses «gültig bis». */
-  dropDeadline(objectId: number, document: number, reason: string) {
-    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, reason } });
+  /** **«Abgelöst durch …»** (`by`) oder **«Nicht mehr erinnern»** (mit Grund) – nur für dieses «gültig bis». */
+  dropDeadline(objectId: number, document: number, how: { by: number } | { reason: string }) {
+    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, ...how } });
   }
 
   /** Der Vorschlag für das nächste «gültig bis» eines Stücks (R55). */
@@ -1524,16 +1597,19 @@ class ApiClient {
       { path: { object_id: objectId, finish_id: finish }, body: { reason } });
   }
 
-  /** Ein Papier des Schlusses am Auftrag erstellen: Lieferschein oder Prüfprotokoll. */
-  finishPaper(objectId: number, paper: 'delivery' | 'protocol') {
-    return paper === 'delivery'
-      ? this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } })
-      : this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId } });
+  /** Den Lieferschein am Auftrag erstellen. */
+  makeDelivery(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } });
+  }
+
+  /** Je Stück ein eigenes Prüfprotokoll erstellen – alle oder keines. */
+  makeProtocols(objectId: number, rows: { piece: number; valid_until: string | null }[]) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId }, body: { rows } });
   }
 
   /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */
-  makeConformity(objectId: number, piece: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece } });
+  makeConformity(objectId: number, piece: number, language: Lang) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece, language } });
   }
 
   /** **Befund ohne Nachweis bestätigen** (R47) – nie, wer es machte. */
@@ -1724,6 +1800,11 @@ class ApiClient {
   /** **Die Währung des Belegs** (E5b-1) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben Zahlen. */
   setOrderCurrency(objectId: number, currency: 'CHF' | 'EUR') {
     return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
+  }
+
+  /** **Die Sprache der Papiere** eines Auftrags – immer änderbar; ausgestellte bleiben. */
+  setOrderLanguage(objectId: number, language: 'de' | 'fr' | 'en' | 'it') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/language', { path: { object_id: objectId }, body: { language } });
   }
 
   /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */
@@ -2001,7 +2082,7 @@ class ApiClient {
     return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
   }
 
-  /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
+  /** **«Zahlungspflichtig annehmen»** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
   acceptDocument(token: string, nr: number, name: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
   }
@@ -2079,10 +2160,13 @@ class ApiClient {
     text?: string; keywords?: string; facts?: Record<string, unknown>;
     /** Der Anhang einer Mail, aus dem die Datei kam – die Mail zeigt danach das Dokument. */
     origin?: { message: number; index: number } | null;
-    /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
+    /** Das Schloss: wer es sehen darf. `null` heisst ausdrücklich offen; nichts gesagt = offen, ausser die Datei kommt aus
+     *  einer persönlichen oder vertraulichen Mail (`origin`) – dann erbt das Dokument deren Schloss. */
     viewers?: number[] | null;
     /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
     replaces?: number | null;
+    /** Übersetzt dieses Dokument: es hängt danach an ihm und erbt dessen Schloss, wenn keines gesagt ist. */
+    translates?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -2095,8 +2179,9 @@ class ApiClient {
     if (data.keywords) form.append('keywords', data.keywords);
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
-    if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
+    if (data.viewers !== undefined) form.append('viewers', JSON.stringify(data.viewers));
     if (data.replaces) form.append('replaces', String(data.replaces));
+    if (data.translates) form.append('translates', String(data.translates));
     return this.upload('/api/v1/erp/documents', form);
   }
 

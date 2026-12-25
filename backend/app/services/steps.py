@@ -29,7 +29,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from dataclasses import dataclass
 
 from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepDate, StepFact, TaskFocus, UserProfile, Version
-from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepsOut,
+from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepDocumentOut, StepsOut,
                             StepTaskOut, UnitOut, VersionProposalOut)
 from . import objects, people, tasks
 
@@ -626,11 +626,11 @@ def _proposal_out(db: Session, actor: UserProfile, order: Order, got: Loaded) ->
     found = checking.proposal(db, order, got)
     if found is None:
         return None
-    why = checking.adopt_problem(got)
+    why = checking.adopt_problem(got, found)
     return VersionProposalOut(version_nr=objects.version_nr(found.thing_object_id, found.n), name=found.name,
                        reason=found.reason, checks_changed=dc.changed(dict(got.version.content or {}),
                                                                       dict(found.content or {})),
-                       may_adopt=why is None, adopt_problem=why)
+                       documents_only=checking.only_documents(got, found), may_adopt=why is None, adopt_problem=why)
 
 
 def _hours(db: Session, actor: UserProfile, order: Order) -> list[HoursOut]:
@@ -684,7 +684,7 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
 
 def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any],
               rows: dict[int, Piece],
-              lock: Optional[str], crew: Crew) -> OrderStepOut:
+              lock: Optional[str], crew: Crew, papers: dict[int, StepDocumentOut]) -> OrderStepOut:
     skills = tuple(step.get("who") or []) or None
     task = check_task = None
     if not lock and got.prog.at(n):
@@ -701,7 +701,7 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
     from . import uses
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
-        where=step.get("where"), sometimes=step.get("sometimes"), documents=list(step.get("documents") or []),
+        where=step.get("where"), sometimes=step.get("sometimes"), documents=[papers[d] for d in step.get("documents") or []],
         units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units], task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
         checks=_points_out(step, n, got),
@@ -712,7 +712,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import offers, uses
+    from . import offers, step_documents, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
@@ -720,12 +720,13 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
                       + [d.piece_id for d in got.devs if d.piece_id])
     lock = offers.order_lock(db, order)
     crew = Crew(db, order)
-    out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, crew)
+    papers, models = step_documents.shown(db, got.steps, [rows[i] for i in unit_ids])
+    out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, crew, papers)
                  for n, step in enumerate(got.steps, start=1)]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
     return StepsOut(
-        start=tpl.start_pieces(content), steps=out_steps,
+        start=tpl.start_pieces(content), steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i),
                              **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],

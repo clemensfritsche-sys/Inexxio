@@ -29,10 +29,12 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, report
+from ..domain import communication as dc
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
-from . import a4, documents, people
+from . import a4, documents, legal, paper_pdf, people
+from ..domain import tongue
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
 #: So gross darf ein Unterschriftszug sein (PNG).
@@ -76,7 +78,8 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     """►►► **Das Papier mit seinen Unterschriften und seiner Nummer** – abgeleitet, nie
     gespeichert. ◄◄◄"""
     if number is not None:
-        html = html.replace(a4.NR_MARK, a4.numbered(str(number)))
+        with tongue.speaking(a4.language_of(html)):
+            html = html.replace(a4.NR_MARK, a4.numbered(str(number)))
     for s in sigs:
         mark = a4.SIG_MARK.format(s.person_object_id)
         if s.signed_at and s.image:
@@ -105,13 +108,15 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
     at = documents.hanging_at(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
-    html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
+    html = (signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html"
+            else legal.html_of(db, doc))
+    url = documents.file_url(db, doc)
     mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
     can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
            and not _closed(db, doc, sigs, at) else [])
-    return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
+    return {"object_id": doc.object_id, "art": doc.art, "name": legal.name_of(doc) or doc.name,
             "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
-            "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
+            "url": None if html else url, "pdf_url": paper_pdf.link(url, html), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
             "actions": can, "hangs_at": at}
@@ -165,10 +170,16 @@ def sign(db: Session, doc: Document, person: Optional[int], image_data_url: str)
 def sign_by_link(db: Session, link: MailLink, doc: Document, person: Optional[int], image_data_url: str) -> None:
     """►► **Unterschreiben auf ``/dokument``** – wie ``sign``; wer unterschrieb, bekommt gleich eine Bestätigung an die bei uns
     hinterlegte Adresse, vom selben Postfach wie die Mail mit dem Link (``acknowledge``). ◄◄"""
-    from . import acknowledge, objects
+    from . import acknowledge, newsletter, objects
     sign(db, doc, person, image_data_url)
     sig = next(s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == person)
-    acknowledge.send(db, acknowledge.SIGNED, channel=db.get(Message, link.message_id).channel, to=person,
+    # Was das ERP selbst schreibt, schreibt die Gesellschaft – auch wenn die Mail mit dem Link persönlich hinausging.
+    asked = db.get(Message, link.message_id).channel
+    channel = asked if dc.person_of(asked) is None else newsletter.sending_channel(db)
+    if channel is None:
+        report.warn(f"Bestätigung zu {doc.object_id} nicht gesendet: kein Postfach der Gesellschaft ist verbunden.")
+        return
+    acknowledge.send(db, acknowledge.SIGNED, channel=channel, to=person,
                      nr=objects.obj_nr(doc.object_id), art=doc.art, name=sig.name, at=sig.signed_at,
                      about=[doc.object_id], viewers=doc.viewers)
 

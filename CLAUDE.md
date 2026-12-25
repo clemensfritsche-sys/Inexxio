@@ -54,7 +54,7 @@ Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen�
            payments.card_left – gebucht nur durch charge.refunded). Bankdatei
            camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu,
            Belastungen nur über die Zahlungsreferenz der Lieferantenrechnung (E6-3)
-E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
+E-Mail:    Gmail API – je eigener Gesellschaft und je Person im ERP ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
            Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), Spam-Prüfung (Haiku 5.5), Deckel
@@ -136,10 +136,12 @@ Das eine Log für alles, die eine Ablage für jede Datei, die Vertraulichkeit.
 - Ein PDF öffnet nur `services/pdf`.
 
 ### CRM, Kommunikation, Mail, Newsletter → `docs/stand/crm-und-mail.md`
-Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft, Rundschreiben und Newsletter.
+Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft und Person, Rundschreiben und Newsletter.
 - **Die Rolle ist der Zugang** (`domain/policy.RULES`; im Frontend nur `isStaff()` und `isAdmin()`); von selbst Admin wird nur
   `initial_admin_email`, solange es keinen gibt.
 - **Jede Mail des Hauses geht durch `services/outbox`**, wird beim Anlegen gebaut und geht genau einmal hinaus.
+- **Eine persönliche Mail sehen nur ihre Personen**, auch kein Admin (`viewers.sees_message` ↔ `viewers.sql`); ist die Gesellschaft
+  beteiligt, sehen sie alle. Jede neue Abfrage über Nachrichten geht durch diese Regel (`tests/test_mail_ein_ort.py`).
 - **Eine Firma entsteht nur über `sites.resolve`** (Schlüssel UID bzw. Name), eine Person über `people.ensure` oder die Anlegemaske.
 - **Newsletter nur mit Einwilligung als Nachweis** (append-only); das ERP meldet niemanden an.
 - «Offen» ist abgeleitet; die Richtung einer Nachricht ist eine Tatsache, nicht die Rolle des Absenders.
@@ -310,10 +312,10 @@ Website generiert ihre daraus); **jedes Token wird gelesen** (Wächter `design.t
 Farbe = Bedeutung: **kühle, neutrale Grautöne** (v4) tragen die Fläche, **Rot (`inexxio`) ist
 der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise Stimme**. **Ein Radius,
 4 px, überall** (`--r`). Website: eine Überschrift-Form, Rot nur für die
-Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der Kachelseite. Wörter: kein
+Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der schwarzen Kachel. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
 Schatten), **jeder Datensatz ist eine Seite aus hellgrauen Kacheln auf Weiss, mit schwarzen Symbolen und einer schwarzen Kachel mit Foto** (`DetailBody tiles`, README §7;
-Felder weiss mit der Beschriftung in der Linie, keine Reiter, eine Sprungleiste darüber); links die Liste, rechts das «+»; Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
+Felder mit der Beschriftung in der Linie, gefüllt grau, leer weiss, keine Reiter, eine Sprungleiste darüber); links die Liste, rechts das «+»; Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.
 Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinsehen, nicht nur bauen.

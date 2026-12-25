@@ -40,7 +40,7 @@ export function TileIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <span className="erp-ic" aria-hidden><Icon size={18} strokeWidth={1.75} /></span>;
 }
 
-export function Card({ title, icon, right, children, info, extra, anchor, wide, jump, fold, dark, dashed }: {
+export function Card({ title, icon, right, children, info, extra, anchor, todo, wide, jump, fold, dark, dashed }: {
   title: string; right?: ReactNode; children: ReactNode;
   /** Das Symbol vor dem Titel – **auf der Kachelseite** (`TileIcon`). */
   icon?: LucideIcon;
@@ -52,6 +52,8 @@ export function Card({ title, icon, right, children, info, extra, anchor, wide, 
   extra?: ReactNode;
   /** Sprungziel der Zahl am Symbol (`data-todo`). */
   anchor?: string;
+  /** **Die Stelle, an der hier etwas zu tun ist**: Sprungziel, und ihr rotes Zeichen mit «Nehmen» steht nach dem Titel. */
+  todo?: { part: string; objectId: number | null | undefined };
   /** Titel über der Sache statt links daneben – für breiten Inhalt. */
   wide?: boolean;
   /** Am Handy zugeklappt, wo die Seite es will (`FoldPage`): die EINE Zeile, die den Stand sagt, und die Aufgaben-Teile
@@ -67,13 +69,13 @@ export function Card({ title, icon, right, children, info, extra, anchor, wide, 
   const { ref, open, toggle } = useFold<HTMLElement>(!folds || page.lead === title);
   const body = useId();
   return (
-    <section ref={ref} data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
+    <section ref={ref} data-todo={anchor ?? todo?.part} aria-label={title} style={{ scrollMarginTop: 16 }}
       data-jump={jump ? (jump === true ? title : jump) : undefined}
       data-fold={folds ? (open ? 'open' : 'closed') : undefined}
       className={['kt-sec erp-sec', wide && 'erp-sec--wide', dark && 'erp-sec--dark', dashed && 'erp-sec--dashed'].filter(Boolean).join(' ')}>
       <div className="kt-sec-h">
         {icon && <TileIcon icon={icon} />}
-        <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
+        <h2>{title}{info && <InfoHint text={info} />}{extra}{todo && <TodoAt part={todo.part} objectId={todo.objectId ?? null} />}</h2>
         {folds && (
           <button type="button" className="erp-fold" aria-expanded={open} aria-controls={body}
             aria-label={`${title} ${open ? 'zuklappen' : 'aufklappen'}`} onClick={toggle}>
@@ -187,8 +189,8 @@ export const TILES_PANE: React.CSSProperties = {
  * auf seiner Haarlinie, der aktive Eintrag unterstrichen) – kein eigenes Band über der Fläche.
  * Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`, `SectionSep.jump` → `data-jump`)
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
- * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche. **Auf der Kachelseite
- * ist sie Glas** (`.erp-glassnav`): sie klebt oben in der Fläche, die Seite gleitet darunter durch.
+ * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche. **Auf der Kachelseite**
+ * (`.erp-jumpbar`) klebt sie oben in der Fläche, weiss wie der Kopf darüber.
  * **Ganz oben nach unten ziehen lädt neu**, wie in der Liste: alles, was gerade zu sehen ist – Getipptes bleibt stehen.
  */
 export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
@@ -207,7 +209,7 @@ export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: b
     <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
       onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
   ));
-  const glass = tiles && marks.length > 1;
+  const sticky = tiles && marks.length > 1;
   const nav = marks.length > 1 && !tiles && (slot
     ? createPortal(<nav ref={bar} aria-label="Abschnitte">{links}</nav>, slot)
     : <nav ref={bar} className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
@@ -215,8 +217,8 @@ export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: b
     <>
       {nav}
       <PullRefresh scroller={pane} onRefresh={() => client.refetchQueries({ type: 'active' })} />
-      <div ref={pane} data-record-pane="" className={glass ? 'has-glassnav' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
-        {glass && <nav ref={bar} className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
+      <div ref={pane} data-record-pane="" className={sticky ? 'has-jumpbar' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
+        {sticky && <nav ref={bar} className="erp-jumpbar" aria-label="Abschnitte">{links}</nav>}
         {children}
       </div>
     </>
@@ -337,11 +339,12 @@ function IconMark({ size, bg, tip, children, onClick }: {
 }
 
 /** ►►► **Das rote Zeichen an der Stelle** – dieselbe Form wie am Symbol, nur inline: am
- *  Abschnitt, am Schritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». **Genommen wird eine Aufgabe
+ *  Abschnitt, am Schritt. **Es steht immer in der Titelzeile der Sache, gleich nach dem Titel** – nie schwebend an einer
+ *  Ecke (U97). Ohne Aufgabe steht nichts da; Hover «Zu tun». **Genommen wird eine Aufgabe
  *  hier, am Datensatz** (Zielbild 7.1 Regel 2, R78): ist eine frei und ich kann sie, steht «Nehmen»
  *  daneben – nie in der Liste des Feeds und nie in «Jetzt». Ist sie meine, steht hier «Loslassen» (B32):
  *  wo ich nehme, lasse ich los – und in «Jetzt». ◄◄◄ */
-export function TodoChip({ items, size = 16, take = true }: {
+export function TodoChip({ items, size = 20, take = true }: {
   items: TodoItem[]; size?: number;
   /** `false`: nur das Zeichen – hier lässt sich die Aufgabe nicht erledigen (die eigenen Angaben: im Konto). */
   take?: boolean;
@@ -353,7 +356,7 @@ export function TodoChip({ items, size = 16, take = true }: {
   if (!free && !mine) return chip;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      {chip}{free ? <TakeTask taskKey={free.key} /> : <LetGoTask />}
+      {chip}{free ? <TakeTask taskKey={free.key} of={items.length} /> : <LetGoTask />}
     </span>
   );
 }
@@ -383,30 +386,23 @@ function LetGoTask() {
 
 /** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). Am Schritt eines Auftrags, den schon
  *  jemand hat, heisst dasselbe «Mitmachen». Nur am Datensatz. */
-export function TakeTask({ taskKey, label = 'Nehmen' }: { taskKey: string; label?: string }) {
+export function TakeTask({ taskKey, label = 'Nehmen', of = 1 }: {
+  taskKey: string; label?: string;
+  /** Wie viele Aufgaben hier stehen – genommen wird die dringendste. */
+  of?: number;
+}) {
   const { busy, run } = useAction();
   return (
     <ActionButton icon={Hand} label={label} worded height={26} disabled={busy}
+      tip={of > 1 ? `Nimmt die dringendste von ${of} Aufgaben.` : undefined}
       onClick={() => void run(() => api.takeTask(taskKey), tell('Aufgabe', 'Nicht genommen'))} />
   );
 }
 
-/** ►► **Eine Stelle mit Sprungziel und rotem Zeichen** – für Bauteile, die selbst keinen Kopf
- *  dafür haben (Wiederholung, Rechtstexte, Kommunikation). Ohne Aufgabe steht kein Zeichen da. ◄◄ */
-export function TodoAt({ part, objectId, children }: {
-  part: string; objectId: number | null | undefined; children: ReactNode;
-}) {
-  const items = useTodoAt(part, objectId ?? null);
-  return (
-    <div data-todo={part} style={{ position: 'relative', scrollMarginTop: 16 }}>
-      {items.length > 0 && (
-        <span className="erp-todo-at">
-          <TodoChip items={items} size={20} />
-        </span>
-      )}
-      {children}
-    </div>
-  );
+/** ►► **Das rote Zeichen einer Stelle ohne eigene Kachel** (ein Block im Auftrag) – steht in ihrer Titelzeile, gleich nach
+ *  dem Titel; das Sprungziel (`data-todo`) trägt der Block. Eine Kachel nennt ihre Stelle selbst (`Card todo`). ◄◄ */
+export function TodoAt({ part, objectId }: { part: string; objectId: number | null }) {
+  return <TodoChip items={useTodoAt(part, objectId)} />;
 }
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache

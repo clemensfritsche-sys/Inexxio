@@ -9,7 +9,8 @@
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
   angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
   meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
-  (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
+  (`communication.open_threads`; wer von uns im «An» steht, hat sie, bei Abwesenheit alle; eine persönliche Mail nur ihre
+  Personen, sie steht auch in der Übersicht des Admins nicht: `Task.asked`, `Task.personal`) · aussortierte Anfragen der Website (`spam.open_held`, an der
   Gesellschaft) · eigene Vorschläge der KI · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine
   abgelöste Fassung hängt man ans neue Dokument, und der Scan, der ein Papier in einem Pflichtfeld ablöst, ist damit zugeordnet) · eigene Zeiterfassung und Pflichtangaben (nur die Person) ·
   Feiertage und
@@ -44,7 +45,8 @@
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
   mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
   Inhaber 06.12.2026); das
-  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
+  **rote Zeichen** am Symbol und an der Stelle, **immer in der Titelzeile gleich nach dem Titel, mit «Nehmen» oder
+  «Loslassen» daneben, nie schwebend** (`Card todo`, `TodoChip`; ein Block ohne Kachel: `TodoAt`; U97) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
 - **Was eine Aufgabe heisst, steht einmal** (`domain/task_words`, Wächter `tests/test_task_words.py`): je Art ein Wort für eine und für
@@ -53,6 +55,9 @@
 - **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung
   (`money-next`), «gestellt, aber
   nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.
+- **Nachfragen** (`offer-ask:<Dokument>` am Auftrag, Büro, `unsent.asks`): 10 Kalendertage nach dem ersten Versand (Mail, die
+  ankam, oder «Von Hand übergeben») der geltenden, offenen Offerte – bis zum ersten Kontakt ab diesem Tag
+  (`docs/stand/geld-und-auftrag.md` «E4»). Rein abgeleitet, zwei Abfragen für alle Offerten.
 - **Aufgaben am Kern** (E10a): je Auftrag und Schritt eine (`step:<Auftrag>:<n>`, Fähigkeit aus «Wer», Teil
   `step:<n>`); E11 dazu «Prüfen» (`check:<Auftrag>:<n>`), eine Abweichung bestätigen (`deviation:<Id>`), «Verrechnen?»
   (`deviation-bill:<Id>`, Büro), eine neuere Fassung (`order-version:…`, Büro) und eine Fassung der Vorlage bestätigen
@@ -75,7 +80,7 @@ Zähler der automatischen Mails) · Zugang nach einem Austritt beenden (`leave`,
 einmal je Austritt) · fällige
 Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · die KI (Gespräche nachholen, auf die sie nicht antwortete,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s,
-`ai.until`) · Siegel des Logs nachrechnen (`seals`, `services/log_check`, jedes einmal im Monat; stimmt eines nicht → Fehlermeldung) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg →
+`ai.until`) · Foto der Unterschrift holen, das von Ausgetretenen löschen (`portrait`) · Siegel des Logs nachrechnen (`seals`, `services/log_check`, jedes einmal im Monat; stimmt eines nicht → Fehlermeldung) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg →
 Fehlermeldung). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:

@@ -184,7 +184,7 @@ def test_what_is_missing_is_said(db, house):  # noqa: F811
     boss, staff, _firm = house
     hid, _out = _one(db, boss, "POST", "/api/v1/erp/records", {"first_name": "Lea", "last_name": "Muster"})
     card = _card(db, hid, boss)
-    assert card.opens == "draft" and card.missing and "email" in card.missing_fields
+    assert card.opens == "draft" and card.missing and "phone" in card.missing_fields
     none, out = _one(db, boss, "POST", f"/api/v1/erp/records/{staff.object_id}/addresses", {"city": "Wängi"})
     assert none is None and handgriff.incomplete(out)
 

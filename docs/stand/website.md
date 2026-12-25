@@ -51,20 +51,26 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
   Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
   `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
-  «ehemals HS Steiner»). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  «ehemals HS Steiner» in der Sprache der Seite, ebenso im Konto). Die Vorschaubilder (og:image) stehen je Sprache:
+  deutsch `og/<name>.png`, sonst `og/<sprache>/<name>.jpg` (`seo.mjs` `ogPath`, `make-assets.mjs`). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,
   `/dokument`, `/agb`, `/datenschutz`, `/impressum`, `/vendor`.
 - **Rechtstexte**: **AGB und Datenschutz sind Dokumente jeder eigenen Gesellschaft**
   (Pflichtfelder `company.agb` · `company.privacy`, Karte «Rechtstexte», «Aus Vorlage
-  übernehmen» nur Admin; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
+  übernehmen» nur Admin; an einem eigenen Dokument steht der Knopf auch, die Aufgabe kommt nur bei einem Text aus
+  der Vorlage; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
   Besuchers, `/datenschutz` und `/impressum` die des Betreibers; das Impressum sind die Angaben des
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
   A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
-  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
+  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`. **Vier Sprachen** (ab der Vorlage
+  vom 24.12.2026): neben `<Datum>.md` liegen `<Datum>.fr.md`, `.it.md` und `.en.md`; die Seiten zeigen die Sprache aus `?lang=`
+  (jeder Link der Website gibt sie mit, `website/scripts/languages.mjs`), wenn das geltende Dokument aus genau dieser Vorlage stammt
+  (`legal.translation`), sonst Deutsch. Massgebend ist die deutsche Fassung, ein Satz darüber sagt es mit dem Weg dorthin. Eine
+  Übersetzung ist kein Dokument und keine Fassung. Wer eine Vorlage ändert, legt alle vier an (`tests/test_rechtstexte.py`: gleicher Aufbau).
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
   Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote
@@ -85,7 +91,12 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   (`frontend/src/lib/account-cache.ts`).
 - **Kontaktdaten kommen aus dem ERP** (`GET /api/v1/public/contact`, Gesellschaft zum Land
   des Besuchers über `sites.company_for_country`, sonst der Betreiber). Eine Telefonnummer
-  für alles, keine Öffnungszeiten.
+  für alles. **Anschrift, Öffnungszeiten und Google-Maps-Profil ebenso** (Kachel «Kontakt» der eigenen Gesellschaft;
+  eine Lesart `domain/opening`: «Mo–Fr 07:30–17:00», mehrere Teile mit Komma). Die Öffnungszeiten stehen im
+  Kontaktbereich (Wochentage je Sprache, `lib/hours.mjs`, zur Laufzeit getauscht; ohne Zeiten im ERP keine Zeile). In die
+  Angaben für Suchmaschinen (JSON-LD `openingHoursSpecification`, `hasMap`, `sameAs`, Anschrift) kommen sie **beim
+  Build**, also mit der nächsten Auslieferung. `site.mjs` trägt nur die Vorgabe, wenn das ERP nicht erreichbar ist –
+  für Anschrift, Telefon und Zeiten, nie für das Profil; Gemeinde, Kanton und Koordinaten stehen nur dort. Es gibt EIN Google-Profil (von HS Steiner übernommen, `alternateName` bleibt).
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
@@ -129,6 +140,11 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   `live` (indexierbar, Sitemap); Staging ganz `noindex` (X-Robots-Tag auf jeder Antwort, Meta auf jeder
   Seite). Der Kundenbereich (`/erp`, `/konto`, `/login`, `/abmelden`, `/dokument`, `site.noindexPages`)
   trägt überall den Kopf `noindex` (`firebase.json`, Wächter `seo.test.mjs`, `check-site`).
+- **Neue Seiten sofort an Bing** (IndexNow, `scripts/indexnow.mjs` im Job «Hosting», nur Produktion): die Sitemap vor
+  und nach dem Deploy verglichen, gemeldet in EINEM Aufruf, was neu, geändert (`lastmod`) oder entfallen ist; ohne
+  Änderung keiner. Ein Fehler ist eine Warnung, nie ein roter Lauf. Schlüsseldatei `public/<schlüssel>.txt`. Die
+  meisten Seiten tragen das gemeinsame `seo.contentUpdated`: wer es nachzieht, meldet sie alle, wer es vergisst, keine.
+- Die alten Adressen der Wix-Website sind bewusst nicht umgeleitet (Inhaber 24.12.2026).
 - **Jede Seite steht in `website/src/lib/pages.ts`** oder trägt `noindex`; `check-site.mjs`
   prüft Links, JSON-LD, Sitemap, Weiterleitungen alter hs-steiner.ch-Pfade, Budget.
 

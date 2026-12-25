@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Ban, BellOff, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Replace, Send, Undo2 } from 'lucide-react';
+import { Ban, BellOff, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, Phone, ReceiptText, Replace, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
 import { MONEY_EVENT_WORDS, PAYMENT_METHODS, REJECT_REASONS, lookup } from '@/lib/vocab';
 import { StatusBadge } from '@/components/erp/fields';
@@ -9,7 +9,7 @@ import { Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
 import { useMoneyForm } from './order-form';
-import { useSendReceipt } from './order-paper';
+import { useAskOffer, useSendReceipt } from './order-paper';
 import { CardRefund, ConfirmPayment, Reverse } from './order-payments';
 import { CollectSheet, CreditForm, PauseForm, Paused, ReminderForm, invoiceCfg } from './order-correct';
 import { ReplaceForm } from './order-replace';
@@ -70,7 +70,7 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
       <span className="ix-micro" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
       <div style={{ borderTop: '1px solid var(--border-1)' }}>
         {items.map((it) => {
-          if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} money={money} o={it.o} />;
+          if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} order={order} money={money} o={it.o} />;
           if (it.t === 'accept') return <AcceptRow key="yes" yes={it.yes} />;
           if (it.t === 'withdrawn') return <WithdrawRow key="withdrawn" yes={it.yes} />;
           return <EventRow key={it.e.id} order={order} money={money} e={it.e} undo={it.undo} />;
@@ -81,11 +81,13 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
 }
 
 /** **Eine Zeile** – Kopf (Wort, Nummer, Etikett · Datum, Betrag), darunter auf Klick, was dazu gehört. */
-export function Row({ word, nr, badge, date, amount, meta, struck, children }: {
+export function Row({ word, nr, badge, date, amount, meta, struck, start = false, children }: {
   word: ReactNode; nr?: number | null; badge?: StatusCfg | null; date: string; amount?: ReactNode;
   meta?: ReactNode; struck?: boolean; children?: ReactNode;
+  /** Von Anfang an aufgeklappt – es ist etwas zu tun. */
+  start?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(start);
   const able = children != null && children !== false;
   const toggle = () => able && setOpen((o) => !o);
   return (
@@ -126,9 +128,10 @@ const OFFER_BADGE: Record<string, StatusCfg> = {
  * Vokabular gleich im Etikett («abgelehnt | Preis» – der Server liefert den Schlüssel `reason`, die Oberfläche
  * schneidet nichts aus einem Text). Aufgeklappt nur, was die Zeile nicht sagt: offen «gültig bis», offen oder
  * angenommen die Anzahlung, abgelehnt wann, von wem, wie und der Satz des Kunden (`note`, nur hier); der Satz des
- * Servers (`why`).
+ * Servers (`why`). Steht die Aufgabe «Nachfragen» (`ask`), ist die Zeile offen und trägt ihren Knopf.
  */
-function OfferRow({ money, o }: { money: Money; o: Offer }) {
+function OfferRow({ order, money, o }: { order: Order; money: Money; o: Offer }) {
+  const ask = useAskOffer(order);
   const no = o.rejection;
   const plain = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
   const reason = no?.reason ? lookup(REJECT_REASONS, no.reason) : undefined;
@@ -136,11 +139,11 @@ function OfferRow({ money, o }: { money: Money; o: Offer }) {
   const live = o.state === 'open' || o.state === 'accepted';
   const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : undefined;
   const deposit = live && o.deposit;
-  const body = deposit || no || o.why;
+  const body = deposit || no || o.why || o.ask;
   return (
     <Row word="Offerte" nr={o.document_object_id} badge={badge} date={o.doc_date ?? ''}
       amount={<span style={o.current ? undefined : { color: 'var(--fg-4)' }}><Amount value={o.gross} currency={money.currency} /></span>}
-      meta={meta}>
+      meta={meta} start={o.ask}>
       {body ? (
         <>
           {deposit && <span>Anzahlung <Amount value={o.deposit!} currency={money.currency} size={12.5} weight={500} /></span>}
@@ -152,6 +155,13 @@ function OfferRow({ money, o }: { money: Money; o: Offer }) {
           )}
           {no?.note && <span>«{no.note}»</span>}
           {o.why && !no && <Quiet>{o.why}</Quiet>}
+          {o.ask && (
+            <div>
+              <button type="button" className={QUIET_BTN} style={BTN} onClick={() => ask(o.document_object_id)}
+                data-tip="Seit zehn Tagen draussen: anrufen oder schreiben – der erste Kontakt erledigt die Aufgabe">
+                <Phone size={13} /> Nachfragen</button>
+            </div>
+          )}
         </>
       ) : null}
     </Row>
@@ -236,7 +246,7 @@ function EventBody({ order, money, e, undo, meta }: {
   const undone = e.reversed_by != null;
   const receipt = e.kind === 'payment' && !undone && e.document_object_id != null ? e.document_object_id : null;
   const key = (k: string) => `${k}:${e.id}`;
-  const acts = !undone && (receipt != null || e.can_card_refund || e.can_reverse || e.can_confirm);
+  const acts = !undone && ((receipt != null && sendReceipt) || e.can_card_refund || e.can_reverse || e.can_confirm);
   return (
     <>
       {meta.length > 0 && <span>{meta.join(SEP)}</span>}
@@ -248,7 +258,7 @@ function EventBody({ order, money, e, undo, meta }: {
       )}
       {acts && !form.open?.key.endsWith(`:${e.id}`) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {receipt != null && (
+          {receipt != null && sendReceipt && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => sendReceipt(receipt)}
               data-tip="Eine Mail an die Partei – die Quittung steht schon darin"><Send size={13} /> Quittung senden</button>
           )}

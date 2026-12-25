@@ -8,7 +8,7 @@ import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook, addressGaps } from '@/components/erp/address-book';
 import { CompanyField, CompanyFields, namesCompany } from '@/components/erp/company-field';
 import { Segmented } from '@/components/erp/controls';
-import { LANGUAGES, type Language } from '@/components/erp/user-detail';
+import { LANGUAGES, type Language } from '@/lib/languages';
 import { Who, userInitials } from '@/components/erp/user-overview';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
@@ -16,7 +16,7 @@ import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { leftOver, type Proposal } from '@/lib/proposal';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
 import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, NewCompany as NamedCompany, UserProfile, UserRole } from '@/types';
-import { useAction } from '@/lib/use-action';
+import { refusalOf, useAction, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { ROLES } from '@/lib/vocab';
 import { ROLE_CFG, isStaff } from '@/lib/record-status';
@@ -25,8 +25,8 @@ import { ROLE_CFG, isStaff } from '@/lib/record-status';
  * ►►► **Eine Person anlegen – dieselbe Seite wie danach** (T3, Inhaber 06.12.2026). ◄◄◄
  *
  * Dieselben Abschnitte wie am Datensatz (`user-detail.ProfileForm`): Person · Adressen · Firma
- * (mit dem Geschäftskonto) · Rolle. Pflicht ist, was immer Pflicht ist (Vorname, Nachname,
- * E-Mail); alles andere ist freiwillig und kommt mit «Anlegen» in EINEM Aufruf mit
+ * (mit dem Geschäftskonto) · Rolle. Pflicht ist, was immer Pflicht ist (Vorname, Nachname und
+ * eine E-Mail, ohne sie ein Telefon oder eine Anschrift; Personal immer eine E-Mail); alles andere ist freiwillig und kommt mit «Anlegen» in EINEM Aufruf mit
  * (`people.create_person`, die Anschriften über `address_book.add`). Bis dahin lebt der Entwurf
  * im Browser – erst dann entstehen Objektnummer und Datensatz. Ein Vorschlag der KI füllt alles
  * vor; jedes Feld bleibt änderbar. Personal-Rollen vergibt nur ein Admin.
@@ -59,20 +59,24 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved }: {
   const typing = useCallback((key: 'private' | 'business', input: AddressInput | null) =>
     setTyped((now) => ({ ...now, [key]: input })), []);
   const mapsKey = useMapsApiKey();
-  const { busy, error, run } = useAction('Anlegen nicht möglich.');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const { busy, run } = useAction('Anlegen nicht möglich.');
+  const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
+  const twin = at('sure');
 
   // Das Geschäftskonto gibt es nur mit Firma – wie am Datensatz. Eine leere Anschrift ist keine.
   const sent = [...addresses.map(({ id: _id, ...a }): AddressInput => a), typed.private, typed.business]
     .filter((a): a is AddressInput => !!a && (withFirm || a.account !== 'business')
       && !!(a.street1?.trim() || addressGaps(a).length));
   const missing = [!first.trim() && 'Vorname', !last.trim() && 'Nachname',
-                   !email.trim() && 'E-Mail', firm && !namesCompany(firm) && 'Firmenname und Rechtsform (oder UID)', ...sent.flatMap((a) => addressGaps(a).map((g) => `${g} der Adresse`))]
+                   !email.trim() && (isStaff(role) ? 'E-Mail' : !phone.trim() && !sent.length && 'E-Mail (oder Telefon oder Adresse)'),
+                   firm && !namesCompany(firm) && 'Firmenname und Rechtsform (oder UID)', ...sent.flatMap((a) => addressGaps(a).map((g) => `${g} der Adresse`))]
     .filter(Boolean) as string[];
-  const create = () => run(async () => onSaved(await api.createErpRecord({
-    first_name: first, last_name: last, email, role, company_object_id: firm ? null : companyId, new_company: firm ? namedOf(firm) : null,
+  const create = (sure = false) => { setRefusal(null); return run(async () => onSaved(await api.createErpRecord({
+    first_name: first, last_name: last, email: email.trim() || null, role, company_object_id: firm ? null : companyId, new_company: firm ? namedOf(firm) : null,
     phone: phone.trim() || null, language, date_of_birth: born || null,
-    addresses: sent,
-  })));
+    addresses: sent, sure,
+  })), (e) => setRefusal(refusalOf(e, 'Anlegen nicht möglich.'))); };
 
   const roles = ROLES.filter((r) => isAdmin || !isStaff(r))
     .map((r) => ({ value: r, label: ROLE_CFG[r].label }));
@@ -97,7 +101,13 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved }: {
           onClick={() => void create()} />} />
       <div style={TILES_PANE}>
         <DetailBody tiles>
-          {error && <ErrorText msg={error} />}
+          {refusal && !twin && !at('email') && !at('phone') && <ErrorText msg={refusal.msg} />}
+          {twin && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+              <ErrorText msg={twin} />
+              <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={() => void create(true)}>Trotzdem anlegen</button>
+            </div>
+          )}
           <ProposalLeft items={lost} missing={missing} />
           <TileRow cols="5-7">
             <DraftOverview name={title} email={email} role={role} missing={missing} />
@@ -105,11 +115,12 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved }: {
               <div className="kt-grid2">
                 <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
                 <Field name="last_name" label="Nachname" required value={last} onChange={setLast} placeholder="Muster" />
-                <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
+                <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone} error={at('phone')}
                   placeholder="+41 44 000 00 00" />
                 <DayField name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} max={today()} />
-                <Field name="email" label="E-Mail" required type="email" value={email} onChange={setEmail}
-                  placeholder="max.muster@firma.ch" />
+                <Field name="email" label="E-Mail" required={isStaff(role)} type="email" value={email} onChange={setEmail}
+                  placeholder="max.muster@firma.ch" error={at('email')}
+                  info="Ohne E-Mail: keine Anmeldung und keine Mail, Papiere werden gedruckt. Dann braucht es ein Telefon oder eine Adresse." />
                 <SelectField name="language" label="Sprache" value={language}
                   onChange={(x) => setLanguage(x as Language)}
                   options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />

@@ -105,7 +105,7 @@ function TemplatePage({ template }: { template: Template }) {
             <TemplateRelease template={template} form={form} draft={draft} onReleased={released} onRefused={setRefused} />
             {count > 0 && (
               <Card title={`${WORDS.version}en`} icon={Layers} jump anchor="fassungen"
-                extra={<> <TodoChip items={sectionItems(todos, 'fassungen')} size={20} /></>}>
+                extra={<> <TodoChip items={sectionItems(todos, 'fassungen')} /></>}>
                 <Versions objectId={id} versions={template.versions} />
               </Card>
             )}

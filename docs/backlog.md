@@ -5,6 +5,7 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
+- Spalten `messages.gmail_id`, `messages.thread_id`, `messages.read_marked` (`PENDING_DROP`): sobald Produktion Migration 274 hat; ihr Inhalt steht in `message_copies`. **Pflicht in derselben Migration, vor dem Drop**: das INSERT aus Migration 274 mit `ON CONFLICT DO NOTHING` wiederholen (während jenes Deploys schrieb der alte Code noch in die alten Spalten).
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
 ## Wartet auf einen Auslöser
@@ -21,7 +22,15 @@ gehört hierher, bis er behoben ist.
 | Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
 | Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
-| Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
+| Offerte: der amtliche EU-Hinweis zur Gewährleistung, wenn Ware an Private in DE oder AT geht | vor der ersten solchen Offerte |
+| Offerte an Private in der EU oder im EWR: eigenes Kästchen «Arbeit soll vor Ablauf der Widerrufsfrist beginnen»; bei Ware, die nicht mit normaler Post geht, der höchste Betrag für die Rücksendung (AGB Ziff. 12.3) | die erste solche Offerte; bis dahin von Hand (E-Mail des Kunden, Text der Position) |
+| Vermietung: eigene Angaben an der Offerte (Mietzeitraum, wer versichert, Selbstbehalt), der Preis je Zeitraum neben dem Knopf zum Annehmen, bei Privaten Kündigung auf je drei Monate (AGB Ziff. 14.1) | die erste Vermietung; bis dahin im Text der Position |
+| Persönliches Postfach: Übernahme durch den Admin mit Grund und Eintrag im Log, Übergabe beim Austritt, eine Seite Reglement für Mitarbeitende, Satz in der Personalinformation | bevor eine zweite Person ihr Postfach verbindet |
+| Schreibt eine Person aus Gmail mit der Gesellschaft im Cc und holt deren Postfach zuerst ab, merkt sich die Nachricht nur das persönliche Postfach: Anhänge und Gmail-Link hängen dann an ihm | bevor eine Person mit eigenem Postfach austritt |
+| Unterlagen am Schritt auf echtem iPhone und Android durchspielen: MP4, MOV, HEVC, PDF mit zwei Seiten, 3D-Modell, Video von 25 MB im Mobilnetz | bevor die erste Vorlage mit Video in die Halle geht |
+| «Rechnungs-E-Mail» an der Geschäftsadresse wird gespeichert und angezeigt, beim Senden aber nicht verwendet: verwenden oder entfernen | Entscheid des Inhabers |
+| Telefonnummer ohne Landesvorwahl gilt beim Anlegen immer als Schweizer Nummer, auch bei Anschrift im Ausland | die erste falsch erfasste Nummer |
+| Abschluss-Ansicht: rund 15 Abfragen je Stück mit Prüfprotokoll | Lose mit sehr vielen Stücken |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
 | Rechnung geht aus dem Postfach der richtigen Gesellschaft | bevor das zweite Postfach verbunden wird |
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
@@ -36,7 +45,6 @@ gehört hierher, bis er behoben ist.
 | E-Mail einer Person mit Anmeldekonto durch den Admin | jemand verliert sein Postfach |
 | Stück «auf -n bringen» (R25) | erstes nachgerüstetes Gerät |
 | Überzeit älter als 12 Monate (zuerst entscheiden, welche Freizeit welche Woche ausgleicht) | erste solche Überzeit |
-| Rechtstexte FR, EN, IT | erster Vertrag ohne Deutsch |
 | Newsletter über einen Dienst, Rückläufer | über 200 Empfänger |
 | Schichtpläne | erste wechselnde Schicht |
 | Assistent: Lektionen | rund 100 Fälle |
@@ -77,12 +85,7 @@ gehört hierher, bis er behoben ist.
 
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
-Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeile früher, sie besteht schon heute.
-- **Ware geht ohne Geld hinaus:** «Abschliessen» fragt weder Zusage noch Anzahlung noch Storno, wenn die Vorlage keine Schritte hat
-  (`services/finish.finish`); nur die Aufgabe verschwindet. Der Lieferschein geht mit. Behebung: `finish` fragt `offers.order_lock`, sobald
-  das Stück an die Partei geht.
-- **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
-  ob es das darf.
+Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
 - **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
 

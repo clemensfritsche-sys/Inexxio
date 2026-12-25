@@ -143,15 +143,19 @@ def unsubscribe_url(oid: int) -> str:
 
 def confirm(db: Session, link: Link) -> int:
     """**Der Klick in der Bitte um Bestätigung** – angemeldet, mit Quelle und Wortlaut. Gibt die
-    Objektnummer zurück; committet nicht."""
+    Objektnummer zurück; committet nicht. ``ValueError``, wenn die Person inzwischen keine E-Mail mehr hat."""
+    person = by_object_id(db, link.person)
+    if person is not None and not person.email:
+        raise ValueError(WORDS["invalid"])
     set_state(db, link.person, True, link.source if link.source in dn.SOURCES else "invitation",
               lang=link.lang)
     return link.person
 
 
-def footer(oid: int) -> mail_layout.Unsubscribe:
-    """Der Abmeldelink im Fuss eines Newsletters an diese Person."""
-    return mail_layout.Unsubscribe(text=WORDS["footer"], label=WORDS["unsubscribe"],
+def footer(oid: int, lang: str = "de") -> mail_layout.Unsubscribe:
+    """Der Abmeldelink im Fuss eines Newsletters an diese Person – in der Sprache der Mail."""
+    w = said(lang)
+    return mail_layout.Unsubscribe(text=w["footer"], label=w["unsubscribe"],
                                    url=unsubscribe_url(oid))
 
 

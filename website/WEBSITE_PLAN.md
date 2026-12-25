@@ -79,13 +79,13 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
 
 ## 3. Kontaktdaten und Formular (die Naht zum Backend)
 
-- **51 · Eine Telefonnummer für alles**; keine Öffnungszeiten. **52 · Kein Einsatzgebiet**,
+- **51 · Eine Telefonnummer für alles**; Öffnungszeiten aus dem ERP (Inhaber 24.12.2026). **52 · Kein Einsatzgebiet**,
   das uns begrenzt (zuhause in Tuttwil-Wängi, im Einsatz in der ganzen Schweiz und weltweit).
-- **56/64 · Kontaktdaten aus dem ERP**: `GET /api/v1/public/contact` liefert Telefon, E-Mail
-  und Anschrift der Gesellschaft zum Land des Besuchers (IP → Land über DB-IP Lite im
+- **56/64 · Kontaktdaten aus dem ERP**: `GET /api/v1/public/contact` liefert Telefon, E-Mail,
+  Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (IP → Land über DB-IP Lite im
   Docker-Build → `sites.company_for_country`, sonst der Betreiber). Beim Build holt
   `scripts/erp-contact.mjs` (mit `SITE_API`) die Angaben des Betreibers als Vorgabe ins HTML
-  (Telefon, E-Mail – die Anschrift kommt aus `site.mjs`); zur Laufzeit tauscht
+  und die Angaben für Suchmaschinen (`site.mjs` ist nur der Ausweg ohne ERP); zur Laufzeit tauscht
   `src/scripts/contact.ts` sie aus, auch `{{erp.city}}`. Impressum und Datenschutz sind
   ausgenommen. Die IP-Adresse wird nicht gespeichert.
 - **62/63/69 · EIN Kontaktbereich, EIN Formular** (`ContactSection`): «Ihr Anliegen», Anhänge
@@ -107,10 +107,11 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   `/service` (mit Notfall), `/ueber-uns` (mit Übergabe), `/karriere`, `/ratgeber`, `/kontakt`,
   Rechtliches.
 - **61 · Garantien** (`src/content/promises.ts`, die eine Quelle): INEXXIO
-  Funktionsgarantie («Funktioniert garantiert. Sonst übernehmen wir die Hälfte.» – was in der
-  Offerte steht, funktioniert; sonst bessern wir auf unsere Kosten nach; klappt es trotzdem
-  nicht, 50 % des vereinbarten Preises; keine Frist genannt) und INEXXIO 365 für alle drei
-  Bereiche, die Gratis-Inspektion als leiser Einstieg. Sie ersetzt seit 28.11.2026 die
+  Funktionsgarantie («Funktioniert garantiert. Sonst die Hälfte zurück.»;
+  den Höchstbetrag nennen nur die AGB, nie die Website, Änderungsakte U96), INEXXIO 365
+  (Service zur festen Monatsrate, nur auf Offerte, Schweiz und Liechtenstein) für alle drei Bereiche,
+  die Gratis-Inspektion (Sichtkontrolle, einmal pro Kunde) als leiser Einstieg. **Jeder Satz passt zu
+  den AGB, Ziffer 11.** Die Funktionsgarantie ersetzt seit 28.11.2026 die
   Zufriedenheitsgarantie (Heiri: «zufrieden» lässt sich nicht prüfen und würde ausgenutzt). **101 · Verbotene Wörter** (Preise, «Abo», «aller Marken» …) prüft
   `check-site.mjs` (FORBIDDEN).
 - **58/76 · Kranservice defensiv**: keine Aussage «aller Marken/Hersteller» bei Kranen.

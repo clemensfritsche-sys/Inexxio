@@ -55,7 +55,7 @@ def _company_responses(db: Session, companies: list) -> list[CompanySettingsResp
         resp.legal_name = sites.legal_name(company)
         resp.people = people_of.get(company.object_id, [])
         if company.is_own:
-            resp.legal_updates = {k: d for k in legal.FIELD_OF if (d := legal.outdated(db, company, k))}
+            resp.legal_updates = {k: d for k in legal.FIELD_OF if (d := legal.offered(db, company, k))}
         out.append(resp)
     return out
 

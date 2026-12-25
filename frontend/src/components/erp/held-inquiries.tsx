@@ -15,7 +15,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Check, ShieldAlert, ShieldQuestion, Trash2 } from 'lucide-react';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -33,17 +33,16 @@ export function HeldInquiries({ company }: { company: number }) {
   const groups = q.data ?? [];
   if (!groups.length) return null;
   return (
-    <TodoAt part="aussortiert" objectId={company}>
-      <Card title="Aussortiert" icon={ShieldQuestion} info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
-        + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
-        + 'für den Absender – auch für alles, was später von derselben E-Mail kommt. «Kein Spam» gilt ebenso für '
-        + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '
-        + 'Person.'}>
-        <div style={{ display: 'grid', gap: 16 }}>
-          {groups.map((g, i) => <Group key={g.key} g={g} last={i === groups.length - 1} />)}
-        </div>
-      </Card>
-    </TodoAt>
+    <Card title="Aussortiert" icon={ShieldQuestion} todo={{ part: 'aussortiert', objectId: company }}
+      info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
+      + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
+      + 'für den Absender – auch für alles, was später von derselben E-Mail kommt. «Kein Spam» gilt ebenso für '
+      + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '
+      + 'Person.'}>
+      <div style={{ display: 'grid', gap: 16 }}>
+        {groups.map((g, i) => <Group key={g.key} g={g} last={i === groups.length - 1} />)}
+      </div>
+    </Card>
   );
 }
 

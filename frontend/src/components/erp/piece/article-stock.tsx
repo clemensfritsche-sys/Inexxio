@@ -10,7 +10,7 @@ import { PIECE_WORDS } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { day } from '@/lib/when';
 import { Label, Segmented } from '@/components/erp/controls';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -43,26 +43,25 @@ export function ArticleStock({ article }: { article: Article }) {
   const s = useStock(id).data;
   const none = !!s && !open && !s.below && !Object.keys(s.by_state).length;
   return (
-    <TodoAt part="bestand" objectId={id}>
-      <Card title="Bestand" icon={Boxes} jump dashed={none} info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
-        {!s ? <Skeleton lines={3} /> : (
-          <>
-            {none ? s.may_receive && <span className="erp-lab">Noch keine Stücke.</span> : <Summary s={s} />}
-            <SupplyNotice article={id} />
-            {s.may_receive ? (
-              open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
-                : (
-                  <div>
-                    <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.main}
-                      onClick={() => setOpen(true)} />
-                  </div>
-                )
-            ) : s.receive_problem && <span className="erp-lab">{s.receive_problem}</span>}
-            {s.pieces.length > 0 && <div>{s.pieces.slice(0, SHOWN).map((p) => <PieceLine key={p.object_id} p={p} />)}</div>}
-          </>
-        )}
-      </Card>
-    </TodoAt>
+    <Card title="Bestand" icon={Boxes} jump dashed={none} todo={{ part: 'bestand', objectId: id }}
+      info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
+      {!s ? <Skeleton lines={3} /> : (
+        <>
+          {none ? s.may_receive && <span className="erp-lab">Noch keine Stücke.</span> : <Summary s={s} />}
+          <SupplyNotice article={id} />
+          {s.may_receive ? (
+            open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
+              : (
+                <div>
+                  <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.main}
+                    onClick={() => setOpen(true)} />
+                </div>
+              )
+          ) : s.receive_problem && <span className="erp-lab">{s.receive_problem}</span>}
+          {s.pieces.length > 0 && <div>{s.pieces.slice(0, SHOWN).map((p) => <PieceLine key={p.object_id} p={p} />)}</div>}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -148,9 +147,9 @@ function SupplyNotice({ article }: { article: number }) {
 /** Was der Eingang braucht, als Text, wie getippt. */
 interface Form {
   origin: Origin | ''; count: string; content: string; lot: string; party: number | null;
-  line: string; holder: number | null; certificate: number | null; reason: string;
+  line: string; holder: number | null; certificate: number | null; reason: string; name: string;
 }
-const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, reason: '' };
+const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, reason: '', name: '' };
 
 function findDocument(q: string) {
   return api.documentTargets(q).then((rows) => rows
@@ -177,7 +176,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
     await api.receivePieces(article, {
       origin: f.origin as Origin, count: Number(f.count || '1'), content: f.content.trim() || null,
       lot: f.lot.trim() || null, party: f.party, line: f.line ? Number(f.line) : null, holder: f.holder,
-      certificate: f.certificate, reason: f.reason.trim() || null,
+      certificate: f.certificate, reason: f.reason.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
     });
     onDone();
   }, (e) => {
@@ -218,6 +217,10 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           {f.origin === 'found' && (
             <Field name="reason" label="Grund" value={f.reason} onChange={(reason) => set({ reason })} maxLength={500}
               required error={at.reason} info="Etwa «Anfangsbestand» oder «bei der Inventur gefunden»." />
+          )}
+          {f.count.trim() === '1' && (
+            <Field name="designation" label="Bezeichnung" value={f.name} onChange={(name) => set({ name })} maxLength={120}
+              error={at.designation} info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
           )}
           <ObjectSelect label="Ort" value={f.holder} onChange={(holder) => set({ holder })} find={findHolder}
             kind="object" placeholder="Leer = die Gesellschaft" emptyOption="Die Gesellschaft" error={at.holder} />

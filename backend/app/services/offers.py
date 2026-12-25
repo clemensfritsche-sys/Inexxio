@@ -40,9 +40,10 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import currency as cur
-from ..domain import countries, money, policy
+from ..domain import countries, gates, money, policy, tongue
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Forbidden, Invalid
+from ..domain.tongue import say
 from ..models import Acceptance, Document, Message, Offer, Order, Rejection, UserProfile, Voucher
 from . import a4, documents, legal, log, objects, people, record_labels, sites
 from . import money as beleg
@@ -125,14 +126,16 @@ def fingerprint_of(db: Session, voucher: Voucher,
     from . import loops, payments
     rows = beleg.lines_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
-    to = beleg.addressee({**bill, "address": bill["address"][1:]}) if before else [WHOLE, *beleg.addressee(bill)]
+    # Immer deutsch: die Sprache des Papiers gehört nicht zum Vereinbarten, ihr Wechsel verändert keine Offerte.
+    with tongue.speaking(tongue.SOURCE):
+        to = beleg.addressee({**bill, "address": bill["address"][1:]}) if before else [WHOLE, *beleg.addressee(bill)]
+        loop = loops.words(db, db.get(Order, voucher.order_id)) if voucher.order_id is not None else None
     return money.fingerprint(
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
         to=[*(_CODES.get(x, x) for x in to), bill.get("uid") or ""],
-        codes=payments.positions(db, voucher, clock.today()), deposit=deposit,
-        loop=loops.words(db, db.get(Order, voucher.order_id)) if voucher.order_id is not None else None)
+        codes=payments.positions(db, voucher, clock.today()), deposit=deposit, loop=loop)
 
 
 #: Die Marke der neuen Form im Fingerabdruck: so ist ein neuer nie gleich einem alten.
@@ -275,48 +278,50 @@ def _draft(db: Session, order_nr: int, valid_until: Optional[date], *,
 
 def _terms(d: Draft) -> str:
     days = d.voucher.due_days
-    return "sofort nach Rechnung" if days == 0 else f"{days} Tage nach Rechnung"
+    return say("sofort nach Rechnung") if days == 0 else say("{days} Tage nach Rechnung", days=days)
 
 
-def _after(d: Draft) -> str:
+def _after(db: Session, d: Draft) -> str:
     """Was unter dem Total steht: die Anzahlung (D4) und wie man annimmt – das Datum «gültig bis» steht
-    nur einmal, in den Angaben oben (D3)."""
+    nur einmal, in den Angaben oben (D3). Wer keine E-Mail hat, bekommt keinen Link – dann nennt ihn das Papier nicht."""
     code = d.voucher.currency
     out = ""
     amount = d.deposit
     if amount is not None:
         share = f" {d.deposit_percent} %" if d.deposit_percent else ""
-        out += (f"<p>Anzahlung{share} nach Zusage ({code} {cur.shown(amount, code)}), der Rest mit der "
-                f"Schlussrechnung.</p>")
-    out += ("<p>Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum über den Link in unserer "
-            "Mail oder schriftlich.</p>")
-    return out
+        out += "<p>" + say("Anzahlung{share} nach Zusage ({amount}), der Rest mit der Schlussrechnung.", share=share,
+                           amount=f"{code} {cur.shown(amount, code)}") + "</p>"
+    party = people.by_object_id(db, d.order.party_object_id)
+    if party is not None and not party.email:
+        return out + "<p>" + say("Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum schriftlich.") + "</p>"
+    return out + "<p>" + say("Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum über den Link in "
+                             "unserer Mail oder schriftlich.") + "</p>"
 
 
+@beleg.spoken
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Offerte** – ``number`` ``None`` = Vorschau; dieselbe Funktion für Vorschau
     und Freigabe. Die Eigentumswahl steht nicht darauf (R15). ◄◄◄"""
     from . import invoices, loops
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
-    facts = [("Gültig bis", clock.day(d.valid_until)), ("Zahlungsbedingung", _terms(d))]
+    facts = [(say("Gültig bis"), clock.day(d.valid_until)), (say("Zahlungsbedingung"), _terms(d))]
     again = loops.words(db, d.order)
     if again:
-        facts.append(("Wiederholung", again))
+        facts.append((say("Wiederholung"), again))
     if d.bill.get("uid"):
-        facts.append(("Ihre UID", d.bill["uid"]))
+        facts.append((say("Ihre UID"), beleg.uid(d.bill["uid"])))
     sums, notes = invoices._sums(d)  # type: ignore[arg-type] – dieselben Summen wie die Rechnung
-    lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
-                     name=ln.text, sub=a4.joined([money.ZERO_REASONS.get(ln.zero_reason or "", ""),
-                                                   *invoices.extension_parts(ln)]),
+    lines = [a4.Line(qty=beleg.qty(ln),
+                     name=ln.text, sub=a4.joined([invoices.zero_part(ln), *invoices.extension_parts(ln)]),
                      price=cur.shown(ln.price, code),
                      amount=cur.shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
-    doc = a4.Doc(word=ART, number=number or invoices.NO_NUMBER,
+    doc = a4.Doc(word=say(ART), number=number or say(invoices.NO_NUMBER),
                  to=beleg.addressee(d.bill), day=clock.day(d.doc_date),
-                 refs=[("Auftrag", objects.obj_nr(d.order.object_id))], facts=facts, lines=lines,
+                 refs=[(say("Auftrag"), objects.obj_nr(d.order.object_id))], facts=facts, lines=lines,
                  currency=code, sums=sums, notes=notes, total=cur.shown(d.gross, code),
-                 after=_after(d), sender=invoices.sender_of(company), agb=agb_of(agb_document(db, d)))
+                 after=_after(db, d), sender=invoices.sender_of(company), agb=agb_of(agb_document(db, d)))
     return a4.render(doc)
 
 
@@ -328,10 +333,12 @@ def agb_document(db: Session, d: Draft) -> Optional[Document]:
 
 
 def agb_of(doc: Optional[Document]) -> Optional[a4.Agb]:
-    """Der Satz auf dem Papier: die Fassung (gültig ab) und der Link auf die Seite ``/agb``."""
+    """Der Satz auf dem Papier: die Fassung (gültig ab), der Link auf die Seite ``/agb`` und, dass die Haftung
+    begrenzt ist (die Ziffer steht nur fest, wenn die AGB aus der Vorlage stammen)."""
     if doc is None:
         return None
-    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=f"{sites.website_url()}/agb")
+    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=legal.page_url(legal.AGB),
+                  liability=legal.template_day(doc) is not None)
 
 
 def preview(db: Session, order_nr: int, valid_until: Optional[date], *,
@@ -515,7 +522,7 @@ def assert_link(db: Session, offer: Offer, login: Optional[UserProfile]) -> None
 
 def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int],
                    login: Optional[UserProfile] = None) -> Acceptance:
-    """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
+    """►► **«Zahlungspflichtig annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
     angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄ Die Partei des Belegs bekommt gleich eine
     Bestätigung an ihre hinterlegte Adresse (``acknowledge``)."""
     from ..domain import communication as dc
@@ -675,13 +682,23 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
 documents.FROZEN.append(_frozen)
 
 
+def _terms_kept(db: Session, doc: Document) -> Optional[str]:
+    """Die AGB, mit denen eine Offerte hinausging, belegen, was galt – auch wenn das Feld längst eine neue Fassung trägt."""
+    if doc.id is None or db.query(Offer.id).filter(Offer.terms_document_id == doc.id).first() is None:
+        return None
+    return f"Mit dem Dokument {objects.obj_nr(doc.object_id)} ging eine Offerte hinaus. Es belegt, welche AGB galten."
+
+
+documents.KEPT.append(_terms_kept)
+
+
 # ---------------------------------------------------------------------------
 # Was die Seite /dokument zeigt
 # ---------------------------------------------------------------------------
 
 def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> Optional[dict[str, Any]]:
     """►► **Was ``/dokument`` zu einer Offerte zeigt** – ``None``, wenn das Dokument keine ist: Zustand
-    (``open`` = «Offerte annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
+    (``open`` = «Zahlungspflichtig annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
     Nachfolgerin, das Telefon der Gesellschaft – die Wörter sagt die Seite in ihrer Sprache. ◄◄"""
     offer = offer_of_document(db, doc)
     if offer is None:
@@ -715,6 +732,7 @@ def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> O
 # ---------------------------------------------------------------------------
 
 def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
+    from . import unsent
     found = offers_of(db, voucher)
     papers = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([o.document_id for o in found]))} if found else {}
@@ -728,7 +746,8 @@ def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]
                     "doc_date": clock.local_day(o.created_at) if o.created_at else None,
                     "gross": cur.money(o.gross, voucher.currency), "state": state,
                     "why": None if state == "open" else money.OFFER_STATES[state],
-                    "current": i == 0, "deposit_percent": o.deposit_percent,
+                    "current": i == 0, "ask": state == "open" and bool(unsent.asks(db, papers[o.document_id])),
+                    "deposit_percent": o.deposit_percent,
                     "deposit": cur.money(amount, voucher.currency) if amount is not None else None,
                     "rejection": _rejection_out(no) if no is not None else None})
     return out
@@ -854,11 +873,13 @@ def standing_of(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
 
 def order_lock(db: Session, order: Order) -> Optional[str]:
     """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen); an einem
-    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3)."""
-    from . import invoices
+    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3), an einem widerrufenen der Weg."""
+    from . import invoices, withdrawal
     voucher = beleg.voucher_of(db, order)
     gone = beleg.cancellation_of(db, voucher)
     if gone is not None:
         return beleg.cancelled_words(gone)
-    return money.work_problem(beleg.content_of(db, order), **invoices.work_state(db, voucher))
+    if withdrawal.of(db, acceptance_of(db, voucher)) is not None:
+        return "Die Kundschaft hat widerrufen, zuerst stornieren."
+    return gates.check("T2", beleg.content_of(db, order), **invoices.work_state(db, voucher))
 

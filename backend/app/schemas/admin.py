@@ -3,6 +3,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from ..domain import opening
+
 
 class CompanySettingsUpdate(BaseModel):
     """Änderbare Felder einer Firma. Die Kontakt-E-Mail einer eigenen Gesellschaft schreibt
@@ -26,6 +28,8 @@ class CompanySettingsUpdate(BaseModel):
     vat_number: Optional[str] = Field(None, description="MWST-Nummer – nur eigene Gesellschaft.")
     iban: Optional[str] = Field(None, description="IBAN für Zahlungen an uns – nur eigene Gesellschaft.")
     phone: Optional[str] = Field(None, description="Telefon der eigenen Gesellschaft.")
+    opening_hours: Optional[str] = Field(None, max_length=200, description=f"Öffnungszeiten, wie sie auf der Website stehen – {opening.EXAMPLE}; leer = keine. Nur eigene Gesellschaft.", examples=["Mo–Fr 07:30–17:00"])
+    maps_url: Optional[str] = Field(None, max_length=1000, description="Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.", examples=["https://maps.app.goo.gl/AbC123"])
     #: «Eigenes Unternehmen» – setzt nur ein Admin (``sites.apply_update``).
     is_own: Optional[bool] = Field(None, description="Eine unserer Gesellschaften? Nur ein Admin setzt das.")
 
@@ -102,7 +106,7 @@ class CompanyPerson(BaseModel):
     """Eine Person, die zu dieser Firma gehört – für die Liste am Firmen-Datensatz."""
     object_id: int
     name: str
-    email: str
+    email: Optional[str] = None
     role: str
 
 
@@ -173,11 +177,13 @@ class CompanySettingsResponse(BaseModel):
     iban: Optional[str] = None
     email: str
     phone: Optional[str]
+    opening_hours: Optional[str] = None
+    maps_url: Optional[str] = None
     # **Abgeleitet, nicht gepflegt**: die Adresse dieser Installation (``FRONTEND_BASE_URL``).
     website: str = ""
     #: Wer zu dieser Firma gehört – abgeleitet aus der Zuordnung an der Person.
     people: list[CompanyPerson] = []
-    #: ►► **Rechtstexte, für die eine neuere Vorlage gilt** (``legal.outdated``): Art → Datum der Vorlage. ◄◄
+    #: ►► **Rechtstexte, für die eine Vorlage zum Übernehmen bereitsteht** (``legal.offered``): Art → Datum der Vorlage. ◄◄
     #: Nur an einer eigenen Gesellschaft; der Admin übernimmt sie mit einem Klick.
     legal_updates: dict[str, date] = {}
 
@@ -241,7 +247,8 @@ class UserProfileResponse(BaseModel):
     id: int
     object_id: Optional[int]
     firebase_uid: str
-    email: str
+    #: Leer = keine: eine Person, die das Büro ohne E-Mail anlegte – keine Anmeldung, keine Mail.
+    email: Optional[str]
     photo_url: Optional[str]
     role: str
     # Anmeldeweg + Passkeys: beantwortet am ERP-Datensatz «wie kommt die Person herein?»
@@ -284,7 +291,8 @@ class UserProfileResponse(BaseModel):
     #: Darf, wer fragt, den Zugang dieser Person sehen und ändern (Passkeys, Verbindungen mit
     #: Claude)? (``domain/policy`` «person.access»: sie selbst und der Admin.)
     may_access: bool = False
-    #: Darf, wer fragt, die E-Mail ändern? (``people.contact_email_problem``: nur der Admin, nur ohne Anmeldekonto.)
+    #: Darf, wer fragt, die E-Mail ändern? (``people.email_rule``: die erste das Personal, eine
+    #: vorhandene der Admin; nur ohne Anmeldekonto.)
     may_email: bool = False
 
 
@@ -327,8 +335,8 @@ class ErpAdminUpdate(UserProfileUpdate):
 
 
 class PersonCreate(BaseModel):
-    """►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
-    ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
+    """►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, Rolle und eine E-Mail,
+    ohne sie ein Telefon oder eine Anschrift. ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
     E-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.
 
     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
@@ -337,7 +345,9 @@ class PersonCreate(BaseModel):
     oder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."""
     first_name: str = Field(description="Vorname. Ein Shop ohne Menschen heisst nach der Rolle, z. B. «Bestellung».")
     last_name: str = Field(description="Nachname. Bei einem Shop der Shop, z. B. «Galaxus».")
-    email: str = Field(description="E-Mail – mit ihr meldet sie sich an und bekommt Belege.")
+    email: Optional[str] = Field(None, description=(
+        "E-Mail – mit ihr meldet sie sich an und bekommt Belege. Leer = keine (nie eine erfinden): dann braucht es ein "
+        "Telefon oder eine Anschrift, und ihre Papiere werden gedruckt. Personal hat immer eine."))
     role: Role = Field("user", description="'user' für Kunden und Lieferanten; Personal ('employee', 'admin') legt nur der Admin an.")
     company_object_id: Optional[int] = Field(None, description=(
         "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch "
@@ -352,4 +362,6 @@ class PersonCreate(BaseModel):
         "Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder "
         "'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- "
         "und Lieferadresse. Leer = keine."))
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: vielleicht gibt es diese Person schon) "
+                       "beantwortet ist und sie trotzdem neu ist.")
     model_config = ConfigDict(extra="forbid")

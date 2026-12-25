@@ -8,6 +8,7 @@ Prüfung nennt die Regel und ist gegen ihre Bug-Form gegengeprüft.
 """
 
 import html as h
+import io
 import random
 import re
 import time
@@ -107,33 +108,65 @@ def test_every_mail_signs_through_one_signer():
     assert built == [], f"Unterzeichner an zweiter Stelle gebaut: {built}"
 
 
-def test_every_mail_carries_the_one_signet():
-    """►►► EIN Bild für jede Mail (Inhaber 10.12.2026): das Zeichen in der Schräge – beim
-    Menschen, beim Unternehmen, ohne Postfach-Bild; die Form steckt im Bild (durchsichtiges PNG,
-    dreifach gerechnet), nichts rundet sie im HTML. Bug-Form: je Absender ein anderes Bild
-    (Profilbild, Initialen) oder eine automatische Mail ohne Bild."""
-    from PIL import Image
+def test_the_picture_is_the_photo_or_the_signet():
+    """►►► Genau ein Bild je Mail (U98): das Foto der Person, wenn eines da ist, sonst das Zeichen – beim Menschen ohne
+    Foto, beim Unternehmen, ohne Postfach. Bug-Form: eine automatische Mail ohne Bild, oder zwei Bilder."""
+    photo = "https://erp.example/api/v1/mail/portrait/p1.png"
+    mine = layout.compose("x", "y", FIRM, layout.Signer("Lea Beispiel", photo)).html
+    assert mine.count(f'src="{photo}"') == 1 and signets(mine) == []
     mails = [layout.compose("x", "y", FIRM, LEA).html, layout.compose("x", "y", FIRM, None).html,
              layout.compose("x", "y", layout.Firm(name="INEXXIO GmbH"), None).html]
     assert [len(signets(m)) for m in mails] == [1, 1, 1]
     assert len({s for m in mails for s in signets(m)}) == 1
-    assert "border-radius:50%" not in mails[0]
-    png = Path(__file__).resolve().parents[2] / "frontend/public" / layout.SIGNET.lstrip("/")
-    im = Image.open(png)
-    assert im.format == "PNG" and im.mode == "RGBA" and im.size == (layout.SIGNET_SIZE * 3,) * 2
-    assert im.getpixel((0, 0))[3] == 0, "durchsichtiger Grund – trägt hell und dunkel"
 
 
-def test_old_mails_get_the_signet():
-    """Mails von früher fragen ihr Bild unter ``/api/v1/mail/portrait/…`` (``.jpg``, ältere
-    ``.gif``) – sie bekommen das eine Bild von heute. Bug-Form: alte Mails zeigten ein leeres Bild."""
+def _signet_problems(raw: bytes) -> list[str]:
+    """Was am bewegten Zeichen nicht stimmt – leer: gut."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(raw))
+    frames, times = [], []
+    for i in range(getattr(im, "n_frames", 1)):
+        im.seek(i)
+        frames.append(im.convert("RGBA"))
+        times.append(im.info.get("duration", 0))
+    first, bad = frames[0], []
+    if first.size != (layout.SIGNET_SIZE * 3,) * 2 or len(raw) > 30_000:
+        bad.append("Grösse")
+    if first.tobytes() != frames[-1].tobytes():
+        bad.append("das erste Bild ist nicht das fertige")       # mehr zeigt das klassische Outlook nicht
+    if len(frames) < 2 or sum(times[1:-1]) > 1500 or b"NETSCAPE" in raw:
+        bad.append("nicht genau einmal kurz bewegt")
+    if first.getpixel((0, 0))[3] != 0:
+        bad.append("Grund nicht durchsichtig")
+    edge = [min((x for x in range(first.width) if first.getpixel((x, y))[3]), default=0) for y in range(20, 130, 5)]
+    if any(first.getpixel((x, y))[0] < 200 or first.getpixel((x, y))[1] > 60 for x, y in zip(edge, range(20, 130, 5))):
+        bad.append("Saum am Rand")
+    return bad
+
+
+def test_the_signet_moves_once_and_rests():
+    """Einmal, kurz, ohne Schleife; das erste Bild ist das fertige; kein Saum auf dunklem Grund."""
+    from PIL import Image
+    raw = (Path(__file__).resolve().parents[2] / "frontend/public" / layout.SIGNET.lstrip("/")).read_bytes()
+    assert _signet_problems(raw) == []
+    red, white = (Image.new("RGBA", (150, 150), c) for c in ((229, 26, 20, 255), (255, 255, 255, 255)))
+    buf = io.BytesIO()
+    white.save(buf, "GIF", save_all=True, append_images=[red], duration=900, loop=0)
+    assert _signet_problems(buf.getvalue()) == ["das erste Bild ist nicht das fertige", "nicht genau einmal kurz bewegt",
+                                                "Grund nicht durchsichtig", "Saum am Rand"]
+
+
+def test_a_picture_that_is_gone_becomes_the_signet():
+    """Mails von früher fragen ihr Bild unter ``/api/v1/mail/portrait/…`` (``.jpg``, ältere ``.gif``), und das Foto einer
+    Person, die nicht mehr hier arbeitet, ist gelöscht – beide bekommen das Zeichen. Bug-Form: ein leeres Bild. Nie für
+    immer umgeleitet (301): dieselbe Adresse kann morgen ein Foto sein."""
     from fastapi.testclient import TestClient
     from app.main import app
     with TestClient(app) as c:
-        for ext in ("jpg", "gif"):
-            r = c.get(f"/api/v1/mail/portrait/abc.{ext}", follow_redirects=False)
-            assert r.status_code == 301 and r.headers["location"].endswith(layout.SIGNET)
-        assert c.get("/api/v1/mail/portrait/abc.png", follow_redirects=False).status_code == 404
+        for name in ("abc.jpg", "abc.gif", "abc.png", f"p{'0' * 16}-{'0' * 32}.png"):
+            r = c.get(f"/api/v1/mail/portrait/{name}", follow_redirects=False)
+            assert r.status_code == 302 and r.headers["location"].endswith(layout.SIGNET), name
+        assert c.get("/api/v1/mail/portrait/abc.svg", follow_redirects=False).status_code == 404
 
 
 def test_an_automatic_mail_is_signed_by_the_company(db):
@@ -170,7 +203,7 @@ def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
     card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
     im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
-                    / layout.HEAD.lstrip("/")).convert("RGBA")
+                    / layout.HEAD["de"].lstrip("/")).convert("RGBA")
     assert im.width == 3 * layout.HEAD_W and im.height == 3 * layout.HEAD_H, "dreifach: scharf am Handy"
     for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
         assert im.getpixel(xy) == (255, 255, 255, 255), "weiss und deckend bis an den Rand"
@@ -215,12 +248,13 @@ def test_the_letterhead_carries_the_brand_and_the_former_name():
     top = html.split("<h1", 1)[0]
     img = re.search(r'<td style="padding:0;font-size:0;line-height:0;[^"]*"><a href="([^"]+)"[^>]*><img [^>]*>', top)
     assert img and img[1].startswith("http"), "ein Klick führt zur Website"
-    assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
+    alt = layout.head_alt("de")
+    assert img and layout.HEAD["de"] in img[0] and f'alt="{alt}"' in img[0]
     assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
-    assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT
+    assert "Kranbau" in alt and "ehemals HS Steiner" in alt
     assert "ix-logo" not in html and "-dark.png" not in html
     # Unter dem Kopf eine Haarlinie, so breit wie der Text (im Innenabstand, nicht bis zum Rand).
-    between = top.split(layout.HEAD, 1)[1]
+    between = top.split(layout.HEAD["de"], 1)[1]
     assert f"border-top:1px solid {layout.RULE}" in between and f"padding:0 {layout.PAD}px" in between
     assert '<!--[if mso]><table role="presentation" width="600"' in html
 

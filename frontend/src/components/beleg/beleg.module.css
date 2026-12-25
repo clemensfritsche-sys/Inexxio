@@ -35,6 +35,10 @@
 .btn:hover:not(:disabled) { opacity: 0.9; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .agree { background: var(--success); color: var(--bg-1); }
+/* Die Zusage heisst in jeder Sprache lang («… avec obligation de paiement»): am Handy zwei Zeilen, dort ohne Symbol. */
+.pledge { height: auto; min-height: 52px; padding: 10px 24px; line-height: 1.3; text-wrap: balance; }
+.pledge svg { flex: none; }
+@media (max-width: 719px) { .pledge svg { display: none; } }
 .decline { background: var(--bg-1); color: var(--danger); border: 1.5px solid var(--danger); }
 .main { background: var(--fg-1); color: var(--bg-1); }
 .quiet { background: var(--bg-3); color: var(--fg-1); }
@@ -68,6 +72,11 @@
   max-width: 560px; margin: 40px auto 0;
 }
 .noteTitle { margin: 0; font: 600 20px/1.3 var(--font-display); letter-spacing: -0.02em; color: var(--fg-1); }
+/* Der Gesamtpreis direkt über dem Knopf – dieselbe Zeile wie auf dem Papier. */
+.total {
+  margin: 0; padding-top: 12px; border-top: 1.5px solid var(--fg-1); display: flex; justify-content: space-between; gap: 24px;
+  font: 600 1.0625rem/1.4 var(--font-body); color: var(--fg-1);
+}
 .noteText { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
 
 /* ── Das Papier: das Dokument des Servers in einem iframe, der Knopf an seiner Ecke ──── */

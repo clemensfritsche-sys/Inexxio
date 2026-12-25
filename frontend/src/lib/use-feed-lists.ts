@@ -12,7 +12,7 @@ import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { Article, CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
 import { SEP } from '@/lib/words';
-import { identMatch } from '@/lib/ident';
+import { identMatch, phoneMatch } from '@/lib/ident';
 
 /**
  * ►►► **Die Listen des ERP-Feeds – als Queries, zusammengeführt zu EINER Zeilenfolge.** ◄◄◄
@@ -109,17 +109,18 @@ export function rowNote(row: Row): StatusCfg | null {
 // obwohl es nicht mehr als Bezeichnung angezeigt wird.
 function rowSearchText(row: Row): string {
   const parts = [rowTitle(row) ?? '', TYPE_META[row.type].label, String(row.objectId ?? '')];
-  if (row.type === 'user') parts.push(row.data.email);
+  // Eine Person findet man auch über Firma und Ort, wie auf dem Server (`people.matching`).
+  if (row.type === 'user') parts.push(row.data.email ?? '', row.data.company?.legal_name ?? '', ...(row.data.addresses ?? []).map((a) => a.city ?? ''));
   return parts.join(' ').toLowerCase();
 }
 
 /**
  * **Die EINE Suchregel des Feeds.** Sie gilt für die Liste **und** für die Vorschläge im
  * Scanner – derselbe Aufruf, sonst fände die eine Suche etwas, das die andere nicht kennt.
- * Eine Nummer findet sie mit und ohne Abstände (`lib/ident`).
+ * Eine Nummer findet sie mit und ohne Abstände, eine Person auch über ihr Telefon (`lib/ident`).
  */
 export function feedMatch(row: Row, needle: string): boolean {
-  return identMatch(rowSearchText(row), needle);
+  return identMatch(rowSearchText(row), needle) || (row.type === 'user' && phoneMatch(row.data.phone, needle));
 }
 
 /** Ein Datensatz als Scanner-Vorschlag: Nummer + «Typ · Name». */

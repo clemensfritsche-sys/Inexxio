@@ -354,7 +354,7 @@ export interface paths {
         };
         /**
          * Public Contact
-         * @description Telefon, E-Mail und Anschrift der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
+         * @description Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil der Gesellschaft zum Land des Besuchers (sonst des Betreibers).
          */
         get: operations["public_contact_api_v1_public_contact_get"];
         put?: never;
@@ -573,7 +573,7 @@ export interface paths {
         /**
          * Create Erp Record
          * @description ►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
-         *     Vorname, Nachname, E-Mail, Rolle; Objektnummer und Anmeldekonto entstehen sofort
+         *     Vorname, Nachname, Rolle und eine E-Mail, sonst Telefon oder Anschrift; die Objektnummer entsteht sofort
          *     (``people.create_person``). Personal-Rollen vergibt nur ein Admin.
          */
         post: operations["create_erp_record_api_v1_erp_records_post"];
@@ -592,7 +592,7 @@ export interface paths {
         };
         /**
          * Search People
-         * @description **Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
+         * @description **Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon
          *     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
          *     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein.
          */
@@ -810,7 +810,8 @@ export interface paths {
         put?: never;
         /**
          * Change Contact Email
-         * @description Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.
+         * @description Die E-Mail einer Person eintragen, berichtigen oder leeren, die sich noch nie angemeldet hat. Die erste trägt
+         *     das Personal ein; eine vorhandene ändert oder leert nur der Admin.
          */
         post: operations["change_contact_email_api_v1_erp_records__object_id__email_post"];
         delete?: never;
@@ -849,7 +850,8 @@ export interface paths {
         /**
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
-         *     über die befristete Adresse, die das Dokument ausgibt.
+         *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -880,7 +882,8 @@ export interface paths {
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
          *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen oder persönlichen Mail deren Schloss, ``null`` = ausdrücklich
+         *     offen. ``replaces`` die
          *     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).
          */
         post: operations["file_document_api_v1_erp_documents_post"];
@@ -1398,7 +1401,7 @@ export interface paths {
         put?: never;
         /**
          * Accept
-         * @description **Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+         * @description **Zahlungspflichtig annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
          *     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).
          */
         post: operations["accept_api_v1_public_document__token___nr__accept_post"];
@@ -1492,9 +1495,170 @@ export interface paths {
          * Legal Text
          * @description **AGB, Datenschutz oder Impressum, wie sie heute gelten** – als A4-Dokument in der
          *     Vorlage aller Dokumente. Die AGB sind die der Gesellschaft zum Land des Besuchers
-         *     (``?country=XX`` übersteuert), Datenschutz und Impressum die des Betreibers.
+         *     (``?country=XX`` übersteuert), Datenschutz und Impressum die des Betreibers. ``?lang=fr|it|en`` gibt die
+         *     Übersetzung, wenn es sie zur geltenden Fassung gibt – sonst Deutsch.
          */
         get: operations["legal_text_api_v1_public_legal__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/legal/{kind}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal Pdf
+         * @description **Derselbe Rechtstext als PDF** (``pdf_url`` von ``GET /legal/{kind}``).
+         */
+        get: operations["legal_pdf_api_v1_public_legal__kind__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rest
+         * @description Die übrigen Mails eines Postfachs – gelesen aus Gmail, nichts gespeichert.
+         */
+        get: operations["list_rest_api_v1_erp_messages_mailboxes__channel__rest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Rest
+         * @description Eine übrige Mail öffnen.
+         */
+        get: operations["read_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rest Original
+         * @description Eine übrige Mail, wie sie kam.
+         */
+        get: operations["rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rest Attachment
+         * @description Ein Anhang einer übrigen Mail – als Download im Sandkasten, geöffnet im Entwurf eines Dokuments.
+         */
+        get: operations["rest_attachment_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__attachments__index__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Rest
+         * @description Eine übrige Mail ins ERP holen.
+         */
+        post: operations["take_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Sender
+         * @description Über einen Absender entscheiden – künftig immer ins ERP, nie, oder wieder die gewöhnliche Regel.
+         */
+        put: operations["decide_sender_api_v1_erp_messages_mailboxes__channel__senders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message Original
+         * @description Eine Mail aus dem Verlauf, wie sie kam.
+         */
+        get: operations["message_original_api_v1_erp_messages__message_id__original_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1523,6 +1687,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/messages/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Letter
+         * @description Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht.
+         */
+        get: operations["mail_letter_api_v1_erp_messages_letter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/messages/mailboxes": {
         parameters: {
             query?: never;
@@ -1532,8 +1716,7 @@ export interface paths {
         };
         /**
          * Mailboxes
-         * @description Das Postfach dieser (eigenen) Gesellschaft – Adresse, Zustand, darf ich verbinden?
-         *     Persönliche Postfächer gibt es nicht; ohne ``company`` ist die Liste leer.
+         * @description Das Postfach dieser (eigenen) Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden?
          */
         get: operations["mailboxes_api_v1_erp_messages_mailboxes_get"];
         put?: never;
@@ -1576,7 +1759,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect
-         * @description Ein Postfach trennen – nur ein Admin; die Kontakt-E-Mail der Gesellschaft verschwindet mit.
+         * @description Ein Postfach trennen – das der Gesellschaft ein Admin (ihre Kontakt-E-Mail verschwindet mit), das persönliche die Person selbst.
          */
         delete: operations["disconnect_api_v1_erp_messages_mailboxes__channel__delete"];
         options?: never;
@@ -1659,6 +1842,46 @@ export interface paths {
          *     geschrieben hat, und der Admin (``services/viewers``).
          */
         post: operations["set_viewers_api_v1_erp_messages__message_id__viewers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Message
+         * @description Eine persönliche Mail für alle öffnen – nur diese oder das ganze Gespräch; ab dann steht sie überall wie jede andere.
+         */
+        post: operations["open_message_api_v1_erp_messages__message_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Message
+         * @description Eine Mail aus dem ERP nehmen («Gehört nicht ins ERP») – in Gmail bleibt sie; auf Wunsch kommt der Absender nie mehr herein.
+         */
+        post: operations["dismiss_message_api_v1_erp_messages__message_id__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3381,7 +3604,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name Piece
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.
+         */
+        patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
     };
     "/api/v1/erp/articles/{object_id}/pieces": {
@@ -3441,7 +3668,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
+         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -4011,7 +4239,8 @@ export interface paths {
         put?: never;
         /**
          * Drop Deadline
-         * @description An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».
+         * @description Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses
+         *     «gültig bis».
          */
         post: operations["drop_deadline_api_v1_erp_deadlines__object_id__drop_post"];
         delete?: never;
@@ -5149,7 +5378,8 @@ export interface paths {
         put?: never;
         /**
          * Make Protocol
-         * @description Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.
+         * @description Prüfprotokolle erstellen – je Stück, das durch jeden Schritt ist, ein eigenes, auch am Stück; mit «gültig bis»
+         *     löst es die bisherige Frist ab.
          */
         post: operations["make_protocol_api_v1_erp_orders__object_id__finish_protocol_post"];
         delete?: never;
@@ -5169,7 +5399,7 @@ export interface paths {
         put?: never;
         /**
          * Make Conformity
-         * @description Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt
+         * @description Die Konformitätserklärung eines Stücks erstellen – in der gewählten Sprache, mit einem Block für die bevollmächtigte Person; sie gilt
          *     erst unterschrieben.
          */
         post: operations["make_conformity_api_v1_erp_orders__object_id__finish_conformity_post"];
@@ -5330,7 +5560,7 @@ export interface paths {
         };
         /**
          * List Orders
-         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.
+         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft (Nummer und Titel zuerst).
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;
@@ -5790,6 +6020,26 @@ export interface paths {
          * @description Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet.
          */
         put: operations["set_currency_api_v1_erp_orders__object_id__money_currency_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Language
+         * @description Die Sprache der Papiere und Mails eines Auftrags an die Partei setzen (Offerte, Rechnung, Gutschrift, Mahnung, Quittung) – vorbelegt mit der Sprache der Person, jederzeit änderbar; was ausgestellt ist, bleibt, wie es ist.
+         */
+        put: operations["set_language_api_v1_erp_orders__object_id__money_language_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8052,7 +8302,7 @@ export interface components {
             origin: string;
             /**
              * Viewers
-             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.
+             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen, bzw. wie die Mail, aus der sie kommt; null = ausdrücklich offen.
              * @default
              */
             viewers: string;
@@ -8061,6 +8311,11 @@ export interface components {
              * @description Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm.
              */
             replaces?: number | null;
+            /**
+             * Translates
+             * @description Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original.
+             */
+            translates?: number | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -8310,6 +8565,11 @@ export interface components {
              * @default false
              */
             mail: boolean;
+            /**
+             * Personal
+             * @default false
+             */
+            personal: boolean;
             /** Name */
             name?: string | null;
             /** Closing */
@@ -8605,7 +8865,7 @@ export interface components {
             /** Name */
             name: string;
             /** Email */
-            email: string;
+            email?: string | null;
             /** Role */
             role: string;
         };
@@ -8694,6 +8954,10 @@ export interface components {
             email: string;
             /** Phone */
             phone: string | null;
+            /** Opening Hours */
+            opening_hours?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
             /**
              * Website
              * @default
@@ -8787,6 +9051,18 @@ export interface components {
              */
             phone?: string | null;
             /**
+             * Opening Hours
+             * @description Öffnungszeiten, wie sie auf der Website stehen – «Mo–Fr 07:30–17:00» oder «Mo–Do 07:30–12:00, 13:00–17:00, Fr 07:30–12:00»; leer = keine. Nur eigene Gesellschaft.
+             * @example Mo–Fr 07:30–17:00
+             */
+            opening_hours?: string | null;
+            /**
+             * Maps Url
+             * @description Google-Maps-Profil: der Link aus «Teilen» in Google Maps, beginnt mit https (Google und Bing verbinden damit Website und Profil). Nur eigene Gesellschaft.
+             * @example https://maps.app.goo.gl/AbC123
+             */
+            maps_url?: string | null;
+            /**
              * Is Own
              * @description Eine unserer Gesellschaften? Nur ein Admin setzt das.
              */
@@ -8855,6 +9131,16 @@ export interface components {
             reference?: components["schemas"]["ReferenceIn"] | null;
             /** @description Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe. */
             machine?: components["schemas"]["MachineIn"] | null;
+            /**
+             * Language
+             * @description Die Sprache des Papiers: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Weggelassen: beim Gespräch die der Person von aussen, die unterschreibt oder in `refs` steht, sonst Deutsch; ein fertiges Papier (`current` ohne Gespräch) gilt ohne Angabe als deutsch. Arbeitsvertrag und Arbeitszeugnis sind immer deutsch.
+             */
+            language?: ("de" | "fr" | "en" | "it") | null;
+            /**
+             * Translate
+             * @description Ein Dokument übersetzen: die Objektnummer des Originals (im ERP verfasst, 9-stellig), dazu `language`. Der Text kommt aus dem Original, die Übersetzung nennt seine Nummer, niemand unterschreibt sie; ein Mensch liest und gibt sie frei.
+             */
+            translate?: number | null;
         };
         /**
          * ComposeOut
@@ -8892,6 +9178,18 @@ export interface components {
              * @default []
              */
             signers: components["schemas"]["SignerOut"][];
+            /**
+             * Language
+             * @description Die Sprache dieses Papiers.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+            /**
+             * Differences
+             * @description Nur bei einer Übersetzung: was beim Nachzählen nicht mit dem Original übereinstimmt (Ziffernfolgen, Abschnitte), je ein Satz.
+             */
+            differences?: string[];
         };
         /**
          * ConfirmIn
@@ -8904,6 +9202,24 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * ConformityIn
+         * @description Eine Konformitätserklärung: für welches Stück, in welcher Sprache.
+         */
+        ConformityIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Language
+             * @description Die Sprache der Erklärung: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Übersetzt sind die festen Sätze; Angaben und Normen stehen, wie sie sind.
+             * @default de
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
         };
         /**
          * ConformityOut
@@ -8987,12 +9303,12 @@ export interface components {
         };
         /**
          * ContactEmailIn
-         * @description Die neue E-Mail einer Person ohne Anmeldekonto.
+         * @description Die E-Mail einer Person ohne Anmeldekonto.
          */
         ContactEmailIn: {
             /**
              * Email
-             * @description Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person.
+             * @description Die E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person. Leer = keine mehr (nur der Admin, nie bei Personal).
              */
             email: string;
         };
@@ -9287,7 +9603,7 @@ export interface components {
             rates?: components["schemas"]["CreditRateIn"][];
             /**
              * Reason
-             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier.
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier; frei Geschriebenes in der Sprache des Belegs (`language`), die Beispiele übersetzt das ERP.
              */
             reason: string;
         };
@@ -9558,6 +9874,11 @@ export interface components {
             template?: number | null;
             /** Template Name */
             template_name?: string | null;
+            /**
+             * Replacements
+             * @description Welche Papiere sie ablösen können: am selben Datensatz, länger gültig, gleiche Art zuoberst.
+             */
+            replacements: components["schemas"]["NamedRef"][];
         };
         /** DeathPayOut */
         DeathPayOut: {
@@ -9699,6 +10020,18 @@ export interface components {
              */
             kind: "new" | "gone" | "changed";
         };
+        /**
+         * DismissIn
+         * @description **«Gehört nicht ins ERP»** – die Mail verschwindet hier, in Gmail bleibt sie.
+         */
+        DismissIn: {
+            /**
+             * Never
+             * @description true = von diesem Absender kommt künftig keine Mail mehr herein.
+             * @default false
+             */
+            never: boolean;
+        };
         /** DocumentDetail */
         DocumentDetail: {
             /** Object Id */
@@ -9732,6 +10065,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -9739,6 +10074,11 @@ export interface components {
             stamp?: string | null;
             /** File Url */
             file_url?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Filename */
             filename?: string | null;
             /**
@@ -9788,8 +10128,25 @@ export interface components {
              */
             may_lock: boolean;
             unsent_to?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Unsent By Mail
+             * @default false
+             */
+            unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
         };
         /**
          * DocumentEntry
@@ -9872,6 +10229,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
         };
         /**
          * DoorOut
@@ -9884,7 +10243,10 @@ export interface components {
              */
             url: string;
         };
-        /** DropDeadlineIn */
+        /**
+         * DropDeadlineIn
+         * @description Eine Frist ist erledigt: abgelöst durch ein neues Papier, oder nicht mehr erinnern mit Grund.
+         */
         DropDeadlineIn: {
             /**
              * Document
@@ -9892,10 +10254,15 @@ export interface components {
              */
             document: number;
             /**
-             * Reason
-             * @description Der Grund.
+             * By
+             * @description Abgelöst durch: die Objektnummer des neuen Papiers, eines aus replacements der Frist. Leer: nicht mehr erinnern, dann mit Grund.
              */
-            reason: string;
+            by?: number | null;
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, wenn by leer ist).
+             */
+            reason?: string | null;
         };
         /**
          * DropIn
@@ -10538,7 +10905,7 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung».
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung», in der Sprache des Belegs (`language`).
              */
             text?: string | null;
             /**
@@ -10611,6 +10978,8 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /** Language */
+            language?: string | null;
             /**
              * Stamp
              * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
@@ -10618,6 +10987,11 @@ export interface components {
             stamp?: string | null;
             /** File Url */
             file_url?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Filename */
             filename?: string | null;
             /**
@@ -10667,8 +11041,25 @@ export interface components {
              */
             may_lock: boolean;
             unsent_to?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Unsent By Mail
+             * @default false
+             */
+            unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
+            /** Valid Until Problem */
+            valid_until_problem?: string | null;
+            /**
+             * May Translate
+             * @default false
+             */
+            may_translate: boolean;
+            /**
+             * Confidential
+             * @default false
+             */
+            confidential: boolean;
             /**
              * Values
              * @default {}
@@ -10793,6 +11184,11 @@ export interface components {
              */
             delivery_due: number[];
             /**
+             * Protocol Rows
+             * @description Je Stück, das durch ist, sein Prüfprotokoll.
+             */
+            protocol_rows?: components["schemas"]["ProtocolRowOut"][];
+            /**
              * Protocol Problem
              * @description Warum kein Prüfprotokoll erstellt wird.
              */
@@ -10869,9 +11265,15 @@ export interface components {
             targets: string[];
             /**
              * Problem
-             * @description Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.
+             * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Locked
+             * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
+             * @default false
+             */
+            locked: boolean;
             /**
              * Hold
              * @description Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.
@@ -11603,6 +12005,18 @@ export interface components {
             landed: string;
         };
         /**
+         * LanguageIn
+         * @description **Die Sprache der Papiere eines Auftrags** – vorbelegt mit der Sprache der Person, jederzeit änderbar.
+         */
+        LanguageIn: {
+            /**
+             * Language
+             * @description Die Sprache der nächsten Papiere und ihrer Mails: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch. Ausgestellte Papiere bleiben. Das ERP übersetzt nur seine eigenen Wörter – die Positionen schreibst du in dieser Sprache.
+             * @enum {string}
+             */
+            language: "de" | "fr" | "en" | "it";
+        };
+        /**
          * LateSettleIn
          * @description ►► **Ein Nachlauf ist von Hand geregelt** – ausserhalb des ERP, genau dieser Unterschied. ◄◄
          */
@@ -11952,7 +12366,8 @@ export interface components {
         /**
          * LegalOut
          * @description Ein Rechtstext, wie er heute gilt – Art, Wort, Titel, Datum und das A4-Dokument; ist
-         *     er eine andere Datei (PDF), steht statt des Papiers ihr Link da.
+         *     er eine andere Datei (PDF), steht statt des Papiers ihr Link da. ``lang``: die Sprache des
+         *     Texts; ist sie nicht ``de``, ist er eine Übersetzung.
          */
         LegalOut: {
             /** Kind */
@@ -11968,8 +12383,18 @@ export interface components {
             valid_from: string;
             /** Html */
             html?: string | null;
+            /**
+             * Pdf Url
+             * @description Derselbe Text als PDF zum Herunterladen – nur mit ``html``.
+             */
+            pdf_url?: string | null;
             /** Url */
             url?: string | null;
+            /**
+             * Lang
+             * @default de
+             */
+            lang: string;
         };
         /**
          * LineIn
@@ -11989,7 +12414,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen).
+             * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text: string;
             /**
@@ -12192,7 +12617,7 @@ export interface components {
             work_place?: ("workshop" | "site") | null;
             /**
              * Text
-             * @description Die Bezeichnung (1–500 Zeichen).
+             * @description Die Bezeichnung (1–500 Zeichen), in der Sprache des Belegs (`language` im Abschnitt «Geld»; bei einem neuen Auftrag die Sprache der Person) – das ERP übersetzt sie nicht.
              */
             text?: string | null;
             /**
@@ -12584,6 +13009,27 @@ export interface components {
             kind: "risk" | "manual";
         };
         /**
+         * MailLetterOut
+         * @description Was der Entwurf einer Mail an diese Personen vorbelegt – in der Sprache der Mail.
+         */
+        MailLetterOut: {
+            /**
+             * Language
+             * @description Sprache von Briefkopf, Knopf, Anrede, Gruss und Fuss: de, fr, en oder it. Sprechen die Personen im «An» verschiedene Sprachen, Deutsch.
+             */
+            language: string;
+            /**
+             * Hello
+             * @description Das Wort der Anrede («Guten Tag»).
+             */
+            hello: string;
+            /**
+             * Closing
+             * @description Der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»).
+             */
+            closing: string;
+        };
+        /**
          * MailOut
          * @description Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt.
          */
@@ -12619,6 +13065,29 @@ export interface components {
         MailPreview: {
             /** Html */
             html: string;
+        };
+        /**
+         * MailWordsOut
+         * @description **Womit eine Mail zu einem Papier beginnt** – in der Sprache des Belegs; die Person ändert es in der Eingabe.
+         */
+        MailWordsOut: {
+            /**
+             * Hello
+             * @description Die Anrede mit dem Namen («Bonjour Anne Dupont»).
+             */
+            hello: string;
+            /**
+             * Receipt
+             * @description Das Wort «Quittung» für den Betreff.
+             */
+            receipt: string;
+            /**
+             * Leads
+             * @description Der erste Satz je Papier; {name} ist der Auftrag, {invoice} die Rechnung.
+             */
+            leads: {
+                [key: string]: string;
+            };
         };
         /**
          * MailWriteIn
@@ -12680,6 +13149,11 @@ export interface components {
              * @default false
              */
             may_connect: boolean;
+            /**
+             * May Read
+             * @default false
+             */
+            may_read: boolean;
         };
         /**
          * Mark
@@ -12768,6 +13242,10 @@ export interface components {
              * @default
              */
             snippet: string;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
         };
         /**
          * MessageIn
@@ -12778,7 +13256,7 @@ export interface components {
         MessageIn: {
             /**
              * Channel
-             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.
+             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – oder von der eigenen Adresse der Person 'u<ihre Objektnummer>' (dann sehen die Mail nur die Beteiligten; Papiere und Rundschreiben gehen immer von der Gesellschaft aus) – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.
              */
             channel: string;
             /**
@@ -12808,13 +13286,13 @@ export interface components {
             subject?: string | null;
             /**
              * Body
-             * @description Der Text.
+             * @description Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.
              * @default
              */
             body: string;
             /**
              * At
-             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden.
+             * @description Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden. Eine interne Erinnerung ohne Empfänger geht an die Person, die sie setzt.
              */
             at?: string | null;
             /**
@@ -12839,7 +13317,7 @@ export interface components {
             invoice?: components["schemas"]["InvoiceIn"] | null;
             /**
              * Closing
-             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.
+             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/letter, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>») in der Sprache der Empfängerin. Die Unterschrift darunter kommt aus den Stammdaten.
              */
             closing?: string | null;
             /**
@@ -12847,6 +13325,11 @@ export interface components {
              * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
              */
             viewers?: number[] | null;
+            /**
+             * Answers
+             * @description Worauf diese Nachricht antwortet: die `id` einer Nachricht aus dem Verlauf (auch bei «Erledigt ohne Antwort»). Ohne eigenes Schloss trägt sie deren Schloss. Leer = keine Antwort auf eine bestimmte Nachricht.
+             */
+            answers?: number | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -12939,6 +13422,37 @@ export interface components {
              * @default []
              */
             attachments: components["schemas"]["Attachment"][];
+            /** Personal */
+            personal?: components["schemas"]["PersonRef"][] | null;
+            /**
+             * May Open
+             * @default false
+             */
+            may_open: boolean;
+            /**
+             * May Dismiss
+             * @default false
+             */
+            may_dismiss: boolean;
+            /**
+             * To House
+             * @default false
+             */
+            to_house: boolean;
+            /** Reply Channel */
+            reply_channel?: string | null;
+            /**
+             * House Before
+             * @default false
+             */
+            house_before: boolean;
+            /** Answered Apart */
+            answered_apart?: string | null;
+            /**
+             * Original
+             * @default false
+             */
+            original: boolean;
             /** Gmail Url */
             gmail_url?: string | null;
             /**
@@ -13144,6 +13658,21 @@ export interface components {
             rate_hint?: string | null;
             /** Due Days */
             due_days: number;
+            /**
+             * Language
+             * @description Die Sprache der Papiere an die Partei (de, fr, en, it) – neue Positionen (`text`) in dieser Sprache schreiben; das ERP übersetzt sie nicht.
+             * @default de
+             */
+            language: string;
+            /**
+             * Language Hint
+             * @description Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist.
+             */
+            language_hint?: string | null;
+            /** @description Womit eine Mail zu einem Papier dieses Auftrags beginnt. */
+            mail?: components["schemas"]["MailWordsOut"] | null;
+            /** @description Dasselbe für die Mail mit der Quittung – in deren Sprache. */
+            receipt_mail?: components["schemas"]["MailWordsOut"] | null;
             /**
              * Lines
              * @default []
@@ -13543,6 +14072,11 @@ export interface components {
              * @default false
              */
             scanned: boolean;
+            /**
+             * Reason
+             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             */
+            reason?: string | null;
         };
         /**
          * MySignature
@@ -13814,6 +14348,10 @@ export interface components {
              * @default 1
              */
             n: number;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
         };
         /**
          * ObjectResolution
@@ -13893,6 +14431,12 @@ export interface components {
              * @description Die jüngste Offerte des Belegs (nur sie gilt).
              */
             current: boolean;
+            /**
+             * Ask
+             * @description Steht die Aufgabe «Nachfragen»? – zehn Tage draussen, noch offen, und seither kein Anruf und keine Mail mit der Kundschaft dazu.
+             * @default false
+             */
+            ask: boolean;
             /**
              * Deposit Percent
              * @description Die Anzahlung, die sie nennt, als Anteil (%).
@@ -14006,6 +14550,18 @@ export interface components {
             created_at: string;
             read: components["schemas"]["ImportReadOut"];
         };
+        /**
+         * OpenIn
+         * @description **«Für alle öffnen»** – an einer persönlichen Mail.
+         */
+        OpenIn: {
+            /**
+             * Whole
+             * @description true = das ganze Gespräch: jede persönliche Mail desselben Betreffs mit denselben Personen von aussen; false = nur diese Mail.
+             * @default false
+             */
+            whole: boolean;
+        };
         /** OpenItemOut */
         OpenItemOut: {
             /** Voucher */
@@ -14098,6 +14654,27 @@ export interface components {
             open: string;
             /** Count */
             count: number;
+        };
+        /**
+         * OpeningSpan
+         * @description Offen an diesen Tagen von … bis.
+         */
+        OpeningSpan: {
+            /**
+             * Days
+             * @description Wochentage, 1 = Montag bis 7 = Sonntag.
+             */
+            days: number[];
+            /**
+             * Opens
+             * @description Beginn, z. B. «07:30».
+             */
+            opens: string;
+            /**
+             * Closes
+             * @description Ende, z. B. «17:00».
+             */
+            closes: string;
         };
         /**
          * OrderHoursOut
@@ -14360,7 +14937,7 @@ export interface components {
              * Documents
              * @default []
              */
-            documents: number[];
+            documents: components["schemas"]["StepDocumentOut"][];
             /** Units */
             units: components["schemas"]["UnitOut"][];
             task?: components["schemas"]["StepTaskOut"] | null;
@@ -14391,6 +14968,66 @@ export interface components {
              * @description Die bestellte Menge in der Einheit des Artikels («10», «2.5»).
              */
             quantity: string;
+        };
+        /**
+         * OriginalOut
+         * @description Die Mail, wie sie kam – nur in einem Rahmen zu zeigen, der kein Skript ausführt und nichts nachlädt.
+         */
+        OriginalOut: {
+            /**
+             * Html
+             * @description Die gestaltete Fassung; leer = es gibt keine, oder die Mail liegt im Spam.
+             * @default
+             */
+            html: string;
+            /**
+             * Subject
+             * @description Der Betreff, wie er kam.
+             * @default
+             */
+            subject: string;
+            /**
+             * Sender
+             * @description Der Name, den der Absender sich gab.
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @description Die Adresse, von der die Mail kam.
+             * @default
+             */
+            address: string;
+            /**
+             * To
+             * @description An wen sie ging, wie im Kopf der Mail.
+             * @default
+             */
+            to: string;
+            /**
+             * At
+             * Format: date-time
+             * @description Wann sie ankam.
+             */
+            at: string;
+            /**
+             * Spam
+             * @description true = sie liegt im Spam, dann ohne gestaltete Fassung.
+             * @default false
+             */
+            spam: boolean;
+            /**
+             * Outside
+             * @description So viele Bilder liegen draussen und sind nicht geladen.
+             * @default 0
+             */
+            outside: number;
+            /**
+             * Missing
+             * @description So viele Bilder liessen sich nicht laden.
+             * @default 0
+             */
+            missing: number;
         };
         /**
          * OtherIn
@@ -14508,9 +15145,15 @@ export interface components {
             reply: string;
             /**
              * Art
-             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»
+             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung» – immer deutsch, so findet man es im ERP
              */
             art: string;
+            /**
+             * Word
+             * @description Nur wenn das Papier nicht deutsch ist: die Art in seiner Sprache, z. B. «Contrat» – sie steht gross im Kopf
+             * @default
+             */
+            word: string;
             /**
              * Name
              * @description Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»
@@ -15021,8 +15664,8 @@ export interface components {
         };
         /**
          * PersonCreate
-         * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
-         *     ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
+         * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, Rolle und eine E-Mail,
+         *     ohne sie ein Telefon oder eine Anschrift. ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
          *     E-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.
          *
          *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
@@ -15043,9 +15686,9 @@ export interface components {
             last_name: string;
             /**
              * Email
-             * @description E-Mail – mit ihr meldet sie sich an und bekommt Belege.
+             * @description E-Mail – mit ihr meldet sie sich an und bekommt Belege. Leer = keine (nie eine erfinden): dann braucht es ein Telefon oder eine Anschrift, und ihre Papiere werden gedruckt. Personal hat immer eine.
              */
-            email: string;
+            email?: string | null;
             /**
              * Role
              * @description 'user' für Kunden und Lieferanten; Personal ('employee', 'admin') legt nur der Admin an.
@@ -15080,6 +15723,12 @@ export interface components {
              * @description Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine.
              */
             addresses?: components["schemas"]["AddressIn"][];
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: vielleicht gibt es diese Person schon) beantwortet ist und sie trotzdem neu ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PersonPayView
@@ -15157,6 +15806,11 @@ export interface components {
              */
             object_id: number;
             /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
+            /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
              */
@@ -15206,6 +15860,14 @@ export interface components {
              */
             name: string;
         };
+        /** PieceNameIn */
+        PieceNameIn: {
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine.
+             */
+            designation: string | null;
+        };
         /**
          * PieceOut
          * @description Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12).
@@ -15216,6 +15878,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -15406,6 +16073,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Stücks.
              */
             object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
             /**
              * Version Nr
              * @description Die Fassung des Artikels, nach der es entstand (R25).
@@ -15652,6 +16324,95 @@ export interface components {
             /** Field */
             field?: string | null;
         };
+        /**
+         * ProtocolIn
+         * @description Prüfprotokolle erstellen – je Stück ein eigenes Papier, alle oder keines.
+         */
+        ProtocolIn: {
+            /**
+             * Rows
+             * @description Je Stück eine Zeile; möglich sind die Stücke aus `protocol_rows` des Schlusses.
+             */
+            rows: components["schemas"]["ProtocolRowIn"][];
+        };
+        /**
+         * ProtocolRowIn
+         * @description Ein Prüfprotokoll: für welches Stück, bis wann es gilt.
+         */
+        ProtocolRowIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Valid Until
+             * @description Der letzte Tag, bis zu dem die Prüfung gilt (JJJJ-MM-TT), nie vor dem Prüftag. Leer: die bisherige Frist gilt weiter. Mit Datum löst das Protokoll die bisherige Frist am Stück ab. Was vorgeschlagen ist, steht am Schluss unter `protocol_rows` (`proposed`).
+             */
+            valid_until?: string | null;
+        };
+        /**
+         * ProtocolRowOut
+         * @description Ein Stück, für das ein Prüfprotokoll erstellt werden kann.
+         */
+        ProtocolRowOut: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Label
+             * @description Bezeichnung und Artikel des Stücks.
+             */
+            label: string;
+            /**
+             * Document
+             * @description Das Protokoll, das gilt (Nummer) – leer: es fehlt eines.
+             */
+            document?: number | null;
+            /**
+             * Exam
+             * @description Der Auftrag ist die Prüfung dieses Stücks – dann ist `proposed` vorbelegt.
+             */
+            exam: boolean;
+            /**
+             * Proposed
+             * @description Was das Prüfintervall ab dem Prüftag als «gültig bis» vorschlägt.
+             */
+            proposed?: string | null;
+            /**
+             * Replaces
+             * @description Welche Fristen ein Protokoll mit Datum ablöst (Art und «gültig bis»).
+             */
+            replaces: string[];
+        };
+        /**
+         * PublicAddress
+         * @description Die Anschrift in Teilen – für die Angaben der Website an Suchmaschinen.
+         */
+        PublicAddress: {
+            /**
+             * Street
+             * @description Strasse und Hausnummer.
+             */
+            street: string;
+            /**
+             * Zip
+             * @description Postleitzahl.
+             */
+            zip: string;
+            /**
+             * City
+             * @description Ort.
+             */
+            city: string;
+            /**
+             * Country
+             * @description Land als ISO-Code mit 2 Buchstaben.
+             */
+            country: string;
+        };
         /** PublicContact */
         PublicContact: {
             /** Country */
@@ -15668,6 +16429,14 @@ export interface components {
             email: string | null;
             /** Address Lines */
             address_lines: string[];
+            address?: components["schemas"]["PublicAddress"] | null;
+            /**
+             * Opening Hours
+             * @default []
+             */
+            opening_hours: components["schemas"]["OpeningSpan"][];
+            /** Maps Url */
+            maps_url?: string | null;
         };
         /**
          * PublicDocument
@@ -15686,6 +16455,11 @@ export interface components {
             mime: string;
             /** Html */
             html?: string | null;
+            /**
+             * Pdf Url
+             * @description Das Papier als PDF zum Herunterladen – nur bei einem Papier aus unserer Vorlage (``html``).
+             */
+            pdf_url?: string | null;
             /** Url */
             url?: string | null;
             /** Filename */
@@ -15745,7 +16519,7 @@ export interface components {
         PublicOffer: {
             /**
              * State
-             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
+             * @description 'open' (annehmbar: Knopf «Zahlungspflichtig annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
              */
             state: string;
             /**
@@ -16551,6 +17325,153 @@ export interface components {
             field: string;
         };
         /**
+         * RestDetail
+         * @description **Eine übrige Mail, geöffnet** – gelesen aus Gmail, nichts davon wird gespeichert.
+         */
+        RestDetail: {
+            /** Id */
+            id: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** At */
+            at?: string | null;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+            /**
+             * To
+             * @default
+             */
+            to: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["RestLink"][];
+            /**
+             * Codes
+             * @default []
+             */
+            codes: string[];
+            /**
+             * Attachments
+             * @default []
+             */
+            attachments: components["schemas"]["Attachment"][];
+            /**
+             * Spam
+             * @default false
+             */
+            spam: boolean;
+            /** Keep */
+            keep?: boolean | null;
+        };
+        /**
+         * RestLink
+         * @description Ein Knopf oder Link einer Mail – mit der Domain, zu der er führt.
+         */
+        RestLink: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+            /** Host */
+            host: string;
+        };
+        /**
+         * RestMail
+         * @description Eine Zeile unter «Übrige Mails» – sie steht nur in Gmail, nicht im ERP.
+         */
+        RestMail: {
+            /** Id */
+            id: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** At */
+            at?: string | null;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+        };
+        /** RestPage */
+        RestPage: {
+            /**
+             * Mails
+             * @default []
+             */
+            mails: components["schemas"]["RestMail"][];
+            /** Next */
+            next?: string | null;
+        };
+        /** RestSenderIn */
+        RestSenderIn: {
+            /**
+             * Address
+             * @description Die genaue Adresse des Absenders.
+             * @example buchhaltung@lieferant.example
+             */
+            address: string;
+            /**
+             * Keep
+             * @description true = künftig immer ins ERP, false = nie, leer = es gilt wieder die gewöhnliche Regel.
+             */
+            keep?: boolean | null;
+        };
+        /** RestTakeIn */
+        RestTakeIn: {
+            /**
+             * Always
+             * @description true = von diesem Absender künftig immer ins ERP.
+             * @default false
+             */
+            always: boolean;
+        };
+        /**
+         * RestTaken
+         * @description Wo die geholte Mail jetzt steht: ihre Nummer und der Datensatz ihres Absenders.
+         */
+        RestTaken: {
+            /** Message Id */
+            message_id: number;
+            /** Object Id */
+            object_id: number;
+        };
+        /**
          * ResultOut
          * @description Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin.
          */
@@ -16840,6 +17761,19 @@ export interface components {
              * @description Aufzählungspunkte nach den Absätzen
              */
             bullets?: string[];
+        };
+        /**
+         * SeenBy
+         * @description Eine Person, die etwas Persönliches oder Vertrauliches sieht.
+         */
+        SeenBy: {
+            /** Object Id */
+            object_id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /**
          * ServiceIn
@@ -17318,6 +18252,28 @@ export interface components {
             people?: components["schemas"]["NamedRef"][];
         };
         /**
+         * StepDocumentOut
+         * @description Eine Unterlage am Schritt, oder das 3D-Modell der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``.
+         */
+        StepDocumentOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name?: string | null;
+            /** Mime */
+            mime?: string | null;
+            /**
+             * Problem
+             * @description Warum sie sich nicht öffnet: vertraulich, gelöscht oder gibt es nicht.
+             */
+            problem?: string | null;
+            /**
+             * Version Nr
+             * @description Nur am 3D-Modell: die Fassung des Artikels («Nr-n»), die gebaut wird.
+             */
+            version_nr?: string | null;
+        };
+        /**
          * StepIn
          * @description Den STEP-Abzug eines Teils aus Onshape holen.
          */
@@ -17394,6 +18350,11 @@ export interface components {
             steps: components["schemas"]["OrderStepOut"][];
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
+            /**
+             * Models
+             * @default []
+             */
+            models: components["schemas"]["StepDocumentOut"][];
             /** Facts */
             facts: components["schemas"]["FactOut"][];
             /** Finished */
@@ -17832,6 +18793,10 @@ export interface components {
             type?: string | null;
             /** Name */
             name?: string | null;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
             /**
              * Mine
              * @default false
@@ -18367,7 +19332,7 @@ export interface components {
             /** Firebase Uid */
             firebase_uid: string;
             /** Email */
-            email: string;
+            email: string | null;
             /** Photo Url */
             photo_url: string | null;
             /** Role */
@@ -18867,7 +19832,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -18962,6 +19927,11 @@ export interface components {
             reason: string;
             /** Checks Changed */
             checks_changed: boolean;
+            /**
+             * Documents Only
+             * @default false
+             */
+            documents_only: boolean;
             /** May Adopt */
             may_adopt: boolean;
             /** Adopt Problem */
@@ -19842,6 +20812,11 @@ export interface components {
              * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
              */
             reason?: string | null;
+            /**
+             * Designation
+             * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück.
+             */
+            designation?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -21390,6 +22365,10 @@ export interface operations {
             query?: {
                 /** @description Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments. */
                 s?: string;
+                /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
+                nr?: number | null;
+                /** @description Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments). */
+                pdf?: boolean;
             };
             header?: never;
             path: {
@@ -22412,6 +23391,7 @@ export interface operations {
         parameters: {
             query?: {
                 country?: string | null;
+                lang?: string | null;
             };
             header?: never;
             path: {
@@ -22428,6 +23408,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legal_pdf_api_v1_public_legal__kind__pdf_get: {
+        parameters: {
+            query?: {
+                country?: string | null;
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rest_api_v1_erp_messages_mailboxes__channel__rest_get: {
+        parameters: {
+            query?: {
+                /** @description true = der Spam, sonst das Übrige. */
+                spam?: boolean;
+                /** @description Suchwörter, wie in Gmail. */
+                q?: string;
+                /** @description Die nächste Seite (`next` der vorigen). */
+                page?: string | null;
+            };
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get: {
+        parameters: {
+            query?: {
+                /** @description true = der Server holt auch die Bilder von aussen. */
+                pictures?: boolean;
+            };
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OriginalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rest_attachment_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__attachments__index__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__take_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestTakeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestTaken"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_sender_api_v1_erp_messages_mailboxes__channel__senders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestSenderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_original_api_v1_erp_messages__message_id__original_get: {
+        parameters: {
+            query?: {
+                /** @description true = der Server holt auch die Bilder von aussen. */
+                pictures?: boolean;
+            };
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OriginalOut"];
                 };
             };
             /** @description Validation Error */
@@ -22461,10 +23716,51 @@ export interface operations {
             };
         };
     };
+    mail_letter_api_v1_erp_messages_letter_get: {
+        parameters: {
+            query: {
+                /** @description Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels. */
+                channel: string;
+                /** @description Objektnummern der Personen im «An». */
+                to?: number[];
+                /** @description Objektnummern der Dokumente, die sie trägt. */
+                documents?: number[];
+                /** @description Objektnummer des Auftrags, dessen Papier sie stellt. */
+                order?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailLetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mailboxes_api_v1_erp_messages_mailboxes_get: {
         parameters: {
             query?: {
+                /** @description Objektnummer einer eigenen Gesellschaft. */
                 company?: number | null;
+                /** @description Objektnummer der Person – nur die eigene. */
+                person?: number | null;
             };
             header?: never;
             path?: never;
@@ -22669,6 +23965,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_message_api_v1_erp_messages__message_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_message_api_v1_erp_messages__message_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -25566,7 +26930,7 @@ export interface operations {
     search_pieces_api_v1_erp_pieces_get: {
         parameters: {
             query: {
-                /** @description Nummer des Stücks, Nummer oder Name seines Artikels (Teil). */
+                /** @description Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil). */
                 q?: string;
                 /** @description Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst). */
                 for: "grip" | "place";
@@ -25607,6 +26971,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_piece_api_v1_erp_pieces__object_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceNameIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28782,7 +30181,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtocolIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28815,7 +30218,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__schemas__finish__PieceIn"];
+                "application/json": components["schemas"]["ConformityIn"];
             };
         };
         responses: {
@@ -29081,7 +30484,7 @@ export interface operations {
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
-                /** @description Nummer oder Titel (Teil). */
+                /** @description Ein Teil von Nummer oder Titel, oder die Person: ihr Name, ihre Firma, ihr Ort, ihr Telefon. */
                 q?: string;
                 /** @description Höchstens so viele. */
                 limit?: number;
@@ -29980,6 +31383,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CurrencyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_language_api_v1_erp_orders__object_id__money_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageIn"];
             };
         };
         responses: {

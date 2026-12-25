@@ -46,7 +46,7 @@ export function findHolder(q: string) {
 }
 
 /**
- * **Ein Stück finden** – über seine Nummer oder Nummer und Name seines Artikels (gescannt oder getippt). Die freien
+ * **Ein Stück finden** – über seine Nummer oder Bezeichnung, Nummer oder Name seines Artikels (gescannt oder getippt). Die freien
  * zuerst; wer nicht frei ist, trägt seinen Zustand im Namen («… | gesperrt», B16) – man sieht es vor dem Klick.
  */
 export function findPiece(q: string) {
@@ -64,7 +64,7 @@ export function findParty(q: string) {
 }
 
 /**
- * **Ein Stück in einer Liste**: Nummer, Fassung, Zustand, Inhalt, Los, Ort, Einstand – ein Klick auf die Nummer öffnet
+ * **Ein Stück in einer Liste**: Nummer, Bezeichnung, Fassung, Zustand, Inhalt, Los, Ort, Einstand – ein Klick auf die Nummer öffnet
  * es. `actions` steht am Ende (Auftrag: «Loslassen»).
  */
 export function PieceLine({ p, actions, quietCost = false }: {
@@ -76,7 +76,7 @@ export function PieceLine({ p, actions, quietCost = false }: {
   const w = formatWhen(p.created_at);
   const amount = Number(p.rest) === Number(p.content) ? `${Number(p.content)} ${p.unit}`
     : `Rest ${Number(p.rest)} von ${Number(p.content)} ${p.unit}`;
-  const extra = [p.version_nr, p.origin === 'customer' ? PIECE_WORDS.origin.customer : null, amount, p.lot ? `Los ${p.lot}` : null,
+  const extra = [p.designation, p.version_nr, p.origin === 'customer' ? PIECE_WORDS.origin.customer : null, amount, p.lot ? `Los ${p.lot}` : null,
     p.holder ? p.holder.name : null].filter(Boolean).join(SEP);
   return (
     <div className="ix-row" style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, padding: '8px 0',

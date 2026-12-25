@@ -97,6 +97,8 @@ const C = c.href ? 'a' : 'div';
     .gv__art--a { top: calc(28 / 1264 * 100cqw); } .gv__art--a :global(svg) { width: calc(440 / 1264 * 100cqw); height: calc(290 / 1264 * 100cqw); }
     .gv__art--b { top: calc(130 / 1264 * 100cqw); } .gv__art--b :global(svg) { width: calc(420 / 1264 * 100cqw); height: calc(284 / 1264 * 100cqw); }
     .gv__text { left: 32px; right: 32px; bottom: 28px; }
+    /* Karte B liegt über dem rechten Rand von A: Text und Pfeil enden davor. */
+    .gar__a .gv__text { right: calc(140 / 1264 * 100cqw + 24px); }
     .gv__text :global(.gv__title) { font-size: 1.625rem; }
   }
 </style>

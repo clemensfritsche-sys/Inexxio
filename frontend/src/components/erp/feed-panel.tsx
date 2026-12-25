@@ -1,5 +1,6 @@
 'use client';
 
+import { MailSign } from '@/components/erp/communication/sign';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Home, LayoutGrid, Loader2, ScanLine, Search, X } from 'lucide-react';
@@ -164,7 +165,7 @@ function MessageHits({ hits }: { hits: ReturnType<typeof useMessageHits> }) {
       {hits.map((h) => (
         <button key={h.message_id} type="button" className="erp-hit"
           onClick={() => nav?.(h.object_id, `message:${h.message_id}`)}>
-          <span className="block truncate text-sm font-semibold text-fg-1">{h.subject || h.snippet}</span>
+          <span className="block truncate text-sm font-semibold text-fg-1"><MailSign m={h} />{h.subject || h.snippet}</span>
           {h.subject && <span className="block truncate text-[13px] text-fg-2">{h.snippet}</span>}
           <span className="block truncate text-xs text-fg-4">
             {[isRecordType(h.type) ? TYPE_META[h.type].label : null, h.name || formatObjectId(h.object_id), when(h.at)]

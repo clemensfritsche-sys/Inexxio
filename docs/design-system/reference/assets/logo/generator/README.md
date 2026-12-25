@@ -15,18 +15,24 @@ python3 make_logos.py          # schreibt ../inexxio-horizontal-*.svg, ../inexxi
 Die Fassungen **mit Unterzeile** (`inexxio-horizontal-tagline-*`, `…-tagline-ehemals-*`) kommen aus
 dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unverändert in `../`.
 
+- `make_taglines.py` – dieselben Logos **je Sprache** (`…-light-fr` · `-en` · `-it`): liest das deutsche SVG und setzt die
+  Unterzeile und «ehemals» neu (Inter aus dem Repo, Grösse, Laufweite und Lage am Original gemessen); schreibt auch die Kopien
+  für Website und Papiere. Braucht `pip install fonttools brotli`, danach `make-assets.mjs` (Vorschaubilder) und `--mail`
+  (Briefkopf), die neuen Dateinamen stehen in `mail_layout.HEAD`.
+
 **Kopien** (nach einer Änderung nachziehen, dann `website/`: `node scripts/export-erp.mjs` und
 `node scripts/make-assets.mjs` für die PNG):
 
 | Kopie | Quelle |
 |---|---|
 | `website/public/logo/inexxio-horizontal-light.svg` · `-dark.svg` | `inexxio-horizontal-light.svg` · `-dark.svg` |
-| `website/public/logo/inexxio-horizontal-tagline-ehemals-light.svg` | dieselbe Datei |
+| `website/public/logo/inexxio-horizontal-tagline-ehemals-light[-<Sprache>].svg` | dieselbe Datei |
 | `frontend/public/brand/inexxio-horizontal-light.svg` (Anmeldung) | `export-erp.mjs` aus `website/public/logo/` |
 | `website/public/favicon.svg`, `frontend/src/app/icon.svg` | `inexxio-symbol-red.svg` |
 | `website/src/assets/brand/schriftzug-fuss.svg` | `inexxio-horizontal-light.svg`, Ink → `#1E1F21`, ohne Titel und Masse |
 | `backend/app/assets/logo-unterzeile.svg` (Papiere) | `inexxio-horizontal-tagline-light.svg` |
-| `frontend/public/mail/briefkopf-<Prüfsumme>.png` (1800 × 312, in der Mail 600 × 104) | weisses Band: `inexxio-horizontal-tagline-light` (36 px) links, untere Zeile von `inexxio-horizontal-tagline-ehemals-light` (viewBox `0 200 1040 93.4`, 21 px) rechts – `make-assets.mjs --mail` |
+| `backend/app/assets/logo-unterzeile-<Sprache>.svg` (Papiere) | `…-tagline-light-<Sprache>.svg`, rechtsbündig in der deutschen Breite – `make_taglines.py` |
+| `frontend/public/mail/briefkopf-[<Sprache>-]<Prüfsumme>.png` (1800 × 312, in der Mail 600 × 104) | weisses Band: `inexxio-horizontal-tagline-light` (36 px) links, untere Zeile von `inexxio-horizontal-tagline-ehemals-light` (viewBox `0 200 1040 93.4`, 21 px) rechts – `make-assets.mjs --mail` |
 | `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.jpg` (1800 × 600, JPEG 90) | Foto `uebergabe-funk.jpg` mit Stichwort und Titel aus `inquiry.letter.promo` – ebenso |
 | `frontend/public/mail/kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
 

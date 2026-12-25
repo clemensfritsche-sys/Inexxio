@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..core import outside, signed
 from ..core.config import get_settings
+from ..domain import file_text
 from ..models import Attachment
 from ..domain.errors import Gone, Invalid, NotFound, Rejected, TooLarge, Unavailable
 from ..core import report
@@ -132,8 +133,10 @@ def size_problem(raw: bytes) -> str | None:
         return "Leere Datei"
     if len(raw) > MAX_FILE_BYTES:
         mb = len(raw) / 1024 / 1024
+        video = (file_text.kind(raw) or "").startswith("video/")
         return (f"Die Datei ist {mb:.1f} MB gross – höchstens {MAX_FILE_BYTES // 1024 // 1024} MB. "
-                "Mit «Dokument scannen» im ERP oder als komprimiertes PDF wird sie kleiner.")
+                + ("Ein Video wird kleiner, wenn es kürzer oder in 720p ist." if video
+                   else "Mit «Dokument scannen» im ERP oder als komprimiertes PDF wird sie kleiner."))
     return None
 
 
@@ -171,6 +174,11 @@ def public_url(att: Attachment) -> str:
 
 def public_url_of(token: str) -> str:
     return f"/api/v1/attachments/{token}"
+
+
+def numbered(url: str, number: int) -> str:
+    """Dieselbe Adresse, im Namen eines Dokuments (``routers/attachments``: ``nr``) – für den Dateinamen."""
+    return f"{url}{'&' if '?' in url else '?'}nr={number}"
 
 
 #: ►► **Die Adresse einer vertraulichen Datei** gilt zwei Abschnitte weit: 8 bis 16 Stunden – ein Arbeitstag mit
@@ -221,15 +229,18 @@ PUBLIC_CACHE = "public, max-age=31536000, immutable"
 CLOSED_CACHE = "private, no-store"
 
 
-def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False) -> dict[str, str]:
+def serve_headers(att: Attachment, *, public: bool = False, closed: bool = False,
+                  filename: str | None = None) -> dict[str, str]:
+    """``filename``: der Name beim Herunterladen, sonst der, mit dem die Datei kam."""
+    filename = filename or att.filename
     headers = {"Cache-Control": CLOSED_CACHE if closed else PUBLIC_CACHE if public else PRIVATE_CACHE,
                "X-Content-Type-Options": "nosniff"}
     shown = att.mime in INLINE_SAFE or att.mime == PAPER
     if att.mime not in INLINE_SAFE:
         headers["Content-Security-Policy"] = "sandbox"
-    if att.filename or not shown:
+    if filename or not shown:
         from urllib.parse import quote
-        name = f"; filename*=UTF-8''{quote(att.filename)}" if att.filename else ""
+        name = f"; filename*=UTF-8''{quote(filename)}" if filename else ""
         headers["Content-Disposition"] = ("inline" if shown else "attachment") + name
     return headers
 

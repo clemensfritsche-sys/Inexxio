@@ -27,7 +27,7 @@ from ..core import clock
 LAW_MONTHS = 24
 #: Gebraucht – gegenüber Konsumenten das Mindeste, in unseren AGB für alle (Ziffer 10).
 USED_MONTHS = 12
-#: Gegenüber Firmen nach unseren AGB Ziffer 10 (alle Fassungen bis 2027-01-01) – nur mit angenommenen AGB.
+#: Gegenüber Firmen nach unseren AGB Ziffer 10 (alle Fassungen) – nur mit angenommenen AGB.
 BUSINESS_TERMS_MONTHS = 12
 #: Länder, in denen gebraucht an Private nicht unter 2 Jahre geht, ausser gesondert vereinbart (Änderungsakte U31:
 #: DE und AT nach EU-Recht – die Verkürzung auf 1 Jahr nur ausdrücklich und gesondert –, LI ebenso).

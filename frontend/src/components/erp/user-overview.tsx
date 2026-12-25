@@ -16,12 +16,12 @@ import { Jump } from '@/components/erp/overview-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { daysOf, hm, hours, sgn } from '@/components/erp/time/time-ui';
 
-/** Das Kürzel einer Person – aus ihrem Namen, sonst der Anfang der E-Mail. */
-export function userInitials(name: string, email: string): string {
+/** Das Kürzel einer Person – aus ihrem Namen, sonst der Anfang der E-Mail, sonst «?». */
+export function userInitials(name: string, email: string | null | undefined): string {
   if (name && name !== email) {
     return name.split(' ').filter(Boolean).map(n => n[0]).join('').toUpperCase().slice(0, 2);
   }
-  return email[0]?.toUpperCase() ?? '?';
+  return email?.[0]?.toUpperCase() ?? '?';
 }
 
 /** Wer es ist: das Bild oder das Kürzel gross, daneben zwei Zeilen – in der schwarzen Kachel. */

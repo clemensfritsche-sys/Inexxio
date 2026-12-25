@@ -169,7 +169,7 @@ def test_the_acceptance_of_the_first_order_carries_the_chain(db, staff, today): 
     c = _chain(db, staff, billing="offer")
     assert loops.words(db, c.root) == "vierteljährlich ab 01.03.2027, bis auf Widerruf"
     assert _tick(db)["orders"] == 0                                              # ohne Zusage entsteht nichts
-    assert "nach der Zusage" in loops.sentence(db, c, loops.next_of(db, c))
+    assert "Wartet auf die Zusage." in loops.sentence(db, c, loops.next_of(db, c))
     offers.release(db, staff, c.root.object_id, FIRST + timedelta(days=30))
     offers.accept_by_hand(db, staff, c.root.object_id, AcceptIn(name="Hans Keller", via="phone"))
     assert _tick(db)["orders"] == 1

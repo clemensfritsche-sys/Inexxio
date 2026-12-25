@@ -301,7 +301,7 @@ export function LoginDialog({ onClose }: {
             </div>
 
             <p className="ix-login-legal">
-              {t('Mit der Anmeldung gelten')} <a href="/agb">{t('AGB')}</a> {t('und')} <a href="/datenschutz">{t('Datenschutz')}</a>.
+              {t('Mit der Anmeldung gelten')} <a href={withLang('/agb')}>{t('AGB')}</a> {t('und')} <a href={withLang('/datenschutz')}>{t('Datenschutz')}</a>.
             </p>
           </>
         )}

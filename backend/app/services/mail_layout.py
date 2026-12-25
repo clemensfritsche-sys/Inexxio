@@ -17,12 +17,13 @@ Die übrigen Regeln:
 * **Die Überschrift ist der Betreff** – ohne «Re:» (``dc.title``).
 * **Unterschrieben wird mit dem Menschen, im Namen des Unternehmens** – EIN Unterzeichner
   (``as_signer``) für jede Mail; eine automatische Mail unterschreibt das Unternehmen. Das
-  Bild daneben ist immer dasselbe (``SIGNET``). Telefon
+  **Bild gehört zur Adresse** (U98): aus dem persönlichen Postfach das Foto der Person
+  (``services/portrait``), sonst das Zeichen des Hauses (``SIGNET``). Telefon
   und E-Mail sind die der Gesellschaft – keine Funktion, keine Direktnummer, nie «Ihr Team».
 * **Wie ein Brief** (Inhaber 28.11.2026, Artefakt «Mail-Layout INEXXIO»): der Gruss («Beste
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
-  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Zeichen von INEXXIO in der Schräge
-  (``SIGNET``), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
+  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild in der Schräge,
+  daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
@@ -52,27 +53,29 @@ from urllib.parse import quote, urlparse
 
 from ..core.config import get_settings
 from ..domain import communication as dc
+from ..domain import tongue
+from ..domain.tongue import say
 from ..domain.words import joined
 
 BRAND = "INEXXIO"
 #: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
 #: «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner» (``inexxio-horizontal-tagline-*``,
-#: Design System) – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
+#: Design System), je Sprache der Mail ein eigenes – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
 #: Modus die Farben um, Bilder nicht: so bleiben die Logos in jedem Modus lesbar, ohne helle und
 #: dunkle Fassung. ◄◄ Ältere Bilder (``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = "/mail/briefkopf-f2c607d3.png"
+HEAD = {"de": "/mail/briefkopf-f2c607d3.png", "fr": "/mail/briefkopf-fr-5059135c.png",
+        "en": "/mail/briefkopf-en-6687aa6e.png", "it": "/mail/briefkopf-it-b1e67334.png"}
 HEAD_W, HEAD_H = 600, 64
-HEAD_ALT = "INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner"
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
 #: à 20 px: vom oberen Rand der ersten bis zur Grundlinie der letzten ≈ 50 px), mittig gestellt.
 #: ◄◄ Ältere Mails fragen ``/api/v1/mail/portrait/…`` – sie bekommen dieses Bild
 #: (``routers/communication``); ältere Fassungen bleiben im Ordner liegen.
-SIGNET = "/mail/signet-74431de8.png"
+SIGNET = "/mail/signet-9cd4a0f9.gif"
 SIGNET_SIZE = 50
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
@@ -98,13 +101,16 @@ class Firm:
 class Signer:
     """Der Mensch, der geschrieben hat."""
     name: str
+    #: Die Adresse seines Fotos – leer: das Zeichen des Hauses steht da.
+    photo: str = ""
 
 
-def as_signer(person: Any) -> Signer:
+def as_signer(person: Any, photo: str = "") -> Signer:
     """►►► **Der Unterzeichner – EINE Stelle** für jede Mail (Postfach, Beleg, Dokument):
     der Name der Person. Wer überhaupt unterschreibt (Mensch oder Unternehmen),
-    entscheidet der Absender; wie er unterschreibt, steht nur hier."""
-    return Signer(name=getattr(person, "display_name", None) or "")
+    entscheidet der Absender; wie er unterschreibt, steht nur hier. ``photo`` nur, wenn sie aus ihrem
+    eigenen Postfach schreibt (``outbox.signer``)."""
+    return Signer(name=getattr(person, "display_name", None) or "", photo=photo)
 
 
 @dataclass
@@ -343,11 +349,13 @@ def _extra(x: Optional[Extra], firm: Firm) -> str:
     return _call(x.call, firm) + _action(x.action)
 
 
-def _avatar() -> str:
-    """Das Bild neben der Unterschrift – immer dasselbe (``SIGNET``); die Form steckt im Bild."""
-    src = escape(get_settings().frontend_base_url.rstrip("/") + SIGNET)
+def _avatar(signer: Optional[Signer]) -> str:
+    """Das Bild neben der Unterschrift – das Foto der Person oder das Zeichen; die Form steckt im Bild."""
+    photo = signer.photo if signer else ""
+    src = escape(photo or get_settings().frontend_base_url.rstrip("/") + SIGNET)
+    alt = "" if photo else "INEXXIO"        # der Name steht daneben
     w = SIGNET_SIZE
-    return (f'<img src="{src}" width="{w}" height="{w}" alt="INEXXIO" style="display:block;'
+    return (f'<img src="{src}" width="{w}" height="{w}" alt="{alt}" style="display:block;'
             f'width:{w}px;height:{w}px;border:0">')
 
 
@@ -365,7 +373,7 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
         lines.append(f'<div><a {link} href="tel:{escape(firm.tel or firm.phone)}">'
                      f'{escape(firm.phone)}</a></div>')
     pic = (f'<td width="{SIGNET_SIZE}" valign="middle" style="width:{SIGNET_SIZE}px;'
-           f'padding:0 14px 0 0">{_avatar()}</td>')
+           f'padding:0 14px 0 0">{_avatar(signer)}</td>')
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
            f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:{TEXT_SIZE}px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
@@ -418,12 +426,18 @@ def _rule() -> str:
             f'height:{AIR}px">&nbsp;</td></tr></table>')
 
 
-def _letterhead(base: str) -> str:
+def head_alt(lang: str) -> str:
+    """Was der Briefkopf sagt – wo ein Programm keine Bilder zeigt."""
+    with tongue.speaking(lang):
+        return say("INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner")
+
+
+def _letterhead(base: str, lang: str) -> str:
     """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
     in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
     return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["top"]}"><a href="{escape(base)}"{NEW} '
-            f'style="display:block"><img src="{base}{HEAD}" '
-            f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
+            f'style="display:block"><img src="{base}{HEAD[tongue.of(lang)]}" '
+            f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;width:100%;'
             f'max-width:{HEAD_W}px;height:auto;border:0;{_EDGE["top"]}"></a></td></tr>')
 
 
@@ -446,6 +460,15 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
     return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
             f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
             f'{FOOT_SEP.join(parts)}{off}</td></tr>')
+
+
+_LANG = re.compile(r'<html lang="(\w+)"')
+
+
+def language_of(html: Optional[str]) -> str:
+    """Die Sprache einer gebauten Mail – sie steht in ihr selbst (``<html lang>``)."""
+    found = _LANG.search(html or "")
+    return tongue.of(found.group(1) if found else None)
 
 
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
@@ -480,6 +503,6 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         '<table role="presentation" class="ix-card ix-line" width="100%" cellpadding="0" '
         f'cellspacing="0" style="background:#FFFFFF;border:1px solid {LINE};'
         f'border-radius:{CARD_R}px;border-collapse:separate;overflow:hidden">'
-        f'{_letterhead(base)}{body}{_promo(lang)}'
+        f'{_letterhead(base, lang)}{body}{_promo(lang)}'
         f'</table></td></tr>{_footer(firm, unsubscribe)}</table><!--[if mso]></td></tr></table><![endif]-->'
         '</td></tr></table></body></html>')

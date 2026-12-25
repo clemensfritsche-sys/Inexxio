@@ -19,8 +19,9 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..domain import money, policy, vat_place
+from ..domain import money, policy, tongue, vat_place
 from ..domain.errors import Conflict, Invalid
+from ..domain.tongue import say
 from ..models import CreditLine, Document, MoneyEvent, Order, Reminder, ReminderPause, UserProfile, Voucher
 from . import a4, credits, documents, fx, invoices, log, payments, reminders, seller, sites
 from . import money as beleg
@@ -130,7 +131,7 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
             # Die Gutschrift geht an den Empfänger der alten Rechnung, auch wenn die neue an die Person privat geht.
             order=order, voucher=voucher, bill=beleg.billing(db, order), invoice=old, mode=money.BY_WHOLE, reason=REASON,
             rows=money.credit_whole(old.left), doc_date=new.doc_date,
-            lead=f"Widerruft die Rechnung {old.number} vom {clock.day(old.event.doc_date)} ganz.")
+            withdraws=True)
     return ReplaceDraft(order=order, voucher=voucher, old=old, business=business, credit=credit, invoice=new)
 
 
@@ -147,7 +148,7 @@ def _invoice(db: Session, order: Order, voucher: Voucher, old: Bill, bill: dict[
     d = invoices.Draft(order=order, voucher=voucher, bill=bill, lines=rows, split=split, sums=money.totals(split, voucher.currency),
                        doc_date=today, tax_day=last, service_from=first, service_to=old.event.service_to, codes=codes,
                        earlier=invoices.earlier(db, voucher), fx=fx.of_event(old.event), reference=reference,
-                       replaces=f"Ersetzt die Rechnung {old.number} vom {clock.day(old.event.doc_date)}.")
+                       replaces=(old.number, old.event.doc_date))
     d.received = invoices.credited(db, voucher, d.own, without=old.event.id)
     d.open = _open(db, voucher, old, d.own)
     return d
@@ -178,9 +179,11 @@ def preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     papers = [credits._out(invoices.ART, invoices.paper(db, r.invoice, None), r.invoice.gross, r.voucher, db, r.invoice.doc_date)]
     if r.credit is not None:
         papers.append(credits._out(credits.ART, credits.paper(db, r.credit, None), r.credit.gross, r.voucher, db, r.credit.doc_date))
-    return {"papers": papers, "old_to": _recipient_then(db, r.old), "new_to": beleg.addressee(r.invoice.bill),
-            "lead": money.replace_lead(invoice=r.old.number, day=clock.day(r.old.event.doc_date), credit=r.credit is not None,
-                                       rest=r.invoice.rest, currency=r.voucher.currency),
+    with tongue.speaking(r.voucher.language):
+        lead = money.replace_lead(invoice=r.old.number, day=clock.day(r.old.event.doc_date), credit=r.credit is not None,
+                                  rest=r.invoice.rest, currency=r.voucher.currency)
+        new_to = beleg.addressee(r.invoice.bill)
+    return {"papers": papers, "old_to": _recipient_then(db, r.old), "new_to": new_to, "lead": lead,
             "halt": seller.payable_problem(sites.require_own(db, r.voucher.company_object_id)) if r.invoice.rest > 0 else None}
 
 
@@ -267,4 +270,6 @@ def note(db: Session, doc: Document) -> Optional[str]:
     if not is_replaced(db, doc):
         return None
     last = _links(db, doc)[0][-1]
-    return f"Ersetzt durch die Rechnung {_number(db, last)} vom {clock.day(last.doc_date)}. Bitte diese hier nicht mehr bezahlen."
+    with tongue.speaking(beleg.language_of(db, doc)):
+        return say("Ersetzt durch die Rechnung {number} vom {day}. Bitte diese hier nicht mehr bezahlen.",
+                   number=_number(db, last), day=clock.day(last.doc_date))

@@ -99,7 +99,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 |---|---|
 | `skeleton.tsx` | **Laden = die graue Form dessen, was kommt**: `Skeleton` (`lines` · `rows` · `block`) und `DetailSkeleton` (ganzes Fenster) – an jeder Stelle, die auf den Server wartet; kein «Lädt …», kein Kreisel. Der Schimmer ist `.erp-skel` (still bei «weniger Bewegung») |
 | `fields.tsx` | Grundtöne (das Mikro-Label ist die Klasse `.ix-micro`): `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
-| `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»; daneben **«Nehmen»** `TakeTask`, wenn mir eine angeboten ist und ich keine dort habe – das einzige «Nehmen», R78), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`, `icon` · `dark` · `dashed` für die Kachelseite), `TileIcon`, `TileRow`, `TileStack`, `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
+| `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»; daneben **«Nehmen»** `TakeTask`, wenn mir eine angeboten ist und ich keine dort habe – das einzige «Nehmen», R78), `TodoAt` (dasselbe Zeichen für einen Block ohne Kachel, in seiner Titelzeile – nie eine Hülle, Wächter `scripts/nehmen.test.mjs`), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `todo` = Stelle der Aufgabe mit Zeichen im Titel, `anchor`, `wide`, `jump`, `icon` · `dark` · `dashed` für die Kachelseite), `TileIcon`, `TileRow`, `TileStack`, `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
 | `controls.tsx` | Bedienelemente: **die Zelle ohne Beschriftung** `inputCls` (`kt-input kt-cell`), **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «| fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Filter als Symbole, «Zu tun» als Kachel – ohne Filter wartet die graue Form höchstens 1 s auf die Aufgaben, `feed.feedWaits`, damit nichts springt –, Zeilen, darunter die Fundstellen in Nachrichten `MessageHits`) · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
@@ -168,8 +168,8 @@ Skill `inexxio-design-system`.
   Breite (`detail-frame.DETAIL_MAXW`, 1040 = Konto); eine Kürzungsgrenze an einer Zeile ist etwas
   anderes. **Senkrecht scrollt am Handy eine Fläche** (`.erp-scroll`, nur sie trägt `overscroll-behavior`), das ERP hat keinen Fuss.
 - **Jeder Datensatz (samt Entwurf): die Kachelseite** (`RecordPane tiles` + `DetailBody tiles`, 1240 px; `TileRow cols` · `TileStack`,
-  `Card icon` · `dark` · `dashed`; Design-System §7). Die Sprungleiste liegt hier als Glas über dem Anfang der Fläche
-  (`.erp-glassnav`), ein Sprung setzt das Ziel darunter (`lib/jump` misst sie). Die Bereiche (`company-*`, `pay/*`, `time/company-time`)
+  `Card icon` · `dark` · `dashed`; Design-System §7). Die Sprungleiste klebt hier weiss am Anfang der Fläche
+  (`.erp-jumpbar`), ein Sprung setzt das Ziel darunter (`lib/jump` misst sie). Die Bereiche (`company-*`, `pay/*`, `time/company-time`)
   liefern ihre `TileRow`s selbst; das Aussehen steht einmal in `globals.css` «Die Kachelseite» – in den Bausteinen keine Weiche.
   `company-overview.tsx` steht an einer eigenen Gesellschaft zuoberst (Überblick, was kommt und geht – `lib/money-weeks` –, zu tun,
   MWST, Lohn, Bank); Benutzer `user-overview`, Dokument `document-overview`, Artikel `article/article-overview`, Auftrag `order/order-overview`, Stück `piece/piece-overview`, Vorlage `template/template-overview`; was alle teilen, `overview-ui` (`Go` · `Jump` ·
@@ -405,9 +405,9 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   ein Link gehört zu einer Mail und zeigt ihre Dokumente – eins oder mehrere (dann mit Sprungleiste
   `kt-nav`, je Dokument ein Block; gehandelt wird je Dokument, `api.signDocument(token, nr, …)`) – das Papier (A4-HTML im **einen Betrachter**
   `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
-  PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
+  PDF speichern» = das PDF vom Server (`pdf_url`, `api.readyPdf`: erst holen, dann öffnet der Browser die Adresse); derselbe im
   ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau, speichern nur
-  mit Nummer –, PDF, Bild),
+  gespeichert –, PDF, Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)

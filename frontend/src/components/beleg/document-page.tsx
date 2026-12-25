@@ -278,8 +278,8 @@ function useOfferWhy() {
 }
 
 /**
- * ►► **Offerte annehmen** (E4) – mit dem eigenen Namen: «Mit Ihrem Namen nehmen Sie die Offerte <Nr>
- * über <Betrag> an». Danach «Angenommen von … am …». Lässt sie sich nicht annehmen (ersetzt,
+ * ►► **Offerte annehmen** (E4) – mit dem eigenen Namen, darunter das Total wie auf dem Papier (mit Steuer) und direkt
+ * daran der Knopf «Zahlungspflichtig annehmen» (Richtlinie 2011/83/EU Art. 8 Abs. 2). Danach «Angenommen von … am …». Lässt sie sich nicht annehmen (ersetzt,
  * abgelaufen, verändert), steht der Grund mit dem Telefon. Ohne `offer` (kein Angebot) nichts. ◄◄
  */
 function AcceptOffer({ token, view, name, onMail }: {
@@ -341,13 +341,14 @@ function AcceptOffer({ token, view, name, onMail }: {
   return (
     <div style={{ maxWidth: 460, margin: '40px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <p className={css.noteText} style={{ textAlign: 'center' }}>
-        {t('Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.', { nr: o.number, betrag: sum })}
+        {t('Mit Ihrem Namen nehmen Sie die Offerte {nr} an.', { nr: o.number })}
         {' '}{t('Gültig bis {tag}.', { tag: day(o.valid_until) })}
       </p>
       <Field name="name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
         autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
-      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
-        <Handshake size={18} strokeWidth={2.25} />{t('Offerte annehmen')}
+      <p className={`${css.total} ix-tnum`}><span>{t('Total')}</span><span>{sum}</span></p>
+      <button type="button" className={`${css.btn} ${css.agree} ${css.pledge}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
+        <Handshake size={18} strokeWidth={2.25} />{t('Zahlungspflichtig annehmen')}
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}
       {o.may_reject && <RejectOffer token={token} view={view} name={who || name} onMail={onMail} />}
@@ -471,7 +472,7 @@ function RejectOffer({ token, view, name, onMail }: {
 
 /** Das Papier: A4-HTML, wie es hinausging; ein PDF oder Bild steht, wie es ist; sonst ein Knopf. */
 function Body({ view }: { view: View }) {
-  if (view.html) return <Paper html={view.html} label={titleOf(view)} payable={!view.replaced} />;
+  if (view.html) return <Paper html={view.html} label={titleOf(view)} pdf={view.pdf_url} payable={!view.replaced} />;
   if (!view.url) return null;
   return (
     <div className={css.wrap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginTop: 32 }}>

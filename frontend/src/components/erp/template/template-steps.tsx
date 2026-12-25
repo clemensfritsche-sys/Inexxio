@@ -7,6 +7,7 @@ import { Label } from '@/components/erp/controls';
 import { Card, useFold } from '@/components/erp/detail-frame';
 import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
+import { DocumentsEditor } from './template-documents';
 import { UsesEditor } from './template-uses';
 import { checkExtras, emptyCheck, emptyStep, hasSoll, type CheckForm, type StepForm } from '@/lib/template-draft';
 
@@ -141,7 +142,11 @@ function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: 
           </div>
         </div>
       </div>
-      <UsesEditor at={at} uses={step.uses} may={may} error={error} onChange={(uses) => onChange({ ...step, uses })} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, alignContent: 'start' }}>
+        <DocumentsEditor at={at} documents={step.documents} may={may} error={msg('documents')}
+          onChange={(documents) => onChange({ ...step, documents })} />
+        <UsesEditor at={at} uses={step.uses} may={may} error={error} onChange={(uses) => onChange({ ...step, uses })} />
+      </div>
       <ChecksEditor at={at} checks={step.checks} may={may} error={error}
         onChange={(checks) => onChange({ ...step, checks })} />
     </div>

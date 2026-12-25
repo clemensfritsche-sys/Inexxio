@@ -14,7 +14,7 @@ import { jumpToPart } from '@/lib/jump';
 import { orderBlocks, orderSections, type OrderSection } from '@/lib/order-sections';
 import { TodoContext } from '@/lib/todo';
 import { joined, WORDS } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TileRow, TileStack, TodoAt } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TileRow, TileStack } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
 import { HistoryCard } from '@/components/erp/history';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
@@ -96,7 +96,7 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
     flow: <Flow order={order} />,
     loop: <OrderLoop order={order} />,
     data: (
-      <Card title="Stammdaten" icon={IdCard} jump fold={{ parts: ['termine'],
+      <Card title="Stammdaten" icon={IdCard} jump todo={{ part: 'termine', objectId: id }} fold={{ parts: ['termine'],
         line: joined([form.title.trim() || null, form.due ? `fertig bis ${dayInText(form.due)}` : null]) || 'Titel und Termine' }}>
         <div className="kt-grid2">
           <div style={{ gridColumn: '1 / -1' }}>
@@ -105,10 +105,8 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
           </div>
           <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
             info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
-          <TodoAt part="termine" objectId={id}>
-            <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
-              info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
-          </TodoAt>
+          <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
+            info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
           <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} label={order.company.name} />} />
           <BelongsTo order={order} />
         </div>
@@ -237,7 +235,8 @@ function MainButton({ order }: { order: Order }) {
   const offer = useOfferPaper(order);
   const key = useMainStep(order);
   if (!money || !key) return null;
-  const direct = key === 'invoice' ? (money.may_issue ? () => offer() : null)
+  // Ohne E-Mail der Partei öffnet er das Formular: dort stellt man das Papier ohne Mail.
+  const direct = !offer ? null : key === 'invoice' ? (money.may_issue ? () => offer() : null)
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
       ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
   return (

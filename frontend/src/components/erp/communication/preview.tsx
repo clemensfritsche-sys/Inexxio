@@ -49,7 +49,7 @@ export function MailPreview({ html, papers = [], onClose }: {
             boxShadow: '0 24px 64px rgba(10, 10, 11, 0.18)' }} />
         {papers.map((p, n) => (
           <div key={n} style={{ borderRadius: 'var(--r)', background: 'var(--bg-2)', overflow: 'hidden' }}>
-            <Paper html={p} label="Vorschau des Papiers" printable={false} />
+            <Paper html={p} label="Vorschau des Papiers" />
           </div>
         ))}
       </div>

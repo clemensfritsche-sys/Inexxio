@@ -153,6 +153,15 @@ def test_the_file_of_a_confidential_document_needs_its_sealed_address(w, monkeyp
         assert w.client.get(docs.file_url(db, doc)).status_code == 200
 
 
+def test_a_confidential_file_is_named_after_its_number_only(w):
+    """Bug-Formen: der Dateiname im Ordner «Downloads» verrät Art und Person; die Nummer in der Adresse bricht die Signatur."""
+    for doc in (_doc(w.db, w.me, lock=[]), _private(w.db, w)):
+        got = w.client.get(docs.erp_url(w.db, doc))
+        assert got.status_code == 200
+        said = got.headers["content-disposition"].split("''", 1)[1]
+        assert said.split(".")[0] == str(doc.object_id), said
+
+
 def test_the_file_of_a_confidential_document_is_no_basket_file(w):
     """Bug-Form: Gespräch und Vorschlag nahmen jeden Schlüssel – auch den der Datei eines vertraulichen Dokuments."""
     from app.services import attachments, handgriff

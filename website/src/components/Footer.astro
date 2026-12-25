@@ -90,8 +90,9 @@ const a = site.address;
     .site-footer__grid { grid-template-columns: minmax(0, 3fr) repeat(6, minmax(0, 2fr)); gap: 28px; }
     .site-footer__brand { grid-column: auto; }
   }
-  .site-footer__home { display: inline-flex; min-height: 44px; align-items: center; }
-  .site-footer__home :global(.logo) { --logo-h: 56px; }
+  .site-footer__home { display: inline-flex; max-width: 100%; min-height: 44px; align-items: center; }
+  /* «ANCIENNEMENT» macht das französische Logo breiter als die Spalte – dort wird es etwas kleiner statt anzustossen. */
+  .site-footer__home :global(.logo) { --logo-h: 56px; max-width: 100%; }
   .site-footer__claim { margin-top: 20px; max-width: 36ch; font-size: 0.875rem; line-height: 1.6; color: var(--ink-4); }
   .site-footer__lang { margin-top: 24px; }
   .site-footer__langbtn {

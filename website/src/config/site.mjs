@@ -20,14 +20,17 @@ import { resolve } from 'node:path';
 import { t } from '../i18n/t.mjs';
 
 /**
- * ►►► Telefon und E-Mail kommen aus dem ERP (Testnotiz #1094). ◄◄◄ `scripts/erp-contact.mjs`
+ * ►►► Telefon, E-Mail, Anschrift, Öffnungszeiten und Google-Maps-Profil kommen aus dem ERP (Testnotiz #1094). ◄◄◄ `scripts/erp-contact.mjs`
  * holt beim Build die Angaben des Betreibers (`GET /api/v1/public/contact?country=`) und
  * legt sie hier ab; zur Laufzeit tauscht `src/scripts/contact.ts` sie gegen die des
  * Besucherlandes. Ohne ERP (lokal, CI-Prüfung) gelten die Vorgaben unten.
  * `SITE_ERP=0` liest sie bewusst nicht: der Abdruck für das Backend
  * (`scripts/export-erp.mjs`) ist der DB-freie Ausweg und baut auf den Vorgaben – sonst
  * hinge er davon ab, ob lokal gerade eine Datei aus einem früheren Build liegt.
- * @type {{ phone?: string | null, phone_e164?: string | null, email?: string | null }}
+ * @typedef {{ days: number[], opens: string, closes: string }} OpeningSpan  Wochentage 1 = Montag … 7 = Sonntag
+ * @type {{ phone?: string | null, phone_e164?: string | null, email?: string | null,
+ *   address?: { street: string, zip: string, city: string, country: string } | null,
+ *   opening_hours?: OpeningSpan[], maps_url?: string | null }}
  */
 const erp = (() => {
   if (process.env.SITE_ERP === '0') return {};
@@ -38,6 +41,10 @@ const erp = (() => {
     return {};
   }
 })();
+
+/** Die Anschrift, wenn das ERP nicht erreichbar ist (lokal, CI). `geo`, Gemeinde und Kanton gehören zu ihr. */
+const home = { street: 'Waldweg 1', zip: '9546', city: 'Tuttwil', country: 'CH' };
+const seat = erp.address?.street && erp.address.zip && erp.address.city ? erp.address : home;
 
 /** Werdegang von Clemens Fritsche – als Satz (JSON-LD, llms.txt). */
 const ownerCareer = [
@@ -96,7 +103,7 @@ const areas = [
     photo: 'heukran-einsatz',
     dd: 'Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.',
     illo: 'menu/krane-nach-mass',
-    ogTitle: 'Ihr Kran ist einsatzbereit. Ausfälle übernehmen wir.',
+    ogTitle: 'Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.',
     industries: 'Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.',
     children: [
       { label: 'Heukrananlagen', href: '/krantechnik/heukrananlagen', text: 'Bestehende Anlagen betreuen, neue planen', photo: 'heukran-einsatz', dd: 'Ohne Kabine, bedient per Funk – passend zu Gebäude und Arbeit.', illo: 'menu/heukrananlagen' },
@@ -141,6 +148,9 @@ export const site = t('site', {
       'Fahrzeugtechnik, Krantechnik und Speziallösungen aus Tuttwil-Wängi TG: Krane nach Mass, Kranservice mit INEXXIO 365 und Heukrananlagen, Trommeltausch und Verschleissteile für Fahrmischer, Spezialmaschinen nach Mass für die Baustelle. Seit {{history.founded}}.',
     /** Claim – OG-Bild und llms.txt. */
     claim: 'Fahrmischer, Krane und Spezialmaschinen mit Funktionsgarantie. Ihr Problem. Unsere Lösung.',
+    /** Das Vorschaubild beim Teilen der Startseite (scripts/make-assets.mjs): Titel und die Zeile darüber. */
+    ogTitle: 'Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität',
+    ogEyebrow: '{{address.home}} | seit {{history.founded}}',
   },
 
   history: {
@@ -179,15 +189,19 @@ export const site = t('site', {
   },
 
   address: {
-    street: 'Waldweg 1',
-    zip: '9546',
-    city: 'Tuttwil',
+    street: seat.street,
+    zip: seat.zip,
+    city: seat.city,
     municipality: 'Wängi',
     canton: 'TG',
-    country: 'CH',
+    country: seat.country,
     countryName: 'Schweiz',
   },
   geo: { lat: 47.4836, lng: 8.9357 },
+  /** Öffnungszeiten – Vorgabe, das ERP gewinnt; leer = keine. Ausgeschrieben je Sprache in `lib/hours.mjs`. */
+  hours: erp.opening_hours ?? /** @type {OpeningSpan[]} */ ([{ days: [1, 2, 3, 4, 5], opens: '07:30', closes: '17:00' }]),
+  /** Das Profil auf Google Maps, nur aus dem ERP – unsichtbar, für Suchmaschinen (`lib/seo.mjs`). */
+  mapsUrl: erp.maps_url || '',
 
   /**
    * Wo wir arbeiten: zuhause in Tuttwil-Wängi, im Einsatz überall (Rückmeldung 04.10.2026:
@@ -217,7 +231,7 @@ export const site = t('site', {
     heiriAdvisory: true,
     /** Belege auf «Krane nach Mass» (content/krantechnik.ts `craneReferences`) – an, sobald Fotos da sind. */
     craneReferences: false,
-    /** Abschnitt «Funktioniert und einsatzbereit mit Garantie» (home/Guarantees) auf allen Seiten. */
+    /** Abschnitt «Es funktioniert. Mit Garantie.» (home/Guarantees) auf allen Seiten. */
     guarantees: true,
   },
 
@@ -393,7 +407,7 @@ export const site = t('site', {
 }, {
   keep: [
     'brand.name', 'brand.legalName', 'brand.formerLegalName', 'brand.alternateNames', 'people.owner.name', 'people.founder.name',
-    'phone', 'email', 'address.street', 'address.zip', 'address.city', 'address.municipality', 'address.canton', 'address.country',
+    'phone', 'email', 'address.street', 'address.zip', 'address.city', 'address.municipality', 'address.canton', 'address.country', 'hours', 'mapsUrl',
     'marks.mixers', 'account.erp', 'erpPaths', 'seo.contentUpdated', 'seo.bots', 'seo.sameAs', 'seo.areaServed',
   ],
 });

@@ -1,28 +1,30 @@
 'use client';
 
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Download, FileText, Link2, LockKeyhole, PenLine, ScanLine, Send, Trash2, X } from 'lucide-react';
+import { Check, Clock, Download, FileText, Languages, Link2, LockKeyhole, PenLine, ScanLine, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { documentStatus } from '@/lib/record-status';
 import { TodoContext, sectionItems } from '@/lib/todo';
-import { when } from '@/lib/when';
+import { day, when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Dialog } from '@/components/erp/controls';
 import { DayField, Field } from '@/components/form/field';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { LANGUAGES, type Language } from '@/lib/languages';
 import { DocumentDeleted, DocumentOverview } from '@/components/erp/document-overview';
 import { DocumentTiles, RefChips, mimeIcon } from '@/components/erp/documents';
 import { TodoTiles } from '@/components/erp/overview-ui';
-import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
+import { LOCK_TIP, LockButton, LockMark, LockPeople, OpenForAll } from '@/components/erp/lock';
 import type { DocumentDetail as Doc, Todo } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
 import { ModelView } from '@/components/erp/model-view';
+import { VideoView } from '@/components/erp/video-view';
 import { isStep } from '@/lib/model';
 import { Paper } from '@/components/beleg/paper';
 import { offerMail } from '@/lib/mail-draft';
@@ -47,11 +49,13 @@ const SHOWN_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'ima
 /**
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
  * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
- * `/dokument`, «Als PDF speichern» nur mit Nummer), ein PDF im Betrachter des Browsers, ein
- * Bild als Bild; alles andere als Kachel zum Herunterladen.
+ * `/dokument`, «Als PDF speichern» nur gespeichert), ein PDF im Betrachter des Browsers, ein
+ * Bild als Bild, ein Video in `VideoView`; alles andere als Kachel zum Herunterladen.
  */
-export function DocumentPaper({ url, mime, html, filename, objectId, file, wide }: {
+export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, wide }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
+  /** Das Papier als PDF (`pdf_url`) – nur gespeichert, nie im Entwurf. */
+  pdf?: string | null;
   /** Gespeichert: die Nummer – ein 3D-Modell holt damit seine Masse vom Server. */
   objectId?: number;
   /** Im Entwurf die Datei selbst (für das 3D-Modell). */
@@ -63,7 +67,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
     width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
     background: 'var(--bg-1)',
   };
-  if (html) return <Paper html={html} label="Dokument" printable={objectId != null} />;
+  if (html) return <Paper html={html} label="Dokument" pdf={pdf} />;
   if (url && mime === 'application/pdf') {
     return <iframe title="Dokument" src={url} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
   }
@@ -74,7 +78,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
   }
   if (url && isStep(mime, filename)) return <ModelView url={url} file={file} objectId={objectId} wide={wide} />;
   if (url && mime.startsWith('video/')) {
-    return <video src={url} controls style={{ ...box, display: 'block' }} />;
+    return <VideoView url={url} mime={mime} style={box} />;
   }
   const Icon = mimeIcon(mime);
   return (
@@ -83,7 +87,17 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
       <Icon size={34} />
       <span style={{ font: '600 13px var(--font-body)', color: 'var(--fg-2)', textAlign: 'center',
                      padding: '0 16px', overflowWrap: 'anywhere' }}>{filename || mime}</span>
+      {url && objectId && <FileLink url={url} />}
     </div>
+  );
+}
+
+/** Die gespeicherte Datei holen; wie sie heisst, sagt der Server. */
+export function FileLink({ url }: { url: string }) {
+  return (
+    <a href={url} download target="_blank" rel="noreferrer" className="erp-actbtn erp-actbtn-neutral">
+      <Download size={16} aria-hidden /> Herunterladen
+    </a>
   );
 }
 
@@ -140,6 +154,7 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
   const { busy, error: failed, setError, run } = useAction();
   const error = failed || (!doc && query.error ? query.error.message : '');
   const [deleting, setDeleting] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const todo = useContext(TodoContext).get(objectId);
   const readOnce = useRef(false);
 
@@ -165,7 +180,7 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="document" title={`${doc.art}${SEP}${doc.name}`} objectId={doc.object_id}
         status={documentStatus(doc)} todo={todo}
-        actions={!deleted && <HeadActions doc={doc} onDelete={() => setDeleting(true)} />} />
+        actions={!deleted && <HeadActions doc={doc} onDelete={() => setDeleting(true)} onTranslate={() => setTranslating(true)} />} />
       <RecordPane tiles>
         <DetailBody tiles>
           {error && !deleting && <ErrorText msg={error} />}
@@ -177,6 +192,7 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
           <HistoryCard objectId={doc.object_id} />
         </DetailBody>
       </RecordPane>
+      {translating && <Translate doc={doc} onClose={() => setTranslating(false)} />}
       {deleting && (
         <DeleteDialog error={failed} busy={busy} onClose={() => { setDeleting(false); setError(null); }}
           onConfirm={(reason) => act(() => api.deleteDocument(doc.object_id, reason))
@@ -186,14 +202,19 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
   );
 }
 
-/** Rechts vom Zustand: die Datei holen, das Dokument löschen. */
-function HeadActions({ doc, onDelete }: { doc: Doc; onDelete: () => void }) {
+/** Rechts vom Zustand: das Verfasste übersetzen, die Datei holen, das Dokument löschen. */
+function HeadActions({ doc, onDelete, onTranslate }: { doc: Doc; onDelete: () => void; onTranslate: () => void }) {
   return (
     <>
-      {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). */}
-      {!doc.html && doc.file_url && (
-        <a className="erp-idbtn" href={assetUrl(doc.file_url)} download={doc.filename ?? undefined} target="_blank" rel="noreferrer"
+      {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). `download` ohne Namen: wie die
+          Datei heisst, sagt der Server (`documents.download_name`), ein Name hier gewänne in manchen Browsern. */}
+      {!doc.pdf_url && doc.file_url && (
+        <a className="erp-idbtn" href={assetUrl(doc.file_url)} download target="_blank" rel="noreferrer"
           data-tip="Herunterladen" data-tip-pos="bottom" aria-label="Herunterladen"><Download size={14} /></a>
+      )}
+      {doc.may_translate && (
+        <button type="button" className="erp-idbtn" aria-label="Übersetzen" data-tip="Übersetzen" data-tip-pos="bottom"
+          onClick={onTranslate}><Languages size={14} /></button>
       )}
       <button type="button" className="erp-idbtn erp-idbtn-danger" disabled={!!doc.delete_problem} aria-label="Löschen"
         data-tip={doc.delete_problem ?? 'Löschen'} data-tip-pos="bottom" onClick={onDelete}><Trash2 size={14} /></button>
@@ -209,7 +230,7 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
       paper={(
         <Card title="Dokument" icon={FileText} jump>
           <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
-            <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html}
+            <DocumentPaper url={doc.file_url ? assetUrl(doc.file_url) : null} mime={doc.mime} html={doc.html} pdf={doc.pdf_url}
               filename={doc.filename} objectId={doc.object_id} wide />
           </div>
         </Card>
@@ -229,9 +250,13 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
           <RefEditor count={doc.refs?.length ?? 0} onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>
             <RefChips refs={doc.refs ?? []} onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
           </RefEditor>
-          <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
-            info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
-            onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
+          {doc.valid_until_problem ? (
+            doc.valid_until && <Quiet>Gültig bis {day(doc.valid_until)}. {doc.valid_until_problem}</Quiet>
+          ) : (
+            <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
+              info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
+              onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
+          )}
         </Card>
         <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
       </>} />
@@ -255,7 +280,12 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
   return (
     <LockCard button={<LockButton value={doc.viewers ? people : null} me={null} size={44}
       onChange={(v) => onChange(v === null ? null : [])} />}>
-      {doc.viewers && <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />}
+      {doc.viewers && (
+        <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 8, justifyItems: 'start' }}>
+          <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />
+          <OpenForAll onOpen={() => onChange(null)} />
+        </div>
+      )}
     </LockCard>
   );
 }
@@ -274,7 +304,8 @@ export function LockCard({ button, children }: { button: React.ReactNode; childr
 
 /**
  * **Gestellt, aber nicht gesendet** (`services/unsent`) – eine Offerte oder Rechnung, die noch niemand bekam: «Senden»
- * öffnet die Mail an die Partei mit dem Papier darin; «Von Hand übergeben» sagt, dass sie es schon hat.
+ * öffnet die Mail an die Partei mit dem Papier darin (nur, wenn sie eine E-Mail hat); «Von Hand übergeben» sagt, dass sie
+ * es schon hat.
  */
 function Unsent({ doc, to, act, busy }: {
   doc: Doc; to: { object_id: number; name: string }; act: Act; busy: boolean;
@@ -289,10 +320,12 @@ function Unsent({ doc, to, act, busy }: {
   };
   return (
     <>
-      <span className="erp-lab">{to.name} hat dieses Papier noch nicht bekommen.</span>
+      <span className="erp-lab">{to.name} hat dieses Papier noch nicht bekommen.{!doc.unsent_by_mail && ' Ohne E-Mail: als PDF drucken und mitgeben oder per Post schicken.'}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn" onClick={mail}
-          data-tip="Eine Mail an die Partei – das Papier steht schon darin"><Send size={14} /> Senden</button>
+        {doc.unsent_by_mail && (
+          <button type="button" className="erp-actbtn" onClick={mail}
+            data-tip="Eine Mail an die Partei – das Papier steht schon darin"><Send size={14} /> Senden</button>
+        )}
         <button type="button" className="erp-actbtn" disabled={busy}
           data-tip="Gedruckt mitgegeben oder per Post geschickt – dann ist nichts mehr zu senden"
           onClick={() => void act(() => api.handOver(doc.object_id))}><Check size={14} /> Von Hand übergeben</button>
@@ -382,6 +415,37 @@ function Signatures({ doc, act }: { doc: Doc; act: Act }) {
           onOpen={(id) => { setScanning(false); nav?.(id); }} />
       )}
     </>
+  );
+}
+
+/**
+ * **Übersetzen** – die Sprache wählen, dann schreibt die KI einen Entwurf (`services/translating`): ein eigenes Dokument, das an
+ * diesem hängt und seine Nummer nennt. Es gilt erst als Dokument, wenn ein Mensch es gelesen und freigegeben hat.
+ */
+function Translate({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const nav = useErpNav();
+  const [into, setInto] = useState<Language | null>(null);
+  const name = `${doc.art}${SEP}${doc.name}`;
+  const seed = useMemo(() => into && {
+    art: doc.art, from: `Übersetzung von ${name}. Massgebend bleibt das Original.`, refs: [{ object_id: doc.object_id, label: name }],
+    // Nie offener als das Original.
+    viewers: doc.confidential ? (doc.viewers ?? []).map((v) => ({ object_id: v.object_id, name: v.name ?? '' })) : null,
+    compose: { turns: [{ who: 'user' as const, text: `Auf ${LANGUAGES[into]} übersetzen.` }], current: null, signers: [],
+      language: into, translate: doc.object_id },
+  }, [into]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (seed) {
+    return <DraftSheet seed={seed} onCancel={onClose} onFiled={(d) => { onClose(); nav?.(d.object_id); }}
+      onOpen={(id) => { onClose(); nav?.(id); }} />;
+  }
+  return (
+    <Dialog icon={Languages} title="Übersetzen" width={480} onClose={onClose}>
+      <span className="erp-lab">Die KI schreibt einen Entwurf, Sie lesen ihn und geben ihn frei. Massgebend bleibt dieses Dokument.</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {(Object.keys(LANGUAGES) as Language[]).filter((l) => l !== (doc.language ?? 'de')).map((l) => (
+          <button key={l} type="button" className="erp-actbtn" onClick={() => setInto(l)}>{LANGUAGES[l]}</button>
+        ))}
+      </div>
+    </Dialog>
   );
 }
 

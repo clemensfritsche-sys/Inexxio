@@ -13,10 +13,10 @@ from ..core.config import get_settings
 from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageHit, MessageIn, MessageOut,
-                                     LatestOut, MailWriteIn, MailWriteOut, ViewersIn)
+from ..schemas.communication import (ChannelOut, MailboxOut, MailLetterOut, MailPreview, MessageHit, MessageIn, MessageOut,
+                                     DismissIn, LatestOut, MailWriteIn, MailWriteOut, OpenIn, ViewersIn)
 from ..services import communication as svc
-from ..services import mail_layout, mail_write, mailbox, message_search
+from ..services import mail_layout, mail_write, mailbox, message_search, portrait
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -32,12 +32,22 @@ def list_channels(db: Session = DB,
     return svc.channels(db, me)
 
 
+@router.get("/letter", response_model=MailLetterOut)
+def mail_letter(channel: str = Query(description="Das Postfach («c» und die Objektnummer der Gesellschaft), wie in /channels."),
+                to: list[int] = Query(default=[], description="Objektnummern der Personen im «An»."),
+                documents: list[int] = Query(default=[], description="Objektnummern der Dokumente, die sie trägt."),
+                order: Optional[int] = Query(None, description="Objektnummer des Auftrags, dessen Papier sie stellt."),
+                db: Session = DB, me: UserProfile = Depends(require_employee)):
+    """Womit eine Mail an diese Personen beginnt und endet – Sprache, Anrede und Gruss, wie sie hinausgeht."""
+    return svc.letter(db, channel, to, documents, order, me)
+
+
 @router.get("/mailboxes", response_model=list[MailboxOut])
-def mailboxes(company: Optional[int] = Query(None), db: Session = DB,
-              user: UserProfile = Depends(require_employee)):
-    """Das Postfach dieser (eigenen) Gesellschaft – Adresse, Zustand, darf ich verbinden?
-    Persönliche Postfächer gibt es nicht; ohne ``company`` ist die Liste leer."""
-    return mailbox.status(db, user, company)
+def mailboxes(company: Optional[int] = Query(None, description="Objektnummer einer eigenen Gesellschaft."),
+              person: Optional[int] = Query(None, description="Objektnummer der Person – nur die eigene."),
+              db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Das Postfach dieser (eigenen) Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden?"""
+    return mailbox.status(db, user, company, person)
 
 
 @router.post("/mailboxes/{channel}/connect")
@@ -50,7 +60,7 @@ def connect(channel: str, db: Session = DB,
 @router.delete("/mailboxes/{channel}", status_code=204)
 def disconnect(channel: str, db: Session = DB,
                user: UserProfile = Depends(require_employee)) -> None:
-    """Ein Postfach trennen – nur ein Admin; die Kontakt-E-Mail der Gesellschaft verschwindet mit."""
+    """Ein Postfach trennen – das der Gesellschaft ein Admin (ihre Kontakt-E-Mail verschwindet mit), das persönliche die Person selbst."""
     mailbox.disconnect(db, channel, user)
 
 
@@ -84,6 +94,20 @@ def set_viewers(message_id: int, data: ViewersIn, db: Session = DB,
     viewers.change(db, msg, data.viewers, user)
     db.flush()
     return svc.load(db, [msg.id], user)[0]
+
+
+@router.post("/{message_id}/open", response_model=MessageOut)
+def open_message(message_id: int, data: OpenIn, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Eine persönliche Mail für alle öffnen – nur diese oder das ganze Gespräch; ab dann steht sie überall wie jede andere."""
+    msg = svc.open_to_all(db, message_id, user, data.whole)
+    return svc.load(db, [msg.id], user)[0]
+
+
+@router.post("/{message_id}/dismiss", status_code=204)
+def dismiss_message(message_id: int, data: DismissIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)) -> None:
+    """Eine Mail aus dem ERP nehmen («Gehört nicht ins ERP») – in Gmail bleibt sie; auf Wunsch kommt der Absender nie mehr herein."""
+    svc.dismiss(db, message_id, user, data.never)
 
 
 @callback_router.post("/push", status_code=204, include_in_schema=False,
@@ -120,15 +144,19 @@ def callback(code: str = "", state: str = "", error: str = "",
                             status_code=303)
 
 
-@callback_router.get("/portrait/{name}", include_in_schema=False)
-def portrait_image(name: str) -> RedirectResponse:
-    """Mails von früher fragen hier das Bild ihrer Unterschrift (``….jpg``, noch ältere ``….gif``)
-    – sie bekommen das eine Bild von heute (``mail_layout.SIGNET``, Inhaber 10.12.2026)."""
-    if not name.endswith((".jpg", ".gif")):
+@callback_router.get("/portrait/{name}", include_in_schema=False, dependencies=[public("link")])
+def portrait_image(name: str, db: Session = DB) -> Response:
+    """Das Foto einer Unterschrift (``services/portrait``). Was es nicht (mehr) gibt – das Foto einer Person, die nicht mehr
+    hier arbeitet, das Bild einer Mail von früher (``….jpg``, noch ältere ``….gif``) –, zeigt das Zeichen des Hauses."""
+    stem, _, kind = name.rpartition(".")
+    if kind not in ("png", "jpg", "gif"):
         raise NotFound("Dieses Bild gibt es nicht.")
+    keep = {"Cache-Control": "public, max-age=86400, s-maxage=86400"}
+    raw = portrait.picture(db, stem) if kind == "png" else None
+    if raw is not None:
+        return Response(content=raw, media_type="image/png", headers={**keep, "X-Content-Type-Options": "nosniff"})
     target = get_settings().frontend_base_url.rstrip("/") + mail_layout.SIGNET
-    return RedirectResponse(target, status_code=301,
-                            headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"})
+    return RedirectResponse(target, status_code=302, headers=keep)
 
 
 # Die offenen Nachrichten je Person zählt ``GET /erp/todo`` mit (``services/todo``) – EINE
@@ -140,13 +168,11 @@ def attachment(message_id: int, index: int, db: Session = DB,
                user: UserProfile = Depends(require_employee)) -> Response:
     """**Ein Anhang zum Öffnen im Entwurf** – die Datei, wie sie kam (``mailbox.attachment``).
     Ausgeliefert als Download in einem Sandkasten: angezeigt wird sie im Entwurf."""
-    from urllib.parse import quote
+    from .mail_rest import download
     msg = svc.readable(db, message_id, user)
     raw, mime, name = mailbox.attachment(db, msg, index)
     db.flush()
-    return Response(content=raw, media_type=mime, headers={
-        "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+    return download(raw, mime, name)
 
 
 # Den Verlauf liest ``GET /erp/history/{object_id}`` (``services/history``) – EIN Verlauf

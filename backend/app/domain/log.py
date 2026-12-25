@@ -39,6 +39,10 @@ SECRET_COLUMNS = frozenset({"token", "challenge", "public_key", "credential_id"}
 #:    (``tests/test_lohn_d1.py``) verlangt, dass jede Spalte hier eine Spalte des Modells ist. ◄◄◄
 SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
+    # Was in einer Nachricht steht, sieht nur, wer sie sehen darf – das Log kennt kein Schloss. Die gebaute Mail
+    # (``html``) steht ohnehin nur als Prüfsumme da (``LONG_VALUE``) – sie belegt, was hinausging.
+    "messages": ("subject", "topic", "body", "quote"),
+    "mail_senders": ("address",),       # wem jemand persönlich schreibt, geht niemanden etwas an
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
     "pay_lines": ("amount", "reason", "vat"),
@@ -99,6 +103,10 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Konformität: die Antworten in der Mappe eines Stücks
                "conformity_entries")
 
+#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6). ``updated_at`` läuft mit;
+#:    jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
+CHANGEABLE = {"pieces": ("designation", "updated_at")}
+
 
 def append_only_sql() -> str:
     """►►► **Eine Zeile wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
@@ -108,13 +116,16 @@ def append_only_sql() -> str:
     neue Zeile, die die alte ersetzt. Idempotent (``_trigger``); ohne Tabelle nichts."""
     parts = [
         "CREATE OR REPLACE FUNCTION append_only() RETURNS trigger AS $fn$ "
-        "BEGIN RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
+        # Nur die Spalten aus ``CHANGEABLE`` haben sich geändert (die Argumente des Triggers)
+        "BEGIN IF TG_OP = 'UPDATE' AND TG_NARGS > 0 AND to_jsonb(OLD) - TG_ARGV = to_jsonb(NEW) - TG_ARGV THEN "
+        "RETURN NEW; END IF; RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
         "eine Korrektur ist eine neue Zeile.', TG_TABLE_NAME USING ERRCODE = 'check_violation'; "
         "END; $fn$ LANGUAGE plpgsql;",
     ]
     for table in APPEND_ONLY:
+        free = ", ".join(_literal(c) for c in CHANGEABLE.get(table, ()))
         parts.append(_if_there(table, _trigger(
-            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION append_only()")))
+            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, f"ROW EXECUTE FUNCTION append_only({free})")))
     # Die frühere Funktion der Zeiterfassung trägt keinen Trigger mehr.
     parts.append("DROP FUNCTION IF EXISTS time_append_only();")
     return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
@@ -177,11 +188,13 @@ OBJECT: dict[str, str | None] = {
     "document_signatures": _via("document_id", "documents"),
     "documents": _own("object_id"),
     "holidays": _own("company_object_id"),
-    # Das Postfach gehört der Gesellschaft (Kanal ``c<Objektnummer>``), nicht der Person,
-    # die es verbunden hat – sonst stünde jeder Abgleich im Verlauf dieser Person.
-    "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^c[0-9]+$' "
+    # Das Postfach gehört, wessen Kanal es ist (``c`` Gesellschaft, ``u`` Person), nicht wer es verbunden hat.
+    "mail_senders": ("SELECT CASE WHEN $1->>'channel' ~ '^[cu][0-9]+$' "
+                     "THEN substr($1->>'channel', 2)::bigint END"),
+    "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^[cu][0-9]+$' "
                   "THEN substr($1->>'channel', 2)::bigint END"),
     "mail_links": _via("message_id", "messages", number="sender_object_id"),
+    "message_copies": None,         # wo eine Mail in Gmail liegt – die Nachricht selbst steht schon da
     "message_parties": _own("object_id"),
     "messages": _own("sender_object_id"),
     "newsletter_consents": _own("person_object_id"),
@@ -301,7 +314,9 @@ TABLE_WORDS: dict[str, str] = {
     "document_signatures": "Unterschrift",
     "documents": "Dokument",
     "holidays": "Feiertag",
+    "mail_senders": "Absender",
     "mailboxes": "Postfach",
+    "message_copies": "Ort in Gmail",
     "message_parties": "Beteiligte",
     "messages": "Nachricht",
     "newsletter_consents": "Einwilligung",

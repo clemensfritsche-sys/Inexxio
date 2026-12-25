@@ -12,7 +12,8 @@
   nur, wer angemeldet im Schloss steht (``viewers.may_open``) – gefragt bei jedem Aufruf.
 * **Bei uns liest ihn niemand** (``without``): der Link handelt als die Empfängerin – im Verlauf, für die KI und
   über MCP steht statt seiner die Nummer des Dokuments (``domain/door_links``). Gespeichert und gesendet bleibt er.
-* Der Knopf der Mail entsteht hier (``button``): «<Wort> ansehen» bzw. «n Dokumente ansehen».
+* Der Knopf der Mail entsteht hier (``button``): «<Wort> ansehen» bzw. «n Dokumente ansehen», in der Sprache der Mail
+  (``language_of``: die EINE Stelle, die sie bestimmt).
 """
 
 from __future__ import annotations
@@ -23,46 +24,54 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
-from ..domain import door_links
+from ..domain import door_links, tongue
+from ..domain.tongue import say
 from ..domain.errors import NotFound
-from ..models import Document, MailLink, Message, MessageParty
+from ..models import Document, MailLink, Message, MessageParty, UserProfile
 from . import mail_layout, viewers
-
-
-#: Die Sprachen, die ``/dokument`` spricht (wie ``schemas.admin.Language``); Deutsch braucht kein ``lang``.
-LANGUAGES = ("de", "fr", "en", "it")
 
 
 def url(token: str, lang: Optional[str] = None) -> str:
     """**Die Adresse der Seite** – ``/dokument?t=…``, ohne Anmeldung; ``lang`` (nicht Deutsch) hängt
     ``&lang=…`` an, die Seite spricht dann die Sprache der Empfängerin."""
-    tail = f"&lang={lang}" if lang in LANGUAGES and lang != "de" else ""
+    tail = "" if tongue.of(lang) == tongue.SOURCE else f"&lang={lang}"
     return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}{tail}"
 
 
-def language_of(db: Session, people: Iterable[int]) -> Optional[str]:
-    """►► **Die Sprache des Links** – die der ersten Empfängerin (``user_profiles.language``), ``None``
-    bei Deutsch oder ohne Person. ◄◄"""
-    from . import people as persons
-    for nr in people:
-        who = persons.by_object_id(db, nr)
-        if who is not None:
-            lang = (who.language or "de").lower()
-            return lang if lang in LANGUAGES and lang != "de" else None
-    return None
+def language_of(db: Session, people: Iterable[int]) -> str:
+    """►►► **Die Sprache einer Mail – die EINE Stelle.** ◄◄◄ Briefkopf, Knopf, Gruss, Fuss und der Link sprechen sie; die
+    Vorschau fragt dasselbe. ``people`` sind die Personen im «An»: sprechen alle dieselbe (``user_profiles.language``), ist
+    es diese; sprechen sie verschiedene, oder ist niemand da, Deutsch. Wer in Cc oder Bcc steht, zählt nicht. Ein
+    Rundschreiben hat EINEN Text, also auch eine Sprache: gefragt wird mit allen seinen Empfängern."""
+    ids = set(people)
+    spoken = {tongue.of((lang or "").lower())
+              for (lang,) in db.query(UserProfile.language).filter(UserProfile.object_id.in_(ids))} if ids else set()
+    return spoken.pop() if len(spoken) == 1 else tongue.SOURCE
 
 
 def new_token() -> str:
     return secrets.token_urlsafe(24)
 
 
+#: ►► **Die Wörter des Knopfs**, die in jeder Sprache einen eigenen Satz haben – was wir nach aussen schicken. Jedes andere
+#: Wort (eine frei gewählte Art) steht nur auf Deutsch auf dem Knopf, sonst heisst er «Dokument ansehen». ◄◄
+BUTTONS = tuple(f"{word} ansehen" for word in (
+    "Dokument", "Offerte", "Rechnung", "Schlussrechnung", "Anzahlungsrechnung", "Teilrechnung", "Rechnung Stornogebühr",
+    "Proforma-Rechnung", "Gutschrift", "Quittung", "Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung", "Lieferschein",
+    "Prüfprotokoll", "Konformitätserklärung", "Vertrag"))
+
+
 def button(token: str, documents: list[Document], word: Optional[str] = None,
-           lang: Optional[str] = None) -> mail_layout.Action:
+           lang: str = tongue.SOURCE) -> mail_layout.Action:
     """►► **Der eine Knopf der Mail** – immer «… ansehen»: ein Papier nennt sein Wort
-    (``word``: «Offerte»), ein Dokument «Dokument», mehrere ihre Zahl; der Link in der Sprache der
-    Empfängerin (``lang``, ``language_of``). ◄◄"""
+    (``word``: «Offerte»), ein Dokument «Dokument», mehrere ihre Zahl; Wort und Link in der Sprache der
+    Mail (``lang``, ``language_of``). ◄◄"""
     n = len(documents)
-    label = (f"{word or 'Dokument'} ansehen" if n == 1 else f"{n} Dokumente ansehen")
+    label = f"{word or 'Dokument'} ansehen"
+    if lang != tongue.SOURCE and label not in BUTTONS:
+        label = BUTTONS[0]
+    with tongue.speaking(lang):
+        label = say(label) if n == 1 else say("{n} Dokumente ansehen", n=n)
     return mail_layout.Action(title="", text="", label=label, url=url(token, lang))
 
 

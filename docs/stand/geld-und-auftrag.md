@@ -14,6 +14,11 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 (`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
 (`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
 
+**Gefunden** wird ein Auftrag über Nummer, Titel und seine Person: Name, Firma, Ort, Telefon (`orders.listing` mit
+`people.matching`, siehe ‹CRM›), im Feed, in jedem Referenzfeld und von der KI (`record_labels.numbers`) gleich. An der Person und
+an der fremden Firma stehen ihre Aufträge in der Kachel «Aufträge». Der Server nennt Treffer in
+Nummer oder Titel zuerst: ein Referenzfeld zeigt nur acht Aufträge.
+
 ## E2 – Rechnung stellen
 
 - Vorlage mit Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`,
@@ -38,8 +43,24 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   erste Zeile (`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt wird mit
   einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»;
 - **AGB hängen an keinem Papier** – nur die Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält
-  das Dokument fest (`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers
+  das Dokument fest; stammen die AGB aus der Vorlage, sagt der Satz auch «Unsere Haftung ist begrenzt (AGB Ziffer 13).»
+  (`a4.Agb.liability`; `offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers
   «<Wort> <Nr> <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
+
+### In der Sprache der Partei
+**Jeder Beleg trägt eine Sprache** (`vouchers.language`: de, fr, en, it; Migration 272), vorbelegt mit der Sprache der Person des
+Auftrags, eine Wiederholung erbt sie. Geändert wird sie unter «Bedingungen» (`PUT …/money/language`,
+`money.set_language`, `order/order-language.tsx`), **auch nach Offerte, Zusage und Rechnung**: Ausgestelltes bleibt, das nächste
+Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur da, wenn sie nicht Deutsch ist.
+- **Jedes Papier an die Partei** (Offerte, Rechnung jeder Art, Proforma, Gutschrift, Storno, Stornogebühr, Mahnung, Quittung und
+  Gutschrift dazu) baut ein Builder mit `@money.spoken`; jeder Satz geht durch `tongue.say`, das Wörterbuch ist
+  `assets/papiere/<sprache>/geld.json`. Vorschau und Freigabe sind derselbe Weg.
+- **Im ERP bleibt alles Deutsch**: Art, Name und Felder des Dokuments, das Log, der Fingerabdruck. Zahlen und Tage bleiben schweizerisch.
+- **Betreff und Text der Mail** kommen vom Server in dieser Sprache (`MoneyOut.mail`, `domain/papers.MAIL_LEADS`,
+  `sending.paper_subject`), der Mensch ändert sie in der Eingabe.
+- **Freies übersetzt das ERP nicht**: ist die Sprache nicht Deutsch, steht über den Positionen «Positionen bitte auf Französisch
+  schreiben.» (`language_hint`); die KI erfährt es am Feld.
+- Wächter `tests/test_geld_sprachen.py` (jede Art in jeder Sprache, Bühne `tests/papers_every_kind.py`): kein deutsches Wort, dieselben Beträge.
 
 ## Der Ablauf und das Geld im Auftrag
 
@@ -61,7 +82,9 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 - **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`, `services/withdrawal`, Migration 247): Privatpersonen mit
   Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
   bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene
-  Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht.
+  Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht. Bei einer Leistung läuft die Frist 14 Tage, wenn
+  die AGB der Offerte den Knopf nennen (Vorlage ab 24.12.2026, Ziff. 12.3), sonst 12 Monate länger (`withdrawal._informed`). Der Hinweis
+  ans Büro: ausgenommen ist nur die reine Lieferung nach Angaben oder Massen, mit Montage gilt der Widerruf im Zweifel.
 - **Nach einer Zusage über den Link** geht gleich eine Mail an die hinterlegte Adresse der Partei (`services/acknowledge`, über
   `outbox`, genau einmal, in ihrer Sprache, ohne Link und ohne Papier): Nummer der Offerte, Name, Tag und Uhrzeit, «Stimmt das
   nicht, melden Sie sich». Ohne E-Mail keine Mail; scheitert sie, gilt die Zusage (Meldung). «Zusage erfassen» von Hand sendet keine.
@@ -118,6 +141,11 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
 
 ## E4 – Offerte, Zusage, Anzahlung, Schlussrechnung
 
+- **Hat die Partei keine E-Mail**, sagt der Server keinen Mailtext (`MoneyOut.mail` und `receipt_mail` leer): dann ist «Ohne Mail stellen»
+  der eine schwarze Knopf, die Seite des Papiers bietet nur «Von Hand übergeben» (`unsent_by_mail`), und die Offerte nennt keinen Link,
+  sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Die Zusage erfasst das Büro.
+- Auf `/dokument` heisst der Knopf «Zahlungspflichtig annehmen» (in jeder Sprache der Seite), direkt darüber steht das Total wie auf dem
+  Papier.
 - Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird
   eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im
   Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`:
@@ -125,6 +153,12 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe
   «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl –
   `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`
+- **Nachfragen** (`unsent.asks`, `offers[].ask`): ist die geltende, offene Offerte 10 Tage draussen, steht am Auftrag die
+  Aufgabe «Nachfragen» und an der Offerte ein Knopf – die Eingabe der Partei als Anruf, Betreff «Offerte <Nr>», betrifft der
+  Auftrag. Der erste Anruf oder die erste Mail ab diesem Tag beendet sie: die Partei (oder wer die Offerte sonst bekam)
+  ist beteiligt, und die Nachricht trägt den Auftrag, das Papier oder den Betreff der Offerten-Mail. Ein Kontakt vorher zählt
+  nicht, ein geplanter erst zu seiner Zeit, was niemanden erreichte nie. Zusage, Ablehnung, Storno, Ablauf und eine neue
+  Offerte beenden sie auch. An die Kundschaft geht nichts von selbst.
 
 ## E5a – Korrigieren und mahnen, Ort der Leistung
 
@@ -170,13 +204,14 @@ Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schrit
   `confirm_problem`, Ereignis `money.confirmed`, `POST /erp/money/events/{id}/confirm`; die Karte bestätigt von
   selbst);
 - vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz
-  (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp
+  (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins (die Mahngebühr der AGB,
+  Ziff. 6, nur gegenüber Geschäftskunden, schlägt das ERP niemandem vor), Lieferstopp
   als Hinweis;
 - **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (der Ort «Wo und woran?» nur mit Auslandsbezug,
   sonst ein Halt mit Satz am Feld, `vat_place.where_problem`; «Dienstleistung» ist keine Wahl der Bedienung mehr,
   Migration 226), Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit
   Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss
-  Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
+  Offerte <Nr> vom <Datum>», AGB-Vorlage ab `2026-12-24` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
   Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
   Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
   Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen

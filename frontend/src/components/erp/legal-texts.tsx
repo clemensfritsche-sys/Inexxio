@@ -20,8 +20,8 @@ const TEXTS = [
  *
  * Je ein Dokument (Regel 6: änderbar, nie leer). Jede Offerte nennt die AGB ihrer Gesellschaft; die Website zeigt die AGB der Gesellschaft zum Land des Besuchers,
  * den Datenschutz des Betreibers. Ist ein Feld leer, bietet die Karte die Vorlage an – ein
- * Mensch entscheidet, angelegt wird nie von selbst. Gilt eine neuere Vorlage (`updates`, vom Server
- * `legal.outdated`), steht derselbe Knopf mit ihrem Datum da. Setzen darf nur der Admin.
+ * Mensch entscheidet, angelegt wird nie von selbst. Gilt eine neuere Vorlage oder ist das Dokument
+ * ein eigenes (`updates`, vom Server `legal.offered`), steht derselbe Knopf mit ihrem Datum da. Setzen darf nur der Admin.
  */
 export function LegalTexts({ company, isAdmin, updates }: { company: number; isAdmin: boolean; updates: Record<string, string> }) {
   // Nachgeladen nach jeder Änderung an Dokumenten (`lib/feed.TOUCHES`) – auch nach «Aus
@@ -35,7 +35,7 @@ export function LegalTexts({ company, isAdmin, updates }: { company: number; isA
   }
 
   return (
-    <Card title="Rechtstexte" icon={Scale}
+    <Card title="Rechtstexte" icon={Scale} todo={{ part: 'dokumente', objectId: company }}
       info="Jede Offerte dieser Gesellschaft nennt die AGB, die Website zeigt sie in ihren Ländern; der Datenschutz des Betreibers gilt für die Website.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {TEXTS.map((t) => {
@@ -51,7 +51,7 @@ export function LegalTexts({ company, isAdmin, updates }: { company: number; isA
                 <button type="button" onClick={() => void fromTemplate(t.kind)}
                   style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                            fontSize: 12.5, color: 'var(--accent-ink)' }}>
-                  {newer ? `Neue Vorlage vom ${day(newer)} übernehmen` : 'Aus Vorlage übernehmen'}
+                  {newer ? `Vorlage vom ${day(newer)} übernehmen` : 'Aus Vorlage übernehmen'}
                 </button>
               )}
             </div>

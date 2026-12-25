@@ -102,7 +102,8 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   // die Rechnungsadresse liefert, sieht es am Wort.
   const lines: { a: AddressEntry; tag: string; note?: string; removable: boolean }[] = [
     { a: main, tag: delivery ? t('Rechnung') : t('Rechnung und Lieferung'), removable: false,
-      note: t('Rechnung per E-Mail an {mail}', { mail: business ? main.email || loginEmail : loginEmail }) },
+      // Ohne E-Mail der Person geht keine Rechnung per Mail – dann steht hier auch keine Adresse.
+      note: loginEmail ? t('Rechnung per E-Mail an {mail}', { mail: business ? main.email || loginEmail : loginEmail }) : undefined },
     ...(delivery ? [{ a: delivery, tag: t('Lieferung'), note: t('Standard'), removable: true }] : []),
     ...rest.map((a) => ({ a, tag: t('Lieferung'), removable: true })),
   ];

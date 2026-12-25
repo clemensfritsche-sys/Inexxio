@@ -184,14 +184,16 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   (ab 768 px, `DetailClose`; am Handy die Wölbung oder die Zurück-Geste); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
 - **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23. und 24.12.2026: **jeder Datensatz** samt Entwurf und Lade-Form; `RecordPane tiles` ·
   `DetailBody tiles`, Klassen `.erp-tiles`, Breite 1240 px): dieselben Abschnitte (`Card`), jeder als Kachel.
-  - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Felder, Zeilen und innere Flächen (`.erp-cell`) weiss.
+  - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Zeilen und innere Flächen (`.erp-cell`) weiss, Felder nur, wo etwas
+    fehlt oder geschieht (siehe «Felder»).
   - **Schwarz:** vor jedem Titel ein Lucide-Symbol weiss auf schwarzem Kästchen (36 px, `Card icon` · `SectionSep icon` →
     `TileIcon`), auf der schwarzen Kachel umgekehrt. Gewählt in einer Reihe (`.erp-seg`, Filter) = schwarz.
   - **Foto:** **genau eine schwarze Kachel** (`Card dark`, der Überblick) mit einem echten Bild (`public/brand/
     ueberblick-stahlbau-<Prüfsumme>.webp`, neue Fassung = neuer Name) unter einem dunklen Schleier, darauf Felder aus Glas
     (`.erp-go`). Text darauf ist weiss oder Grau-200.
-  - **Glas** gibt es im ERP nur an zwei Orten: diese Felder und die Sprungleiste der Kachelseite (`.erp-glassnav`, klebt oben,
-    der Inhalt gleitet darunter durch). Ohne Unterstützung des Browsers ist die Leiste fast deckend weiss.
+  - **Glas** gibt es im ERP nur auf diesen Feldern. Die Sprungleiste der Kachelseite (`.erp-jumpbar`) klebt oben und ist
+    deckend weiss wie der Kopf darüber, unten eine Haarlinie.
+  - **Das rote Zeichen und «Nehmen»** stehen in der Titelzeile gleich nach dem Titel (`Card todo`), nie an einer Ecke.
   - Nebeneinander in `TileRow` («5-7», «7-5», «8-4», «4-8», «6-6», «4-4-4»; ohne Angabe eine Spalte, schmal untereinander),
     mehrere in einer Spalte `TileStack`; ein Bereichstitel `SectionSep` (28 px) mit Symbol über seinen Kacheln. Gestrichelt
     (`Card dashed`), wo etwas fehlt und angeboten wird.
@@ -223,8 +225,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
   Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
   Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
-- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die Fläche ist weiss, die
-  Beschriftung sitzt in der oberen Linie. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
+- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die
+  Beschriftung sitzt in der oberen Linie. **Weiss heisst «hier fehlt oder geschieht etwas»** (U98): in der Kachel eines Datensatzes
+  trägt ein gefülltes Feld in Ruhe das Grau der Kachel und behält seine Linie (`--field-rest`); leer, abgewiesen, unter der Maus und
+  beim Tippen ist es weiss. Nie auch die leeren grau: das sähe gesperrt aus. In Formular, grauem Kasten, weisser Zelle, Pop-up, Konto und Website ist jedes Feld weiss. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
   schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
@@ -268,13 +272,13 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein weisses Band, randlos**
-(EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
+(EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`, je weitere Sprache `briefkopf-<sprache>-…`): links INEXXIO mit Unterzeile
 «Kranbau | Fahrzeugbau | Service» (`inexxio-horizontal-tagline-light`, 28 px hoch), rechts «ehemals HS
 Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
 der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 20 px) ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 20 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
-Strich, die **Unterschrift**: **ein Bild für jede Mail** (das Zeichen weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben – `mail_layout.SIGNET`),
+Strich, die **Unterschrift**: **ein Bild in der Schräge** (ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben): aus der persönlichen Adresse das Foto der Person (`services/portrait`), sonst das Zeichen weiss auf Rot, einmal unter einer Sekunde bewegt (`mail_layout.SIGNET`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
@@ -298,8 +302,8 @@ Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten in gewöhnl
 Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über
 einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n).
 Rot nur im Logo. Die Schrift steckt im Dokument, die Seiten sind echte A4-Seiten (der Download hat so
-viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Speichern als PDF ist
-der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter (`beleg/paper.Paper`,
+viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Das PDF zum
+Speichern macht der Server** aus demselben HTML (`services/paper_pdf`), nie der Druck des Browsers – ein Betrachter (`beleg/paper.Paper`,
 alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz. **Verfasste Papiere und Rechtstexte**
 (Inhaber 08.12.2026): unter dem Kopf der **Titel** als Überschrift (600, 17 px, `fg-1`); Absätze und
 Aufzählungen im **Blocksatz mit Trennung** (Kopf, Überschriften, Unterschriften linksbündig; Belege
@@ -320,8 +324,8 @@ Rechteck. **Nie umfärben, verzerren, nachbauen** – eine Änderung geht über 
 | Datei | Wo |
 |---|---|
 | `inexxio-horizontal-light` · `-dark` | **Wortmarke allein:** Website-Kopf und Mobil-Menü (30 px, auch über dem Bild in Weiss; `Logo.astro`, Kopie `website/public/logo/inexxio-horizontal-*.svg`), Anmeldung (28 px, Kopie `frontend/public/brand/`), Suchmaschinen (`inexxio-horizontal-light.png`, JSON-LD), Laufkatze der Kran-Szenen, Schriftzug im Fuss (`schriftzug-fuss.svg`). |
-| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). |
-| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). |
+| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). `-light` auch auf Französisch, Englisch und Italienisch (`generator/make_taglines.py`). |
+| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). `-light` in allen vier Sprachen. |
 | `inexxio-symbol-red` | **Favicon** (Website `favicon.svg`, ERP `app/icon.svg`, PNG-Abzüge `make-assets.mjs`). |
 | `inexxio-*-mono` | Einfarbig Ink: Gravur, Typenschild, Stempel. |
 | `inexxio-*-red`, `inexxio-symbol-on-red` | Auf Logo-Rot. |

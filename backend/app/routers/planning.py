@@ -62,8 +62,9 @@ def read_deadlines(object_id: int, db: Session = DB, actor: UserProfile = Depend
 @router.post("/deadlines/{object_id}/drop", response_model=list[DeadlineOut])
 def drop_deadline(object_id: int, body: DropDeadlineIn, db: Session = DB,
                   actor: UserProfile = Depends(require_employee)):
-    """An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis»."""
-    deadlines.drop(db, actor, object_id, body.document, body.reason)
+    """Eine Frist erledigen – abgelöst durch ein neues Papier (`by`), oder nicht mehr erinnern mit Grund; nur für dieses
+    «gültig bis»."""
+    deadlines.drop(db, actor, object_id, body.document, body.reason, body.by)
     return deadlines.view(db, actor, object_id)
 
 

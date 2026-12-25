@@ -107,7 +107,7 @@ Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
   vierteljährlich); was je Teil fehlt, steht in `mwst-bank-bilanz.md` unter «Noch nicht gebaut» (Stand je Regel in
   `SYSTEM_LOGIC.md`); die Einbauerklärung für eine Baugruppe zum Einbau entsteht noch ausserhalb des ERP.
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
-  Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
+  Google Workspace, zentrale Gmail-Signatur – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).
 - Dokumente: automatische Freigabe einzelner Papiere (nicht gebaut – heute gibt jedes ein Mensch frei); Zugriff von
   aussen auf Dokumente (heute nur über einen Link).

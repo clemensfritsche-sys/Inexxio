@@ -27,7 +27,7 @@ from decimal import Decimal
 from typing import Optional, Sequence
 
 from . import gates, words
-from .errors import Conflict
+from .errors import Conflict, Invalid
 
 #: ►► Woher ein Stück kommt – generiert für die Oberfläche (``dump_vocab``). ◄◄
 ORIGINS = {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"}
@@ -39,6 +39,8 @@ MADE = "made"
 REMOVED = "removed"
 #: Jede Herkunft mit ihrem Wort – zum Zeigen.
 ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt", REMOVED: "Ausgebaut"}
+#: So lang darf die Bezeichnung eines Stücks sein.
+DESIGNATION_MAX = 120
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",
@@ -92,12 +94,14 @@ def where(chain: tuple[Holder, ...]) -> str:
     for h in chain[:-1]:
         if h.kind == "piece" and not h.place:
             return "built_in"
-    root = chain[-1]
-    if root.kind == "organization" and root.own:
-        return "free"
-    if root.kind == "user" and root.staff:
-        return "person"
-    return "customer"
+    if outside(chain):
+        return "customer"
+    return "person" if chain[-1].kind == "user" else "free"
+
+
+def outside(chain: tuple[Holder, ...]) -> bool:
+    """Endet die Kette bei jemand anderem – weder unsere Gesellschaft noch eine Person unseres Personals?"""
+    return bool(chain) and not (chain[-1].own or chain[-1].staff)
 
 
 def state(f: Facts) -> str:
@@ -134,6 +138,20 @@ def assert_move(piece_object_id: int, target: Holder, target_chain: tuple[Holder
     why = move_problem(piece_object_id, target, target_chain)
     if why is not None:
         raise Conflict(why, field="holder")
+
+
+def leave_problem(open_: Optional[str], reason: Optional[str]) -> Optional[str]:
+    """►► **Umlagern zum Kunden, obwohl im Auftrag etwas offen ist** (Punkt 9) – ``open_``: was; dann gehört ein Satz
+    dazu. ◄◄ Eine Spur mit Namen, kein Verbot."""
+    if open_ is None or reason:
+        return None
+    return f"Das geht hinaus, obwohl: {open_.rstrip('.')}. Warum? Ein Satz genügt."
+
+
+def assert_leave(open_: Optional[str], reason: Optional[str]) -> None:
+    why = leave_problem(open_, reason)
+    if why is not None:
+        raise Invalid(why, field="reason")
 
 
 def mark_problem(current: Optional[str], kind: str) -> Optional[str]:

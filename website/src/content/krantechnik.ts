@@ -56,7 +56,7 @@ export const krantechnik: AreaPage = t('krantechnik', {
     primary: anfrage('Anfrage stellen'),
   },
   summary:
-    '{{brand.name}} plant, baut und betreut Krane: Krane nach Mass auch für schwierige Gebäude – um Ecken, über Steigungen und Deckenversätze, in Scheunen und Hallen –, Boots- und Mastkrane und Bootslifte für Häfen, Clubs und Werften, Heukrananlagen ohne Kabine, bedient per Funk – dazu Kranservice und Modernisierung. Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate für die Einsatzbereitschaft – Ausfälle, Reparaturen und Ersatzteile übernehmen wir. Was Sie bei uns bekommen, deckt die Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst übernehmen wir 50 %. Der Standort ist in {{address.home}}; im Einsatz sind wir {{area.summary}}.',
+    '{{brand.name}} plant, baut und betreut Krane: Krane nach Mass auch für schwierige Gebäude – um Ecken, über Steigungen und Deckenversätze, in Scheunen und Hallen –, Boots- und Mastkrane und Bootslifte für Häfen, Clubs und Werften, Heukrananlagen ohne Kabine, bedient per Funk – dazu Kranservice und Modernisierung. Die erste Inspektion ist gratis. Mit INEXXIO 365 gibt es Service zur festen Monatsrate, auf Offerte. Was wir bauen, warten oder reparieren, deckt die Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst zahlen wir 50 % zurück. Der Standort ist in {{address.home}}; im Einsatz sind wir {{area.summary}}.',
   steps: facts(cranePath.items),
   faq: [
     promiseFaq.garantie,
@@ -75,7 +75,7 @@ export const craneOffers = t('krantechnik', {
   items: [
     { id: 'heukran', illo: 'menu/heukrananlagen', alt: 'Zeichnung: Heukran mit Greifer über dem Heustock', title: 'Heukrananlagen', text: 'Per Funk statt Kabine: Sie steuern den Greifer sicher vom Boden aus.', href: '/krantechnik/heukrananlagen' },
     { id: 'nach-mass', illo: 'menu/krane-nach-mass', alt: 'Zeichnung: Kran mit roter Brücke', title: KNM, text: 'Kurve, Steigung, Versatz? Wir bauen den Kran um Ihr Gebäude herum.', href: '/krantechnik/krane-nach-mass' },
-    { id: 'service', illo: 'menu/kranservice', alt: 'Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung', title: 'Kranservice', text: 'Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate, alles inklusive. Steht Ihr Kran still, ist jeder Tag gratis.', href: '/krantechnik/kranservice' },
+    { id: 'service', illo: 'menu/kranservice', alt: 'Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung', title: 'Kranservice', text: 'Die erste Inspektion ist gratis. Mit INEXXIO 365 gibt es Service zur festen Monatsrate, auf Offerte.', href: '/krantechnik/kranservice' },
   ],
 });
 
@@ -86,7 +86,7 @@ export const kraneNachMass: SubPage = t('krantechnik', {
   crumb: KNM,
   title: 'Krane für schwierige Gebäude',
   description:
-    'Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Kauf mit Garantie oder zur Monatsrate.',
+    'Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Alles mit Funktionsgarantie.',
   hero: {
     eyebrow: 'Krantechnik | Krane nach Mass',
     h1: 'Ihr Gebäude ist nicht gerade. ==Ihr Kran== muss es auch nicht sein.',
@@ -96,7 +96,7 @@ export const kraneNachMass: SubPage = t('krantechnik', {
     primary: anfrage('Fotos schicken'),
   },
   summary:
-    '{{brand.name}} baut Krane nach Mass für Gebäude, in die kein Katalogkran passt: Die Fahrbahn biegt um Ecken, steigt an, folgt Deckenversätzen und erreicht auch enge, verwinkelte Stellen – in Scheunen wie in Gewerbehallen, neu oder als Erweiterung. Heukrane bedienen Sie per Funk, ohne Kabine. Dazu Boots- und Mastkrane und Bootslifte für Häfen, Clubs und Werften, und der Standardkran aus Markenkomponenten. Neue Krane gibt es zum Kauf – mit Funktionsgarantie: funktioniert er nicht wie vereinbart, bessern wir nach, sonst übernehmen wir 50 % – oder ohne Kauf, zur Monatsrate mit INEXXIO 365.',
+    '{{brand.name}} baut Krane nach Mass für Gebäude, in die kein Katalogkran passt: Die Fahrbahn biegt um Ecken, steigt an, folgt Deckenversätzen und erreicht auch enge, verwinkelte Stellen – in Scheunen wie in Gewerbehallen, neu oder als Erweiterung. Heukrane bedienen Sie per Funk, ohne Kabine. Dazu Boots- und Mastkrane und Bootslifte für Häfen, Clubs und Werften, und der Standardkran aus Markenkomponenten. Jeder neue Kran kommt mit Funktionsgarantie: Funktioniert er nicht wie vereinbart, bessern wir nach, sonst zahlen wir 50 % zurück.',
   glance: {
     forWhom: 'Landwirtschaftsbetriebe mit alten oder umgebauten Scheunen, Gewerbe, Lager, Recycling, Holz und Metall in Hallen, die gewachsen sind statt geplant – dazu Häfen, Clubs und Werften.',
     what: 'Fotos einschätzen, aufmessen und die Tragfähigkeit klären, konstruieren, im eigenen Betrieb fertigen, montieren – danach Prüfung, Wartung und Reparatur aus derselben Hand.',
@@ -217,14 +217,14 @@ export const kranservice: SubPage = t('krantechnik', {
     'Kranservice in drei Stufen: erste Inspektion gratis, Service-Vertrag mit Prüfung und Wartung, INEXXIO 365. Dazu Modernisierung. Verbindliche Offerte vorab.',
   hero: {
     eyebrow: 'Krantechnik | Kranservice',
-    h1: 'Ihr Kran ist einsatzbereit. Ausfälle ==übernehmen wir==.',
+    h1: 'Ihr Kran bleibt einsatzbereit. Darum ==kümmern wir uns==.',
     lead:
-      'Lernen Sie uns kennen: Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen – bis zu INEXXIO 365: eine fixe Monatsrate für die Einsatzbereitschaft.',
+      'Lernen Sie uns kennen: Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen – bis zu INEXXIO 365: Service zur festen Monatsrate, auf Offerte.',
     photo: 'pruefung-hallenkran',
     primary: anfrage('Kranservice anfragen'),
   },
   summary:
-    '{{brand.name}} prüft, wartet, repariert und modernisiert Krane: Brücken-, Hänge-, Schwenk- und Drehkrane, Boots- und Mastkrane und Heukrane. Drei Stufen: Auf Abruf (die erste Inspektion ist gratis), Service-Vertrag (gesetzliche Prüfung, Wartung, digitales Kranbuch mit Erinnerung an Fristen, feste Reaktionszeit, fester Ansprechpartner) und INEXXIO 365 (dazu Teile und Reparaturen, Ersatz-Hebezeug und das Verfügbarkeitsversprechen). Verbindliche Offerte vor jeder Arbeit, keine Mindestlaufzeit.',
+    '{{brand.name}} prüft, wartet, repariert und modernisiert Krane: Brücken-, Hänge-, Schwenk- und Drehkrane, Boots- und Mastkrane und Heukrane. Drei Stufen: Auf Abruf (die erste Inspektion ist gratis), Service-Vertrag (gesetzliche Prüfung, Wartung, nachgeführtes Kranbuch, Erinnerung an Fristen, fester Ansprechpartner) und INEXXIO 365 (dazu vereinbarte Teile und Reparaturen zur festen Monatsrate, in der Schweiz und in Liechtenstein). Verbindliche Offerte vor jeder Arbeit.',
   glance: {
     forWhom: 'Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs – und alle, deren Kran laufen muss.',
     what: 'Prüfung, Wartung, Reparatur und Modernisierung durch Kranfachleute – vom einzelnen Einsatz bis INEXXIO 365.',
@@ -274,8 +274,8 @@ export const serviceTiers = t('krantechnik', {
   lead: 'Jede Stufe enthält die vorherige.',
   tiers: [
     { name: 'Auf Abruf', claim: 'Einzeln bestellt, wenn Sie es brauchen.', items: ['Service, Wartung, Prüfung oder Reparatur', 'Die erste Inspektion ist gratis'] },
-    { name: 'Service-Vertrag', claim: 'Pflicht erledigt, Kran gepflegt.', items: ['Gesetzliche Prüfung, mit Protokoll', 'Wartung nach Herstellervorgabe', 'Digitales Kranbuch, Erinnerung an Fristen', 'Feste Reaktionszeit, fester Ansprechpartner'] },
-    { name: 'INEXXIO 365', claim: 'Einsatzbereit. Ausfälle übernehmen wir.', items: ['Teile und Reparaturen inklusive', 'Ersatz-Hebezeug', 'Verfügbarkeitsversprechen: jeder Tag Stillstand ist gratis'], featured: true },
+    { name: 'Service-Vertrag', claim: 'Pflicht erledigt, Kran gepflegt.', items: ['Gesetzliche Prüfung, mit Protokoll', 'Wartung nach Herstellervorgabe', 'Kranbuch nachgeführt, Erinnerung an Fristen', 'Fester Ansprechpartner'] },
+    { name: 'INEXXIO 365', claim: 'Feste Monatsrate, auf Offerte.', items: ['Vereinbarte Teile und Reparaturen', 'Keine Rate, solange der Kran wegen eines gedeckten Defekts stillsteht', 'Umfang und Höchstbetrag pro Jahr in der Offerte'], featured: true },
   ],
 });
 
@@ -302,7 +302,7 @@ export const inspectionDuty = t('krantechnik', {
   lead: 'Nach Kranverordnung und EKAS-Richtlinie 6511. Mehr im Ratgeber [Kranprüfung in der Schweiz](/ratgeber/kranpruefung-schweiz).',
   items: [
     { icon: 'clipboard-check' as IconName, title: 'Jeder Kran', text: 'Regelmässige Überprüfung nach Herstellervorgabe durch Kranfachleute. Das übernehmen wir.' },
-    { icon: 'file-text' as IconName, title: 'Kranbuch', text: 'Zu jedem Kran gehört ein Kranbuch. Wir führen es nach, digital.' },
+    { icon: 'file-text' as IconName, title: 'Kranbuch', text: 'Zu jedem Kran gehört ein Kranbuch. Wir führen es nach.' },
     { icon: 'shield-check' as IconName, title: 'Fahrzeug- und Turmdrehkrane', text: 'Zusätzlich die periodische Kontrolle durch einen von der Suva anerkannten Kranexperten – sie gehört nicht zu unserem Angebot.' },
   ],
 });
@@ -329,7 +329,7 @@ export const heukrananlagen: SubPage = t('krantechnik', {
     primary: anfrage('Anfrage stellen'),
   },
   summary:
-    '{{brand.name}} betreut Heukrananlagen: Saison-Check, Wartung, Reparatur, Ersatzteile und Modernisierung – auch für alle bestehenden HS-Krananlagen. Die erste Inspektion ist gratis. Unsere Heukrane haben keine Kabine: Sie steuern per Funk, vom Boden, vom Wagen oder vom Heustock aus. Neue Anlagen planen und bauen wir auf Anfrage nach Mass: Einschienenkrane, Brückenkrane, hydraulische Drehkrane und Anlagen, die an das Gebäude angepasst sind – auch um Ecken, über Steigungen und Versätze. Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst übernehmen wir 50 %. Der Standort ist in {{address.home}}.',
+    '{{brand.name}} betreut Heukrananlagen: Saison-Check, Wartung, Reparatur, Ersatzteile und Modernisierung – auch für alle bestehenden HS-Krananlagen. Die erste Inspektion ist gratis. Unsere Heukrane haben keine Kabine: Sie steuern per Funk, vom Boden, vom Wagen oder vom Heustock aus. Neue Anlagen planen und bauen wir auf Anfrage nach Mass: Einschienenkrane, Brückenkrane, hydraulische Drehkrane und Anlagen, die an das Gebäude angepasst sind – auch um Ecken, über Steigungen und Versätze. Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst zahlen wir 50 % zurück. Der Standort ist in {{address.home}}.',
   glance: {
     forWhom: 'Landwirtschaftsbetriebe für Heu, Stroh, Silage und Mist – und alle, die lose Güter mit dem Greifer umschlagen: Hackschnitzelheizungen, Sägewerke, Kompost- und Biogasanlagen, Werkhöfe.',
     what: 'Saison-Check, Wartung, Reparatur und Modernisierung bestehender Anlagen. Neue Anlagen ohne Kabine, bedient per Funk: Besichtigung, Konzept, Fertigung, Montage.',

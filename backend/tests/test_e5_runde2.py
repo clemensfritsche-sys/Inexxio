@@ -81,7 +81,7 @@ def http(db, staff, monkeypatch):
 # ---------------------------------------------------------------------------
 
 #: Die AGB-Fassung mit der Klausel Ziff. 12.2 (Inhaber H1).
-CLAUSE_FROM = date(2027, 1, 1)
+CLAUSE_FROM = date(2026, 12, 24)
 
 
 def _agb(db, on: date):
@@ -99,13 +99,14 @@ def _deposit_with_clause(db, staff):
     return _deposit_paid(db, staff)
 
 
-def test_the_agb_from_2027_carry_the_clause_and_the_old_ones_do_not(db):
-    """Die Vorlage ab 1.1.2027 trägt Ziff. 12.2 (10 %), Ziff. 6 mit der Mahngebühr bleibt; die Fassung vom
-    28.11.2026 trägt sie nicht (die Aufgabe ``legal.outdated`` führt sie nach)."""
+def test_the_new_agb_carry_the_clause_and_the_old_ones_do_not(db):
+    """Die Vorlage vom 24.12.2026 trägt Ziff. 12.2 (10 %), Ziff. 6 mit der Mahngebühr bleibt, die Ziffern 1 bis 13
+    behalten ihre Nummer (der Code und die Papiere nennen sie); die Fassung vom 28.11.2026 trägt sie
+    nicht (die Aufgabe ``legal.outdated`` führt sie nach)."""
     new, old = legal.template("agb", CLAUSE_FROM), legal.template("agb", date(2026, 12, 20))
     assert new[0] == CLAUSE_FROM and old[0] == date(2026, 11, 28)
     assert "12.2 Rücktritt vor Fertigstellung" in new[1] and "Annullierungsentschädigung von 10 %" in new[1]
-    assert "Mahngebühr" in new[1] and new[1].count("## ") == old[1].count("## ")
+    assert "Mahngebühr" in new[1] and all(f"\n## {n}. " in new[1] for n in range(1, 14))
     assert "Rücktritt vor Fertigstellung" not in old[1]
 
 

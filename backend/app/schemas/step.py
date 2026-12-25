@@ -197,6 +197,8 @@ class VersionProposalOut(BaseModel):
     reason: str
     #: Sie ändert eine Prüfung.
     checks_changed: bool
+    #: Sie ändert höchstens die Unterlagen: übernehmen geht immer, und der Schluss wartet nicht darauf.
+    documents_only: bool = False
     may_adopt: bool
     adopt_problem: Optional[str] = None
 
@@ -293,6 +295,16 @@ class FactUseOut(BaseModel):
     reason: Optional[str] = None
 
 
+class StepDocumentOut(BaseModel):
+    """Eine Unterlage am Schritt, oder das 3D-Modell der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``."""
+    object_id: int
+    #: «Art | Name» – leer, solange ``problem`` steht.
+    name: Optional[str] = None
+    mime: Optional[str] = None
+    problem: Optional[str] = Field(None, description="Warum sie sich nicht öffnet: vertraulich, gelöscht oder gibt es nicht.")
+    version_nr: Optional[str] = Field(None, description="Nur am 3D-Modell: die Fassung des Artikels («Nr-n»), die gebaut wird.")
+
+
 class OrderStepOut(BaseModel):
     n: int
     what: str
@@ -301,7 +313,8 @@ class OrderStepOut(BaseModel):
     #: Ein Schlüssel aus ``domain/template.WHERE`` – das Wort zeigt die Oberfläche (``TEMPLATE_WORDS``).
     where: Optional[Literal["here", "customer", "away"]] = None
     sometimes: Optional[bool] = None
-    documents: list[int] = []
+    #: Die Unterlagen – nach der Fassung, nach der der Auftrag läuft.
+    documents: list[StepDocumentOut] = []
     units: list[UnitOut]
     #: Die Aufgabe, solange ein Stück daran steht und das Tor T2 offen ist.
     task: Optional[StepTaskOut] = None
@@ -379,6 +392,8 @@ class StepsOut(BaseModel):
     start: str
     steps: list[OrderStepOut]
     pieces: list[PieceUnitOut]
+    #: Das 3D-Modell je Artikelfassung der Stücke – abgeleitet aus dem STEP-Abzug der Fassung.
+    models: list[StepDocumentOut] = []
     facts: list[FactOut]
     finished: bool
     done: int
@@ -401,6 +416,12 @@ class StepsOut(BaseModel):
     material: list[MaterialOut] = []
 
 
+class SeenBy(BaseModel):
+    """Eine Person, die etwas Persönliches oder Vertrauliches sieht."""
+    object_id: int
+    name: str = ""
+
+
 class NowTaskOut(BaseModel):
     """Eine Aufgabe in «Jetzt» – kein Knopf: «Nehmen» steht am Datensatz (R78)."""
     key: str
@@ -419,6 +440,9 @@ class NowTaskOut(BaseModel):
     until: Optional[date] = None
     #: So viele Aufgaben stehen an dieser Stelle (dieselbe Zeile, B27).
     n: int = 1
+    #: Persönlich (nur diese Personen) und vertraulich (das Schloss) – das Zeichen vor der Zeile; ``None``: für alle.
+    personal: Optional[list[SeenBy]] = None
+    viewers: Optional[list[SeenBy]] = None
 
 
 class NowOut(BaseModel):

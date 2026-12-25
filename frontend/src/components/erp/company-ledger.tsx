@@ -11,7 +11,7 @@ import { day, dayWritten, monthTitle, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import type { Ledger, LedgerGroup, LedgerMove, LedgerPart } from '@/types';
-import { Card, SectionSep, TileRow, TodoAt } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -60,13 +60,9 @@ export function CompanyLedger({ company }: { company: number }) {
       </Card>
       {r && <>
         <TileRow cols="6-6">{r.parts.map((p) => <Part key={`${r.month}:${p.key}`} part={p} r={r} company={company} />)}</TileRow>
-        <TodoAt part="abschluss" objectId={company}>
-          <Card title="Jahresabschluss" icon={CalendarCheck} wide><YearEndPart company={company} /></Card>
-        </TodoAt>
+        <Card title="Jahresabschluss" icon={CalendarCheck} wide todo={{ part: 'abschluss', objectId: company }}><YearEndPart company={company} /></Card>
         <TileRow cols="6-6">
-          <TodoAt part="buecher" objectId={company}>
-            <Writing r={r} company={company} />
-          </TodoAt>
+          <Writing r={r} company={company} />
           <Card title={`Umgebucht ${r.month.slice(0, 4)}`} icon={ArrowLeftRight} wide><Moves r={r} company={company} /></Card>
         </TileRow>
       </>}
@@ -288,7 +284,7 @@ function Writing({ r, company }: { r: Ledger; company: number }) {
   const post = useAction('Nicht festgeschrieben.');
   const ready = r.due > 0 && !r.halt;
   return (
-    <Card title="Bücher" icon={BookOpen} wide>
+    <Card title="Bücher" icon={BookOpen} wide todo={{ part: 'buecher', objectId: company }}>
       <Books company={company} isAdmin />
       <div style={stack(6)}>
         <span style={{ fontSize: 14 }}>{r.written ? <>Festgeschrieben bis <strong>{dayWritten(r.written)}</strong></> : 'Noch nichts festgeschrieben.'}{' '}

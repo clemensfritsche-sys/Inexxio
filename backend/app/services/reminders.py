@@ -26,9 +26,10 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import money, policy
+from ..domain import money, policy, tongue
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.papers import REMINDER_LEADS
+from ..domain.tongue import say
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, Reminder, ReminderPause, UserProfile, Voucher
 from . import a4, documents, fields, invoices, log, objects, sites, tasks
 from . import money as beleg
@@ -218,28 +219,31 @@ def draft(db: Session, order_nr: int, data: Any) -> ReminderDraft:
 
 def lead(r: ReminderDraft) -> str:
     """Der Satz der Stufe (``papers.REMINDER_LEADS``) – auf dem Papier und für die Mail."""
-    return _lead(r.level, r.state, r.voucher.currency)
+    return _lead(r.level, r.state, r.voucher)
 
 
-def _lead(level: int, s: InvoiceState, code: str) -> str:
-    return REMINDER_LEADS[level - 1].format(invoice=s.number, amount=f"{code} {cur.shown(s.open, code)}",
-                                               due=clock.written(s.due))
+def _lead(level: int, s: InvoiceState, voucher: Voucher) -> str:
+    code = voucher.currency
+    with tongue.speaking(voucher.language):
+        return say(REMINDER_LEADS[level - 1], invoice=s.number, amount=f"{code} {cur.shown(s.open, code)}",
+                   due=beleg.written(s.due))
 
 
+@beleg.spoken
 def paper(db: Session, r: ReminderDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Mahnung** – Wort der Stufe, Faden «Auftrag | Rechnung <Nr>», gross «Rechnung
     <Nr> vom <Datum>», Fällig seit, Offen, Neue Frist, der Satz der Stufe, Zahlteil über den offenen
     Betrag mit der Referenz der Rechnung. ◄◄"""
     company = sites.require_own(db, r.order.company_object_id)
     code = r.voucher.currency
-    big = (f'<p style="font:600 22px/1.3 var(--display);margin:0 0 6mm">Rechnung {r.state.number} vom '
-           f'{clock.written(r.state.doc_date)}</p>')
+    billed = say("Rechnung {number} vom {day}", number=r.state.number, day=beleg.written(r.state.doc_date))
+    big = f'<p style="font:600 22px/1.3 var(--display);margin:0 0 6mm">{billed}</p>'
     text = "".join(f"<p>{escape(p)}</p>" for p in lead(r).split("\n\n"))
-    facts = [("Fällig seit", clock.day(r.state.due)), ("Offen", f"{code} {cur.shown(r.state.open, code)}"),
-             ("Neue Frist", clock.day(r.pay_until))]
-    doc = a4.Doc(word=r.word, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(r.bill),
+    facts = [(say("Fällig seit"), clock.day(r.state.due)), (say("Offen"), f"{code} {cur.shown(r.state.open, code)}"),
+             (say("Neue Frist"), clock.day(r.pay_until))]
+    doc = a4.Doc(word=say(r.word), number=number_ or say(invoices.NO_NUMBER), to=beleg.addressee(r.bill),
                  day=clock.day(r.doc_date),
-                 refs=[("Auftrag", objects.obj_nr(r.order.object_id)), ("Rechnung", r.state.number)],
+                 refs=[(say("Auftrag"), objects.obj_nr(r.order.object_id)), (say("Rechnung"), r.state.number)],
                  facts=facts, letter=big + text, currency=code,
                  payslip=invoices._payslip(r, company, r.state.number), sender=invoices.sender_of(company))
     return a4.render(doc)
@@ -355,7 +359,7 @@ def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, viewer: Opt
             "reminders": [{"level": r.level, "word": money.REMIND_LEVELS[r.level - 1], "pay_until": r.pay_until,
                            "document_object_id": docs.get(r.document_id)} for r in s.sent],
             "reminder": {"level": nxt.level, "word": nxt.word, "since": nxt.since,
-                         "lead": _lead(nxt.level, s, voucher.currency)} if nxt else None,
+                         "lead": _lead(nxt.level, s, voucher)} if nxt else None,
             "paused_until": s.pause.until if s.paused(today) else None,
             "pause_reason": s.pause.reason if s.paused(today) else None,
             "may_pause": s.owed and policy.problem(viewer, "money.issue") is None,

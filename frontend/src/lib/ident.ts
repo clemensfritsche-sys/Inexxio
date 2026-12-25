@@ -83,6 +83,22 @@ export function identMatch(text: string, query: string): boolean {
   return hay.includes(q) || hay.includes(plainNr(q));
 }
 
+/** Die Ziffern einer Telefonnummer; das «(0)» in «+41 (0)79 …» wählt niemand. */
+const digits = (phone: string) => phone.replace(/\(0\)|\D/g, '');
+
+/** ►► **Die Ziffern einer getippten Telefonnummer ohne führende Nullen** ◄◄ – leer = keine: anderer Text, oder unter
+ *  sechs Ziffern («00787» meint eine Objektnummer). Spiegel von `people.phone_core`. */
+export function phoneCore(query: string): string {
+  const core = /^[0-9\s+/().-]+$/.test(query) ? digits(query).replace(/^0+/, '') : '';
+  return core.length >= 6 ? core : '';
+}
+
+/** Meint die Eingabe diese Telefonnummer? «079 …», «0041 79 …» und «+41 79 …» sind dieselbe. */
+export function phoneMatch(phone: string | null | undefined, query: string): boolean {
+  const core = phoneCore(query);
+  return !!core && digits(phone ?? '').includes(core);
+}
+
 /**
  * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, mit oder ohne Abstände – sonst `null`. Findet
  * die Suche nichts, bietet der Feed «‹Nr› öffnen» an; ob es sie gibt, sagt der Server beim Öffnen.

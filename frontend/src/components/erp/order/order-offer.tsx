@@ -101,7 +101,7 @@ export function OwnershipChoice({ order, money }: { order: number; money: Money 
  *  `send` · `issue` · `sure` ersetzen die Wörter (Gutschrift «freigeben», Storno «stornieren»). */
 export function PaperButtons({ word, busy, onMail, onLook, onIssue, onBack, send, issue, sure: sureWord, halt }: {
   word: string; busy: boolean;
-  /** Ohne `onMail` kein Senden – es entsteht kein Papier, das in eine Mail gehörte. */
+  /** Ohne `onMail` kein Senden: die Partei hat keine E-Mail, oder es entsteht kein Papier – dann ist «Ohne Mail» der schwarze Knopf. */
   onMail?: () => void; onLook: () => void; onIssue: () => void; onBack?: () => void;
   send?: string; issue?: string; sure?: string;
   /** Was dem Papier noch fehlt (der Satz des Servers) – dann stehen nur «Vorschau» und «Zurück» da. */
@@ -151,7 +151,7 @@ export function PreviewSheet({ word, html, onClose }: { word: string; html: stri
   return (
     <Sheet label={`Vorschau: ${word}`} onClose={onClose}>
       <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {all.map((h, n) => <Paper key={n} html={h} label={`Vorschau: ${word}`} printable={false} />)}
+        {all.map((h, n) => <Paper key={n} html={h} label={`Vorschau: ${word}`} />)}
       </div>
     </Sheet>
   );
@@ -202,7 +202,7 @@ export function OfferForm({ order, money, onDone, given = null }: {
         <div style={{ width: 160 }}>
           <DayField name="valid_until" label="Gültig bis" value={until} onChange={setUntil} min={today()}
             error={refusal?.field === 'valid_until' ? refusal.msg : null}
-            info="Bis dahin lässt sich die Offerte über ihren Link annehmen oder ablehnen; ist sie danach weder angenommen noch abgelehnt, meldet sich «Offerte nachfassen»." />
+            info={`Bis dahin lässt sich die Offerte ${mail ? 'über ihren Link' : 'schriftlich'} annehmen oder ablehnen; ist sie danach weder angenommen noch abgelehnt, meldet sich «Offerte nachfassen».`} />
         </div>
         <div style={ROW} role="group" aria-label="Gültig für">
           {VALID_DAYS.map((n) => (
@@ -218,7 +218,7 @@ export function OfferForm({ order, money, onDone, given = null }: {
           info={money.offer_deposit_percent != null ? `Aus der Fassung: ${money.offer_deposit_percent} %.` : undefined} />
       )}
       <PaperButtons word={PAPER_WORDS.offer} busy={busy} onBack={onDone}
-        onMail={() => mail({ ...draft, handgriff: given?.handgriff })}
+        onMail={mail && (() => mail({ ...draft, handgriff: given?.handgriff }))}
         onLook={() => void look()} onIssue={() => void issue()} />
       {refusal && !own.includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {paper !== null && <PreviewSheet word={PAPER_WORDS.offer} html={paper} onClose={() => setPaper(null)} />}
@@ -431,7 +431,7 @@ export function PartForm({ order, money, kind, onDone }: {
       <ReferenceField value={reference} onChange={setReference} />
       {empty ? <div style={ROW}><Quiet>Zuerst den Anteil angeben.</Quiet><BackButton onClick={onDone} /></div> : (
         <PaperButtons word={word} busy={busy} onBack={onDone} halt={unpaidHalt(money)}
-          onMail={() => mail({ paper: kind, reference, ...share, ...(kind === 'partial' ? service : {}) })}
+          onMail={mail && (() => mail({ paper: kind, reference, ...share, ...(kind === 'partial' ? service : {}) }))}
           onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {refusal && !['percent', 'amount'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
@@ -473,7 +473,7 @@ export function IssueForm({ order, money, onDone }: { order: Order; money: Money
       <ServiceDate service={service} setService={setService} />
       <ReferenceField value={reference} onChange={setReference} />
       <PaperButtons word={word} busy={busy} onBack={onDone} send={issueLabel(money)} halt={money.iban_why}
-        onMail={() => offer({ ...service, reference, word, lead: money.invoice_lead ?? undefined })}
+        onMail={offer && (() => offer({ ...service, reference, word, lead: money.invoice_lead ?? undefined }))}
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
       {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}

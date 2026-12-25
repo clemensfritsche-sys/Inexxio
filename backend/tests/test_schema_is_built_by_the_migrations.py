@@ -144,7 +144,10 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 #:    für **einen** Deploy noch da – ihr Drop würde die noch laufende Vorgänger-Revision
 #:    treffen (Migration 090). Sie gehört dann **hierher** (``"tabelle.spalte"``) und in
 #:    ``docs/backlog.md``; der Eintrag geht mit ihrem Drop.
-PENDING_DROP: set[str] = set()
+PENDING_DROP: set[str] = {
+    # Wo eine Mail liegt, steht je Postfach in ``message_copies`` (Mapping weg mit Migration 274).
+    "messages.gmail_id", "messages.thread_id", "messages.read_marked",
+}
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).
 PENDING_DROP_TABLES: set[str] = {

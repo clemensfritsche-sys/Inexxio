@@ -5,7 +5,7 @@ unterscheiden."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from html import escape
 from types import SimpleNamespace
 from decimal import Decimal
@@ -21,7 +21,7 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
+from app.services import articles, attachments, deadlines, documents, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import fill_conformity, house, new_person, party
 from tests.runner import session
@@ -274,6 +274,27 @@ def test_r47_without_proof_no_task_and_a_finding_holds_the_finish(db, staff):
     assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
 
 
+def test_a_proof_without_a_date_holds_from_the_day_it_is_filed(db, staff):
+    """Ohne «gültig bis» gilt ein Nachweis unbefristet – ab der Ablage, nicht rückwirkend. Und wer die Frist des alten
+    Ausweises ablöst, macht frühere Arbeit nicht zum Befund."""
+    worker = new_person(db, "employee", first_name="Werner", last_name="Bauer")
+    worker.competences = ["Bauen"]
+    db.flush()
+    file = lambda name: documents.file(db, raw=f"%PDF-1.4 {name}".encode(), filename="z.pdf", mime="application/pdf",  # noqa: E731
+                                       art="Schweisszeugnis", name=name, source="file", actor=staff,
+                                       refs=[documents.RefIn(object_id=worker.object_id)])[0]
+    old, new = file("alt"), file("neu")
+    old.created_at, old.valid_until = clock.utcnow() - timedelta(days=100), DAY + timedelta(days=1)
+    db.flush()
+    filed = clock.local_day(new.created_at)
+    rules = {"Bauen": "Schweisszeugnis"}
+    valid = lambda day: proofs.valid_skills(worker, rules, proofs.proofs_of(db, [worker.object_id], rules.values())[worker.object_id], day)  # noqa: E731
+    assert valid(filed) == {"Bauen"} and valid(date(2090, 1, 1)) == {"Bauen"}
+    assert valid(filed - timedelta(days=101)) == set()
+    deadlines.drop(db, staff, worker.object_id, old.object_id, by=new.object_id)
+    assert deadlines.view(db, staff, worker.object_id) == [] and valid(filed - timedelta(days=60)) == {"Bauen"}
+
+
 # ── T10 «fassung_scan» ──────────────────────────────────────────────────────────────────────────────
 
 def test_t10_a_piece_of_a_blocked_version_is_not_gripped_and_names_a_free_one(db, staff):
@@ -319,7 +340,7 @@ def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_custome
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Prüfprotokoll" in e.value.detail
-    finish_papers.make_protocol(db, staff, order)
+    finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Zuerst einordnen" in e.value.detail
@@ -390,10 +411,12 @@ def test_the_cover_starts_with_the_delivery(db, staff):
 def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     order, (p, q) = _order(db, staff, count=2)
     assert finish_papers.delivery_due(db, order) == []
+    pieces.describe(db, staff, p, "<b>Halle 2</b>")
     for x in (p, q):
         _done(db, staff, order, x)
         finish.finish(db, staff, order, x.object_id, "customer", scanned=True)
     assert {x.id for x in finish_papers.delivery_due(db, order)} == {p.id, q.id}
+    assert [u.label.split(" | ")[0] for u in finish.view(db, staff, order).units][0] == "<b>Halle 2</b>"
     doc = finish_papers.make_delivery(db, staff, order)
     assert doc.art == finish_papers.DELIVERY_ART
     assert finish_papers.delivery_due(db, order) == []
@@ -403,6 +426,31 @@ def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     html = attachments.bytes_of(paper).decode()
     for part in beleg.billing(db, order)["delivery_address"]:
         assert escape(part) in html or part in beleg.HOME_LINES, "im Inland steht das Land nicht auf dem Papier"
+    # Punkt 6: die Bezeichnung steht drauf, entschärft; später umbenannt, bleibt das Papier, wie es ging
+    assert escape("<b>Halle 2</b>") in html and "<b>Halle 2</b>" not in html
+    pieces.describe(db, staff, p, "Halle 9")
+    assert attachments.bytes_of(paper).decode() == html
+
+
+@pytest.mark.parametrize("lang, note, report, piece", [
+    ("de", "Lieferschein", "Prüfprotokoll", "Stück"), ("fr", "Bulletin de livraison", "Procès-verbal de contrôle", "Pièce"),
+    ("en", "Delivery note", "Test report", "Item"), ("it", "Bollettino di consegna", "Verbale di controllo", "Pezzo")])
+def test_the_papers_of_an_order_speak_its_language(db, staff, monkeypatch, lang, note, report, piece):
+    """Bug-Formen: (a) das Papier bleibt deutsch; (b) die Art im ERP wechselt mit der Sprache – der Lieferschein gälte als fehlend;
+    (c) das Dokument kennt seine Sprache nicht; (d) ohne Beleg oder Angabe bricht es statt deutsch zu sein."""
+    order, (p,) = _order(db, staff)
+    assert finish_papers.language_for(db, order) == "de", "(d)"
+    monkeypatch.setattr(finish_papers, "language_for", lambda _db, _order: lang)
+    _done(db, staff, order, p)
+    (protocol,) = finish_papers.make_protocol(db, staff, order, [{"piece": p.object_id}])
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    delivery = finish_papers.make_delivery(db, staff, order)
+    for doc, word, german in ((delivery, note, finish_papers.DELIVERY_ART), (protocol, report, finish_papers.PROTOCOL_ART)):
+        html = attachments.bytes_of(db.get(Attachment, doc.file_id)).decode()
+        assert f'<html lang="{lang}"' in html and escape(word) in html and f"{piece} {objects.obj_nr(p.object_id)}" in html, "(a)"
+        assert doc.art == german and doc.name.startswith("Auftrag "), "(b)"
+        assert doc.language == lang, "(c)"
+    assert finish_papers.delivery_due(db, order) == [], "(b)"
 
 
 def test_an_invoice_line_names_its_pieces():

@@ -10,6 +10,7 @@ import pytest
 
 from app.core import clock
 from app.domain import conformity as dk
+from app.domain import tongue
 from app.domain.errors import Conflict, Invalid
 from app.services import ai, composing, conformity, documents, finish, finish_papers, handgriff, pieces, signing, steps
 from tests.factories import document, fill_conformity, party
@@ -182,6 +183,28 @@ def test_the_text_of_the_declaration(db, staff):
     union, swiss = text.split("Ebenso erfüllt er die folgenden Vorschriften der Schweiz:")
     assert "2014/30/EU" in union and "SR 734.5" not in union and "SR 819.14" in swiss and "2014/30/EU" not in swiss
     assert dk.acts_of(dk.clean_data(CRANE))[0] == [], "ohne EU nennt die Erklärung kein Recht der Union als erfüllt"
+
+
+@pytest.mark.parametrize("lang, must", [
+    ("fr", ("Déclaration UE de conformité", "établie sous la seule responsabilité du fabricant", "module A", "Règlement (UE) 2023/1230")),
+    ("en", ("EU declaration of conformity", "issued under the sole responsibility of the manufacturer", "Module A",
+            "Regulation (EU) 2023/1230")),
+    ("it", ("Dichiarazione di conformità UE", "rilasciata sotto l’esclusiva responsabilità del fabbricante", "modulo A",
+            "Regolamento (UE) 2023/1230"))])
+def test_the_declaration_in_another_language(db, staff, lang, must):
+    """Feste Sätze nach dem amtlichen Wortlaut; die Werte der Mappe bleiben, wie sie sind. Bug-Formen: (a) ein Satz bleibt deutsch;
+    (b) die Art des Dokuments wechselt mit der Sprache, und das ERP findet die Erklärung nicht mehr; (c) das Dokument kennt seine
+    Sprache nicht."""
+    order, p = _ready(db, staff)
+    fill_conformity(db, staff, p, **{**CRANE, "eu": True, "acts": ["emc"], "fixed": True, "site": "Halle 3, 9545 Wängi"})
+    doc = finish_papers.make_conformity(db, staff, order, p.object_id, lang)
+    text = " ".join(conformity.text_of(db, doc).split())
+    for x in (*must, *(f"{i}. " for i in range(1, 11)), "Halle 3, 9545 Wängi", "EN 16851:2017+A1:2020", "819.14", "2014/30/", "10.03.2027",
+              "Rita Beispiel"):
+        assert x in text, x
+    assert [k for k, v in tongue.book(lang).items() if len(k) > 12 and k != v and "{" not in k and k in text] == [], "(a)"
+    assert doc.art == "Konformitätserklärung" and finish_papers.conformity_of(db, p).state != "none", "(b)"
+    assert doc.language == lang, "(c)"
 
 
 def test_without_the_function_there_is_no_declaration(db, staff):

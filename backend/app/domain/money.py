@@ -54,6 +54,7 @@ from . import gates
 from . import hs
 from . import papers
 from . import template
+from .tongue import say
 from .words import SEP, either
 from . import vat_place as vp
 from .errors import Conflict, Invalid
@@ -397,8 +398,9 @@ def rate_line(currency: str, rate: Decimal, source: str, rate_date: date) -> str
     «Kurs der Gutschrift 0.931400 CHF/EUR (Bank, 12.03.2027)». ◄◄"""
     pair = f"{HOME_CURRENCY}/{currency}"
     if source == ESTV:
-        return f"Kurs {rate_shown(rate)} {pair}{SEP}{ESTV} {rate_date:%m.%Y}"
-    return f"Kurs der Gutschrift {D(rate):.{RATE_PLACES}f} {pair} ({source}, {rate_date:%d.%m.%Y})"
+        return say("Kurs {rate} {pair}", rate=rate_shown(rate), pair=pair) + f"{SEP}{say(ESTV)} {rate_date:%m.%Y}"
+    return say("Kurs der Gutschrift {rate} {pair} ({source}, {day})", rate=f"{D(rate):.{RATE_PLACES}f}", pair=pair,
+               source=say(source), day=f"{rate_date:%d.%m.%Y}")
 
 
 def chf_tax_lines(rows: Iterable[dict[str, Any]], tax_chf: Iterable[Decimal]) -> list[str]:
@@ -406,7 +408,8 @@ def chf_tax_lines(rows: Iterable[dict[str, Any]], tax_chf: Iterable[Decimal]) ->
     out = []
     for r, tax in zip(rows, tax_chf):
         if D(tax) > 0:
-            out.append(f"MWST {D(r['rate']).normalize():f} % in {HOME_CURRENCY} {cur.shown(D(tax), HOME_CURRENCY)}")
+            out.append(say("MWST {rate} % in {amount}", rate=f"{D(r['rate']).normalize():f}",
+                           amount=f"{HOME_CURRENCY} {cur.shown(D(tax), HOME_CURRENCY)}"))
     return out
 
 
@@ -1669,31 +1672,28 @@ def credit_lead(*, amount: Decimal, invoice: str, after: Balance, currency: str 
     dazu je nach Saldo danach (``after``): «Sie mindert den offenen Betrag auf …» (noch offen) · «Was Sie zu
     viel bezahlt haben, überweisen wir Ihnen zurück.» (Geld ist zurückzuzahlen) · nichts. ◄◄"""
     if after.owed:
-        rest = f" Sie mindert den offenen Betrag auf {currency} {cur.shown(after.open, currency)}."
+        rest = " " + say("Sie mindert den offenen Betrag auf {amount}.", amount=f"{currency} {cur.shown(after.open, currency)}")
     elif refundable(after) > TOLERANCE:
-        rest = " Was Sie zu viel bezahlt haben, überweisen wir Ihnen zurück."
+        rest = " " + say("Was Sie zu viel bezahlt haben, überweisen wir Ihnen zurück.")
     else:
         rest = ""
-    return papers.CREDIT_LEAD.format(
-        amount=f"{currency} {cur.shown(D(amount), currency)}", invoice=invoice, rest=rest)
+    return say(
+        papers.CREDIT_LEAD, amount=f"{currency} {cur.shown(D(amount), currency)}", invoice=invoice, rest=rest)
 
 
 def replace_lead(*, invoice: str, day: str, credit: bool, rest: Decimal, currency: str = HOME_CURRENCY) -> str:
     """►► **Der Satz der Mail einer ersetzten Rechnung** – ``papers.REPLACE_LEAD``; ``rest`` = was die neue noch fordert. ◄◄"""
-    due = (f" Offen sind {currency} {cur.shown(rest, currency)}, bitte bezahlen Sie nur noch mit der neuen Rechnung."
-           if rest > TOLERANCE else " Bezahlen müssen Sie nichts mehr.")
-    return papers.REPLACE_LEAD.format(invoice=invoice, day=day, credit=" Die Gutschrift dazu liegt bei." if credit else "",
-                                      rest=due)
+    due = (say("Offen sind {amount}, bitte bezahlen Sie nur noch mit der neuen Rechnung.",
+               amount=f"{currency} {cur.shown(rest, currency)}")
+           if rest > TOLERANCE else say("Bezahlen müssen Sie nichts mehr."))
+    return say(papers.REPLACE_LEAD, invoice=invoice, day=day, rest=" " + due,
+               credit=" " + say("Die Gutschrift dazu liegt bei.") if credit else "")
 
 
 def storno_lead(*, credits: int, fee: bool) -> str:
     """►► **Der Satz der Mail eines Storno** – ``papers.STORNO_LEAD``; ``{papers}`` nennt, was beiliegt: die
     Gutschrift(en) und bzw. oder die Rechnung über die Stornogebühr. ◄◄"""
-    parts = (["die Gutschrift" if credits == 1 else "die Gutschriften"] if credits else []) \
-        + (["die Rechnung über die Stornogebühr"] if fee else [])
-    many = credits > 1 or len(parts) > 1
-    text = " und ".join(parts) + (" liegen bei" if many else " liegt bei")
-    return papers.STORNO_LEAD.format(papers=text[:1].upper() + text[1:])
+    return say(papers.STORNO_LEAD, papers=say(papers.STORNO_PAPERS[min(credits, 2), fee]))
 
 
 # ---------------------------------------------------------------------------

@@ -112,7 +112,7 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
   const send = async () => {
     setRefusal(null);
     const res = await run(() => api.creditPreview(order.object_id, body), fail);
-    if (res) mail({ paper: 'credit', credit: body, lead: res.lead });
+    if (res) mail?.({ paper: 'credit', credit: body, lead: res.lead });
   };
   const modes = (Object.keys(CREDIT_MODES) as CreditMode[])
     .filter((m) => (m !== 'lines' || (inv.lines_left?.length ?? 0) > 0) && (m !== 'whole' || !inv.credit_whole_why))
@@ -141,7 +141,7 @@ export function CreditForm({ order, money, inv, onDone }: { order: Order; money:
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
         <PaperButtons word={PAPER_WORDS.credit} busy={busy} onBack={onDone}
           send="Gutschrift senden" issue="Ohne Mail freigeben" sure="Endgültig freigeben – Nummer ziehen"
-          onMail={() => void send()} onLook={() => void look()} onIssue={() => void issue()} />
+          onMail={mail && (() => void send())} onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {!reason.trim() && <div><BackButton onClick={onDone} /></div>}
       {refusal && placed === null && <ErrorText msg={refusal.msg} />}
@@ -220,7 +220,7 @@ export function ReminderForm({ order, inv, onDone }: { order: Order; inv: Issued
     <div style={FORM}>
       {next.lead && <Quiet>«{next.lead}»</Quiet>}
       <PaperButtons word={next.word} busy={busy} send={`${next.word} senden`} onBack={onDone}
-        onMail={() => mail({ paper: 'reminder', reminder: inv.number, word: next.word, lead: next.lead })}
+        onMail={mail && (() => mail({ paper: 'reminder', reminder: inv.number, word: next.word, lead: next.lead }))}
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
       {paper !== null && <PreviewSheet word={next.word} html={paper} onClose={() => setPaper(null)} />}
@@ -349,7 +349,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const send = async () => {
     setRefusal(null);
     const res = await run(() => api.cancelPreview(order.object_id, body), fail);
-    if (res) mail({ paper: 'cancel', cancel: body, lead: res.lead });
+    if (res) mail?.({ paper: 'cancel', cancel: body, lead: res.lead });
   };
   // «Stornieren und senden» nur, wenn ein Papier entsteht: eine Gutschrift oder die Stornogebühr.
   const papered = withFee === 'fee' || (money.cancel_credits ?? 0) > 0;
@@ -391,7 +391,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
         <PaperButtons word={PAPER_WORDS.cancel} busy={busy} onBack={onDone} halt={withFee === 'fee' ? unpaidHalt(money) : null}
           send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
-          onMail={papered ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
+          onMail={papered && mail ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
       {!reason.trim() && <div><BackButton onClick={onDone} /></div>}
       {refusal && !['reason', 'fee.text', 'fee.net', 'fee.kind', 'fee.tax_code', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}

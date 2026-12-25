@@ -34,6 +34,11 @@ test('eine abgelegte Datei führt keine Skripte aus und schickt nichts weg', () 
   }
 });
 
+test('eine abgelegte Datei bleibt nicht auf dem Gerät – die Kopfzeile des Schlosses ersetzt Hosting', () => {
+  const own = config.hosting.headers.filter((b) => b.source === FILES).at(-1);
+  assert.equal(own.headers.find((h) => h.key === 'Cache-Control')?.value, 'private, no-store');
+});
+
 test('der Wächter schlägt an, wenn die Regel fehlt oder vor der allgemeinen steht', () => {
   const blocks = config.hosting.headers;
   const own = blocks.filter((b) => b.source === FILES);

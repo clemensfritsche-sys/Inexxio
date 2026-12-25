@@ -56,6 +56,7 @@ export type ArticleCheck = components['schemas']['ArticleCheckOut'];
 /** Neubau E10a: der Ablauf eines Auftrags, ein Schritt, eine Zeile im Protokoll, «Jetzt». */
 export type OrderSteps = components['schemas']['StepsOut'];
 export type OrderStep = components['schemas']['OrderStepOut'];
+export type StepDocument = components['schemas']['StepDocumentOut'];
 export type StepFact = components['schemas']['FactOut'];
 export type NowView = components['schemas']['NowOut'];
 export type NowTask = components['schemas']['NowTaskOut'];
@@ -180,6 +181,8 @@ export type PayRegistration = components['schemas']['RegistrationOut'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];
+export type RestMail = components['schemas']['RestMail'];
+export type RestDetail = components['schemas']['RestDetail'];
 
 // ─── Website-Statistik (Reiter «Website» am Betreiber) ───────────────────────
 export type SiteStats = components['schemas']['SiteStatsOut'];
@@ -213,6 +216,7 @@ export type StepDate = components['schemas']['StepDateOut'];
 export type WeekDay = components['schemas']['WeekDay'];
 export type WeekItem = components['schemas']['WeekItem'];
 export type Deadline = components['schemas']['DeadlineOut'];
+export type PartyOrder = components['schemas']['PartyOrderOut'];
 export type Inside = components['schemas']['InsideOut'];
 export type PieceAsset = components['schemas']['AssetOut'];
 /** Die Mappe zur Konformität an einem Stück. */

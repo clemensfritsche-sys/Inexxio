@@ -27,7 +27,7 @@ const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'or
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
-export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
+export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes', 'rest',
   'newsletter', 'access', 'company', 'pins', 'talks', 'time', 'catalog', 'siteStats',
   'held', 'pay', 'template', 'order', 'article', 'piece', 'now'] as const;
 export type Detail = (typeof DETAILS)[number];
@@ -83,7 +83,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
-  // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Neue Vorlage …
+  // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Vorlage vom …
   // übernehmen» (`legal_updates`) steht an ihrem Datensatz.
   ...(['=erp/documents', '=erp/documents/template', '=erp/documents/*/field'] as const).map((rule) =>
     [rule, ['companies', 'company', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
@@ -107,8 +107,14 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/records', ['people', 'companies', 'todo', ...LOGGED]],
   ['auth/me', ['people', 'companies', 'todo', ...LOGGED]],
   ['erp/newsletter', ['people', 'todo', 'newsletter', ...LOGGED]],
+  // Eine übrige Mail holen legt eine Nachricht an (und oft eine Person); über einen Absender entscheiden ändert nur, was
+  // künftig kommt.
+  ['erp/messages/mailboxes/*/rest', ['rest', 'people', 'todo', ...LOGGED]],
+  ['erp/messages/mailboxes/*/senders', ['rest']],
+  // «Gehört nicht ins ERP»: die Mail steht danach wieder unter «Übrige Mails».
+  ['=erp/messages/*/dismiss', ['rest', 'people', 'todo', ...LOGGED]],
   // Ein Postfach verbinden oder trennen setzt die Kontakt-E-Mail der Gesellschaft.
-  ['erp/messages/mailboxes', ['companies', 'company', 'mailboxes', 'senders', ...LOGGED]],
+  ['erp/messages/mailboxes', ['companies', 'company', 'mailboxes', 'senders', 'rest', 'todo', ...LOGGED]],
   // Ein unbekannter Absender wird Person; eine Nachricht von uns schliesst Offenes.
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
@@ -119,7 +125,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/tasks', ['todo', 'now', 'order', 'time']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
   // E11: eine Fassung wartet auf die zweite Person (Aufgabe) – «Bestätigen» nimmt sie weg.
-  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', ...LOGGED]],
+  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
   // Dokument am Artikel.
   ['erp/articles/*/check', []],

@@ -13,7 +13,7 @@ import { DELIVERY_LABELS } from '@/lib/vocab';
  */
 
 const MESSAGES = '/api/v1/erp/messages';
-/** Die Kanäle im Haus – alles andere ist das Postfach einer Gesellschaft, also eine E-Mail. */
+/** Die Kanäle im Haus – alles andere ist ein Postfach (Gesellschaft oder die eigene Adresse), also eine E-Mail. */
 const CHANNEL_MODE: Record<string, Mode> = { phone: 'phone', intern: 'internal', note: 'internal' };
 type Mode = 'email' | 'phone' | 'internal';
 
@@ -45,7 +45,7 @@ export function rowsOf(h: Handgriff): HandgriffValue[] {
   if (!m) return rows;
   const said = (field: string, list: string[] | undefined, ids: number[]) =>
     (list?.length ? list : ids.map(String)).join(', ') || rows.find((r) => r.field === field)?.after || '';
-  const kind = m.mode === 'email' ? `E-Mail${m.channel ? ` aus dem Postfach ${m.channel.replace(/^c/, '')}` : ''}`
+  const kind = m.mode === 'email' ? `E-Mail${m.channel ? ` aus dem Postfach ${m.channel.replace(/^[cu]/, '')}` : ''}`
     : m.mode === 'phone' ? `Anruf, ${m.incoming ? 'wir wurden angerufen' : 'wir haben angerufen'}` : m.note ? 'Notiz' : 'Intern';
   const head: HandgriffValue[] = [
     { field: 'channel', word: 'Art', after: kind },

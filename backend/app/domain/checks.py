@@ -280,8 +280,8 @@ def of_step(step: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def changed(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
-    """►► **Ändert diese Fassung eine Prüfung?** (R22, T9) – die Prüfpunkte je Schritt anders als in der
-    vorherigen Fassung (neu, weg, geändert). Die erste Fassung ändert nichts. ◄◄"""
+    """►► **Ändert diese Fassung eine Prüfung?** (R22, T9) – die Prüfpunkte je Schritt anders als in
+    ``before`` (neu, weg, geändert). Die erste Fassung ändert nichts. ◄◄"""
     if before is None:
         return False
 

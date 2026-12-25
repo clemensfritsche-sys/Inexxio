@@ -74,6 +74,9 @@ class CompanySettings(Base):
     iban: Mapped[Optional[str]] = mapped_column(Text)
     email: Mapped[str] = mapped_column(String(255), default="")
     phone: Mapped[Optional[str]] = mapped_column(String(50))
+    #: Das Profil auf Google Maps und die Öffnungszeiten – beides liest die Website (``domain/opening``).
+    maps_url: Mapped[Optional[str]] = mapped_column(String(1000))
+    opening_hours: Mapped[Optional[str]] = mapped_column(String(200))
     #: ►►► **Zeiterfassung einer eigenen Gesellschaft**: der Kanton (er
     #: bestimmt den Vorschlag der Feiertage) und je Absenzart, ab welchem Arbeitstag ein
     #: Nachweis nötig ist – ``{"canton": "TG", "proof": {"krank": 3}}``. Was fehlt, ist die

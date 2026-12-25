@@ -50,19 +50,60 @@ def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
     return list(found) if isinstance(found, (list, tuple)) else [found]
 
 
-def paper_subject(doc: Document) -> str:
+def paper_subject(doc: Document, language: Optional[str] = None) -> str:
     """►► **Der Betreff einer Mail, die ein Papier stellt** (Inhaber 20.12.2026): das Wort des Papiers
     und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. Jede Art einer
     Rechnung heisst hier «Rechnung» wie auf dem Papier (B2, ``money.paper_title``). In der Vorschau (noch
-    ohne Nummer) nur das Wort. ◄◄"""
-    from ..domain import money
+    ohne Nummer) nur das Wort. ``language``: die des Belegs. ◄◄"""
+    from ..domain import money, tongue
     from . import objects
-    word = money.paper_title(doc.art)
+    with tongue.speaking(language):
+        word = tongue.say(money.paper_title(doc.art))
     return f"{word} {objects.obj_nr(doc.object_id)}" if doc.object_id else word
+
+
+def language_at(db: Session, invoice: Any) -> Optional[str]:
+    """Die Sprache des Belegs, dessen Papier die Mail stellt (``vouchers.language``)."""
+    from . import money as beleg
+    voucher = beleg.voucher_of(db, beleg.order_of(db, invoice.order)) if invoice is not None else None
+    return voucher.language if voucher is not None else None
+
+
+def mail_language(db: Session, to: list[int], docs: list[Document], invoice: Any = None) -> str:
+    """►► **Die Sprache einer Mail mit Dokumenten** – Text, Kopf, Knopf und Gruss sprechen eine: die des Papiers, das sie
+    stellt (der Beleg); sonst die unserer Papiere, die sie trägt, wenn alle dieselbe sprechen; sonst die der
+    Empfängerinnen (``mail_link.language_of`` – auch bei einem Scan, dessen Sprache niemand kennt). ◄◄"""
+    from ..domain import tongue
+    from . import mail_link
+    found = language_at(db, invoice)
+    if found:
+        return tongue.of(found)
+    spoken = {tongue.of(d.language) for d in docs if d.language or d.mime == "text/html"}
+    return spoken.pop() if len(spoken) == 1 else mail_link.language_of(db, to)
 
 
 def _recipients(roles: dict[str, list[int]]) -> list[int]:
     return list(dict.fromkeys(i for r in ("to", "cc", "bcc") for i in roles.get(r, [])))
+
+
+def address_problem(db: Session, roles: dict[str, list[int]]) -> Optional[tuple[str, str]]:
+    """►►► **Das eine Tor vor jeder Mail: hat jede Person im An, Cc und Bcc eine E-Mail?** ◄◄◄ ``None``: ja; sonst das
+    Feld und der Satz. Gefragt, bevor etwas entsteht (``communication.create`` – alle Empfänger zuerst, vor jeder
+    Papiernummer; ``outbox.deliver``), und noch einmal beim Hinausgehen (``mailbox.send``): zwischen Schreiben und
+    Senden kann eine Adresse geleert worden sein."""
+    for role, word in (("to", "An"), ("cc", "Cc"), ("bcc", "Bcc")):
+        ids = roles.get(role) or []
+        for u in db.query(UserProfile).filter(UserProfile.object_id.in_(ids)).order_by(UserProfile.id) if ids else ():
+            if not u.email:
+                return role, (f"«{u.display_name}» hat keine E-Mail. Trag sie an der Person ein oder nimm die Person "
+                              f"aus dem «{word}».")
+    return None
+
+
+def assert_address(db: Session, roles: dict[str, list[int]]) -> None:
+    problem = address_problem(db, roles)
+    if problem:
+        raise Invalid(problem[1], field=problem[0])
 
 
 def send_problem(db: Session, actor: UserProfile, docs: list[Document],
@@ -106,6 +147,19 @@ def documents_of(db: Session, ids: list[int], actor: UserProfile) -> list[Docume
     return out
 
 
+def of_the_house(db: Session, docs: list[Document]) -> bool:
+    """Ist eines davon ein Papier, das die Gesellschaft stellt (Offerte, Rechnung, Gutschrift, Mahnung)?"""
+    from ..models import MoneyEvent, Offer, Reminder, Voucher
+    ids = [d.id for d in docs if d.id is not None]
+    if not ids:
+        return False
+    issued = (db.query(MoneyEvent.id).join(Voucher, Voucher.id == MoneyEvent.voucher_id)
+              .filter(MoneyEvent.document_id.in_(ids), Voucher.direction == "in"))
+    return any(q.first() is not None for q in (
+        issued, db.query(Offer.id).filter(Offer.document_id.in_(ids)),
+        db.query(Reminder.id).filter(Reminder.document_id.in_(ids))))
+
+
 def lock_of(docs: list[Document]) -> Optional[list[int]]:
     """Das Schloss, das die Mail von ihren Dokumenten erbt – wer ALLE sehen darf; offen, wenn
     keins abgeschlossen ist."""
@@ -116,9 +170,10 @@ def lock_of(docs: list[Document]) -> Optional[list[int]]:
 
 
 def attach(db: Session, msg: Message, docs: list[Document],
-           roles: dict[str, list[int]]) -> layout.Extra:
+           roles: dict[str, list[int]], lang: str) -> layout.Extra:
     """►► **Die Mail trägt ihre Dokumente** – Link, Bitte um Unterschrift an wen ein Block auf
-    dem Papier steht, und das Dokument hängt an seinen Empfängern. Gibt den Knopf zurück. ◄◄"""
+    dem Papier steht, und das Dokument hängt an seinen Empfängern. Gibt den Knopf zurück
+    (in der Sprache der Mail, ``mail_language``). ◄◄"""
     from . import a4, documents, mail_link, signing
     token = mail_link.new_token()
     mail_link.attach(db, msg, token)
@@ -133,5 +188,4 @@ def attach(db: Session, msg: Message, docs: list[Document],
         documents.add_refs(db, doc, [documents.RefIn(object_id=i)
                                      for i in [*roles.get("to", []), *roles.get("cc", [])]])
     word = docs[0].art if len(docs) == 1 else None
-    lang = mail_link.language_of(db, roles.get("to", []))
     return replace(layout.Extra(), action=mail_link.button(token, docs, word, lang))

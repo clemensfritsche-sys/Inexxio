@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, FileText, Flag, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
+import { CalendarCheck, Check, FileText, Flag, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
 import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -22,8 +22,11 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
+import { LANGUAGE_OPTIONS, type Language } from '@/lib/languages';
 import type { FinishUnit, OrderFinish } from '@/types';
+
+type ProtocolRow = NonNullable<OrderFinish['protocol_rows']>[number];
 
 const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
   none: { label: 'KE fehlt', ...TONE.pending },
@@ -62,6 +65,7 @@ export function OrderFinishCard({ order }: { order: number }) {
           {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
           {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
           <Findings order={order} data={data} />
+          <Protocols order={order} data={data} />
           <Papers order={order} data={data} />
         </div>
       )}
@@ -117,7 +121,7 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
         <Segmented value={target} onChange={setPicked}
           options={u.targets.map((t) => ({ value: t, label: targetWord(t) ?? t }))} />
       )}
-      {held && <Quiet>{u.problem}</Quiet>}
+      {held && <Quiet>{u.problem}{u.locked && ' Soll es trotzdem weg: am Stück umlagern, mit Grund.'}</Quiet>}
       {u.hold && (
         <Steady>
           <Quiet>{u.hold}</Quiet>
@@ -178,11 +182,17 @@ const WORDED = 'erp-actbtn erp-actbtn-worded erp-actbtn-neutral';
 /** Steht nur da, wenn sie jetzt erstellt werden kann; was vorher fehlt, sagt der Satz des Schlusses. */
 function Conformity({ order, u }: { order: number; u: FinishUnit }) {
   const act = useAction('Nicht erstellt.');
+  const [language, setLanguage] = useState<Language>('de');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div>
+        <span className="erp-lab">Sprache der Konformitätserklärung</span>
+        <Segmented value={language} onChange={(v) => setLanguage(v as Language)} options={LANGUAGE_OPTIONS}
+          tip="Die Pflichtsätze stehen in dieser Sprache, Angaben und Normen so wie in der Mappe." />
+      </div>
       <Steady>
         <button type="button" className={WORDED} disabled={act.busy}
-          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece); })}>
+          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece, language); })}>
           <FileText size={15} aria-hidden /> Konformitätserklärung erstellen
         </button>
       </Steady>
@@ -218,11 +228,98 @@ function Finding({ order, f }: { order: number; f: OrderFinish['findings'][numbe
   );
 }
 
-/** Lieferschein (immer zum Kunden) und Prüfprotokoll (wenn die Vorlage es wählt). */
+/**
+ * ►► **Prüfprotokolle** (wenn die Vorlage sie wählt) ◄◄ – je Stück ohne geltendes eine Zeile mit «Gültig bis», ein Klick
+ * für alle. Vorbelegt ist das Datum nur, wenn der Auftrag die Prüfung des Stücks ist; leer gilt die bisherige Frist weiter.
+ */
+function Protocols({ order, data }: { order: number; data: OrderFinish }) {
+  const [open, setOpen] = useState(false);
+  if (!data.papers.includes('protocol')) return null;
+  const rows = data.protocol_rows ?? [];
+  const due = rows.filter((r) => r.document == null);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 10 }}>
+      <span className="ix-micro">Prüfprotokolle</span>
+      {rows.filter((r) => r.document != null).map((r) => <DoneProtocol key={r.piece} order={order} r={r} />)}
+      {due.length > 1 && (
+        <Steady>
+          <ActionButton icon={open ? X : FileText} label={open ? 'Schliessen' : `${due.length} Prüfprotokolle erstellen`} worded
+            height={ACT_H.main} onClick={() => setOpen(!open)} />
+        </Steady>
+      )}
+      {(due.length === 1 || (due.length > 1 && open)) && <ProtocolForm key={due.map((r) => r.piece).join()} order={order} rows={due} />}
+      {data.protocol_problem && <Quiet>{data.protocol_problem}</Quiet>}
+    </div>
+  );
+}
+
+function DoneProtocol({ order, r }: { order: number; r: ProtocolRow }) {
+  const [again, setAgain] = useState(false);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+        <ObjId value={r.document ?? 0} /> <span>für</span> <ObjId value={r.piece} /> <IdentText text={r.label} />
+        <ActionButton icon={again ? X : FileText} label={again ? 'Schliessen' : 'Neu erstellen'} worded onClick={() => setAgain(!again)} />
+      </div>
+      {again && <ProtocolForm order={order} rows={[r]} onDone={() => setAgain(false)} />}
+    </div>
+  );
+}
+
+/** «Gültig bis» je Stück und ein Knopf – die Abweisung des Servers steht an ihrer Zeile. */
+function ProtocolForm({ order, rows, onDone }: { order: number; rows: ProtocolRow[]; onDone?: () => void }) {
+  const act = useAction('Nicht erstellt.');
+  const [until, setUntil] = useState<Record<number, string>>(() =>
+    Object.fromEntries(rows.map((r) => [r.piece, r.exam ? r.proposed ?? '' : ''])));
+  const [refusal, setRefusal] = useState<{ field: string; msg: string } | null>(null);
+  const set = (piece: number, iso: string) => { setRefusal(null); setUntil((all) => ({ ...all, [piece]: iso })); };
+  const make = () => void act.run(async () => {
+    setRefusal(null);
+    await api.makeProtocols(order, rows.map((r) => ({ piece: r.piece, valid_until: until[r.piece] || null })));
+    onDone?.();
+  }, (e) => { if (e instanceof ApiError && e.field?.startsWith('rows.')) setRefusal({ field: e.field, msg: e.message }); });
+  return (
+    <div className="erp-box">
+      {rows.map((r, i) => (
+        <ProtocolLine key={r.piece} r={r} value={until[r.piece] ?? ''} onChange={(iso) => set(r.piece, iso)}
+          error={refusal?.field.startsWith(`rows.${i}.`) ? refusal.msg : null} />
+      ))}
+      <Steady>
+        <ActionButton icon={FileText} label={rows.length > 1 ? 'Alle erstellen' : 'Prüfprotokoll erstellen'} tone="primary" worded
+          height={ACT_H.main} disabled={act.busy} onClick={make} />
+      </Steady>
+      {act.error && !refusal && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+function ProtocolLine({ r, value, onChange, error }: { r: ProtocolRow; value: string; onChange: (iso: string) => void; error: string | null }) {
+  const replaces = r.replaces.join(', ');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+        <ObjId value={r.piece} /> <IdentText text={r.label} />
+      </div>
+      <DayField name={`valid_until_${r.piece}`} label="Gültig bis" value={value} onChange={onChange} error={error}
+        info="Steht auf dem Papier und erinnert als Frist am Stück." />
+      {!value && <Quiet>Leer: die bisherige Frist gilt weiter.</Quiet>}
+      {value && replaces && <Quiet>Löst ab: {replaces}</Quiet>}
+      {r.proposed && value !== r.proposed && (
+        <div>
+          <ActionButton icon={CalendarCheck} label={`Vorschlag: ${day(r.proposed)}`} worded onClick={() => onChange(r.proposed ?? '')} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Der Lieferschein (immer zum Kunden) und die erstellten Papiere. */
 function Papers({ order, data }: { order: number; data: OrderFinish }) {
   const act = useAction('Nicht erstellt.');
-  const protocol = data.papers.includes('protocol');
-  if (!data.deliveries.length && !data.delivery_due.length && !protocol) return null;
+  // Das Protokoll, das gilt, steht bei seinem Stück im Kasten «Prüfprotokolle»; hier nur die übrigen.
+  const valid = new Set((data.protocol_rows ?? []).map((r) => r.document));
+  const protocols = data.protocols.filter((p) => !valid.has(p.number));
+  if (!data.deliveries.length && !data.delivery_due.length && !protocols.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 10 }}>
       <span className="ix-micro">Papiere</span>
@@ -231,7 +328,7 @@ function Papers({ order, data }: { order: number; data: OrderFinish }) {
           <ObjId value={p.number} /> Lieferschein {p.n} | {p.pieces.length} Stück
         </span>
       ))}
-      {data.protocols.map((p) => (
+      {protocols.map((p) => (
         <span key={p.number} style={{ display: 'inline-flex', gap: 8, fontSize: 13 }}>
           <ObjId value={p.number} /> Prüfprotokoll {p.n} | {p.pieces.length} Stück
         </span>
@@ -239,18 +336,11 @@ function Papers({ order, data }: { order: number; data: OrderFinish }) {
       <Steady>
         {data.delivery_due.length > 0 && (
           <button type="button" className={WORDED} disabled={act.busy}
-            onClick={() => void act.run(async () => { await api.finishPaper(order, 'delivery'); })}>
+            onClick={() => void act.run(async () => { await api.makeDelivery(order); })}>
             <FileText size={15} aria-hidden /> Lieferschein erstellen
           </button>
         )}
-        {protocol && !data.protocol_problem && (
-          <button type="button" className={WORDED} disabled={act.busy}
-            onClick={() => void act.run(async () => { await api.finishPaper(order, 'protocol'); })}>
-            <FileText size={15} aria-hidden /> Prüfprotokoll erstellen
-          </button>
-        )}
       </Steady>
-      {protocol && data.protocol_problem && <Quiet>{data.protocol_problem}</Quiet>}
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );

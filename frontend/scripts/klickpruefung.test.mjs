@@ -176,6 +176,7 @@ test('Berichtigen sagt vorher, was mit der Sperre geschieht – sicherheitsrelev
     ...stubs, './order-checks': 'export const AnswerForm = () => null; export const isLot = () => false; export const PointList = () => null; export const SecondCheck = () => null;',
     './order-deviations': 'export const AnswerLines = () => null; export const Deviations = () => null; export const VersionProposal = () => null;',
     './order-uses': 'export const FactUses = () => null; export const MaterialBlock = () => null; export const UseInputs = () => null; export const UsePlans = () => null;',
+    './order-documents': 'export const StepDocuments = () => null;',
     './order-dates': 'export const StepTermin = () => null; export const useOrderDates = () => [];',
     '@/components/scan/scan-provider': 'export const useScan = () => null;',
     '@/components/erp/detail-frame': 'export const Card = null; export const TakeTask = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',

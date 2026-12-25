@@ -29,6 +29,7 @@ from ..domain import loop as dl
 from ..domain import money as dm
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
+from ..domain.tongue import say
 from ..models import (Log, Order, OrderDeviation, OrderFinish, OrderLoop, Piece, UserProfile, Version, Voucher,
                       VoucherLine)
 from . import leadtime, log, objects, offers, orders, pieces, planning, supply, tasks, templates, tick
@@ -118,8 +119,10 @@ def words(db: Session, order: Order) -> Optional[str]:
         db.query(OrderLoop).filter(OrderLoop.order_id.in_(ids)).order_by(OrderLoop.id), "order_id")) or []), None)
     if row is None:
         return None
-    end = f"bis {clock.day(row.until)}" if row.until else "bis auf Widerruf"
-    return f"{dl.EVERY_WORDS[row.every]} ab {clock.day(row.first_on)}, {end}"
+    every, first = say(dl.EVERY_WORDS[row.every]), clock.day(row.first_on)
+    if row.until:
+        return say("{every} ab {first}, bis {until}", every=every, first=first, until=clock.day(row.until))
+    return say("{every} ab {first}, bis auf Widerruf", every=every, first=first)
 
 
 # ─── Wann entsteht der nächste? ─────────────────────────────────────────────────────────────────────
@@ -192,8 +195,9 @@ def next_of(db: Session, c: Chain) -> Optional[Next]:
 def sentence(db: Session, c: Chain, n: Next) -> str:
     """►► **Der Satz zum nächsten Auftrag** – wann er entsteht und warum. ◄◄"""
     word = "Die nächste Mietperiode" if c.plan.rent else "Der nächste Auftrag"
-    if offers.order_lock(db, c.root):
-        return f"{word} ({clock.day(n.on)}) entsteht erst nach der Zusage dieses Auftrags."
+    lock = offers.order_lock(db, c.root)
+    if lock:
+        return f"{word} ({clock.day(n.on)}) entsteht noch nicht. {lock}"
     if _missed(db, c, n):
         return (f"Der Termin {clock.day(n.on)} ist vorbei – nachliefern oder auslassen."
                 if n.on < clock.today() and not c.plan.rent else
@@ -410,15 +414,22 @@ def rented(db: Session, held: Iterable[Piece]) -> dict[int, Let]:
     last = {r.piece_id: r for r in rows if r.outcome == "good" and r.target == "customer" and r.id not in gone}
     out: dict[int, Let] = {}
     for piece_id, r in last.items():
-        order: Optional[Order] = db.get(Order, r.order_id)
-        while order is not None:
-            c = of_root(db, root_of(db, order))
-            if c is not None and c.plan.rent:
-                out[piece_id] = Let(c.root, r.day)
-                break
-            order = (db.query(Order).filter(Order.object_id == order.belongs_to).one_or_none()
-                     if order.belongs_to is not None else None)
+        c = rent_of(db, db.get(Order, r.order_id))
+        if c is not None:
+            out[piece_id] = Let(c.root, r.day)
     return out
+
+
+def rent_of(db: Session, order: Optional[Order]) -> Optional[Chain]:
+    """►► **Zu welchem Mietvertrag gehört dieser Auftrag?** – er selbst, oder über «gehört zu» hinauf (beliebig viele
+    Ebenen); ``None``: zu keinem. ◄◄"""
+    while order is not None:
+        c = of_root(db, root_of(db, order))
+        if c is not None and c.plan.rent:
+            return c
+        order = (db.query(Order).filter(Order.object_id == order.belongs_to).one_or_none()
+                 if order.belongs_to is not None else None)
+    return None
 
 
 def devices(db: Session, c: Chain) -> list[tuple[Piece, date]]:

@@ -11,6 +11,7 @@ import { site, contactEmail } from '../config/site.mjs';
 import { plain, resolve } from './text.mjs';
 import { pages, type PageEntry, type Section } from './pages';
 import { article } from './ratgeber';
+import { hourLines } from './hours.mjs';
 import { glanceRows } from '../content/types';
 
 const raw = import.meta.glob<string>('../content/ratgeber/*.md', { query: '?raw', import: 'default', eager: true });
@@ -36,6 +37,7 @@ function facts(base: string): string[] {
     `- Telefon: ${site.phone.display}${site.phone.intl === site.phone.display ? '' : ` (${site.phone.intl})`}`,
     `- E-Mail: ${contactEmail()}`,
     `- Adresse: ${a.street}, ${a.zip} ${a.city} (${a.municipality} ${a.canton}), ${a.countryName}`,
+    ...(site.hours.length ? [`- Öffnungszeiten: ${hourLines(site.hours, ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']).join(', ')}`] : []),
     `- Im Einsatz: ${plain(site.area.summary)}`,
     `- Anfrage: ${url(base, site.cta.href)}`,
   ];

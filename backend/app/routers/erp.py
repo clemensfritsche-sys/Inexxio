@@ -45,7 +45,7 @@ def _record(user: UserProfile, passkeys: int = 0,
     resp.may_edit = viewer is not None and policy.may(
         viewer, "person.staff" if policy.is_staff(user) else "person.edit")
     resp.may_access = viewer is not None and policy.may(viewer, "person.access", user.object_id)
-    resp.may_email = viewer is not None and policy.may(viewer, "person.email") and not people.has_login(user)
+    resp.may_email = viewer is not None and policy.may(viewer, people.email_rule(user)) and not people.has_login(user)
     return resp
 
 
@@ -103,7 +103,7 @@ def create_erp_record(
     current_user: UserProfile = Depends(require_employee),
 ):
     """►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
-    Vorname, Nachname, E-Mail, Rolle; Objektnummer und Anmeldekonto entstehen sofort
+    Vorname, Nachname, Rolle und eine E-Mail, sonst Telefon oder Anschrift; die Objektnummer entsteht sofort
     (``people.create_person``). Personal-Rollen vergibt nur ein Admin."""
     return _record(people.create_person(db, data, current_user), viewer=current_user)
 
@@ -116,7 +116,7 @@ def search_people(
     db: Session = DB,
     _: UserProfile = Depends(require_employee),
 ):
-    """**Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
+    """**Welche Person ist gemeint?** – Nummer, Name, E-Mail, Firma, Ort oder Telefon
     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein."""
     return [NamedRef(object_id=u.object_id or 0, name=u.display_name)

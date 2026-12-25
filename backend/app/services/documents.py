@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import io
+import mimetypes
+import os
+import re
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Callable, Iterable, Optional
@@ -43,6 +46,8 @@ class RefIn:
 #: (``None`` = nicht betroffen). Das Geld meldet das Rechnungspapier an (``services/invoices``,
 #: R60, R71); dieses Modul kennt das Geld nicht. ◄◄◄
 FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
+#: Wer ein Dokument als Beleg braucht, das im Feld abgelöst werden darf, aber nie gelöscht (die AGB einer Offerte).
+KEPT: list[Callable[[Session, Document], Optional[str]]] = []
 
 #: ►► **Was ein Modul über ein Dokument sagt** – ein Etikett ohne Handlung auf der Dokumentseite (E6-1: «gebucht |
 #: Journal 17» an einer Lieferantenrechnung). Jedes Modul meldet sich an; das erste, das etwas sagt, gilt. ◄◄
@@ -155,6 +160,14 @@ def by_object_id(db: Session, object_id: int) -> Document:
     return doc
 
 
+def hold(db: Session, object_ids: Iterable[int]) -> list[Document]:
+    """►► **Diese Dokumente festhalten** ◄◄ – ihre Zeilen, frisch gelesen, bis zum Ende der Anfrage. Wer löscht, ablöst, das
+    Schloss setzt oder einfriert, tut es nacheinander: sonst sähe keiner von zweien, was der andere gerade tut."""
+    db.flush()
+    return (db.query(Document).filter(Document.object_id.in_(set(object_ids))).order_by(Document.id)
+            .with_for_update(key_share=True).populate_existing().all())
+
+
 def readable(db: Session, object_id: int, viewer: UserProfile) -> Document:
     """Ein Dokument, das ``viewer`` sehen darf – sonst 404 (wer es nicht sehen darf, erfährt
     auch nicht, dass es es gibt)."""
@@ -179,6 +192,33 @@ def file_urls(db: Session, docs: Iterable[Document]) -> dict[int, str]:
     rows = db.query(Attachment.id, Attachment.token).filter(Attachment.id.in_(list(by_file))).all()
     return {by_file[i].id: attachments.sealed_url(i, t, by_file[i].viewers) if by_file[i].id in closed
             else attachments.public_url_of(t) for i, t in rows}
+
+
+def erp_url(db: Session, doc: Document) -> Optional[str]:
+    """Der Link der Datei **im ERP**: er nennt die Nummer des Dokuments, und die Datei heisst beim Herunterladen
+    danach (``download_name``). Hinaus (Link, Website, Konto) geht ``file_url`` – dort behält sie ihren Namen."""
+    url = file_url(db, doc)
+    return attachments.numbered(url, doc.object_id) if url else None
+
+
+#: Was in einem Dateinamen nicht stehen kann (Windows, macOS, Linux).
+_NOT_IN_NAMES = re.compile(r'[\\/:|]')
+_DROPPED = re.compile(r'[*?"<>\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]')
+_ENDING = re.compile(r"\.[A-Za-z0-9]{1,8}")
+
+
+def download_name(doc: Document, *, closed: bool) -> str:
+    """►► **Wie eine abgelegte Datei heisst, die man aus dem ERP herunterlädt** ◄◄ – «100000149 Rechnung Hydro AG.pdf»: so
+    findet man vom Papier in einem Ordner zurück zum Dokument. Ein vertrauliches nennt nur seine Nummer. Gerechnet beim
+    Ausliefern; die Datei und ihr ursprünglicher Name (``filename``) bleiben, wie sie sind."""
+    words = "" if closed else (doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}")
+    clean = " ".join(_DROPPED.sub(" ", _NOT_IN_NAMES.sub("-", words)).split())
+    if len(clean) > 120:
+        clean = clean[:120].rsplit(" ", 1)[0]
+    ending = os.path.splitext(doc.filename or "")[1]
+    if not _ENDING.fullmatch(ending):
+        ending = mimetypes.guess_extension(doc.mime) or ""
+    return f"{doc.object_id} {clean}".rstrip(" .") + ending.lower()
 
 
 def of_file(db: Session, attachment_id: int) -> Optional[Document]:
@@ -267,6 +307,9 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/webp"
     said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
     found = file_text.kind(raw)
+    # Eine Tonaufnahme steckt oft in derselben Hülle wie ein Video – sagt der Absender Ton, ist es Ton.
+    if said.startswith("audio/") and found in (file_text.MP4, file_text.MOV):
+        return said
     # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
     if found and (found != file_text.ZIP or said in _VAGUE):
         return found
@@ -307,7 +350,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
          viewers: Optional[list[int]] = None,
-         object_id: Optional[int] = None,
+         object_id: Optional[int] = None, language: Optional[str] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -321,7 +364,10 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
 
     ``object_id``: die Nummer ist schon gezogen (``objects.next_object_id(db, "document")``),
     weil sie auf dem Papier selbst steht – die Rechnung (R1). Dann gibt es kein «schon da»: liegt
-    dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument."""
+    dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument.
+
+    ``language``: ohne Angabe steht sie auf dem Papier selbst (``a4.written_in``); eine fremde Datei hat keine."""
+    from . import a4
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.", field="name" if art else "art")
@@ -352,7 +398,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                    byte_size=len(raw), sha256=digest, created_by=by,
                    text=(text or "").replace("\x00", "")[:20000] or None,
                    keywords=(keywords or "").replace("\x00", "")[:4000] or None,
-                   facts=facts or None,
+                   facts=facts or None, language=language or a4.written_in(raw),
                    viewers=viewers_of(db, viewers, actor))
     db.add(doc)
     db.flush()
@@ -436,6 +482,7 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
     ist; das Original hängt danach am Scan, wie die alte AGB an der neuen (Regel 4). Wer die
     Referenz am Original wieder entfernt, hat es rückgängig gemacht – gemerkt wird nichts."""
     old = readable(db, old_object_id, actor)
+    hold(db, [old.object_id, new.object_id])
     frozen = frozen_problem(db, old)
     if frozen:
         raise Conflict(frozen, field="replaces")
@@ -455,6 +502,8 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
         r.is_active = False
     if new.viewers is None and old.viewers is not None:
         new.viewers = list(old.viewers)
+    if new.valid_until is None:
+        new.valid_until = old.valid_until
     add_refs(db, old, [RefIn(object_id=new.object_id)])
     return new
 
@@ -491,13 +540,18 @@ def field_document(db: Session, object_id: int, field: str,
     return db.get(Document, ref.document_id) if ref is not None else None
 
 
+def validity_problem(doc: Document) -> Optional[str]:
+    """Warum sich «gültig bis» nicht von Hand ändern lässt – es steht auf dem Papier (``facts.valid_until``) – oder ``None``."""
+    return "Das Datum steht auf dem Papier. Ein neues Protokoll erstellen." if "valid_until" in (doc.facts or {}) else None
+
+
 def delete_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum sich dieses Dokument (noch) nicht löschen lässt – oder ``None``."""
     if doc.deleted_at is not None:
         return "Es ist schon gelöscht."
-    frozen = frozen_problem(db, doc)
-    if frozen:
-        return frozen
+    kept = frozen_problem(db, doc) or next((why for fn in KEPT if (why := fn(db, doc))), None)
+    if kept:
+        return kept
     if refs_of(db, [doc.id])[doc.id]:
         return "Erst die Referenz entfernen – gelöscht wird nur, was nirgends hängt."
     return None
@@ -507,6 +561,7 @@ def delete(db: Session, doc: Document, reason: str, actor: UserProfile) -> None:
     """►►► **Löschen – nur, was nirgends hängt (Regel 8).** ◄◄◄ Die Datei und alles Gelesene
     sind danach weg, auch die Unterschriftsbilder; der Datensatz bleibt im Feed mit Art, Name,
     wer, wann und Grund. Offene Links zeigen «nicht mehr verfügbar»."""
+    hold(db, [doc.object_id])
     problem = delete_problem(db, doc)
     if problem:
         raise Conflict(problem)

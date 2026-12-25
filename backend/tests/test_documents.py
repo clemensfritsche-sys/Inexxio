@@ -22,7 +22,7 @@ from app.domain import document_states as st
 from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
-from app.services import access, documents as docs, objects, pdf
+from app.services import access, documents as docs, objects, pdf, signing
 from tests.test_pdf import _pdf
 
 PDF = _pdf(1)           # ein echtes: ein beschädigtes liest die KI nicht
@@ -269,6 +269,32 @@ def test_only_pictures_pdf_and_papers_open_in_the_browser(mime, name, way):
     assert (said or "").startswith(way or "") and bool(said) is bool(way)
 
 
+def _saved_as(world, url: str) -> str:
+    from urllib.parse import unquote
+    r = world.client.get(url)
+    assert r.status_code == 200, r.text
+    return unquote(r.headers["content-disposition"].split("''", 1)[1])
+
+
+@pytest.mark.parametrize("art, name, came, said", [
+    ("Rechnung", "Hydro AG", "scan0001.PDF", "Rechnung Hydro AG.pdf"),
+    ("Prüfbericht", "Kran 5/7: «Süd» | Öl?", "x.pdf", "Prüfbericht Kran 5-7- «Süd» - Öl.pdf"),
+    ("Rechnung", "Rechnung 12", "ohne Endung", "Rechnung 12.pdf"),
+    ("Notiz", "Wort " * 39, "x.pdf", "Notiz" + " Wort" * 22 + ".pdf")])
+def test_a_filed_file_is_downloaded_under_its_number(world, art, name, came, said):
+    """Im ERP heisst die Datei nach dem Dokument, über den Link nach aussen wie zuvor; die Bytes bleiben. Bug-Formen: der
+    Name bleibt «scan0001.pdf»; ein Schrägstrich im Namen; unsere Nummer in der Mail an die Kundschaft."""
+    raw = PDF + str(random.random()).encode()
+    doc, _ = docs.file(world.db, raw=raw, filename=came, mime="application/pdf", art=art, name=name,
+                       source="scan", refs=[], actor=world.staff)
+    shown = world.client.get(f"/api/v1/erp/documents/{doc.object_id}").json()
+    assert _saved_as(world, shown["file_url"]) == f"{doc.object_id} {said}"
+    assert world.client.get(shown["file_url"]).content == raw and shown["filename"] == came
+    outside = signing.view(world.db, doc, None)["url"]
+    assert "nr=" not in outside and _saved_as(world, outside) == came
+    assert _saved_as(world, f"{outside}?nr=100000001") == came, "die Nummer eines anderen Dokuments ändert nichts"
+
+
 def test_part_and_field_vocabulary_is_closed():
     assert dd.PART.match("time:12") and dd.PART.match("staff:qst-in")
     assert not dd.PART.match("foo:1") and not dd.PART.match("time:")
@@ -451,6 +477,25 @@ def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
             "origin": json.dumps({"message": msg.id, "index": 7})},
             files=[("files", ("z.png", _png((9, 9, 9)), "image/png"))])
     assert e.value.status == 400 and "Anhang" in e.value.detail
+
+
+def test_an_attachment_of_a_personal_mail_keeps_its_lock(world):
+    """Aus einer persönlichen Mail abgelegt, ist das Dokument abgeschlossen für ihre Personen – ausser jemand sagt
+    ausdrücklich «für alle» (``null``)."""
+    from app.models import Document, Message
+    db, me = world.db, world.staff.object_id
+    msg = Message(sender_object_id=me, channel=f"u{me}", subject="Lohnausweis", body="", personal=[me],
+                  attachments=[{"name": "a.pdf"}, {"name": "b.pdf"}])
+    db.add(msg)
+    db.flush()
+    for index, (said, lock) in enumerate(((None, [me]), ("null", None))):
+        data = {"art": "Brief", "name": f"Persönlich {index}", "source": "mail", "refs": "[]",
+                "origin": json.dumps({"message": msg.id, "index": index})}
+        r = world.client.post("/api/v1/erp/documents", data=data | ({"viewers": said} if said else {}),
+                              files=[("files", ("a.png", _png((index, 40, 90)), "image/png"))])
+        assert r.status_code == 201, r.text
+        doc = db.query(Document).filter(Document.object_id == r.json()["document"]["object_id"]).one()
+        assert doc.viewers == lock
 
 
 def test_a_chosen_document_brings_its_values_like_a_new_one(world, monkeypatch):
