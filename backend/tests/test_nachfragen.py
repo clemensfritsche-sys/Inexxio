@@ -17,7 +17,7 @@ from sqlalchemy import event
 from app.core import clock
 from app.core.database import engine
 from app.domain import competences as comp
-from app.models import Document, Message
+from app.models import Document, Message, MessageCopy
 from app.schemas.communication import MessageIn
 from app.schemas.money import CancelIn, RejectIn
 from app.services import communication, credits, log, offers, tasks, unsent
@@ -62,7 +62,8 @@ def _msg(db, staff, to, subject, *, channel=None, out=True, **kw):  # noqa: F811
     msg = communication.create(db, MessageIn(channel=channel or _channel(db, staff), to=[to], subject=subject, body="Text", **kw),
                                staff)
     if msg.outgoing and out:
-        msg.outgoing, msg.gmail_id = False, f"g{msg.id}"
+        msg.outgoing = False
+        db.add(MessageCopy(message_id=msg.id, channel=msg.channel, gmail_id=f"g{msg.id}"))
     db.flush()
     return msg
 
@@ -78,14 +79,14 @@ def _call(db, staff, o, **kw):  # noqa: F811
 def _reply(db, sender, subject):  # noqa: F811
     """Eine Antwort, wie das Postfach sie ablegt."""
     msg = Message(sender_object_id=sender, channel="c1", subject=f"Re: {subject}", body="Hallo", at=clock.utcnow(),
-                  inbound=True, gmail_id=f"in{sender}{clock.today()}")
+                  inbound=True)
     return communication.write(db, msg, {"to": [], "cc": [], "bcc": [], "about": []})
 
 
 def _lost(db, msg, event_name):  # noqa: F811
     msg.outgoing = False
     if event_name == "mail.gave_up":
-        msg.gmail_id = None
+        db.query(MessageCopy).filter(MessageCopy.message_id == msg.id).delete()
     log.event(db, event_name, msg.sender_object_id, {"reason": "unbekannt"}, table="messages", row=msg.id)
     db.flush()
 

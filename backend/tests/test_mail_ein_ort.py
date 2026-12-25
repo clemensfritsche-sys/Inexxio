@@ -633,7 +633,7 @@ def test_every_message_list_goes_through_the_one_rule():
         "services/mail_place.py",         # Orte
         "services/mail_rest.py",          # nur Nummern und Kennungen
         "services/site_stats_view.py",    # nur Absender von Anfragen der Website
-        "services/unsent.py",             # nur, welche Papiere hinausgingen
+        "services/unsent.py",             # nur, welche Papiere hinausgingen und ob es Kontakt gab – zeigt keine Mail
         "services/outbox.py",             # baut die Mail, die hinausgeht
         "services/mail_link.py",          # der Link der Kundschaft
     }, "eine neue Lesestelle: gilt dort viewers.sql bzw. sees_message?"

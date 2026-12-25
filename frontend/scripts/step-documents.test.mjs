@@ -39,7 +39,7 @@ test('je Unterlage ein Knopf, geholt wird nichts; vertraulich ist nur ein Satz, 
 test('ein gespeichertes Video wird ganz geholt, nie von seiner Adresse gespielt; im Entwurf spielt es gleich', async () => {
   const { VideoView } = await load('components/erp/video-view.tsx', stubs);
   const shown = (url) => { globalThis.asked = []; return renderToStaticMarkup(React.createElement(VideoView, { url, mime: 'video/mp4', style: {} })); };
-  const saved = shown('/api/v1/attachments/x');
+  const saved = shown(`/api/v1/attachments/${'x'}`);
   assert.doesNotMatch(saved, /<video/);
   assert.equal(globalThis.asked[0].enabled, true);
   const draft = shown('blob:https://x/1');
