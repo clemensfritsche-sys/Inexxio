@@ -113,9 +113,15 @@ def test_die_rueckfrage_wo_die_email_nicht_schuetzt(client, db):  # noqa: F811
         assert said.startswith("Vielleicht gibt es sie schon: ") and said.endswith(". Trotzdem neu anlegen?")
         assert f"{first}, Max {last}, Wil" in said
         assert _new(client, **kw, sure=True).status_code == 201
+    # «+41 (0)79 …» ist dieselbe Nummer – auch zweimal genau so getippt.
+    end = _phone()[4:]
+    assert _new(client, phone=f"+41 (0){end}").status_code == 201
+    assert [_new(client, phone=p).status_code for p in (f"+41 (0){end}", f"0{end}", f"+41 {end}")] == [409] * 3
     # Beide mit E-Mail: die Adresse ist der Schlüssel, niemand fragt.
     twin = _tag()
     assert [_new(client, last_name=twin, email=f"{_tag()}@x.ch").status_code for _ in range(2)] == [201, 201]
+    taken = f"{_tag()}@x.ch"
+    assert [_new(client, email=taken).json().get("field") for _ in range(2)] == [None, "email"]
 
 
 def test_eine_leere_adresse_legt_sonst_niemanden_an(db, staff):  # noqa: F811
@@ -159,6 +165,17 @@ def test_die_adresse_wandert_von_der_doppelten_zur_richtigen_person(client, db, 
     who = _resolve_user(db, f"uid-{_tag()}", mail, {"email_verified": True})
     assert who.object_id == right and people.has_login(who)
     assert client.post(f"/api/v1/erp/records/{right}/email", json={"email": ""}).status_code == 409    # nie mit Anmeldekonto
+
+
+def test_der_weg_zum_umhaengen_steht_nur_da_wo_er_geht(db):  # noqa: F811
+    """Eine Adresse bei Personal oder mit Anmeldekonto lässt sich dort nicht leeren – dann sagt der Satz es auch nicht."""
+    mute, mail = _mute(db), f"{_tag()}@x.ch"
+    other = people.ensure(db, mail, "Max")
+    assert "leert der Admin" in people.contact_email_problem(db, mute, mail)
+    for role, uid in (("employee", other.firebase_uid), ("user", f"uid-{_tag()}")):
+        other.role, other.firebase_uid = role, uid
+        db.flush()
+        assert "leert der Admin" not in people.contact_email_problem(db, mute, mail)
 
 
 # ─── Das Tor vor jeder Mail ──────────────────────────────────────────────────

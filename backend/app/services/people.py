@@ -332,11 +332,21 @@ def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
 _PHONE, PHONE_DIGITS = re.compile(r"[0-9\s+/().-]+"), 6
 
 
+#: Was an einer gespeicherten Nummer nicht gewählt wird: alles ausser Ziffern und die Null von «+41 (0)79».
+_NOT_DIAL = r"\(0\)|[^0-9]"
+
+
+def _digits(phone: str) -> str:
+    """Die gewählten Ziffern einer gespeicherten Nummer – leer, wenn es keine Telefonnummer ist."""
+    digits = re.sub(_NOT_DIAL, "", phone)
+    return digits if len(digits) >= PHONE_DIGITS else ""
+
+
 def phone_core(q: str) -> str:
     """►► **Die Ziffern einer getippten Telefonnummer ohne führende Nullen** ◄◄ – «079 123 45 67», «0041 79 …» und
     «+41 79 …» treffen dieselbe Nummer. Leer = keine: anderer Text, oder zu kurz («00787» meint eine Objektnummer).
     Spiegel im Browser: ``lib/ident.phoneCore``."""
-    core = re.sub(r"\(0\)|[^0-9]", "", q).lstrip("0") if _PHONE.fullmatch(q) else ""
+    core = re.sub(_NOT_DIAL, "", q).lstrip("0") if _PHONE.fullmatch(q) else ""
     return core if len(core) >= PHONE_DIGITS else ""
 
 
@@ -362,7 +372,7 @@ def matching(q: str):
     tests = [_named(q), lookup.matches(q, UserProfile.company_object_id, UserProfile.email, firm), town]
     core = phone_core(q)
     if core:
-        tests.append(func.regexp_replace(UserProfile.phone, r"\(0\)|\D", "", "g").contains(core))
+        tests.append(func.regexp_replace(UserProfile.phone, _NOT_DIAL, "", "g").contains(core))
     return or_(*tests)
 
 
@@ -388,9 +398,8 @@ def twin_question(db: Session, *, first: str, last: str, email: str, phone: str)
     beide eine E-Mail, fragt niemand: dort ist die Adresse der Schlüssel. (Bauart ``payments.twin_question``.)"""
     same = [and_(func.lower(func.trim(UserProfile.first_name)) == first.lower(),
                  func.lower(func.trim(UserProfile.last_name)) == last.lower())]
-    digits = re.sub(r"\D", "", phone)
-    if len(digits) >= PHONE_DIGITS:
-        same.append(func.regexp_replace(UserProfile.phone, r"\(0\)|\D", "", "g") == digits)
+    if _digits(phone):
+        same.append(func.regexp_replace(UserProfile.phone, _NOT_DIAL, "", "g") == _digits(phone))
     query = db.query(UserProfile).filter(or_(*same))
     if email:
         query = query.filter(UserProfile.email.is_(None))
@@ -410,7 +419,7 @@ def _assert_new(db: Session, first: str, last: str, email: str) -> None:
         raise Invalid(f"«{email}» ist keine E-Mail-Adresse.", field="email")
     taken = by_email(db, email)
     if taken is not None:
-        raise Conflict(f"«{email}» gehört bereits {taken.object_id} {taken.display_name}.")
+        raise Conflict(f"«{email}» gehört bereits {taken.object_id} {taken.display_name}.", field="email")
 
 
 def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
@@ -435,7 +444,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     _company_fields(db, fields, staff=True)
     assert_employment(db, probe, {"role": role, **fields})
     phone = tel.tidy(fields.get("phone") or "") or ""
-    if not (email or len(re.sub(r"\D", "", phone)) >= PHONE_DIGITS or fields.get("addresses")):
+    if not (email or _digits(phone) or fields.get("addresses")):
         raise Invalid("Ohne E-Mail braucht es ein Telefon oder eine Anschrift.", field="phone")
     ask = None if fields.get("sure") else twin_question(db, first=first, last=last, email=email, phone=phone)
     if ask:
@@ -488,7 +497,7 @@ def contact_email_problem(db: Session, user: UserProfile, email: Optional[str]) 
     other = by_email(db, key) or db.query(UserProfile).filter(UserProfile.firebase_uid == contact_uid(key)).first()
     if other is not None:
         said = f"«{key}» gehört bereits zu {other.object_id:09d} {other.display_name}."
-        return said if has_login(other) or policy.is_staff(other) else (
+        return said if contact_email_problem(db, other, "") else (      # nur, wenn sie sich dort leeren lässt
             f"{said} Ist es dieselbe Person, leert der Admin die E-Mail dort. Danach lässt sie sich hier eintragen.")
     return None
 
