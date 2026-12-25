@@ -102,6 +102,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
 | A7 | Suchmaschinen | feste Seiten, Produktdaten für Google, sprechende Adresse `/produkte/<name>-<nummer>`, die nie wechselt | Vorschlag | P2, P5 |
 | A8 | Sprachen | jede gebaute Sprache, KI übersetzt, Maschinen liest ein Mensch gegen | Frage 3 | P6 |
+| A9 | Vorbilder | Produktseite: teenage.engineering/store, apple.com/ch-de/shop. Ersatzteile: fairphone.com/de/spare-parts, ifixit.com/Parts. Kran: Tesla und Porsche. Suche und Tempo: mcmaster.com. Übernommen wird ein Prinzip je Vorbild, nie das Aussehen | Vorschlag | Inhaber, 25.12.2026 |
 | **B** | **Bilder und Inhalt** | | | |
 | B1 | Fotos aufbereiten | freistellen, immer derselbe Grund; das Teil bleibt echt. Drei feste Bilder: frei, mit Mass, eingebaut | Vorschlag | N4 |
 | B2 | Auffälliger Look | «Glut und Frost» laut auf Startseite und in der Werbung; im Katalog ein leiser warmer Schein hinter jedem Teil | entschieden | Inhaber |
