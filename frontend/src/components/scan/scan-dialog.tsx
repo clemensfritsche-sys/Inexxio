@@ -199,7 +199,7 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
           <div style={cameraOff}>
             <CameraOff size={30} strokeWidth={1.5} />
             <span style={{ fontSize: 12, marginTop: 8, maxWidth: 260, textAlign: 'center' }}>
-              {state === 'denied' ? 'Kein Kamerazugriff – bitte suchen.' : 'Kamera nicht verfügbar – bitte suchen.'}
+              {state === 'denied' ? 'Kein Kamerazugriff – bitte suchen.' : state === 'occupied' ? 'Die Kamera ist gerade besetzt – bitte suchen.' : 'Kamera nicht verfügbar – bitte suchen.'}
             </span>
           </div>
         )}

@@ -8,7 +8,7 @@ import pytest
 from PIL import Image, ImageChops, ImageDraw
 
 from app.domain.errors import Invalid, TooLarge, Unavailable
-from app.services import attachments, documents
+from app.services import attachments, scan_pdf
 
 
 def _raw(img, form="PNG", **kw) -> bytes:
@@ -44,8 +44,8 @@ def test_a_signature_keeps_clean_edges_on_white(db, mode):
 
 def test_a_picture_is_shrunk_before_anything_else(db, monkeypatch):
     seen = []
-    real = attachments._flatten_to_rgb
-    monkeypatch.setattr(attachments, "_flatten_to_rgb", lambda img: seen.append(max(img.size)) or real(img))
+    real = attachments.flat
+    monkeypatch.setattr(attachments, "flat", lambda img: seen.append(max(img.size)) or real(img))
     _stored(db, _raw(Image.new("RGBA", (3000, 2000))))
     assert seen == [1600]
 
@@ -83,16 +83,16 @@ def test_only_one_picture_at_a_time(db, monkeypatch):
     assert most == [1]
     monkeypatch.setattr(attachments, "_WAIT", 0.01)
     with attachments.one_picture(), pytest.raises(Unavailable):
-        documents.pages_to_pdf([raw])
+        scan_pdf.build([raw])
 
 
 def test_scanned_pages_have_the_same_limit(monkeypatch):
     monkeypatch.setattr(attachments, "_MAX_PIXELS", 100)
     small, large = _raw(Image.new("RGB", (10, 10))), _raw(Image.new("RGB", (11, 10)))
-    assert documents.pages_to_pdf([small, small]).startswith(b"%PDF")
+    assert scan_pdf.build([small, small]).startswith(b"%PDF")
     with pytest.raises(TooLarge):
-        documents.pages_to_pdf([small, large])
+        scan_pdf.build([small, large])
     with pytest.raises(Invalid):
-        documents.pages_to_pdf([b"kein Bild"])
+        scan_pdf.build([b"kein Bild"])
     with pytest.raises(Invalid):
-        documents.pages_to_pdf([])
+        scan_pdf.build([])

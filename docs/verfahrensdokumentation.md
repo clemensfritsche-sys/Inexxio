@@ -173,6 +173,8 @@ Grund neu öffnen, danach nicht mehr; Fehler gehören dann ins nächste Jahr.
 
 - **Papiere aus dem ERP** sind nach der Freigabe eingefroren. **Papiere von aussen** (Lieferant, Zoll) werden so
   abgelegt, wie sie kamen: als Datei oder als Scan. Ein Dokument an einem Beleg lässt sich nicht löschen.
+- **Gescannte Papiere:** Vor dem Ablegen sieht die Person jede Seite gross und bestätigt sie. Abgelegt wird das Blatt in Farbe,
+  gerade gezogen und mit aufgehelltem Schatten. Die Originale werden aufbewahrt, bis der Treuhänder das Wegwerfen bestätigt hat.
 - **Prüfsumme:** Jede Datei bekommt beim Ablegen eine Prüfsumme (SHA-256). Einmal im Monat liest das ERP jede Datei und
   vergleicht. Stimmt sie nicht oder fehlt sie, entsteht eine Fehlermeldung an den Betreiber und ein Eintrag am Dokument.
 - **Protokoll:** Die Datenbank schreibt jede Änderung selbst in ein Protokoll: wer, wann, woran, von welchem auf

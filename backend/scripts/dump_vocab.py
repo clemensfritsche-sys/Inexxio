@@ -25,6 +25,8 @@ from app.domain import article, assets, audio, checks, finish, loop, piece, step
 from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
+from app.services.attachments import MAX_FILE_BYTES  # noqa: E402
+
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
 HEAD = """// ⚠ GENERIERT aus backend/app/domain/… – NICHT EDITIEREN.
@@ -235,7 +237,9 @@ def build() -> str:
               f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
     lines += _list("AUDIO_ENDINGS", "Eine Tondatei, die sich abschreiben lässt (`audio.ENDINGS`).", list(audio.ENDINGS), "AudioEnding")
     lines += ["/** So gross darf eine Tondatei sein, in MB (`audio.MAX_MB`). */",
-              f"export const AUDIO_MAX_MB = {audio.MAX_MB};", ""]
+              f"export const AUDIO_MAX_MB = {audio.MAX_MB};", "",
+              "/** So gross darf eine Datei sein, in MB (`attachments.MAX_FILE_BYTES`). */",
+              f"export const FILE_MAX_MB = {MAX_FILE_BYTES // 1024 // 1024};", ""]
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

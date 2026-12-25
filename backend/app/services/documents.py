@@ -15,7 +15,6 @@ entscheidet ``services/access`` – hier wird nur gefragt.
 from __future__ import annotations
 
 import hashlib
-import io
 import mimetypes
 import os
 import re
@@ -28,8 +27,8 @@ from sqlalchemy.orm import Session, aliased
 
 from ..domain import documents as dd, file_text
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
-from . import access, attachments, lookup, objects, record_labels
-from ..domain.errors import Conflict, Invalid, NotFound, Rejected
+from . import access, attachments, lookup, objects, record_labels, scan_pdf
+from ..domain.errors import Conflict, Invalid, NotFound
 from ..core import clock
 
 
@@ -584,32 +583,14 @@ def label_refs(db: Session, refs: list[DocumentRef]) -> dict[int, record_labels.
     return record_labels.labels(db, (r.object_id for r in refs))
 
 
-def pages_to_pdf(pages: list[bytes]) -> bytes:
-    """**Gescannte Seiten werden ein PDF** – Seite für Seite, in der Reihenfolge des Scans; je Seite dieselbe
-    Punktgrenze wie jedes Bild (``attachments.open_picture``)."""
-    from PIL import ImageOps
-    if not pages:
-        raise Invalid("Keine Seite.")
-    imgs = []
-    with attachments.one_picture():
-        for raw in pages:
-            try:
-                imgs.append(ImageOps.exif_transpose(attachments.open_picture(raw)).convert("RGB"))
-            except Rejected:
-                raise
-            except Exception:
-                raise Invalid("Eine Seite ist kein lesbares Bild.")
-        buf = io.BytesIO()
-        imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
-    return buf.getvalue()
-
-
 def one_file(parts: list[tuple[bytes, str, Optional[str]]]) -> tuple[bytes, str, Optional[str]]:
     """►► **Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden** (je Teil: Bytes,
     Sorte, Dateiname). Die eine Stelle für den Entwurf eines Dokuments und das «+» – darum prüft
     sie auch die Grösse: was nicht freigegeben werden kann, wird gar nicht erst gelesen. ◄◄"""
     if len(parts) > 1:
-        out = pages_to_pdf([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
+        if any(not (mime or "").startswith("image/") for _, mime, _ in parts):
+            raise Invalid("Mehrere Dateien auf einmal gehen nur mit Bildern, sie werden ein PDF.", field="files")
+        out = scan_pdf.build([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
     else:
         out = parts[0]
     attachments.assert_size(out[0])
