@@ -213,6 +213,7 @@ export type StepDate = components['schemas']['StepDateOut'];
 export type WeekDay = components['schemas']['WeekDay'];
 export type WeekItem = components['schemas']['WeekItem'];
 export type Deadline = components['schemas']['DeadlineOut'];
+export type PartyOrder = components['schemas']['PartyOrderOut'];
 export type Inside = components['schemas']['InsideOut'];
 export type PieceAsset = components['schemas']['AssetOut'];
 /** Die Mappe zur Konformität an einem Stück. */

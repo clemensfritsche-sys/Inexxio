@@ -6,8 +6,12 @@
 
 ## CRM
 
-- **Die Person ist eine Kachelseite** (`user-overview`): Überblick und Zeit (ohne Zeit: Person), Zu tun, Verlauf, Kalender, Stammdaten, Lohn,
+- **Die Person ist eine Kachelseite** (`user-overview`): Überblick und Zeit (ohne Zeit: Person), Zu tun, Verlauf, Aufträge, Kalender, Stammdaten, Lohn,
   Sicherheit, Dokumente; «Neue Person» ist dieselbe Seite.
+- **«Aufträge» an jeder Person und jeder fremden Firma** (`components/erp/party-orders`, `GET /erp/records/{nr}/orders`): die
+  jüngsten zuerst, an der Firma die aller ihrer Personen, je Zeile die Person; zuerst fünf, höchstens 50 (dann verweist ein Satz
+  auf die Suche). «Neuer Auftrag» öffnet den einen Entwurf mit vorbelegter Person, an der Firma nur, wenn ihr genau eine zugeordnet
+  ist, denn ein Auftrag gehört immer einer Person. Am Personal steht die Kachel nur mit Aufträgen, an der eigenen Gesellschaft nie.
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
   (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter

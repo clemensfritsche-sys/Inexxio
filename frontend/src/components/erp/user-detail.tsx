@@ -11,6 +11,7 @@ import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { LANGUAGES, type Language } from '@/lib/languages';
 import { api } from '@/lib/api';
+import { PartyOrders } from '@/components/erp/party-orders';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TileRow, TileStack, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -369,6 +370,8 @@ function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
           <Communication me={me} kind={kind} person={{ object_id: id, name: title }} />
         </TodoAt>
       )}</HistoryCard>
+      {/* Auch Personal kann bestellen – ohne Auftrag fragt die Kachel dort nicht danach. */}
+      <PartyOrders objectId={id} party={id} onlyWithOrders={staff} />
       {seesTime ? (
         <>
           <TimeMonth person={id} todo={sectionItems(todo, 'zeiterfassung')} />

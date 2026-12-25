@@ -121,6 +121,19 @@ test('die Detailansichten hängen an derselben Tabelle', () => {
   assert.deepEqual([...areaKey('documents')], ['feed', 'documents']);
 });
 
+/** Der Bereich eines Schlüssels aus `lib/queries.ts` (`name: (…) => key('<Bereich>', …)`). */
+const queries = readFileSync(resolve(here, '../src/lib/queries.ts'), 'utf8');
+const areaOf = (name) => new RegExp(`\\b${name}: \\([^)]*\\) => key\\('(\\w+)'`).exec(queries)?.[1];
+
+test('ein neuer oder geänderter Auftrag steht ohne Neuladen an seiner Person und Firma', () => {
+  // Bug-Form: der Schlüssel läge unter der Person – ein Auftrag lädt keine Personen nach.
+  assert.ok(areaOf('partyOrders'));
+  for (const p of [`${API}/erp/orders`, `${API}/erp/orders/${oid}`, `${API}/erp/orders/${oid}/lines`, `${API}/erp/orders/${oid}/money/cancel`]) {
+    assert.ok(touchedBy(p).includes(areaOf('partyOrders')), p);
+    assert.ok(!touchedBy(p).includes(areaOf('newsletter')), p);
+  }
+});
+
 test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, Sagen nur das Gespräch', () => {
   const areas = (p) => new Set(touchedBy(p));
   // Ob sich im Umfeld etwas änderte, leitet der Server aus dem Log ab – jede Änderung am

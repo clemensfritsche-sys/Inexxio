@@ -17,6 +17,7 @@ import { CompanyFinish } from '@/components/erp/company-finish';
 import { CompanyLedger } from './company-ledger';
 import { CompanyOverview, Initials } from '@/components/erp/company-overview';
 import { CompanyVat } from '@/components/erp/company-vat';
+import { PartyOrders } from '@/components/erp/party-orders';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
@@ -327,6 +328,11 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
           <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
         )}
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
+        {/* Es bestellt immer eine Person: bei genau einer ist «Für» vorbelegt, sonst wählt man sie im Entwurf. */}
+        {!own && record.object_id != null && (
+          <PartyOrders objectId={record.object_id} firm
+            party={base.people?.length === 1 ? base.people[0].object_id : null} />
+        )}
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
           <TileRow cols="7-5">
           {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
