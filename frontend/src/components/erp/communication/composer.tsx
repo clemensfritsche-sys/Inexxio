@@ -491,6 +491,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     // Ohne Postfach wird es eine interne Nachricht – an sie geht nur, wer zu uns gehört; der
     // Kunde steht dann im «Betrifft».
     const inside = next === 'email' && !mails.length;
+    const answer: Mode = inside ? 'internal' : next;
     const inCc = new Set(m.cc.map((p) => p.object_id));
     setEdit(false); setError(null);
     if (!target.quiet) setOpen(true);
@@ -501,7 +502,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       // Eine Antwort im Faden einer vertraulichen Nachricht bleibt vertraulich (der Dienst
       // erbt das Schloss ohnehin – hier sieht man es vorher).
       viewers: m.viewers ? m.viewers.map((v) => ({ object_id: v.object_id, name: v.name })) : null,
-      mode: inside ? 'internal' : next,
+      mode: answer,
+      // Wie beim Wechsel der Art: eine geplante Mail wird kein Anruf in der Zukunft.
+      later: answer === mode ? later : null,
       to: inside ? [] : all.filter((p) => !inCc.has(p.object_id)),
       cc: inside ? [] : all.filter((p) => inCc.has(p.object_id)),
       showCc: !inside && all.some((p) => inCc.has(p.object_id)), showBcc: false,

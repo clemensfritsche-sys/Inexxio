@@ -5373,7 +5373,7 @@ export interface paths {
         };
         /**
          * List Orders
-         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft.
+         * @description Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer, Titel oder Person trifft (Nummer und Titel zuerst).
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;

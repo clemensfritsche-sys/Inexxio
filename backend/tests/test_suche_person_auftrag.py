@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain import competences
-from app.models import Address, Order
+from app.models import Address, Order, Template
 from app.services import address_book, ai_tools, orders, people, record_labels, templates
 from tests.factories import new_firm, new_person
 
@@ -97,6 +97,17 @@ def test_wer_so_heisst_steht_vor_dem_ort(db):
     db.flush()
     found = [u.object_id for u in people.search(db, town, limit=8)]
     assert found[0] == wilhelm.object_id and len(found) == 8
+
+
+def test_wer_im_titel_steht_kommt_vor_den_personen(case):
+    """Acht jüngere Aufträge von Leuten im Ort verdrängen den nicht, der selbst so heisst – die Referenz zeigt nur acht."""
+    c = case
+    template = c.db.query(Template).order_by(Template.id.desc()).first()
+    named = orders.create(c.db, c.staff, {"template": template.object_id, "party": c.other.object_id, "title": f"Halle ort{c.tag}"})
+    for _ in range(8):
+        orders.create(c.db, c.staff, {"template": template.object_id, "party": c.person.object_id})
+    assert _orders(c, f"ort{c.tag}", limit=8)[0] == named.object_id
+    assert named.object_id in record_labels.numbers(c.db, f"ort{c.tag}")
 
 
 def test_prozent_und_unterstrich_sind_gewoehnliche_zeichen(case):
