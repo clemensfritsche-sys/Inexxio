@@ -35,7 +35,7 @@ export function LegalTexts({ company, isAdmin, updates }: { company: number; isA
   }
 
   return (
-    <Card title="Rechtstexte" icon={Scale}
+    <Card title="Rechtstexte" icon={Scale} todo={{ part: 'dokumente', objectId: company }}
       info="Jede Offerte dieser Gesellschaft nennt die AGB, die Website zeigt sie in ihren Ländern; der Datenschutz des Betreibers gilt für die Website.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {TEXTS.map((t) => {

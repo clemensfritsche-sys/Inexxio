@@ -10,6 +10,7 @@ import { formatWhen } from '@/lib/when';
 import { formatObjectId } from '@/lib/utils';
 import { Field } from '@/components/form/field';
 import { Label, Segmented } from '@/components/erp/controls';
+import { TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { SearchSelect } from '@/components/erp/search-select';
@@ -36,9 +37,10 @@ export function Deviations({ order, data }: { order: number; data: Steps }) {
     </button>
   );
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
+    <div data-todo="abweichungen" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>
+        <TodoAt part="abweichungen" objectId={order} />
         {!data.finished && add('other', 'Anders gemacht')}
         {!data.finished && points.length > 0 && add('drop', 'Prüfpunkt weglassen')}
       </div>
@@ -234,9 +236,9 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
   const p = data.proposal;
   if (!p) return null;
   return (
-    <div className="erp-box">
-      <span style={{ fontSize: 13 }}>
-        <strong>Neue Fassung <IdentText text={p.version_nr} /></strong>{` ${p.name}`}{data.version_nr && <IdentText text={` – dieser Auftrag läuft nach ${data.version_nr}.`} />}
+    <div className="erp-box" data-todo="fassung">
+      <span style={{ fontSize: 13, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 10px' }}>
+        <span><strong>Neue Fassung <IdentText text={p.version_nr} /></strong>{` ${p.name}`}</span><TodoAt part="fassung" objectId={order} />{data.version_nr && <span>Dieser Auftrag läuft nach <IdentText text={`${data.version_nr}.`} /></span>}
       </span>
       <Quiet>Grund: {p.reason}{p.checks_changed ? ' | die Prüfungen sind anders' : ''}</Quiet>
       {p.documents_only && <Quiet>Nur die Unterlagen sind anders. Was erledigt ist, bleibt erledigt, und abschliessen geht auch ohne Entscheid.</Quiet>}

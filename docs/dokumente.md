@@ -230,3 +230,6 @@ Dokument fest (`offers.terms_document_id` – die Zusage belegt so, welche Fassu
 Quittungen nennen keine AGB. Die
 Website zeigt die AGB der Gesellschaft zum Land des Besuchers, Datenschutz und Impressum des
 Betreibers. `app/assets/legal/` ist die Vorlage («Aus Vorlage übernehmen», nur Admin).
+**Gespeichert ist der Text (Markdown), gezeigt wird immer das Papier**: im ERP, auf der Website und über den Link in einer
+Mail derselbe Beleg mit PDF, benannt nach seiner Fassung («AGB, gültig ab …», `legal.name_of`). Die Angaben darin sind die der
+Gesellschaft, an der das Dokument hängt. AGB, die eine Offerte nennt, lassen sich ersetzen, nie löschen (`documents.KEPT`).

@@ -16,7 +16,8 @@ import pytest
 from app.core import clock, report
 from app.core.database import get_db
 from app.domain.errors import Unavailable
-from app.services import documents, paper_pdf, pdf, replacing, signing
+from app.services import documents, legal, paper_pdf, pdf, replacing, signing, sites
+from tests.factories import new_person
 from tests.papers_every_kind import every_paper
 from tests.test_geld_herein import db, staff  # noqa: F401
 
@@ -142,6 +143,20 @@ def test_the_legal_texts_as_pdf(client):
     out = client.get(said["pdf_url"])
     assert out.status_code == 200 and pdf.pages(out.content) == said["html"].count('<section class="sheet')
     assert _name(out) == f"{said['title']}.pdf"
+
+
+@pytest.mark.parametrize("kind, word", [("agb", "gültig ab "), ("datenschutz", "Stand ")])
+def test_a_legal_text_in_a_mail_opens_as_paper_and_pdf(db, client, kind, word):  # noqa: F811
+    """Bug-Form (Inhaber 25.12.2026): wer die AGB per Mail bekam, konnte nur «AGB.md» herunterladen."""
+    house = sites.find_operator(db)
+    doc = legal.from_template(db, house, kind, new_person(db, "admin"))
+    db.flush()
+    seen = signing.view(db, doc, None)
+    assert seen["html"] and seen["url"] is None and "{{" not in seen["html"]
+    assert seen["name"].startswith(word) and "Vorlage" not in seen["name"]
+    out = client.get(seen["pdf_url"])
+    assert out.status_code == 200 and pdf.pages(out.content) == seen["html"].count('<section class="sheet')
+    assert _name(out).endswith(".pdf")
 
 
 def test_no_script_and_no_net():

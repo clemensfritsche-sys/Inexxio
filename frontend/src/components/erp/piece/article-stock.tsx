@@ -10,7 +10,7 @@ import { PIECE_WORDS } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { day } from '@/lib/when';
 import { Label, Segmented } from '@/components/erp/controls';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -43,26 +43,25 @@ export function ArticleStock({ article }: { article: Article }) {
   const s = useStock(id).data;
   const none = !!s && !open && !s.below && !Object.keys(s.by_state).length;
   return (
-    <TodoAt part="bestand" objectId={id}>
-      <Card title="Bestand" icon={Boxes} jump dashed={none} info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
-        {!s ? <Skeleton lines={3} /> : (
-          <>
-            {none ? s.may_receive && <span className="erp-lab">Noch keine Stücke.</span> : <Summary s={s} />}
-            <SupplyNotice article={id} />
-            {s.may_receive ? (
-              open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
-                : (
-                  <div>
-                    <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.main}
-                      onClick={() => setOpen(true)} />
-                  </div>
-                )
-            ) : s.receive_problem && <span className="erp-lab">{s.receive_problem}</span>}
-            {s.pieces.length > 0 && <div>{s.pieces.slice(0, SHOWN).map((p) => <PieceLine key={p.object_id} p={p} />)}</div>}
-          </>
-        )}
-      </Card>
-    </TodoAt>
+    <Card title="Bestand" icon={Boxes} jump dashed={none} todo={{ part: 'bestand', objectId: id }}
+      info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
+      {!s ? <Skeleton lines={3} /> : (
+        <>
+          {none ? s.may_receive && <span className="erp-lab">Noch keine Stücke.</span> : <Summary s={s} />}
+          <SupplyNotice article={id} />
+          {s.may_receive ? (
+            open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
+              : (
+                <div>
+                  <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.main}
+                    onClick={() => setOpen(true)} />
+                </div>
+              )
+          ) : s.receive_problem && <span className="erp-lab">{s.receive_problem}</span>}
+          {s.pieces.length > 0 && <div>{s.pieces.slice(0, SHOWN).map((p) => <PieceLine key={p.object_id} p={p} />)}</div>}
+        </>
+      )}
+    </Card>
   );
 }
 

@@ -312,7 +312,7 @@ Website generiert ihre daraus); **jedes Token wird gelesen** (Wächter `design.t
 Farbe = Bedeutung: **kühle, neutrale Grautöne** (v4) tragen die Fläche, **Rot (`inexxio`) ist
 der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise Stimme**. **Ein Radius,
 4 px, überall** (`--r`). Website: eine Überschrift-Form, Rot nur für die
-Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der Kachelseite. Wörter: kein
+Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), im ERP nur auf der schwarzen Kachel. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
 Schatten), **jeder Datensatz ist eine Seite aus hellgrauen Kacheln auf Weiss, mit schwarzen Symbolen und einer schwarzen Kachel mit Foto** (`DetailBody tiles`, README §7;
 Felder weiss mit der Beschriftung in der Linie, keine Reiter, eine Sprungleiste darüber); links die Liste, rechts das «+»; Symbole sind schwarz (keine Farbe je Art), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,

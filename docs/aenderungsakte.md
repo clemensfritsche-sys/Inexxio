@@ -127,6 +127,7 @@ Stand: 09.11.2026
 | U94 | Zweite Person an Vorlagen (25.12.2026) | **Lücke schliessen**: Eine Fassung wird mit der zuletzt gültigen verglichen, nicht mit der vorherigen. Eine geänderte Prüfung, die noch wartet, kommt mit der nächsten Fassung nicht mehr ohne Bestätigung durch. Bestehende Fassungen können dadurch auf «wartet» stehen | umgesetzt am 25.12.2026 (`template.version_states`) |
 | U95 | Zweite Person am Artikel (25.12.2026) | **Bleibt so.** Nimmt eine Fassung «sicherheitsrelevant» weg und wartet noch, vergleicht die Freigabe der nächsten mit ihr statt mit der zuletzt gültigen (`articles.release`, `articles.check`); die nächste gilt dann ohne Bestätigung. Am Code gelesen, nicht nachgestellt; selten. An der Vorlage ist es behoben (U94) | bleibt so |
 | U96 | Höchstbetrag der Funktionsgarantie (25.12.2026) | **Nur in den AGB** (Ziffer 11), nirgends auf der Website: dort steht «Sonst die Hälfte zurück», und die Frage zur Garantie verweist auf die AGB | umgesetzt am 25.12.2026 |
+| U97 | Feinschliff Verlauf (25.12.2026) | Das Schloss-Zeichen vor dem Betreff ist der Knopf zum Öffnen. «Nehmen» steht überall in der Titelzeile, nie schwebend. Der Verlauf zeigt fünf Einträge und alles Offene. Die Sprungleiste ohne Glas. Intern beginnt als Notiz, «Jemanden fragen» holt das Feld dazu. AGB und Datenschutz gehen als Papier mit PDF hinaus | gebaut am 25.12.2026 auf Wunsch des Inhabers, Ausgestaltung durch die Expertenrunde (`docs/history/2026-12-25-verlauf-feinschliff.md`) |
 
 ## 3. Vorschläge: Entscheid offen
 

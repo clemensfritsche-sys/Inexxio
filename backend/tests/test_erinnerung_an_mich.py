@@ -43,3 +43,25 @@ def test_a_reminder_needs_its_subject(db, staff):  # noqa: F811
     with pytest.raises(Invalid) as e:
         _write(db, staff, at=clock.utcnow() + timedelta(days=1))
     assert e.value.field == "subject"
+
+
+def test_who_is_asked_must_see_the_question(db, staff):  # noqa: F811
+    """Bug-Form: hinter dem Schloss bekam die gefragte Person still keine Aufgabe."""
+    from tests.factories import new_person
+    mia = new_person(db, "employee", first_name="Mia", last_name="Roth")
+    ask = {"subject": "Frage", "to": [mia.object_id]}
+    with pytest.raises(Invalid) as e, db.begin_nested():
+        _write(db, staff, viewers=[staff.object_id], **ask)
+    assert e.value.field == "to" and "Mia Roth" in str(e.value)
+    msg = _write(db, staff, viewers=[staff.object_id, mia.object_id], **ask)
+    assert [t.only for t in communication.open_threads(db)] == [mia.object_id] and msg.viewers
+
+
+def test_an_inherited_lock_does_not_swallow_my_reminder(db, staff):  # noqa: F811
+    from tests.factories import new_person
+    mia = new_person(db, "employee", first_name="Mia", last_name="Roth")
+    first = _write(db, staff, subject="Heikel", to=[mia.object_id], viewers=[mia.object_id])
+    first.viewers = [mia.object_id]
+    db.flush()
+    mine = _write(db, staff, subject="Heikel", at=clock.utcnow() + timedelta(days=1), answers=first.id)
+    assert staff.object_id in mine.viewers

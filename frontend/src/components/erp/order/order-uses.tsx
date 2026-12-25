@@ -9,6 +9,7 @@ import { joined } from '@/lib/words';
 import { needsMore, type UseDraft } from '@/lib/step-work';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
+import { TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
@@ -132,8 +133,11 @@ export function MaterialBlock({ order, data }: { order: number; data: Steps }) {
   if (!data.material.length) return null;
   const open = data.material.filter((m) => !m.decision && m.may_decide && m.way === 'to_customer');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
-      <span className="ix-micro" data-tip="Entnahmen, bei denen Material den Eigentümer wechselt.">Material</span>
+    <div data-todo="material" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span className="ix-micro" data-tip="Entnahmen, bei denen Material den Eigentümer wechselt.">Material</span>
+        <TodoAt part="material" objectId={order} />
+      </div>
       {data.material.map((m) => <MaterialRow key={m.id} order={order} m={m} />)}
       {open.length > 1 && (
         <Steady>

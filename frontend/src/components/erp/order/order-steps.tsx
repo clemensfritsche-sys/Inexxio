@@ -15,7 +15,7 @@ import { checkSentences, crewText, doLabel, initialUses, leadStep, lockText, mat
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { jumpToPart } from '@/lib/jump';
 import { useTodoAt } from '@/lib/todo';
-import { Card, TakeTask, TodoAt, TodoChip, useFold } from '@/components/erp/detail-frame';
+import { Card, TakeTask, TodoChip, useFold } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -96,13 +96,13 @@ export function OrderStepsCard({ order }: { order: number }) {
               Stück <ObjId value={p.object_id} part="sperre" />: Der Befund gilt nicht mehr, gesperrt ist es noch. {p.release_problem ?? 'Du kannst die Sperre am Stück aufheben.'}
             </Quiet>
           ))}
-          {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
+          <VersionProposal order={order} data={data} />
           <div>
             {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} lead={s.n === lead} date={dates.find((d) => d.step === s.n)}
               onDone={() => { from.current = s.n; }} />)}
           </div>
-          <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
-          <TodoAt part="material" objectId={order}><MaterialBlock order={order} data={data} /></TodoAt>
+          <Deviations order={order} data={data} />
+          <MaterialBlock order={order} data={data} />
           <Protocol order={order} data={data} />
           <Hours data={data} />
         </div>
@@ -136,7 +136,7 @@ function StepBlock({ order, step, data, lead, date, onDone }: {
           <span className="erp-step-name">{step.n}. {step.what}</span>
           <span className="erp-step-meta">{shown ? meta : stepState(step)}</span>
         </button>
-        <TodoChip items={todo} size={20} />
+        <TodoChip items={todo} />
       </div>
       <div id={body} hidden={!shown}>
        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12 }}>

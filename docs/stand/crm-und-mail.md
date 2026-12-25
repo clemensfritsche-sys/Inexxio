@@ -109,6 +109,11 @@
   anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
   alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
   «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
+- **Intern beginnt als Notiz**; «Jemanden fragen» holt das Feld «Frage an» dazu: die Person bekommt eine Aufgabe, keine Mail. Der
+  Knopf sagt, was geschieht: «Notiz speichern», «Frage stellen», «Erinnerung setzen», «Später fragen». Wer gefragt wird, muss
+  im Schloss stehen (`communication._assert_asked`), sonst weist der Dienst ab.
+- **Drei Sekunden zum Zurückholen**: die Eingabe klappt zu, die Nachricht steht zuoberst im Verlauf, wie sie danach dasteht
+  (Betreff, Zeichen, von wem an wen). Eine Antwort in dieser Zeit schickt die wartende zuerst hinaus.
 - **Später senden, erinnern** (Uhr in der Eingabe, `lib/later`): in einer Stunde, morgen oder Montag 09:00, oder jeder
   andere Tag ab morgen, um 09:00 Ortszeit (`dayAt`). Wer die Art wechselt, beginnt ohne Zeit.
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
@@ -120,7 +125,8 @@
   Angaben; übersetzt nur die Tabellennamen (`domain/log.TABLE_WORDS`). Nicht gezeigt: die
   Log-Zeilen von Nachrichten und die Nummernvergabe (`history.HIDDEN`, EINE Liste); die
   Zeiterfassung einer Person nur ihr selbst und dem Admin. An Person und Firma ist er die Liste
-  der Kommunikation; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
+  der Kommunikation; **von Anfang an stehen fünf Einträge da, dazu Geplantes und alles, was auf eine Antwort wartet, egal wie alt**
+  (`lib/history-shown`, U97), der Rest hinter «Ältere zeigen»; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
   Zeile, was zuletzt kam.
 - **Alle Mails an einem Ort** (`services/mail_place.py`, Änderungsakte U86): ein Postfach je eigener Gesellschaft (`c<Nummer>`)
   und eines je Person im ERP (`u<Nummer>`, verbindet nur sie selbst, nur unter ihrer E-Mail). **Wer eine Mail sieht, sagt ihr
@@ -131,6 +137,7 @@
     welches Postfach zuerst abgeholt wird. Kommt das Haus dazu, wird sie offen; zurück geht es nie. Adresszusätze (`lea+shop@`) und
     Aliasse unserer Domain zählen als unsere. Was in einem Postfach unter «Gesendet» liegt, ist von uns, gleich mit welcher Adresse
     («Senden als»). Eine Blindkopie nennt das ERP nur, wer die Mail schrieb.
+  - **Das Zeichen vor dem Betreff** («Nur du», «Vertraulich») ist zugleich der Knopf, den Kreis zu ändern, für wen es darf (`communication/sign`).
   - **«Für alle öffnen»** (`communication.open_to_all`, `POST /erp/messages/{id}/open`): diese Mail oder das ganze Gespräch,
     durch eine der Personen, die sie sehen. Danach steht sie überall wie jede andere; eine spätere persönliche ist wieder persönlich.
   - **Die Aufgabe hat, wer im «An» steht** (`communication.asked`): das Haus im An, oder niemand von uns → wer Büro macht; ich

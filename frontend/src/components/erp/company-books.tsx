@@ -14,7 +14,8 @@ import { BankAccounts } from './company-bank';
 import { BankFile, OpenItems } from './company-money';
 import { CompanyExpenses, Payables } from './company-expenses';
 import { Rates } from './company-rates';
-import { Card, SectionSep, TileRow, TileStack, TodoAt } from '@/components/erp/detail-frame';
+import { EXPENSES_PART } from '@/components/erp/order/order-expenses';
+import { Card, SectionSep, TileRow, TileStack } from '@/components/erp/detail-frame';
 
 /** Der Vorschlag: das Monatsende nach dem bisherigen Abschluss – sonst das Ende des Vormonats. */
 function proposal(closed: string | null | undefined): string {
@@ -45,7 +46,7 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
     <Card title="Bankdatei" icon={FileUp} anchor="bankdatei" info="Der Kontoauszug aus dem E-Banking. Zuerst kommt eine Vorschau, gebucht wird erst danach.">
       <BankFile company={company} /></Card>);
   const spending = (
-    <Card title="Ausgaben" icon={ShoppingCart} wide info="Was ohne Auftrag bezahlt wird: Miete, Versicherung, Büromaterial.">
+    <Card title="Ausgaben" icon={ShoppingCart} wide todo={{ part: EXPENSES_PART, objectId: company }} info="Was ohne Auftrag bezahlt wird: Miete, Versicherung, Büromaterial.">
       <CompanyExpenses company={company} name={name} /></Card>);
   return (
     <>
@@ -58,16 +59,12 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
       </TileRow>
       {isAdmin ? <>
         <TileRow cols={bankFile ? '8-4' : undefined}>
-          <TodoAt part="bank" objectId={company}>
-            <Card title="Bank" icon={Landmark} wide><BankAccounts company={company} /></Card>
-          </TodoAt>
+          <Card title="Bank" icon={Landmark} wide todo={{ part: 'bank', objectId: company }}><BankAccounts company={company} /></Card>
           {bankFile}
         </TileRow>
         {operator ? <TileRow cols="6-6">
           {spending}
-          <TodoAt part="geld" objectId={company}>
-            <Card title="Kurse" icon={ArrowLeftRight} wide><Rates /></Card>
-          </TodoAt>
+          <Card title="Kurse" icon={ArrowLeftRight} wide todo={{ part: 'geld', objectId: company }}><Rates /></Card>
         </TileRow> : spending}
       </> : (
         <TileRow cols="8-4">

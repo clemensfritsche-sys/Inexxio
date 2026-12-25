@@ -46,6 +46,8 @@ class RefIn:
 #: (``None`` = nicht betroffen). Das Geld meldet das Rechnungspapier an (``services/invoices``,
 #: R60, R71); dieses Modul kennt das Geld nicht. ◄◄◄
 FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
+#: Wer ein Dokument als Beleg braucht, das im Feld abgelöst werden darf, aber nie gelöscht (die AGB einer Offerte).
+KEPT: list[Callable[[Session, Document], Optional[str]]] = []
 
 #: ►► **Was ein Modul über ein Dokument sagt** – ein Etikett ohne Handlung auf der Dokumentseite (E6-1: «gebucht |
 #: Journal 17» an einer Lieferantenrechnung). Jedes Modul meldet sich an; das erste, das etwas sagt, gilt. ◄◄
@@ -547,9 +549,9 @@ def delete_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum sich dieses Dokument (noch) nicht löschen lässt – oder ``None``."""
     if doc.deleted_at is not None:
         return "Es ist schon gelöscht."
-    frozen = frozen_problem(db, doc)
-    if frozen:
-        return frozen
+    kept = frozen_problem(db, doc) or next((why for fn in KEPT if (why := fn(db, doc))), None)
+    if kept:
+        return kept
     if refs_of(db, [doc.id])[doc.id]:
         return "Erst die Referenz entfernen – gelöscht wird nur, was nirgends hängt."
     return None

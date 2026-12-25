@@ -10,6 +10,7 @@ import pytest
 from app.domain import tongue
 from app.domain import withdrawal as dw
 from app.services import a4, documents, legal, offers, sites
+from tests.factories import new_firm
 from tests.test_offerte_schluss import db, http, staff  # noqa: F401
 
 OTHERS = [lang for lang in tongue.LANGUAGES if lang != tongue.SOURCE]
@@ -108,3 +109,18 @@ def test_the_new_agb_name_the_button_of_the_withdrawal():
     named = {day for day in legal.versions("agb")
              if dw.BUTTON in (legal.DIR / "agb" / f"{day}.md").read_text(encoding="utf-8")}
     assert named == {d for d in legal.versions("agb") if d >= FIRST}
+
+
+def test_the_paper_names_the_company_of_the_field(db):  # noqa: F811
+    """Bug-Form: die AGB einer zweiten Gesellschaft trugen im ERP und im PDF die Angaben des Betreibers."""
+    house, other = sites.find_operator(db), new_firm(db, own=True, name="Zweite Kranbau")
+    assert other.id != house.id
+    doc = _own(db, FIRST, {"kind": "agb", "template": FIRST.isoformat()})
+    assert sites.legal_name(house) in legal.html_of(db, doc)
+    documents.set_field(db, document_object_id=doc.object_id, object_id=other.object_id, part=None, field="company.agb")
+    assert sites.legal_name(house) in legal.html_of(db, doc), "dasselbe Dokument bei beiden: der Betreiber geht vor"
+    theirs, _ = documents.file(db, raw=legal.template("agb", FIRST)[1].encode() + b"\nNur dort.\n", filename="AGB.md",
+                               mime=legal.MARKDOWN, art="AGB", name="AGB", source="compose", refs=[], actor=None,
+                               facts={"kind": "agb"})
+    documents.set_field(db, document_object_id=theirs.object_id, object_id=other.object_id, part=None, field="company.agb")
+    assert "Zweite Kranbau" in legal.html_of(db, theirs)

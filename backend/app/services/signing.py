@@ -33,7 +33,7 @@ from ..core import clock, report
 from ..domain import communication as dc
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
-from . import a4, documents, paper_pdf, people
+from . import a4, documents, legal, paper_pdf, people
 from ..domain import tongue
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
@@ -108,12 +108,13 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
     at = documents.hanging_at(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
-    html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
+    html = (signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html"
+            else legal.html_of(db, doc))
     url = documents.file_url(db, doc)
     mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
     can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
            and not _closed(db, doc, sigs, at) else [])
-    return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
+    return {"object_id": doc.object_id, "art": doc.art, "name": legal.name_of(doc) or doc.name,
             "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
             "url": None if html else url, "pdf_url": paper_pdf.link(url, html), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}

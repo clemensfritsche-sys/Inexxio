@@ -45,7 +45,8 @@
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
   mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
   Inhaber 06.12.2026); das
-  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
+  **rote Zeichen** am Symbol und an der Stelle, **immer in der Titelzeile gleich nach dem Titel, mit «Nehmen» oder
+  «Loslassen» daneben, nie schwebend** (`Card todo`, `TodoChip`; ein Block ohne Kachel: `TodoAt`; U97) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
 - **Was eine Aufgabe heisst, steht einmal** (`domain/task_words`, Wächter `tests/test_task_words.py`): je Art ein Wort für eine und für

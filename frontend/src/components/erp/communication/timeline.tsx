@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, MailOpen, MailX, Megaphone, MoreHorizontal, Newspaper, Paperclip, Reply, Undo2, type LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -10,7 +10,8 @@ import { formatWhen, when, whenTime, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { LockPeople, OpenForAll } from '@/components/erp/lock';
-import { MailSign } from '@/components/erp/communication/sign';
+import { MailSign, SignBadge } from '@/components/erp/communication/sign';
+import type { Sign } from '@/lib/mail-sign';
 import { Original } from '@/components/erp/communication/original';
 import type { Message } from '@/types';
 import { DELIVERIES, ICON_BTN, Person, kindIcon } from '@/components/erp/communication/shared';
@@ -140,7 +141,7 @@ function MessageActions({ m, onReply, onLock, onRetract, onOriginal, onDismiss }
   onOriginal?: () => void;
   /** «Gehört nicht ins ERP» – nur, wer es darf (`may_dismiss`). */
   onDismiss?: () => void;
-  /** Das Schloss ändern – nur wer sie schrieb, und der Admin (`may_lock`). */
+  /** Vertraulich machen – nur wer sie schrieb, und der Admin (`may_lock`); trägt sie schon ein Zeichen, ist das der Knopf. */
   onLock?: () => void;
   /** Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin (`may_retract`). */
   onRetract?: () => void;
@@ -158,7 +159,7 @@ function MessageActions({ m, onReply, onLock, onRetract, onOriginal, onDismiss }
       )}
       {onLock && (
         <button type="button" style={ICON_BTN} onClick={onLock}
-          data-tip={m.viewers ? 'Wer sie sieht' : 'Vertraulich machen'} aria-label="Vertraulich">
+          data-tip="Vertraulich machen" aria-label="Vertraulich machen">
           <LockKeyhole size={14} /></button>
       )}
       {onRetract && (
@@ -167,7 +168,7 @@ function MessageActions({ m, onReply, onLock, onRetract, onOriginal, onDismiss }
       )}
       {onDismiss && (
         <button type="button" style={ICON_BTN} onClick={onDismiss}
-          data-tip="Gehört nicht ins ERP" aria-label="Gehört nicht ins ERP"><MailX size={14} /></button>
+          data-tip={'Gehört nicht ins ERP\nNimmt die Mail aus dem ERP. In Gmail bleibt sie.'} data-tip-list="" aria-label="Gehört nicht ins ERP: aus dem ERP nehmen"><MailX size={14} /></button>
       )}
       {m.gmail_url && (
         <a href={m.gmail_url} target="_blank" rel="noreferrer" style={ICON_BTN}
@@ -215,16 +216,17 @@ function OpenMark({ m }: { m: Message }) {
   );
 }
 
-/** So lang steht ein Text ganz da – ein längerer klappt auf («Ganz lesen»), damit der Verlauf ein Überblick bleibt. */
-const LONG = 700;
-const LINES = 10;
+/** So viel Text steht da – ein längerer klappt auf («Ganz lesen»), damit der Verlauf ein Überblick bleibt. Was auf eine
+ *  Antwort wartet, zeigt mehr. */
+const SHOWN = { open: { chars: 700, lines: 10 }, rest: { chars: 350, lines: 5 } } as const;
 
-function Body({ text, mentions }: { text: string; mentions: Person[] }) {
+function Body({ text, mentions, waits }: { text: string; mentions: Person[]; waits: boolean }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > LONG || text.split('\n').length > LINES;
+  const most = SHOWN[waits ? 'open' : 'rest'];
+  const long = text.length > most.chars || text.split('\n').length > most.lines;
   return (
     <>
-      <div className={long && !open ? 'erp-ev-text is-cut' : 'erp-ev-text'}>
+      <div className={`erp-ev-text${long && !open ? (waits ? ' is-cut is-open' : ' is-cut') : ''}`}>
         {mentions.length > 0 && <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
           {mentions.map((p) => `@${p.name}`).join(' ')}{' '}</span>}
         {linkify(text)}
@@ -285,7 +287,7 @@ function OpenUp({ m, onClose }: { m: Message; onClose: () => void }) {
   const { busy, error, run } = useAction('Die Mail liess sich nicht öffnen.');
   const open = (whole: boolean) => void run(() => api.openMessage(m.id, whole)).then((out) => { if (out) onClose(); });
   return (
-    <Ask error={error} text="Danach sehen es alle im ERP: im Verlauf, in der Suche, in den Aufgaben, mit den Anhängen, und die KI liest es mit.">
+    <Ask error={error} text="Für alle öffnen? Danach sehen es alle im ERP: im Verlauf, in der Suche, in den Aufgaben, mit den Anhängen, und die KI liest es mit.">
       <button type="button" className="erp-linkbtn" disabled={busy} onClick={() => open(false)}>Nur diese Mail</button>
       <button type="button" className="erp-linkbtn" disabled={busy} onClick={() => open(true)}
         data-tip="Jede persönliche Mail desselben Betreffs mit denselben Personen">Ganzes Gespräch</button>
@@ -294,15 +296,18 @@ function OpenUp({ m, onClose }: { m: Message; onClose: () => void }) {
   );
 }
 
-/** **«Gehört nicht ins ERP»** – die Mail verschwindet hier, in Gmail bleibt sie; auf Wunsch kommt der Absender nie mehr. */
+/** **«Gehört nicht ins ERP»** – die Mail verschwindet hier (eine persönliche nur für mich), in Gmail bleibt sie; auf Wunsch
+ *  kommt der Absender nie mehr. */
 function Dismiss({ m, onClose }: { m: Message; onClose: () => void }) {
   const { busy, error, run } = useAction('Die Mail liess sich nicht aus dem ERP nehmen.');
   const go = (never: boolean) => void run(() => api.dismissMessage(m.id, never));
   return (
-    <Ask error={error} text="Die Mail verschwindet aus dem ERP, in Gmail bleibt sie.">
-      <button type="button" className="erp-linkbtn" disabled={busy} onClick={() => go(false)}>Nur diese Mail</button>
+    <Ask error={error} text={(m.personal?.length ?? 0) > 1 ? 'Die Mail verschwindet im ERP nur für dich, in Gmail bleibt sie.'
+      : 'Die Mail verschwindet aus dem ERP, in Gmail bleibt sie.'}>
+      <button type="button" className="erp-linkbtn" disabled={busy} onClick={() => go(false)}
+        data-tip="Weitere Mails von diesem Absender kommen wie bisher. Zurückholen unter «Übrige Mails».">Nur diese Mail</button>
       {!m.ours && <button type="button" className="erp-linkbtn" disabled={busy} onClick={() => go(true)}
-        data-tip={m.sender.email ? `Von ${m.sender.email} kommt künftig nichts mehr ins ERP` : undefined}>Nie mehr von diesem Absender</button>}
+        data-tip={`Auch Antworten von ${m.sender.email ?? m.sender.name} kommen nicht mehr aus diesem Postfach ins ERP. Zurücknehmen unter «Übrige Mails».`}>Nie mehr von diesem Absender</button>}
       <button type="button" className="erp-linkbtn is-quiet" onClick={onClose}>Behalten</button>
     </Ask>
   );
@@ -316,10 +321,10 @@ function HouseBefore() {
 }
 
 /** Was über der Nachricht steht: der Betreff, sonst was sie ist – ein Anruf sagt seine Richtung. */
-function titleOf(m: Message): string {
-  const call = m.channel.kind === 'phone' ? (m.ours ? 'Ausgehender Anruf' : 'Eingehender Anruf') : null;
-  if (call) return m.topic ? `${call}: ${m.topic}` : call;
-  return m.topic || (m.channel.kind === 'note' ? 'Notiz' : 'Nachricht');
+export function titleOf({ kind, ours, topic }: { kind: string; ours: boolean; topic: string }): string {
+  const call = kind === 'phone' ? (ours ? 'Ausgehender Anruf' : 'Eingehender Anruf') : null;
+  if (call) return topic ? `${call}: ${topic}` : call;
+  return topic || (kind === 'note' ? 'Notiz' : 'Nachricht');
 }
 
 /** ►►► **Eine Nachricht im Verlauf** – Mail, Anruf, Intern, Notiz: dieselbe Zeile (`Entry`), der Text darunter in einer Fläche;
@@ -347,40 +352,42 @@ export function MessageRow({ m, at, mirror, onReply, onDone }: {
   const [original, setOriginal] = useState(false);
   const [party, setParty] = useState(false);
   const open = !mirror && m.open;
+  const change = m.may_open ? { what: 'open' as const, tip: 'Klick: für alle öffnen' }
+    : m.may_lock && m.viewers ? { what: 'lock' as const, tip: 'Klick: ändern, wer es sieht' } : null;
   return (
-    <Entry icon={icon} tone={open && m.overdue ? 'over' : 'message'} sign={<MailSign m={m} />} title={titleOf(m)}
+    <Entry icon={icon} tone={open && m.overdue ? 'over' : 'message'} title={titleOf({ kind: m.channel.kind, ours: m.ours, topic: m.topic })}
+      sign={<MailSign m={m} change={change ? { tip: change.tip, open: asking === change.what, onClick: ask(change.what) } : undefined} />}
       who={<button type="button" className="erp-who" data-tip={details(m)} data-tip-list="" aria-expanded={party} onClick={() => setParty(!party)}>{joined([author(m), cc])}</button>}
       todo={`message:${m.id}`} faded={m.planned}
       time={m.planned ? when(m.at) : whenTime(m.at)} timeTip={whenTitle(m.at)}
       right={<>
         <MessageActions m={m} onReply={onReply}
-          onLock={m.may_lock ? ask('lock') : undefined}
+          onLock={m.may_lock && !m.viewers && !m.personal ? ask('lock') : undefined}
           onRetract={m.may_retract ? ask('retract') : undefined}
           onOriginal={m.original ? () => setOriginal(true) : undefined}
           onDismiss={m.may_dismiss ? ask('dismiss') : undefined} />
         {open && <OpenMark m={m} />}
       </>}>
       <div className={m.ours && m.channel.outside ? 'erp-ev-box is-ours' : 'erp-ev-box'}>
+        {asking === 'open' && <OpenUp m={m} onClose={close} />}
+        {asking === 'lock' && <LockEdit m={m} onClose={close} />}
         {party && <Parties m={m} />}
-        {m.body ? <Body text={m.body} mentions={mentions} />
+        {m.body ? <Body text={m.body} mentions={mentions} waits={open} />
           : !m.channel.outside && <span style={{ color: 'var(--fg-3)', fontStyle: 'italic' }}>Erledigt ohne Antwort</span>}
         {(m.signature || m.quote) && <Folded signature={m.signature} quote={m.quote} />}
         <Concerns m={m} at={at} />
         <MailFoot m={m} />
         {m.answered_apart && <span className="erp-lab">Persönlich beantwortet von {m.answered_apart}.</span>}
         {m.house_before && <HouseBefore />}
-        {((onReply && !m.ours) || (onDone && open) || m.may_open) && (
+        {((onReply && !m.ours) || (onDone && open)) && (
           <div className="erp-ev-acts">
             {onReply && !m.ours && (
               <button type="button" className="erp-linkbtn erp-ev-reply" onClick={() => onReply(m)}><Reply size={15} aria-hidden />Antworten</button>)}
             {onDone && open && <button type="button" className="erp-linkbtn" onClick={() => onDone(m)}>Erledigt ohne Antwort</button>}
-            {m.may_open && <button type="button" className="erp-linkbtn" aria-expanded={asking === 'open'} onClick={ask('open')}>Für alle öffnen</button>}
           </div>
         )}
-        {asking === 'open' && <OpenUp m={m} onClose={close} />}
         {asking === 'dismiss' && <Dismiss m={m} onClose={close} />}
         {asking === 'retract' && <Retract m={m} onClose={close} />}
-        {asking === 'lock' && <LockEdit m={m} onClose={close} />}
         {original && <Original id={`message-${m.id}`} load={() => api.messageOriginal(m.id)} onClose={() => setOriginal(false)} />}
       </div>
     </Entry>
@@ -396,7 +403,7 @@ function LockEdit({ m, onClose }: { m: Message; onClose: () => void }) {
   // Wer sie schrieb, bleibt darin (der Dienst setzt es ohnehin wieder ein).
   const creator = m.viewers?.some((v) => v.object_id === m.sender.object_id) ? m.sender.object_id : null;
   return (
-    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)', fontSize: 12 }}>
+    <div className="erp-ask">
       {m.viewers ? (
         <>
           <LockPeople value={m.viewers} creator={creator}
@@ -493,18 +500,24 @@ function sinceWord(text: string): string {
   return text.startsWith('vor ') ? `seit ${text.slice(4)}` : text;
 }
 
-/** ►►► **Die Mail, die gleich hinausgeht** – blass zuoberst im Verlauf, mit Uhr und
- *  «Rückgängig». Nach drei Sekunden ist sie eine gewöhnliche Nachricht. ◄◄◄ */
-export type Sending = { topic: string; body: string; to: string; left: number; undo: () => void;
+/** ►►► **Die Nachricht, die gleich hinausgeht** – blass zuoberst im Verlauf, so wie sie danach dasteht: Betreff, Zeichen,
+ *  von wem an wen; dazu die Sekunden und «Rückgängig». Nach drei Sekunden ist sie eine gewöhnliche Nachricht. ◄◄◄ */
+export type Sending = { title: string; body: string; from: string; to: string; sign: Sign | null; left: number; undo: () => void;
   /** Wie es dasteht: eine Mail hellblau, intern grau – wie die Nachricht danach. */
   internal: boolean; verb: string };
 
 export function SendingRow({ s }: { s: Sending }) {
+  // Die Eingabe ist zu: der Fokus geht hierher – die nächste Taste Tab trifft «Rückgängig», eine Leertaste löst nichts aus.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   return (
-    <Entry icon={Clock} tone="message" title={s.topic || 'Nachricht'} who={s.to ? `an ${s.to}` : undefined} faded
-      time={`${s.left} s`} right={<>{s.verb}
-        <button type="button" className="erp-linkbtn" onClick={s.undo}>Rückgängig</button></>}>
-      <div className={s.internal ? 'erp-ev-box' : 'erp-ev-box is-ours'}><div className="erp-ev-text">{s.body}</div></div>
-    </Entry>
+    <div ref={ref} tabIndex={-1} role="status" style={{ outline: 'none' }}>
+      <Entry icon={Clock} tone="message" sign={s.sign && <SignBadge sign={s.sign} />} title={s.title}
+        who={joined([s.from, s.to ? `an ${s.to}` : null])} faded
+        time={`${s.left} s`} right={<>{s.verb}
+          <button type="button" className="erp-linkbtn" onClick={s.undo}>Rückgängig</button></>}>
+        <div className={s.internal ? 'erp-ev-box' : 'erp-ev-box is-ours'}><div className="erp-ev-text">{s.body}</div></div>
+      </Entry>
+    </div>
   );
 }

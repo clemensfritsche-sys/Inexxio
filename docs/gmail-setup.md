@@ -78,3 +78,9 @@ die Website dem Besucher zeigt (sonst des Betreibers); die Bestätigung an den K
   merkt es (roter Punkt, «Neu verbinden»). Dauerhaft ist es mit **Google Workspace** und
   einer **internen** App.
 * Höchstens 100 Testnutzer.
+
+## Profilbild beim Empfänger
+
+Das Bild neben einer Mail nimmt Gmail aus dem **Google-Konto des Absenders**, nie aus der Mail; das ERP kann es nicht mitschicken.
+Jede Person setzt es selbst: als das eigene Konto anmelden, `myaccount.google.com/personal-info`, Profilbild wählen, Sichtbarkeit
+«Alle». Ein Bild, das der Admin setzt, sehen nur Personen der eigenen Organisation. Andere Mailprogramme zeigen es oft nicht.

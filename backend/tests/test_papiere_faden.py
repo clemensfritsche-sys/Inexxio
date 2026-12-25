@@ -95,6 +95,25 @@ def test_the_offer_names_its_agb_in_one_sentence_with_a_link_and_keeps_them(db, 
     event = db.execute(text("SELECT payload FROM log WHERE event = 'money.accepted' AND object_id = :o"),
                        {"o": order.object_id}).scalar()
     assert event is not None and event["agb"] == agb.object_id
+
+
+def test_the_agb_of_an_offer_can_be_replaced_but_never_deleted(db, staff):
+    """Bug-Form: die abgelöste Fassung hing nirgends mehr und liess sich löschen – mit ihr der Beleg, was galt.
+    Gegenprobe: ohne Offerte lässt sie sich löschen."""
+    from app.services import documents
+    agb = _agb(db)
+    house = sites.find_operator(db)
+
+    def replaced(n):
+        new, _ = documents.file(db, raw=f"# AGB\n\n{n}\n".encode(), filename="AGB.md", mime=legal.MARKDOWN, art="AGB",
+                                name="AGB", source="compose", refs=[], actor=None, facts={"kind": "agb"})
+        documents.set_field(db, document_object_id=new.object_id, object_id=house.object_id, part=None, field="company.agb")
+        return new
+    offers.release(db, staff, _order(db, staff, before="offer").object_id, None)
+    second = replaced("zwei")
+    assert "Offerte" in documents.delete_problem(db, agb)
+    replaced("drei")
+    assert documents.delete_problem(db, second) is None
     # Gegenprobe: dieselbe Seite mit vier Absätzen mehr bricht – die Zählung der Blätter ist echt.
     two = a4.written(a4.Writing(word="AGB", title="x", day="1", intro=["Satz. " * 400] * 4),
                      sender="x", signers=[])

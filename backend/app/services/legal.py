@@ -183,11 +183,6 @@ def sender_line(values: dict[str, str]) -> list[str]:
     return [x for x in (values.get("firma"), values.get("strasse"), place, values.get("uid")) if x]
 
 
-def of_operator(db) -> dict[str, str]:
-    """Die Werte des Betreibers – für die Seiten ``/agb``, ``/datenschutz``, ``/impressum``."""
-    return values_of(sites.find_operator(db))
-
-
 def _uid(company: Any) -> str:
     return sites.uid_of(company) or ""
 
@@ -307,15 +302,36 @@ def for_visitor(db, kind: str, country: Optional[str],
     return None, documents.file_url(db, doc), values
 
 
+def _company_of(db, doc: Any) -> Any:
+    """Die Gesellschaft, in deren Feld das Dokument steht oder zuletzt stand; der Betreiber geht vor (zwei Gesellschaften
+    mit derselben Vorlage tragen dasselbe Dokument) und gilt, wo es in keinem steht."""
+    from ..models import CompanySettings, DocumentRef
+    found = (db.query(CompanySettings)
+             .join(DocumentRef, DocumentRef.object_id == CompanySettings.object_id)
+             .filter(DocumentRef.document_id == doc.id, DocumentRef.field.in_(tuple(FIELD_OF.values())))
+             .order_by(DocumentRef.is_active.desc(), DocumentRef.id.desc()).all())
+    house = sites.find_operator(db)
+    return house if not found or (house is not None and house.id in {c.id for c in found}) else found[0]
+
+
+def name_of(doc: Any) -> Optional[str]:
+    """Wie ein Rechtstext nach aussen heisst, hinter seiner Art – «gültig ab 24.12.2026» (AGB), «Stand 24.12.2026»;
+    ``None``: das Dokument ist keiner. «Vorlage vom …» sagt nur uns etwas."""
+    kind = (doc.facts or {}).get("kind")
+    if doc.mime != MARKDOWN or kind not in KINDS:
+        return None
+    return f"{'gültig ab' if kind == AGB else 'Stand'} {clock.day(valid_from_of(doc))}"
+
+
 def html_of(db, doc: Any) -> Optional[str]:
-    """Ein Rechtstext aus der Vorlage (Markdown) – gesetzt wie auf der Website, mit den Angaben des Betreibers;
-    ``None``: das Dokument ist keiner."""
+    """►► **Ein Rechtstext aus der Vorlage (Markdown), gesetzt wie auf der Website** ◄◄ – mit den Angaben seiner
+    Gesellschaft. So geht er überall hinaus (ERP, Link, PDF), nie als Textdatei. ``None``: das Dokument ist keiner."""
     from . import a4, documents
     kind = (doc.facts or {}).get("kind")
     raw = documents.raw_of(db, doc) if doc.mime == MARKDOWN and kind in KINDS else None
     if raw is None:
         return None
-    values = of_operator(db)
+    values = values_of(_company_of(db, doc))
     text = parse(kind, valid_from_of(doc), fill(raw.decode("utf-8", "replace"), values))
     return a4.standalone(text, sender=sender_line(values))
 

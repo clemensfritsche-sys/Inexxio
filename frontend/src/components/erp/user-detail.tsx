@@ -14,7 +14,7 @@ import { LANGUAGES, type Language } from '@/lib/languages';
 import { api } from '@/lib/api';
 import { PartyOrders } from '@/components/erp/party-orders';
 import { Deadlines } from '@/components/erp/deadlines';
-import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TileRow, TileStack, TodoAt, TodoChip } from '@/components/erp/detail-frame';
+import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeMonth, TimeToday } from '@/components/erp/time/time-card';
 import { TodoTiles } from '@/components/erp/overview-ui';
@@ -371,9 +371,7 @@ function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
       </TileRow>
       <TodoTiles items={todo?.items ?? []} />
       <HistoryCard objectId={id}>{(kind) => (
-        <TodoAt part="kommunikation" objectId={id}>
-          <Communication me={me} kind={kind} person={{ object_id: id, name: title, email: record.email }} />
-        </TodoAt>
+        <Communication me={me} kind={kind} person={{ object_id: id, name: title, email: record.email }} />
       )}</HistoryCard>
       {own && staff && <RestMails of={{ person: id }} />}
       {/* Auch Personal kann bestellen – ohne Auftrag fragt die Kachel dort nicht danach. */}

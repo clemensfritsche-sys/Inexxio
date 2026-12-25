@@ -65,7 +65,6 @@ import { Mailboxes } from '@/components/erp/communication/mailboxes';
 import { errorText } from '@/lib/use-action';
 import { NoteLine } from '@/components/erp/note-line';
 import { ErrorText } from '@/components/erp/hints';
-import { TodoAt } from '@/components/erp/detail-frame';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
 
@@ -128,7 +127,7 @@ export function Communication({ person, company, ownCompany, me, kind = null }: 
   return (
     <div>
       {error && <ErrorText msg={error} />}
-      <TodoAt part="kommunikation" objectId={company}><Mailboxes boxes={mailboxes} /></TodoAt>
+      <Mailboxes boxes={mailboxes} />
       {company && <NoteLine objectId={company} />}
       {writable && person && me && messages && (
         <Composer person={person} me={me} channels={channels}

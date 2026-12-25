@@ -48,13 +48,13 @@ function move(el: Element, block: Block): void {
   const steps = scrollers(el).map((root) => {
     const view = root.getBoundingClientRect();
     const top = r.top - shift - view.top;
-    // Die Kachelseite: die Leiste liegt als Glas über dem Anfang der Fläche – das Ziel steht darunter.
-    const glass = root.querySelector(':scope > .erp-glassnav')?.getBoundingClientRect().height ?? 0;
-    if (block === 'nearest' && top >= glass && top + r.height <= view.height) return null;
+    // Die Kachelseite: die Leiste klebt über dem Anfang der Fläche – das Ziel steht darunter.
+    const bar = root.querySelector(':scope > .erp-jumpbar')?.getBoundingClientRect().height ?? 0;
+    if (block === 'nearest' && top >= bar && top + r.height <= view.height) return null;
     // Was höher ist als die Fläche, beginnt oben – mittig stünde sein Anfang nicht im Bild.
     const above = block === 'center' && r.height < view.height ? (view.height - r.height) / 2
       : block === 'nearest' && top > 0 ? Math.max(0, view.height - r.height - 16)
-        : glass ? glass + margin : Math.max(0, PAGE_TOP - own);
+        : bar ? bar + margin : Math.max(0, PAGE_TOP - own);
     const to = Math.min(Math.max(0, root.scrollTop + top - above), Math.max(0, root.scrollHeight - root.clientHeight));
     shift += to - root.scrollTop;
     return { root, to };

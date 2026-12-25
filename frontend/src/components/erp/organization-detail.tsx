@@ -8,7 +8,7 @@ import { RestMails } from '@/components/erp/communication/rest';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, WhenSeen } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -255,9 +255,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
   const legal = own && record.object_id != null && (
-    <TodoAt part="dokumente" objectId={record.object_id}>
-      <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
-    </TodoAt>
+    <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
   );
   /** **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der Person; gepflegt wird sie dort. An einer fremden
    *  Firma steht die Kachel neben den Stammdaten, an einer eigenen in voller Breite. */

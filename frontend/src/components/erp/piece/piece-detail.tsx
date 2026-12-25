@@ -287,7 +287,7 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
   const todo = useTodoAt('sperre', piece.object_id);
   return (
     <Card title={final ? 'Verschrottet' : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
-      extra={todo.length > 0 && <> <TodoChip items={todo} size={20} /></>}>
+      extra={todo.length > 0 && <> <TodoChip items={todo} /></>}>
       {piece.mark_reason && (
         <div style={{ fontSize: 14, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
           {final ? piece.mark_reason : `Gesperrt: ${piece.mark_reason}`}
