@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 7 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 8 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Runde 4 liegt beim Inhaber**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -144,14 +144,14 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E16 | Anfrage wird Offerte | ein Knopf an der Anfrage öffnet den Entwurf; ein Richtpreis wird nie zum Preis, das Feld bleibt leer | gebaut | Inhaber |
 | E17 | Service auf der Website | vorerst keine Sonderlösung: die normale Anfrage genügt | entschieden | Inhaber |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
-| E9 | Grenze je Bestellung | CHF 2'000 gegen gestohlene Karten | Frage 4 | P7 |
-| E10 | Stripe, TWINT, Gebühren | TWINT früh beantragen, Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
+| E9 | Grenze je Bestellung | CHF 2'000, und jede Karte wird bei der Bank bestätigt (3-D Secure) | Frage 4 | P7 |
+| E10 | Stripe, TWINT, Gebühren | TWINT muss Stripe bewilligen, geht nur für Private in CH, höchstens CHF 5'000; Betriebe zahlen mit Karte. Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
 | E11 | «Ihre Bestellung» | wächst aus der heutigen Seite `/dokument`, ohne Konto | Vorschlag | P1, P2 |
 | **F** | **Recht** | | | |
 | F1 | Märkte | CH alle; LI Firmen direkt; Private in LI und Firmen in DE und AT per Offerte; Private in der EU später | Frage 4 | P4 |
-| F2 | AGB | ein Nachtrag, vor Stufe 2 vom Anwalt gelesen | Frage 4 | P4 |
+| F2 | AGB | eine AGB mit neuer Ziffer «Bestellung auf der Website», vor Stufe 2 vom Anwalt gelesen. Ziff. 12.1 widerspricht heute E6 (Rückgabe nur, wenn wir zustimmen) | Frage 4 | P4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
-| F4 | Haftung, Versicherung | mit der Versicherung klären, bevor das erste Teil hinausgeht | offen | P4 |
+| F4 | Haftung, Versicherung | Betriebshaftpflicht unterschrieben, ab 1.1.2027. Schriftlich bestätigen lassen: Teileverkauf, Online-Verkauf, Ausland, Kundenfahrzeug in Arbeit | Frage 4 | P4 |
 | F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
 | **G** | **Dokumente und Garantie** | | | |
 | G1 | Anleitung, Nachweise, Zertifikate | am Artikel oder am Stück abgelegt, wie heute | Vorschlag | P4 |
@@ -185,11 +185,11 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | **L** | **Betrieb** | | | |
 | L1 | Wer antwortet, packt, pflegt | alle mit Zugang zum ERP; Aufgaben hängen an «Lager» und «Büro», nicht an einem Namen | entschieden | Inhaber |
 | L2 | Not-Aus und Ferien | «Bestellen pausiert bis …», die Seite bietet dann «Anfragen» | Vorschlag | N6 |
-| L3 | Welche Gesellschaft verkauft | genau eine | Frage 4 | P7 |
+| L3 | Welche Gesellschaft verkauft | INEXXIO GmbH; in der Produktion gibt es nur diese eine eigene | geklärt | ERP |
 | L4 | Inventur und Anfangsbestand | zählen, Buchung mit dem Treuhänder klären, **bevor** Eingänge erfasst werden | Frage 8 | P7 |
 | L5 | Handelsware | Bilder nur mit Erlaubnis; steigt der Einkaufspreis, kommt eine Aufgabe | offen | P7 |
 | L6 | Tippfehler im Preis | Warnung, wenn er stark abweicht | Vorschlag | P7 |
-| L7 | Paket verloren oder beschädigt | wer trägt es, ab wann, welche Versicherung | offen | P7 |
+| L7 | Paket verloren oder beschädigt | wir, bis der Kunde es hat, für alle: Ersatz sofort. Eine Transportversicherung haben wir nicht | Frage 4 | P7 |
 | L9 | Wer erstattet und Rechnungen freigibt | alle mit Zugang zum ERP: jede Person erhält «Büro»; an der Regel im Code ändert sich nichts | entschieden | Inhaber |
 | L10 | Falsches Teil geliefert | Ersatz sofort, Porto und Rückweg zahlen wir; der Scan weist ein falsches Teil vorher ab | Vorschlag | N6 |
 | L8 | Nur in der Produktion pflegen | Artikel in der Testumgebung sind Testdaten | Vorschlag | P7 |
@@ -202,17 +202,31 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 
 Krane und Trommel zuerst | die Spanne nennt der Inhaber | KI-Bilder macht er selbst oder mit Claude | sonst Bild aus dem 3D-Modell | alle Sprachen. Stufe 1 ist freigegeben. Die nächste Runde mit Fragen ist Runde 4, vor Stufe 2.
 
+### Runde 4: gestellt am 25.12.2026, offen
+
+| Nr. | Frage | A (Empfehlung) | B | C |
+|---|---|---|---|---|
+| F1 | Wer kann direkt kaufen? | CH alle, LI Betriebe; Private in LI und Betriebe in DE und AT per Offerte | nur CH | dazu Private in LI, DE, AT |
+| E9 | Höchstbetrag je Bestellung | CHF 2'000, jede Karte von der Bank bestätigt | CHF 1'000 | CHF 5'000 |
+| F2 | AGB | Claude schreibt den Nachtrag, ein Anwalt liest ihn vor Stufe 2 | ohne Anwalt | eigene Shop-AGB vom Anwalt |
+| L7 | Paket weg oder kaputt | wir ersetzen, für alle | nur für Private | Transportversicherung für alle |
+| F4 | Versicherung | jetzt schriftlich bestätigen lassen | erst vor dem ersten Teil | – |
+
+**Nachgelesen am 25.12.2026:** Eine von der Bank bestätigte Karte verschiebt das Risiko bei Betrug meist zur Kartenbank, eine Garantie gibt Stripe nicht
+(docs.stripe.com, 3-D Secure). In Liechtenstein haben Private 14 Tage Rücktritt, und der Knopf muss «zahlungspflichtig bestellen» oder gleich eindeutig
+heissen (Fern- und Auswärtsgeschäfte-Gesetz, Fassung 1.2.2025). Der Knopf der Geldbörse heisst «Bezahlen», darum gehen Private in LI über die Offerte.
+
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 4 | Recht und Grenzen | Stufe 2 | E9, F1, F2, L3 (mit Anwalt, Versicherung, Treuhänder) |
+| 4 | Recht und Grenzen | Stufe 2 | E9, F1, F2, F4, L7 (gestellt, siehe oben) |
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
 | 8 | Alltag | Stufe 2 | C9, D4, K5, L4 |
 
-Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als Frage in die passende Runde.
+Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in die passende Runde.
 
 ### Entschieden
 
