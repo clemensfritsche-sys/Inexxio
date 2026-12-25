@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 4 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 freigegeben und im Bau** | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 5 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 gebaut für Heukran und Trommel** (Test), die Preise fehlen noch | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (18 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -77,6 +77,16 @@ Jede nützt für sich allein. Die nächste beginnt erst, wenn die vorige fertig 
 | **5 Kanäle** | uns dort finden, wo er sucht, in Euro anfragen | Händler anrufen, Märkte wählen | ein Verkauf kam nachweisbar über den Kanal | ein Kanal kostet drei Monate mehr, als er bringt |
 
 Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext und die Anleitung auf Papier; der Code kommt später als kleines Schild daneben.
+
+**Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, die Kachel «Verkauf» am Artikel, die Wahl in der Anfrage. Es fehlt: die sechs Preisspannen, Teile und Service auf der Website, und dass aus der Anfrage ohne Abtippen eine Offerte wird. Stufe 1 ist damit **nicht fertig**.
+
+**Zu bestätigen vom Inhaber:**
+
+1. Stimmen die Grenzen der Trommel: bis 7 m³ drei Achsen, bis 9 m³ vier, darüber fünf oder Sattel?
+2. Was ist im Richtpreis nicht dabei (Statiker, Bewilligung, Strom)? Das müsste dabeistehen.
+3. Wo wird der Fahrmischer besichtigt, und kostet die Anfahrt etwas?
+4. Gibt es die Trommel in Kundenfarbe? Es wäre die beste nächste Frage.
+5. Bilder: Heukran in einer alten Scheune, weit aufgenommen, und ein Greifer mit Silage oder Mist.
 
 ### Das Schild
 - **Inhalt des Codes:** `https://id.inexxio.com/<Stück>/<sechs Zeichen>`, zum Beispiel `100000825/K7M2Q9`. Eine gewöhnliche Webadresse nach IEC 61406-1, ohne fremden Dienst, ohne GS1, ohne NFC.
@@ -227,7 +237,7 @@ Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als 
 | 25.12.2026 | Teileliste (H12) | aus dem Verbauten im ERP, nie aus Onshape | Inhaber |
 | 25.12.2026 | Stufe 1 | bauen | Inhaber |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -243,7 +253,6 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103).
 
 | Was | Wo | Grösse |
 |---|---|---|
-| Abschnitt «Verkauf» am Artikel | neue Tabelle, `can` und Tor `sales.public_problem` ↔ `assert_public` | mittel |
 | Artikel an der Position von Offerte und Rechnung | `voucher_lines.article_object_id`; der Fingerabdruck der Offerte muss mitgehen | klein |
 | Bestellung von der Website | Bestellzettel `web_orders`, Zahlfeld in der Spalte (zuerst eine Probe mit `ui_mode="form"`), eigener Zweig im Webhook, der erst nach dem Speichern 200 antwortet, dazu `refund.updated` und `refund.failed` | gross |
 | «Zurückgenommen» am verkauften Stück | heute wird ein zurückgegebenes, verrechnetes Stück nie mehr frei; muss vor Stufe 2 da sein | mittel |
@@ -251,7 +260,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103).
 | Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
 | Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
-Neue Migrationen beginnen bei 280 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
+Neue Migrationen beginnen bei 291 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
 Lücken, die schon heute bestehen und vor Stufe 2 zu sein müssen: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert

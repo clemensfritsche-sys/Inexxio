@@ -7315,12 +7315,12 @@ export interface components {
             place?: string | null;
             /**
              * Price From
-             * @description Anfang der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website.
+             * @description Preis von: der Anfang der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website.
              */
             price_from?: number | string | null;
             /**
              * Price To
-             * @description Ende der Preisspanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs.
+             * @description Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs.
              */
             price_to?: number | string | null;
         };

@@ -97,6 +97,16 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Angaben für Suchmaschinen (JSON-LD `openingHoursSpecification`, `hasMap`, `sameAs`, Anschrift) kommen sie **beim
   Build**, also mit der nächsten Auslieferung. `site.mjs` trägt nur die Vorgabe, wenn das ERP nicht erreichbar ist –
   für Anschrift, Telefon und Zeiten, nie für das Profil; Gemeinde, Kanton und Koordinaten stehen nur dort. Es gibt EIN Google-Profil (von HS Steiner übernommen, `alternateName` bleibt).
+- **Der Konfigurator** (`Konfigurator.astro`, Produkte Stufe 1) ist der Kopf von Heukrananlagen und Trommeltausch. Fragen,
+  Antworten, Bilder und Texte stehen einmal in `config/products.mjs`; welches Bild und welche Spanne gilt, rechnet
+  `lib/choice.mjs` (Test `scripts/products.test.mjs`), die Seite bedient `scripts/products.ts`.
+  **Der Richtpreis kommt zur Laufzeit** aus `GET /api/v1/public/prices` (höchstens 4 s), je **Platz** eine Spanne, gepflegt am
+  Artikel in der Kachel «Verkauf». Nur die erste Frage bestimmt ihn. Fehlt er, antwortet das ERP nicht oder ist die Antwort
+  «nach Mass» (`custom`), steht «Preis nach der Besichtigung» – die Seite funktioniert gleich. Ohne Antwort gilt die weite
+  Spanne, und nur, wenn jeder Platz einen Preis hat. Vorausgewählt ist nichts.
+  **Die Wahl geht mit der Anfrage**: `product` und `choice_<frage>`; der Server schreibt sie auf Deutsch in die Nachricht, dazu
+  den Richtpreis von heute (`inquiry.read_choice` · `with_price`, Liste `assets/website_products.json`, erzeugt von
+  `export-erp.mjs`). Unbekanntes fällt weg, ein Fehler beim Preis hält die Anfrage nie auf. Mit einer Wahl ist das Anliegen freiwillig.
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.

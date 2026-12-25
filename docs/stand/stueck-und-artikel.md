@@ -15,6 +15,10 @@
   freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
 - **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
+- **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
+  («Heukran: Brückenkran») und die Preisspanne in CHF inkl. MWST. Je Platz ein Artikel; «bis» höchstens das Vierfache von «von»
+  (Schutz vor einer Null zu viel). Sie hängt am Artikel, nicht an der Fassung: ein neuer Preis braucht keine Freigabe. Zeigt die
+  Website keinen Betrag, sagt die Kachel warum;
 - der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
   sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt
   das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder

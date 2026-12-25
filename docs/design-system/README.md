@@ -152,7 +152,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `spezial/FieldCards` | Graue Karten, das Bild steht auf ihrer Oberkante; schmal ein Karussell. |
 | `spezial/SolutionPath` | Jeder Ablauf als senkrechter Weg: «Ihr Problem» → Stationen → roter Punkt «Ihre Lösung». |
 | `spezial/PracticeCase` · `spezial/SeriesGap` | Ein Fall aus der Praxis · Serie gegen Einzelstück. |
-| `PhotoCard` · `Magazine` · `PhotoRows` | Bildkarte · zwei Spalten versetzt (schmal zum Wischen) · Zeilen im Wechsel. |
+| `PhotoCard` · `Magazine` | Bildkarte · zwei Spalten versetzt (schmal zum Wischen). |
+| `Konfigurator` | Kopf einer Produktseite: links steht das Bild, rechts drei Fragen, Richtpreis und Anfrage; das Bild folgt der Antwort. Gewählt ist ein schwarzer Rahmen mit Haken, nie Rot. Schmal steht das Bild oben und der Preis unten fest. Solange er zu sehen ist, ist «Anfrage stellen» in der Kopfleiste weiss: ein roter Knopf je Bildschirm. |
 | `FactGrid` · `ServiceTiers` · `SeasonCalendar` | Sätze an Haarlinien · drei Stufen als Treppe · Wandkalender (Jan–Dez). |
 | `FaqStage` | Höchstens fünf Fragen: links ein Bild zur offenen Frage, rechts eine Liste mit feinen Linien. |
 | `ContactSection` · `InquiryForm` · `ContactPanel` | Die Anfrage auf der Standortkarte, in zwei Schritten (erst ein Feld, dann Kontakt); darunter der direkte Kontakt. |

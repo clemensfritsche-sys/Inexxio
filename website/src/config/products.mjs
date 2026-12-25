@@ -33,7 +33,7 @@ export const products = t('produkte', {
     name: 'Heukran',
     title: 'Ihr Heukran',
     lead: 'Ohne Kabine, per Funk: Sie steuern vom Boden, vom Wagen oder vom Heustock aus.',
-    caption: 'Fotos von gebauten Anlagen. Ihren Kran planen wir nach Mass. Verbindlich ist die Offerte nach der Besichtigung.',
+    caption: 'Die Fotos zeigen gebaute Anlagen. Ihren Kran planen wir nach Mass. Verbindlich ist die Offerte nach der Besichtigung.',
     price: 'Richtpreis mit Montage, inkl. MWST.',
     near: 'Gratis und unverbindlich, in der ganzen Schweiz.',
     /** Echte Anlagen: jede Antwort hat ihr Foto, die Bühne zeigt die zuletzt berührte Frage. */
