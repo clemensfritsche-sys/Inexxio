@@ -1,4 +1,4 @@
-# Dokumentscanner, Variante B (25.12.2026, U103)
+# Dokumentscanner, Variante B (25.12.2026, U104)
 
 **Auftrag:** Drei Fachleute (Bild und Technik, Bedienung, Kritik) prüften den Scanner. Der Inhaber entschied «Variante B bauen».
 

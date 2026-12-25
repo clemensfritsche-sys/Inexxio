@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 3 vom 25.12.2026 | Runden 1 und 2 **entschieden**, Runde 3 offen, **noch nichts gebaut** | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 4 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Stufe 1 freigegeben und im Bau** | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (18 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -101,15 +101,15 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
 | A7 | Suchmaschinen | feste Seiten, Produktdaten für Google, sprechende Adresse `/produkte/<name>-<nummer>`, die nie wechselt | Vorschlag | P2, P5 |
-| A8 | Sprachen | jede gebaute Sprache, KI übersetzt, Maschinen liest ein Mensch gegen | Frage 3 | P6 |
-| A9 | Vorbilder | Produktseite: teenage.engineering/store, apple.com/ch-de/shop. Ersatzteile: fairphone.com/de/spare-parts, ifixit.com/Parts. Kran: Tesla und Porsche. Suche und Tempo: mcmaster.com. Übernommen wird ein Prinzip je Vorbild, nie das Aussehen | Vorschlag | Inhaber, 25.12.2026 |
+| A8 | Sprachen | jede gebaute Sprache, wie heute auf der Website | entschieden | Inhaber |
+| A9 | Vorbilder | **Tesla ist das Leitbild für Produkte mit Wahl:** das Bild steht, man scrollt durch die Fragen, das Bild folgt jeder Wahl. Dazu Apple. Immer gepaart mit unserer heutigen Website, nichts neu erfinden | entschieden | Inhaber |
 | **B** | **Bilder und Inhalt** | | | |
 | B1 | Fotos aufbereiten | freistellen, immer derselbe Grund; das Teil bleibt echt. Drei feste Bilder: frei, mit Mass, eingebaut | Vorschlag | N4 |
 | B2 | Auffälliger Look | «Glut und Frost» laut auf Startseite und in der Werbung; im Katalog ein leiser warmer Schein hinter jedem Teil | entschieden | Inhaber |
-| B3 | KI-Bilder (Gemini) | nur für Hintergründe, mit Kennzeichnung, nie für das Teil | Frage 3 | P4, P6 |
-| B4 | Teile ohne Foto | Bild aus dem 3D-Modell mit Vermerk, sonst nicht zeigen | Frage 3 | P6 |
+| B3 | KI-Bilder (Gemini) | der Inhaber macht die KI-Bilder selbst oder zusammen mit Claude | entschieden | Inhaber |
+| B4 | Teile ohne Foto | Bild aus dem 3D-Modell | entschieden | Inhaber |
 | B5 | Video | zuerst ein Film von 15 Sekunden für die Bühne, danach «So wird es montiert» | Vorschlag | N6 |
-| B6 | 3D auf der Website | Export aus Onshape, eigener Betrachter; Onshape selbst lässt sich nicht einbetten | Vorschlag | P3 |
+| B6 | 3D auf der Website | eigener Betrachter aus der STEP-Datei am Artikel; nie aus Onshape, die Anbindung fällt demnächst weg | Vorschlag | Inhaber |
 | B7 | Texte | ein Satz bis 90 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
 | **C** | **Preis** | | | |
 | C1 | Preis am Artikel | ein Feld netto, brutto eintippen ist erlaubt; eingefroren an Offerte und Bestellung | Vorschlag | P5, P7 |
@@ -117,7 +117,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | C3 | Aktion mit durchgestrichenem Preis | erst nach 30 Tagen zum alten Preis, sonst unlauter | Vorschlag | P4, P5 |
 | C4 | Währung | CHF zuerst, Euro von Hand beim ersten Teil für DE oder AT | Frage 7 | P5 |
 | C5 | Kaufkraft je Markt | **nein:** rechtlich heikel und schlecht fürs Vertrauen; je Währung ein bewusst gesetzter Preis | Vorschlag | P5 |
-| C6 | Richtpreis für Krane | drei Fragen, dann eine Spanne, öffentlich. Die Zahlen kommen aus drei echten Anlagen; vorher geht sie nicht online | entschieden | Inhaber |
+| C6 | Richtpreis für Krane | eine Spanne, öffentlich. Die Beträge nennt der Inhaber; bis dahin steht kein Betrag auf der Website | entschieden | Inhaber |
 | C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | Frage 7 | P5 |
 | C8 | Wer setzt Preise | alle mit Zugang zum ERP, wie L9; das ERP warnt ab 30 % Abweichung | Vorschlag | P5 |
 | C9 | Rabatt am Telefon | Büro bis 10 % mit Grund, darüber der Admin | Frage 8 | P7 |
@@ -160,6 +160,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | H6 | Teil finden | Suche und sechs häufige Teile als Bilder zuerst, 3D nur auf Tippen | Vorschlag | N3 |
 | H10 | Nach dem Scan | «Zuerst sichern», dann anrufen (rot), Teil finden, Anleitung; grosse Flächen für Handschuhe | Vorschlag | N3, N6 |
 | H11 | Domain sichern | GmbH als Halterin, zehn Jahre, zwei Personen mit Zugang, Kontaktadresse ausserhalb von `inexxio.com` | offen | N1, N6 |
+| H12 | Woher die Teileliste kommt | aus dem, was beim jeweiligen Artikel und Stück im ERP verbaut wird, **nie aus Onshape** | entschieden | Inhaber |
 | H7 | Teil getauscht | ein Scan am neuen Teil, dann stimmt der Zwilling | Vorschlag | P3 |
 | H8 | Zukaufteile | Hersteller und Nummer nennen, ganze Einheit selbst verkaufen | Vorschlag | P3 |
 | H9 | Zehn Jahre Ersatzteile versprechen | erst, wenn die Lieferanten es tragen | Frage 6 | P3, P7 |
@@ -191,15 +192,9 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 
 **So gehen wir vor.** Je Runde höchstens fünf Fragen, jede mit Varianten und Empfehlung. Eine offene Runde wird bei jedem Gespräch über Produkte zuerst genannt.
 
-### Runde 3, jetzt: die letzten Fragen vor Stufe 1
+### Runde 3: beantwortet am 25.12.2026
 
-| Nr. | Frage | Varianten | Empfehlung |
-|---|---|---|---|
-| 1 | Welche Produkte zuerst? | a) was schon auf der Website steht: Auslaufrinne, Verlängerungsrinne, Schurre, Trichter, Heukran, Kranprüfung \| b) eigene Liste | **a** |
-| 2 | Woher kommt die Spanne für den Kran? (C6) | a) drei gebaute Anlagen, Claude rechnet nach \| b) der Inhaber nennt von und bis | **a** |
-| 3 | Wofür KI bei Bildern? (B3) | a) nur Hintergrund \| b) gar nicht \| c) auch für das Teil | **a** |
-| 4 | Teil ohne Foto? (B4) | a) Bild aus dem 3D-Modell mit Vermerk \| b) nicht zeigen | **a** |
-| 5 | Sprachen? (A8) | a) alle gebauten \| b) zuerst nur Deutsch | **a** |
+Krane und Trommel zuerst | die Spanne nennt der Inhaber | KI-Bilder macht er selbst oder mit Claude | sonst Bild aus dem 3D-Modell | alle Sprachen. Stufe 1 ist freigegeben. Die nächste Runde mit Fragen ist Runde 4, vor Stufe 2.
 
 ### Die weiteren Runden
 
@@ -227,8 +222,12 @@ Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als 
 | 25.12.2026 | Besichtigung (E12) | gratis in der ganzen Schweiz (Empfehlung war: bis zu einer Fahrzeit) | Inhaber |
 | 25.12.2026 | Geld zurückgeben, Rechnungen freigeben (L9) | alle mit Zugang zum ERP (Empfehlung war: nur «Büro», mindestens zwei) | Inhaber |
 | 25.12.2026 | Porto der Rückgabe (E13) | der Kunde; bei unserem Fehler wir | Inhaber |
+| 25.12.2026 | Womit zuerst? | Krane und Trommel, nicht die Kleinteile | Inhaber |
+| 25.12.2026 | Vorbild (A9) | Tesla in den Grundzügen, gepaart mit unserer Website | Inhaber |
+| 25.12.2026 | Teileliste (H12) | aus dem Verbauten im ERP, nie aus Onshape | Inhaber |
+| 25.12.2026 | Stufe 1 | bauen | Inhaber |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U102).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -249,7 +248,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U102).
 | Bestellung von der Website | Bestellzettel `web_orders`, Zahlfeld in der Spalte (zuerst eine Probe mit `ui_mode="form"`), eigener Zweig im Webhook, der erst nach dem Speichern 200 antwortet, dazu `refund.updated` und `refund.failed` | gross |
 | «Zurückgenommen» am verkauften Stück | heute wird ein zurückgegebenes, verrechnetes Stück nie mehr frei; muss vor Stufe 2 da sein | mittel |
 | «Versendet und Rechnung freigeben» | ein Knopf über vorhandene Dienste, Tor `money.issue` bleibt | mittel |
-| Teileliste in der Fassung | `parts`: Position, Artikel, Menge, Quelle | mittel, mit Onshape gross |
+| Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
 | Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
 Neue Migrationen beginnen bei 280 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
@@ -265,7 +264,7 @@ Es ändern sich, sobald der Inhaber zustimmt: Nachfolger nie von selbst (E8) | V
 - Ob mehr Besucher kommen, nur weil Preise dastehen. Darum die Abbruchregel.
 - Ob Stripe eine offene TWINT-Zahlung sicher abbricht. Unser Weg braucht die Antwort nicht.
 - Recht: Die Papiere stützen sich auf gelesene Quellen, nicht auf einen Anwalt.
-- Ob die 3D-Modelle in Onshape sauber genug sind, um Teile einzeln anzutippen. Zuerst an einem Vorzeigekran prüfen.
+- Ob die 3D-Modelle (STEP) sauber genug sind, um Teile einzeln anzutippen. Zuerst an einem Vorzeigekran prüfen.
 - Ob das Zahlfeld in der Spalte (`ui_mode="form"`) auf allen Handys sauber läuft. Rückfall: dasselbe Feld eingebettet, an derselben Stelle.
 - Ob Stripe TWINT für Firmenkunden bewilligt. Fällt es weg, bleibt der Weg gleich, mit Karte und Geldbörsen.
 - Von IEC 61406 lagen nur die freien Auszüge vor, nicht die ganze Norm.
