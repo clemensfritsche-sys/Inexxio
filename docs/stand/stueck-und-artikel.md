@@ -90,8 +90,8 @@
 - **Abweichungen** mit Grund und Namen (`order_deviations`, append-only: vor der Prüfung gemacht · Prüfpunkt
   weggelassen · nicht nötig mit Prüfpunkten – beides gilt erst mit der zweiten Person, T8 – · anders gemacht mit
   «Verrechnen?» → Position, 0 = Kulanz);
-- **die Fassung einer Vorlage, die Prüfpunkte ändert, gilt erst mit der zweiten Person** (T9, `templates.confirm`),
-  eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst
+- **die Fassung einer Vorlage, die Prüfpunkte ändert, gilt erst mit der zweiten Person** (T9, `templates.confirm`);
+  verglichen wird mit der zuletzt gültigen Fassung, nicht mit der vorherigen; eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst
   behalten mit Grund (R24); ändert sie nur Unterlagen, geht übernehmen immer, und der Schluss wartet nicht auf den Entscheid – `services/checking`, Migration 237, `PROCESS_CORE.md`
 
 ## Unterlagen am Schritt

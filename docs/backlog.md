@@ -83,11 +83,10 @@ gehört hierher, bis er behoben ist.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
-## Vorlagen: Befund (T9)
-Gefunden am 25.12.2026, nachgestellt. Wartet Fassung 2 wegen einer geänderten Prüfung auf die zweite Person und wird Fassung 3 mit derselben
-Prüfung freigegeben, gilt Fassung 3 sofort, ohne Bestätigung: `template.version_states` und `templates.needs_second` vergleichen mit der
-vorherigen statt mit der zuletzt gültigen Fassung. Die Behebung ist klein, kann aber schon geltende Fassungen auf «wartet» setzen. Entscheid
-des Inhabers.
+## Artikel: Befund (T9)
+Am Code gelesen am 25.12.2026, nicht nachgestellt. Nimmt Fassung 2 «sicherheitsrelevant» weg und wartet auf die zweite Person, vergleicht
+die Freigabe von Fassung 3 mit Fassung 2 statt mit der zuletzt gültigen (`articles.release`, `articles.check`): Fassung 3 gilt ohne
+Bestätigung. An der Vorlage ist dasselbe behoben (U94). Entscheid des Inhabers.
 
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem

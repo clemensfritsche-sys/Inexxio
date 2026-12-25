@@ -376,6 +376,40 @@ def test_a_version_without_a_changed_check_needs_nobody(db, staff):
     assert templates.states(db, found.object_id) == {1: "old", 2: "valid"}
 
 
+def _again(changed_check=True, name="Lackieren"):
+    """Noch eine Fassung: nur ein Name anders – mit der geänderten Prüfung oder wieder mit der alten."""
+    content = flow(first_checks=({**YES, "ask": "Naht dicht?"},)) if changed_check else flow()
+    content["steps"][1]["what"] = name
+    return content
+
+
+def test_t9_a_waiting_check_does_not_slip_through_with_the_next_version(db, staff, welder):
+    """Fassung 2 wartet; Fassung 3 bringt dieselbe geänderte Prüfung mit und wartet darum auch."""
+    found = _template(db, staff, welder)
+    templates.release(db, staff, found, _again(), "Nur der Name des Schritts")
+    assert templates.states(db, found.object_id) == {1: "valid", 2: "waiting", 3: "waiting"}
+    assert templates.needs_second(db, found.object_id) == {1: False, 2: True, 3: True}
+    assert orders._version(db, found.object_id, None)[1].n == 1
+    keys = {t.key for t in templates._confirm_tasks(db)}
+    assert {f"template-confirm:{found.object_id}:{n}" for n in (2, 3)} <= keys
+
+
+@pytest.mark.parametrize("n,after", [(2, {1: "old", 2: "old", 3: "valid"}), (3, {1: "old", 2: "skipped", 3: "valid"})])
+def test_t9_one_confirmation_is_enough_for_the_same_check(db, staff, welder, n, after):
+    """Bestätigt ist die Prüfung, einmal: an Fassung 2 gilt auch Fassung 3, an Fassung 3 ist 2 überholt."""
+    found = _template(db, staff, welder)
+    templates.release(db, staff, found, _again(), "Nur der Name des Schritts")
+    welder.competences = ["Konstruieren"]
+    templates.confirm(db, welder, found, n)
+    assert templates.states(db, found.object_id) == after
+
+
+def test_t9_back_to_the_valid_check_needs_nobody(db, staff, welder):
+    found = _template(db, staff, welder)
+    templates.release(db, staff, found, _again(changed_check=False), "Prüfung wie vorher")
+    assert templates.states(db, found.object_id) == {1: "old", 2: "skipped", 3: "valid"}
+
+
 def _old_order(db, staff, welder):
     """Ein Auftrag nach Fassung 1, während Fassung 2 (bestätigt) gilt."""
     found = _template(db, staff, welder)

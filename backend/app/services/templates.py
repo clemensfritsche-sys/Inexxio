@@ -123,23 +123,20 @@ def draft(db: Session, found: Template) -> dict[str, Any]:
 
 # ─── Tor T9: eine geänderte Prüfung gilt erst mit der zweiten Person (R22, E11) ────────────────────
 
+def _seen(db: Session, object_id: int) -> list[tuple[int, dict[str, Any], bool]]:
+    """Je Fassung Nummer, Inhalt und ob eine zweite Person sie bestätigt hat."""
+    ok = versions.confirmations(db, object_id)
+    return [(v.n, versions.cleaned(v.content), v.id in ok) for v in versions.of(db, object_id)]
+
+
 def states(db: Session, object_id: int) -> dict[int, str]:
     """►► **Der Zustand jeder Fassung einer Vorlage** – abgeleitet (``template.version_states``). ◄◄"""
-    rows = versions.of(db, object_id)
-    ok = versions.confirmations(db, object_id)
-    return tpl.version_states(objects.obj_nr(object_id),
-                              [(v.n, versions.cleaned(v.content), v.id in ok) for v in rows])
+    return tpl.version_states(objects.obj_nr(object_id), _seen(db, object_id))
 
 
 def needs_second(db: Session, object_id: int) -> dict[int, bool]:
-    """Je Fassung: braucht sie eine zweite Person (sie ändert eine Prüfung)?"""
-    rows = versions.of(db, object_id)
-    out, prev = {}, None
-    for v in rows:
-        content = versions.cleaned(v.content)
-        out[v.n] = tpl.needs_second(prev, content)
-        prev = content
-    return out
+    """Je Fassung: braucht sie eine zweite Person (``template.needs_second``)?"""
+    return tpl.needs_second(objects.obj_nr(object_id), _seen(db, object_id))
 
 
 def valid(db: Session, object_id: int) -> Optional[Version]:

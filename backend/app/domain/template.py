@@ -359,23 +359,31 @@ VERSION_STATES = {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Be
                   "skipped": "nie gültig"}
 
 
-def needs_second(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
-    """►► **Braucht diese Fassung eine zweite Person?** (R22, T9) – sie ändert eine Prüfung gegenüber der vorherigen
-    Fassung (``checks.changed``). Abgeleitet, nie gespeichert. ◄◄"""
-    return dc.changed(before, after)
+def _walk(nr: str, seen: list[tuple[int, dict[str, Any], bool]]) -> tuple[list[int], dict[int, bool]]:
+    """►► **Welche Fassungen galten, und welche brauchen eine zweite Person?** (R22, T9) ◄◄ Verglichen wird mit der
+    zuletzt GÜLTIGEN Fassung, nie mit der vorherigen (``checks.changed``): sonst käme eine geänderte Prüfung, die noch
+    wartet, mit der nächsten Fassung ohne Bestätigung durch. Abgeleitet, nie gespeichert."""
+    counted: list[int] = []
+    second: dict[int, bool] = {}
+    valid: Optional[dict[str, Any]] = None
+    for n, content, confirmed in sorted(seen, key=lambda s: s[0]):
+        second[n] = dc.changed(valid, content)
+        if gates.check("T9", f"{nr}-{n}", second[n], confirmed) is None:
+            counted.append(n)
+            valid = content
+    return counted, second
+
+
+def needs_second(nr: str, seen: list[tuple[int, dict[str, Any], bool]]) -> dict[int, bool]:
+    """Je Fassung: braucht sie eine zweite Person (sie ändert eine Prüfung gegenüber der zuletzt gültigen)?"""
+    return _walk(nr, seen)[1]
 
 
 def version_states(nr: str, seen: list[tuple[int, dict[str, Any], bool]]) -> dict[int, str]:
     """►►► **Welche Fassung gilt** – ``seen`` = (n, Inhalt, bestätigt) je Fassung. Gültig ist die jüngste, die keine
     zweite Person braucht oder bestätigt ist (dasselbe Tor T9 wie am Artikel, ``article.pending_problem``); jünger
     und unbestätigt: «wartet»; älter und nie gültig: «nie gültig»; sonst «abgelöst». ◄◄◄"""
-    ordered = sorted(seen, key=lambda s: s[0])
-    counted: list[int] = []
-    prev: Optional[dict[str, Any]] = None
-    for n, content, confirmed in ordered:
-        if gates.check("T9", f"{nr}-{n}", needs_second(prev, content), confirmed) is None:
-            counted.append(n)
-        prev = content
+    counted, _ = _walk(nr, seen)
     current = counted[-1] if counted else None
     return {n: ("valid" if n == current else "old" if n in counted
-                else "waiting" if current is None or n > current else "skipped") for n, _, _ in ordered}
+                else "waiting" if current is None or n > current else "skipped") for n, _, _ in sorted(seen, key=lambda s: s[0])}
