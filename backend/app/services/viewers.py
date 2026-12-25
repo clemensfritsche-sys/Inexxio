@@ -25,7 +25,7 @@ Adressen ging, sehen **nur diese Personen – auch kein Admin**. ◄◄◄ Für 
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy import any_, literal, or_, true
 from sqlalchemy.orm import Session
@@ -137,6 +137,18 @@ def change(db: Session, thing: Any, ids: Optional[Iterable[int]], who: Any) -> N
         raise Invalid("Diese Mail ist persönlich – zuerst für alle öffnen.", field="viewers")
     assert_change(db, who, thing.created_by)
     thing.viewers = clean(db, ids, creator_of(db, thing.created_by))
+
+
+def signs(db: Session, things: Iterable[Any]) -> Callable[[Any], dict[str, Any]]:
+    """►► **Das Zeichen einer Zeile** («Nur du», «Vertraulich») für viele Dinge mit ``personal`` und ``viewers`` – die Namen
+    in EINER Abfrage. Gibt je Ding die zwei Felder der Antwort. ◄◄"""
+    ids = {i for t in things for i in (*(t.personal or ()), *(t.viewers or ()))}
+    found = dict(names(db, ids)) if ids else {}
+
+    def of(thing: Any) -> dict[str, Any]:
+        return {f: None if (who := getattr(thing, f)) is None else [{"object_id": i, "name": found[i]} for i in who]
+                for f in ("personal", "viewers")}
+    return of
 
 
 def names(db: Session, ids: Iterable[int]) -> list[tuple[int, str]]:

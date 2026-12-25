@@ -33454,6 +33454,34 @@
             "type": "string",
             "title": "Snippet",
             "default": ""
+          },
+          "personal": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
           }
         },
         "type": "object",
@@ -35507,6 +35535,34 @@
             "type": "integer",
             "title": "N",
             "default": 1
+          },
+          "personal": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
           }
         },
         "type": "object",
@@ -42133,6 +42189,25 @@
         ],
         "title": "Section"
       },
+      "SeenBy": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "SeenBy",
+        "description": "Eine Person, die etwas Persönliches oder Vertrauliches sieht."
+      },
       "ServiceIn": {
         "properties": {
           "reference": {
@@ -44752,6 +44827,34 @@
               }
             ],
             "title": "Name"
+          },
+          "personal": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeenBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
           },
           "mine": {
             "type": "boolean",

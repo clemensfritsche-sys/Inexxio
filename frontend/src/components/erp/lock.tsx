@@ -52,7 +52,12 @@ export function LockPeople({ value, onChange, creator }: {
   );
 }
 
-/** Das Zeichen an einer Kachel oder Nachricht – im Hover, wer es sieht. */
+/** ►► **«Für alle öffnen»** – das Schloss wegnehmen, als Wort: danach steht es überall (Verlauf, Suche, KI). ◄◄ */
+export function OpenForAll({ onOpen, busy }: { onOpen: () => void; busy?: boolean }) {
+  return <button type="button" className="erp-linkbtn" disabled={busy} onClick={onOpen}>Für alle öffnen</button>;
+}
+
+/** Das Zeichen an einem Dokument – im Hover, wer es sieht; eine Nachricht trägt Zeichen und Wort (`communication/sign`). */
 export function LockMark({ viewers, size = 13 }: { viewers?: { name?: string | null }[] | null; size?: number }) {
   const names = (viewers ?? []).map((v) => v.name).filter(Boolean).join(', ');
   return (

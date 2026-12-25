@@ -5,7 +5,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
-from .step import NowOut
+from .step import NowOut, SeenBy
 
 
 class TaskMark(BaseModel):
@@ -26,6 +26,9 @@ class TaskMark(BaseModel):
     type: Optional[str] = None
     #: Der Name des Datensatzes (``record_labels``; den Typ sagt das Symbol).
     name: Optional[str] = None
+    #: Persönlich (nur diese Personen) und vertraulich (das Schloss) – das Zeichen vor der Zeile; ``None``: für alle.
+    personal: Optional[list[SeenBy]] = None
+    viewers: Optional[list[SeenBy]] = None
     #: Meine Aufgabe (die eine, die ich genommen habe).
     mine: bool = False
     #: Frei, und ich darf und kann sie – «Nehmen».

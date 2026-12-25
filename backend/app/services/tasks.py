@@ -625,6 +625,8 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
         if mine or offered or orphan or admin:
             shown.append((t, at.why, mine, offered, orphan, has if admin else []))
     names = record_labels.labels(db, {t.object_id for t, *_ in shown} | {h for *_, has in shown for h in has})
+    from . import viewers
+    sign = viewers.signs(db, [t for t, *_ in shown])
     out: list[TaskMark] = []
     for t, why, mine, offered, orphan, has in shown:
         record = names.get(t.object_id)
@@ -632,7 +634,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
                             what=task_words.word(t.key, t.part, t.name), what_many=task_words.many(t.key, t.part),
                             type=record.type if record else None,
                             name=record.name if record else None,
-                            mine=mine, offered=offered, orphan=orphan, holders=has,
+                            mine=mine, offered=offered, orphan=orphan, holders=has, **sign(t),
                             holder_names=[names[h].name or "" for h in has if h in names]))
     return TasksOut(mine=next((m for m in out if m.mine), None), visible=out)
 

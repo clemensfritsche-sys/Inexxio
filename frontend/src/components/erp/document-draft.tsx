@@ -1,12 +1,12 @@
 'use client';
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { ClipboardList, Files, FileText, Link2, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { jumpTo } from '@/lib/jump';
 import { useAction } from '@/lib/use-action';
+import { useMe } from '@/lib/use-me';
 import { useDialog } from '@/lib/use-dialog';
 import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { IdentText } from '@/components/erp/ident-text';
@@ -17,7 +17,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
-import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
+import { LockButton, LockPeople, OpenForAll, withCreator } from '@/components/erp/lock';
 import { DraftOrigin, ProposalLeft } from '@/components/erp/capture/proposal-left';
 import type { Person } from '@/components/erp/communication/shared';
 import { DocGrid, DocumentPaper, LockCard, RefEditor } from '@/components/erp/document-detail';
@@ -55,7 +55,7 @@ export interface DraftSeed {
   refs?: { object_id: number; label: string }[];
   /** «+» → 📷: der Entwurf beginnt gleich mit der Kamera (Blatterkennung, sonst Foto). */
   start?: 'scan';
-  /** Das Schloss der Mail, aus der die Datei kommt – das Dokument erbt es. */
+  /** Das Schloss der Mail, aus der die Datei kommt – vorbelegt; wer es im Entwurf öffnet, sagt es ausdrücklich. */
   viewers?: Person[] | null;
   /** Ein Vorschlag «Verfassen» (Gespräch und/oder fertiges Papier) – der Entwurf beginnt damit. */
   compose?: ComposeSeed;
@@ -159,7 +159,8 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
         text: proposal?.text, keywords: proposal?.keywords,
         facts: proposal?.facts as Record<string, unknown> | undefined,
         origin: seed?.origin ?? null,
-        viewers: viewers ? viewers.map((p) => p.object_id) : null,
+        // Ohne Schloss sagt der Entwurf nichts – ausser es war eines vorbelegt und jemand hat es geöffnet.
+        viewers: viewers ? viewers.map((p) => p.object_id) : seed?.origin && seed.viewers ? null : undefined,
         replaces: seed?.replaces ?? null, translates: seed?.compose?.translate ?? null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
@@ -285,14 +286,16 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
  * dieser Personen arbeitet (sie sieht, was ihre Person sieht).
  */
 function Confidential({ value, onChange }: { value: Person[] | null; onChange: (v: Person[] | null) => void }) {
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity,
-    meta: { what: 'Profil' } }).data;
-  const mine = me?.object_id
-    ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
+  const mine = useMe();
   const shown = withCreator(value, mine);
   return (
     <LockCard button={<LockButton value={shown} onChange={onChange} me={mine} size={44} />}>
-      {shown && <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />}
+      {shown && (
+        <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 8, justifyItems: 'start' }}>
+          <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />
+          <OpenForAll onOpen={() => onChange(null)} />
+        </div>
+      )}
     </LockCard>
   );
 }

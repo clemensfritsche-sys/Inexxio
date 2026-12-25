@@ -95,7 +95,11 @@ def test_a_personal_mail_is_found_by_nobody_else(house):
     assert {"suche", "ki", "lesen", "aufgabe", f"verlauf:{w.kunde.object_id}"} <= set(mine)
     for other in (w.boss, w.mia, w.office, ai_tools.reader()):
         assert _finds(w, other, msg) == [], other.role
+    (hit,) = message_search.search(w.db, WORD, w.me)
+    assert [p.object_id for p in hit.personal] == [w.me.object_id], "das Zeichen «Nur du» in der Suche"
+    assert [p["object_id"] for p in _tasks(w, w.me, w.kunde.object_id)[0]["personal"]] == [w.me.object_id]
     comm.open_to_all(w.db, msg.id, w.me, False)
+    assert message_search.search(w.db, WORD, w.me)[0].personal is None
     for other in (w.boss, w.mia, w.office):
         assert {"suche", "ki", "lesen", f"verlauf:{w.kunde.object_id}"} <= set(_finds(w, other, msg)), other.role
     assert _mine(w, w.kunde.object_id)[0].personal is None

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BriefcaseBusiness, Building2, Fingerprint, Mail, MapPin, MonitorCog, UserRound } from 'lucide-react';
 import { ClaudeList, PasskeyList, SignOutEverywhere } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
+import { RestMails } from '@/components/erp/communication/rest';
 import { nn, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
@@ -369,6 +370,7 @@ function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
           <Communication me={me} kind={kind} person={{ object_id: id, name: title }} />
         </TodoAt>
       )}</HistoryCard>
+      {own && staff && <RestMails of={{ person: id }} />}
       {seesTime ? (
         <>
           <TimeMonth person={id} todo={sectionItems(todo, 'zeiterfassung')} />

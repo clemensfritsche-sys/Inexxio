@@ -25,7 +25,10 @@ export const qk = {
   /** Unter `history`: eine neue oder zurückgenommene Nachricht lädt auch die Suche neu. */
   messageHits: (q: string) => key('history', 'search', q),
   senders: () => key('senders'),
-  mailboxes: (company: number) => key('mailboxes', company),
+  mailboxes: (of: number) => key('mailboxes', of),
+  /** Übrige Mails eines Postfachs – die Liste (Suche, Spam) und eine geöffnete; beides steht nur in Gmail. */
+  rest: (channel: string, spam: boolean, q: string) => key('rest', channel, spam, q),
+  restMail: (channel: string, id: string) => key('rest', channel, 'mail', id),
   newsletter: (person: number) => key('newsletter', person),
   /** Der Zugang einer Person am Datensatz: Passkeys, Verbindungen mit Claude (`person-access`). */
   access: (person: number, what: 'passkeys' | 'mcp') => key('access', person, what),

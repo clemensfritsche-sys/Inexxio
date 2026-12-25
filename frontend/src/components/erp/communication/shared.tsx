@@ -1,6 +1,6 @@
 'use client';
 
-import { Lock, Mail, Megaphone, Newspaper, Phone, StickyNote, type LucideIcon } from 'lucide-react';
+import { Mail, Megaphone, MessagesSquare, Newspaper, Phone, StickyNote, type LucideIcon } from 'lucide-react';
 import { DELIVERY_LABELS, lookup, type ChannelKind, type DeliveryKey } from '@/lib/vocab';
 
 // ►►► **Was Verlauf und Eingabe teilen** – wer (`Person`), welche Art (`Mode`, `KINDS`), welcher
@@ -26,7 +26,7 @@ export const DELIVERIES: { key: Delivery; label: string; tip: string; Icon: Luci
 /** Das Symbol je Art eines Kanals (`ChannelOut.kind`, generiert aus `domain/communication`).
  *  Die Notiz trägt den Zettel. */
 const KIND_ICON: Record<ChannelKind, LucideIcon> = {
-  email: Mail, phone: Phone, internal: Lock, note: StickyNote,
+  email: Mail, phone: Phone, internal: MessagesSquare, note: StickyNote,
 };
 /** Das Symbol einer Kanal-Art; eine unbekannte sieht aus wie eine Mail. */
 export function kindIcon(kind: string): LucideIcon {
@@ -37,9 +37,9 @@ export function kindIcon(kind: string): LucideIcon {
  *  Empfänger: die Zeile «Versand» erscheint, sobald zwei im «An» stehen. */
 export type Kind = { key: Mode; label: string; tip: string; Icon: LucideIcon };
 export const KINDS: Kind[] = [
-  { key: 'email', label: 'Mail', tip: 'E-Mail über das Postfach der Gesellschaft', Icon: Mail },
+  { key: 'email', label: 'Mail', tip: 'E-Mail, von der Gesellschaft oder von der eigenen Adresse', Icon: Mail },
   { key: 'phone', label: 'Anruf', tip: 'Gespräch festhalten', Icon: Phone },
-  { key: 'internal', label: 'Intern', tip: 'Notiz oder Frage, nur im Haus sichtbar', Icon: Lock },
+  { key: 'internal', label: 'Intern', tip: 'Notiz oder Frage, nur im Haus sichtbar', Icon: MessagesSquare },
 ];
 
 /** ►►► **Gleicher Betreff, gleiche Farbe.** ◄◄◄ Fest aus dem Anliegen abgeleitet – nicht

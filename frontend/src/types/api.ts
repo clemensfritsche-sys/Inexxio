@@ -881,7 +881,8 @@ export interface paths {
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
          *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen oder persönlichen Mail deren Schloss, ``null`` = ausdrücklich
+         *     offen. ``replaces`` die
          *     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).
          */
         post: operations["file_document_api_v1_erp_documents_post"];
@@ -1525,6 +1526,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rest
+         * @description Die übrigen Mails eines Postfachs – gelesen aus Gmail, nichts gespeichert.
+         */
+        get: operations["list_rest_api_v1_erp_messages_mailboxes__channel__rest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Rest
+         * @description Eine übrige Mail öffnen.
+         */
+        get: operations["read_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rest Original
+         * @description Eine übrige Mail, wie sie kam.
+         */
+        get: operations["rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rest Attachment
+         * @description Ein Anhang einer übrigen Mail – als Download im Sandkasten, geöffnet im Entwurf eines Dokuments.
+         */
+        get: operations["rest_attachment_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__attachments__index__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Rest
+         * @description Eine übrige Mail ins ERP holen.
+         */
+        post: operations["take_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/mailboxes/{channel}/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Sender
+         * @description Über einen Absender entscheiden – künftig immer ins ERP, nie, oder wieder die gewöhnliche Regel.
+         */
+        put: operations["decide_sender_api_v1_erp_messages_mailboxes__channel__senders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message Original
+         * @description Eine Mail aus dem Verlauf, wie sie kam.
+         */
+        get: operations["message_original_api_v1_erp_messages__message_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/messages/channels": {
         parameters: {
             query?: never;
@@ -1574,8 +1715,7 @@ export interface paths {
         };
         /**
          * Mailboxes
-         * @description Das Postfach dieser (eigenen) Gesellschaft – Adresse, Zustand, darf ich verbinden?
-         *     Persönliche Postfächer gibt es nicht; ohne ``company`` ist die Liste leer.
+         * @description Das Postfach dieser (eigenen) Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden?
          */
         get: operations["mailboxes_api_v1_erp_messages_mailboxes_get"];
         put?: never;
@@ -1618,7 +1758,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect
-         * @description Ein Postfach trennen – nur ein Admin; die Kontakt-E-Mail der Gesellschaft verschwindet mit.
+         * @description Ein Postfach trennen – das der Gesellschaft ein Admin (ihre Kontakt-E-Mail verschwindet mit), das persönliche die Person selbst.
          */
         delete: operations["disconnect_api_v1_erp_messages_mailboxes__channel__delete"];
         options?: never;
@@ -1701,6 +1841,46 @@ export interface paths {
          *     geschrieben hat, und der Admin (``services/viewers``).
          */
         post: operations["set_viewers_api_v1_erp_messages__message_id__viewers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Message
+         * @description Eine persönliche Mail für alle öffnen – nur diese oder das ganze Gespräch; ab dann steht sie überall wie jede andere.
+         */
+        post: operations["open_message_api_v1_erp_messages__message_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Message
+         * @description Eine Mail aus dem ERP nehmen («Gehört nicht ins ERP») – in Gmail bleibt sie; auf Wunsch kommt der Absender nie mehr herein.
+         */
+        post: operations["dismiss_message_api_v1_erp_messages__message_id__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8114,7 +8294,7 @@ export interface components {
             origin: string;
             /**
              * Viewers
-             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.
+             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen, bzw. wie die Mail, aus der sie kommt; null = ausdrücklich offen.
              * @default
              */
             viewers: string;
@@ -8377,6 +8557,11 @@ export interface components {
              * @default false
              */
             mail: boolean;
+            /**
+             * Personal
+             * @default false
+             */
+            personal: boolean;
             /** Name */
             name?: string | null;
             /** Closing */
@@ -9821,6 +10006,18 @@ export interface components {
              * @enum {string}
              */
             kind: "new" | "gone" | "changed";
+        };
+        /**
+         * DismissIn
+         * @description **«Gehört nicht ins ERP»** – die Mail verschwindet hier, in Gmail bleibt sie.
+         */
+        DismissIn: {
+            /**
+             * Never
+             * @description true = von diesem Absender kommt künftig keine Mail mehr herein.
+             * @default false
+             */
+            never: boolean;
         };
         /** DocumentDetail */
         DocumentDetail: {
@@ -12906,6 +13103,11 @@ export interface components {
              * @default false
              */
             may_connect: boolean;
+            /**
+             * May Read
+             * @default false
+             */
+            may_read: boolean;
         };
         /**
          * Mark
@@ -12994,6 +13196,10 @@ export interface components {
              * @default
              */
             snippet: string;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
         };
         /**
          * MessageIn
@@ -13004,7 +13210,7 @@ export interface components {
         MessageIn: {
             /**
              * Channel
-             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.
+             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – oder von der eigenen Adresse der Person 'u<ihre Objektnummer>' (dann sehen die Mail nur die Beteiligten; Papiere und Rundschreiben gehen immer von der Gesellschaft aus) – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.
              */
             channel: string;
             /**
@@ -13170,6 +13376,37 @@ export interface components {
              * @default []
              */
             attachments: components["schemas"]["Attachment"][];
+            /** Personal */
+            personal?: components["schemas"]["PersonRef"][] | null;
+            /**
+             * May Open
+             * @default false
+             */
+            may_open: boolean;
+            /**
+             * May Dismiss
+             * @default false
+             */
+            may_dismiss: boolean;
+            /**
+             * To House
+             * @default false
+             */
+            to_house: boolean;
+            /** Reply Channel */
+            reply_channel?: string | null;
+            /**
+             * House Before
+             * @default false
+             */
+            house_before: boolean;
+            /** Answered Apart */
+            answered_apart?: string | null;
+            /**
+             * Original
+             * @default false
+             */
+            original: boolean;
             /** Gmail Url */
             gmail_url?: string | null;
             /**
@@ -14060,6 +14297,10 @@ export interface components {
              * @default 1
              */
             n: number;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
         };
         /**
          * ObjectResolution
@@ -14251,6 +14492,18 @@ export interface components {
              */
             created_at: string;
             read: components["schemas"]["ImportReadOut"];
+        };
+        /**
+         * OpenIn
+         * @description **«Für alle öffnen»** – an einer persönlichen Mail.
+         */
+        OpenIn: {
+            /**
+             * Whole
+             * @description true = das ganze Gespräch: jede persönliche Mail desselben Betreffs mit denselben Personen von aussen; false = nur diese Mail.
+             * @default false
+             */
+            whole: boolean;
         };
         /** OpenItemOut */
         OpenItemOut: {
@@ -14658,6 +14911,17 @@ export interface components {
              * @description Die bestellte Menge in der Einheit des Artikels («10», «2.5»).
              */
             quantity: string;
+        };
+        /**
+         * OriginalOut
+         * @description Die Mail, wie sie kam (HTML, sonst leer) – nur in einem Rahmen ohne Skript und ohne Bilder von aussen zu zeigen.
+         */
+        OriginalOut: {
+            /**
+             * Html
+             * @default
+             */
+            html: string;
         };
         /**
          * OtherIn
@@ -16863,6 +17127,153 @@ export interface components {
             field: string;
         };
         /**
+         * RestDetail
+         * @description **Eine übrige Mail, geöffnet** – gelesen aus Gmail, nichts davon wird gespeichert.
+         */
+        RestDetail: {
+            /** Id */
+            id: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** At */
+            at?: string | null;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+            /**
+             * To
+             * @default
+             */
+            to: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["RestLink"][];
+            /**
+             * Codes
+             * @default []
+             */
+            codes: string[];
+            /**
+             * Attachments
+             * @default []
+             */
+            attachments: components["schemas"]["Attachment"][];
+            /**
+             * Spam
+             * @default false
+             */
+            spam: boolean;
+            /** Keep */
+            keep?: boolean | null;
+        };
+        /**
+         * RestLink
+         * @description Ein Knopf oder Link einer Mail – mit der Domain, zu der er führt.
+         */
+        RestLink: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+            /** Host */
+            host: string;
+        };
+        /**
+         * RestMail
+         * @description Eine Zeile unter «Übrige Mails» – sie steht nur in Gmail, nicht im ERP.
+         */
+        RestMail: {
+            /** Id */
+            id: string;
+            /**
+             * Sender
+             * @default
+             */
+            sender: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** At */
+            at?: string | null;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+        };
+        /** RestPage */
+        RestPage: {
+            /**
+             * Mails
+             * @default []
+             */
+            mails: components["schemas"]["RestMail"][];
+            /** Next */
+            next?: string | null;
+        };
+        /** RestSenderIn */
+        RestSenderIn: {
+            /**
+             * Address
+             * @description Die genaue Adresse des Absenders.
+             * @example buchhaltung@lieferant.example
+             */
+            address: string;
+            /**
+             * Keep
+             * @description true = künftig immer ins ERP, false = nie, leer = es gilt wieder die gewöhnliche Regel.
+             */
+            keep?: boolean | null;
+        };
+        /** RestTakeIn */
+        RestTakeIn: {
+            /**
+             * Always
+             * @description true = von diesem Absender künftig immer ins ERP.
+             * @default false
+             */
+            always: boolean;
+        };
+        /**
+         * RestTaken
+         * @description Wo die geholte Mail jetzt steht: ihre Nummer und der Datensatz ihres Absenders.
+         */
+        RestTaken: {
+            /** Message Id */
+            message_id: number;
+            /** Object Id */
+            object_id: number;
+        };
+        /**
          * ResultOut
          * @description Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin.
          */
@@ -17152,6 +17563,19 @@ export interface components {
              * @description Aufzählungspunkte nach den Absätzen
              */
             bullets?: string[];
+        };
+        /**
+         * SeenBy
+         * @description Eine Person, die etwas Persönliches oder Vertrauliches sieht.
+         */
+        SeenBy: {
+            /** Object Id */
+            object_id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /**
          * ServiceIn
@@ -18144,6 +18568,10 @@ export interface components {
             type?: string | null;
             /** Name */
             name?: string | null;
+            /** Personal */
+            personal?: components["schemas"]["SeenBy"][] | null;
+            /** Viewers */
+            viewers?: components["schemas"]["SeenBy"][] | null;
             /**
              * Mine
              * @default false
@@ -22792,6 +23220,241 @@ export interface operations {
             };
         };
     };
+    list_rest_api_v1_erp_messages_mailboxes__channel__rest_get: {
+        parameters: {
+            query?: {
+                /** @description true = der Spam, sonst das Übrige. */
+                spam?: boolean;
+                /** @description Suchwörter, wie in Gmail. */
+                q?: string;
+                /** @description Die nächste Seite (`next` der vorigen). */
+                page?: string | null;
+            };
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OriginalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rest_attachment_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__attachments__index__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__take_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+                gmail_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestTakeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestTaken"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_sender_api_v1_erp_messages_mailboxes__channel__senders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestSenderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_original_api_v1_erp_messages__message_id__original_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OriginalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_channels_api_v1_erp_messages_channels_get: {
         parameters: {
             query?: never;
@@ -22853,7 +23516,10 @@ export interface operations {
     mailboxes_api_v1_erp_messages_mailboxes_get: {
         parameters: {
             query?: {
+                /** @description Objektnummer einer eigenen Gesellschaft. */
                 company?: number | null;
+                /** @description Objektnummer der Person – nur die eigene. */
+                person?: number | null;
             };
             header?: never;
             path?: never;
@@ -23058,6 +23724,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_message_api_v1_erp_messages__message_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_message_api_v1_erp_messages__message_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

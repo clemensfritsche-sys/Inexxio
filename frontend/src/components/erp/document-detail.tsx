@@ -19,7 +19,7 @@ import { LANGUAGES, type Language } from '@/lib/languages';
 import { DocumentDeleted, DocumentOverview } from '@/components/erp/document-overview';
 import { DocumentTiles, RefChips, mimeIcon } from '@/components/erp/documents';
 import { TodoTiles } from '@/components/erp/overview-ui';
-import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
+import { LOCK_TIP, LockButton, LockMark, LockPeople, OpenForAll } from '@/components/erp/lock';
 import type { DocumentDetail as Doc, Todo } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
@@ -265,7 +265,12 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
   return (
     <LockCard button={<LockButton value={doc.viewers ? people : null} me={null} size={44}
       onChange={(v) => onChange(v === null ? null : [])} />}>
-      {doc.viewers && <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />}
+      {doc.viewers && (
+        <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 8, justifyItems: 'start' }}>
+          <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />
+          <OpenForAll onOpen={() => onChange(null)} />
+        </div>
+      )}
     </LockCard>
   );
 }

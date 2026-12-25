@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..domain import communication as _domain
 from .money import InvoiceIn
+from .step import SeenBy
 
 
 class PersonRef(BaseModel):
@@ -223,6 +224,9 @@ class MessageHit(BaseModel):
     at: datetime
     subject: Optional[str] = None
     snippet: str = ""
+    #: Persönlich (nur diese Personen) und vertraulich (das Schloss) – das Zeichen vor der Zeile; ``None``: für alle.
+    personal: Optional[list[SeenBy]] = None
+    viewers: Optional[list[SeenBy]] = None
 
 
 class OpenIn(BaseModel):
