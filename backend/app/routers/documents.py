@@ -25,7 +25,7 @@ from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal, paper_pdf,
                         people, reading, record_labels, signing, sites)
-from ..services import conformity, pages, pieces, requirements as reqs, translating, unsent
+from ..services import conformity, pages, pieces, requirements as reqs, step_documents, translating, unsent
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
@@ -379,7 +379,9 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
     freigegeben hat, und der Admin (``services/viewers``)."""
     doc = docs.readable(db, object_id, user)
-    if data.viewers is not None and (why := conformity.lock_problem(db, doc)) is not None:
+    docs.hold(db, [doc.object_id])
+    if data.viewers is not None and (
+            why := conformity.lock_problem(db, doc) or step_documents.lock_problem(db, doc)) is not None:
         raise Invalid(why, field="viewers")
     lock.change(db, doc, data.viewers, user)
     db.flush()

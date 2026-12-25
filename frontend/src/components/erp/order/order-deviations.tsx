@@ -239,6 +239,7 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
         <strong>Neue Fassung <IdentText text={p.version_nr} /></strong>{` ${p.name}`}{data.version_nr && <IdentText text={` – dieser Auftrag läuft nach ${data.version_nr}.`} />}
       </span>
       <Quiet>Grund: {p.reason}{p.checks_changed ? ' | die Prüfungen sind anders' : ''}</Quiet>
+      {p.documents_only && <Quiet>Nur die Unterlagen sind anders. Was erledigt ist, bleibt erledigt, und abschliessen geht auch ohne Entscheid.</Quiet>}
       <Steady>
         {p.may_adopt && (
           <ActionButton icon={Check} label="Übernehmen" tone="primary" height={ACT_H.main} disabled={act.busy}

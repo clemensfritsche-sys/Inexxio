@@ -158,6 +158,14 @@ def by_object_id(db: Session, object_id: int) -> Document:
     return doc
 
 
+def hold(db: Session, object_ids: Iterable[int]) -> list[Document]:
+    """►► **Diese Dokumente festhalten** ◄◄ – ihre Zeilen, frisch gelesen, bis zum Ende der Anfrage. Wer löscht, ablöst, das
+    Schloss setzt oder einfriert, tut es nacheinander: sonst sähe keiner von zweien, was der andere gerade tut."""
+    db.flush()
+    return (db.query(Document).filter(Document.object_id.in_(set(object_ids))).order_by(Document.id)
+            .with_for_update(key_share=True).populate_existing().all())
+
+
 def readable(db: Session, object_id: int, viewer: UserProfile) -> Document:
     """Ein Dokument, das ``viewer`` sehen darf – sonst 404 (wer es nicht sehen darf, erfährt
     auch nicht, dass es es gibt)."""
@@ -297,6 +305,9 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/webp"
     said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
     found = file_text.kind(raw)
+    # Eine Tonaufnahme steckt oft in derselben Hülle wie ein Video – sagt der Absender Ton, ist es Ton.
+    if said.startswith("audio/") and found in (file_text.MP4, file_text.MOV):
+        return said
     # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
     if found and (found != file_text.ZIP or said in _VAGUE):
         return found
@@ -469,6 +480,7 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
     ist; das Original hängt danach am Scan, wie die alte AGB an der neuen (Regel 4). Wer die
     Referenz am Original wieder entfernt, hat es rückgängig gemacht – gemerkt wird nichts."""
     old = readable(db, old_object_id, actor)
+    hold(db, [old.object_id, new.object_id])
     frozen = frozen_problem(db, old)
     if frozen:
         raise Conflict(frozen, field="replaces")
@@ -540,6 +552,7 @@ def delete(db: Session, doc: Document, reason: str, actor: UserProfile) -> None:
     """►►► **Löschen – nur, was nirgends hängt (Regel 8).** ◄◄◄ Die Datei und alles Gelesene
     sind danach weg, auch die Unterschriftsbilder; der Datensatz bleibt im Feed mit Art, Name,
     wer, wann und Grund. Offene Links zeigen «nicht mehr verfügbar»."""
+    hold(db, [doc.object_id])
     problem = delete_problem(db, doc)
     if problem:
         raise Conflict(problem)

@@ -88,7 +88,22 @@
   «Verrechnen?» → Position, 0 = Kulanz);
 - **die Fassung einer Vorlage, die Prüfpunkte ändert, gilt erst mit der zweiten Person** (T9, `templates.confirm`),
   eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst
-  behalten mit Grund (R24) – `services/checking`, Migration 237, `PROCESS_CORE.md`
+  behalten mit Grund (R24); ändert sie nur Unterlagen, geht übernehmen immer, und der Schluss wartet nicht auf den Entscheid – `services/checking`, Migration 237, `PROCESS_CORE.md`
+
+## Unterlagen am Schritt
+
+- **Ein Schritt der Vorlage trägt Unterlagen** (`content.steps.<i>.documents`, höchstens `template.DOCS_MAX`): PDF, Bild, 3D-Modell, Video als
+  MP4, gesucht oder neu abgelegt; sie gelten für jeden Auftrag dieser Vorlage – `services/step_documents`, `template/template-documents`;
+- **geprüft wird beim Freigeben** (`step_documents.assert_release`): vorhanden, nicht gelöscht, nicht vertraulich, ein Video nur als MP4; dann hängt
+  das Dokument an der Vorlage. Ein Entwurf bindet nichts. Was in einer freigegebenen Fassung steht, auch in einer alten, wird **nie gelöscht,
+  abgelöst oder vertraulich**: eine neue Zeichnung ist eine neue Fassung. Freigeben, Löschen, Ablösen und Schloss warten aufeinander
+  (`documents.hold`);
+- **am Auftrag** (`order/order-documents`) je Unterlage ein grosser Knopf unter der Anleitung, nach der Fassung, nach der der Auftrag läuft, auch bei
+  verschlossenem Auftrag; ein Tipp öffnet sie gleich dort, geholt wird erst dann (über `GET /erp/documents/{nr}`: Recht, Schloss, `document.read`).
+  Beim PDF dazu «Ganzes PDF öffnen». Ist eine Unterlage nachträglich vertraulich (privater Teil), steht nur ihre Nummer da;
+- daneben das **3D-Modell der Artikelfassung, die gebaut wird** (`content.step` je Stück, mit Fassungsnummer), abgeleitet;
+- **nur Unterlagen anders** (`template.only_documents_differ`, der ganze Inhalt beider Fassungen in heutiger Form): die Frage bleibt am Auftrag stehen,
+  still übernommen wird nichts, aber sie sperrt weder das Übernehmen (`checking.adopt_problem`) noch den Schluss (`checking.proposal_holds`).
 
 ## E12 – Womit
 
