@@ -16,16 +16,19 @@
  * **Gefiltert wird am Server** (`HistoryFilter`: Alles, Nachrichten, Dokumente, Änderungen) – geblättert
  * wird nur durch, was gezeigt wird. Der Abgleich des Postfachs (alle fünf Minuten eine Zeile) steht nie da.
  *
- * **Er bleibt kurz**: die zehn jüngsten stehen da, «Ältere zeigen» öffnet den Rest und lädt weiter. Was geladen
- * ist, steht im Baum – ein Sprung zu einer Nachricht öffnet es selbst (`detail-frame.useFold`, `lib/jump`).
+ * **Er bleibt kurz**: die fünf jüngsten stehen da, dazu Geplantes und **alles, was auf eine Antwort wartet, egal wie alt**
+ * (`history-shown.shownKeys`, U97). «Ältere zeigen» öffnet den Rest und lädt weiter. Was geladen ist, steht im Baum – ein
+ * Sprung zu einer Nachricht öffnet es selbst (`lib/jump.UNFOLD`).
  */
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FileText, History as HistoryIcon, PenLine, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
-import { onSought, sought } from '@/lib/jump';
+import { shownKeys, waitsFurther } from '@/lib/history-shown';
+import { UNFOLD, onSought, sought } from '@/lib/jump';
 import { qk } from '@/lib/queries';
+import { useTodoAt } from '@/lib/todo';
 import { formatWhen, whenDay, whenTime, whenTitle } from '@/lib/when';
 import { ObjId } from '@/components/erp/obj-id';
 import { IdentText } from '@/components/erp/ident-text';
@@ -33,7 +36,7 @@ import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Entry, MessageRow, SendingRow, type Sending } from '@/components/erp/communication/timeline';
 import { Pinned } from '@/components/erp/pinned';
 import { NoteLine } from '@/components/erp/note-line';
-import { Card, useFold } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -149,30 +152,44 @@ export function HistoryCard({ objectId, children }: { objectId: number; children
   const want = useSyncExternalStore(onSought, sought, () => null);
   useEffect(() => { if (want?.startsWith('message:')) setKind('message'); }, [want]);
   return (
-    <Card title="Verlauf" icon={HistoryIcon} jump wide right={<HistoryFilter kind={kind} onChange={setKind} />}
-      fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}>
+    <Card title="Verlauf" icon={HistoryIcon} jump wide todo={{ part: 'kommunikation', objectId }} right={<HistoryFilter kind={kind} onChange={setKind} />}
+      fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['kommunikation', 'handgriffe'] }}>
       {children ? children(kind) : <><NoteLine objectId={objectId} /><History objectId={objectId} kind={kind} /></>}
     </Card>
   );
 }
 
-/** So viele Einträge stehen von Anfang an da. */
-const FIRST = 10;
-
 const dayOf = (e: HistoryEntry) => (e.message?.planned ? 'Geplant' : whenDay(e.at));
 
-/** Die Einträge je Tag – `after` ist der Tag, der darüber schon steht. */
-function Days({ entries, after, row }: { entries: HistoryEntry[]; after?: string; row: (e: HistoryEntry) => ReactNode }) {
+/** Ein Eintrag mit seiner Adresse (`data-entry`); ein verborgener öffnet auf den Sprung zu ihm. */
+function Slot({ id, hidden, onUnfold, children }: { id: string; hidden: boolean; onUnfold: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tell = useRef(onUnfold);
+  tell.current = onUnfold;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !hidden) return undefined;
+    const unfold = () => tell.current();
+    el.addEventListener(UNFOLD, unfold);
+    return () => el.removeEventListener(UNFOLD, unfold);
+  }, [hidden]);
+  return <div ref={ref} data-entry={id} data-fold={hidden ? 'closed' : undefined} hidden={hidden}>{children}</div>;
+}
+
+/** Die Einträge je Tag; ein Tag, von dem nichts dasteht, steht auch nicht da. */
+function Days({ entries, shown, onUnfold, row }: {
+  entries: HistoryEntry[]; shown: ReadonlySet<string> | null; onUnfold: () => void; row: (e: HistoryEntry) => ReactNode;
+}) {
   const days: { label: string; of: HistoryEntry[] }[] = [];
   for (const e of entries) {
     const label = dayOf(e);
     if (days[days.length - 1]?.label === label) days[days.length - 1].of.push(e); else days.push({ label, of: [e] });
   }
-  return days.map((d, i) => (
-    <div key={d.of[0].key} className="erp-evs">
-      {(i > 0 || d.label !== after) && <div className="erp-day">{d.label}</div>}
-      {/* Die Adresse des Eintrags (`data-entry`). */}
-      {d.of.map((e) => <div key={e.key} data-entry={e.key}>{row(e)}</div>)}
+  const off = (e: HistoryEntry) => !!shown && !shown.has(e.key);
+  return days.map((d) => (
+    <div key={d.of[0].key} className="erp-evs" hidden={d.of.every(off)}>
+      <div className="erp-day">{d.label}</div>
+      {d.of.map((e) => <Slot key={e.key} id={e.key} hidden={off(e)} onUnfold={onUnfold}>{row(e)}</Slot>)}
     </div>
   ));
 }
@@ -187,30 +204,32 @@ export function History({ objectId, mirror = true, onReply, onDone, sending, kin
   sending?: Sending | null;
 }) {
   const q = useHistory(objectId, kind);
-  const rest = useFold<HTMLDivElement>(false);
+  const [all, setAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
   const entries = q.data ? entriesOf(q.data.pages) : [];
   // Eine gesuchte Nachricht, die noch auf keiner geladenen Seite steht: weiter zurück, bis sie da ist.
   const want = useSyncExternalStore(onSought, sought, () => null);
   const { hasNextPage, isFetching, fetchNextPage } = q;
   const missing = !!want?.startsWith('message:') && kind === 'message' && !entries.some((e) => e.message && `message:${e.message.id}` === want);
-  useEffect(() => { if (missing && hasNextPage && !isFetching) void fetchNextPage(); }, [missing, hasNextPage, isFetching, fetchNextPage]);
+  // Wartet eine ältere Nachricht auf Antwort, als geladen ist: weiter zurück, bis sie dasteht.
+  const waiting = useTodoAt('kommunikation', objectId);
+  const further = missing || (!mirror && (kind === 'message' || kind === null) && waitsFurther(entries, waiting));
+  useEffect(() => { if (further && hasNextPage && !isFetching) void fetchNextPage(); }, [further, hasNextPage, isFetching, fetchNextPage]);
   const row = (e: HistoryEntry) => (e.message
     ? <MessageRow m={e.message} at={objectId} mirror={mirror} onReply={onReply} onDone={onDone} />
     : e.document ? <DocumentRow e={e} /> : e.change ? <ChangeRow c={e.change} at={e.at} /> : null);
-  const first = entries.slice(0, FIRST);
-  const older = entries.slice(FIRST);
+  const shown = all ? null : shownKeys(entries, !mirror);
   return (
     <div className="erp-hist">
       <Pinned objectId={objectId} />
       {sending && <SendingRow s={sending} />}
       {!q.data ? (q.error ? <ErrorText msg={q.error.message || 'Konnte nicht geladen werden.'} /> : <Skeleton rows={3} label="Verlauf wird geladen" />) : <>
         {!entries.length && !sending && <Quiet>{FILTERS.find((f) => f.kind === kind)?.none}</Quiet>}
-        <Days entries={first} row={row} />
-        <div ref={rest.ref} data-fold={rest.open ? 'open' : 'closed'} hidden={!rest.open} tabIndex={-1} style={{ outline: 'none' }}>
-          <Days entries={older} after={first.length ? dayOf(first[first.length - 1]) : undefined} row={row} />
+        <div ref={list} tabIndex={-1} style={{ outline: 'none' }}>
+          <Days entries={entries} shown={shown} onUnfold={() => setAll(true)} row={row} />
         </div>
-        {!rest.open && (older.length > 0 || q.hasNextPage)
-          ? <button type="button" className="erp-actbtn erp-actbtn-neutral erp-ev-more" onClick={() => { rest.toggle(); requestAnimationFrame(() => rest.ref.current?.focus({ preventScroll: true })); }}>Ältere zeigen</button>
+        {shown && (shown.size < entries.length || q.hasNextPage)
+          ? <button type="button" className="erp-actbtn erp-actbtn-neutral erp-ev-more" onClick={() => { setAll(true); list.current?.focus({ preventScroll: true }); }}>Ältere zeigen</button>
           : q.hasNextPage && <MoreButton noun="Ältere" busy={q.isFetchingNextPage} onMore={() => void q.fetchNextPage()} />}
       </>}
     </div>

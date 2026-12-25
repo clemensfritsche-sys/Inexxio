@@ -190,8 +190,9 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   - **Foto:** **genau eine schwarze Kachel** (`Card dark`, der Überblick) mit einem echten Bild (`public/brand/
     ueberblick-stahlbau-<Prüfsumme>.webp`, neue Fassung = neuer Name) unter einem dunklen Schleier, darauf Felder aus Glas
     (`.erp-go`). Text darauf ist weiss oder Grau-200.
-  - **Glas** gibt es im ERP nur an zwei Orten: diese Felder und die Sprungleiste der Kachelseite (`.erp-glassnav`, klebt oben,
-    der Inhalt gleitet darunter durch). Ohne Unterstützung des Browsers ist die Leiste fast deckend weiss.
+  - **Glas** gibt es im ERP nur auf diesen Feldern. Die Sprungleiste der Kachelseite (`.erp-jumpbar`) klebt oben und ist
+    deckend weiss wie der Kopf darüber, unten eine Haarlinie.
+  - **Das rote Zeichen und «Nehmen»** stehen in der Titelzeile gleich nach dem Titel (`Card todo`), nie an einer Ecke.
   - Nebeneinander in `TileRow` («5-7», «7-5», «8-4», «4-8», «6-6», «4-4-4»; ohne Angabe eine Spalte, schmal untereinander),
     mehrere in einer Spalte `TileStack`; ein Bereichstitel `SectionSep` (28 px) mit Symbol über seinen Kacheln. Gestrichelt
     (`Card dashed`), wo etwas fehlt und angeboten wird.

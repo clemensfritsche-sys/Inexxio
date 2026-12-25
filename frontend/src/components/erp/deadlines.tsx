@@ -12,7 +12,7 @@ import { lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
 import { useCapture } from '@/components/erp/capture/capture-context';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
@@ -49,20 +49,18 @@ export function Deadlines({ objectId, start = {}, piece = false, called }: {
   const rows = q.data ?? [];
   if (!rows.length && !next.data?.until) return null;
   return (
-    <Card title="Fristen" icon={CalendarClock} jump
+    <Card title="Fristen" icon={CalendarClock} jump todo={{ part: 'fristen', objectId }}
       info={piece ? 'Aus den Dokumenten mit «gültig bis». Das jüngste jeder Art zählt: ein neues Zeugnis löst das alte von selbst ab.'
         : 'Aus den Dokumenten mit «gültig bis». Jedes zählt für sich, bis jemand sagt, welches neue Papier es ablöst.'}>
-      <TodoAt part="fristen" objectId={objectId}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {rows.map((d) => <Row key={d.document} d={d} thing={objectId} start={start} called={called} />)}
-          {next.data?.until && (
-            <Quiet>
-              Würde heute geprüft: gültig bis {day(next.data.until)}
-              {next.data.at_meter != null ? ` oder bis Zählerstand ${Number(next.data.at_meter)}` : ''} (Prüfintervall des Artikels).
-            </Quiet>
-          )}
-        </div>
-      </TodoAt>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {rows.map((d) => <Row key={d.document} d={d} thing={objectId} start={start} called={called} />)}
+        {next.data?.until && (
+          <Quiet>
+            Würde heute geprüft: gültig bis {day(next.data.until)}
+            {next.data.at_meter != null ? ` oder bis Zählerstand ${Number(next.data.at_meter)}` : ''} (Prüfintervall des Artikels).
+          </Quiet>
+        )}
+      </div>
     </Card>
   );
 }

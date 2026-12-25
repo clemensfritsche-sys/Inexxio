@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calls, files, jsx, parse } from './lib/source.mjs';
+import { calls, files, jsx, parse, ts } from './lib/source.mjs';
 
 const HOME = 'components/erp/detail-frame.tsx';
 const NEVER = ['components/erp/feed-panel.tsx', 'components/erp/now.tsx'];
@@ -53,4 +53,15 @@ test('B32: «Loslassen» steht, wo «Nehmen» steht, und in «Jetzt» – sonst 
   assert.deepEqual(bad, []);
   assert.equal(calls(parse(HOME), (s) => s.endsWith('.letGo')).length, 1);
   assert.equal(letGoOutside('components/erp/feed-panel.tsx', parse('api.letGo();', { text: true })).length, 1);
+});
+
+/** ►► **«Nehmen» schwebt nie** (U97): `TodoAt` ist das Zeichen in der Titelzeile, keine Hülle um etwas; eine Kachel nennt ihre
+ *  Stelle selbst (`Card todo`). Bug-Form: eine Hülle mit dem Zeichen an der Ecke, über dem Inhalt. ◄◄ */
+const wraps = (sf) => jsx(sf, 'TodoAt').filter((n) => n.parent?.kind === ts.SyntaxKind.JsxElement && n.parent.openingElement === n).length;
+
+test('U97: das Zeichen steht in der Titelzeile, nie als Hülle um die Sache', () => {
+  const bad = files('components').filter((f) => f.endsWith('.tsx') && wraps(parse(f)));
+  assert.deepEqual(bad, []);
+  assert.equal(wraps(parse('const X = () => <TodoAt part="a" objectId={1}><b /></TodoAt>;', { text: true })), 1);
+  assert.equal(wraps(parse('const X = () => <TodoAt part="a" objectId={1} />;', { text: true })), 0);
 });

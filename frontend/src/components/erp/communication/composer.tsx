@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Phone, Reply, Send, Sparkles, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Phone, Reply, Send, Sparkles, UserRoundPlus, X } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
@@ -10,21 +10,22 @@ import { useOutside } from '@/lib/use-outside';
 import type { Message, MessageChannel, MessageIn } from '@/types';
 import { notify } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
-import { Sending } from '@/components/erp/communication/timeline';
+import { Sending, titleOf } from '@/components/erp/communication/timeline';
 import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import { MailSign } from '@/components/erp/communication/sign';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { settleProposal } from '@/lib/assistant';
 import { errorText, useAction } from '@/lib/use-action';
-import { MAIL_OFFERED, paperBody, staysHome, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
+import { MAIL_OFFERED, PAPER_WORDS, paperBody, staysHome, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
 import { greetingFor, openGap, takeAsk, withoutGreeting } from '@/lib/mail-draft';
 import { useNarrow } from '@/lib/use-narrow';
 import { ComposeFrame } from '@/components/erp/communication/compose-frame';
-import { SEP } from '@/lib/words';
+import { signOf } from '@/lib/mail-sign';
+import { SEP, joined } from '@/lib/words';
 import { addDays, today, when, whenTitle } from '@/lib/when';
 import { LATER, dayAt, isExact, laterAt, laterDay } from '@/lib/later';
 import { DayField } from '@/components/form/field';
@@ -42,14 +43,13 @@ function ComposerRow({ label, children }: { label: string; children: ReactNode }
 }
 
 /** ►►► **Senden ist ein Symbol – wie in jedem Chat.** ◄◄◄ Was er tut, steht im Hover; was
- *  noch fehlt, ebenso (gesperrt, mit Grund). Wartet eine Mail ihre drei Sekunden, ist er
- *  gesperrt – «Rückgängig» steht an der Mail selbst, im Verlauf. */
-function SendButton({ mode, verb, problem, busy, held }: {
-  mode: Mode; verb: string; problem: string | null; busy: boolean; held: boolean;
+ *  noch fehlt, ebenso (gesperrt, mit Grund). */
+function SendButton({ mode, verb, problem, busy }: {
+  mode: Mode; verb: string; problem: string | null; busy: boolean;
 }) {
   const Icon = mode === 'internal' ? MessagesSquare : mode === 'phone' ? Check : Send;
-  const off = held || busy || !!problem;
-  const tip = held ? 'Wird gesendet …' : problem ?? verb;
+  const off = busy || !!problem;
+  const tip = problem ?? verb;
   return (
     // Die Blase hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
     <span data-tip={tip} style={{ display: 'inline-flex' }}>
@@ -256,6 +256,8 @@ function Fields(p: {
     setLater, setDayOff, incoming, setIncoming, delivery, spread, setDelivery } = p;
   // Rundschreiben und Newsletter gehen an jede Person einzeln – ohne Cc und Bcc.
   const single = mode === 'email' && delivery !== 'mail';
+  /** Intern: das Feld «Frage an» steht da. An einer Antwort («ändern») gleich. */
+  const [asking, setAsking] = useState(fixed);
   const chip = (x: Person) => <span style={{ flex: 1, minWidth: 0 }}>
     <span style={CHIP}><span className="truncate">{x.name}</span></span></span>;
   // Wer beantwortet wird, lässt sich nicht entfernen – nur zwischen «An» und «Cc» schieben.
@@ -264,8 +266,13 @@ function Fields(p: {
   const contact = (
     <People value={to} onChange={setTo} locked={locked}
       onMove={mode === 'email' ? toCc : undefined} moveTip="Ins «Cc» schieben"
-      staff={mode === 'internal'}
-      placeholder={mode !== 'internal' ? 'Name eintippen' : later ? SELF : 'Kollegin oder Kollege – leer lassen für eine Notiz'} />
+      staff={mode === 'internal'} autoFocus={asking && !to.length} onLeave={() => setAsking(false)}
+      placeholder="Name eintippen" />
+  );
+  // ►► **Intern beginnt als Notiz** (U97): wer jemanden fragen will, holt das Feld dazu – leer verlassen klappt es zu. ◄◄
+  const askSomeone = mode === 'internal' && !asking && !to.length && (
+    <button type="button" className="erp-linkbtn" onClick={() => setAsking(true)}
+      data-tip="Die Person bekommt eine Aufgabe, keine Mail."><UserRoundPlus size={14} aria-hidden /> Jemanden fragen</button>
   );
   // ►►► Ein Anruf hat immer genau zwei: mich und die Person dieses Datensatzes. ◄◄◄ Wählbar
   // ist nur die Richtung – wer hat wen angerufen?
@@ -285,7 +292,7 @@ function Fields(p: {
           <ComposerRow label="Von"><From mails={mails} value={channel} onChange={setChannel} me={me} /></ComposerRow>
         )}
         {mode === 'phone' && <ComposerRow label="Von">{chip(incoming ? person : me)}{swap}</ComposerRow>}
-        <ComposerRow label={single ? 'Einzeln an' : 'An'}>
+        {askSomeone ? fixed && <div style={{ padding: '7px 0' }}>{askSomeone}</div> : <ComposerRow label={mode === 'internal' ? 'Frage an' : single ? 'Einzeln an' : 'An'}>
           {mode === 'phone' ? chip(incoming ? me : person) : contact}
           {/* Cc und Bcc wie in Gmail: ein Klick klappt das Feld auf, leer verlassen klappt es zu. */}
           {mode === 'email' && !single && (!showCc || !showBcc) && (
@@ -298,7 +305,7 @@ function Fields(p: {
                 onClick={() => setShowBcc(true)} style={link}>Bcc</button>}
             </span>
           )}
-        </ComposerRow>
+        </ComposerRow>}
         {mode === 'email' && !single && showCc && (
           <ComposerRow label="Cc"><People value={cc} onChange={setCc} locked={locked} onMove={toTo}
             moveTip="Ins «An» schieben" autoFocus={!cc.length} onLeave={() => setShowCc(false)} /></ComposerRow>
@@ -316,6 +323,7 @@ function Fields(p: {
               style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1,
                 minWidth: 0, background: 'transparent', minHeight: 28 }} />
             <datalist id="msg-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>
+            {askSomeone}
           </ComposerRow>
         )}
         {later !== null && <LaterRow mode={mode} later={later} setLater={setLater} setDayOff={setDayOff} />}
@@ -415,7 +423,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [open, setOpen] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Die Mail, die gleich hinausgeht – mit allem, was «Rückgängig» wiederherstellt.
-  const [held, setHeld] = useState<Draft | null>(null);
+  const [held, setHeld] = useState<{ draft: Draft; row: Omit<Sending, 'left' | 'undo'> } | null>(null);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; payload: MessageIn; handgriff?: number } | null>(null);
   const sent = useRef(onSent);
   sent.current = onSent;
@@ -474,6 +482,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       // «Schreiben» aus der Liste: die Eingabe geht auf, wie sie ist.
       if (!m && takeAsk(person.object_id)) { setOpen(true); setTimeout(() => jumpTo(textRef.current, 'nearest'), 0); }
       if (!m) return;
+      flushRef.current();           // was noch wartet, geht jetzt – «Rückgängig» überschriebe sonst diesen Entwurf
       setEdit(false); setError(null); setOpen(true);
       round.current += 1;
       const cc = m.cc ?? [];
@@ -495,6 +504,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!target) return;
     // Die stille Vorbelegung beim Öffnen weicht einem Entwurf, der eben hierher gelegt wurde.
     if (target.quiet && open) return;
+    flushRef.current();
     const m = target.m;
     const asked = MODE_OF[m.channel.kind] ?? 'email';
     const next = asked === 'email' ? firstMode(person) : asked;
@@ -564,7 +574,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
    *  eine Erinnerung an mich. */
   const isNote = mode === 'internal' && !to.length && !later;
   const verb = mode === 'phone' ? 'Anruf festhalten'
-    : mode === 'internal' ? (isNote ? 'Notiz speichern' : later ? 'Erinnerung setzen' : 'Speichern')
+    : mode === 'internal' ? (isNote ? 'Notiz speichern' : !later ? 'Frage stellen' : to.length ? 'Später fragen' : 'Erinnerung setzen')
       : later ? 'Später senden'
         : kind === 'mail' ? (invoice ? 'Freigeben und senden' : 'Senden') : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
@@ -623,7 +633,14 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       if (handgriff) settleProposal(handgriff);
       sent.current();
       return true;
-    }, () => { if (draft) restore(draft); });
+    }, (e) => {
+      if (!draft) return;
+      // Inzwischen steht schon etwas Neues in der Eingabe: das bleibt, der gescheiterte Text steht in der Meldung.
+      if (now.current.body.trim()) {
+        notify(`Nachricht «${payload.subject ?? ''}» wurde NICHT gespeichert (${errorText(e, 'Unbekannter Fehler')}). `
+          + `Text: ${payload.body}`, Date.now(), { sticky: true });
+      } else restore(draft);
+    });
     return ok ?? false;
   };
 
@@ -634,7 +651,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!p) return;
     clearTimeout(p.timer);
     pending.current = null;
-    const draft = held ?? undefined;
+    const draft = held?.draft;
     setHeld(null);
     void post(p.payload, draft, p.handgriff);
   };
@@ -700,9 +717,18 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     // ►►► Jede Nachricht wartet drei Sekunden – Mail, Anruf, Intern; «Rückgängig» holt
     // sie genau so zurück. Eine Regel für alle Wege. ◄◄◄
     const kept = draft;
+    // Wie sie danach dasteht – festgehalten, bevor die Eingabe leer ist (sonst stünde dort das Postfach des Hauses, U97).
+    const row = {
+      title: titleOf({ kind: isNote ? 'note' : mode, ours: !calledIn,
+        topic: bare(theSubject) || (carries && invoice ? invoice.word ?? PAPER_WORDS[invoice.paper ?? 'invoice'] : '') }),
+      body, from: calledIn ? person.name : joined([channel.mail && !channel.personal ? channel.name : null, me.name]),
+      to: mode === 'phone' ? '' : to.length > 3 ? `${to.length} Personen` : to.map((p) => p.name).join(', '),
+      sign: apart ? { word: 'Persönlich', tip: 'Im ERP sehen sie nur die Beteiligten, auch kein weiterer Admin' } : signOf({ viewers }, me.object_id),
+      internal: mode === 'internal', verb: mode === 'email' ? 'wird gesendet' : 'wird gespeichert',
+    };
     clear();
     setError(null);
-    setHeld(kept);
+    setHeld({ draft: kept, row });
     pending.current = { payload, handgriff: kept.handgriff, timer: setTimeout(() => flushRef.current(), UNDO_MS) };
   };
   // Die Sekunden an der wartenden Mail – sie steht im Verlauf, nicht hier.
@@ -719,9 +745,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!p || !held) return;
     clearTimeout(p.timer);
     pending.current = null;
-    restore(held);
+    restore(held.draft);
     setHeld(null);
-    // Erst nach dem Rendern: solange die Eingabe gesperrt ist, nimmt sie keinen Fokus.
+    // Erst nach dem Rendern: die Eingabe steht dann wieder offen da.
     setTimeout(() => textRef.current?.focus(), 0);
   };
   const undoRef = useRef(undo);
@@ -729,12 +755,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const sendingRef = useRef(onSending);
   sendingRef.current = onSending;
   useEffect(() => {
-    sendingRef.current(held ? {
-      topic: held.reply ? held.reply.topic : bare(held.subject), body: held.body,
-      to: held.mode === 'phone' ? '' : held.to.map((p) => p.name).join(', '), left,
-      undo: () => undoRef.current(), internal: held.mode === 'internal',
-      verb: held.mode === 'email' ? 'wird gesendet' : 'wird gespeichert',
-    } : null);
+    sendingRef.current(held ? { ...held.row, left, undo: () => undoRef.current() } : null);
   }, [held, left]);
   useEffect(() => () => sendingRef.current(null), []);
   useEffect(() => { if (open) textRef.current?.focus(); }, [open]);
@@ -746,8 +767,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     // Nur die Anrede, die von selbst kam, ist kein Entwurf.
     if (to.length === 1 && !withoutGreeting(body, to[0].name, hello).trim()) patch({ body: '' });
   };
-  if (!open && (narrow || (!body && !held))) {
-    const hint = held ? 'Wird gesendet …' : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
+  if (!open && (narrow || !body)) {
+    const hint = held ? (held.row.verb === 'wird gesendet' ? 'Wird gesendet …' : 'Wird gespeichert …') : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
     return (
       <button type="button" data-compose="" disabled={!!held} onClick={() => setOpen(true)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
@@ -757,7 +778,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           : person.email === null ? <Phone size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
         {reply && <MailSign m={reply} />}
-        {reply?.topic && <span style={{ flex: 'none', fontSize: 13, fontWeight: 600,
+        {reply?.topic && <span className="truncate" style={{ flex: '0 1 auto', minWidth: 0, fontSize: 13, fontWeight: 600,
           color: topicColor(reply.topic) }}>{reply.topic}</span>}
         <span className="truncate" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--fg-3)' }}>{hint}</span>
         <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flex: 'none',
@@ -769,13 +790,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
 
   const form = (
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !body) setOpen(false); }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
         padding: '12px 16px 14px' }}>
-      {/* Wartet eine Mail ihre drei Sekunden, ist die Eingabe gesperrt – «Rückgängig» holt
-          sie hierher zurück, und eine zweite Nachricht stünde dabei im Weg. */}
-      <fieldset disabled={!!held} style={{ display: 'block', border: 0, margin: 0, padding: 0, minWidth: 0,
-        opacity: held ? 0.5 : 1 }}>
       <ProposalLeft items={draft.lost} />
       <KindBar value={mode} onPick={pick}
         noMail={person.email === null ? `${person.name} hat keine E-Mail. Trag sie unter «Person» ein, dann geht auch eine Mail.` : null} />
@@ -833,8 +850,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; der
         // Gruss am Schluss steht darunter, ebenso änderbar (`Closing`).
         onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: greetingFor(to[0].name, hello) }); }}
-        placeholder={held ? 'Wird gesendet …' : mode === 'phone' ? 'Was wurde besprochen?'
-          : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
+        placeholder={mode === 'phone' ? 'Was wurde besprochen?'
+          : mode === 'internal' ? `${to.length ? 'Frage' : 'Notiz'} zu ${person.name}, nur intern`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
         style={{ width: '100%', border: 0, outline: 'none', resize: 'vertical', font: 'inherit',
           fontSize: 14, padding: '10px 0', minHeight: 64, background: 'transparent',
@@ -881,9 +898,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             style={{ minHeight: 36 }}>Vorheriger Text</button>
         )}
         <span style={{ flex: 1 }} />
-        <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
+        <SendButton mode={mode} verb={verb} problem={problem} busy={busy} />
       </div>
-      </fieldset>
     </form>
   );
   return (

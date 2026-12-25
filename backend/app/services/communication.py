@@ -238,6 +238,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     write(db, msg, {**roles, "about": [*roles["about"], *order,
                                        *(d.object_id for d in docs if d.object_id is not None)]},
           answers=_answered_by(db, data, actor))
+    _assert_asked(db, msg, roles["to"], actor)
     lang = sending.mail_language(db, roles["to"], docs, data.invoice)
     extra = _closed(sending.attach(db, msg, docs, roles, lang) if docs else None, data)
     _hand_to_mailbox(db, msg, roles, extra=extra, lang=lang)
@@ -404,6 +405,18 @@ def _assert_internal(db: Session, roles: dict[str, list[int]]) -> None:
     if outside:
         raise Invalid(f"Eine interne Nachricht geht nur an Mitarbeiter – "
                                         f"«{outside[0].display_name}» gehört ins «Betrifft».")
+
+
+def _assert_asked(db: Session, msg: Message, to: list[int], actor: UserProfile) -> None:
+    """**Wer intern gefragt wird, muss die Frage sehen** – stünde die Person nicht im Schloss (dem eigenen oder dem der
+    beantworteten Nachricht), bekäme sie still keine Aufgabe (``tasks.may``). Wer sich selbst erinnert, steht danach darin."""
+    if msg.channel != dc.INTERN or msg.viewers is None:
+        return
+    if actor.object_id in to and actor.object_id not in msg.viewers:
+        msg.viewers = sorted({*msg.viewers, actor.object_id})
+    left_out = [u for i, u in _people(db, to).items() if i not in msg.viewers]
+    if left_out:
+        raise Invalid(f"«{left_out[0].display_name}» sieht diese Nachricht nicht. Zuerst ins Schloss aufnehmen.", field="to")
 
 
 def _incoming_call(data: MessageIn, roles: dict[str, list[int]], actor: UserProfile

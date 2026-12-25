@@ -682,6 +682,16 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
 documents.FROZEN.append(_frozen)
 
 
+def _terms_kept(db: Session, doc: Document) -> Optional[str]:
+    """Die AGB, mit denen eine Offerte hinausging, belegen, was galt – auch wenn das Feld längst eine neue Fassung trägt."""
+    if doc.id is None or db.query(Offer.id).filter(Offer.terms_document_id == doc.id).first() is None:
+        return None
+    return f"Mit dem Dokument {objects.obj_nr(doc.object_id)} ging eine Offerte hinaus. Es belegt, welche AGB galten."
+
+
+documents.KEPT.append(_terms_kept)
+
+
 # ---------------------------------------------------------------------------
 # Was die Seite /dokument zeigt
 # ---------------------------------------------------------------------------
