@@ -274,7 +274,8 @@ DESCRIPTION = (
     f"{WHAT_MAX} Zeichen, text = Anleitung bis {TEXT_MAX} Zeichen, who = Liste von Fähigkeiten "
     f"({', '.join(competences.COMPETENCES)}), where ({', '.join(f'{k} = {w}' for k, w in WORDS['where'].items())}), "
     "sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von "
-    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}), checks = die Prüfpunkte (höchstens "
+    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}: PDF, Bild, 3D-Modell oder Video als MP4, nie "
+    "vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens "
     f"{dc.CHECKS_MAX}), je ask = Frage bis {dc.ASK_MAX} Zeichen, form "
     f"({', '.join(f'{k} = {w}' for k, w in dc.FORMS.items())}), das Soll freiwillig (ohne Soll nur festhalten): "
     "bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz "
@@ -338,6 +339,17 @@ def assert_changed(content: dict[str, Any], name: str, last_content: Optional[di
     why = same_problem(content, name, last_content, last_name, last_n)
     if why:
         raise Invalid(why, field="content")
+
+
+# ─── Nur die Unterlagen sind anders (Punkt 10, 25.12.2026) ─────────────────────────────────────────
+
+def only_documents_differ(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """►► **Unterscheiden sich zwei Fassungen höchstens in den Unterlagen ihrer Schritte?** ◄◄ – der ganze Inhalt, beide in
+    heutiger Form (``versions.cleaned``). Dann bleibt jede Tatsache am Auftrag wahr: übernehmen geht auch nach dem ersten
+    «erledigt», und der Schluss wartet nicht auf den Entscheid."""
+    def bare(content: dict[str, Any]) -> dict[str, Any]:
+        return {**content, "steps": [{**s, "documents": []} for s in steps(content)]}
+    return bare(before) == bare(after)
 
 
 # ─── Tor T9 an der Vorlage (R22: eine geänderte Prüfung bestätigt eine zweite Person) ───────────────

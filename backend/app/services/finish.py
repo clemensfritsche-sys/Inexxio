@@ -147,7 +147,7 @@ def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target:
     names = steps.names(db, {f.by for f in found})
     papers = finish_papers.papers_problem(db, order, got, seen.piece) if target == "customer" else None
     why = gates.check("T6", got.steps, got.prog, seen.piece.id, proof=proofs.unit_problem(found, seen.piece.id, names),
-                      proposal=checking.proposal(db, order, got) is not None, papers=papers)
+                      proposal=checking.proposal_holds(db, order, got), papers=papers)
     if why or target != "customer":
         return why
     return gates.check("T10", *version_args(db, seen.piece))

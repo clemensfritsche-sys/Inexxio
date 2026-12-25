@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..core import outside, signed
 from ..core.config import get_settings
+from ..domain import file_text
 from ..models import Attachment
 from ..domain.errors import Gone, Invalid, NotFound, Rejected, TooLarge, Unavailable
 from ..core import report
@@ -132,8 +133,10 @@ def size_problem(raw: bytes) -> str | None:
         return "Leere Datei"
     if len(raw) > MAX_FILE_BYTES:
         mb = len(raw) / 1024 / 1024
+        video = (file_text.kind(raw) or "").startswith("video/")
         return (f"Die Datei ist {mb:.1f} MB gross – höchstens {MAX_FILE_BYTES // 1024 // 1024} MB. "
-                "Mit «Dokument scannen» im ERP oder als komprimiertes PDF wird sie kleiner.")
+                + ("Ein Video wird kleiner, wenn es kürzer oder in 720p ist." if video
+                   else "Mit «Dokument scannen» im ERP oder als komprimiertes PDF wird sie kleiner."))
     return None
 
 

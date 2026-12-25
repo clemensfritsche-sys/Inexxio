@@ -25,6 +25,10 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 ODF = "application/vnd.oasis.opendocument."
 ZIP, HEIC, DXF, EML = "application/zip", "image/heic", "image/vnd.dxf", "message/rfc822"
+MP4, MOV = "video/mp4", "video/quicktime"
+#: Die Marke eines Videos (ISO-Datei, Byte 8 bis 11). M4A, AVIF und HEIC tragen eine eigene.
+_BRANDS = {**dict.fromkeys((b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash"), MP4),
+           b"qt  ": MOV}
 
 MAX_CHARS = 60_000
 #: So viel einer Datei wird höchstens ausgepackt – ein kleines ZIP kann Gigabytes enthalten.
@@ -46,6 +50,8 @@ def kind(raw: bytes) -> Optional[str]:
         return step.MIME
     if raw[4:8] == b"ftyp" and raw[8:12] in (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"heim", b"heis"):
         return HEIC
+    if raw[4:8] == b"ftyp" and raw[8:12] in _BRANDS:
+        return _BRANDS[raw[8:12]]
     if raw[:4] == b"PK\x03\x04":
         return _zip_kind(raw)
     return DXF if _DXF.match(raw[:4000]) else None

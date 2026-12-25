@@ -14622,7 +14622,7 @@ export interface components {
              * Documents
              * @default []
              */
-            documents: number[];
+            documents: components["schemas"]["StepDocumentOut"][];
             /** Units */
             units: components["schemas"]["UnitOut"][];
             task?: components["schemas"]["StepTaskOut"] | null;
@@ -17625,6 +17625,28 @@ export interface components {
             people?: components["schemas"]["NamedRef"][];
         };
         /**
+         * StepDocumentOut
+         * @description Eine Unterlage am Schritt, oder das 3D-Modell der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``.
+         */
+        StepDocumentOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name?: string | null;
+            /** Mime */
+            mime?: string | null;
+            /**
+             * Problem
+             * @description Warum sie sich nicht öffnet: vertraulich, gelöscht oder gibt es nicht.
+             */
+            problem?: string | null;
+            /**
+             * Version Nr
+             * @description Nur am 3D-Modell: die Fassung des Artikels («Nr-n»), die gebaut wird.
+             */
+            version_nr?: string | null;
+        };
+        /**
          * StepIn
          * @description Den STEP-Abzug eines Teils aus Onshape holen.
          */
@@ -17701,6 +17723,11 @@ export interface components {
             steps: components["schemas"]["OrderStepOut"][];
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
+            /**
+             * Models
+             * @default []
+             */
+            models: components["schemas"]["StepDocumentOut"][];
             /** Facts */
             facts: components["schemas"]["FactOut"][];
             /** Finished */
@@ -19174,7 +19201,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -19269,6 +19296,11 @@ export interface components {
             reason: string;
             /** Checks Changed */
             checks_changed: boolean;
+            /**
+             * Documents Only
+             * @default false
+             */
+            documents_only: boolean;
             /** May Adopt */
             may_adopt: boolean;
             /** Adopt Problem */

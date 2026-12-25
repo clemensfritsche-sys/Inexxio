@@ -297,6 +297,9 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/webp"
     said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
     found = file_text.kind(raw)
+    # Eine Tonaufnahme steckt oft in derselben Hülle wie ein Video – sagt der Absender Ton, ist es Ton.
+    if said.startswith("audio/") and found in (file_text.MP4, file_text.MOV):
+        return said
     # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
     if found and (found != file_text.ZIP or said in _VAGUE):
         return found

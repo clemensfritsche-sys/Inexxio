@@ -14,7 +14,7 @@ Der Stand bleibt in ``services/steps`` (``load``); hier stehen die Handlungen ru
 * **Abweichungen** (``order_deviations``): «vor der Prüfung gemacht» (von selbst), ein Prüfpunkt weg (``drop``) und
   «nicht nötig» mit Prüfpunkten bestätigt eine zweite Person (``confirm``, Tor T8); «anders gemacht» (``other``) mit
   «verrechnen?» (``bill``: eine Position – mit Preis verrechnet, 0 als Kulanz).
-* **Eine neuere Fassung** (``proposal`` · ``decide``, R24): übernehmen, solange am Auftrag nichts getan ist, sonst
+* **Eine neuere Fassung** (``proposal`` · ``decide``, R24): übernehmen, solange am Auftrag nichts getan ist oder nur Unterlagen anders sind, sonst
   die bisherige behalten mit Grund.
 
 Gespeichert wird unter ``locks.STEP`` je Auftrag; append-only.
@@ -31,10 +31,11 @@ from ..domain import checks as dc
 from ..domain import competences as comp
 from ..domain import gates, policy
 from ..domain import steps as ds
+from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.words import either
 from ..models import CheckAnswer, Order, OrderDeviation, Piece, StepFact, UserProfile, Version
-from . import objects, steps
+from . import objects, steps, versions
 
 
 def by_point(answers: Optional[list[Any]]) -> dict[int, Any]:
@@ -391,9 +392,23 @@ def proposal(db: Session, order: Order, got: steps.Loaded) -> Optional[Version]:
     return current
 
 
-def adopt_problem(got: steps.Loaded) -> Optional[str]:
-    """Warum die neue Fassung nicht übernommen werden kann – am Auftrag ist schon etwas erledigt."""
-    if ds.live(steps._as_facts(got.facts)):
+def only_documents(got: steps.Loaded, found: Version) -> bool:
+    """Ändert ``found`` gegenüber der Fassung des Auftrags nur Unterlagen (``template.only_documents_differ``)?"""
+    return got.version is not None and tpl.only_documents_differ(
+        versions.cleaned(got.version.content), versions.cleaned(found.content))
+
+
+def proposal_holds(db: Session, order: Order, got: steps.Loaded) -> bool:
+    """Hält ein offener Entscheid den Schluss an (T6)? Nur neue Unterlagen nicht – ein neues Video hält kein fertiges
+    Stück zurück; die Frage bleibt stehen."""
+    found = proposal(db, order, got)
+    return found is not None and not only_documents(got, found)
+
+
+def adopt_problem(got: steps.Loaded, found: Version) -> Optional[str]:
+    """Warum die neue Fassung ``found`` nicht übernommen werden kann – am Auftrag ist schon etwas erledigt, und sie ändert
+    mehr als die Unterlagen."""
+    if not only_documents(got, found) and ds.live(steps._as_facts(got.facts)):
         return ("Am Auftrag ist schon etwas erledigt – die neue Fassung lässt sich nicht mehr übernehmen. Behalten "
                 "Sie die bisherige (mit Grund).")
     return None
@@ -409,7 +424,7 @@ def decide(db: Session, actor: UserProfile, order: Order, adopt: bool, reason: A
         raise Conflict("Es gibt keine neuere Fassung zu entscheiden.", code="proposal")
     text = steps._reason(reason)
     if adopt:
-        why = adopt_problem(got)
+        why = adopt_problem(got, found)
         if why:
             raise Conflict(why, code="adopt")
     elif text is None:
