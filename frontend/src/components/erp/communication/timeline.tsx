@@ -388,7 +388,7 @@ export function MessageRow({ m, at, mirror, onReply, onDone }: {
         )}
         {asking === 'dismiss' && <Dismiss m={m} onClose={close} />}
         {asking === 'retract' && <Retract m={m} onClose={close} />}
-        {original && <Original id={`message-${m.id}`} load={() => api.messageOriginal(m.id)} onClose={() => setOriginal(false)} />}
+        {original && <Original id={`message-${m.id}`} load={(pictures) => api.messageOriginal(m.id, pictures)} onClose={() => setOriginal(false)} />}
       </div>
     </Entry>
   );

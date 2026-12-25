@@ -21,7 +21,7 @@ test('Felder in einem grauen Kasten stehen in `.erp-box` – dort sind sie weiss
   assert.deepEqual(bad, []);
   const bug = parse("const x = <div style={{ background: 'var(--bg-2)', padding: 12 }}><p><Field name=\"a\" /></p></div>;", { text: true });
   assert.equal(greyBoxes(bug).length, 1);
-  assert.match(read('app/globals.css'), /\.kt-input, \.kt-box \{[^}]*background-color: var\(--bg-1\);/);
+  assert.match(read('app/globals.css'), /\.erp-tiles :is\([^)]*\.erp-box[^)]*\) \{ --field-rest: var\(--bg-1\); \}/);
 });
 
 test('an der Person kommt der Lohn nach Person, Adressen und Firma', () => {

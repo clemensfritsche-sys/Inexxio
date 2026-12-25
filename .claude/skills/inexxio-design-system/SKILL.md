@@ -30,8 +30,8 @@ description: >-
 - **Status trägt sein Wort** – im ERP als Etikett (`fields.StatusBadge`), in Zeilen Punkt + Wort
   (`fields.StatusDot`). **Icons nur Lucide**, kein Emoji.
 - **ERP-Datensatz = Abschnitte wie im Konto** (`detail-frame.Card` = `.kt-sec`, weiss, keine Karte
-  in der Karte); Felder weiss mit Beschriftung in der Linie (`form/field`); Symbole schwarz, keine Farbe je Art.
-- **Jeder Datensatz ist eine Kachelseite** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50, Felder weiss,
+  in der Karte); Felder mit Beschriftung in der Linie, gefüllt grau wie die Kachel, leer weiss (`form/field`); Symbole schwarz, keine Farbe je Art.
+- **Jeder Datensatz ist eine Kachelseite** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50,
   Symbol weiss auf Schwarz vor jedem Titel, EINE schwarze Kachel mit Foto und Glasfeldern, die Sprungleiste weiss wie der Kopf.
 - **Der Verlauf ist EIN Baustein** (`history.tsx`, `timeline.Entry`) an jedem Datensatz – nie eine eigene Liste daneben.
 - **Zahlen tabellarisch** (`.ix-tnum`), Schweizer Formate, Datum nur über `lib/when.ts`.

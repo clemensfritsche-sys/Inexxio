@@ -1032,8 +1032,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}', { path: { channel, gmail_id: id } }, req);
   }
 
-  restOriginal(channel: string, id: string) {
-    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original', { path: { channel, gmail_id: id } });
+  /** Eine übrige Mail, wie sie kam; `pictures`: der Server holt auch die Bilder von aussen. */
+  restOriginal(channel: string, id: string, pictures: boolean) {
+    return this.call('get', '/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original', { path: { channel, gmail_id: id }, query: { pictures } });
   }
 
   /** Ein Anhang einer übrigen Mail als Datei – für den Entwurf eines Dokuments. */
@@ -1091,8 +1092,8 @@ class ApiClient {
   }
 
   /** Eine Mail aus dem Verlauf, wie sie kam. */
-  messageOriginal(id: number) {
-    return this.call('get', '/api/v1/erp/messages/{message_id}/original', { path: { message_id: id } });
+  messageOriginal(id: number, pictures: boolean) {
+    return this.call('get', '/api/v1/erp/messages/{message_id}/original', { path: { message_id: id }, query: { pictures } });
   }
 
   /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */

@@ -82,7 +82,7 @@ def test_nothing_of_the_old_core_is_registered():
     assert not old & (set(fields.HANDLERS) | set(dd.FIELDS))
     # E9: der Ort der Stücke meldet sich wieder an – nur der neue (``services/pieces``), kein alter
     assert all(fn.__module__ == "app.services.pieces" for fn in payroll_exit.HOLDS)
-    assert {t.name for t in tick.TASKS} == {"seal", "site", "leave", "loop", "mail", "ai", "seals", "files"}
+    assert {t.name for t in tick.TASKS} == {"seal", "site", "leave", "loop", "mail", "portrait", "ai", "seals", "files"}
     assert not (APP / "services" / "loop.py").exists()
 
 

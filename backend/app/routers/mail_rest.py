@@ -15,6 +15,8 @@ from ..services import communication as comm
 from ..services import mail_rest as svc
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
+#: Bilder von aussen nur auf Wunsch: der Absender kann sehen, dass seine Mail geöffnet wurde.
+PICTURES = Query(False, description="true = der Server holt auch die Bilder von aussen.")
 
 
 @router.get("/mailboxes/{channel}/rest", response_model=RestPage)
@@ -33,9 +35,10 @@ def read_rest(channel: str, gmail_id: str, db: Session = DB, user: UserProfile =
 
 
 @router.get("/mailboxes/{channel}/rest/{gmail_id}/original", response_model=OriginalOut)
-def rest_original(channel: str, gmail_id: str, db: Session = DB, user: UserProfile = Depends(require_employee)):
+def rest_original(channel: str, gmail_id: str, pictures: bool = PICTURES, db: Session = DB,
+                  user: UserProfile = Depends(require_employee)):
     """Eine übrige Mail, wie sie kam."""
-    return OriginalOut(html=svc.original(db, channel, gmail_id, user))
+    return svc.original(db, channel, gmail_id, user, pictures)
 
 
 @router.get("/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}")
@@ -60,9 +63,10 @@ def decide_sender(channel: str, data: RestSenderIn, db: Session = DB,
 
 
 @router.get("/{message_id}/original", response_model=OriginalOut)
-def message_original(message_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+def message_original(message_id: int, pictures: bool = PICTURES, db: Session = DB,
+                     user: UserProfile = Depends(require_employee)):
     """Eine Mail aus dem Verlauf, wie sie kam."""
-    return OriginalOut(html=svc.original_of(db, comm.readable(db, message_id, user)))
+    return svc.original_of(db, comm.readable(db, message_id, user), pictures)
 
 
 def download(raw: bytes, mime: str, name: str) -> Response:

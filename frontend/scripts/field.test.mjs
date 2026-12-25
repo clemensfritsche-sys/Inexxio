@@ -17,6 +17,9 @@
  * 3. **«Leise gefüllt, deutlich leer»** (U60) – die Linie ist eine Regel an EINER Stelle (`.kt-input`): was leer ist, sagt
  *    `useField` (`data-empty`); die kräftige Linie hält 3:1 gegen jeden hellen Grund, auf dem ein Feld steht; kein
  *    Aufrufer setzt einem Feld Rahmen oder Fläche von Hand.
+ * 4. **Weiss heisst «hier fehlt oder geschieht etwas»** (U98) – nur in der Kachel eines Datensatzes und nur gefüllt trägt ein
+ *    Feld ihr Grau; leer, abgewiesen, unter der Maus und beim Tippen ist es weiss. Bug-Form: leere Felder grau – sie sahen
+ *    gesperrt aus, und am Handy gibt es keine Maus.
  *
  *     node --test scripts/field.test.mjs
  */
@@ -180,4 +183,23 @@ test('Gegenprobe: die Wächter schlagen bei der Bug-Form an', () => {
     <Label>Name *</Label><label>Ort*</label></>;`)).length, 3);
   assert.equal(starProblems(sample(`const A = () => <><Field name="a" label="Art" required value={v} />
     <span>3 * 4</span></>;`)).length, 0);
+});
+
+/** Regel 4: was an der Fläche eines Feldes nicht stimmt – leer: gut. */
+export function restProblems(sheet) {
+  const bad = [];
+  const white = sheet.match(/:is\(\.kt-input, \.kt-box\):is\(([^{]*)\) \{ --fl: var\(--bg-1\); \}/)?.[1] ?? '';
+  for (const state of ['[data-empty]', ':placeholder-shown', "[aria-invalid='true']", ':focus']) if (!white.includes(state)) bad.push(state);
+  if (!/:is\(\.kt-input, \.kt-box\):hover \{[^}]*--fl: var\(--bg-1\)/.test(sheet)) bad.push(':hover');
+  for (const m of sheet.matchAll(/([^{}]*)\{[^}]*--field-rest: (?!var\(--bg-1\))/g)) {
+    if (!m[1].replace(/\/\*[^]*?\*\//g, '').split(',').every((s) => s.trim().startsWith('.erp-tiles '))) bad.push(`Grau ausserhalb der Kachel: ${m[1].trim()}`);
+  }
+  return bad;
+}
+test('grau ist nur ein gefülltes Feld in der Kachel eines Datensatzes', () => {
+  const sheet = read('app/globals.css');
+  assert.deepEqual(restProblems(sheet), []);
+  assert.equal(token('--field-rest'), token('--bg-1'), 'ohne Kachel weiss');
+  assert.deepEqual(restProblems(sheet.replace('):is([data-empty], ', '):is(')), ['[data-empty]']);
+  assert.equal(restProblems(`${sheet}\n.kt-card { --field-rest: var(--gray-50); }`).length, 1);
 });

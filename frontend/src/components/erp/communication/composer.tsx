@@ -789,7 +789,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   }
 
   const form = (
-    <form onSubmit={(e) => { e.preventDefault(); void send(); }}
+    <form className="erp-mail-form" onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body) setOpen(false); }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
         padding: '12px 16px 14px' }}>

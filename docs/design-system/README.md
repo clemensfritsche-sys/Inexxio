@@ -184,7 +184,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   (ab 768 px, `DetailClose`; am Handy die Wölbung oder die Zurück-Geste); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
 - **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23. und 24.12.2026: **jeder Datensatz** samt Entwurf und Lade-Form; `RecordPane tiles` ·
   `DetailBody tiles`, Klassen `.erp-tiles`, Breite 1240 px): dieselben Abschnitte (`Card`), jeder als Kachel.
-  - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Felder, Zeilen und innere Flächen (`.erp-cell`) weiss.
+  - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Zeilen und innere Flächen (`.erp-cell`) weiss, Felder nur, wo etwas
+    fehlt oder geschieht (siehe «Felder»).
   - **Schwarz:** vor jedem Titel ein Lucide-Symbol weiss auf schwarzem Kästchen (36 px, `Card icon` · `SectionSep icon` →
     `TileIcon`), auf der schwarzen Kachel umgekehrt. Gewählt in einer Reihe (`.erp-seg`, Filter) = schwarz.
   - **Foto:** **genau eine schwarze Kachel** (`Card dark`, der Überblick) mit einem echten Bild (`public/brand/
@@ -224,8 +225,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
   Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
   Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
-- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die Fläche ist weiss, die
-  Beschriftung sitzt in der oberen Linie. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
+- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die
+  Beschriftung sitzt in der oberen Linie. **Weiss heisst «hier fehlt oder geschieht etwas»** (U98): in der Kachel eines Datensatzes
+  trägt ein gefülltes Feld in Ruhe das Grau der Kachel und behält seine Linie (`--field-rest`); leer, abgewiesen, unter der Maus und
+  beim Tippen ist es weiss. Nie auch die leeren grau: das sähe gesperrt aus. In Formular, grauem Kasten, weisser Zelle, Pop-up, Konto und Website ist jedes Feld weiss. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
   schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
@@ -275,7 +278,7 @@ Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führ
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
 der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 20 px) ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 20 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
-Strich, die **Unterschrift**: **ein Bild für jede Mail** (das Zeichen weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben – `mail_layout.SIGNET`),
+Strich, die **Unterschrift**: **ein Bild in der Schräge** (ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben): aus der persönlichen Adresse das Foto der Person (`services/portrait`), sonst das Zeichen weiss auf Rot, einmal unter einer Sekunde bewegt (`mail_layout.SIGNET`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter

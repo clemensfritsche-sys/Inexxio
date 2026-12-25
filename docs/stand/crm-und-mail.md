@@ -152,8 +152,13 @@
     das Postfach einer Kollegin bringt sie nicht zurück; beim Haus der Admin.
   - **Übrige Mails** (`services/mail_rest.py`): was in Gmail liegt und nicht im ERP steht, live gelesen, **nichts gespeichert**.
     Das eigene Postfach nur die Person, das der Gesellschaft nur der Admin. Holen, «Künftig immer», «Nie», Codes kopieren,
-    Links mit ihrer Domain (lässt sie sich nicht sicher sagen, kein Link: `host_of`); Spam nur als Text. Die KI kommt nicht hin. «Original ansehen» zeigt fremdes HTML in einem Rahmen ohne
-    Skript und ohne fremde Bilder.
+    Links mit ihrer Domain (lässt sie sich nicht sicher sagen, kein Link: `host_of`); Spam nur als Text. Die KI kommt nicht hin.
+  - **«Original ansehen»** (`communication/original`, `lib/mail-original`) zeigt die Mail, wie sie kam, mit Betreff, Absender **samt
+    Adresse** und Datum, in einem Rahmen ohne Skript, der nichts von aussen lädt. Bilder, die in der Mail stecken, und unsere eigenen
+    immer; **Bilder von aussen erst mit «Bilder anzeigen»**, für diese eine Ansicht (`services/mail_pictures`, U98): der Server holt sie und legt sie ins HTML,
+    der Absender sieht, dass geöffnet wurde, nicht von wem und von wo. Er ruft nur öffentliche https-Adressen, verbindet mit der
+    geprüften IP, prüft jede Umleitung, schickt und speichert nichts; je Bild 2 MB (in der Mail 6 MB), je Mail 12 MB HTML mit jeder Fundstelle und 40 Bilder, zehn Sekunden für alle zusammen. Aus dem
+    Spam steht nur der Kopf da, auch bei einer Mail im Verlauf.
   - Wer nicht mehr im ERP arbeitet, dessen Postfach wird beim nächsten Abgleich getrennt.
 - **Gmail-Postfach je eigener Gesellschaft** (`services/mailbox.py`, Kanal `c<Objektnummer>`,
   verbindet nur ein Admin). Die Kontakt-E-Mail der
@@ -239,13 +244,16 @@
   für jede Mail (`mail_layout.as_signer`: der Name; im «Von» «Name | INEXXIO», eine automatische Mail nur «INEXXIO»,
   `sender_name`). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
-  Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
-  ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
-  weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtiger Grund, 50 px – so hoch wie
-  der Text daneben (Oberkante erste Zeile bis Grundlinie der dritten), mittig –
-  kein Profilbild, keine Initialen, nichts zu rechnen; die Form steckt im Bild, also überall gleich
-  (erzeugt von `make-assets.mjs --mail`). Ältere Mails fragen `/api/v1/mail/portrait/…` und werden
-  auf dieses Bild umgeleitet.
+  Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift
+  gehört zur Adresse** (U98, 50 px in der Schräge, Ecken 3 px, durchsichtiger Grund; die Form steckt im Bild, also überall gleich):
+  - **Aus dem persönlichen Postfach** (`u<Nummer>`, geschrieben von der Person selbst) ihr Foto: eine eigene Kopie ihres
+    Google-Profilbilds (`services/portrait`), ausgeliefert unter `/api/v1/mail/portrait/<Name>.png`. Der Takt holt sie (`portrait`), das
+    Senden nie; bis sie da ist, steht das Zeichen. Ein neues Foto (es kommt mit der nächsten Google-Anmeldung) ist eine neue Adresse,
+    alte Mails behalten ihres. Googles Buchstabenkachel gilt nicht als Foto. Wer nicht mehr zum Personal gehört, dessen Fotos löscht
+    der Takt, die alten Mails zeigen danach das Zeichen (Zwischenspeicher bis zu einem Tag).
+  - **Alles andere** (Haus, automatisch, ohne Foto) das Zeichen von INEXXIO weiss auf Rot (`mail_layout.SIGNET`), ein GIF: einmal
+    bewegt, unter einer Sekunde, erstes Bild = fertiges Bild (mehr zeigt das klassische Outlook nicht); `make-assets.mjs --mail`.
+  - Das Bild **neben dem Absender** in Gmail setzt Google, nie die Mail (`docs/gmail-setup.md`).
 - **Drei Versandarten einer E-Mail** (`domain/communication.DELIVERIES`): **Mail** (An/Cc
   sehen einander, Bcc bleibt Bcc) · **Rundschreiben** (Information an mehrere: je Person
   eine eigene Nachricht mit Anrede, im «An» nur sie) · **Newsletter** (ebenso, aber nur an

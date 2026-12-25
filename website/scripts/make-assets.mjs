@@ -204,28 +204,51 @@ async function mailHead() {
   }
 }
 
-/** ►►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
- *  INEXXIO weiss auf Rot in der Schräge, Ecken 3 px, ohne Schatten. **So hoch wie der Text daneben**
- *  (drei Zeilen à 20 px; vom oberen Rand der ersten bis zur Grundlinie der letzten ≈ 50 px) und
- *  randlos – die Mail stellt es mittig. Durchsichtiger Grund, dreifach gerechnet. Der Name trägt die
- *  Prüfsumme (``mail_layout.SIGNET``). ◄◄◄ */
+/** Die Schräge als Fläche mit runden Ecken: um r eingezogen, mit runder Kante der Breite 2r nachgezogen.
+ *  Dieselbe Form schneidet `backend/app/services/portrait.py` aus dem Foto einer Person. */
+const SIGNET = { n: 50, slant: 13.3, r: 3 };
+function signetPoints() {
+  const { n, slant, r } = SIGNET;
+  const a = r, b = n - r, s = slant - 0.6 * r;
+  return [[a + s, a], [b, a], [b - s, b], [a, b]].map((p) => p.map((v) => v.toFixed(2)).join(',')).join(' ');
+}
+
+/** ►►► **Das Zeichen in der Unterschrift des Hauses** (Inhaber 10.12.2026, bewegt seit U98): INEXXIO weiss auf Rot in der
+ *  Schräge, so hoch wie die drei Zeilen daneben. **Einmal bewegt, unter einer Sekunde, dann Ruhe:** der lange Strich läuft
+ *  oben rechts hinaus und unten links wieder herein; die rote Fläche steht still. GIF, weil es das einzige bewegte Bild ist,
+ *  das fast jedes Mailprogramm zeigt; das erste Bild ist das fertige (mehr zeigt das klassische Outlook nicht). Ein GIF
+ *  kennt nur ganz oder gar nicht durchsichtig: die Kante ist hart geschnitten und rein rot, dreifach gerechnet – so bleibt
+ *  auf keinem Grund ein Saum. Der Name trägt die Prüfsumme (`mail_layout.SIGNET`). ◄◄◄ */
 async function mailSignet() {
-  const n = 50, sl = 13.3, r = 3;
-  // Die Ecken: dieselbe Fläche um r eingezogen, mit runder Kante der Breite 2r nachgezogen.
-  const a = r, b = n - r, s = sl - 0.6 * r;
-  const points = [[a + s, a], [b, a], [b - s, b], [a, b]]
-    .map((p) => p.map((v) => v.toFixed(2)).join(',')).join(' ');
-  const mark = readFileSync(resolve(LOGO_DIR, 'inexxio-symbol-on-red.svg'), 'utf8')
-    .replace(/<title>.*?<\/title>/, '')
-    .replace(/<svg\b[^>]*>/, '<svg x="7.5" y="7.5" width="35" height="35" viewBox="0 0 100 100">');
-  const html = `<!doctype html><html><head><style>html, body { margin: 0; background: transparent; }
-    svg { display: block; }</style></head><body><svg width="${n}" height="${n}" viewBox="0 0 ${n} ${n}">
-    <polygon points="${points}" fill="#E51A14" stroke="#E51A14" stroke-width="${2 * r}"
-      stroke-linejoin="round"/>${mark}</svg></body></html>`;
-  const png = await mailShot(html, n, n);
-  const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
-  writeFileSync(resolve(MAIL, `signet-${hash}.png`), png);
-  console.log(`  mail/signet-${hash}.png, ${n} × ${n}`);
+  const { default: sharp } = await import('sharp');
+  const { n, r } = SIGNET, points = signetPoints(), last = 22, way = 125;
+  const [still, stroke] = [...readFileSync(resolve(LOGO_DIR, 'inexxio-symbol-on-red.svg'), 'utf8')
+    .matchAll(/<path[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+  const [, move] = readFileSync(resolve(LOGO_DIR, 'inexxio-symbol-on-red.svg'), 'utf8').match(/<g[^>]*transform="([^"]+)"/);
+  const frame = (/** @type {number} */ t) => {
+    const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    const d = (e < 0.5 ? e * 2 : e * 2 - 2) * way;
+    return `<!doctype html><html><head><style>html, body { margin: 0; background: transparent; } svg { display: block; }</style>
+      </head><body><svg width="${n}" height="${n}" viewBox="0 0 ${n} ${n}"><clipPath id="c"><polygon points="${points}"/></clipPath>
+      <polygon points="${points}" fill="#E51A14" stroke="#E51A14" stroke-width="${2 * r}" stroke-linejoin="round"/>
+      <g clip-path="url(#c)"><svg x="7.5" y="7.5" width="35" height="35" viewBox="0 0 100 100" overflow="visible">
+      <g transform="${move}" fill="#fff"><path fill-rule="evenodd" d="${still}"/>
+      <path transform="translate(${d * 0.65} ${d * -0.76})" d="${stroke}"/></g></svg></g></svg></body></html>`;
+  };
+  const frames = [], size = n * 3;
+  for (let i = 0; i <= last; i++) {
+    const { data } = await sharp(await mailShot(frame(i / last), n, n)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let j = 0; j < data.length; j += 4) {
+      if (data[j + 3] >= 128) data[j + 3] = 255;
+      else data.fill(0, j, j + 4);
+    }
+    frames.push(await sharp(data, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+  }
+  const gif = await sharp(frames, { join: { animated: true } })
+    .gif({ loop: 1, delay: frames.map((_, i) => (i === 0 || i === last ? 500 : 40)), colours: 32, dither: 0, effort: 10 }).toBuffer();
+  const hash = createHash('sha256').update(gif).digest('hex').slice(0, 8);
+  writeFileSync(resolve(MAIL, `signet-${hash}.gif`), gif);
+  console.log(`  mail/signet-${hash}.gif, ${n} × ${n}, ${gif.length} Bytes`);
 }
 
 /** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */

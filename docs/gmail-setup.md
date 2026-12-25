@@ -69,7 +69,7 @@ die Website dem Besucher zeigt (sonst des Betreibers); die Bestätigung an den K
   sie als «wartet auf Versand» da und wird beim nächsten Abgleich erneut versucht.
 * Jede Mail trägt die **eine Vorlage** des Hauses (`services/mail_layout.py`): Kopf mit
   Logo, der Betreff als Überschrift, Unterschrift mit dem Menschen im Namen der
-  Gesellschaft (daneben das Zeichen von INEXXIO, `mail_layout.SIGNET`), Fuss mit Anschrift.
+  Gesellschaft (daneben das Foto der Person bzw. das Zeichen von INEXXIO, `docs/stand/crm-und-mail.md`), Fuss mit Anschrift.
 * Anhänge bleiben in Gmail; im ERP stehen ihre Namen und der Link «In Gmail öffnen».
 
 ## Grenzen im Testmodus
@@ -84,3 +84,5 @@ die Website dem Besucher zeigt (sonst des Betreibers); die Bestätigung an den K
 Das Bild neben einer Mail nimmt Gmail aus dem **Google-Konto des Absenders**, nie aus der Mail; das ERP kann es nicht mitschicken.
 Jede Person setzt es selbst: als das eigene Konto anmelden, `myaccount.google.com/personal-info`, Profilbild wählen, Sichtbarkeit
 «Alle». Ein Bild, das der Admin setzt, sehen nur Personen der eigenen Organisation. Andere Mailprogramme zeigen es oft nicht.
+Ein neues Bild braucht bei Google eine Weile, bis es überall steht. **Prüfen:** dieselbe Mail einmal aus dem ERP und einmal direkt aus
+Gmail an eine Adresse schicken, die den Absender nicht als Kontakt hat; fehlt es bei beiden, liegt es an Google.

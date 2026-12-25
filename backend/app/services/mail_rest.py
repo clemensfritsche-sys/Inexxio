@@ -8,12 +8,13 @@ nur die Person selbst, das der Gesellschaft nur der Admin. Ins ERP kommt eine Ma
 
 from __future__ import annotations
 
+import base64
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from typing import Any, Optional
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from sqlalchemy.orm import Session
@@ -23,8 +24,8 @@ from ..domain import communication as dc
 from ..domain import policy
 from ..domain.errors import Conflict, Forbidden, NotFound, Unavailable
 from ..models import Mailbox, Message, MessageCopy, UserProfile
-from ..schemas.communication import Attachment, RestDetail, RestLink, RestMail, RestPage, RestTaken
-from . import mail_place, mailbox, viewers
+from ..schemas.communication import Attachment, OriginalOut, RestDetail, RestLink, RestMail, RestPage, RestTaken
+from . import mail_pictures, mail_place, mailbox, viewers
 from .mail_parse import _attachments, _decode, _parts, text_and_quote
 from .people import normalize_email
 
@@ -190,21 +191,52 @@ def _html(raw: dict[str, Any]) -> str:
                  if p.get("mimeType") == "text/html" and not p.get("filename") and (t := _decode(p))), "")
 
 
-def original(db: Session, channel: str, gmail_id: str, who: UserProfile) -> str:
-    """Die Mail, wie sie kam – für den Rahmen ohne Skript (``communication/original.tsx``); aus dem Spam nicht."""
+def original(db: Session, channel: str, gmail_id: str, who: UserProfile, pictures: bool = False) -> OriginalOut:
+    """Die Mail, wie sie kam – für den Rahmen ohne Skript (``communication/original.tsx``); aus dem Spam nur ihr Kopf."""
     _, token = _open(db, channel, who)
     raw = _mail(token, gmail_id)
-    return "" if "SPAM" in (raw.get("labelIds") or []) else _html(raw)
+    return _shown(token, raw, _html(raw), pictures)
 
 
-def original_of(db: Session, msg: Message) -> str:
+def original_of(db: Session, msg: Message, pictures: bool = False) -> OriginalOut:
     """Dasselbe für eine Mail im Verlauf (wer sie sieht, hat der Aufrufer geprüft) – ohne Anmeldecode und ohne den Link,
     der für die Kundschaft handelt."""
     from . import login_link, mail_link
     token, gid = mailbox._where(db, msg)
     if token is None:
         raise Conflict("Das Postfach ist gerade nicht verbunden.", code="mailbox")
-    return mail_link.without(db, login_link.without_code(_html(_call(token, f"messages/{gid}", format="full"))))[0]
+    raw = _call(token, f"messages/{gid}", format="full")
+    return _shown(token, raw, mail_link.without(db, login_link.without_code(_html(raw)))[0], pictures)
+
+
+def _shown(token: str, raw: dict[str, Any], html: str, pictures: bool) -> OriginalOut:
+    """Kopf und Gestaltung – mit den Bildern, die in der Mail stecken, und auf Wunsch (``pictures``) denen von aussen."""
+    line = _line(raw)
+    head = {k: line[k] for k in ("subject", "sender", "address", "at")} | {"to": _head(raw).get("to", "")}
+    if "SPAM" in (raw.get("labelIds") or []):
+        return OriginalOut(**head, spam=True)
+    html, lost = mail_pictures.inline(html, lambda cid: _inside(token, raw, cid))
+    if pictures:
+        html, missing = mail_pictures.embed(html)
+        return OriginalOut(**head, html=html, missing=lost + missing)
+    return OriginalOut(**head, html=html, missing=lost, outside=len(mail_pictures.outside_of(html)))
+
+
+def _inside(token: str, raw: dict[str, Any], cid: str) -> Optional[bytes]:
+    """Ein Bild, das in der Mail steckt (``Content-ID``) – ``None``, wenn es fehlt oder zu gross ist."""
+    for part in _parts(raw.get("payload") or {}):
+        names = {h["value"].strip().strip("<>") for h in part.get("headers") or [] if h["name"].lower() == "content-id"}
+        body = part.get("body") or {}
+        if cid not in names and unquote(cid) not in names:
+            continue
+        if int(body.get("size") or 0) > mail_pictures.MAX_INSIDE:
+            return None
+        try:
+            data = body.get("data") or _call(token, f"messages/{raw['id']}/attachments/{body.get('attachmentId')}").get("data")
+        except (NotFound, Unavailable):
+            return None
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)) if data else None
+    return None
 
 
 def attachment(db: Session, channel: str, gmail_id: str, index: int, who: UserProfile) -> tuple[bytes, str, str]:

@@ -16,7 +16,7 @@ from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MailLetterOut, MailPreview, MessageHit, MessageIn, MessageOut,
                                      DismissIn, LatestOut, MailWriteIn, MailWriteOut, OpenIn, ViewersIn)
 from ..services import communication as svc
-from ..services import mail_layout, mail_write, mailbox, message_search
+from ..services import mail_layout, mail_write, mailbox, message_search, portrait
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -144,15 +144,19 @@ def callback(code: str = "", state: str = "", error: str = "",
                             status_code=303)
 
 
-@callback_router.get("/portrait/{name}", include_in_schema=False)
-def portrait_image(name: str) -> RedirectResponse:
-    """Mails von früher fragen hier das Bild ihrer Unterschrift (``….jpg``, noch ältere ``….gif``)
-    – sie bekommen das eine Bild von heute (``mail_layout.SIGNET``, Inhaber 10.12.2026)."""
-    if not name.endswith((".jpg", ".gif")):
+@callback_router.get("/portrait/{name}", include_in_schema=False, dependencies=[public("link")])
+def portrait_image(name: str, db: Session = DB) -> Response:
+    """Das Foto einer Unterschrift (``services/portrait``). Was es nicht (mehr) gibt – das Foto einer Person, die nicht mehr
+    hier arbeitet, das Bild einer Mail von früher (``….jpg``, noch ältere ``….gif``) –, zeigt das Zeichen des Hauses."""
+    stem, _, kind = name.rpartition(".")
+    if kind not in ("png", "jpg", "gif"):
         raise NotFound("Dieses Bild gibt es nicht.")
+    keep = {"Cache-Control": "public, max-age=86400, s-maxage=86400"}
+    raw = portrait.picture(db, stem) if kind == "png" else None
+    if raw is not None:
+        return Response(content=raw, media_type="image/png", headers={**keep, "X-Content-Type-Options": "nosniff"})
     target = get_settings().frontend_base_url.rstrip("/") + mail_layout.SIGNET
-    return RedirectResponse(target, status_code=301,
-                            headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"})
+    return RedirectResponse(target, status_code=302, headers=keep)
 
 
 # Die offenen Nachrichten je Person zählt ``GET /erp/todo`` mit (``services/todo``) – EINE

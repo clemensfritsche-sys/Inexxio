@@ -289,11 +289,14 @@
 .kt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 /* ── Das Feld ─────────────────────────────────────────────────────────────────
    ►►► «Leise gefüllt, deutlich leer» (Inhaber U60): EINE Regel für jedes Eingabefeld in ERP, Konto und Anmeldung; die
-   Website trägt dieselbe in `website/src/styles/global.css`. ◄◄◄ Fläche immer weiss; gefüllt eine helle Linie, leer eine
+   Website trägt dieselbe in `website/src/styles/global.css`. ◄◄◄ Gefüllt eine helle Linie, leer eine
    kräftige (≥ 3:1), beim Tippen schwarz (1.5 px, die halbe Linie liegt innen – nichts springt), eine Abweisung rot. Die
    Beschriftung sitzt in der oberen Linie. Nur lesen ist Text ohne Fläche.
+   **Weiss heisst «hier fehlt oder geschieht etwas»** (U98): in der Kachel eines Datensatzes trägt ein gefülltes Feld in Ruhe
+   das Grau der Kachel (`--field-rest`); leer, abgewiesen, unter der Maus und beim Tippen ist es weiss. Überall sonst –
+   Formular, grauer Kasten, Pop-up, Konto, Anmeldung – ist jedes Feld weiss.
    **Was leer ist**, sagt das Feld selbst: `data-empty` aus `useField`, sonst der sichtbare Platzhalter. */
-.kt-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.kt-f { --gap: var(--field-rest); display: grid; gap: 6px; min-width: 0; align-content: start; }
 .kt-f-h label, .kt-f-label { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--fg-3); text-wrap: balance; }
 .kt-f-h em, .kt-f-label em { font-style: normal; color: var(--danger); }
 /* Die Beschriftung und ihr ⓘ in einer Zeile; darunter das Feld, darunter höchstens eine Meldung. */
@@ -302,13 +305,13 @@
 .kt-f-h > [data-tip]::after { content: ''; position: absolute; inset: -10px -8px -6px; }
 .kt-f-aside { display: inline-flex; margin-left: auto; font-size: 13px; line-height: 16px; }
 .kt-f-note { margin: 0; font-size: 12px; line-height: 1.4; }
-/* Steht ein Rahmen im Feld, rückt die Beschriftung in seine obere Linie. Unterbrochen wird die Linie von zwei weissen
-   Pixeln hinter jedem Wort (die Fläche des Feldes reicht dort bis oben) – darum stimmt es auf jedem Grund. Eine lange
+/* Steht ein Rahmen im Feld, rückt die Beschriftung in seine obere Linie. Unterbrochen wird die Linie von zwei
+   Pixeln in der Fläche des Feldes (`--gap`) hinter jedem Wort – darum stimmt es auf jedem Grund. Eine lange
    Beschriftung wächst nach oben, ihre letzte Zeile sitzt in der Linie. */
 .kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h {
   position: relative; z-index: 1; gap: 0; margin: 0 10px -14px; pointer-events: none; }
 .kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h > * {
-  padding-inline: 6px; pointer-events: auto; background: linear-gradient(var(--bg-1) 0 0) left bottom 6px / 100% 2px no-repeat; }
+  padding-inline: 6px; pointer-events: auto; background: linear-gradient(var(--gap) 0 0) left bottom 6px / 100% 2px no-repeat; }
 .kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h > label + [data-tip] { padding-left: 0; }
 .kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-note { padding-inline: 16px; }
 /* Ein Wert nur zum Lesen (`ReadField`) – derselbe Text wie ein Feld mit `readOnly`. */
@@ -316,13 +319,16 @@
 .kt-read-unit { margin-left: 3px; font-size: 13px; color: var(--fg-3); }
 /* Der Rahmen: um ein Element (`.kt-input`) oder um das, was als Ganzes ein Feld ist (`.kt-box`: Chips, gewählte Anschrift,
    gewähltes Dokument). */
-.kt-input, .kt-box { --ln: var(--field-line); box-sizing: border-box; width: 100%; border: 1px solid var(--ln); border-radius: var(--r);
-  background-color: var(--bg-1); color: var(--fg-1); outline: 0; transition: border-color 0.15s; }
+.kt-input, .kt-box { --ln: var(--field-line); --fl: var(--field-rest); box-sizing: border-box; width: 100%; border: 1px solid var(--ln); border-radius: var(--r);
+  background-color: var(--fl); color: var(--fg-1); outline: 0; transition: border-color 0.15s, background-color 0.15s; }
 .kt-input { height: 52px; padding: 0 16px; font: 500 16px/1.2 var(--font-body); text-overflow: ellipsis; }
 .kt-box { min-height: 52px; padding: 9px 16px; }
 :is(.kt-input, .kt-box)[data-empty], .kt-input:placeholder-shown { --ln: var(--field-line-empty); }
+:is(.kt-input, .kt-box):is([data-empty], :placeholder-shown, [aria-invalid='true'], :focus, :autofill, :has(input:focus)) { --fl: var(--bg-1); }
+.kt-f:has(:is(.kt-input, .kt-box):is([data-empty], :placeholder-shown, [aria-invalid='true'], :focus, :autofill), .kt-box input:focus) { --gap: var(--bg-1); }
 @media (hover: hover) {
-  :is(.kt-input, .kt-box):hover { --ln: var(--field-line-empty); }
+  :is(.kt-input, .kt-box):hover { --ln: var(--field-line-empty); --fl: var(--bg-1); }
+  .kt-f:has(:is(.kt-input, .kt-box):hover) { --gap: var(--bg-1); }
   :is(.kt-input, .kt-box)[data-empty]:hover, .kt-input:placeholder-shown:hover { --ln: var(--fg-3); }
 }
 .kt-input[aria-invalid='true'], .kt-box[aria-invalid='true'] { --ln: var(--danger) !important; }
@@ -687,6 +693,10 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-tiles .kt-card { gap: 14px; padding: 14px 16px; }
 .erp-tiles .kt-card-ic { width: 36px; height: 36px; border-radius: var(--r); background: var(--gray-50); box-shadow: none; }
 .erp-tiles .kt-card-ic.is-red { color: var(--fg-1); }
+/* Ein gefülltes Feld trägt in Ruhe das Grau seiner Kachel (U98); im grauen Kasten, in der weissen Zelle und auf der schwarzen
+   Kachel bleibt es weiss. */
+.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { --field-rest: var(--gray-50); }
+.erp-tiles :is(.erp-box, .erp-cell, .erp-ev-box, .erp-mail-form, .erp-compose, .erp-sec--dark) { --field-rest: var(--bg-1); }
 .erp-tiles .kt-card-ic svg { width: 18px; height: 18px; }
 .erp-tiles .kt-round { border-radius: var(--r); background: var(--gray-50); }
 .erp-tiles .kt-round:hover { background: var(--gray-100); }
@@ -766,8 +776,12 @@ form .erp-sign { background: var(--gray-100); }
 /* Das Original einer Mail: der Rahmen füllt das Fenster und scrollt selbst (`communication/original`). */
 .erp-original { max-width: 860px; height: calc(100dvh - 32px); gap: 0; border-radius: var(--r); overflow: hidden; background: var(--bg-1); }
 .erp-original iframe { flex: 1; width: 100%; border: 0; background: #fff; }
-.erp-original-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-1); }
+.erp-original-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border-1); }
 .erp-original-h .erp-idbtn { flex: none; }
+.erp-original-h > div { min-width: 0; padding: 4px 0; font-size: 13px; line-height: 1.45; color: var(--fg-3); overflow-wrap: anywhere; }
+.erp-original-h strong { display: block; font-size: 16px; font-weight: 600; color: var(--fg-1); }
+.erp-original-h span { display: block; }
+.erp-original-n { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 16px; border-bottom: 1px solid var(--border-1); background: var(--bg-2); font-size: 13px; color: var(--fg-2); }
 .erp-original-b { padding: 16px; }
 /* Übrige Mails (`communication/rest`). */
 .erp-rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -841,7 +855,7 @@ form .erp-sign { background: var(--gray-100); }
 .erp-more { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12.5px var(--font-body); color: var(--fg-2); text-align: left; }
 .erp-more > span { font-weight: 400; color: var(--fg-3); }
 
-/* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Ein Feld ist überall weiss (`.kt-input`). Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
+/* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Ein Feld darin ist weiss. Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
 .erp-box { display: flex; flex-direction: column; gap: 14px; padding: 12px; border-radius: var(--r); background: var(--bg-2); }
 /* Ja oder Nein in der Halle: zwei grosse Knöpfe, je die halbe Breite. */
 .erp-yesno { display: flex; align-items: center; gap: 12px; }
