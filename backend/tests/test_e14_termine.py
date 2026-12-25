@@ -249,6 +249,26 @@ def test_a_wrong_replacement_is_refused_at_its_field_without_a_name(db, staff, w
     assert a.object_id not in _open(db, staff, firm)
 
 
+def test_a_private_paper_of_a_person_is_no_deadline_for_others(db, staff, worker):  # noqa: F811
+    """Bug-Form: gefragt wurde nur das Schloss – ein Papier am privaten Teil (Absenz, Anstellung) stand jedem da."""
+    who = new_person(db, "employee")
+    _doc(db, staff, who, "Offen", DAY + timedelta(days=50))
+    for name, until in (("Privat", DAY + timedelta(days=90)), ("Privat ohne Ende", None)):
+        doc = _doc(db, staff, who, name, until)
+        documents.refs_of(db, [doc.id])[doc.id][0].part = "staff:1"
+    db.flush()
+    (row,) = deadlines.view(db, worker, who.object_id)
+    assert row["name"] == "Offen" and row["replacements"] == []
+    assert len(deadlines.view(db, staff, who.object_id)[0]["replacements"]) == 2
+    doc = _doc(db, staff, who, "Ausweis", DAY + timedelta(days=5))
+    worker.competences = ["Büro"]
+    assert any(t.key.startswith("deadline:") for t in tasks.view(db, worker).visible)
+    documents.refs_of(db, [doc.id])[doc.id][0].part = "staff:2"
+    db.flush()
+    assert not any(t.key.startswith("deadline:") for t in tasks.view(db, worker).visible)
+    assert any(t.key == f"deadline:{doc.object_id}:{who.object_id}" for t in tasks.view(db, staff).visible)
+
+
 def test_at_a_piece_a_paper_without_a_date_replaces_nothing_by_itself(db, staff, bar):  # noqa: F811
     a = _doc(db, staff, bar[1], "Zeugnis", DAY, art="Zeugnis")
     _doc(db, staff, bar[1], "Ohne", None, art="Zeugnis")

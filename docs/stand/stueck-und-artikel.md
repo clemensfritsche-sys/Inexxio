@@ -156,7 +156,9 @@
   Artikels. Dann ist «gültig bis» am Prüfprotokoll vorbelegt (ab dem Prüftag), die Fristen der Art «Prüfprotokoll» und der Art
   des Startdokuments ruhen, solange das Stück darin steckt (oder noch nicht gegriffen ist), und ein Protokoll mit Datum löst
   sie ab, auch mit einem kürzeren (`supersede`, dasselbe Ereignis wie «Abgelöst durch …»). In jedem anderen Auftrag löst ein
-  Datum nur ein früheres «Prüfprotokoll» ab. Gilt das Protokoll nicht mehr, steht die alte Frist wieder da;
+  Datum nur ein früheres «Prüfprotokoll» ab. Gilt das Protokoll nicht mehr, steht die alte Frist wieder da.
+  Fristen, Ablösungen und der Kasten nennen nur Papiere, die die Person sehen darf (`access.visible`); eine Frist an einem
+  privaten Teil ohne Schloss ist eine Aufgabe des Admins;
 - **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf;
 - **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
 - **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit

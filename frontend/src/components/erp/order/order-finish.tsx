@@ -261,13 +261,13 @@ function DoneProtocol({ order, r }: { order: number; r: ProtocolRow }) {
         <ObjId value={r.document ?? 0} /> <span>für</span> <ObjId value={r.piece} /> <IdentText text={r.label} />
         <ActionButton icon={again ? X : FileText} label={again ? 'Schliessen' : 'Neu erstellen'} worded onClick={() => setAgain(!again)} />
       </div>
-      {again && <ProtocolForm order={order} rows={[r]} />}
+      {again && <ProtocolForm order={order} rows={[r]} onDone={() => setAgain(false)} />}
     </div>
   );
 }
 
 /** «Gültig bis» je Stück und ein Knopf – die Abweisung des Servers steht an ihrer Zeile. */
-function ProtocolForm({ order, rows }: { order: number; rows: ProtocolRow[] }) {
+function ProtocolForm({ order, rows, onDone }: { order: number; rows: ProtocolRow[]; onDone?: () => void }) {
   const act = useAction('Nicht erstellt.');
   const [until, setUntil] = useState<Record<number, string>>(() =>
     Object.fromEntries(rows.map((r) => [r.piece, r.exam ? r.proposed ?? '' : ''])));
@@ -276,6 +276,7 @@ function ProtocolForm({ order, rows }: { order: number; rows: ProtocolRow[] }) {
   const make = () => void act.run(async () => {
     setRefusal(null);
     await api.makeProtocols(order, rows.map((r) => ({ piece: r.piece, valid_until: until[r.piece] || null })));
+    onDone?.();
   }, (e) => { if (e instanceof ApiError && e.field?.startsWith('rows.')) setRefusal({ field: e.field, msg: e.message }); });
   return (
     <div className="erp-box">

@@ -17,7 +17,7 @@ from app.schemas.finish import ValidUntilIn
 from app.schemas.step import AnswerIn
 from app.services import (articles, checking, deadlines, documents, finish, finish_papers, money, objects, pieces, steps,
                           tasks)
-from tests.factories import fill_conformity, party
+from tests.factories import fill_conformity, new_person, party
 from tests.test_e13_schluss import PART, _article, db, staff  # noqa: F401
 from tests.test_geld import make_order
 
@@ -255,6 +255,19 @@ def test_in_another_order_a_date_replaces_only_an_earlier_protocol(db, staff):  
     _test(db, staff, order, a)
     (new,) = _make(db, staff, order, (a, TODAY + timedelta(days=365)))
     assert _open(db, staff, a) == [other.object_id, new.object_id] and paper.object_id != other.object_id
+
+
+def test_what_a_protocol_replaces_names_no_confidential_paper(db, staff):  # noqa: F811
+    """Bug-Form: der Kasten nannte Art und Datum eines Papiers mit Schloss jedem. Abgelöst wird es trotzdem."""
+    order, (a,) = _case(db, staff, 1)
+    old = _paper(db, staff, a, TODAY + timedelta(days=5))
+    old.viewers = [staff.object_id]
+    _test(db, staff, order, a)
+    other = new_person(db, "employee")
+    assert len(finish.view(db, staff, order).protocol_rows[0].replaces) == 1
+    assert finish.view(db, other, order).protocol_rows[0].replaces == []
+    (new,) = _make(db, other, order, (a, TODAY + timedelta(days=365)))
+    assert _open(db, staff, a) == [new.object_id]
 
 
 def test_the_deadlines_rest_only_while_the_piece_is_in_its_check(db, staff):  # noqa: F811

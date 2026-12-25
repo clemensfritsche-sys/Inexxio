@@ -35,7 +35,7 @@ from ..domain import deadline as dd
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Article, Document, DocumentRef, Log, Order, OrderPiece, Piece, StepFact, UserProfile, Version
 from ..schemas.common import NamedRef
-from . import documents, log, objects, record_labels, tasks, viewers
+from . import access, documents, log, objects, record_labels, tasks
 
 EVENT, PART = "deadline.dropped", "fristen"
 KEY = "deadline:{document}:{thing}"
@@ -195,10 +195,15 @@ def supersede(db: Session, order: Order, found: Piece, new: Document) -> None:
             _say(db, p, by=new.object_id)
 
 
-def replaced_by(db: Session, order: Order, found: Piece) -> list[dd.Paper]:
-    """Die offenen Fristen am Stück, die ein Prüfprotokoll dieses Auftrags mit Datum ablöst."""
+def replaced_by(db: Session, order: Order, found: Piece, viewer: Optional[UserProfile] = None) -> list[dd.Paper]:
+    """Die offenen Fristen am Stück, die ein Prüfprotokoll dieses Auftrags mit Datum ablöst – mit ``viewer`` nur die aus
+    Dokumenten, die er sehen darf."""
     arts = exam_arts(db, order, found) or {PROTOCOL_ART}
-    return [p for p in _held(db, thing=found.object_id).open if p.art in arts]
+    out = [p for p in _held(db, thing=found.object_id).open if p.art in arts]
+    if viewer is None or not out:
+        return out
+    seen = _visible(db, viewer, {p.document for p in out})
+    return [p for p in out if p.document in seen]
 
 
 def _gone(db: Session, held: Iterable[Piece]) -> set[int]:
@@ -225,8 +230,11 @@ def _tasks(db: Session) -> list[tasks.Task]:
     gone = _gone(db, [held[p.thing][0] for p, _ in due if p.thing in held])
     off = _dropped(db, {p.document for p, _ in due})
     busy = _running(db, held_now, [p for p, _ in due], held)
+    # An einem privaten Teil (Absenz, Anstellung) ohne Schloss: das Büro sieht das Papier nicht, der Admin kümmert sich.
+    private = access.closed(db, [docs[p.document] for p, _ in due if docs[p.document].viewers is None])
     return [tasks.Task(key=KEY.format(document=p.document, thing=p.thing), object_id=p.thing, part=PART,
-                       competence=competences.BUERO, since=tasks.start_of(since),
+                       competence=None if docs[p.document].id in private else competences.BUERO, since=tasks.start_of(since),
+                       rule="admin" if docs[p.document].id in private else "erp",
                        viewers=tuple(docs[p.document].viewers) if docs[p.document].viewers is not None else None)
             for p, since in due if p.thing not in gone and (p.document, p.thing, p.until.isoformat()) not in off
             and (p.document, p.thing) not in busy]
@@ -237,11 +245,12 @@ tasks.source(lambda db, staff, now: _tasks(db))
 
 def view(db: Session, viewer: UserProfile, thing: int) -> list[dict[str, Any]]:
     """►► **Die Fristen eines Dings** – was zählt, bis wann, ab wann es sich meldet, wer es erledigt, was es ablösen
-    kann. Ein abgeschlossenes Dokument sieht nur, wer im Schloss steht. ◄◄"""
+    kann. Ein vertrauliches Dokument sieht nur, wer es sehen darf (``access``). ◄◄"""
     from . import versions
     found = _held(db, thing=thing)
     docs = found.docs
-    now = [p for p in found.counting if viewers.sees(viewer, docs[p.document].viewers)]
+    seen = _visible(db, viewer, {p.document for p in found.counting})
+    now = [p for p in found.counting if p.document in seen]
     if not now:
         return []
     own = _articles(db, [thing])
@@ -273,9 +282,14 @@ def _endless(db: Session, viewer: UserProfile, thing: int, arts: set[str]) -> di
     """Die Dokumente dieser Arten an ``thing``, die ohne Ende gelten (kein «gültig bis») – nur, was die Person sieht. Ein
     Prüfprotokoll des ERP nie: leer heisst dort «die bisherige Frist gilt weiter»."""
     from . import finish_papers
-    return {d.object_id: d for d, _ in _refs(db).filter(DocumentRef.object_id == thing, Document.valid_until.is_(None),
-                                                        Document.art.in_(arts)) if viewers.sees(viewer, d.viewers)
-            and not finish_papers.is_protocol(d)}
+    rows = access.visible(_refs(db).filter(DocumentRef.object_id == thing, Document.valid_until.is_(None),
+                                           Document.art.in_(arts)), viewer)
+    return {d.object_id: d for d, _ in rows if not finish_papers.is_protocol(d)}
+
+
+def _visible(db: Session, viewer: UserProfile, numbers: Iterable[int]) -> set[int]:
+    """Welche dieser Dokumente (Nummern) die Person sehen darf."""
+    return {i for (i,) in access.visible(db.query(Document.object_id).filter(Document.object_id.in_(set(numbers))), viewer)}
 
 
 def drop(db: Session, actor: UserProfile, thing: int, document: int, reason: Any = None, by: Optional[int] = None) -> None:
