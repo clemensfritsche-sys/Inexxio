@@ -63,7 +63,7 @@ def test_what_is_missing_stays_one_and_says_it_in_words(db, house):  # noqa: F81
     assert hid and handgriff.incomplete(out)
     assert _card(db, hid, staff).missing == "Art, Name"
     hid, _ = _prepare(db, staff, RECORDS, {"first_name": "Pia", "last_name": "Muster"})
-    assert _card(db, hid, staff).missing == "E-Mail"
+    assert _card(db, hid, staff).missing == "Ohne E-Mail braucht es ein Telefon oder eine Anschrift."
 
 
 def test_a_file_that_is_already_a_document_never_hangs(db, house):  # noqa: F811

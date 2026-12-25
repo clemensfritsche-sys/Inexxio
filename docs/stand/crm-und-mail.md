@@ -25,10 +25,9 @@
   ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Von selbst Admin wird nur `initial_admin_email`** (beim Login, nur solange es
   gar keinen Admin gibt), nie «wer zuerst kommt»; danach vergibt jede Rolle ein Admin. Nach dem Austritt nimmt der Takt sie weg
-  (`docs/stand/lohn.md`). Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin
-  (`person.email`); Personal kann eine Person anlegen
+  (`docs/stand/lohn.md`). Personen werden nicht deaktiviert; Personal kann eine Person anlegen
   (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
-  Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
+  Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail (ohne sie Telefon oder Anschrift), alles andere kommt mit
   «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
   entsteht bei der ersten Anmeldung; eine neue Firma zeigt denselben Abschnitt «Allgemeine Angaben»
   wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine neue Firma lässt sich in derselben Maske angeben**
@@ -44,6 +43,15 @@
 - **Eine Anmeldung läuft ab** (`core/auth.assert_login`, gezählt ab der Anmeldung, `auth_time` im Token): Admin nach 7, alle
   übrigen nach 90 Kalendertagen (`policy.login_days`), immer um Mitternacht. Der Server antwortet 401 mit dem Code `login_again`; die
   Oberfläche meldet ab und führt auf `/login` mit Rückkehr an dieselbe Stelle. Der Zugang von Claude hat seine eigene Laufzeit.
+- **Eine Person ohne E-Mail** legt nur das Büro an (`people.create_person`; `people.ensure` weist eine leere Adresse sonst überall ab):
+  `user_profiles.email` ist dann `NULL`, die Kennung `mail:<Objektnummer>`, der Name fällt auf die Nummer zurück. Sie meldet sich
+  nicht an, bekommt keine Mail und keinen Link; ihre Papiere werden gedruckt (`docs/stand/geld-und-auftrag.md`), die Eingabe beginnt
+  mit «Anruf». **Personal hat immer eine E-Mail** (`people.STAFF_EMAIL`: Anlegen, Rollenwechsel, Vertrag, Leeren).
+- **Wo die E-Mail nicht vor einer Dublette schützt, fragt das ERP nach** (`people.twin_question`, 409 `ask`, Feld `sure`): gleicher Name
+  oder gleiches Telefon, und eine der beiden Personen hat keine E-Mail.
+- **Die E-Mail eines nie angemeldeten Kontakts**: die erste trägt das Personal ein, eine vorhandene ändert oder leert nur der Admin
+  (`people.email_rule`, `may_email`). So wandert eine Adresse von der doppelten zur richtigen Person: dort leeren, hier eintragen;
+  zusammengeführt wird nie. Mit dem Wechsel endet die Newsletter-Anmeldung.
 - **Der Anmeldelink für Personal** (und `initial_admin_email`) geht nicht durch das Postfach der Gesellschaft: Firebase schickt
   ihn direkt (`login_link.by_firebase`), die Antwort ist für alle dieselbe. Eine neue Anmelde-E-Mail prüfen: fünfmal je Person und Stunde.
 - **Die Sprache gehört zur Person** (`user_profiles.language`: de · fr · en · it, `schemas.admin.Language`):
@@ -155,6 +163,9 @@
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
+- **Das eine Tor vor jeder Mail** (`sending.address_problem` ↔ `assert_address`): jede Person im An, Cc und Bcc hat eine E-Mail, sonst
+  Abweisung am Feld mit ihrem Namen. Gefragt zuerst in `communication.create` (alle Empfänger, auch beim Rundschreiben, vor jeder
+  Papiernummer), in `outbox.deliver`, bei «Neu senden» und noch einmal in `mailbox.send` (die Adresse kann inzwischen geleert sein).
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit

@@ -110,6 +110,8 @@ class DocumentDetail(DocumentSummary):
     may_lock: bool = False
     #: Eine Offerte oder Rechnung, die noch niemand bekam (``services/unsent``) – die Partei, an die sie geht.
     unsent_to: Optional[ViewerOut] = None
+    #: Sie hat eine E-Mail – sonst bleibt nur drucken und von Hand übergeben.
+    unsent_by_mail: bool = False
     #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
     valid_until: Optional[date] = None
     #: «Übersetzen» geht: im ERP verfasst und selbst keine Übersetzung (``services/translating``).

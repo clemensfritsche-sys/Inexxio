@@ -26536,6 +26536,11 @@
               }
             ]
           },
+          "unsent_by_mail": {
+            "type": "boolean",
+            "title": "Unsent By Mail",
+            "default": false
+          },
           "valid_until": {
             "anyOf": [
               {
@@ -28611,6 +28616,11 @@
                 "type": "null"
               }
             ]
+          },
+          "unsent_by_mail": {
+            "type": "boolean",
+            "title": "Unsent By Mail",
+            "default": false
           },
           "valid_until": {
             "anyOf": [

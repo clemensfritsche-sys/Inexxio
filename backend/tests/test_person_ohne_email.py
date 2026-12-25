@@ -234,6 +234,14 @@ def test_offerte_bis_zahlung_ohne_mail(client, db, staff):  # noqa: F811
     view = client.get(f"/api/v1/erp/orders/{order.object_id}/money").json()
     assert view["mail"] is None and view["receipt_mail"] is None
     _, offer = offers.release(db, staff, order.object_id, None)
+    page = client.get(f"/api/v1/erp/documents/{offer.object_id}").json()
+    assert page["unsent_to"]["object_id"] == mute.object_id and page["unsent_by_mail"] is False
+    mute.email = f"{_tag()}@x.ch"           # Gegenprobe: mit E-Mail geht es per Mail
+    db.flush()
+    assert client.get(f"/api/v1/erp/documents/{offer.object_id}").json()["unsent_by_mail"] is True
+    assert client.get(f"/api/v1/erp/orders/{order.object_id}/money").json()["mail"] is not None
+    mute.email = None
+    db.flush()
     unsent.hand_over(db, staff, offer)
     assert unsent.of(db, offer) is None
     _accept(db, staff, order)

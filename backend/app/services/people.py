@@ -140,7 +140,8 @@ def employment_problem(db: Session, user: UserProfile, role: str, company: Optio
     Anstellung** (``time_book.company_id``, Inhaber 16.12.2026 – der Vertrag trägt keine):
     Feiertage, Lohn-Sätze und Lohnlauf lesen sie. Für Personal und für jede Person mit Vertrag
     muss sie darum **eigen** sein – auf einem Beleg und einer Lohnabrechnung steht, wer sie
-    stellt, und eine Kundenfirma stellt keine. **Und sie braucht eine E-Mail** (``STAFF_EMAIL``). ``None`` = in Ordnung; sonst die Abweisung am
+    stellt, und eine Kundenfirma stellt keine. **Und sie braucht eine E-Mail** (``STAFF_EMAIL``).
+    ``None`` = in Ordnung; sonst die Abweisung am
     Feld, mit dem Namen der Person. Zweite Form: ``assert_employment``; der Vertrag fragt
     dieselbe Regel (``employment.contract_problem``)."""
     staff = role in policy.STAFF_ROLES
@@ -506,7 +507,8 @@ def assert_contact_email(db: Session, user: UserProfile, email: Optional[str]) -
 
 
 def change_contact_email(db: Session, user: UserProfile, email: Optional[str]) -> None:
-    """►►► **Die E-Mail eines Kontakts eintragen, berichtigen oder leeren** (vertippt, gewechselt) – Adresse und Kennung ``mail:<adresse>``
+    """►►► **Die E-Mail eines Kontakts eintragen, berichtigen oder leeren** (vertippt, gewechselt) – Adresse und
+    Kennung ``mail:<adresse>``
     zusammen, sonst fände die erste Anmeldung ihren Datensatz nicht. ◄◄◄ Eine Newsletter-Anmeldung galt der alten
     Adresse: sie endet, die neue hat niemand bestätigt."""
     from . import newsletter
