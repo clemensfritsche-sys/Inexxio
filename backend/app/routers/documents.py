@@ -184,7 +184,7 @@ def file_document(
                                       "weglassen."),
     origin: str = Form("", description="Der Anhang einer Mail, aus dem die Datei kommt: "
                                        "{\"message\": id, \"index\": n} (JSON-Text)."),
-    viewers: str = Form("", description="Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen."),
+    viewers: str = Form("", description="Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen, bzw. wie die Mail, aus der sie kommt; null = ausdrücklich offen."),
     replaces: Optional[int] = Form(None, description=(
         "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand "
         "unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach "
@@ -199,17 +199,20 @@ def file_document(
     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+    ohne Angabe erbt die Datei aus einer abgeschlossenen oder persönlichen Mail deren Schloss, ``null`` = ausdrücklich
+    offen. ``replaces`` die
     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage)."""
     wanted = _json(refs, "refs", lambda v: [docs.RefIn(object_id=int(r["object_id"])) for r in v or []]) or []
     aim = _json(target, "target", lambda v: TargetIn(**v))
     came = _json(origin, "origin", lambda v: (int(v["message"]), int(v["index"])) if v else None)
-    lock_ids = _json(viewers, "viewers", lambda v: [int(x) for x in v])
+    lock_ids = _json(viewers, "viewers", lambda v: None if v is None else [int(x) for x in v])
     said = _json(facts, "facts", lambda v: v)
     if aim is not None and aim.field not in fields.HANDLERS:
         raise Invalid(f"Das Feld «{aim.field}» setzt man hier nicht.", field="target.field")
-    if came is not None and lock_ids is None:
-        lock_ids = communication.readable(db, came[0], user).viewers
+    if came is not None:
+        mail = communication.readable(db, came[0], user)
+        if not viewers.strip():
+            lock_ids = mail.personal if mail.personal is not None else mail.viewers
     source_of = docs.readable(db, translates, user) if translates is not None else None
     if source_of is not None:
         translating.assert_original(source_of)

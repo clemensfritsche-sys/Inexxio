@@ -23,7 +23,7 @@ from .core.database import Base
 from .domain import log as log_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
-    health, history, internal, website,
+    health, history, internal, mail_rest, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
     public_documents, site_stats, spam, tasks, templates, timekeeping,
 )
@@ -370,6 +370,7 @@ app.include_router(onshape.router)
 app.include_router(public_documents.router)
 app.include_router(payments.router)
 app.include_router(legal.router)
+app.include_router(mail_rest.router)
 app.include_router(communication.router)
 app.include_router(communication.callback_router)
 app.include_router(history.router)

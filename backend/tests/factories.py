@@ -82,7 +82,7 @@ def post_office(db, monkeypatch, channel: str = TEST_CHANNEL):
     geht sie hinaus, ohne Gmail (``mailbox.send_after`` vermerkt sie als gesendet)."""
     import uuid
     from app.models import Mailbox, Message
-    from app.services import mailbox
+    from app.services import mail_place, mailbox
     box = mailbox.active(db, channel)
     if box is None:
         box = Mailbox(channel=channel, address=f"info+{channel}@example.ch",
@@ -92,10 +92,24 @@ def post_office(db, monkeypatch, channel: str = TEST_CHANNEL):
 
     def deliver(session) -> None:
         for m in session.query(Message).filter(Message.outgoing.is_(True)).all():
-            m.outgoing, m.gmail_id = False, f"g-{uuid.uuid4().hex[:12]}"
+            m.outgoing = False
+            mail_place.place(session, m.id, m.channel, f"g-{uuid.uuid4().hex[:12]}")
         session.flush()
     monkeypatch.setattr(mailbox, "send_after", deliver)
     return box
+
+
+def by_gmail(db, gmail_id: str):
+    """Die Nachricht zu einer Gmail-Nummer – gleich, in welchem Postfach sie liegt."""
+    from app.models import Message, MessageCopy
+    return db.query(Message).join(MessageCopy, MessageCopy.message_id == Message.id).filter(
+        MessageCopy.gmail_id == gmail_id).one_or_none()
+
+
+def place_of(db, msg):
+    """Der erste Ort einer Nachricht (``MessageCopy``) – ``None``: sie liegt in keinem Postfach."""
+    from app.services import mail_place
+    return next(iter(mail_place.copies(db, [msg.id]).get(msg.id, [])), None)
 
 
 def quiet_outbox(db) -> None:

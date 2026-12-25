@@ -64,7 +64,7 @@ SELECT m.id AS ref_id, m.at, p.object_id,
        concat(coalesce(m.subject, ''), E'\\n', left(m.body, 4000)) AS text
   FROM messages m
   JOIN message_parties p ON p.message_id = m.id AND p.role = 'about'
- WHERE m.channel = 'note' AND m.is_active AND m.viewers IS NULL"""
+ WHERE m.channel = 'note' AND m.is_active AND m.viewers IS NULL AND m.personal IS NULL"""
 
 #: Dokumente – Art, Name, Stichworte und der gelesene Text.
 _DOCUMENTS = f"""
@@ -145,7 +145,7 @@ def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
     if notes:
         for mid, oid in db.execute(text("SELECT message_id, object_id FROM message_parties "
                                         "WHERE role = 'about' AND message_id = ANY(:ids) AND message_id IN "
-                                        "(SELECT id FROM messages WHERE viewers IS NULL AND is_active)"),
+                                        "(SELECT id FROM messages WHERE viewers IS NULL AND personal IS NULL AND is_active)"),
                                    {"ids": notes}):
             out.setdefault(("note", mid), oid)
     docs = [r.ref_id for r in rows if r.kind == "document"]

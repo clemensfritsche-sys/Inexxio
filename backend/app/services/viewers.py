@@ -17,6 +17,10 @@
   Änderung steht im Log (der Trigger der Tabelle).
 
 Zwei Formen derselben Regel: ``sees`` (ein Ding) ↔ ``where`` (ein Filter in der Datenbank).
+
+►►► **Persönlich** (``messages.personal``, U86) ist etwas anderes als vertraulich: eine Mail, die nur an persönliche
+Adressen ging, sehen **nur diese Personen – auch kein Admin**. ◄◄◄ Für eine Nachricht gelten beide, und nur hier:
+``sees_message`` (eine Nachricht) ↔ ``sql`` (jede Abfrage über Nachrichten). Wächter ``test_mail_ein_ort``.
 """
 
 from __future__ import annotations
@@ -44,6 +48,18 @@ def sees(viewer: Any, viewers: Optional[Iterable[int]]) -> bool:
     return policy.is_staff(viewer) and me is not None and me in list(viewers)
 
 
+def personal_ok(viewer: Any, personal: Optional[Iterable[int]]) -> bool:
+    """►► **Die persönliche Mail** – nur, wer sie bekam oder schrieb; der Admin nicht. ◄◄"""
+    if personal is None:
+        return True
+    return viewer is not None and policy.is_staff(viewer) and getattr(viewer, "object_id", None) in list(personal)
+
+
+def sees_message(viewer: Any, msg: Any) -> bool:
+    """**Darf ``viewer`` diese Nachricht sehen?** – beide Regeln."""
+    return personal_ok(viewer, msg.personal) and sees(viewer, msg.viewers)
+
+
 def may_open(viewers: Optional[Iterable[int]], login: Any) -> bool:
     """►► **Öffnet der Link es?** – offen: jeder mit dem Link; abgeschlossen: nur wer angemeldet
     ist und im Schloss steht (oder der Admin). ◄◄"""
@@ -67,15 +83,17 @@ def where(column: Any, viewer: Any):
 
 
 def sql(viewer: Any, alias: str) -> tuple[str, dict]:
-    """Dieselbe Regel für eine Abfrage in Text (``communication``): Bedingung und Werte."""
-    if viewer is None:
-        return f"{alias}.viewers IS NULL", {}
-    if policy.is_admin(viewer):
-        return "TRUE", {}
+    """``sees_message`` für eine Abfrage in Text (``communication`` · ``message_search``): Bedingung und Werte."""
     me = getattr(viewer, "object_id", None)
-    if not policy.is_staff(viewer) or me is None:
-        return f"{alias}.viewers IS NULL", {}
-    return f"({alias}.viewers IS NULL OR :me_viewer = ANY({alias}.viewers))", {"me_viewer": me}
+    if viewer is None or not policy.is_staff(viewer):
+        return f"({alias}.viewers IS NULL AND {alias}.personal IS NULL)", {}
+    if me is None:          # der gemeinsame Betrachter (``ai_tools.reader``): nur Offenes
+        return (f"({alias}.personal IS NULL AND "
+                f"{'TRUE' if policy.is_admin(viewer) else f'{alias}.viewers IS NULL'})"), {}
+    mine = f"({alias}.personal IS NULL OR :me_viewer = ANY({alias}.personal))"
+    if policy.is_admin(viewer):
+        return mine, {"me_viewer": me}
+    return f"({mine} AND ({alias}.viewers IS NULL OR :me_viewer = ANY({alias}.viewers)))", {"me_viewer": me}
 
 
 def clean(db: Session, ids: Optional[Iterable[int]], creator: Optional[int]) -> Optional[list[int]]:
@@ -113,7 +131,10 @@ def assert_change(db: Session, who: Any, created_by: Optional[int]) -> None:
 
 def change(db: Session, thing: Any, ids: Optional[Iterable[int]], who: Any) -> None:
     """►► **Das Schloss setzen, ändern oder öffnen** (``ids`` = ``None``) – an einem Dokument
-    oder einer Nachricht; die Person, die es angelegt hat, bleibt darin. ◄◄"""
+    oder einer Nachricht; die Person, die es angelegt hat, bleibt darin. ◄◄ Eine persönliche Mail öffnet
+    ``communication.open_to_all``."""
+    if getattr(thing, "personal", None) is not None:
+        raise Invalid("Diese Mail ist persönlich – zuerst für alle öffnen.", field="viewers")
     assert_change(db, who, thing.created_by)
     thing.viewers = clean(db, ids, creator_of(db, thing.created_by))
 

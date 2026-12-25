@@ -7,8 +7,8 @@ from .document import Document, DocumentRef, DocumentSignature
 from .webauthn import WebAuthnCredential, WebAuthnChallenge
 from .log import Log, LogSeal
 from .object_ref import ObjectRef
-from .message import MailLink, Message, MessageParty
-from .mailbox import Mailbox
+from .message import MailLink, Message, MessageCopy, MessageParty
+from .mailbox import Mailbox, MailSender
 from .newsletter import NewsletterConsent
 from .timekeeping import Holiday, TimeContract, TimeEntry
 from .payroll import PayAkonto, PayLine, PayRate, StaffFact, WageSlip
@@ -31,7 +31,7 @@ __all__ = ["ConformityEntry", "LedgerClosing", "LedgerMove", "LedgerPost", "Year
     "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",
     "Log", "LogSeal", "ObjectRef",
-    "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
+    "MailLink", "Message", "MessageCopy", "MessageParty", "Mailbox", "MailSender", "NewsletterConsent",
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "TaskFocus",
     "SiteHit", "SiteSalt", "AutoMail", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
     "Template", "Version", "Article", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",

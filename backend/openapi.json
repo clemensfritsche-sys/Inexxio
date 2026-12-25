@@ -2267,7 +2267,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die\nNummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen oder persönlichen Mail deren Schloss, ``null`` = ausdrücklich\noffen. ``replaces`` die\nNummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -4012,6 +4012,442 @@
         }
       }
     },
+    "/api/v1/erp/messages/mailboxes/{channel}/rest": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "List Rest",
+        "description": "Die übrigen Mails eines Postfachs – gelesen aus Gmail, nichts gespeichert.",
+        "operationId": "list_rest_api_v1_erp_messages_mailboxes__channel__rest_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "spam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "true = der Spam, sonst das Übrige.",
+              "default": false,
+              "title": "Spam"
+            },
+            "description": "true = der Spam, sonst das Übrige."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Suchwörter, wie in Gmail.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Suchwörter, wie in Gmail."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Die nächste Seite (`next` der vorigen).",
+              "title": "Page"
+            },
+            "description": "Die nächste Seite (`next` der vorigen)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read Rest",
+        "description": "Eine übrige Mail öffnen.",
+        "operationId": "read_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "gmail_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gmail Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/original": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Rest Original",
+        "description": "Eine übrige Mail, wie sie kam.",
+        "operationId": "rest_original_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__original_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "gmail_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gmail Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OriginalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/attachments/{index}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Rest Attachment",
+        "description": "Ein Anhang einer übrigen Mail – als Download im Sandkasten, geöffnet im Entwurf eines Dokuments.",
+        "operationId": "rest_attachment_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__attachments__index__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "gmail_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gmail Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/mailboxes/{channel}/rest/{gmail_id}/take": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Take Rest",
+        "description": "Eine übrige Mail ins ERP holen.",
+        "operationId": "take_rest_api_v1_erp_messages_mailboxes__channel__rest__gmail_id__take_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "gmail_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gmail Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestTakeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestTaken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/mailboxes/{channel}/senders": {
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Decide Sender",
+        "description": "Über einen Absender entscheiden – künftig immer ins ERP, nie, oder wieder die gewöhnliche Regel.",
+        "operationId": "decide_sender_api_v1_erp_messages_mailboxes__channel__senders_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestSenderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/{message_id}/original": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Message Original",
+        "description": "Eine Mail aus dem Verlauf, wie sie kam.",
+        "operationId": "message_original_api_v1_erp_messages__message_id__original_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OriginalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/messages/channels": {
       "get": {
         "tags": [
@@ -4147,7 +4583,7 @@
           "communication"
         ],
         "summary": "Mailboxes",
-        "description": "Das Postfach dieser (eigenen) Gesellschaft – Adresse, Zustand, darf ich verbinden?\nPersönliche Postfächer gibt es nicht; ohne ``company`` ist die Liste leer.",
+        "description": "Das Postfach dieser (eigenen) Gesellschaft oder das eigene persönliche – Adresse, Zustand, darf ich verbinden?",
         "operationId": "mailboxes_api_v1_erp_messages_mailboxes_get",
         "security": [
           {
@@ -4168,8 +4604,28 @@
                   "type": "null"
                 }
               ],
+              "description": "Objektnummer einer eigenen Gesellschaft.",
               "title": "Company"
-            }
+            },
+            "description": "Objektnummer einer eigenen Gesellschaft."
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Objektnummer der Person – nur die eigene.",
+              "title": "Person"
+            },
+            "description": "Objektnummer der Person – nur die eigene."
           }
         ],
         "responses": {
@@ -4258,7 +4714,7 @@
           "communication"
         ],
         "summary": "Disconnect",
-        "description": "Ein Postfach trennen – nur ein Admin; die Kontakt-E-Mail der Gesellschaft verschwindet mit.",
+        "description": "Ein Postfach trennen – das der Gesellschaft ein Admin (ihre Kontakt-E-Mail verschwindet mit), das persönliche die Person selbst.",
         "operationId": "disconnect_api_v1_erp_messages_mailboxes__channel__delete",
         "security": [
           {
@@ -4482,6 +4938,115 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/{message_id}/open": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Open Message",
+        "description": "Eine persönliche Mail für alle öffnen – nur diese oder das ganze Gespräch; ab dann steht sie überall wie jede andere.",
+        "operationId": "open_message_api_v1_erp_messages__message_id__open_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/{message_id}/dismiss": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Dismiss Message",
+        "description": "Eine Mail aus dem ERP nehmen («Gehört nicht ins ERP») – in Gmail bleibt sie; auf Wunsch kommt der Absender nie mehr herein.",
+        "operationId": "dismiss_message_api_v1_erp_messages__message_id__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -22619,7 +23184,7 @@
           "viewers": {
             "type": "string",
             "title": "Viewers",
-            "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.",
+            "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen, bzw. wie die Mail, aus der sie kommt; null = ausdrücklich offen.",
             "default": ""
           },
           "replaces": {
@@ -23125,6 +23690,11 @@
           "mail": {
             "type": "boolean",
             "title": "Mail",
+            "default": false
+          },
+          "personal": {
+            "type": "boolean",
+            "title": "Personal",
             "default": false
           },
           "name": {
@@ -26258,6 +26828,19 @@
           "kind"
         ],
         "title": "DiffOut"
+      },
+      "DismissIn": {
+        "properties": {
+          "never": {
+            "type": "boolean",
+            "title": "Never",
+            "description": "true = von diesem Absender kommt künftig keine Mail mehr herein.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DismissIn",
+        "description": "**«Gehört nicht ins ERP»** – die Mail verschwindet hier, in Gmail bleibt sie."
       },
       "DocumentDetail": {
         "properties": {
@@ -32683,6 +33266,11 @@
             "type": "boolean",
             "title": "May Connect",
             "default": false
+          },
+          "may_read": {
+            "type": "boolean",
+            "title": "May Read",
+            "default": false
           }
         },
         "type": "object",
@@ -32884,7 +33472,7 @@
           "channel": {
             "type": "string",
             "title": "Channel",
-            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort."
+            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – oder von der eigenen Adresse der Person 'u<ihre Objektnummer>' (dann sehen die Mail nur die Beteiligten; Papiere und Rundschreiben gehen immer von der Gesellschaft aus) – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort."
           },
           "to": {
             "items": {
@@ -33188,6 +33776,67 @@
             "type": "array",
             "title": "Attachments",
             "default": []
+          },
+          "personal": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PersonRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal"
+          },
+          "may_open": {
+            "type": "boolean",
+            "title": "May Open",
+            "default": false
+          },
+          "may_dismiss": {
+            "type": "boolean",
+            "title": "May Dismiss",
+            "default": false
+          },
+          "to_house": {
+            "type": "boolean",
+            "title": "To House",
+            "default": false
+          },
+          "reply_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Channel"
+          },
+          "house_before": {
+            "type": "boolean",
+            "title": "House Before",
+            "default": false
+          },
+          "answered_apart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Apart"
+          },
+          "original": {
+            "type": "boolean",
+            "title": "Original",
+            "default": false
           },
           "gmail_url": {
             "anyOf": [
@@ -35294,6 +35943,19 @@
         "title": "OpenImportDocOut",
         "description": "Ein Dokument «Veranlagungsverfügung Einfuhr», das hier auf das Buchen wartet."
       },
+      "OpenIn": {
+        "properties": {
+          "whole": {
+            "type": "boolean",
+            "title": "Whole",
+            "description": "true = das ganze Gespräch: jede persönliche Mail desselben Betreffs mit denselben Personen von aussen; false = nur diese Mail.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "OpenIn",
+        "description": "**«Für alle öffnen»** – an einer persönlichen Mail."
+      },
       "OpenItemOut": {
         "properties": {
           "voucher": {
@@ -36205,6 +36867,18 @@
         ],
         "title": "OrderedIn",
         "description": "**«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste; die Lieferzeit lernt daraus."
+      },
+      "OriginalOut": {
+        "properties": {
+          "html": {
+            "type": "string",
+            "title": "Html",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "OriginalOut",
+        "description": "Die Mail, wie sie kam (HTML, sonst leer) – nur in einem Rahmen ohne Skript und ohne Bilder von aussen zu zeigen."
       },
       "OtherIn": {
         "properties": {
@@ -40574,6 +41248,259 @@
           "field"
         ],
         "title": "RequirementOut"
+      },
+      "RestDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "sender": {
+            "type": "string",
+            "title": "Sender",
+            "default": ""
+          },
+          "address": {
+            "type": "string",
+            "title": "Address",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "default": ""
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "title": "Body",
+            "default": ""
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/RestLink"
+            },
+            "type": "array",
+            "title": "Links",
+            "default": []
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codes",
+            "default": []
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
+          },
+          "spam": {
+            "type": "boolean",
+            "title": "Spam",
+            "default": false
+          },
+          "keep": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "RestDetail",
+        "description": "**Eine übrige Mail, geöffnet** – gelesen aus Gmail, nichts davon wird gespeichert."
+      },
+      "RestLink": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "url",
+          "host"
+        ],
+        "title": "RestLink",
+        "description": "Ein Knopf oder Link einer Mail – mit der Domain, zu der er führt."
+      },
+      "RestMail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "sender": {
+            "type": "string",
+            "title": "Sender",
+            "default": ""
+          },
+          "address": {
+            "type": "string",
+            "title": "Address",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "RestMail",
+        "description": "Eine Zeile unter «Übrige Mails» – sie steht nur in Gmail, nicht im ERP."
+      },
+      "RestPage": {
+        "properties": {
+          "mails": {
+            "items": {
+              "$ref": "#/components/schemas/RestMail"
+            },
+            "type": "array",
+            "title": "Mails",
+            "default": []
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "type": "object",
+        "title": "RestPage"
+      },
+      "RestSenderIn": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Address",
+            "description": "Die genaue Adresse des Absenders.",
+            "examples": [
+              "buchhaltung@lieferant.example"
+            ]
+          },
+          "keep": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep",
+            "description": "true = künftig immer ins ERP, false = nie, leer = es gilt wieder die gewöhnliche Regel."
+          }
+        },
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "RestSenderIn"
+      },
+      "RestTakeIn": {
+        "properties": {
+          "always": {
+            "type": "boolean",
+            "title": "Always",
+            "description": "true = von diesem Absender künftig immer ins ERP.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "RestTakeIn"
+      },
+      "RestTaken": {
+        "properties": {
+          "message_id": {
+            "type": "integer",
+            "title": "Message Id"
+          },
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "object_id"
+        ],
+        "title": "RestTaken",
+        "description": "Wo die geholte Mail jetzt steht: ihre Nummer und der Datensatz ihres Absenders."
       },
       "ResultOut": {
         "properties": {

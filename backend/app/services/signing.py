@@ -30,6 +30,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
+from ..domain import communication as dc
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
 from . import a4, documents, paper_pdf, people
@@ -168,10 +169,13 @@ def sign(db: Session, doc: Document, person: Optional[int], image_data_url: str)
 def sign_by_link(db: Session, link: MailLink, doc: Document, person: Optional[int], image_data_url: str) -> None:
     """►► **Unterschreiben auf ``/dokument``** – wie ``sign``; wer unterschrieb, bekommt gleich eine Bestätigung an die bei uns
     hinterlegte Adresse, vom selben Postfach wie die Mail mit dem Link (``acknowledge``). ◄◄"""
-    from . import acknowledge, objects
+    from . import acknowledge, newsletter, objects
     sign(db, doc, person, image_data_url)
     sig = next(s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == person)
-    acknowledge.send(db, acknowledge.SIGNED, channel=db.get(Message, link.message_id).channel, to=person,
+    # Was das ERP selbst schreibt, schreibt die Gesellschaft – auch wenn die Mail mit dem Link persönlich hinausging.
+    asked = db.get(Message, link.message_id).channel
+    channel = asked if dc.person_of(asked) is None else newsletter.sending_channel(db) or asked
+    acknowledge.send(db, acknowledge.SIGNED, channel=channel, to=person,
                      nr=objects.obj_nr(doc.object_id), art=doc.art, name=sig.name, at=sig.signed_at,
                      about=[doc.object_id], viewers=doc.viewers)
 

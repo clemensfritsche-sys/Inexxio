@@ -185,27 +185,22 @@ def test_one_writes_only_in_ones_own_name(world):
     assert m.sender_object_id == staff
 
 
-def test_there_are_no_personal_mailboxes(world):
-    """►►► **Im Kommunikationstool ist jeder Benutzer gleich** – auch ein Mitarbeiter kann
-    Kunde sein. Ein Postfach gibt es nur je eigener Gesellschaft, verbinden darf es ein
-    Admin; ein persönliches (``u<Nummer>``) ist kein Kanal mehr, und ohne Gesellschaft
-    gibt es nichts zu verbinden. ◄◄◄"""
-    from app.domain import communication as dc
+def test_a_personal_mailbox_belongs_to_its_person_alone(world):
+    """►►► **Das eigene Postfach verbindet und benutzt nur die Person selbst** – auch der Admin nicht das einer
+    anderen; das der Gesellschaft verbindet ein Admin (U86). ◄◄◄"""
     from app.services import mailbox
     db, actor, staff = world
-    lea, sara = _person(db), _person(db, "employee")
-    assert not hasattr(dc, "personal") and not hasattr(dc, "owner_of")
-    with pytest.raises(ValueError):
-        dc.channel(f"u{sara}")
-    with pytest.raises(Rejected) as e:
-        _send(db, actor, channel=f"u{staff}", to=[lea], body="x")
-    assert e.value.status == 400
+    lea = _person(db)
     admin = db.query(UserProfile).filter(UserProfile.object_id == _person(db, "admin")).one()
-    assert mailbox.may_connect(admin, "c100000001")
-    assert not mailbox.may_connect(actor, "c100000001")
-    assert not mailbox.may_connect(admin, f"u{admin.object_id}")
-    assert mailbox.status(db, admin) == [] and mailbox.status(db, actor) == []
-    assert not any(c.key.startswith("u") for c in svc.channels(db))
+    assert mailbox.may_connect(admin, "c100000001") and not mailbox.may_connect(actor, "c100000001")
+    assert mailbox.may_connect(actor, f"u{staff}") and mailbox.may_connect(admin, f"u{admin.object_id}")
+    assert not mailbox.may_connect(admin, f"u{staff}") and not mailbox.may_connect(actor, f"u{admin.object_id}")
+    assert mailbox.status(db, admin, person_id=staff) == []
+    assert [m["channel"] for m in mailbox.status(db, actor, person_id=staff)] == [f"u{staff}"]
+    with pytest.raises(Rejected) as e:
+        _send(db, admin, channel=f"u{staff}", to=[lea], body="x")
+    assert e.value.status in (400, 403)
+    assert not any(c.personal for c in svc.channels(db))
 
 
 def test_an_answer_closes_every_open_message_of_its_subject(world):

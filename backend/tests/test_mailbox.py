@@ -18,10 +18,11 @@ from app.services import people
 from app.services import mail_parse
 from app.schemas.communication import MessageIn
 from app.services import communication as comm
+from app.services import mail_place
 from app.services import mailbox as mb
 from app.services import objects
 from tests.runner import session
-from tests.factories import new_person, quiet_outbox
+from tests.factories import by_gmail, new_person, place_of, quiet_outbox
 
 COMPANY = "info.test@example.com"
 #: Das Postfach einer (gedachten) eigenen Gesellschaft – die Form ``c<Objektnummer>``.
@@ -55,7 +56,7 @@ def world(db, monkeypatch):
 
 
 def _one(db, gid):
-    m = db.query(Message).filter(Message.gmail_id == gid).one()
+    m = by_gmail(db, gid)
     return comm.load(db, [m.id])[0]
 
 
@@ -107,7 +108,8 @@ def test_a_user_with_our_address_is_never_the_sender_and_never_created(world):
     raw = _gmail(COMPANY, to="a@b.ch", labels=("SENT",))
     mb.ingest(db, box, raw)
     assert _one(db, raw["id"]).sender.object_id == dc.company_of(box.channel) != twin.object_id
-    assert "bereits" in mb._store(db, "u1", staff, COMPANY, "t", "1")
+    # Auch als persönliches Postfach nicht: die Adresse gehört der Gesellschaft.
+    assert "bereits" in mb._store(db, f"u{twin.object_id}", twin, COMPANY, "t", "1")
 
 
 def test_a_reply_in_gmail_answers_the_message_of_its_subject(world):
@@ -186,7 +188,7 @@ def test_every_own_company_has_its_own_mailbox():
     from app.domain import communication as dc
     assert dc.channel(dc.company(100000001)).kind == "email"
     assert dc.is_mail("c100000001") and dc.company_of("c100000001") == 100000001
-    assert not dc.is_mail("phone") and not dc.is_mail("u100000001")
+    assert not dc.is_mail("phone") and dc.company_of("u100000001") is None
     with pytest.raises(ValueError):
         dc.channel("info")
 
@@ -289,7 +291,7 @@ def test_a_sent_mail_stays_sent_when_the_follow_up_read_fails(world, monkeypatch
     monkeypatch.setattr(mb.httpx, "post", lambda *_a, **_k: Sent())
     monkeypatch.setattr(mb, "_get", down)
     assert mb.send(db, msg)
-    assert (msg.outgoing, msg.gmail_id) == (False, "g-sent")
+    assert (msg.outgoing, place_of(db, msg).gmail_id) == (False, "g-sent")
     assert msg.rfc_id is None, "ohne Gmails Kennung fehlt nur der Faden – gesendet bleibt sie"
 
 
@@ -363,7 +365,7 @@ def test_marking_read_asks_once_not_once_per_mail(world, monkeypatch):
             for i in range(4)]
     for raw in raws:
         mb.ingest(db, box, raw)
-    db.query(Message).filter(Message.gmail_id.in_([r["id"] for r in raws])).update(
+    db.query(Message).filter(Message.id.in_([by_gmail(db, r["id"]).id for r in raws])).update(
         {Message.at: datetime.now(timezone.utc)}, synchronize_session=False)
     db.flush()
     calls = {"n": 0}
@@ -407,7 +409,7 @@ def test_a_broken_mail_does_not_hold_up_the_sync(world, monkeypatch):
     monkeypatch.setattr(mb, "ingest", flaky)
     assert mb._sync_one(db, box, mb._ours(db)) == 2
     assert box.history_id == "h-neu"
-    got = {g for (g,) in db.query(Message.gmail_id).filter(Message.gmail_id.in_(list(by_id)))}
+    got = {g for g in by_id if by_gmail(db, g) is not None}
     assert got == {raws[0]["id"], raws[2]["id"]}
 
 
@@ -537,9 +539,9 @@ def _sent(db, box, to_person, subject="Angekommen – danke für Ihre Anfrage"):
     """Eine Mail, die das ERP hinausschickte (mit unserer Kennung)."""
     from app.core import clock
     msg = Message(sender_object_id=dc.company_of(box.channel), channel=box.channel, subject=subject,
-                  body="Danke.", at=clock.utcnow(), rfc_id=f"<CA{random.randint(1, 10**12)}@mail.gmail.com>", inbound=False,
-                  gmail_id=f"s{random.randint(1, 10**12)}")
+                  body="Danke.", at=clock.utcnow(), rfc_id=f"<CA{random.randint(1, 10**12)}@mail.gmail.com>", inbound=False)
     comm.write(db, msg, {"to": [to_person.object_id], "cc": [], "bcc": [], "about": []})
+    mail_place.place(db, msg.id, box.channel, f"s{random.randint(1, 10**12)}")
     return msg
 
 
@@ -641,7 +643,7 @@ def _locked(db, staff, box, frm="k1@kunde.example", rfc="<erste@k1>"):
 
 def _in(db, box, raw):
     assert mb.ingest(db, box, raw)
-    return db.query(Message).filter(Message.gmail_id == raw["id"]).one()
+    return by_gmail(db, raw["id"])
 
 
 def test_a_lock_does_not_spread_to_a_stranger_with_the_same_subject(world):
@@ -666,7 +668,7 @@ def test_a_thread_keeps_its_lock_and_loses_it_when_opened(world):
     refs = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="Anderer Betreff",
                                References="<erste@k1>"))
     assert refs.viewers == first.viewers
-    thread = dict(_gmail("k1@kunde.example", to=COMPANY, subject="Noch einer"), threadId=first.thread_id)
+    thread = dict(_gmail("k1@kunde.example", to=COMPANY, subject="Noch einer"), threadId=place_of(db, first).thread_id)
     assert _in(db, box, thread).viewers == first.viewers
     bare = _in(db, box, _gmail("k1@kunde.example", to=COMPANY, subject="AW: Offerte"))
     assert bare.viewers == first.viewers, "ohne Kennung entscheidet «AW:» mit derselben Person"
@@ -721,7 +723,7 @@ def test_a_mail_that_went_out_is_never_sent_again(world, monkeypatch):
     monkeypatch.setattr(mb.httpx, "post", lambda *a, **_k: calls.append(a) or _Gone())
     log.event(db, mb.SENT, None, {"channel": CH, "gmail_id": "g-weg", "message": msg.id})
     assert not mb.send(db, msg)
-    assert calls == [] and (msg.outgoing, msg.gmail_id) == (False, "g-weg")
+    assert calls == [] and (msg.outgoing, place_of(db, msg).gmail_id) == (False, "g-weg")
 
 
 def test_a_known_message_id_does_not_undo_the_sending(world, monkeypatch):
@@ -736,7 +738,7 @@ def test_a_known_message_id_does_not_undo_the_sending(world, monkeypatch):
     msg = comm.create(db, MessageIn(channel=CH, to=[_person(db).object_id], subject="Offerte", body="Offerte"), staff)
     assert mb.send(db, msg)
     db.refresh(msg)
-    assert (msg.outgoing, msg.gmail_id, msg.rfc_id) == (False, "g-weg", None)
+    assert (msg.outgoing, place_of(db, msg).gmail_id, msg.rfc_id) == (False, "g-weg", None)
 
 
 def test_an_expired_mailbox_is_a_task_of_the_admin(world):

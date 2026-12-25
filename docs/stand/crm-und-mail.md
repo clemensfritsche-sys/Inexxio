@@ -102,8 +102,32 @@
   Zeiterfassung einer Person nur ihr selbst und dem Admin. An Person und Firma ist er die Liste
   der Kommunikation; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
   Zeile, was zuletzt kam.
+- **Alle Mails an einem Ort** (`services/mail_place.py`, Änderungsakte U86): ein Postfach je eigener Gesellschaft (`c<Nummer>`)
+  und eines je Person im ERP (`u<Nummer>`, verbindet nur sie selbst, nur unter ihrer E-Mail). **Wer eine Mail sieht, sagt ihr
+  Kopf**: ist die Gesellschaft beteiligt (Absender, An, Cc oder ihr Postfach), sehen sie alle; ging sie nur an persönliche
+  Adressen, nur diese Personen (`messages.personal`), **auch kein weiterer Admin**. Eine Regel, zwei Formen:
+  `viewers.sees_message` ↔ `viewers.sql`; Wächter `tests/test_mail_ein_ort.py` (jede Stelle, an der eine Nachricht auftaucht).
+  - **Eine Mail in zwei Postfächern ist eine Nachricht** mit zwei Orten (`message_copies`), erkannt an ihrer `Message-ID`, gleich,
+    welches Postfach zuerst abgeholt wird. Kommt das Haus dazu, wird sie offen; zurück geht es nie. Adresszusätze (`lea+shop@`) und
+    Aliasse unserer Domain zählen als unsere.
+  - **«Für alle öffnen»** (`communication.open_to_all`, `POST /erp/messages/{id}/open`): diese Mail oder das ganze Gespräch,
+    durch eine der Personen, die sie sehen. Danach steht sie überall wie jede andere; eine spätere persönliche ist wieder persönlich.
+  - **Die Aufgabe hat, wer im «An» steht** (`communication.asked`): das Haus im An, oder niemand von uns → wer Büro macht; ich
+    im An und das Haus nur im Cc → ich, bin ich heute abwesend, alle; nur im Cc persönlich → niemand. Antwortet eine der Personen,
+    ist es für alle erledigt; eine Antwort des Hauses erledigt eine persönliche Mail nicht. Beantwortet jemand eine Mail des Hauses
+    persönlich, steht dort «Persönlich beantwortet von …» (`answered_apart`).
+  - **Geantwortet wird von der Adresse, die gefragt war** (`reply_channel`; beide → die Gesellschaft). Von einer persönlichen
+    Adresse schreibt nur die Person. Offerte, Rechnung, Mahnung, Rundschreiben, Newsletter und alles, was das ERP selbst schreibt,
+    geht immer von der Gesellschaft hinaus. Was intern an eine persönliche Mail anschliesst, sehen dieselben Personen.
+  - **«Gehört nicht ins ERP»** (`communication.dismiss`): die Mail wird geleert, in Gmail bleibt sie; auf Wunsch kommt der Absender
+    nie mehr (`mail_senders`, je Postfach). Persönlich: jede der Personen für sich; beim Haus der Admin.
+  - **Übrige Mails** (`services/mail_rest.py`): was in Gmail liegt und nicht im ERP steht, live gelesen, **nichts gespeichert**.
+    Das eigene Postfach nur die Person, das der Gesellschaft nur der Admin. Holen, «Künftig immer», «Nie», Codes kopieren,
+    Links mit ihrer Domain; Spam nur als Text. Die KI kommt nicht hin. «Original ansehen» zeigt fremdes HTML in einem Rahmen ohne
+    Skript und ohne fremde Bilder.
+  - Wer nicht mehr im ERP arbeitet, dessen Postfach wird beim nächsten Abgleich getrennt.
 - **Gmail-Postfach je eigener Gesellschaft** (`services/mailbox.py`, Kanal `c<Objektnummer>`,
-  verbindet nur ein Admin; persönliche Postfächer gibt es nicht). Die Kontakt-E-Mail der
+  verbindet nur ein Admin). Die Kontakt-E-Mail der
   Gesellschaft **ist** das Postfach (gesetzt durch Verbinden, geleert durch Trennen). Abgleich
   über **Push**: Gmail meldet jede neue Mail über Pub/Sub (`POST /api/v1/mail/push`, angemeldet
   wie der Takt), das Postfach wird sofort abgeholt (`mailbox.push`); die Anmeldung bei Gmail
@@ -114,7 +138,7 @@
   passt (`mail_parse.belongs`): Entwurf, Spam, Papierkorb nie · Abwesenheitsnotiz nein · Antwort auf eine Mail von uns ja · Absender
   schon im ERP ja · automatische Mail mit PDF ja · Massenpost (Werbung, Soziales, Foren, `List-Unsubscribe`, «noreply») nein · alles
   andere ja, auch was Gmail unter «Benachrichtigungen» einordnet. **Ein Link behält seine Adresse**, auch wenn die Mail nur aus HTML
-  besteht («Jetzt ansehen <https://…>»). **Läuft die Verbindung ab, ist das eine Aufgabe des Admins** («Postfach neu verbinden», an der
+  besteht («Jetzt ansehen <https://…>»). **Läuft die Verbindung ab, ist das eine Aufgabe des Admins** bzw. der Person («Postfach neu verbinden», an der
   Gesellschaft). Ein unbekannter
   Absender wird Person (`people.ensure`); eine Mail an mehr als 20 Adressen legt keine Empfänger an (verknüpft
   werden die bekannten, `mailbox._recipients`); eine eigene Adresse ist nie eine

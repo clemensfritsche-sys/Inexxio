@@ -45,7 +45,7 @@ def _bulk(labels: set[str], head: dict[str, str], addr: str) -> bool:
                 or auto != "no" or _ROBOT.search(addr.split("@")[0]))
 
 
-def _auto_reply(head: dict[str, str]) -> bool:
+def auto_reply(head: dict[str, str]) -> bool:
     """Eine Abwesenheitsnotiz oder eine andere selbsttätige Antwort – sie sagt nichts und erledigt nichts."""
     return (head.get("auto-submitted", "").lower().startswith("auto-replied")
             or "x-autoreply" in head or "x-autorespond" in head
@@ -63,7 +63,7 @@ def belongs(labels: set[str], head: dict[str, str], addr: str, payload: dict[str
 
     Selbsttätige Antwort: nein · Antwort auf eine Mail von uns (``answer``): ja · Absender schon im ERP (``known``):
     ja · automatische Mail mit PDF (eine Rechnung): ja · Massenpost: nein · alles andere: ja."""
-    if _auto_reply(head):
+    if auto_reply(head):
         return False
     return answer or known or not _bulk(labels, head, addr) or _has_pdf(payload)
 

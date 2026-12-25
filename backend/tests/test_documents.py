@@ -479,6 +479,25 @@ def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
     assert e.value.status == 400 and "Anhang" in e.value.detail
 
 
+def test_an_attachment_of_a_personal_mail_keeps_its_lock(world):
+    """Aus einer persönlichen Mail abgelegt, ist das Dokument abgeschlossen für ihre Personen – ausser jemand sagt
+    ausdrücklich «für alle» (``null``)."""
+    from app.models import Document, Message
+    db, me = world.db, world.staff.object_id
+    msg = Message(sender_object_id=me, channel=f"u{me}", subject="Lohnausweis", body="", personal=[me],
+                  attachments=[{"name": "a.pdf"}, {"name": "b.pdf"}])
+    db.add(msg)
+    db.flush()
+    for index, (said, lock) in enumerate(((None, [me]), ("null", None))):
+        data = {"art": "Brief", "name": f"Persönlich {index}", "source": "mail", "refs": "[]",
+                "origin": json.dumps({"message": msg.id, "index": index})}
+        r = world.client.post("/api/v1/erp/documents", data=data | ({"viewers": said} if said else {}),
+                              files=[("files", ("a.png", _png((index, 40, 90)), "image/png"))])
+        assert r.status_code == 201, r.text
+        doc = db.query(Document).filter(Document.object_id == r.json()["document"]["object_id"]).one()
+        assert doc.viewers == lock
+
+
 def test_a_chosen_document_brings_its_values_like_a_new_one(world, monkeypatch):
     """B44: wer eine schon freigegebene Rechnung ins Feld wählt, bekommt dieselben Werte wie aus
     dem Entwurf – und den Satz, wenn der Betrag nicht passt. Ohne offene Anforderung kein Lesen."""

@@ -127,6 +127,19 @@ def documents_of(db: Session, ids: list[int], actor: UserProfile) -> list[Docume
     return out
 
 
+def of_the_house(db: Session, docs: list[Document]) -> bool:
+    """Ist eines davon ein Papier, das die Gesellschaft stellt (Offerte, Rechnung, Gutschrift, Mahnung)?"""
+    from ..models import MoneyEvent, Offer, Reminder, Voucher
+    ids = [d.id for d in docs if d.id is not None]
+    if not ids:
+        return False
+    issued = (db.query(MoneyEvent.id).join(Voucher, Voucher.id == MoneyEvent.voucher_id)
+              .filter(MoneyEvent.document_id.in_(ids), Voucher.direction == "in"))
+    return any(q.first() is not None for q in (
+        issued, db.query(Offer.id).filter(Offer.document_id.in_(ids)),
+        db.query(Reminder.id).filter(Reminder.document_id.in_(ids))))
+
+
 def lock_of(docs: list[Document]) -> Optional[list[int]]:
     """Das Schloss, das die Mail von ihren Dokumenten erbt – wer ALLE sehen darf; offen, wenn
     keins abgeschlossen ist."""
