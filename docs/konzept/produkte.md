@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 2 vom 25.12.2026 | Runde 1 **entschieden**, Runde 2 offen, **noch nichts gebaut** | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 3 vom 25.12.2026 | Runden 1 und 2 **entschieden**, Runde 3 offen, **noch nichts gebaut** | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (18 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -46,7 +46,7 @@ Es gibt **zwei Wege**, nicht fünf. Der einzige Unterschied, der zählt: Kann de
 1. «Bestellen» prüft Ware, Preis und Bestand und notiert einen **Bestellzettel**. Kein Auftrag, kein Stück gegriffen.
 2. Kommt das Geld, entstehen in einem Schritt Kunde, Auftrag, gegriffenes Stück, Zahlung und Quittung.
 3. **Bezahltes Geld führt immer zu einem Auftrag**, auch wenn das Stück gerade weg ist (dann mit roter Aufgabe «Kunden anrufen»). Nur ein technischer Fehler rollt zurück und wird wiederholt: Stripe stellt erneut zu, der Takt holt alle 5 Minuten nach.
-4. Wir scannen das Stück (ein falsches wird abgewiesen; ab hier ist kein Storno mehr möglich) und drücken **einen** Knopf. Er erledigt Lieferschein, Schluss, Rechnung mit «offen 0.00» und die E-Mail. Ohne Recht «Büro» heisst er nur «Versendet», die Rechnung wird eine Aufgabe.
+4. Wir scannen das Stück (ein falsches wird abgewiesen; ab hier ist kein Storno mehr möglich) und drücken **einen** Knopf. Er erledigt Lieferschein, Schluss, Rechnung mit «offen 0.00» und die E-Mail. Das Recht «Büro» erhalten alle mit Zugang zum ERP (Kapitel 6); wer es nicht hat, meldet nur den Versand.
 5. Der Kunde sieht zwei Zustände, «Bestellt» und «Unterwegs» (Abholung: «Liegt bereit»), und erhält zwei E-Mails.
 
 **Wenn etwas schiefgeht:**
@@ -101,12 +101,12 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
 | A7 | Suchmaschinen | feste Seiten, Produktdaten für Google, sprechende Adresse `/produkte/<name>-<nummer>`, die nie wechselt | Vorschlag | P2, P5 |
-| A8 | Sprachen | jede gebaute Sprache, KI übersetzt, Maschinen liest ein Mensch gegen | Frage 4 | P6 |
+| A8 | Sprachen | jede gebaute Sprache, KI übersetzt, Maschinen liest ein Mensch gegen | Frage 3 | P6 |
 | **B** | **Bilder und Inhalt** | | | |
 | B1 | Fotos aufbereiten | freistellen, immer derselbe Grund; das Teil bleibt echt. Drei feste Bilder: frei, mit Mass, eingebaut | Vorschlag | N4 |
-| B2 | Auffälliger Look | «Glut und Frost» als Bühne für Start und Werbung; im Katalog höchstens ein leiser warmer Schein | Frage 2 | N6 |
-| B3 | KI-Bilder (Gemini) | nur für Hintergründe, mit Kennzeichnung, nie für das Teil | Frage 4 | P4, P6 |
-| B4 | Teile ohne Foto | Bild aus dem 3D-Modell mit Vermerk, sonst nicht zeigen | Frage 4 | P6 |
+| B2 | Auffälliger Look | «Glut und Frost» laut auf Startseite und in der Werbung; im Katalog ein leiser warmer Schein hinter jedem Teil | entschieden | Inhaber |
+| B3 | KI-Bilder (Gemini) | nur für Hintergründe, mit Kennzeichnung, nie für das Teil | Frage 3 | P4, P6 |
+| B4 | Teile ohne Foto | Bild aus dem 3D-Modell mit Vermerk, sonst nicht zeigen | Frage 3 | P6 |
 | B5 | Video | zuerst ein Film von 15 Sekunden für die Bühne, danach «So wird es montiert» | Vorschlag | N6 |
 | B6 | 3D auf der Website | Export aus Onshape, eigener Betrachter; Onshape selbst lässt sich nicht einbetten | Vorschlag | P3 |
 | B7 | Texte | ein Satz bis 90 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
@@ -116,9 +116,9 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | C3 | Aktion mit durchgestrichenem Preis | erst nach 30 Tagen zum alten Preis, sonst unlauter | Vorschlag | P4, P5 |
 | C4 | Währung | CHF zuerst, Euro von Hand beim ersten Teil für DE oder AT | Frage 7 | P5 |
 | C5 | Kaufkraft je Markt | **nein:** rechtlich heikel und schlecht fürs Vertrauen; je Währung ein bewusst gesetzter Preis | Vorschlag | P5 |
-| C6 | Richtpreis für Krane | drei Fragen, das Bild antwortet mit; zuerst **eine** gebaute Anlage mit Preis, die Spanne nach drei nachgerechneten | Frage 2 | N6 |
+| C6 | Richtpreis für Krane | drei Fragen, dann eine Spanne, öffentlich. Die Zahlen kommen aus drei echten Anlagen; vorher geht sie nicht online | entschieden | Inhaber |
 | C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | Frage 7 | P5 |
-| C8 | Wer setzt Preise | Büro und Admin | Frage 2 | P5 |
+| C8 | Wer setzt Preise | alle mit Zugang zum ERP, wie L9; das ERP warnt ab 30 % Abweichung | Vorschlag | P5 |
 | C9 | Rabatt am Telefon | Büro bis 10 % mit Grund, darüber der Admin | Frage 8 | P7 |
 | **D** | **Verfügbarkeit** | | | |
 | D1 | Ab Lager | ja oder nein, abgeleitet aus freien Stücken, nie von Hand | Vorschlag | P1 |
@@ -133,16 +133,16 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E5 | Stornieren | der Kunde selbst bis zum Scan, danach Rückgabe | Vorschlag | N2, N6 |
 | E6 | Rückgabe | 14 Tage, unbenutzte Lagerware, für alle; bei unserem Fehler zahlen wir das Porto | entschieden | P4, N6 |
 | E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
-| E12 | Besichtigung gratis? | ja, bis zu einer Fahrzeit, die der Inhaber nennt | Frage 2 | N6 |
-| E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | Frage 2 | N6 |
+| E12 | Besichtigung gratis? | ja, in der ganzen Schweiz | entschieden | Inhaber |
+| E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | entschieden | Inhaber |
 | E14 | Weitergeben, Referenz, Baustelle | «Link weitergeben» trägt Teil, Menge und Gerät; Referenz und andere Adresse freiwillig | Vorschlag | N5, N6 |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
-| E9 | Grenze je Bestellung | CHF 2'000 gegen gestohlene Karten | Frage 3 | P7 |
+| E9 | Grenze je Bestellung | CHF 2'000 gegen gestohlene Karten | Frage 4 | P7 |
 | E10 | Stripe, TWINT, Gebühren | TWINT früh beantragen, Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
 | E11 | «Ihre Bestellung» | wächst aus der heutigen Seite `/dokument`, ohne Konto | Vorschlag | P1, P2 |
 | **F** | **Recht** | | | |
-| F1 | Märkte | CH alle; LI Firmen direkt; Private in LI und Firmen in DE und AT per Offerte; Private in der EU später | Frage 3 | P4 |
-| F2 | AGB | ein Nachtrag, vor Stufe 2 vom Anwalt gelesen | Frage 3 | P4 |
+| F1 | Märkte | CH alle; LI Firmen direkt; Private in LI und Firmen in DE und AT per Offerte; Private in der EU später | Frage 4 | P4 |
+| F2 | AGB | ein Nachtrag, vor Stufe 2 vom Anwalt gelesen | Frage 4 | P4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
 | F4 | Haftung, Versicherung | mit der Versicherung klären, bevor das erste Teil hinausgeht | offen | P4 |
 | F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
@@ -177,12 +177,12 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | **L** | **Betrieb** | | | |
 | L1 | Wer antwortet, packt, pflegt | alle mit Zugang zum ERP; Aufgaben hängen an «Lager» und «Büro», nicht an einem Namen | entschieden | Inhaber |
 | L2 | Not-Aus und Ferien | «Bestellen pausiert bis …», die Seite bietet dann «Anfragen» | Vorschlag | N6 |
-| L3 | Welche Gesellschaft verkauft | genau eine | Frage 3 | P7 |
+| L3 | Welche Gesellschaft verkauft | genau eine | Frage 4 | P7 |
 | L4 | Inventur und Anfangsbestand | zählen, Buchung mit dem Treuhänder klären, **bevor** Eingänge erfasst werden | Frage 8 | P7 |
 | L5 | Handelsware | Bilder nur mit Erlaubnis; steigt der Einkaufspreis, kommt eine Aufgabe | offen | P7 |
 | L6 | Tippfehler im Preis | Warnung, wenn er stark abweicht | Vorschlag | P7 |
 | L7 | Paket verloren oder beschädigt | wer trägt es, ab wann, welche Versicherung | offen | P7 |
-| L9 | Wer erstattet und Rechnungen freigibt | nur «Büro», mindestens zwei Personen; betreuen, antworten und versenden dürfen alle | Frage 2 | N6 |
+| L9 | Wer erstattet und Rechnungen freigibt | alle mit Zugang zum ERP: jede Person erhält «Büro»; an der Regel im Code ändert sich nichts | entschieden | Inhaber |
 | L10 | Falsches Teil geliefert | Ersatz sofort, Porto und Rückweg zahlen wir; der Scan weist ein falsches Teil vorher ab | Vorschlag | N6 |
 | L8 | Nur in der Produktion pflegen | Artikel in der Testumgebung sind Testdaten | Vorschlag | P7 |
 
@@ -190,22 +190,21 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 
 **So gehen wir vor.** Je Runde höchstens fünf Fragen, jede mit Varianten und Empfehlung. Eine offene Runde wird bei jedem Gespräch über Produkte zuerst genannt.
 
-### Runde 2, jetzt
+### Runde 3, jetzt: die letzten Fragen vor Stufe 1
 
 | Nr. | Frage | Varianten | Empfehlung |
 |---|---|---|---|
-| 1 | Wie laut soll «Glut und Frost» sein? (B2) | a) Bühne laut, im Katalog ein warmer Schein \| b) nur Startseite und Werbung \| c) Funken auch bei den Teilen | **a** |
-| 2 | Dürfen wir einen Kranpreis zeigen? (C6) | a) eine gebaute Anlage mit ihrem Preis \| b) gleich eine Spanne \| c) keinen | **a** |
-| 3 | Ist die Besichtigung für einen neuen Kran gratis? (E12) | a) ja, bis zu einer Fahrzeit \| b) ja, ganze Schweiz \| c) nein, wird angerechnet | **a**, bitte die Zeit nennen |
-| 4 | Wer darf Geld zurückgeben und Rechnungen freigeben? (L9) | a) nur «Büro», mindestens zwei \| b) alle | **a** |
-| 5 | Wer zahlt das Porto einer Rückgabe? (E13) | a) der Kunde \| b) wir | **a**, bei unserem Fehler immer wir |
+| 1 | Welche Produkte zuerst? | a) was schon auf der Website steht: Auslaufrinne, Verlängerungsrinne, Schurre, Trichter, Heukran, Kranprüfung \| b) eigene Liste | **a** |
+| 2 | Woher kommt die Spanne für den Kran? (C6) | a) drei gebaute Anlagen, Claude rechnet nach \| b) der Inhaber nennt von und bis | **a** |
+| 3 | Wofür KI bei Bildern? (B3) | a) nur Hintergrund \| b) gar nicht \| c) auch für das Teil | **a** |
+| 4 | Teil ohne Foto? (B4) | a) Bild aus dem 3D-Modell mit Vermerk \| b) nicht zeigen | **a** |
+| 5 | Sprachen? (A8) | a) alle gebauten \| b) zuerst nur Deutsch | **a** |
 
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 3 | Recht und Grenzen | Stufe 2 | E9, F1, F2, L3 (mit Anwalt, Versicherung, Treuhänder) |
-| 4 | Bild und Sprache | Stufe 1, erstes Bild | A8, B3, B4, C8 |
+| 4 | Recht und Grenzen | Stufe 2 | E9, F1, F2, L3 (mit Anwalt, Versicherung, Treuhänder) |
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
@@ -222,8 +221,15 @@ Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als 
 | 25.12.2026 | Rückgabe (E6) | 14 Tage, unbenutzte Lagerware, für alle | Inhaber |
 | 25.12.2026 | Wann entsteht der Auftrag? (E1) | wenn das Geld da ist | den Fachleuten übertragen, N2 |
 | 25.12.2026 | Was steht auf dem Schild? (H1) | Nummer und sechs offene Zeichen auf eigener Adresse, alles Wichtige im Klartext | den Fachleuten übertragen, N1 |
+| 25.12.2026 | «Glut und Frost» (B2) | Bühne laut, Katalog mit warmem Schein | Inhaber |
+| 25.12.2026 | Kranpreis (C6) | gleich eine Spanne (Empfehlung war: zuerst eine Anlage mit Preis) | Inhaber |
+| 25.12.2026 | Besichtigung (E12) | gratis in der ganzen Schweiz (Empfehlung war: bis zu einer Fahrzeit) | Inhaber |
+| 25.12.2026 | Geld zurückgeben, Rechnungen freigeben (L9) | alle mit Zugang zum ERP (Empfehlung war: nur «Büro», mindestens zwei) | Inhaber |
+| 25.12.2026 | Porto der Rückgabe (E13) | der Kunde; bei unserem Fehler wir | Inhaber |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U101).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U102).
+
+**Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
 ## 7 Was der Inhaber jetzt schon tun kann
 
