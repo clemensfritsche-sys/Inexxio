@@ -88,6 +88,9 @@ Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-pr
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
 - **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
+- **Zurückgegebenes Stück** wird nach der Verrechnung nie mehr frei (nachgestellt am 25.12.2026, Papier 2): eine Tatsache «zurückgenommen» fehlt.
+- **Kartenerstattung:** `refund.updated` und `refund.failed` von Stripe hört niemand; eine später gescheiterte Erstattung bliebe unbemerkt.
+- **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
 
 ## Eigene Akten
 Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.

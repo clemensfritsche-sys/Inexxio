@@ -1,8 +1,8 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 1 vom 23.12.2026 | Vorschlag, **noch nichts entschieden, noch nichts gebaut** | Entscheid: Inhaber | Führung: Claude
-> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (16 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
-> **Woher es kommt:** acht Papiere der Expertenrunde, `docs/history/2026-12-23-produkte-expertenrunde.md`
+> **Kopfstatus:** Fassung 2 vom 25.12.2026 | Runde 1 **entschieden**, Runde 2 offen, **noch nichts gebaut** | Entscheid: Inhaber | Führung: Claude
+> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (18 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
+> **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
 
 ## 1 Das Ziel
@@ -20,35 +20,34 @@ Drei Dinge machen uns besser als einen normalen Shop: die Verbindung zum echten 
 
 ## 3 Das Konzept auf einer Seite
 
-1. **Alles hängt am Artikel.** Neuer Abschnitt «Verkauf»: für wen (niemand, alle, nur für …), Kaufweg, Titel, Satz, Preis, passt zu, Bild. Website, Google und später Marktplätze lesen dort. Nirgends sonst wird etwas gepflegt.
-2. **Eine Seite für jedes Produkt.** Nur der Knopf ist anders: «Bestellen» | «Anfragen» | «Besichtigung anfragen». Dieselbe Karte steht auf der Seite «Produkte», in jeder Rubrik und im Konto.
-3. **Nur für einen Kunden** ist dieselbe Seite, sichtbar nur für diese Person oder Firma, nie im öffentlichen Bau der Website.
-4. **Jedes gelieferte Gerät hat eine Seite.** Der QR-Code auf dem Schild öffnet sie. Von dort geht es zum richtigen Teil.
-5. **Die Teileliste ist der digitale Zwilling.** Danach wird gebaut, und danach findet der Kunde sein Teil: als Liste, im Bild, in 3D.
+1. **Alles hängt am Artikel.** Neuer Abschnitt «Verkauf» mit vier Pflichtangaben: **Bild, ein Satz, passt zu, Preis**; für «Bestellen» dazu Masse und Gewicht. Website, Google und später Marktplätze lesen dort. Nirgends sonst wird etwas gepflegt.
+2. **Der Kaufweg ist abgeleitet**, nie gewählt: Preis da, mindestens ein freies Stück, Gewicht bekannt, nicht sicherheitsrelevant heisst «Bestellen». Alles andere heisst «Anfragen».
+3. **Eine Seite für jedes Produkt, und darin wird bezahlt.** «Bestellen» öffnet das Zahlfeld in derselben Spalte, das Bild bleibt stehen. Keine Kassenseite, kein Korb. Genau ein roter Knopf je Bildschirm.
+4. **Drei Bilder für jedes Teil:** frei, mit Mass, eingebaut. Die Masslinien zeichnet das ERP aus den Zahlen am Artikel. So sieht der Kunde, ob es passt, bevor er anruft.
+5. **Nur für einen Kunden** ist dieselbe Seite, sichtbar nur für diese Person oder Firma, nie im öffentlichen Bau der Website.
+6. **Jedes gelieferte Gerät hat eine Seite.** Der Code auf dem Schild öffnet sie: anrufen, Teil finden, Anleitung.
+7. **Die Teileliste ist der digitale Zwilling.** Danach wird gebaut, und danach findet der Kunde sein Teil: als Kachel, im Bild, in 3D.
+
+**Mass des Ganzen:** 2 neue Tabellen (`article_sales`, `web_orders`), 4 Kundenseiten (Produkte, Produkt, Ihre Bestellung, Gerät), keine neue ERP-Seite. Wer mehr will, begründet es hier.
 
 ### Der wichtigste Punkt: Was passiert, wenn jemand bestellt?
 
 **Grundregel: Was wir fordern, gibt ein Mensch frei. Was wir erhalten haben, bestätigt das System.**
 
-So läuft ein Kauf mit Karte oder TWINT:
+Es gibt **zwei Wege**, nicht fünf. Der einzige Unterschied, der zählt: Kann der Kunde sofort bezahlen?
 
-1. Der Kunde drückt «Zahlungspflichtig bestellen». Der Server prüft Ware, Preis und Adresse und legt den Auftrag **zur Probe** an, ohne ihn zu behalten.
-2. Er speichert einen **Bestellzettel**. Noch kein Auftrag, keine Nummer, kein Stück gegriffen.
-3. Kommt das Geld, entstehen **in einem Schritt**: Person, Auftrag, gegriffenes Stück, Zahlung, Quittung und E-Mail. Klappt eines nicht, entsteht nichts, und es kommt eine rote Aufgabe.
-4. Jemand packt und versendet (zwei Mal schieben und scannen). Der Kunde sieht jeden Schritt auf «Ihre Bestellung».
-5. Nach der Lieferung gibt ein Mensch die Rechnung frei: «bereits erhalten, offen 0.00». Im Labor geprüft mit 540.50: MWST 40.50, genau einmal.
-
-**Wer bestimmt den Ablauf?** Ein Mensch, einmal, in der **Vorlage**. Am Artikel steht nur, welche gilt. Der Verkauf ist nicht immer gleich, aber fünf Fälle decken alles ab:
-
-| Fall | Was von selbst entsteht | Wer noch klickt | Geld |
+| Weg | Wofür | Ablauf | Handgriffe |
 |---|---|---|---|
-| Teil ab Lager | Person, Auftrag, Stück, Zahlung, Quittung | packen, versenden, danach Rechnung | sofort |
-| Teil, das wir erst bauen | Anfrage mit Artikel an der Position | Büro bestätigt Preis und Termin | sofort oder 30 Tage |
-| Kran nach Mass | Anfrage mit vier Antworten | Besichtigung, Offerte, dann **ein** Auftrag für Bau und Montage | 40 % bei Zusage, Rest nach Übergabe |
-| Service und Prüfung | Anfrage mit Gerät und Ort | Termin, vor Ort scannen, Protokoll | nach Aufwand |
-| Schwer oder ins Ausland | Anfrage | Offerte mit Spedition; ihre Rechnung ist eine Ausgabe auf demselben Auftrag | vor dem Versand |
+| **Sofort** | ab Lager, Preis und Gewicht da, nicht sicherheitsrelevant | Kunde bezahlt, der Auftrag entsteht von selbst, wir scannen und drücken «Versendet und Rechnung freigeben» | 3 statt 24 |
+| **Mit Offerte** | Kran, Service, tragende Teile, schwer, Ausland, auf Rechnung, nicht an Lager | Anfrage mit Produkt, Menge und Gerät, Offerte, der Kunde nimmt mit einem Klick an, Auftrag, Lieferung, Rechnung | gebautes Teil 9 statt 22 |
 
-**Bauen und verkaufen: ein oder zwei Aufträge?** Einer, wenn es nur für diesen Kunden ist. Zwei («gehört zu»), wenn das Teil auch jemand anderem gehören könnte. Den Bauauftrag schlägt das ERP vor, freigeben tut ihn ein Mensch.
+**Wann entsteht der Auftrag? Wenn das Geld da ist.** So machen es Shopify und Stripe.
+
+1. «Bestellen» prüft Ware, Preis und Bestand und notiert einen **Bestellzettel**. Kein Auftrag, kein Stück gegriffen.
+2. Kommt das Geld, entstehen in einem Schritt Kunde, Auftrag, gegriffenes Stück, Zahlung und Quittung.
+3. **Bezahltes Geld führt immer zu einem Auftrag**, auch wenn das Stück gerade weg ist (dann mit roter Aufgabe «Kunden anrufen»). Nur ein technischer Fehler rollt zurück und wird wiederholt: Stripe stellt erneut zu, der Takt holt alle 5 Minuten nach.
+4. Wir scannen das Stück (ein falsches wird abgewiesen; ab hier ist kein Storno mehr möglich) und drücken **einen** Knopf. Er erledigt Lieferschein, Schluss, Rechnung mit «offen 0.00» und die E-Mail. Ohne Recht «Büro» heisst er nur «Versendet», die Rechnung wird eine Aufgabe.
+5. Der Kunde sieht zwei Zustände, «Bestellt» und «Unterwegs» (Abholung: «Liegt bereit»), und erhält zwei E-Mails.
 
 **Wenn etwas schiefgeht:**
 
@@ -56,78 +55,87 @@ So läuft ein Kauf mit Karte oder TWINT:
 |---|---|
 | Kunde bricht ab | nichts bleibt zurück, der Zettel wird nach 30 Tagen geschwärzt |
 | Preis ändert sich während des Zahlens | der Preis auf dem Zettel gilt 30 Minuten, danach fragt die Seite neu |
-| Letztes Stück | kein Direktkauf, sondern Anfrage. Direkt kaufen geht nur ab zwei freien Stücken |
+| Zwei kaufen das letzte Stück | der Erste erhält es, offene Zahlfelder schliessen; zahlt der Zweite im selben Moment, entsteht ein Auftrag ohne Stück und ein Anruf am selben Tag |
 | Zahlung abgelehnt | nichts abgebucht, nichts bestellt, nochmals versuchen |
-| TWINT bestätigt spät oder gar nicht | der Takt fragt alle 5 Minuten bei Stripe nach und holt es nach |
-| Bezahlt, aber kein Auftrag möglich | rote Aufgabe, neuer Versuch, sonst Geld zurück |
-| Kunde storniert vor dem Packen | Stück wird frei, ein Mensch gibt die Gutschrift frei |
-| Kunde schickt zurück | 14 Tage, unbenutzt, nur Lagerware; danach gilt die Garantie |
-
-Geprüft und verworfen: zuerst Auftrag anlegen und Stück 30 Minuten halten. Grund: Kommt TWINT zu spät, wäre das Geld da und nichts gebucht, und ein Bot könnte das Lager leer greifen. Vergleich mit 13 Fällen: Papier 7, Kapitel 5. Wir wechseln, wenn zwei Käufer öfter als einmal im Monat dasselbe letzte Stück wollen.
+| TWINT bestätigt spät | der Kunde sieht «Wir warten auf TWINT», der Takt fragt nach |
+| Kunde storniert vor dem Scan | Stück wird frei, ein Mensch drückt «CHF … erstatten» |
+| Kunde schickt zurück | 14 Tage, unbenutzt, nur Lagerware |
+| **Falsches Teil geliefert** | Ersatz sofort, das Porto zahlen wir; gehört in die AGB |
+| Alle in den Ferien | «Bestellen pausiert bis …», die Seite bietet «Anfragen» |
+| Stripe oder Server aus | der Knopf wird «Anfragen» oder «Anrufen», das Telefon steht fest auf der Seite |
 
 ## 4 Die Stufen
 
-Jede nützt für sich allein. Die nächste beginnt erst, wenn ihr Auslöser da ist.
+Jede nützt für sich allein. Die nächste beginnt erst, wenn die vorige fertig ist. **Wir beginnen mit Stufe 1** (Inhaber, 25.12.2026).
 
-| Stufe | Was | Auslöser | Aufwand |
-|---|---|---|---|
-| **1 Zeigen** | Acht Teile mit Preis. Abschnitt «Verkauf», Artikel an der Position der Offerte, Seite je Teil, «Anfragen», Knopf «Auftrag aus Anfrage» | Runde 1 beantwortet | mittel |
-| **2 Kaufen** | Karte und TWINT, Bestellzettel, «Ihre Bestellung», Storno, Menüpunkt «Produkte» | acht Teile sauber, fünf Anfragen durchgelaufen, AGB geprüft, Lager gezählt | gross |
-| **3 Schild** | QR-Code und Geräteseite mit vier Sichten | erste Stücke mit Anleitung im ERP | mittel |
-| **4 Teile finden** | Teileliste, dann Bild mit Punkten, dann 3D | ein Vorzeigekran ist vollständig gepflegt | gross |
-| **5 Kanäle** | Google Shopping, Euro, Marktplätze | Stufe 2 verkauft | mittel |
+| Stufe | Der Kunde kann | Der Inhaber bringt | Fertig, wenn | Stopp, wenn |
+|---|---|---|---|---|
+| **1 Zeigen** | Teil, Kran und Service finden, Preis sehen, mit einem Tipper anfragen | echte Fotos, Preise, «passt zu» | jemand ausser dem Inhaber stellt ein Teil in unter 10 Minuten online, und eine echte Anfrage wird ohne Abtippen zur Offerte | nach 3 Monaten unter 5 echte Anfragen: Kunden anrufen |
+| **2 Kaufen** | in 2 bis 4 Tippern bezahlen, stornieren, zurückgeben | AGB geprüft, Lager gezählt, Bestand mit dem Treuhänder geklärt, TWINT bei Stripe schriftlich geklärt | Kauf, Storno und Rückgabe mit echtem Geld durchgespielt, bis zum Bankabgleich | Bestand stimmt zweimal im Monat nicht |
+| **3 Schild** | Gerät scannen: anrufen, Teil anfragen, Anleitung lesen | Domain auf die GmbH und auf zehn Jahre verlängert, ein Musterschild | das montierte Schild öffnet bei Nässe und Staub das richtige Stück, ein Fremder sieht keinen Namen | Domain nicht gesichert: kein Metallschild hinaus |
+| **4 Teile finden** | am eigenen Gerät das Teil sehen und anfragen oder kaufen | einen vollständig gepflegten Kran | drei Fremde finden je drei Teile in unter einer Minute | Liste stimmt am Gerät nicht: zuerst Daten, kein 3D |
+| **5 Kanäle** | uns dort finden, wo er sucht, in Euro anfragen | Händler anrufen, Märkte wählen | ein Verkauf kam nachweisbar über den Kanal | ein Kanal kostet drei Monate mehr, als er bringt |
 
-**Vor dem ersten Metallschild** muss die Adresse feststehen, auch wenn Stufe 3 später kommt.
-**Abbruchregel:** Drei Monate nach Stufe 1 unter fünf echte Anfragen heisst: nicht weiterbauen, sondern Kunden anrufen.
+Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext und die Anleitung auf Papier; der Code kommt später als kleines Schild daneben.
+
+### Das Schild
+- **Inhalt des Codes:** `https://id.inexxio.com/<Stück>/<sechs Zeichen>`, zum Beispiel `100000825/K7M2Q9`. Eine gewöhnliche Webadresse nach IEC 61406-1, ohne fremden Dienst, ohne GS1, ohne NFC.
+- **Die sechs Zeichen sind nicht geheim** und werden nie gewechselt. Sie verhindern nur das Durchzählen. Ohne Konto sieht man, was jeder am Gerät sehen darf.
+- **Schild am Kran:** Edelstahl 120 × 80 mm, Schrift und Code gelasert, vernietet; alles Wichtige auch im Klartext. Hängt der Kran hoch, dasselbe nochmals beim Hauptschalter. Greifer und Motor kleiner, Zinken nur am Beutel. CE nur, wenn das Gerät in die EU geht. Kosten etwa CHF 25 bis 45 (Schätzung).
+- **Das grösste Risiko ist die Domain:** `inexxio.com` läuft am **3.5.2029** ab. Fällt sie weg, sind Schilder, Website und E-Mail zusammen weg.
+- Die sieben Regeln, die nie gebrochen werden, und der Notfallplan: N1.
 
 ## 5 Alle Themen
 
 **Dieser Abschnitt ist die Pflichtliste.** Ein Thema verschwindet hier nie, es wechselt nur den Stand:
 `offen` | `Vorschlag` (gilt, bis der Inhaber widerspricht) | `Frage` (braucht ihn, mit Runde) | `entschieden` | `gebaut`.
-P1 bis P8 sind die Papiere.
+P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 
 | Nr. | Thema | Unser Vorschlag in einem Satz | Stand | Quelle |
 |---|---|---|---|---|
 | **A** | **Website** | | | |
 | A1 | Seite «Produkte» | alle Produkte, Suche nach Name, Nummer, Gerät; Menüpunkt erst ab acht fertigen Produkten | Vorschlag | P2 |
 | A2 | Produkte in jeder Rubrik | dieselbe Karte, dieselbe Quelle | Vorschlag | P2 |
-| A3 | Produktseite | links Bild, rechts Preis, Lager und **ein** roter Knopf | Vorschlag | P2 |
-| A4 | Wie wenig Klicks | Teil mit Konto 2 Klicks, 0 Felder; ohne Konto 3 Klicks, 3 Felder, dazu die Zahlung | Vorschlag | P2 |
-| A5 | Korb | unsichtbar bis zum zweiten Teil, nur Lagerware | Vorschlag | P2, P7 |
-| A6 | Rot | heute nur «Anfrage»; auf der Produktseite trägt es den nächsten Schritt, also auch «Bestellen» | Frage 4 | Artefakt |
+| A3 | Produktseite | links das Bild (frei, Masse, eingebaut), rechts Satz, «passt zu», Preis mit Versand, **ein** roter Knopf | Vorschlag | N3 |
+| A4 | Wie wenig Klicks | Apple oder Google Pay 2 Tipper ohne Feld; TWINT ohne Konto 4 Tipper und 3 Felder; bezahlt wird in derselben Spalte | Vorschlag | N3 |
+| A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
+| A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
 | A7 | Suchmaschinen | feste Seiten, Produktdaten für Google, sprechende Adresse `/produkte/<name>-<nummer>`, die nie wechselt | Vorschlag | P2, P5 |
 | A8 | Sprachen | jede gebaute Sprache, KI übersetzt, Maschinen liest ein Mensch gegen | Frage 4 | P6 |
 | **B** | **Bilder und Inhalt** | | | |
-| B1 | Fotos aufbereiten | freistellen und immer derselbe kühle Grund («Nordlicht»); das Teil selbst bleibt echt | Frage 4 | P6 |
-| B2 | Auffälliger Look | «Glut und Frost», Funken gegen Schnee: nur 4 bis 6 Bilder im Jahr für Startseite und Werbung, nie im Katalog, nie den Namen einer fremden Marke | Frage 4 | P6 |
+| B1 | Fotos aufbereiten | freistellen, immer derselbe Grund; das Teil bleibt echt. Drei feste Bilder: frei, mit Mass, eingebaut | Vorschlag | N4 |
+| B2 | Auffälliger Look | «Glut und Frost» als Bühne für Start und Werbung; im Katalog höchstens ein leiser warmer Schein | Frage 2 | N6 |
 | B3 | KI-Bilder (Gemini) | nur für Hintergründe, mit Kennzeichnung, nie für das Teil | Frage 4 | P4, P6 |
 | B4 | Teile ohne Foto | Bild aus dem 3D-Modell mit Vermerk, sonst nicht zeigen | Frage 4 | P6 |
-| B5 | Video | später, zuerst eines vom Heukran | offen | P6 |
+| B5 | Video | zuerst ein Film von 15 Sekunden für die Bühne, danach «So wird es montiert» | Vorschlag | N6 |
 | B6 | 3D auf der Website | Export aus Onshape, eigener Betrachter; Onshape selbst lässt sich nicht einbetten | Vorschlag | P3 |
-| B7 | Texte | ein Satz in Alltagssprache: Was tut es für den Kunden? | Vorschlag | P6 |
+| B7 | Texte | ein Satz bis 90 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
 | **C** | **Preis** | | | |
 | C1 | Preis am Artikel | ein Feld netto, brutto eintippen ist erlaubt; eingefroren an Offerte und Bestellung | Vorschlag | P5, P7 |
-| C2 | Eigener Preis für Kunden, Rabatte | eigene Tabelle, erst mit dem ersten solchen Kunden; der tiefste gültige gilt, immer mit Enddatum | Frage 2 | P5 |
+| C2 | Eigener Preis für Kunden, Rabatte | erst mit dem ersten solchen Kunden; bis dahin per Offerte | Vorschlag | N6 |
 | C3 | Aktion mit durchgestrichenem Preis | erst nach 30 Tagen zum alten Preis, sonst unlauter | Vorschlag | P4, P5 |
 | C4 | Währung | CHF zuerst, Euro von Hand beim ersten Teil für DE oder AT | Frage 7 | P5 |
 | C5 | Kaufkraft je Markt | **nein:** rechtlich heikel und schlecht fürs Vertrauen; je Währung ein bewusst gesetzter Preis | Vorschlag | P5 |
-| C6 | Richtpreis für Krane | vier Fragen, dann eine Spanne; öffentlich erst nach drei nachgerechneten Anlagen | Frage 2 | P2 |
+| C6 | Richtpreis für Krane | drei Fragen, das Bild antwortet mit; zuerst **eine** gebaute Anlage mit Preis, die Spanne nach drei nachgerechneten | Frage 2 | N6 |
 | C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | Frage 7 | P5 |
 | C8 | Wer setzt Preise | Büro und Admin | Frage 2 | P5 |
 | C9 | Rabatt am Telefon | Büro bis 10 % mit Grund, darüber der Admin | Frage 8 | P7 |
 | **D** | **Verfügbarkeit** | | | |
 | D1 | Ab Lager | ja oder nein, abgeleitet aus freien Stücken, nie von Hand | Vorschlag | P1 |
-| D2 | Lieferzeit | «Versandbereit in 2 Arbeitstagen»; kein Tag der Ankunft, den Transport kennen wir nicht | Vorschlag | P7 |
+| D2 | Lieferzeit | vor dem Kauf «Versandbereit in 2 Arbeitstagen», danach ein fester Tag «spätestens am …»; nie ein Ankunftstag | Vorschlag | N6 |
 | D3 | Nicht an Lager, auf Anfrage | wird eine Anfrage, kein Kauf | Vorschlag | P7 |
 | D4 | Lager stimmt | nur wenn jeder scannt; die acht Teile monatlich zählen | Frage 8 | P7 |
 | **E** | **Bestellung und Geld** | | | |
-| E1 | Reihenfolge Geld und Auftrag | zuerst Geld, dann Auftrag (Kapitel 3) | Frage 1 | P1, P7 |
-| E2 | Ablauf je Produkt | eine Vorlage, der Artikel zeigt darauf | Vorschlag | P1 |
+| E1 | Reihenfolge Geld und Auftrag | zuerst Geld, dann Auftrag (Kapitel 3) | entschieden | N2 |
+| E2 | Ablauf je Produkt | zwei Wege, abgeleitet; eine Vorlage «Verkauf ab Lager» ohne Schritte | Vorschlag | N2 |
 | E3 | Vorauszahlung, Teilzahlung | gibt es im ERP bereits: Anzahlung in Prozent, Rest nach Lieferung | Vorschlag | P1 |
-| E4 | Kauf auf Rechnung | nur angemeldete, vom Büro freigegebene Firmen | Frage 2 | P1, P7 |
-| E5 | Stornieren | der Kunde selbst bis zum Packen, danach Rückgabe | Frage 3 | P1 |
-| E6 | Rückgabe | 14 Tage, unbenutzte Lagerware, für alle | Frage 1 | P4, P7 |
-| E7 | Versand | eine Paketpauschale oder Abholung | Frage 2 | P5, P7 |
+| E4 | Kauf auf Rechnung | online zum Start nicht; über Anfrage und Offerte, 30 Tage. Online erst, wenn dieselbe Firma zum dritten Mal bestellt | Vorschlag | N6 |
+| E5 | Stornieren | der Kunde selbst bis zum Scan, danach Rückgabe | Vorschlag | N2, N6 |
+| E6 | Rückgabe | 14 Tage, unbenutzte Lagerware, für alle; bei unserem Fehler zahlen wir das Porto | entschieden | P4, N6 |
+| E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
+| E12 | Besichtigung gratis? | ja, bis zu einer Fahrzeit, die der Inhaber nennt | Frage 2 | N6 |
+| E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | Frage 2 | N6 |
+| E14 | Weitergeben, Referenz, Baustelle | «Link weitergeben» trägt Teil, Menge und Gerät; Referenz und andere Adresse freiwillig | Vorschlag | N5, N6 |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
 | E9 | Grenze je Bestellung | CHF 2'000 gegen gestohlene Karten | Frage 3 | P7 |
 | E10 | Stripe, TWINT, Gebühren | TWINT früh beantragen, Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
@@ -135,20 +143,22 @@ P1 bis P8 sind die Papiere.
 | **F** | **Recht** | | | |
 | F1 | Märkte | CH alle; LI Firmen direkt; Private in LI und Firmen in DE und AT per Offerte; Private in der EU später | Frage 3 | P4 |
 | F2 | AGB | ein Nachtrag, vor Stufe 2 vom Anwalt gelesen | Frage 3 | P4 |
-| F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage | Frage 3 | P4, P7 |
+| F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
 | F4 | Haftung, Versicherung | mit der Versicherung klären, bevor das erste Teil hinausgeht | offen | P4 |
 | F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
 | **G** | **Dokumente und Garantie** | | | |
 | G1 | Anleitung, Nachweise, Zertifikate | am Artikel oder am Stück abgelegt, wie heute | Vorschlag | P4 |
 | G2 | Seriennummer für den Kunden | die Nummer des Stücks, auf Lieferschein, Schild und im Konto | Vorschlag | P1, P3 |
-| G3 | Garantie | zwei Jahre, abgeleitet aus Stück und Lieferdatum | Frage 3 | P4 |
+| G3 | Garantie | wie AGB: 12 Monate für Betriebe, 2 Jahre für Private | Vorschlag | N4 |
 | **H** | **Ersatzteile und Schild** | | | |
-| H1 | Adresse am Schild | `id.inexxio.com/<Nummer>/<Code>`, der Code ist geheim und auswechselbar | Frage 1 | P3 |
-| H2 | Wer sieht was | Jeder: Typ, Anleitung, Erklärung, Teile, Störung. Besitzer: dazu 3D, Geschichte, Papiere. Dazu Techniker und INEXXIO | Frage 5 | P3 |
+| H1 | Adresse am Schild | `id.inexxio.com/<Nummer>/<sechs Zeichen>`, offen und für immer (Kapitel 4) | entschieden | N1 |
+| H2 | Wer sieht was | Jeder: Typ, Anleitung, Erklärung, Teile. Besitzer: dazu Prüfungen, Geschichte, Schema. Techniker wie der Besitzer, ohne Preise | Vorschlag | N1 |
 | H3 | Schild an Bauteilen | ja, an Motor und Greifer; führt direkt zum Teil | Frage 5 | P3 |
 | H4 | Bestehende Krane | bei jedem Servicebesuch Schild und Fotos | Frage 5 | P3 |
 | H5 | Wie fein | das kleinste verkaufte Teil, daneben immer die ganze Baugruppe. Eine Schraube nennt ihre Norm und führt zum Rollenträger | Frage 6 | P3 |
-| H6 | Teil finden | Liste, Foto, Bild mit Punkten, 3D: vier Wege, ein Ziel | Frage 6 | P3 |
+| H6 | Teil finden | Suche und sechs häufige Teile als Bilder zuerst, 3D nur auf Tippen | Vorschlag | N3 |
+| H10 | Nach dem Scan | «Zuerst sichern», dann anrufen (rot), Teil finden, Anleitung; grosse Flächen für Handschuhe | Vorschlag | N3, N6 |
+| H11 | Domain sichern | GmbH als Halterin, zehn Jahre, zwei Personen mit Zugang, Kontaktadresse ausserhalb von `inexxio.com` | offen | N1, N6 |
 | H7 | Teil getauscht | ein Scan am neuen Teil, dann stimmt der Zwilling | Vorschlag | P3 |
 | H8 | Zukaufteile | Hersteller und Nummer nennen, ganze Einheit selbst verkaufen | Vorschlag | P3 |
 | H9 | Zehn Jahre Ersatzteile versprechen | erst, wenn die Lieferanten es tragen | Frage 6 | P3, P7 |
@@ -165,53 +175,63 @@ P1 bis P8 sind die Papiere.
 | K4 | «Für Sie zugeschnitten» im Konto | seine Geräte, passende Teile, Produkte nur für ihn | Vorschlag | P2, P5 |
 | K5 | Kunden ohne E-Mail | das Büro erfasst dieselbe Bestellung am Telefon | Frage 8 | P7 |
 | **L** | **Betrieb** | | | |
-| L1 | Wer antwortet, packt, pflegt | je ein Name und eine Vertretung | Frage 1 | P7 |
-| L2 | Not-Aus und Ferien | ein Schalter «Bestellen aus» mit Satz und Datum | Frage 8 | P7 |
+| L1 | Wer antwortet, packt, pflegt | alle mit Zugang zum ERP; Aufgaben hängen an «Lager» und «Büro», nicht an einem Namen | entschieden | Inhaber |
+| L2 | Not-Aus und Ferien | «Bestellen pausiert bis …», die Seite bietet dann «Anfragen» | Vorschlag | N6 |
 | L3 | Welche Gesellschaft verkauft | genau eine | Frage 3 | P7 |
 | L4 | Inventur und Anfangsbestand | zählen, Buchung mit dem Treuhänder klären, **bevor** Eingänge erfasst werden | Frage 8 | P7 |
 | L5 | Handelsware | Bilder nur mit Erlaubnis; steigt der Einkaufspreis, kommt eine Aufgabe | offen | P7 |
 | L6 | Tippfehler im Preis | Warnung, wenn er stark abweicht | Vorschlag | P7 |
 | L7 | Paket verloren oder beschädigt | wer trägt es, ab wann, welche Versicherung | offen | P7 |
+| L9 | Wer erstattet und Rechnungen freigibt | nur «Büro», mindestens zwei Personen; betreuen, antworten und versenden dürfen alle | Frage 2 | N6 |
+| L10 | Falsches Teil geliefert | Ersatz sofort, Porto und Rückweg zahlen wir; der Scan weist ein falsches Teil vorher ab | Vorschlag | N6 |
 | L8 | Nur in der Produktion pflegen | Artikel in der Testumgebung sind Testdaten | Vorschlag | P7 |
 
 ## 6 Die Runden
 
-**So gehen wir vor.** Je Runde höchstens fünf Fragen, jede mit Varianten und Empfehlung. Ohne Antwort auf Runde 1 beginnt Stufe 1 nicht. Zu Runde 2 bis 8 fragt Claude von sich aus, spätestens bevor die genannte Stufe beginnt. Eine offene Runde wird bei jedem Gespräch über Produkte zuerst genannt.
+**So gehen wir vor.** Je Runde höchstens fünf Fragen, jede mit Varianten und Empfehlung. Eine offene Runde wird bei jedem Gespräch über Produkte zuerst genannt.
 
-### Runde 1, jetzt: Damit wir anfangen können
+### Runde 2, jetzt
 
 | Nr. | Frage | Varianten | Empfehlung |
 |---|---|---|---|
-| 1 | Womit beginnen? | a) acht Teile mit Preis und «Anfragen» \| b) gleich Direktkauf \| c) zuerst Ersatzteile in 3D | **a**, b gleich danach |
-| 2 | Wer betreut es, und welche acht Teile? | a) eine Person mit Vertretung \| b) das Büro gemeinsam | **a**, nichts Tragendes dabei |
-| 3 | Kauf mit Karte | a) zuerst Geld, dann Auftrag \| b) zuerst Auftrag | **a** |
-| 4 | Rückgabe | a) 14 Tage, unbenutzte Lagerware, für alle \| b) keine | **a** |
-| 5 | Schild | a) Nummer und geheimer Code \| b) nur Nummer | **a** |
+| 1 | Wie laut soll «Glut und Frost» sein? (B2) | a) Bühne laut, im Katalog ein warmer Schein \| b) nur Startseite und Werbung \| c) Funken auch bei den Teilen | **a** |
+| 2 | Dürfen wir einen Kranpreis zeigen? (C6) | a) eine gebaute Anlage mit ihrem Preis \| b) gleich eine Spanne \| c) keinen | **a** |
+| 3 | Ist die Besichtigung für einen neuen Kran gratis? (E12) | a) ja, bis zu einer Fahrzeit \| b) ja, ganze Schweiz \| c) nein, wird angerechnet | **a**, bitte die Zeit nennen |
+| 4 | Wer darf Geld zurückgeben und Rechnungen freigeben? (L9) | a) nur «Büro», mindestens zwei \| b) alle | **a** |
+| 5 | Wer zahlt das Porto einer Rückgabe? (E13) | a) der Kunde \| b) wir | **a**, bei unserem Fehler immer wir |
 
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 2 | Preis und Kasse | Stufe 2 | C2, C6, C8, E4, E7 |
-| 3 | Recht und Grenzen | Stufe 2 | E5, E9, F1, F2, F3, G3, L3 (mit Anwalt, Versicherung, Treuhänder) |
-| 4 | Bild und Sprache | Stufe 1, erstes Bild | A6, A8, B1 bis B4 |
-| 5 | Schild und Gerät | Stufe 3 | H2, H3, H4 |
-| 6 | Ersatzteile | Stufe 4 | H5, H6, H9 |
+| 3 | Recht und Grenzen | Stufe 2 | E9, F1, F2, L3 (mit Anwalt, Versicherung, Treuhänder) |
+| 4 | Bild und Sprache | Stufe 1, erstes Bild | A8, B3, B4, C8 |
+| 5 | Schild und Gerät | Stufe 3 | H3, H4 |
+| 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
-| 8 | Alltag | Stufe 2 | C9, D4, K5, L2, L4 |
+| 8 | Alltag | Stufe 2 | C9, D4, K5, L4 |
 
-Eine Runde mit mehr als fünf Themen wird geteilt. Was `offen` ist (B5, E10, F4, I5, L5, L7), klärt Claude vor und bringt es als Frage in die passende Runde.
+Was `offen` ist (E10, F4, H11, I5, L5, L7), klärt Claude vor und bringt es als Frage in die passende Runde.
 
 ### Entschieden
 
-Noch nichts. Jeder Entscheid kommt hierher: Datum, Frage, Wahl, Grund. Er steht zusätzlich in `docs/aenderungsakte.md`.
+| Datum | Frage | Wahl | Von wem |
+|---|---|---|---|
+| 25.12.2026 | Womit beginnen? | die fünf Stufen, zuerst Stufe 1 | Inhaber |
+| 25.12.2026 | Wer betreut es? (L1) | alle, die Zugang zum ERP haben | Inhaber |
+| 25.12.2026 | Rückgabe (E6) | 14 Tage, unbenutzte Lagerware, für alle | Inhaber |
+| 25.12.2026 | Wann entsteht der Auftrag? (E1) | wenn das Geld da ist | den Fachleuten übertragen, N2 |
+| 25.12.2026 | Was steht auf dem Schild? (H1) | Nummer und sechs offene Zeichen auf eigener Adresse, alles Wichtige im Klartext | den Fachleuten übertragen, N1 |
+
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U101).
 
 ## 7 Was der Inhaber jetzt schon tun kann
 
-1. Acht Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.
-2. Fotos: draussen im Schatten, drei Schritte weg und zweifach herangeholt, auf Höhe des Teils, abgewischt, rundum Luft. Je Teil fünf: vorn, hinten, Schild, Detail, im Einsatz.
-3. Google-Unternehmensprofil einrichten und TWINT bei Stripe beantragen.
-4. Mit dem Treuhänder klären, wie der erste gezählte Bestand gebucht wird. **Vorher keine Eingänge erfassen.**
+1. **Domain sichern:** `inexxio.com` läuft am 3.5.2029 ab. GmbH als Halterin prüfen, auf zehn Jahre verlängern, zwei Personen mit Zugang.
+2. Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.
+3. Fotos: draussen im Schatten, drei Schritte weg und zweifach herangeholt, auf Höhe des Teils, abgewischt, rundum Luft. Je Teil drei: frei, von vorn mit ganzem Umriss, eingebaut.
+4. Google-Unternehmensprofil einrichten. Bei Stripe schriftlich klären, ob TWINT für Verkäufe an Firmen erlaubt ist.
+5. Mit dem Treuhänder klären, wie der erste gezählte Bestand gebucht wird. **Vorher keine Eingänge erfassen.**
 
 ## 8 Was heute im Code fehlt
 
@@ -219,17 +239,19 @@ Noch nichts. Jeder Entscheid kommt hierher: Datum, Frage, Wahl, Grund. Er steht 
 |---|---|---|
 | Abschnitt «Verkauf» am Artikel | neue Tabelle, `can` und Tor `sales.public_problem` ↔ `assert_public` | mittel |
 | Artikel an der Position von Offerte und Rechnung | `voucher_lines.article_object_id`; der Fingerabdruck der Offerte muss mitgehen | klein |
-| Bestellung von der Website | Bestellzettel `web_orders`, Kasse im Frontend, Webhook antwortet erst 200, wenn gespeichert | gross |
+| Bestellung von der Website | Bestellzettel `web_orders`, Zahlfeld in der Spalte (zuerst eine Probe mit `ui_mode="form"`), eigener Zweig im Webhook, der erst nach dem Speichern 200 antwortet, dazu `refund.updated` und `refund.failed` | gross |
+| «Zurückgenommen» am verkauften Stück | heute wird ein zurückgegebenes, verrechnetes Stück nie mehr frei; muss vor Stufe 2 da sein | mittel |
+| «Versendet und Rechnung freigeben» | ein Knopf über vorhandene Dienste, Tor `money.issue` bleibt | mittel |
 | Teileliste in der Fassung | `parts`: Position, Artikel, Menge, Quelle | mittel, mit Onshape gross |
-| Schild | Code je Stück, Adresse `id.inexxio.com` | klein, Geräteseite mittel |
+| Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
-Neue Migrationen beginnen bei 264. Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
+Neue Migrationen beginnen bei 280 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
 Lücken, die schon heute bestehen und vor Stufe 2 zu sein müssen: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert
 
 Es bleiben: ERP als einzige Quelle, «Produkte» statt «Shop», jede Sprache, kein Konto nötig, dieselbe Regel für Firmen und Private, keine Reservation, zuerst Geld und dann Auftrag.
-Es ändern sich, sobald der Inhaber zustimmt: Nachfolger nie von selbst (E8) | Verkaufsangaben am Nachfolger als Entwurf (E10) | Markt gleich Währung, engere Liste zum Start (E17) | Adresse am Schild mit geheimem Code (E32).
+Es ändern sich, sobald der Inhaber zustimmt: Nachfolger nie von selbst (E8) | Verkaufsangaben am Nachfolger als Entwurf (E10) | Markt gleich Währung, engere Liste zum Start (E17) | Adresse am Schild mit sechs Zeichen (E32).
 
 ## 10 Was wir nicht sicher wissen
 
@@ -237,6 +259,10 @@ Es ändern sich, sobald der Inhaber zustimmt: Nachfolger nie von selbst (E8) | V
 - Ob Stripe eine offene TWINT-Zahlung sicher abbricht. Unser Weg braucht die Antwort nicht.
 - Recht: Die Papiere stützen sich auf gelesene Quellen, nicht auf einen Anwalt.
 - Ob die 3D-Modelle in Onshape sauber genug sind, um Teile einzeln anzutippen. Zuerst an einem Vorzeigekran prüfen.
+- Ob das Zahlfeld in der Spalte (`ui_mode="form"`) auf allen Handys sauber läuft. Rückfall: dasselbe Feld eingebettet, an derselben Stelle.
+- Ob Stripe TWINT für Firmenkunden bewilligt. Fällt es weg, bleibt der Weg gleich, mit Karte und Geldbörsen.
+- Von IEC 61406 lagen nur die freien Auszüge vor, nicht die ganze Norm.
+- Ob «Produkte» im Menü bei Breiten um 1400 px Platz hat: Im Muster wird die Kopfleiste dort eng.
 - Preise, Masse und Lieferzeiten im Artefakt sind Beispiele. Der Kran dort ist ein vereinfachtes Modell, kein echtes CAD.
 
 ## 11 Wie diese Akte lebt
