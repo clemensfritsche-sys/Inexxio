@@ -2,15 +2,15 @@
 
 Änderbar ist sie trotz append-only: der Trigger (``domain/log.CHANGEABLE``) wird beim Start geschrieben.
 
-Revision ID: 275
-Revises: 274
+Revision ID: 276
+Revises: 275
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "275"
-down_revision = "274"
+revision = "276"
+down_revision = "275"
 branch_labels = None
 depends_on = None
 

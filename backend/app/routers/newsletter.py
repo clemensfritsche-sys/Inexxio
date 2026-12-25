@@ -82,9 +82,9 @@ def confirm(t: str = "", db: Session = DB) -> Response:
     """Der Klick auf den Knopf – angemeldet, mit Quelle und Wortlaut (``newsletter.confirm``)."""
     try:
         link = svc.read(t, "confirm")
+        svc.confirm(db, link)
     except ValueError as exc:
         return _invalid(str(exc))
-    svc.confirm(db, link)
     db.flush()
     return RedirectResponse(_page_of("confirmed", link.lang), status_code=303)
 

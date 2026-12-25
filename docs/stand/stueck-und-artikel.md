@@ -35,7 +35,7 @@
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
   Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
-- **die Bezeichnung** (Migration 275): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
+- **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
   Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
   Nummer bleibt, ein Abgeteiltes erbt sie nicht. Sie ist die einzige änderbare Spalte an `pieces` (`log.CHANGEABLE`);
@@ -137,7 +137,7 @@
   widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
   an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
 - **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
-  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 276); jedes andere Umlagern fragt nichts;
+  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
@@ -146,7 +146,7 @@
   nicht), mit freiwilligem «gültig bis» (leer: die bisherige Frist gilt weiter). Es gilt nur das jüngste des Stücks in diesem
   Auftrag, solange danach kein Schritt und keine Antwort dazukam und es dort nicht gesperrt abgeschlossen ist –
   `finish_papers.protocols_that_count`, eine Lesart für T6, Fristen und Ablösung. Es bleibt, wie es ist; stimmt das Datum
-  nicht, gilt ein neues Protokoll (Migration 277 hängte die früheren Sammelpapiere auch an ihre Stücke);
+  nicht, gilt ein neues Protokoll (Migration 278 hängte die früheren Sammelpapiere auch an ihre Stücke);
   Lieferschein und Prüfprotokoll sprechen die Sprache des Belegs (`finish_papers.language_for`); was jemand eintrug, bleibt;
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der

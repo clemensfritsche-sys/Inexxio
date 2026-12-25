@@ -37,15 +37,15 @@ function swiss(n: number, min: number, max: number): string {
 // Datum und Uhrzeit stehen in `lib/when`.
 
 /** Anzeigename einer Person – **dieselbe Regel wie im Backend** (`UserProfile.display_name`):
- *  «Vorname Nachname» → E-Mail. Eine Firma ist nie der Name einer Person. */
+ *  «Vorname Nachname» → E-Mail → Objektnummer. Eine Firma ist nie der Name einer Person. */
 export function personFullName(user: { first_name?: string | null; last_name?: string | null }): string {
   return [user.first_name, user.last_name].filter(Boolean).join(' ');
 }
 
 export function userDisplayName(user: {
-  first_name?: string | null; last_name?: string | null; email: string;
+  first_name?: string | null; last_name?: string | null; email?: string | null; object_id?: number | null;
 }): string {
-  return personFullName(user) || user.email;
+  return personFullName(user) || user.email || formatObjectId(user.object_id);
 }
 
 /** **Die EINE Schreibweise einer Objektnummer in Text**: neunstellig, ohne Abstände – für Zeichenketten, Dateinamen,

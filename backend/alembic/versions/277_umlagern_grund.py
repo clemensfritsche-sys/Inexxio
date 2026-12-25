@@ -1,14 +1,14 @@
 """Umlagern mit Grund: warum ein Stück zum Kunden ging, obwohl im Auftrag noch etwas offen war. Nichts wird nachgefüllt.
 
-Revision ID: 276
-Revises: 275
+Revision ID: 277
+Revises: 276
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "276"
-down_revision = "275"
+revision = "277"
+down_revision = "276"
 branch_labels = None
 depends_on = None
 

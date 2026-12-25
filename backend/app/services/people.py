@@ -1,7 +1,7 @@
 """Personen – **EINE** Stelle für «wie heisst sie?», «gibt es sie?» und «leg sie an».
 
 * Der Name: die Regel steht am Modell (``UserProfile.display_name``: «Vorname Nachname»
-  → Firma → E-Mail); hier steht die Stelle, die sie *anwendet*.
+  → E-Mail → Nummer); hier steht die Stelle, die sie *anwendet*.
 * Eine Person entsteht nur in ``ensure`` (Anmeldung, Personal, Mail, Anfrage, Newsletter);
   die E-Mail-Regel ist ``is_email``; gesucht wird mit ``search``.
 
@@ -14,7 +14,7 @@ den Schlüssel **im Namen**.
 import re
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import case, exists, func, or_, select, true
+from sqlalchemy import and_, case, exists, func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import Address, CompanySettings, UserProfile
@@ -22,6 +22,7 @@ from . import lookup, sites
 from . import phone as tel
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
 from ..domain import policy
+from ..domain.words import joined
 
 #: Wer im Haus arbeitet – und damit für **eine** unserer Gesellschaften.
 #:
@@ -107,7 +108,7 @@ def billing_name(u: Optional[UserProfile], *, firm: bool = True) -> list[str]:
     company = sites.legal_name(u.company) if (firm and is_business(u)) else ""
     if company and person:
         return [company, f"{ATTENTION}{person}"]
-    return [company or person or u.email]
+    return [company or person or u.display_name]
 
 
 def name_by_id(db: Session, user_id: Optional[int]) -> Optional[str]:
@@ -126,6 +127,10 @@ def by_ids(db: Session, user_ids: Iterable[int]) -> dict[int, UserProfile]:
         u.id: u for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))})
 
 
+#: Personal hat immer eine E-Mail – beim Anlegen, beim Rollenwechsel, beim Vertrag und beim Leeren derselbe Satz.
+STAFF_EMAIL = "Personal braucht eine E-Mail, mit ihr meldet es sich an."
+
+
 def employment_problem(db: Session, user: UserProfile, role: str, company: Optional[int], *,
                        contract: bool) -> Optional[Rejected]:
     """►►► **Personal und wer einen Arbeitsvertrag hat, gehört zu einer UNSERER Gesellschaften.** ◄◄◄
@@ -135,12 +140,15 @@ def employment_problem(db: Session, user: UserProfile, role: str, company: Optio
     Anstellung** (``time_book.company_id``, Inhaber 16.12.2026 – der Vertrag trägt keine):
     Feiertage, Lohn-Sätze und Lohnlauf lesen sie. Für Personal und für jede Person mit Vertrag
     muss sie darum **eigen** sein – auf einem Beleg und einer Lohnabrechnung steht, wer sie
-    stellt, und eine Kundenfirma stellt keine. ``None`` = in Ordnung; sonst die Abweisung am
+    stellt, und eine Kundenfirma stellt keine. **Und sie braucht eine E-Mail** (``STAFF_EMAIL``).
+    ``None`` = in Ordnung; sonst die Abweisung am
     Feld, mit dem Namen der Person. Zweite Form: ``assert_employment``; der Vertrag fragt
     dieselbe Regel (``employment.contract_problem``)."""
     staff = role in policy.STAFF_ROLES
     if not staff and not contract:
         return None
+    if not user.email:
+        return Invalid(STAFF_EMAIL, field="email")
     name = user.display_name
     why = (f"um als {'Administrator' if role == policy.ADMIN_ROLE else 'Mitarbeiter'} zu "
            f"arbeiten" if staff else "solange sie einen Arbeitsvertrag hat")
@@ -324,11 +332,21 @@ def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
 _PHONE, PHONE_DIGITS = re.compile(r"[0-9\s+/().-]+"), 6
 
 
+#: Was an einer gespeicherten Nummer nicht gewählt wird: alles ausser Ziffern und die Null von «+41 (0)79».
+_NOT_DIAL = r"\(0\)|[^0-9]"
+
+
+def _digits(phone: str) -> str:
+    """Die gewählten Ziffern einer gespeicherten Nummer – leer, wenn es keine Telefonnummer ist."""
+    digits = re.sub(_NOT_DIAL, "", phone)
+    return digits if len(digits) >= PHONE_DIGITS else ""
+
+
 def phone_core(q: str) -> str:
     """►► **Die Ziffern einer getippten Telefonnummer ohne führende Nullen** ◄◄ – «079 123 45 67», «0041 79 …» und
     «+41 79 …» treffen dieselbe Nummer. Leer = keine: anderer Text, oder zu kurz («00787» meint eine Objektnummer).
     Spiegel im Browser: ``lib/ident.phoneCore``."""
-    core = re.sub(r"\(0\)|[^0-9]", "", q).lstrip("0") if _PHONE.fullmatch(q) else ""
+    core = re.sub(_NOT_DIAL, "", q).lstrip("0") if _PHONE.fullmatch(q) else ""
     return core if len(core) >= PHONE_DIGITS else ""
 
 
@@ -354,7 +372,7 @@ def matching(q: str):
     tests = [_named(q), lookup.matches(q, UserProfile.company_object_id, UserProfile.email, firm), town]
     core = phone_core(q)
     if core:
-        tests.append(func.regexp_replace(UserProfile.phone, r"\(0\)|\D", "", "g").contains(core))
+        tests.append(func.regexp_replace(UserProfile.phone, _NOT_DIAL, "", "g").contains(core))
     return or_(*tests)
 
 
@@ -375,39 +393,66 @@ def search(db: Session, q: str = "", *, staff: bool = False,
     return query.order_by(UserProfile.object_id.desc()).limit(limit).all()
 
 
+def twin_question(db: Session, *, first: str, last: str, email: str, phone: str) -> Optional[str]:
+    """►► **Gibt es diese Person schon?** ◄◄ – gleicher Name oder gleiches Telefon: die Rückfrage, sonst ``None``. Haben
+    beide eine E-Mail, fragt niemand: dort ist die Adresse der Schlüssel. (Bauart ``payments.twin_question``.)"""
+    same = [and_(func.lower(func.trim(UserProfile.first_name)) == first.lower(),
+                 func.lower(func.trim(UserProfile.last_name)) == last.lower())]
+    if _digits(phone):
+        same.append(func.regexp_replace(UserProfile.phone, _NOT_DIAL, "", "g") == _digits(phone))
+    query = db.query(UserProfile).filter(or_(*same))
+    if email:
+        query = query.filter(UserProfile.email.is_(None))
+    found = query.order_by(UserProfile.object_id.desc()).limit(3).all()
+    if not found:
+        return None
+    who = joined([", ".join([str(u.object_id), u.display_name, *(a.city for a in u.addresses[:1] if a.city)]) for u in found])
+    return f"Vielleicht gibt es sie schon: {who}. Trotzdem neu anlegen?"
+
+
+def _assert_new(db: Session, first: str, last: str, email: str) -> None:
+    """Was eine neue Person mindestens hat: Vor- und Nachnamen; eine E-Mail, wenn genannt, richtig und frei."""
+    missing = [label for label, v in (("Vorname", first), ("Nachname", last)) if not v]
+    if missing:
+        raise Invalid(f"Für eine neue Person fehlt: {', '.join(missing)}.")
+    if email and not is_email(email):
+        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.", field="email")
+    taken = by_email(db, email)
+    if taken is not None:
+        raise Conflict(f"«{email}» gehört bereits {taken.object_id} {taken.display_name}.", field="email")
+
+
 def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     """►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
 
-    Minimum: Vorname, Nachname, E-Mail, Rolle; dazu, was man schon weiss (Telefon, Sprache,
-    Geburtsdatum, Anschriften, die Firma – gewählt oder genannt, ``_company_fields``). Die Objektnummer entsteht **sofort**; ein
-    Anmeldekonto nicht – es entsteht bei der ersten Anmeldung, die über die bestätigte E-Mail
+    Minimum: Vorname, Nachname, Rolle und **eine E-Mail – oder ein Telefon oder eine Anschrift**; dazu, was man schon
+    weiss (Sprache, Geburtsdatum, die Firma – gewählt oder genannt, ``_company_fields``). Die Objektnummer entsteht
+    **sofort**; ein Anmeldekonto nicht – es entsteht bei der ersten Anmeldung, die über die bestätigte E-Mail
     genau diesen Datensatz übernimmt (``core/auth._resolve_user``). So geht beim Anlegen nichts
-    nach aussen. Die E-Mail ist klein geschrieben und einmalig. Personal-Rollen vergibt nur ein
-    Admin – wie an jeder anderen Stelle."""
+    nach aussen. Die E-Mail ist klein geschrieben und einmalig; wo sie fehlt, schützt sie nicht vor einer
+    Dublette – dann fragt ``twin_question`` nach (409 ``ask``, ausser mit ``sure``). Personal-Rollen vergibt nur ein
+    Admin – wie an jeder anderen Stelle – und nur mit E-Mail (``employment_problem``)."""
     fields = data.model_dump(exclude_unset=True)
     first = (fields.pop("first_name", "") or "").strip()
     last = (fields.pop("last_name", "") or "").strip()
     email = normalize_email(fields.pop("email", ""))
     role = fields.pop("role", "user") or "user"
-    missing = [label for label, v in (("Vorname", first), ("Nachname", last),
-                                      ("E-Mail", email)) if not v]
-    if missing:
-        raise Invalid(f"Für eine neue Person fehlt: {', '.join(missing)}.")
-    if not is_email(email):
-        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.", field="email")
     if role in policy.STAFF_ROLES:
         policy.require(actor, "person.staff")
-    taken = by_email(db, email)
-    if taken is not None:
-        raise Conflict(f"«{email}» gehört bereits {taken.object_id} "
-                                        f"{taken.display_name}.")
-    probe = UserProfile(first_name=first, last_name=last, email=email, role="user")
+    _assert_new(db, first, last, email)
+    probe = UserProfile(first_name=first, last_name=last, email=email or None, role="user")
     _company_fields(db, fields, staff=True)
     assert_employment(db, probe, {"role": role, **fields})
+    phone = tel.tidy(fields.get("phone") or "") or ""
+    if not (email or _digits(phone) or fields.get("addresses")):
+        raise Invalid("Ohne E-Mail braucht es ein Telefon oder eine Anschrift.", field="phone")
+    ask = None if fields.get("sure") else twin_question(db, first=first, last=last, email=email, phone=phone)
+    if ask:
+        raise Conflict(ask, code="ask", field="sure")
     # **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – durch
     # dieselben Stellen wie jede neue Person (``ensure``: Telefon international).
-    user = ensure(db, email, phone=fields.get("phone") or "", role=role, first=first, last=last,
-                  language=fields.get("language"))
+    user = ensure(db, email, phone=phone, role=role, first=first, last=last,
+                  language=fields.get("language"), without_email=not email)
     user.company_object_id = fields.get("company_object_id")
     user.date_of_birth = fields.get("date_of_birth")
     db.flush()
@@ -419,12 +464,12 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
 
 #: ►►► **Die Anmelde-Kennung (``firebase_uid``) hat zwei Formen** – erklärt an dieser Stelle:
 #: die **UID aus Firebase** (wer sich angemeldet hat, ``core/auth``) und ``mail:<adresse>``
-#: (``contact_uid``) für jede Person **ohne Anmeldekonto** (vom Personal angelegt, Mail,
-#: Anfrage, Newsletter).
+#: (``contact_uid``; ohne E-Mail ``mail:<Objektnummer>``) für jede Person **ohne Anmeldekonto**
+#: (vom Personal angelegt, Mail, Anfrage, Newsletter).
 #: Meldet er sich später mit dieser – bestätigten – Adresse an, übernimmt er genau diesen
 #: Datensatz (``core/auth._resolve_user``).
-def contact_uid(email: str) -> str:
-    return f"mail:{normalize_email(email)}"[:128]
+def contact_uid(email: Optional[str], object_id: Optional[int] = None) -> str:
+    return f"mail:{normalize_email(email) or object_id}"[:128]
 
 
 def has_login(user: UserProfile) -> bool:
@@ -435,18 +480,32 @@ def has_login(user: UserProfile) -> bool:
 def contact_email_problem(db: Session, user: UserProfile, email: Optional[str]) -> Optional[str]:
     """►► **Darf das ERP die E-Mail dieser Person ändern?** ``None`` = ja. ◄◄ Nur ohne Anmeldekonto: wer sich schon
     angemeldet hat, ändert sie selbst im Konto (bestätigt über einen Link an die neue Adresse) – sonst öffnete eine
-    vertippte oder fremde Adresse jemandem sein Konto. Die Adresse muss frei sein."""
+    vertippte oder fremde Adresse jemandem sein Konto. Die Adresse muss frei sein. **Leeren** geht auch (nie bei
+    Personal): so kommt eine Adresse von der doppelten Person weg und lässt sich an der richtigen eintragen. Wer darf,
+    sagt ``email_rule``."""
     if has_login(user):
         return ("Diese Person hat sich schon angemeldet – ihre E-Mail ändert sie selbst im Konto, unter «Sicherheit».")
     key = normalize_email(email)
+    if not key:
+        if not user.email:
+            return "Bitte eine E-Mail eingeben."
+        return STAFF_EMAIL if policy.is_staff(user) or has_contract(db, user) else None
     if not is_email(key):
         return f"«{email}» ist keine E-Mail-Adresse."
     if key == normalize_email(user.email):
         return "Das ist bereits die E-Mail dieser Person."
     other = by_email(db, key) or db.query(UserProfile).filter(UserProfile.firebase_uid == contact_uid(key)).first()
     if other is not None:
-        return f"«{key}» gehört bereits zu {other.object_id:09d} {other.display_name}."
+        said = f"«{key}» gehört bereits zu {other.object_id:09d} {other.display_name}."
+        return said if contact_email_problem(db, other, "") else (      # nur, wenn sie sich dort leeren lässt
+            f"{said} Ist es dieselbe Person, leert der Admin die E-Mail dort. Danach lässt sie sich hier eintragen.")
     return None
+
+
+def email_rule(user: UserProfile) -> str:
+    """Welche Regel (``policy.RULES``) für die E-Mail dieses Kontakts gilt: die erste trägt das Personal ein, eine
+    vorhandene ändert oder leert nur der Admin."""
+    return "person.email" if user.email or policy.is_staff(user) else "person.edit"
 
 
 def assert_contact_email(db: Session, user: UserProfile, email: Optional[str]) -> str:
@@ -457,14 +516,16 @@ def assert_contact_email(db: Session, user: UserProfile, email: Optional[str]) -
 
 
 def change_contact_email(db: Session, user: UserProfile, email: Optional[str]) -> None:
-    """►►► **Die E-Mail eines Kontakts berichtigen** (vertippt, gewechselt) – Adresse und Kennung ``mail:<adresse>``
+    """►►► **Die E-Mail eines Kontakts eintragen, berichtigen oder leeren** (vertippt, gewechselt) – Adresse und
+    Kennung ``mail:<adresse>``
     zusammen, sonst fände die erste Anmeldung ihren Datensatz nicht. ◄◄◄ Eine Newsletter-Anmeldung galt der alten
     Adresse: sie endet, die neue hat niemand bestätigt."""
     from . import newsletter
-    key = assert_contact_email(db, user, email)
-    user.email, user.firebase_uid = key, contact_uid(key)
+    key, before = assert_contact_email(db, user, email), user.email
+    user.email, user.firebase_uid = key or None, contact_uid(key, user.object_id)
     db.flush()
-    newsletter.set_state(db, user.object_id, False, "erp")
+    if before:
+        newsletter.set_state(db, user.object_id, False, "erp")
 
 
 def split_name(name: str) -> Optional[tuple[str, str]]:
@@ -481,7 +542,7 @@ def split_name(name: str) -> Optional[tuple[str, str]]:
 def ensure(db: Session, email: str, name: str = "", phone: str = "", *,
            uid: Optional[str] = None, role: str = "user", first: Optional[str] = None,
            last: Optional[str] = None, photo_url: Optional[str] = None,
-           language: Optional[str] = None) -> UserProfile:
+           language: Optional[str] = None, without_email: bool = False) -> UserProfile:
     """►►► **Die Person zu dieser E-Mail – angelegt, wenn es sie nicht gibt.** ◄◄◄ Die EINE
     Stelle, an der eine Person entsteht (Anmeldung, Personal, Mail, Anfrage, Newsletter).
 
@@ -489,20 +550,24 @@ def ensure(db: Session, email: str, name: str = "", phone: str = "", *,
     ein öffentliches Formular tippt, schreibt nie in einen bestehenden Datensatz. Eine neue Person
     bekommt die Sprache der Seite, von der sie kam (``language``). Ohne ``uid``
     ist es ein Kontakt (``contact_uid``); ohne Namen heisst ein Kontakt wie der Anfang
-    seiner Adresse. Committet nicht."""
+    seiner Adresse. **Eine leere Adresse ist ein Fehler** – ausser mit ``without_email``: das darf nur
+    ``create_person``, wo ein Mensch die Person mit Namen anlegt. Committet nicht."""
     from .objects import next_object_id
     key = normalize_email(email)
+    if not key and not without_email:
+        raise Invalid("Ohne E-Mail lässt sich hier keine Person anlegen.", field="email")
     found = by_email(db, key) if key else None
     if found is not None and found.object_id:
         return found
     if first is None and last is None:
         fallback = (key.split("@")[0], "") if uid is None else (None, None)
         first, last = split_name(name) or fallback
-    user = UserProfile(firebase_uid=uid or contact_uid(key), email=key, role=role,
+    number = next_object_id(db, "user")
+    user = UserProfile(firebase_uid=uid or contact_uid(key, number), email=key or None, role=role,
                        first_name=(first or "")[:100] or None,
                        last_name=(last or "")[:100] or None,
                        phone=(tel.tidy(phone) or "")[:50] or None, photo_url=photo_url,
-                       object_id=next_object_id(db, "user"), language=language or "de")
+                       object_id=number, language=language or "de")
     db.add(user)
     db.flush()
     return user

@@ -5,14 +5,14 @@ Aufgaben auftauchen, bekommt jedes Papier, das heute verdeckt UND abgelaufen ist
 ``deadline.dropped`` mit ``by``). Ein verdecktes, das noch gilt, meldet sich: das ist der Fehler, der behoben wird (zwei
 Policen sind zwei Fristen). Stücke bleiben unberührt.
 
-Revision ID: 274
-Revises: 273
+Revision ID: 275
+Revises: 274
 """
 
 from alembic import op
 
-revision = "274"
-down_revision = "273"
+revision = "275"
+down_revision = "274"
 branch_labels = None
 depends_on = None
 

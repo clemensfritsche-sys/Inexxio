@@ -110,7 +110,7 @@ export function rowNote(row: Row): StatusCfg | null {
 function rowSearchText(row: Row): string {
   const parts = [rowTitle(row) ?? '', TYPE_META[row.type].label, String(row.objectId ?? '')];
   // Eine Person findet man auch über Firma und Ort, wie auf dem Server (`people.matching`).
-  if (row.type === 'user') parts.push(row.data.email, row.data.company?.legal_name ?? '', ...(row.data.addresses ?? []).map((a) => a.city ?? ''));
+  if (row.type === 'user') parts.push(row.data.email ?? '', row.data.company?.legal_name ?? '', ...(row.data.addresses ?? []).map((a) => a.city ?? ''));
   return parts.join(' ').toLowerCase();
 }
 

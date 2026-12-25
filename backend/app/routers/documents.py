@@ -65,9 +65,14 @@ def _blocks(raw: Optional[bytes], doc: Document) -> list[int]:
     return a4.signers_on(raw.decode("utf-8", "replace"))
 
 
-def _unsent_to(db: Session, doc: Document) -> Optional[ViewerOut]:
+def _unsent(db: Session, doc: Document) -> dict:
+    """An wen dieses Papier noch gehört, und ob das per Mail geht."""
     paper = unsent.of(db, doc)
-    return ViewerOut(object_id=paper.party, name=people.name(people.by_object_id(db, paper.party))) if paper else None
+    if paper is None:
+        return {}
+    party = people.by_object_id(db, paper.party)
+    return {"unsent_to": ViewerOut(object_id=paper.party, name=people.name(party)),
+            "unsent_by_mail": party is not None and bool(party.email)}
 
 
 def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
@@ -100,7 +105,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
         stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until,
-        valid_until_problem=docs.validity_problem(doc), unsent_to=_unsent_to(db, doc),
+        valid_until_problem=docs.validity_problem(doc), **_unsent(db, doc),
         may_translate=translating.translate_problem(doc) is None, confidential=bool(access.closed(db, [doc])),
     )
 

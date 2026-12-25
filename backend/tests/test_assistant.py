@@ -358,7 +358,7 @@ def test_missing_values_make_a_card_that_waits_for_the_person(db, api, house, mo
     result = script.seen[1]["messages"][-1]["content"][0]["content"]
     assert "unvollständig" in result
     r = api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{h['id']}/run", json={"rev": 0})
-    assert r.status_code in (400, 422) and "email" in r.json()["detail"]  # der Satz der Route
+    assert r.status_code in (400, 422) and "Telefon oder eine Anschrift" in r.json()["detail"]  # der Satz der Route
 
 
 def test_the_ai_reads_what_every_staff_member_sees(db, house):

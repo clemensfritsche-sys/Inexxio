@@ -121,7 +121,7 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
 
           {step === 'sent' && (
             <p className="kt-note is-ok" style={{ marginTop: 10 }}>
-              {t('Link an «{neu}» gesendet. Bis Sie ihn anklicken, gilt «{alt}».', { neu: email.trim(), alt: profile.email })}
+              {t('Link an «{neu}» gesendet. Bis Sie ihn anklicken, gilt «{alt}».', { neu: email.trim(), alt: profile.email ?? '' })}
             </p>
           )}
         </div>

@@ -285,7 +285,7 @@ def test_the_migration_keeps_only_the_long_gone_quiet(db, staff, monkeypatch):  
     documents.attach(db, gone, two.object_id)
     soon = _doc(db, staff, one, "Bald", today + timedelta(days=20))
     new = _doc(db, staff, one, "Neu", today + timedelta(days=400))
-    raw = (APP.parent / "alembic/versions/274_frist_abgeloest.py").read_text(encoding="utf-8")
+    raw = (APP.parent / "alembic/versions/275_frist_abgeloest.py").read_text(encoding="utf-8")
     sql = "DO $do$" + raw.split("DO $do$", 1)[1].split("$do$;", 1)[0] + "$do$;"
     for _ in range(2):
         db.connection().exec_driver_sql(sql)

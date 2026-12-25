@@ -6,7 +6,7 @@ import { BriefcaseBusiness, Building2, Fingerprint, Mail, MapPin, MonitorCog, Us
 import { ClaudeList, PasskeyList, SignOutEverywhere } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
 import { RestMails } from '@/components/erp/communication/rest';
-import { nn, userDisplayName } from '@/lib/utils';
+import { nn, personFullName, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
@@ -43,27 +43,31 @@ import { SEP } from '@/lib/words';
 // hier mit denselben Bausteinen – dazu nur die ERP-Extras (Mitarbeit, System).
 
 /**
- * ►► **Die E-Mail** ◄◄ – sie ist die Anmeldung, darum speichert sie nie von selbst: gezeigt, und ändern lässt sie der
- * Server nur den Admin und nur, solange sich die Person noch nie angemeldet hat (`may_email`; danach sie selbst im Konto).
+ * ►► **Die E-Mail** ◄◄ – sie ist die Anmeldung, darum speichert sie nie von selbst. Solange sich die Person noch nie
+ * angemeldet hat, trägt das Büro die erste ein; eine vorhandene ändert oder leert nur der Admin (`may_email`). Danach
+ * ändert sie die Person selbst im Konto.
  */
 function EmailField({ record }: { record: UserProfile }) {
   const [value, setValue] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht geändert.');
   if (!record.may_email || value == null) {
-    return <ReadField label="E-Mail" value={<>{record.email}
+    return <ReadField label="E-Mail" value={<>{record.email ?? 'Keine'}
       {record.may_email && <button type="button" className="erp-linkbtn" style={{ marginLeft: 8 }}
-        data-tip="Möglich, solange sich diese Person noch nie angemeldet hat" onClick={() => setValue(record.email)}>
-        Ändern</button>}</>} />;
+        data-tip="Möglich, solange sich diese Person noch nie angemeldet hat" onClick={() => setValue(record.email ?? '')}>
+        {record.email ? 'Ändern' : 'Eintragen'}</button>}</>} />;
   }
+  const next = value.trim();
+  // Leeren hängt eine Adresse von einer doppelten Person ab – nie bei Personal.
+  const clears = !next && !!record.email && !isStaff(record.role);
   const save = async () => {
-    if (await run(async () => { await api.changeContactEmail(record.object_id as number, value.trim()); return true; })) setValue(null);
+    if (await run(async () => { await api.changeContactEmail(record.object_id as number, next); return true; })) setValue(null);
   };
   return (
-    <Field name="email" label="E-Mail" type="email" value={value} onChange={setValue} error={error || null} required autoFocus
+    <Field name="email" label="E-Mail" type="email" value={value} onChange={setValue} error={error || null} autoFocus
       onEnter={() => void save()} aside={(
         <span style={{ display: 'inline-flex', gap: 12 }}>
-          <button type="button" className="erp-linkbtn" disabled={busy || !value.trim() || value.trim() === record.email}
-            onClick={() => void save()}>Speichern</button>
+          <button type="button" className="erp-linkbtn" disabled={busy || (!next && !clears) || next === record.email}
+            onClick={() => void save()}>{clears ? 'E-Mail entfernen' : 'Speichern'}</button>
           <button type="button" className="erp-linkbtn" onClick={() => setValue(null)}>Abbrechen</button>
         </span>)} />
   );
@@ -115,7 +119,7 @@ function mapUpdate(v: ERPForm): ErpAdminUpdate {
  * niemanden: es schickt die Bitte um Bestätigung. Abmelden geht. Darunter der Nachweis mit Datum und
  * Quelle, der Wortlaut im Hover.
  */
-function NewsletterConsent({ person }: { person: number }) {
+function NewsletterConsent({ person, email }: { person: number; email: string | null }) {
   const qc = useQueryClient();
   const state = useQuery({
     queryKey: qk.newsletter(person),
@@ -148,7 +152,7 @@ function NewsletterConsent({ person }: { person: number }) {
         <button type="button" className="kt-add" disabled={busy}
           data-tip="Im Namen der Person abmelden – z. B. wenn sie es am Telefon sagt"
           onClick={() => act(() => api.unsubscribeNewsletter(person), 'Abgemeldet.')}>Abmelden</button>
-      ) : (
+      ) : !email ? <p className="kt-note">Ohne E-Mail kein Newsletter.</p> : (
         <button type="button" className="kt-add" disabled={busy}
           data-tip="Schickt die Bitte um Bestätigung – angemeldet ist sie erst mit ihrem Klick"
           onClick={() => act(() => api.inviteNewsletter(person), 'Einladung verschickt – sie steht im Verlauf.')}>
@@ -244,7 +248,7 @@ function AddressTile({ record, todo, viaAccount, mapsKey }: TileProps & { mapsKe
     <Card title="Adressen" icon={MapPin} anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} take={!viaAccount} />}
       right={viaAccount ? <AccountLink anchor="adressen" /> : undefined}>
       <AddressBook owner={record.object_id ?? null} account="private"
-        addresses={record.addresses ?? []} loginEmail={record.email} readOnly={!record.may_edit}
+        addresses={record.addresses ?? []} loginEmail={record.email ?? ''} readOnly={!record.may_edit}
         mapsKey={mapsKey} />
     </Card>
   );
@@ -262,7 +266,7 @@ function CompanyTile({ record, mapsKey }: { record: UserProfile; mapsKey: string
           { company_object_id: id }).then(() => undefined)} />
       {record.company && (
         <AddressBook owner={record.object_id ?? null} account="business"
-          addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
+          addresses={record.addresses ?? []} loginEmail={record.email ?? ''} readOnly={ro}
           mapsKey={mapsKey} />
       )}
     </Card>
@@ -286,8 +290,8 @@ function RoleTile({ record, isAdmin, f }: { record: UserProfile; isAdmin: boolea
   );
 }
 
-function NewsletterTile({ person }: { person: number }) {
-  return <Card title="Newsletter" icon={Mail}><NewsletterConsent person={person} /></Card>;
+function NewsletterTile({ person, email }: { person: number; email: string | null }) {
+  return <Card title="Newsletter" icon={Mail}><NewsletterConsent person={person} email={email} /></Card>;
 }
 
 /** ►►► **Sicherheit – dasselbe Bauteil wie im Konto** (ERP ist Master): Passkeys und Verbindungen mit Claude. Nur die
@@ -356,7 +360,7 @@ function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
   const person = <PersonTile {...tile} f={f} />;
   const address = <AddressTile {...tile} mapsKey={mapsKey} />;
   const role = <RoleTile record={record} isAdmin={isAdmin} f={f} />;
-  const news = <NewsletterTile person={id} />;
+  const news = <NewsletterTile person={id} email={record.email} />;
   // Gleich hohe Spalten: eine Firma bringt ihr Adressbuch mit – dann steht der höhere Newsletter links, sonst die Rolle. Bestimmt einmal beim Öffnen, damit nichts springt.
   const [firm] = useState(!!record.company);
   return (
@@ -368,7 +372,7 @@ function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
       <TodoTiles items={todo?.items ?? []} />
       <HistoryCard objectId={id}>{(kind) => (
         <TodoAt part="kommunikation" objectId={id}>
-          <Communication me={me} kind={kind} person={{ object_id: id, name: title }} />
+          <Communication me={me} kind={kind} person={{ object_id: id, name: title, email: record.email }} />
         </TodoAt>
       )}</HistoryCard>
       {own && staff && <RestMails of={{ person: id }} />}
@@ -405,15 +409,15 @@ export function UserDetail({ record, isAdmin, me, todo }: {
   todo?: Todo | null;
 }) {
   const name     = userDisplayName(record);
-  const hasName  = !!name && name !== record.email;
-  const initials = userInitials(name, record.email);
+  const named    = personFullName(record);
+  const initials = userInitials(named, record.email);
   const id = record.object_id;
   // Eine Person wird nicht deaktiviert – sie wechselt die Rolle («Mitarbeit»).
   return (
     <div className="flex flex-col h-full">
       {/* Kopf – die EINE Anatomie aller Datensatz-Fenster (`DetailHeader`). */}
       <DetailHeader
-        type="user" title={hasName ? name : null} placeholder="Kein Name"
+        type="user" title={named || null} placeholder="Kein Name"
         objectId={id}
         status={userStatus(record)} actions={id !== me?.object_id && <CallLink phone={record.phone} />}
         photoUrl={record.photo_url} initials={initials} todo={todo}
@@ -421,7 +425,7 @@ export function UserDetail({ record, isAdmin, me, todo }: {
       <RecordPane tiles>
         <DetailBody tiles>
           {id != null && <PersonTiles key={id} record={record} id={id} isAdmin={isAdmin} me={me} todo={todo}
-            title={hasName ? name : record.email} initials={initials} />}
+            title={name} initials={initials} />}
         </DetailBody>
       </RecordPane>
     </div>

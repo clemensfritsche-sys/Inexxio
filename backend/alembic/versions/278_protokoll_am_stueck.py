@@ -1,14 +1,14 @@
 """Prüfprotokolle hängen auch am Stück: je Stück der bestehenden eine gewöhnliche Referenz, wo keine steht. Kein Datum
 wird erraten.
 
-Revision ID: 277
-Revises: 276
+Revision ID: 278
+Revises: 277
 """
 
 from alembic import op
 
-revision = "277"
-down_revision = "276"
+revision = "278"
+down_revision = "277"
 branch_labels = None
 depends_on = None
 

@@ -141,7 +141,7 @@ def test_an_old_collective_paper_still_counts_and_the_migration_hangs_it_once(db
         _test(db, staff, order, p)
     doc = _collective(db, staff, order, made)
     assert _counts(db, order) == {p.id for p in made}
-    raw = (Path(__file__).resolve().parents[1] / "alembic/versions/277_protokoll_am_stueck.py").read_text(encoding="utf-8")
+    raw = (Path(__file__).resolve().parents[1] / "alembic/versions/278_protokoll_am_stueck.py").read_text(encoding="utf-8")
     sql = raw.split('REFS = """', 1)[1].split('"""', 1)[0]
     for _ in range(2):
         db.connection().exec_driver_sql(sql)

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Reply, Send, Sparkles, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Phone, Reply, Send, Sparkles, X } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
@@ -66,20 +66,25 @@ function SendButton({ mode, verb, problem, busy, held }: {
 
 /** Die Leiste: die gewählte Art trägt Symbol und Wort (dunkle Pille), die übrigen nur ihr
  *  Symbol – der Name steht im Hover. So bleibt sie kurz. */
-function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }) {
+function KindBar({ value, onPick, noMail }: {
+  value: string; onPick: (k: Kind) => void;
+  /** Warum hier keine Mail geht – die Art ist dann gesperrt, mit diesem Grund. */
+  noMail: string | null;
+}) {
   return (
     <div role="radiogroup" aria-label="Art" style={{ display: 'inline-flex', alignItems: 'center', gap: 2,
       maxWidth: '100%', flexWrap: 'wrap' }}>
       {KINDS.map((k) => {
         const on = value === k.key;
+        const off = k.key === 'email' ? noMail : null;
         return (
-          <span key={k.key} style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <button type="button" role="radio" aria-checked={on} aria-label={k.label}
-              data-tip={on ? k.tip : `${k.label} – ${k.tip}`} onClick={() => onPick(k)}
+          // Der Grund hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
+          <span key={k.key} data-tip={off ?? (on ? k.tip : `${k.label} – ${k.tip}`)} style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <button type="button" role="radio" aria-checked={on} aria-label={off ? `${k.label}: ${off}` : k.label} disabled={!!off} onClick={() => onPick(k)}
               style={{ border: 0, height: 30, padding: on ? '0 12px 0 10px' : '0 8px', borderRadius: 'var(--r)',
                 font: 'inherit', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center',
-                gap: 6, cursor: 'pointer', transition: 'background .12s, color .12s',
-                background: on ? 'var(--fg-1)' : 'transparent', color: on ? 'var(--bg-1)' : 'var(--fg-3)' }}>
+                gap: 6, cursor: off ? 'not-allowed' : 'pointer', transition: 'background .12s, color .12s',
+                background: on ? 'var(--fg-1)' : 'transparent', color: on ? 'var(--bg-1)' : off ? 'var(--fg-4)' : 'var(--fg-3)' }}>
               <k.Icon size={15} />{on && k.label}
             </button>
           </span>
@@ -353,8 +358,11 @@ type Draft = {
   invoice: InvoiceDraft | null;
 };
 
+/** Wie wir dieser Person schreiben: ohne E-Mail (`null`) beginnt die Eingabe mit dem Anruf. */
+const firstMode = (person: Person): Mode => (person.email === null ? 'phone' : 'email');
+
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
-function blank(person: Person, mode: Mode = 'email'): Draft {
+function blank(person: Person, mode: Mode = firstMode(person)): Draft {
   return {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
@@ -488,7 +496,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     // Die stille Vorbelegung beim Öffnen weicht einem Entwurf, der eben hierher gelegt wurde.
     if (target.quiet && open) return;
     const m = target.m;
-    const next = MODE_OF[m.channel.kind] ?? 'email';
+    const asked = MODE_OF[m.channel.kind] ?? 'email';
+    const next = asked === 'email' ? firstMode(person) : asked;
     const all = m.reply_all.filter((p) => p.object_id !== me.object_id
       || (!m.ours && p.object_id === m.sender.object_id));
     // Ohne Postfach wird es eine interne Nachricht – an sie geht nur, wer zu uns gehört; der
@@ -745,6 +754,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           padding: '0 10px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--field-line-empty)',
           borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
+          : person.email === null ? <Phone size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
         {reply && <MailSign m={reply} />}
         {reply?.topic && <span style={{ flex: 'none', fontSize: 13, fontWeight: 600,
@@ -767,7 +777,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       <fieldset disabled={!!held} style={{ display: 'block', border: 0, margin: 0, padding: 0, minWidth: 0,
         opacity: held ? 0.5 : 1 }}>
       <ProposalLeft items={draft.lost} />
-      <KindBar value={mode} onPick={pick} />
+      <KindBar value={mode} onPick={pick}
+        noMail={person.email === null ? `${person.name} hat keine E-Mail. Trag sie unter «Person» ein, dann geht auch eine Mail.` : null} />
 
       {reply && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10,

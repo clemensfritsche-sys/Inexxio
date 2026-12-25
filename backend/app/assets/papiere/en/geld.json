@@ -110,6 +110,7 @@
   "gemäss Offerte {number}": "as per quote {number}",
   "Anzahlung{share} nach Zusage ({amount}), der Rest mit der Schlussrechnung.": "Deposit{share} after acceptance ({amount}), the balance with the final invoice.",
   "Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum über den Link in unserer Mail oder schriftlich.": "You can accept or decline the quote until this date via the link in our email or in writing.",
+  "Annehmen oder ablehnen können Sie die Offerte bis zu diesem Datum schriftlich.": "You can accept or decline the quote until this date in writing.",
   "Gutschrift total": "Credit note total",
   "Gutschrift zu Satz {word} {rate} %": "Credit note, {word} {rate} %",
   "Neu offen: {amount} aus Rechnung {invoice}. Bitte mit diesem Zahlteil bezahlen, der Zahlteil der Rechnung gilt nicht mehr.": "New balance due: {amount} from invoice {invoice}. Please pay with this payment part; the one on the invoice is no longer valid.",
