@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 from app.domain.errors import Conflict, Forbidden, Rejected
 from app.models import Mailbox, Message
@@ -454,6 +456,163 @@ def test_spam_is_text_without_links(rest):
 def test_the_ai_has_no_way_to_the_rest():
     from app.services import handgriff
     assert not [o for o in handgriff.operations() if "/rest" in o.path or o.path.endswith("/original")]
+
+
+# ─── Aus der unabhängigen Prüfung ─────────────────────────────────────────────────────
+
+def _twin(raw, end="b", labels=None):
+    """Dieselbe Mail, wie sie in einem zweiten Postfach liegt."""
+    out = dict(raw, id=raw["id"] + end, threadId=raw["id"] + end)
+    return dict(out, labelIds=list(labels)) if labels else out
+
+
+def test_sent_as_another_address_is_never_lost(house):
+    """«Senden als»: was unter «Gesendet» liegt, ist von uns – gleich mit welcher Adresse und in welchem Postfach."""
+    w = house
+    for box, sender in ((w.mine, COMPANY), (w.info, w.me.email), (w.info, "chef@privat.example"), (w.mine, "x@privat.example")):
+        msg = _take(w, box, _gmail(sender, to=w.kunde.email, subject=f"{WORD} {sender} {box.channel}", labels=("SENT",)))
+        assert msg is not None and not msg.inbound, (box.channel, sender)
+        assert not comm.load(w.db, [msg.id], w.me)[0].open
+
+
+def test_what_i_took_out_a_colleague_still_gets(house):
+    """An mich, Mia als Blindkopie: ich nehme sie heraus – Mia bekommt sie trotzdem, und ich sie nicht zurück."""
+    w = house
+    raw = _gmail(w.kunde.email, to=w.me.email, subject=WORD)
+    comm.dismiss(w.db, _take(w, w.mine, raw).id, w.me, False)
+    assert _take(w, w.hers, _twin(raw)).personal == [w.mia.object_id]
+
+
+def test_taken_out_it_does_not_come_back_through_a_colleague(house):
+    w = house
+    raw = _gmail(w.kunde.email, to=f"{w.me.email}, {w.mia.email}", subject=WORD)
+    msg = _take(w, w.mine, raw)
+    comm.dismiss(w.db, msg.id, w.me, True)
+    _take(w, w.hers, _twin(raw))
+    assert msg.personal == [w.mia.object_id]
+    for first, second in ((w.hers, w.mine), (w.mine, w.hers)):     # «nie» gilt auch, wenn ihr Postfach sie bringt
+        raw = _gmail(w.kunde.email, to=f"{w.me.email}, {w.mia.email}", subject=f"{WORD} {first.channel}")
+        _take(w, first, raw)
+        mb.ingest(w.db, second, _now(_twin(raw)))
+        assert (by_gmail(w.db, raw["id"]) or by_gmail(w.db, raw["id"] + "b")).personal == [w.mia.object_id]
+
+
+def test_opened_stays_open_whatever_a_stale_run_still_holds(house):
+    """Ein zweiter Lauf mit der alten Liste im Speicher macht nichts wieder zu."""
+    w = house
+    raw = _gmail(w.kunde.email, to=w.me.email, subject=WORD)
+    msg = _take(w, w.mine, raw)
+    assert msg.personal
+    w.db.execute(text("UPDATE messages SET personal = NULL WHERE id = :i"), {"i": msg.id})
+    mb.ingest(w.db, w.hers, _now(_twin(raw)))
+    w.db.flush()
+    assert w.db.execute(text("SELECT personal FROM messages WHERE id = :i"), {"i": msg.id}).scalar() is None
+
+
+def test_a_blind_copy_is_told_to_its_writer_only(house):
+    w = house
+    secret = new_person(w.db)
+    for to, cc in ((w.mia.email, ""), (w.kunde.email, COMPANY)):
+        msg = _take(w, w.mine, _gmail(w.me.email, to=to, cc=cc, subject=f"{WORD} {to}", labels=("SENT",), Bcc=secret.email))
+        assert [p.object_id for p in comm.load(w.db, [msg.id], w.me)[0].bcc] == [secret.object_id]
+        assert comm.load(w.db, [msg.id], w.mia)[0].bcc == []
+
+
+def test_an_opened_mail_is_answered_by_the_house_except_by_its_person(house, monkeypatch):
+    w = house
+    monkeypatch.setattr(comm, "channels", lambda _db: [SimpleNamespace(key=CH, mail=True)])
+    msg = _take(w, w.mine, _gmail(w.kunde.email, to=w.me.email, subject=WORD))
+    comm.open_to_all(w.db, msg.id, w.me, False)
+    assert [comm.load(w.db, [msg.id], who)[0].reply_channel for who in (w.me, w.mia)] == [w.mine.channel, CH]
+
+
+def test_the_house_before_is_not_told_from_behind_a_lock(house):
+    w = house
+    before = _take(w, w.info, _gmail(w.kunde.email, to=COMPANY, subject=WORD))
+    msg = _take(w, w.hers, _gmail(w.kunde.email, to=w.mia.email, subject=WORD))
+    assert comm.load(w.db, [msg.id], w.mia)[0].house_before
+    before.viewers = [w.office.object_id]
+    w.db.flush()
+    assert not comm.load(w.db, [msg.id], w.mia)[0].house_before
+
+
+def test_without_a_subject_there_is_no_conversation_to_open(house):
+    w = house
+    a, b = (_take(w, w.mine, _gmail(w.kunde.email, to=w.me.email, subject="")) for _ in range(2))
+    comm.open_to_all(w.db, a.id, w.me, True)
+    assert a.personal is None and b.personal == [w.me.object_id]
+
+
+def test_a_resent_personal_mail_leaves_no_trace_for_others(house):
+    w = house
+    msg = _write(w, w.me, w.mine.channel)
+    for _ in range(3):
+        mb._failed(w.db, msg, "Gmail 400")
+    comm.resend(w.db, msg.id, w.me)
+    w.db.flush()
+    row = w.db.execute(text("SELECT object_id FROM log WHERE event = 'mail.resend' AND row_key = :k"), {"k": str(msg.id)}).one()
+    assert row[0] is None
+
+
+def test_a_signature_is_confirmed_by_the_house_or_not_at_all(house, monkeypatch):
+    """Ist kein Postfach der Gesellschaft verbunden, geht die Bestätigung nicht von der persönlichen Adresse hinaus."""
+    from app.services import acknowledge, newsletter, signing
+    w = house
+    link = SimpleNamespace(message_id=_write(w, w.me, w.mine.channel).id)
+    doc = SimpleNamespace(id=1, object_id=100000001, art="Vertrag", viewers=None)
+    sig = SimpleNamespace(person_object_id=w.kunde.object_id, name="K", signed_at=datetime.now(timezone.utc))
+    monkeypatch.setattr(signing, "sign", lambda *_a: None)
+    monkeypatch.setattr(signing.documents, "signatures_of", lambda *_a: {1: [sig]})
+    sent = []
+    monkeypatch.setattr(acknowledge, "send", lambda *_a, channel, **_k: sent.append(channel))
+    for house_box in (None, CH):
+        monkeypatch.setattr(newsletter, "sending_channel", lambda _db, box=house_box: box)
+        signing.sign_by_link(w.db, link, doc, w.kunde.object_id, "x")
+    assert sent == [CH]
+
+
+def test_a_database_error_never_skips_a_mail(house, monkeypatch):
+    w = house
+    w.mine.history_id = "1"
+    monkeypatch.setattr(mb, "_token", lambda *_a: "t")
+    monkeypatch.setattr(mb, "_new_ids", lambda *_a: (["x1"], "2"))
+    monkeypatch.setattr(mb, "_get", lambda *_a, **_k: SimpleNamespace(status_code=200, json=lambda: {"id": "x1"}))
+
+    def locked(*_a, **_k):
+        raise OperationalError("x", {}, Exception("deadlock detected"))
+    monkeypatch.setattr(mb, "ingest", locked)
+    with pytest.raises(OperationalError):
+        mb._sync_one(w.db, w.mine, None)
+    assert w.mine.history_id == "1"
+
+
+def test_a_refused_own_mail_is_in_the_rest_and_can_be_taken(rest):
+    """Mia als Absenderin, aber nicht über ihr «Gesendet» (Kalender, Scanner): von selbst nie, von Hand schon."""
+    w = rest
+    raw = _now(_gmail(w.mia.email, to=w.me.email, subject=WORD, labels=("INBOX",)))
+    assert not mb.ingest(w.db, w.mine, raw)
+    w.fill(raw)
+    assert [m.id for m in mail_rest.listing(w.db, w.mine.channel, w.me).mails] == [raw["id"]]
+    assert mail_rest.take(w.db, w.mine.channel, raw["id"], w.me, False).message_id
+
+
+def test_dismissed_it_stands_in_my_rest_while_the_colleague_keeps_it(rest):
+    w = rest
+    raw = _gmail(w.kunde.email, to=f"{w.me.email}, {w.mia.email}", subject=WORD)
+    msg = _take(w, w.mine, raw)
+    comm.dismiss(w.db, msg.id, w.me, False)
+    w.fill(raw)
+    assert [m.id for m in mail_rest.listing(w.db, w.mine.channel, w.me).mails] == [raw["id"]]
+    assert mail_rest.take(w.db, w.mine.channel, raw["id"], w.me, False).message_id == msg.id
+    assert msg.personal == sorted([w.me.object_id, w.mia.object_id])
+
+
+@pytest.mark.parametrize("url,host", [
+    ("https://www.bank.example/x?a=1", "bank.example"), ("http://user@boese.example\\@bank.example/x", ""),
+    ("https://bank.example@boese.example/", ""), ("https://boese.example\\.bank.example/", ""),
+    ("https://b\u0430nk.example/", "xn--bnk-6cd.example"), ("https:///x", ""), ("https://[x/", "")])
+def test_a_link_says_where_it_really_goes(url, host):
+    assert mail_rest.host_of(url) == host
 
 
 # ─── Wächter: jede Abfrage über Nachrichten kennt die Regel ────────────────────────────

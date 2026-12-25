@@ -180,18 +180,34 @@ def at(db: Session, channel: str, gmail_id: Optional[str]) -> Optional[Message]:
 
 def also_here(db: Session, msg: Message, box: str, raw: dict[str, Any], who: Addressed) -> None:
     """►► **Dieselbe Mail liegt auch in diesem Postfach.** ◄◄ Kommt damit das Haus dazu, sehen sie alle; kommt eine Person
-    dazu, sieht auch sie sie. Was schon alle sehen (auch, weil es jemand geöffnet hat), bleibt offen."""
+    dazu, sieht auch sie sie – nur die Person DIESES Postfachs: wer sie aus dem ERP nahm, bekommt sie nicht durch das
+    Postfach einer anderen zurück. Was schon alle sehen (auch, weil es jemand geöffnet hat), bleibt offen."""
     from .communication import inherit
     place(db, msg.id, box, raw.get("id"), raw.get("threadId"))
-    if msg.personal is None:
+    if msg.personal is None or fresh(db, msg).personal is None:
         return
     if who.house is not None:
         msg.personal, msg.channel, msg.to_house = None, who.house, who.to_house
         db.flush()
         inherit(db, msg)
     else:
-        msg.personal = sorted({*msg.personal, *who.ours})
+        msg.personal = sorted({*msg.personal, dc.person_of(box)} - {None})
     db.flush()
+
+
+def fresh(db: Session, msg: Message) -> Message:
+    """**Bevor ``personal`` sich ändert**: die Zeile gesperrt und neu gelesen – sonst machte ein zweiter Lauf mit seiner
+    alten Liste wieder zu, was gerade für alle geöffnet wurde."""
+    db.flush()
+    db.refresh(msg, with_for_update=True)
+    return msg
+
+
+def unwilling(db: Session, address: str, people: Iterable[int]) -> set[int]:
+    """Wer von diesen für diesen Absender «Nie ins ERP» gesagt hat – auch das Postfach einer Kollegin bringt sie nicht."""
+    rows = db.query(MailSender.channel).filter(MailSender.address == address, MailSender.keep.is_(False),
+                                               MailSender.channel.in_([dc.person(p) for p in people]))
+    return {p for (c,) in rows if (p := dc.person_of(c)) is not None}
 
 
 # ─── Über einen Absender entschieden ───────────────────────────────────────────────────

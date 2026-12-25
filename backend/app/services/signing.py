@@ -29,7 +29,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, report
 from ..domain import communication as dc
 from ..domain import documents as dd
 from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
@@ -174,7 +174,10 @@ def sign_by_link(db: Session, link: MailLink, doc: Document, person: Optional[in
     sig = next(s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == person)
     # Was das ERP selbst schreibt, schreibt die Gesellschaft – auch wenn die Mail mit dem Link persönlich hinausging.
     asked = db.get(Message, link.message_id).channel
-    channel = asked if dc.person_of(asked) is None else newsletter.sending_channel(db) or asked
+    channel = asked if dc.person_of(asked) is None else newsletter.sending_channel(db)
+    if channel is None:
+        report.warn(f"Bestätigung zu {doc.object_id} nicht gesendet: kein Postfach der Gesellschaft ist verbunden.")
+        return
     acknowledge.send(db, acknowledge.SIGNED, channel=channel, to=person,
                      nr=objects.obj_nr(doc.object_id), art=doc.art, name=sig.name, at=sig.signed_at,
                      about=[doc.object_id], viewers=doc.viewers)

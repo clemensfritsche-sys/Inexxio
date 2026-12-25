@@ -327,6 +327,11 @@ Funktionen und Trigger des Logs. Nach Migration 167 (die alten Tabellen sind weg
 `alembic downgrade 165` über beide: 167 legt sie leer an, 166 schreibt die Prozess-Ereignisse
 aus dem Log hinein.
 
+**Zurück vor die persönlichen Mails (vor Migration 274) – nur mit Downgrade.** Der ältere Code kennt
+`messages.personal` nicht und zeigte jede persönliche Mail allen. Vor dem Umschalten darum zuerst **mit
+dem neuen Code** `alembic downgrade 273` fahren (Weg wie oben): die persönlichen Mails verschwinden aus
+dem ERP, in Gmail bleiben sie.
+
 ## Das Repository privat stellen (einmal, durch den Inhaber)
 
 Erst **nachdem** der Start von Hand auf `main` steht (`deploy-prod.yml` mit `workflow_dispatch`) und einmal so ausgerollt wurde:

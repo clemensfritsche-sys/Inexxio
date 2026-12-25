@@ -17,9 +17,16 @@ persönlich ist; Aussortiertes finden, ohne Müll zu erzeugen; Persönliches und
 - **Es geht nur in eine Richtung von selbst**: persönlich → offen, nie zurück. Was einmal alle sahen, wird nicht still versteckt.
 - **Was das ERP selbst schreibt, schreibt die Gesellschaft**: auch die Bestätigung einer Unterschrift, wenn die Mail mit dem Link
   persönlich hinausging.
-- **Eine eigene Mail kommt aus dem Postfach herein, das sie schrieb**: sonst holte ein anderes sie ab, bevor das ERP seine eigene
+- **Eine eigene Mail kommt aus dem Postfach herein, in dem sie unter «Gesendet» liegt**: sonst holte ein anderes sie ab, bevor das ERP seine eigene
   Sendung vermerkt hat, und sie stünde doppelt da.
 - **Der Schlüssel einer Aufgabe folgt der Nachricht, nicht der Abwesenheit**: sonst endete eine genommene Aufgabe über Nacht.
+
+## Die unabhängige Prüfung
+Kein direktes Leck gefunden, aber Fehler, die behoben sind (je ein Test in `tests/test_mail_ein_ort.py`, jeder gegen seine Bug-Form
+geprüft): «Senden als» ging still verloren · eine herausgenommene Mail kam durch das Postfach der Kollegin zurück, oder die Kollegin
+bekam sie nie · die angezeigte Domain eines Links liess sich fälschen · zwei Läufe gleichzeitig konnten Geöffnetes wieder schliessen ·
+eine Blindkopie stand allen Beteiligten da · ein Datenbankfehler übersprang eine Mail · Rückweg vor Migration 274 (`infra/README.md`).
+Bewusst so gelassen: das Zeichen «Nur du und Mia» nennt Mia auch, wenn sie eine Blindkopie bekam – «Nur du» wäre falsch.
 
 ## Nicht gebaut
 Eigenes Posteingangs-Modul, Farben je Postfach, Zähler für Ungelesenes, Sortieren durch die KI, Stellvertretung. Vor der zweiten

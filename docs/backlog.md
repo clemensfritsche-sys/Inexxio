@@ -5,7 +5,7 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
-- Spalten `messages.gmail_id`, `messages.thread_id`, `messages.read_marked` (`PENDING_DROP`): sobald Produktion Migration 274 hat; ihr Inhalt steht in `message_copies`.
+- Spalten `messages.gmail_id`, `messages.thread_id`, `messages.read_marked` (`PENDING_DROP`): sobald Produktion Migration 274 hat; ihr Inhalt steht in `message_copies`. **Pflicht in derselben Migration, vor dem Drop**: das INSERT aus Migration 274 mit `ON CONFLICT DO NOTHING` wiederholen (während jenes Deploys schrieb der alte Code noch in die alten Spalten).
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
 ## Wartet auf einen Auslöser
@@ -26,6 +26,7 @@ gehört hierher, bis er behoben ist.
 | Offerte an Private in der EU oder im EWR: eigenes Kästchen «Arbeit soll vor Ablauf der Widerrufsfrist beginnen»; bei Ware, die nicht mit normaler Post geht, der höchste Betrag für die Rücksendung (AGB Ziff. 12.3) | die erste solche Offerte; bis dahin von Hand (E-Mail des Kunden, Text der Position) |
 | Vermietung: eigene Angaben an der Offerte (Mietzeitraum, wer versichert, Selbstbehalt), der Preis je Zeitraum neben dem Knopf zum Annehmen, bei Privaten Kündigung auf je drei Monate (AGB Ziff. 14.1) | die erste Vermietung; bis dahin im Text der Position |
 | Persönliches Postfach: Übernahme durch den Admin mit Grund und Eintrag im Log, Übergabe beim Austritt, eine Seite Reglement für Mitarbeitende, Satz in der Personalinformation | bevor eine zweite Person ihr Postfach verbindet |
+| Schreibt eine Person aus Gmail mit der Gesellschaft im Cc und holt deren Postfach zuerst ab, merkt sich die Nachricht nur das persönliche Postfach: Anhänge und Gmail-Link hängen dann an ihm | bevor eine Person mit eigenem Postfach austritt |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
 | Rechnung geht aus dem Postfach der richtigen Gesellschaft | bevor das zweite Postfach verbunden wird |
 | Verlorene Rückbuchung (Stripe) buchen | die erste |

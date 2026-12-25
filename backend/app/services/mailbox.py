@@ -35,7 +35,7 @@ from urllib.parse import urlencode
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import any_, func, or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from ..core.actor import act
@@ -498,6 +498,8 @@ def _ingest_one(db: Session, mb: Mailbox, raw: dict[str, Any],
     try:
         with db.begin_nested():
             return int(ingest(db, mb, raw, ours))
+    except OperationalError:        # die Datenbank, nicht die Mail (Sperre, Verbindung): der Stand bleibt, der nächste Lauf holt sie
+        raise
     except Exception as exc:        # eine kaputte Mail hält die übrigen nicht auf
         report.warn(f"MAILBOX skipped {mb.channel}/{raw.get('id')}: {exc!r}")
         return 0
@@ -608,23 +610,29 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any], ours: Optional[mail_pl
     sender_addr = normalize_email(sender_addr)
     if not sender_addr or labels & NEVER and not wanted:
         return False
-    writer = ours.channel_of(sender_addr) or (
-        mb.channel if "SENT" in labels and ours.alias(db, sender_addr) else None)     # unser Postfach, das sie schrieb
+    # Unser Postfach, das sie schrieb – was unter «Gesendet» liegt, ist von uns, gleich mit welcher Adresse («Senden als»).
+    writer = ours.channel_of(sender_addr) or (mb.channel if "SENT" in labels else None)
     if writer is None and (back := bounce(payload, head)) is not None and _bounced(db, back):
         return False        # der Rückläufer selbst wird keine Nachricht – er steht an der Mail
     refs = answered_ids(head)
     rfc = (head.get("message-id") or "").strip()[:255] or None
     known = db.query(Message).filter(Message.rfc_id == rfc).first() if rfc else None
+    box = dc.person_of(mb.channel)
+    gone: set[int] = set()
     if known is not None and not known.is_active and not known.outgoing and (
-            wanted or (known.personal and dc.company_of(mb.channel) is not None)):
-        known.rfc_id = None     # geleert, und jetzt geholt oder doch beim Haus: die Kennung ist frei für die neue Zeile
+            wanted or (known.personal and box not in known.personal)):
+        # Geleert, und jetzt geholt, oder sie liegt auch beim Haus oder bei jemand anderem: die Kennung ist frei für die
+        # neue Zeile – ohne die, die sie herausnahmen.
+        gone = set(known.personal or []) - {box}
+        known.rfc_id = None
         db.flush()
     elif known is not None:
-        _known(db, known, mb, raw, head, ours, writer)
+        if wanted or known.personal is None or box not in mail_place.unwilling(db, sender_addr, [box] if box else []):
+            _known(db, known, mb, raw, head, ours, writer)
         return False
     if writer is None and not wanted and not _wanted(db, mb, labels, head, sender_addr, payload, refs):
         return False
-    if writer is not None and not _ours_to_tell(db, mb, writer, raw, head):
+    if writer is not None and not _ours_to_tell(db, mb, writer, raw, head, labels, wanted):
         return False
     text, quote = text_and_quote(payload)
     if writer is not None and login_link.carries_code(text):
@@ -634,6 +642,9 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any], ours: Optional[mail_pl
     if writer is not None:
         who.house = who.house or (writer if dc.company_of(writer) is not None else None)
         who.ours |= {p for p in (dc.person_of(writer),) if p}
+    else:
+        gone |= mail_place.unwilling(db, sender_addr, who.ours - {box})
+    who.ours -= gone
     # An uns: was von aussen kam, und was eine Person von uns nur an uns schreibt (weitergeleitet, an eine Kollegin).
     inbound = writer is None or (dc.person_of(writer) is not None and not who.to_outside
                                  and bool(who.to_house or who.roles["to"]))
@@ -683,12 +694,16 @@ def _wanted(db: Session, mb: Mailbox, labels: set[str], head: dict[str, str], ad
     return belongs(labels, head, addr, payload, answer=_answers_us(db, refs), known=by_email(db, addr) is not None)
 
 
-def _ours_to_tell(db: Session, mb: Mailbox, writer: str, raw: dict[str, Any], head: dict[str, str]) -> bool:
-    """Eine Mail von uns kommt aus dem Postfach herein, das sie schrieb («Gesendet») – aus einem anderen nur, wenn jenes
-    gerade nicht abholt. Nie: was das ERP selbst schickte (steht schon da), und eine selbsttätige Antwort."""
-    if auto_reply(head) or _sent_by_us(db, mb.channel, raw.get("id")):
+def _ours_to_tell(db: Session, mb: Mailbox, writer: str, raw: dict[str, Any], head: dict[str, str], labels: set[str],
+                  wanted: bool) -> bool:
+    """Eine Mail von uns kommt aus dem Postfach herein, in dem sie unter «Gesendet» liegt («Senden als»: nicht immer das
+    ihrer Adresse) – aus einem anderen nur, wenn jenes gerade nicht abholt oder ein Mensch sie holt. Nie: was das ERP
+    selbst schickte (steht schon da), und eine selbsttätige Antwort."""
+    if _sent_by_us(db, mb.channel, raw.get("id")):
         return False
-    return writer == mb.channel or usable(db, writer) is None
+    if wanted:
+        return True
+    return not auto_reply(head) and ("SENT" in labels or writer == mb.channel or usable(db, writer) is None)
 
 
 def _answers_us(db: Session, refs: list[str]) -> bool:

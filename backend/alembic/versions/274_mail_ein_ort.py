@@ -38,6 +38,8 @@ def upgrade() -> None:
       FROM messages WHERE gmail_id IS NOT NULL""")
     op.execute("ALTER TABLE messages ADD COLUMN personal bigint[], "
                "ADD COLUMN to_house boolean NOT NULL DEFAULT true")
+    # Die persönlichen Postfächer von früher (Migration 149 trennte sie): wer neu verbindet, beginnt ab jetzt.
+    op.execute("UPDATE mailboxes SET history_id = NULL WHERE channel LIKE 'u%' AND NOT is_active AND history_id IS NOT NULL")
     op.execute("""
     CREATE TABLE mail_senders (
         id BIGSERIAL PRIMARY KEY,
@@ -52,6 +54,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Der alte Code kennt ``personal`` nicht und zeigte jede persönliche Mail allen – sie verschwindet darum aus dem ERP
+    (in Gmail bleibt sie). Die Gmail-Nummern, die er liest, kommen zurück."""
+    op.execute("UPDATE messages SET is_active = false WHERE personal IS NOT NULL AND is_active")
+    op.execute("""
+    UPDATE messages m SET gmail_id = c.gmail_id, thread_id = c.thread_id, read_marked = c.read_marked
+      FROM message_copies c WHERE c.message_id = m.id AND c.channel = m.channel AND m.gmail_id IS NULL
+       AND c.id = (SELECT min(id) FROM message_copies x WHERE x.message_id = m.id AND x.channel = m.channel)""")
     op.execute("DROP TABLE mail_senders")
     op.execute("ALTER TABLE messages DROP COLUMN personal, DROP COLUMN to_house")
     op.execute("DROP TABLE message_copies")

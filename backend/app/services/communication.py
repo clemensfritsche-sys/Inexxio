@@ -502,7 +502,8 @@ def open_to_all(db: Session, message_id: int, who: UserProfile, whole: bool) -> 
     """►►► **«Für alle öffnen»** – ab jetzt sehen sie alle, überall: Verlauf, Suche, Aufgaben, KI, Anhänge. ◄◄◄ Das darf,
     wer sie bekam oder schrieb. ``whole``: das ganze Gespräch – jede persönliche Mail desselben Anliegens mit
     denselben Personen von aussen, die ``who`` sieht. Was später persönlich dazukommt, ist wieder persönlich."""
-    msg = readable(db, message_id, who)
+    from .mail_place import fresh
+    msg = fresh(db, readable(db, message_id, who))
     if msg.personal is None:
         raise Conflict("Diese Nachricht sehen schon alle.")
     found = _conversation(db, msg, who) if whole else [msg]
@@ -520,6 +521,8 @@ def _outside(db: Session, msg: Message) -> list[int]:
 
 
 def _conversation(db: Session, msg: Message, who: UserProfile) -> list[Message]:
+    if msg.topic in (dc.topic(None), dc.topic(dc.NO_SUBJECT)):
+        return [msg]            # ohne Betreff ist es kein Gespräch: sonst ginge Fremdes mit auf
     people = _outside(db, msg)
     involved = db.query(MessageParty.message_id).filter(MessageParty.object_id.in_(people))
     return db.query(Message).filter(
@@ -540,7 +543,7 @@ def dismiss(db: Session, message_id: int, who: UserProfile, never: bool) -> None
     Mails» auch. ◄◄ ``never``: dieser Absender kommt künftig nie mehr herein. Bekam sie noch jemand von uns
     persönlich, sehe nur ich sie nicht mehr."""
     from . import mail_place
-    msg = readable(db, message_id, who)
+    msg = mail_place.fresh(db, readable(db, message_id, who))
     problem = dismiss_problem(who, msg)
     if problem:
         if msg.personal is None and dc.is_mail(msg.channel):
@@ -725,7 +728,7 @@ def resend(db: Session, message_id: int, actor: UserProfile) -> Message:
         raise Invalid(f"Die Mail «{msg.subject or ''}» wartet nicht auf einen neuen Versuch.")
     mailbox.assert_may_send(db, msg.channel, actor)
     msg.outgoing = True
-    log.event(db, "mail.resend", msg.sender_object_id, {}, table="messages", row=msg.id)
+    log.event(db, "mail.resend", None if msg.personal else msg.sender_object_id, {}, table="messages", row=msg.id)
     mailbox.send_after(db)
     return msg
 
@@ -929,6 +932,8 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
                       and lock.change_problem(db, viewer, m.created_by) is None)
         if viewer is not None and dc.is_mail(m.channel):        # mir selbst antworte ich nicht
             o.reply_all = [p for p in o.reply_all if p.object_id != viewer.object_id] or o.reply_all
+        if not _sees_bcc(m, viewer):
+            o.bcc = []
         for key, value in extra.get(o.id, {}).items():
             setattr(o, key, value)
         o.may_retract = viewer is not None and retract_problem(db, viewer, m) is None
@@ -938,6 +943,13 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
             if (o.id, i) in docs:
                 a.document_object_id, a.document_name = docs[(o.id, i)]
     return out
+
+
+def _sees_bcc(m: Message, viewer: Optional[UserProfile]) -> bool:
+    """Eine Blindkopie nennt das ERP nur, wer die Mail schrieb – was das Haus schreibt, schrieben alle."""
+    own = dc.person_of(m.channel) is not None or (m.created_by is None and dc.is_mail(m.channel)
+                                                  and m.sender_object_id != dc.company_of(m.channel))
+    return not own or (viewer is not None and viewer.object_id == m.sender_object_id)
 
 
 def _mail_extra(db: Session, msgs: list[Message], roles: dict[int, dict[str, list[int]]],
@@ -953,6 +965,7 @@ def _mail_extra(db: Session, msgs: list[Message], roles: dict[int, dict[str, lis
     ready = bool(mine) and mailbox.usable(db, mine) is not None
     house = next((c.key for c in channels(db) if c.mail), None)
     apart = answered_apart(db, [m.id for m in mails], viewer)
+    before = _house_before(db, [m.id for m in mails if m.personal is not None and m.inbound], viewer)
     out: dict[int, dict[str, Any]] = {}
     for m in mails:
         own = dc.person_of(m.channel) is not None
@@ -961,26 +974,34 @@ def _mail_extra(db: Session, msgs: list[Message], roles: dict[int, dict[str, lis
                      if dc.person_of(c.channel) is None or c.channel == mine), None)
         address = mailbox.address_of(db, spot.channel) if spot else None
         out[m.id] = {
-            "reply_channel": (mine if own and ready else house if own else m.channel),
+            "reply_channel": (mine if ready and own and (m.personal is not None or m.channel == mine) else house if own else m.channel),
             "gmail_url": mailbox.gmail_url(address, spot) if spot and address else None,
             "may_open": m.personal is not None and viewer.object_id in m.personal,
             "may_dismiss": dismiss_problem(viewer, m) is None,
             "original": m.id in places,
             "answered_apart": apart.get(m.id),
-            "house_before": m.personal is not None and m.inbound and _house_before(db, m),
+            "house_before": m.id in before,
         }
     return out
 
 
-def _house_before(db: Session, m: Message) -> bool:
-    """Lief dieses Gespräch bisher für alle sichtbar? – die letzte Mail davor, dasselbe Anliegen, dieselbe Person."""
-    row = db.query(Message.personal).filter(
-        Message.is_active.is_(True), Message.topic == m.topic, Message.at < m.at, Message.id != m.id,
-        Message.channel.notin_(list(dc.CHANNELS)), Message.topic != "",
-        (Message.sender_object_id == m.sender_object_id) | Message.id.in_(
-            db.query(MessageParty.message_id).filter(MessageParty.object_id == m.sender_object_id))
-    ).order_by(Message.at.desc(), Message.id.desc()).first()
-    return row is not None and row[0] is None
+_HOUSE_BEFORE = """SELECT m.id FROM messages m JOIN LATERAL (
+    SELECT p.personal, p.viewers FROM messages p
+     WHERE p.is_active AND p.topic = m.topic AND p.topic <> '' AND p.at < m.at AND p.channel <> ALL(:plain)
+       AND (p.sender_object_id = m.sender_object_id OR EXISTS (
+            SELECT 1 FROM message_parties x WHERE x.message_id = p.id AND x.object_id = m.sender_object_id))
+     ORDER BY p.at DESC, p.id DESC LIMIT 1) last ON last.personal IS NULL AND {}
+ WHERE m.id = ANY(:ids)"""
+
+
+def _house_before(db: Session, ids: list[int], viewer: UserProfile) -> set[int]:
+    """Welche dieser persönlichen Mails führen ein Gespräch weiter, das bisher beim Haus lief? – die letzte Mail davor,
+    dasselbe Anliegen, dieselbe Person; nur, wenn ``viewer`` jene auch sieht."""
+    if not ids:
+        return set()
+    seen, params = lock.sql(viewer, "last")
+    rows = db.execute(text(_HOUSE_BEFORE.format(seen)), {"ids": ids, "plain": list(dc.CHANNELS), **params})
+    return {i for (i,) in rows}
 
 
 def _state(m, roles: dict[str, list[int]], answered: bool,

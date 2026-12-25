@@ -109,7 +109,8 @@
   `viewers.sees_message` ↔ `viewers.sql`; Wächter `tests/test_mail_ein_ort.py` (jede Stelle, an der eine Nachricht auftaucht).
   - **Eine Mail in zwei Postfächern ist eine Nachricht** mit zwei Orten (`message_copies`), erkannt an ihrer `Message-ID`, gleich,
     welches Postfach zuerst abgeholt wird. Kommt das Haus dazu, wird sie offen; zurück geht es nie. Adresszusätze (`lea+shop@`) und
-    Aliasse unserer Domain zählen als unsere.
+    Aliasse unserer Domain zählen als unsere. Was in einem Postfach unter «Gesendet» liegt, ist von uns, gleich mit welcher Adresse
+    («Senden als»). Eine Blindkopie nennt das ERP nur, wer die Mail schrieb.
   - **«Für alle öffnen»** (`communication.open_to_all`, `POST /erp/messages/{id}/open`): diese Mail oder das ganze Gespräch,
     durch eine der Personen, die sie sehen. Danach steht sie überall wie jede andere; eine spätere persönliche ist wieder persönlich.
   - **Die Aufgabe hat, wer im «An» steht** (`communication.asked`): das Haus im An, oder niemand von uns → wer Büro macht; ich
@@ -120,10 +121,11 @@
     Adresse schreibt nur die Person. Offerte, Rechnung, Mahnung, Rundschreiben, Newsletter und alles, was das ERP selbst schreibt,
     geht immer von der Gesellschaft hinaus. Was intern an eine persönliche Mail anschliesst, sehen dieselben Personen.
   - **«Gehört nicht ins ERP»** (`communication.dismiss`): die Mail wird geleert, in Gmail bleibt sie; auf Wunsch kommt der Absender
-    nie mehr (`mail_senders`, je Postfach). Persönlich: jede der Personen für sich; beim Haus der Admin.
+    nie mehr (`mail_senders`, je Postfach). Persönlich: jede der Personen für sich, und
+    das Postfach einer Kollegin bringt sie nicht zurück; beim Haus der Admin.
   - **Übrige Mails** (`services/mail_rest.py`): was in Gmail liegt und nicht im ERP steht, live gelesen, **nichts gespeichert**.
     Das eigene Postfach nur die Person, das der Gesellschaft nur der Admin. Holen, «Künftig immer», «Nie», Codes kopieren,
-    Links mit ihrer Domain; Spam nur als Text. Die KI kommt nicht hin. «Original ansehen» zeigt fremdes HTML in einem Rahmen ohne
+    Links mit ihrer Domain (lässt sie sich nicht sicher sagen, kein Link: `host_of`); Spam nur als Text. Die KI kommt nicht hin. «Original ansehen» zeigt fremdes HTML in einem Rahmen ohne
     Skript und ohne fremde Bilder.
   - Wer nicht mehr im ERP arbeitet, dessen Postfach wird beim nächsten Abgleich getrennt.
 - **Gmail-Postfach je eigener Gesellschaft** (`services/mailbox.py`, Kanal `c<Objektnummer>`,

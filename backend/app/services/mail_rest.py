@@ -24,7 +24,7 @@ from ..domain import policy
 from ..domain.errors import Conflict, Forbidden, NotFound, Unavailable
 from ..models import Mailbox, Message, MessageCopy, UserProfile
 from ..schemas.communication import Attachment, RestDetail, RestLink, RestMail, RestPage, RestTaken
-from . import mail_place, mailbox
+from . import mail_place, mailbox, viewers
 from .mail_parse import _attachments, _decode, _parts, text_and_quote
 from .people import normalize_email
 
@@ -88,27 +88,35 @@ def listing(db: Session, channel: str, who: UserProfile, *, spam: bool = False, 
             params["pageToken"] = page
         found = _call(token, "messages", **params)
         ids = [m["id"] for m in found.get("messages", [])]
-        out += _unknown(db, channel, token, ids)
+        out += _unknown(db, channel, token, ids, who)
         page = found.get("nextPageToken")
         if not page or len(out) >= PAGE:
             break
     return RestPage(mails=out, next=page)
 
 
-def _unknown(db: Session, channel: str, token: str, ids: list[str]) -> list[RestMail]:
-    """Von diesen die, die nicht im ERP stehen – erkannt am Ort, sonst an der Kennung der Mail."""
-    here = {g for (g,) in db.query(MessageCopy.gmail_id).join(Message, Message.id == MessageCopy.message_id).filter(
-        MessageCopy.channel == channel, MessageCopy.gmail_id.in_(ids), Message.is_active.is_(True))}
+def _unknown(db: Session, channel: str, token: str, ids: list[str], who: UserProfile) -> list[RestMail]:
+    """Von diesen die, die ``who`` nicht im ERP sieht – erkannt am Ort, sonst an der Kennung der Mail."""
+    here = {g for g, msg in db.query(MessageCopy.gmail_id, Message).join(Message, Message.id == MessageCopy.message_id)
+            .filter(MessageCopy.channel == channel, MessageCopy.gmail_id.in_(ids), Message.is_active.is_(True))
+            if viewers.sees_message(who, msg)}
     left = [i for i in ids if i not in here]
     if not left:
         return []
     with ThreadPoolExecutor(8) as pool:
-        raws = list(pool.map(lambda i: _call(token, f"messages/{i}", format="metadata",
-                                             metadataHeaders=["From", "Subject", "Message-ID"]), left))
+        raws = [r for r in pool.map(lambda i: _peek(token, i), left) if r is not None]
     rfc = {(_head(r).get("message-id") or "").strip()[:255]: r["id"] for r in raws}
-    known = {rfc[k] for (k,) in db.query(Message.rfc_id).filter(Message.rfc_id.in_([k for k in rfc if k]),
-                                                                Message.is_active.is_(True))}
+    known = {rfc[m.rfc_id] for m in db.query(Message).filter(
+        Message.rfc_id.in_([k for k in rfc if k]), Message.is_active.is_(True)) if viewers.sees_message(who, m)}
     return [RestMail(**_line(r)) for r in raws if r["id"] not in known]
+
+
+def _peek(token: str, gmail_id: str) -> Optional[dict[str, Any]]:
+    """Der Kopf einer Mail für die Liste – ``None``: inzwischen in Gmail gelöscht."""
+    try:
+        return _call(token, f"messages/{gmail_id}", format="metadata", metadataHeaders=["From", "Subject", "Message-ID"])
+    except NotFound:
+        return None
 
 
 #: Ein Wort, nach dem ein Code steht – ohne eines ist eine Zahl einfach eine Zahl.
@@ -128,12 +136,26 @@ def codes(subject: str, body: str) -> list[str]:
     return list(dict.fromkeys(found))[:3]
 
 
+def host_of(url: str) -> str:
+    """►► **Wohin ein Link wirklich führt** – leer: das lässt sich nicht sicher sagen, dann steht er nicht da. ◄◄ Der
+    Browser liest «\\» als «/», und vor einem «@» steht nur ein Name: beides täuscht eine fremde Domain vor. Eine Domain
+    mit fremden Buchstaben steht in ihrer Form mit «xn--»."""
+    try:
+        at = urlsplit(url)
+        host = (at.hostname or "").encode("idna").decode("ascii")
+    except ValueError:
+        return ""
+    if "\\" in url or "@" in at.netloc or not url.isprintable() or not re.fullmatch(r"[a-z0-9.-]+", host):
+        return ""
+    return host.removeprefix("www.")
+
+
 def links(body: str) -> tuple[str, list[RestLink]]:
     """Der Text ohne die Adressen dahinter, und die Links einzeln – jeder mit der Domain, zu der er führt."""
     found: dict[str, RestLink] = {}
     for m in _LINK.finditer(body):
         url = m["url"]
-        host = (urlsplit(url).hostname or "").removeprefix("www.")
+        host = host_of(url)
         if host and url not in found:
             found[url] = RestLink(text=" ".join(m["text"].split()) or host, url=url, host=host)
     return _LINK.sub(lambda m: m["text"], body), list(found.values())[:LINKS]
