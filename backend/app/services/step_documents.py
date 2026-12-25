@@ -47,7 +47,7 @@ def _problem(nr: int, doc: Optional[Document], readable: bool, closed: bool) -> 
 def release_problem(db: Session, actor: UserProfile, content: dict[str, Any]) -> Optional[tuple[str, str]]:
     """Taugt jede Unterlage dieser Fassung? (Feld, Satz) – sonst ``None``. ↔ ``assert_release``."""
     steps = tpl.steps(content)
-    found = _rows(db, (d for s in steps for d in s.get("documents") or []))
+    found = {d.object_id: d for d in documents.hold(db, (d for s in steps for d in s.get("documents") or []))}
     refs = documents.refs_of(db, (d.id for d in found.values()))
     closed = access.closed(db, found.values())
     for i, step in enumerate(steps):
@@ -99,8 +99,8 @@ def lock_problem(db: Session, doc: Document) -> Optional[str]:
 
 
 def _replacing(db: Session, old: Document, new: Document, actor: UserProfile) -> None:
-    """Wer ein vertrauliches Dokument ablöst, erbt sein Schloss – eine Unterlage nie."""
-    if old.viewers is not None and new.viewers is None and (why := lock_problem(db, new)) is not None:
+    """Wer ein vertrauliches Dokument ablöst, erbt sein Schloss und seine privaten Referenzen – eine Unterlage nie."""
+    if access.closed(db, [old]) and (why := lock_problem(db, new)) is not None:
         raise Conflict(why, field="replaces")
 
 

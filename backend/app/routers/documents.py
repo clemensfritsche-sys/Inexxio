@@ -376,6 +376,7 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
     freigegeben hat, und der Admin (``services/viewers``)."""
     doc = docs.readable(db, object_id, user)
+    docs.hold(db, [doc.object_id])
     if data.viewers is not None and (
             why := conformity.lock_problem(db, doc) or step_documents.lock_problem(db, doc)) is not None:
         raise Invalid(why, field="viewers")

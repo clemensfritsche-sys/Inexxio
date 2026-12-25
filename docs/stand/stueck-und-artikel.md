@@ -96,7 +96,8 @@
   MP4, gesucht oder neu abgelegt; sie gelten für jeden Auftrag dieser Vorlage – `services/step_documents`, `template/template-documents`;
 - **geprüft wird beim Freigeben** (`step_documents.assert_release`): vorhanden, nicht gelöscht, nicht vertraulich, ein Video nur als MP4; dann hängt
   das Dokument an der Vorlage. Ein Entwurf bindet nichts. Was in einer freigegebenen Fassung steht, auch in einer alten, wird **nie gelöscht,
-  abgelöst oder vertraulich**: eine neue Zeichnung ist eine neue Fassung;
+  abgelöst oder vertraulich**: eine neue Zeichnung ist eine neue Fassung. Freigeben, Löschen, Ablösen und Schloss warten aufeinander
+  (`documents.hold`);
 - **am Auftrag** (`order/order-documents`) je Unterlage ein grosser Knopf unter der Anleitung, nach der Fassung, nach der der Auftrag läuft, auch bei
   verschlossenem Auftrag; ein Tipp öffnet sie gleich dort, geholt wird erst dann (über `GET /erp/documents/{nr}`: Recht, Schloss, `document.read`).
   Beim PDF dazu «Ganzes PDF öffnen». Ist eine Unterlage nachträglich vertraulich (privater Teil), steht nur ihre Nummer da;

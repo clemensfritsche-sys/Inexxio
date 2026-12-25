@@ -37,7 +37,7 @@ export function VideoView({ url, mime, style }: {
     const made = URL.createObjectURL(file.data);
     setSrc(made);
     return () => { URL.revokeObjectURL(made); setSrc(null); };
-  }, [file.data]);
+  }, [file.data, url]);
   const at = local ? url : src;
   if (failed || file.error) {
     return (

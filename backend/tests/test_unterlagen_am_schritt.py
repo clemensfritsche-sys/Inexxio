@@ -7,17 +7,20 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.exc import OperationalError
 
 from app.domain import article as art
 from app.domain import file_text as ft
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid, NotFound
+from app.core.actor import act
 from app.models import DocumentRef, Log, Version
 from app.routers import documents as routes
 from app.schemas.communication import ViewersIn
-from app.services import attachments, articles, checking, documents, finish, orders, pieces, steps, tasks, templates
+from app.services import access, attachments, articles, checking, documents, finish, orders, pieces, step_documents, steps, tasks, templates
 from tests.factories import new_person, party
+from tests.runner import session
 from tests.test_e13_schluss import PART, _article, _today, db, staff  # noqa: F401 – Fixtures
 
 STEP_FILE = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n"
@@ -92,13 +95,44 @@ def test_a_released_document_stays_and_a_draft_binds_nothing(db, staff, monkeypa
         assert e.value.field == "viewers" and doc.viewers is None
     with pytest.raises(Conflict):
         documents.replace(db, new, _doc(db, viewers=[staff.object_id]).object_id, staff)
-    assert new.viewers is None
+    proof = _doc(db)                                                            # privat durch die Referenz, ohne Schloss
+    documents.add_refs(db, proof, [documents.RefIn(object_id=staff.object_id, part="staff:1")])
+    with pytest.raises(Conflict):
+        documents.replace(db, new, proof.object_id, staff)
+    assert new.viewers is None and not access.closed(db, [new])
     routes.set_viewers(drafted.object_id, ViewersIn(viewers=[staff.object_id]), db, staff)
     documents.delete(db, drafted, "Nur im Entwurf", staff)
     # Gegenprobe: ohne die Anmeldung lässt sie sich löschen, sobald sie nirgends mehr hängt.
     monkeypatch.setattr(documents, "FROZEN", [])
     documents.detach(db, old, documents.refs_of(db, [old.id])[old.id][0].id)
     documents.delete(db, old, "Weg", staff)
+
+
+def test_deleting_waits_for_a_release_that_is_under_way():
+    """Bug-Form: eine Person gibt die Fassung frei, eine andere löscht im selben Augenblick das Dokument – beide sahen
+    nichts, und die Fassung hängt für immer an einem gelöschten Dokument."""
+    one, two = session(), session()
+    act(one, "system", None, "test")
+    act(two, "system", None, "test")
+    doc = _doc(one)
+    one.commit()
+    nr, file_id = doc.object_id, doc.file_id
+    try:
+        act(one, "system", None, "test")
+        step_documents.assert_release(one, new_person(one, "admin"), _flow(doc))
+        two.execute(text("SET LOCAL lock_timeout = '300ms'"))
+        with pytest.raises(OperationalError) as e:
+            documents.delete(two, documents.by_object_id(two, nr), "Weg", None)
+        assert e.value.orig.pgcode == "55P03"                                   # sie wartet auf die Freigabe
+    finally:
+        one.rollback()
+        two.rollback()
+        two.execute(text("SET LOCAL session_replication_role = replica"))
+        for sql in ("documents WHERE object_id = :nr", "objects WHERE object_id = :nr", "attachments WHERE id = :file"):
+            two.execute(text(f"DELETE FROM {sql}"), {"nr": nr, "file": file_id})
+        two.commit()
+        one.close()
+        two.close()
 
 
 def test_the_release_files_the_document_at_the_template(db, staff):
