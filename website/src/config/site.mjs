@@ -214,8 +214,6 @@ export const site = t('site', {
   promises: {
     /** «Wir melden uns innert …» */
     responseTime: 'kurzer Zeit',
-    /** Höchstbetrag der Funktionsgarantie je Auftrag (AGB, Ziffer 11) – steht überall, wo «50 %» steht. */
-    refundMax: "25'000 Franken",
   },
 
   marks: {

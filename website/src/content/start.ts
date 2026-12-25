@@ -47,7 +47,7 @@ export const start = t('start', {
   },
 
   summary:
-    '{{brand.name}} arbeitet in drei Bereichen. Fahrzeugtechnik: Trommeltausch und Verschleissteile für Fahrmischer. Krantechnik: Krane nach Mass, Kranservice und Heukrananlagen. Speziallösungen: Spezialmaschinen und Anbauten nach Mass. Für alles, was wir bauen, warten oder reparieren, gilt die Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir nach, sonst zahlen wir 50 % zurück, höchstens {{promises.refundMax}} je Auftrag. INEXXIO 365 ist Service zur festen Monatsrate, auf Offerte. Die erste Inspektion ist gratis. Der Standort ist in {{address.home}}.',
+    '{{brand.name}} arbeitet in drei Bereichen. Fahrzeugtechnik: Trommeltausch und Verschleissteile für Fahrmischer. Krantechnik: Krane nach Mass, Kranservice und Heukrananlagen. Speziallösungen: Spezialmaschinen und Anbauten nach Mass. Für alles, was wir bauen, warten oder reparieren, gilt die Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir nach, sonst zahlen wir 50 % zurück. INEXXIO 365 ist Service zur festen Monatsrate, auf Offerte. Die erste Inspektion ist gratis. Der Standort ist in {{address.home}}.',
 
   why: {
     h2: 'Entwicklung, Produktion und Service aus einer Hand.',
@@ -56,7 +56,7 @@ export const start = t('start', {
       { pre: 'Seit', figure: '{{history.founded}}', text: 'In {{address.town}} gegründet.' },
       { figure: '100', unit: '+', text: 'Krananlagen gebaut – darum kennen wir jedes Bauteil.' },
       { figure: '1', unit: 'Ansprechpartner', text: 'für Fahrmischer, Krane und Spezialmaschinen.' },
-      { figure: '50', unit: '%', text: 'zahlen wir zurück, wenn es trotz Nachbesserung nicht funktioniert, bis {{promises.refundMax}} je Auftrag – die Funktionsgarantie.' },
+      { figure: '50', unit: '%', text: 'zahlen wir zurück, wenn es trotz Nachbesserung nicht funktioniert – die Funktionsgarantie.' },
     ] as { pre?: string; figure: string; unit?: string; text: string }[],
     quote: 'Ich führe weiter, was Heiri Steiner in {{history.experienceDative}} aufgebaut hat – und ergänze es dort, wo es Ihnen nützt.',
     caption: '{{people.owner.name}}, Maschinenbauingenieur – Erfahrung aus der Entwicklung von Liebherr-Bohrgeräten.',

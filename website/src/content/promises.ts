@@ -7,7 +7,7 @@
  * Gezeigt werden sie als die drei Karten (components/home/Guarantees.astro) und in den Fragen.
  *
  * Regeln: **Jedes Versprechen passt zu den AGB (Ziffer 11)** – wer das eine ändert, ändert das andere.
- * Wo «50 %» oder «die Hälfte» steht, steht der Höchstbetrag (`{{promises.refundMax}}`, config/site.mjs).
+ * Den Höchstbetrag nennen nur die AGB, nie die Website (Inhaber, 25.12.2026) – die Frage verweist auf Ziffer 11.
  * Keine Preise, kein «Abo», keine Markenaufzählung. Verbotene Wörter prüft scripts/check-site.mjs
  * (FORBIDDEN, FORBIDDEN_WORDS).
  */
@@ -29,7 +29,7 @@ export const promises = t('promises', {
   items: {
     garantie: {
       label: 'INEXXIO Funktionsgarantie',
-      title: 'Funktioniert garantiert. Sonst die Hälfte zurück, bis {{promises.refundMax}}.',
+      title: 'Funktioniert garantiert. Sonst die Hälfte zurück.',
     },
     inexxio365: {
       label: 'INEXXIO 365',
@@ -52,7 +52,7 @@ export const promiseFaq = t('promises', {
   },
   garantie: {
     q: 'Wie funktioniert die Funktionsgarantie?',
-    a: 'Was in der Offerte steht, funktioniert. Sonst bessern wir nach, auf unsere Kosten. Gelingt es nicht, zahlen wir 50 % des Preises dieser Leistung zurück, ohne MWST und Gebühren Dritter, höchstens {{promises.refundMax}} je Auftrag. Das gilt für alles, was wir bauen, montieren, warten, reparieren oder modernisieren. Schreiben Sie uns innert 30 Tagen nach der Abnahme oder dem Abschluss der Arbeit.\n\nDie Garantie ist freiwillig, Ihre gesetzlichen Rechte bleiben und kosten Sie nichts. Sie gilt nicht für Vermietung, Kranarbeit mit Bediener, INEXXIO 365 und reine Teilelieferungen. Alle Bedingungen stehen in den [AGB, Ziffer 11](/agb).',
+    a: 'Was in der Offerte steht, funktioniert. Sonst bessern wir nach, auf unsere Kosten. Gelingt es nicht, zahlen wir 50 % des Preises dieser Leistung zurück, ohne MWST und Gebühren Dritter. Das gilt für alles, was wir bauen, montieren, warten, reparieren oder modernisieren. Schreiben Sie uns innert 30 Tagen nach der Abnahme oder dem Abschluss der Arbeit.\n\nDie Garantie ist freiwillig, Ihre gesetzlichen Rechte bleiben und kosten Sie nichts. Sie gilt nicht für Vermietung, Kranarbeit mit Bediener, INEXXIO 365 und reine Teilelieferungen. Alle Bedingungen stehen in den [AGB, Ziffer 11](/agb).',
   },
   inexxio365: {
     q: 'Was ist INEXXIO 365?',

@@ -2,7 +2,7 @@
   "Rechnung": "Invoice",
   "Total": "Total",
   "zurück": "back",
-  "Schema: eine Rechnung, deren Hälfte zurückgeht, bis {{promises.refundMax}} je Auftrag": "Diagram: an invoice, half of which is refunded, up to {{promises.refundMax}} per order",
+  "Schema: eine Rechnung, deren Hälfte zurückgeht": "Diagram: an invoice, half of which is refunded",
   "Ohne INEXXIO 365": "Without INEXXIO 365",
   "Mit INEXXIO 365": "With INEXXIO 365",
   "Ihre Kosten pro Monat": "Your costs per month",
@@ -12,6 +12,5 @@
   "Jeden Monat anders. Ein Ausfall wird teuer.": "Different every month. A breakdown gets expensive.",
   "Jeden Monat gleich. Umfang laut Offerte.": "The same every month. Scope as per quote.",
   "Schema: Kosten pro Monat ohne INEXXIO 365 unregelmässig und hoch beim Ausfall, mit INEXXIO 365 jeden Monat gleich; vereinbarte Reparaturen sind in der Rate, Umfang laut Offerte": "Diagram: costs per month without INEXXIO 365 irregular and high in case of a breakdown, with INEXXIO 365 the same every month; agreed repairs are in the rate, scope as per quote",
-  "nach Mass": "custom-made",
-  "bis {{promises.refundMax}}": "up to {{promises.refundMax}}"
+  "nach Mass": "custom-made"
 }

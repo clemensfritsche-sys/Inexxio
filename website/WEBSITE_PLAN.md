@@ -107,8 +107,8 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   `/service` (mit Notfall), `/ueber-uns` (mit Übergabe), `/karriere`, `/ratgeber`, `/kontakt`,
   Rechtliches.
 - **61 · Garantien** (`src/content/promises.ts`, die eine Quelle): INEXXIO
-  Funktionsgarantie («Funktioniert garantiert. Sonst die Hälfte zurück, bis 25'000 Franken.»,
-  je Auftrag; der Höchstbetrag `promises.refundMax` steht überall, wo «50 %» steht), INEXXIO 365
+  Funktionsgarantie («Funktioniert garantiert. Sonst die Hälfte zurück.»;
+  den Höchstbetrag nennen nur die AGB, nie die Website, Änderungsakte U96), INEXXIO 365
   (Service zur festen Monatsrate, nur auf Offerte, Schweiz und Liechtenstein) für alle drei Bereiche,
   die Gratis-Inspektion (Sichtkontrolle, einmal pro Kunde) als leiser Einstieg. **Jeder Satz passt zu
   den AGB, Ziffer 11.** Die Funktionsgarantie ersetzt seit 28.11.2026 die

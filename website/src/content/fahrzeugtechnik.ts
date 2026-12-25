@@ -58,7 +58,7 @@ export const fahrzeugtechnik: AreaPage = t('fahrzeugtechnik', {
     primary: anfrage('Fahrmischer anfragen'),
   },
   summary:
-    '{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle (Trommeltausch) – mit verbindlicher Offerte und mit Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst zahlen wir 50 % zurück, höchstens {{promises.refundMax}} je Auftrag. Mit INEXXIO 365 gibt es den Service zur festen Monatsrate, auf Offerte. Verschleissteile wie Rinnen, Schurren und Trichter beschaffen wir auf Bestellung. Der Standort ist in {{address.home}}; im Einsatz sind wir {{area.summary}}.',
+    '{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle (Trommeltausch) – mit verbindlicher Offerte und mit Funktionsgarantie: Funktioniert es nicht wie vereinbart, bessern wir auf unsere Kosten nach, sonst zahlen wir 50 % zurück. Mit INEXXIO 365 gibt es den Service zur festen Monatsrate, auf Offerte. Verschleissteile wie Rinnen, Schurren und Trichter beschaffen wir auf Bestellung. Der Standort ist in {{address.home}}; im Einsatz sind wir {{area.summary}}.',
   steps: facts(vehiclePath.items),
   faq: [
     {
@@ -140,7 +140,7 @@ export const trommeltausch: SubPage = t('fahrzeugtechnik', {
     primary: anfrage('Trommeltausch anfragen'),
   },
   summary:
-    '{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle – etwa für {{marks.mixerList}}. Verbindliche Offerte vor jeder Arbeit, und mit der Funktionsgarantie bessern wir auf unsere Kosten nach, wenn etwas nicht wie vereinbart funktioniert – sonst zahlen wir 50 % zurück, höchstens {{promises.refundMax}} je Auftrag. Ist die Trommel noch zu retten, überholen wir sie (Trommel-Revision). Am besten im Winter – bei uns in {{address.home}}.',
+    '{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle – etwa für {{marks.mixerList}}. Verbindliche Offerte vor jeder Arbeit, und mit der Funktionsgarantie bessern wir auf unsere Kosten nach, wenn etwas nicht wie vereinbart funktioniert – sonst zahlen wir 50 % zurück. Ist die Trommel noch zu retten, überholen wir sie (Trommel-Revision). Am besten im Winter – bei uns in {{address.home}}.',
   glance: {
     forWhom: 'Fuhrparkleiter in Betonwerken, Bau- und Transportunternehmen mit eigenen Fahrmischern.',
     what: 'Trommel und Fahrgestell prüfen, neue Trommel aufsetzen, Antrieb und Hydraulik anschliessen, in Betrieb nehmen.',
