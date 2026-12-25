@@ -53,6 +53,9 @@
 - **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung
   (`money-next`), «gestellt, aber
   nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.
+- **Nachfragen** (`offer-ask:<Dokument>` am Auftrag, Büro, `unsent.asks`): 10 Kalendertage nach dem ersten Versand (Mail, die
+  ankam, oder «Von Hand übergeben») der geltenden, offenen Offerte – bis zum ersten Kontakt ab diesem Tag
+  (`docs/stand/geld-und-auftrag.md` «E4»). Rein abgeleitet, zwei Abfragen für alle Offerten.
 - **Aufgaben am Kern** (E10a): je Auftrag und Schritt eine (`step:<Auftrag>:<n>`, Fähigkeit aus «Wer», Teil
   `step:<n>`); E11 dazu «Prüfen» (`check:<Auftrag>:<n>`), eine Abweichung bestätigen (`deviation:<Id>`), «Verrechnen?»
   (`deviation-bill:<Id>`, Büro), eine neuere Fassung (`order-version:…`, Büro) und eine Fassung der Vorlage bestätigen

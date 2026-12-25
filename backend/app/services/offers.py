@@ -719,6 +719,7 @@ def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> O
 # ---------------------------------------------------------------------------
 
 def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
+    from . import unsent
     found = offers_of(db, voucher)
     papers = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([o.document_id for o in found]))} if found else {}
@@ -732,7 +733,8 @@ def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]
                     "doc_date": clock.local_day(o.created_at) if o.created_at else None,
                     "gross": cur.money(o.gross, voucher.currency), "state": state,
                     "why": None if state == "open" else money.OFFER_STATES[state],
-                    "current": i == 0, "deposit_percent": o.deposit_percent,
+                    "current": i == 0, "ask": state == "open" and bool(unsent.asks(db, papers[o.document_id])),
+                    "deposit_percent": o.deposit_percent,
                     "deposit": cur.money(amount, voucher.currency) if amount is not None else None,
                     "rejection": _rejection_out(no) if no is not None else None})
     return out

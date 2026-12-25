@@ -14135,6 +14135,12 @@ export interface components {
              */
             current: boolean;
             /**
+             * Ask
+             * @description Steht die Aufgabe «Nachfragen»? – zehn Tage draussen, noch offen, und seither kein Anruf und keine Mail mit der Kundschaft dazu.
+             * @default false
+             */
+            ask: boolean;
+            /**
              * Deposit Percent
              * @description Die Anzahlung, die sie nennt, als Anteil (%).
              */

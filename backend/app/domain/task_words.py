@@ -84,6 +84,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "money-next:invoice": ("Rechnung stellen", "Rechnungen stellen"),
     "money-next:cancel": ("Stornieren", None),
     "money-send": ("Senden", None),
+    "offer-ask": ("Nachfragen", None),
     "money-due": ("Mahnen", None),
     "money-collect": ("Betreibung entscheiden", None),
     "money-refund": ("Zu viel bezahlt klären", None),

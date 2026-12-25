@@ -741,6 +741,8 @@ class OfferOut(BaseModel):
     state: str = Field(description=f"Ob sie sich annehmen lässt: {_OFFER_STATES} – 'open' = ja.")
     why: Optional[str] = Field(None, description="Der Satz zum Zustand (leer bei 'open').")
     current: bool = Field(description="Die jüngste Offerte des Belegs (nur sie gilt).")
+    ask: bool = Field(False, description="Steht die Aufgabe «Nachfragen»? – zehn Tage draussen, noch offen, und seither "
+                      "kein Anruf und keine Mail mit der Kundschaft dazu.")
     deposit_percent: Optional[int] = Field(None, description="Die Anzahlung, die sie nennt, als Anteil (%).")
     deposit: Optional[str] = Field(None, description="Die Anzahlung, die sie nennt, brutto – leer = keine.")
     rejection: Optional[RejectionOut] = Field(None, description="Die Ablehnung – leer = nicht abgelehnt.")

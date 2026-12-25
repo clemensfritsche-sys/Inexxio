@@ -35002,6 +35002,12 @@
             "title": "Current",
             "description": "Die jüngste Offerte des Belegs (nur sie gilt)."
           },
+          "ask": {
+            "type": "boolean",
+            "title": "Ask",
+            "description": "Steht die Aufgabe «Nachfragen»? – zehn Tage draussen, noch offen, und seither kein Anruf und keine Mail mit der Kundschaft dazu.",
+            "default": false
+          },
           "deposit_percent": {
             "anyOf": [
               {

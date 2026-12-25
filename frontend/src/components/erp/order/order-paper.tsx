@@ -84,6 +84,23 @@ export function useSendReceipt(order: Order): (receipt: number) => void {
   };
 }
 
+/**
+ * **«Nachfragen»** zu einer Offerte, die seit zehn Tagen draussen ist (`offers[].ask`): die Eingabe der Partei als Anruf –
+ * Betreff die Offerte, betrifft der Auftrag: so beendet der erste Kontakt die Aufgabe (`services/unsent.asks`). Mail oder
+ * Erinnerung wählt man dort in der Leiste.
+ */
+export function useAskOffer(order: Order): (offer: number) => void {
+  const nav = useErpNav();
+  return (offer) => {
+    const party = order.party;
+    offerMail({
+      person: party.object_id, mode: 'phone', to: [party], subject: `Offerte ${offer}`, body: '', documents: [],
+      about: [{ object_id: order.object_id, name: orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}` }],
+    });
+    nav?.(party.object_id);
+  };
+}
+
 /** **«Ihre Referenz»** – EINE Stelle für jede Rechnung: die Bestellnummer der Partei, vorbelegt aus der letzten Rechnung. */
 export function ReferenceField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (

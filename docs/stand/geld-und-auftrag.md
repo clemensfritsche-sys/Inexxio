@@ -149,6 +149,12 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe
   «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl –
   `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`
+- **Nachfragen** (`unsent.asks`, `offers[].ask`): ist die geltende, offene Offerte 10 Tage draussen, steht am Auftrag die
+  Aufgabe «Nachfragen» und an der Offerte ein Knopf – die Eingabe der Partei als Anruf, Betreff «Offerte <Nr>», betrifft der
+  Auftrag. Der erste Anruf oder die erste Mail ab diesem Tag beendet sie: die Partei (oder wer die Offerte sonst bekam)
+  ist beteiligt, und die Nachricht trägt den Auftrag, das Papier oder den Betreff der Offerten-Mail. Ein Kontakt vorher zählt
+  nicht, ein geplanter erst zu seiner Zeit, was niemanden erreichte nie. Zusage, Ablehnung, Storno, Ablauf und eine neue
+  Offerte beenden sie auch. An die Kundschaft geht nichts von selbst.
 
 ## E5a – Korrigieren und mahnen, Ort der Leistung
 
