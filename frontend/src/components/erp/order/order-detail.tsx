@@ -6,6 +6,7 @@ import { IdCard, UserRound, Workflow } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
+import { changesSince } from '@/lib/open-saves';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { day, dayInText, NOTHING } from '@/lib/when';
 import { orderStatus } from '@/lib/record-status';
@@ -61,6 +62,7 @@ export function OrderDetail({ objectId, isAdmin, todo }: {
 type OrderPlan = ReturnType<typeof orderSections> & { long: boolean };
 
 interface OrderForm { title: string; not_before: string; due: string }
+const mapUpdate = (v: OrderForm) => ({ title: v.title.trim() || null, not_before: v.not_before || null, due: v.due || null });
 
 /** Die Seite: Kopf mit Türen, Terminen und dem einen roten Knopf, dann die Abschnitte – die Arbeit zuerst (`lib/order-sections`). */
 function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; todo?: Todo | null }) {
@@ -69,11 +71,9 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
   const [form, setForm] = useState<OrderForm>({
     title: order.title ?? '', not_before: order.not_before ?? '', due: order.due ?? '',
   });
+  const [save] = useState(() => changesSince(mapUpdate(form)));
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
-    qc.setQueryData(qk.order(id), await api.updateOrder(id, {
-      title: v.title.trim() || null,
-      not_before: v.not_before || null, due: v.due || null,
-    }));
+    await save(mapUpdate(v), async (changed) => { qc.setQueryData(qk.order(id), await api.updateOrder(id, changed)); });
   });
   // Ein Mietmonat hat keine Stücke: das Gerät hängt am Mietvertrag.
   const month = Boolean(order.loop && order.rent_from);

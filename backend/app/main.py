@@ -4,6 +4,7 @@ import time
 import traceback
 from contextlib import asynccontextmanager
 
+from anyio import to_thread
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -146,9 +147,16 @@ def _check_geoip() -> None:
         report.error("GEOIP table missing – the visitor's country stays unknown (backend/scripts/build_geoip.py)")
 
 
+#: ►► **Jede zugelassene Anfrage bekommt einen Thread** ◄◄ – mehr, als Cloud Run zugleich schickt (``--concurrency 80``). Mit
+#: den üblichen 40 hielten zehn Anfragen alle Verbindungen und warteten auf einen Thread, während 40 in ihren Threads auf eine
+#: Verbindung warteten: 30 Sekunden Stillstand (26.12.2026).
+THREADS = 100
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _startup()      # vor der ersten Anfrage: blockieren darf es hier
+    to_thread.current_default_thread_limiter().total_tokens = THREADS
     yield
 
 

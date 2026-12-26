@@ -32,6 +32,7 @@ import { AddressField, type Address, hasAddress, toIso2 } from '@/components/erp
 import { legalForms } from '@/lib/legal-forms';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { Field, SelectField } from '@/components/form/field';
+import { changesSince } from '@/lib/open-saves';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { TerritoryMap } from '@/components/erp/territory-map';
@@ -155,6 +156,20 @@ function buildForm(s: CompanySettings): OrgForm {
   };
 }
 
+/** Form → Update-Payload. Auch leer gesendet – sonst ginge ein absichtliches Löschen verloren. */
+function mapUpdate(v: OrgForm, own: boolean): CompanySettingsUpdate {
+  // ►►► **Eine fremde Firma ist ihre Identität** – Name, Rechtsform, UID (`sites.EXTERNAL_FIELDS`).
+  const identity = { company_name: v.company_name.trim(), legal_form: nn(v.legal_form), uid_number: nn(v.uid_number) };
+  return !own ? identity : {
+    ...identity,
+    street: v.street, street_nr: nn(v.street_nr),
+    zip_code: v.zip_code, city: v.city, country: v.country,
+    vat_number: nn(v.vat_number), phone: nn(v.phone),
+    opening_hours: nn(v.opening_hours), maps_url: nn(v.maps_url),
+    iban: nn(v.iban), currency: v.currency,
+  };
+}
+
 /**
  * Detailansicht eines **Unternehmens** – EIN Formular, EIN Auto-Save, für JEDE Gesellschaft
  * derselbe Feldsatz (kein «Hauptsitz»). **Wenige Felder, dafür Pflicht**: nur was ein Beleg,
@@ -180,6 +195,8 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
   }).data;
   const setBase = (c: CompanySettings) => qc.setQueryData(qk.company(objectId), c);
   const [form, setForm] = useState<OrgForm>(() => buildForm(record));
+  // Verglichen wird mit dem ganzen Feldsatz – «eigen» lässt sich hier umschalten.
+  const [save] = useState(() => changesSince(mapUpdate(buildForm(record), true)));
   // Eigen ↔ fremd, Betreiber, Schliessen: eine Handlung zur Zeit, ein Satz bei einem Fehler.
   const { busy: opBusy, error: opError, run } = useAction('Nicht möglich');
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -196,23 +213,8 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
       if (record.object_id == null || !canEdit) return;
       // Ein leerer Name wird nicht gesendet (das Feld markiert ihn als fehlend).
       if (!v.company_name.trim()) return;
-      // ►►► **Eine fremde Firma ist ihre Identität** – Name, Rechtsform, UID (`sites.EXTERNAL_FIELDS`).
-      const data: CompanySettingsUpdate = {
-        company_name: v.company_name.trim(),
-        legal_form: nn(v.legal_form),
-        uid_number: nn(v.uid_number),
-      };
-      // Auch leer gesendet – sonst ginge ein absichtliches Löschen verloren.
-      if (own) {
-        Object.assign(data, {
-          street: v.street, street_nr: nn(v.street_nr),
-          zip_code: v.zip_code, city: v.city, country: v.country,
-          vat_number: nn(v.vat_number), phone: nn(v.phone),
-          opening_hours: nn(v.opening_hours), maps_url: nn(v.maps_url),
-          iban: nn(v.iban), currency: v.currency,
-        });
-      }
-      setBase(await api.updateCompany(record.object_id, data));
+      const id = record.object_id;
+      await save(mapUpdate(v, own), async (changed) => { setBase(await api.updateCompany(id, changed)); });
     },
   );
 

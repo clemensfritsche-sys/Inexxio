@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSaver, type Saver } from './saver';
 import { onLeaving } from './leaving';
+import { track } from './open-saves';
 import { tell } from './notice';
 
 /**
@@ -45,6 +46,7 @@ function useSaver<T>(onStatus?: (s: SaveStatus) => void, onError?: (e: unknown) 
     void saver.flush();
   }, [saver]);
   useEffect(() => onLeaving(() => { void saver.flush(); }), [saver]);
+  useEffect(() => track(saver), [saver]);
   return saver;
 }
 

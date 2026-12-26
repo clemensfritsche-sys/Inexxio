@@ -20,7 +20,7 @@ import { TimeMonth, TimeToday } from '@/components/erp/time/time-card';
 import { TodoTiles } from '@/components/erp/overview-ui';
 import { PersonOverview, userInitials } from '@/components/erp/user-overview';
 import { PayCard, useFormerPay } from '@/components/erp/pay/pay-card';
-import { sectionItems, todoChanged } from '@/lib/todo';
+import { sectionItems } from '@/lib/todo';
 // **ERP ist Master, das Profil ist der Spiegel** – der Profil-Teil nutzt dieselben Bausteine
 // wie das Konto (ein Formular, ein Auto-Save, Google-Adress-Suche); dazu nur die ERP-Extras
 // (Rolle, Anstellung, System).
@@ -30,6 +30,7 @@ import { AddressBook } from '@/components/erp/address-book';
 import { Competences } from '@/components/erp/competences';
 import { CompanyField } from '@/components/erp/company-field';
 import { useMapsApiKey } from '@/lib/use-maps-key';
+import { changesSince } from '@/lib/open-saves';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import type { ErpAdminUpdate, NewsletterState, Todo, UserProfile, UserRole } from '@/types';
@@ -188,14 +189,14 @@ function usePersonForm(record: UserProfile) {
   // **Einmal befüllt** – ein neuer `record` nach dem Auto-Save überschreibt nichts, was gerade
   // getippt wird. Ein anderer Datensatz ist ein neues Formular (`key` am Aufrufer).
   const [form, setForm] = useState<ERPForm>(() => buildForm(record));
+  const [save] = useState(() => changesSince(mapUpdate(buildForm(record))));
   const objectId = record.object_id;
   const { status, errorMsg, saveNow } = useAutosaveValue(
     form,
     async (v) => {
       if (!canEdit || !objectId) return;
       // Die Liste lädt `lib/use-feed` nach (`DATA_CHANGED`) – der neue `record` kommt von dort.
-      await api.updateErpRecord(objectId, mapUpdate(v));
-      todoChanged();
+      await save(mapUpdate(v), (changed) => api.updateErpRecord(objectId, changed));
     },
   );
   const set = <K extends keyof ERPForm>(key: K, value: ERPForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));

@@ -1,7 +1,9 @@
 'use client';
 
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
+import { whenFresh } from '@/lib/detail-fresh';
+import { useQueryClient } from '@tanstack/react-query';
 import { Now } from '@/components/erp/now';
 import type { Row } from '@/lib/use-feed-lists';
 import { ErpNavContext } from '@/components/erp/obj-id';
@@ -71,13 +73,25 @@ export function DetailPane({ narrow, behind, creating, sel, activeRow, seeds, is
   h: DetailHandlers;
 }) {
   const todoOf = (id: number | null | undefined) => (id != null ? todos.get(id) : null);
-  // Nach einem übernommenen Vorschlag beginnt die offene Ansicht neu (`HANDGRIFF_TAKEN`).
+  // Nach einem übernommenen Vorschlag beginnt SEINE Ansicht neu, sobald sie die neuen Werte hat (`HANDGRIFF_TAKEN`) – eine
+  // andere, die inzwischen offen ist, bleibt, wie sie ist.
+  const qc = useQueryClient();
   const [taken, setTaken] = useState(0);
+  const shown = useRef<number | null>(null);
+  shown.current = sel?.objectId ?? null;
   useEffect(() => {
-    const bump = () => setTaken((n) => n + 1);
-    window.addEventListener(HANDGRIFF_TAKEN, bump);
-    return () => window.removeEventListener(HANDGRIFF_TAKEN, bump);
-  }, []);
+    const waits = new Set<() => void>();
+    const onTaken = (e: Event) => {
+      const { objectId } = (e as CustomEvent<{ objectId: number }>).detail;
+      const stop = whenFresh(qc, () => {
+        waits.delete(stop);
+        if (shown.current === objectId) setTaken((n) => n + 1);
+      });
+      waits.add(stop);
+    };
+    window.addEventListener(HANDGRIFF_TAKEN, onTaken);
+    return () => { window.removeEventListener(HANDGRIFF_TAKEN, onTaken); waits.forEach((stop) => stop()); };
+  }, [qc]);
   // Nach «Nicht mehr nötig» zurück zur Liste – die Karte ist weg, der Entwurf auch.
   const origin = seeds.handgriff ? { handgriff: seeds.handgriff, onDropped: h.onReset } : null;
   const live = creating ? null : activeRow;

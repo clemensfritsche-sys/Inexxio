@@ -17,6 +17,10 @@ export interface NewEntry<T> {
   change(value: T, ready: boolean): void;
   flush(): Promise<void>;
   discard(): void;
+  /** Etwas ist getippt und noch nicht angelegt (auch, wenn es noch nicht vollständig ist). */
+  pending(): boolean;
+  /** Vollständig, aber nicht angelegt – nach `flush` heisst das: abgewiesen. */
+  failed(): boolean;
 }
 
 export function createNewEntry<T>(opts: {
@@ -65,5 +69,7 @@ export function createNewEntry<T>(opts: {
     },
     flush,
     discard() { stop(); if (state === 'open') state = 'gone'; },
+    pending: () => state === 'sending' || (state === 'open' && now !== null),
+    failed: () => state === 'open' && !!now?.ready,
   };
 }

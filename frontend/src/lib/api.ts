@@ -86,7 +86,7 @@ async function reach(url: string, init: RequestInit): Promise<Response> {
  * **«Ich habe Daten geändert» – an EINER Stelle gesagt**: nach jeder erfolgreichen Anfrage,
  * die kein GET ist. Der Feed (`lib/feed.ts`) invalidiert, was der **Pfad** betrifft.
  */
-function notifyDataChanged(path: string) {
+export function notifyDataChanged(path: string) {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: { path } }));
 }
@@ -199,7 +199,7 @@ class ApiClient {
     this.me = null;
   }
 
-  // Bei 502/503 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
+  // Bei 502/503/504 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
   // gestorben sein). Ein `POST` legt etwas an und geht darum **nie von selbst ein zweites Mal** hinaus (sonst stünde es
   // doppelt da) – ausser der Wisch, der seinen Schlüssel trägt. Setzen und Entfernen (`PATCH`, `PUT`, `DELETE`) bewirkt zweimal dasselbe.
   // Direkt am Dienst (`base`) arbeitet die KI minutenlang: dort wird nichts still wiederholt.
@@ -255,7 +255,7 @@ class ApiClient {
         continue;
       }
       const said = await this.apiError(response);
-      throw !again && retriable && !said.code ? unsure(response.status) : said;
+      throw !again && (retriable || response.status === 504) && !said.code ? unsure(response.status) : said;
     }
     throw lastError;
   }

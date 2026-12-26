@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Callable, Optional
 
 import httpx
@@ -128,6 +130,18 @@ def _books(route: Any, op: dict[str, Any]) -> bool:
     return route.endpoint.__module__.endswith(BOOKS) and bool((answer.get("application/json") or {}).get("schema"))
 
 
+#: Der Bauplan der Schnittstelle, wie er mit dem Code eingecheckt ist (die CI hält ihn aktuell).
+SPEC = Path(__file__).resolve().parents[2] / "openapi.json"
+
+
+def _spec(app: Any) -> dict[str, Any]:
+    """**Im Dienst gelesen statt gerechnet**: das Rechnen kostet nach jedem Start einmal zwei bis drei Sekunden, und solange
+    steht alles andere. Lokal und im Test gilt der Code (``K_SERVICE`` setzt nur Cloud Run)."""
+    if os.environ.get("K_SERVICE"):
+        return json.loads(SPEC.read_text(encoding="utf-8"))
+    return app.openapi()
+
+
 @lru_cache(maxsize=2)
 def _routes(reading: bool) -> tuple[Operation, ...]:
     """Die Routen des Personals – schreibende (``reading=False``) oder lesende (``GET``)."""
@@ -135,7 +149,7 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
 
     from ..core.auth import get_current_user, require_admin, require_employee
     from ..main import app
-    spec = app.openapi()
+    spec = _spec(app)
     found: list[Operation] = []
     for c in iter_route_contexts(app.routes):
         route = c.route
@@ -781,13 +795,13 @@ def _carries(body: Any, key: str) -> bool:
     return value not in (None, "") and not isinstance(value, (dict, list))
 
 
-def _question(person: UserProfile, method: str, path: str, body: Any) -> Optional[str]:
+def _question(person_id: int, method: str, path: str, body: Any) -> Optional[str]:
     """►► **Was mit ``sure`` bestätigt wird** ◄◄ – eine Route, die zurückfragt, weist ohne ``sure`` mit 409 ``ask`` und der Frage ab.
     Setzt die KI es selbst, sähe die Person die Frage nie: darum ein Probelauf ohne ``sure``. ``None`` = nichts bestätigt, leer = keine
     Frage."""
     if not isinstance(body, dict) or not body.get("sure"):
         return None
-    out = call(person.id, method, path, {k: v for k, v in body.items() if k != "sure"}, probe=True)
+    out = call(person_id, method, path, {k: v for k, v in body.items() if k != "sure"}, probe=True)
     return out.detail if out.code == "ask" else ""
 
 
@@ -822,7 +836,7 @@ def _tried(db: Session, person: UserProfile, method: str, path: str, body: Any, 
     lacks = incomplete(out)
     payload: dict[str, Any] = {"body": body, "line": " ".join(line.split())[:300],
                                "missing": out.detail if lacks else "", "missing_fields": out.fields if lacks else {}}
-    payload["ask"] = _question(person, method, path, body)
+    payload["ask"] = _question(person.id, method, path, body)
     now = _now(method, path, body, person, db)
     # Wie es war, als er entstand – ``run`` überschreibt nichts Neueres.
     payload["seen"] = {k: now[k] for k in body if k in now} if now is not None else None
@@ -973,11 +987,13 @@ def run(db: Session, viewer: UserProfile, hid: int, rev: Optional[int] = None) -
 
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})
+    # Vor ``release`` gelesen: danach lüde es ``viewer`` neu, und die Anfrage hielte eine zweite Verbindung, solange die Handlung läuft.
+    me = viewer.id
     release(db)
-    asks = _question(viewer, h.payload["method"], h.payload["path"], h.payload.get("body"))
+    asks = _question(me, h.payload["method"], h.payload["path"], h.payload.get("body"))
     if asks and asks != h.payload.get("ask"):
         raise Conflict(f"Die Rückfrage lautet jetzt anders: {asks} Bitte den Vorschlag weglegen oder ändern lassen.", code="stale", field="sure")
-    out = call(viewer.id, h.payload["method"], h.payload["path"], h.payload.get("body"), probe=False, done=done, once=h)
+    out = call(me, h.payload["method"], h.payload["path"], h.payload.get("body"), probe=False, done=done, once=h)
     db.expire_all()
     if not out.ok:      # die KI liest im Gespräch, woran es lag
         log.event(db, "handgriff.failed", h.object_id, {"handgriff": h.id, "detail": out.detail})

@@ -229,6 +229,9 @@ Skill `inexxio-design-system`.
   das ERP vom Server liest, ist eine Query – **die einzige Datenquelle**; ein `api.…` in einem
   `useEffect` gibt es nur für Handlungen, öffentliche Seiten und die Anmeldung, je mit Grund
   (Wächter `scripts/queries.test.mjs`, für das ganze Frontend).
+- **Nach einer Handlung lädt niemand von Hand alles nach** (Wächter `scripts/take-proposal.test.mjs`): die Invalidierung tut es,
+  ein `refetchQueries` dazu lüde doppelt. Nach einem übernommenen Vorschlag beginnt die Ansicht seines Datensatzes neu,
+  sobald sie neue Werte hat und nichts Getipptes offen ist (`lib/detail-fresh`, `lib/open-saves`).
 - **Feed** (`app/(erp)/erp/page.tsx` → `lib/use-feed-lists.ts`): **alle Listen seitenweise** (`useInfiniteQuery`, `lib/feed.FEED_PAGE` = 100, `nextOffset`;
   «Mehr laden» = `fields.MoreButton`), der Suchparameter heisst überall `search`; dazu `['me']` und
   die Aufgaben `todo`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine Aufgabe, `offered` = die ich nehmen kann – zuoberst im Feed EINE davon – meine, sonst die früheste –, als die eigene Zeile ihres Datensatzes, nicht als Kopie) fragen erst, wenn die Rolle feststeht. Die Suche ist
@@ -332,6 +335,8 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 - **Im ERP wird gespeichert, nicht abgeschickt**: `lib/use-autosave.ts`
   (`useAutosaveValue` für einen Wert, `useAutosaveSignature` für einen Satz Werte; debounced
   `AUTOSAVE_DELAY` = 3 s, Enter sofort, Rückmeldung im Karten-Kopf). Kein Speichern-Knopf.
+  Person, Firma und Auftrag schicken **nur die geänderten Felder** (`open-saves.changesSince`) – sonst schriebe das
+  Formular zurück, was inzwischen ein Vorschlag oder jemand anderes geändert hat.
   **Eine Logik für beide** (`lib/saver.ts`): beim Verlassen und beim Wechsel des Datensatzes
   geht der offene Stand sofort an den Datensatz, für den er getippt wurde; gespeichert wird
   hintereinander, nie überholt ein älterer PATCH einen neueren; ein Fehler meldet sich über

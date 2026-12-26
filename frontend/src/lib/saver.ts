@@ -23,6 +23,8 @@ export interface Saver<T> {
   cancel(): void;
   /** Ist ein Stand offen oder unterwegs? */
   pending(): boolean;
+  /** Ist das letzte Speichern gescheitert und noch nicht nachgeholt? */
+  failed(): boolean;
 }
 
 export function createSaver<T>(opts: {
@@ -69,5 +71,6 @@ export function createSaver<T>(opts: {
     flush,
     cancel() { stopTimer(); next = null; },
     pending: () => next !== null || running !== null,
+    failed: () => failed !== null,
   };
 }

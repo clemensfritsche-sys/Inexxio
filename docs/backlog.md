@@ -21,6 +21,7 @@ gehört hierher, bis er behoben ist.
 | Lohn: der 13. im Dezember bei Eintritt unter dem Jahr und Quellensteuer – wird er für den Satz auf ein Jahr umgerechnet? (KS 45 nennt kein Beispiel) | Frage ans Steueramt, bevor so ein Fall eintritt |
 | Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
 | Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
+| Auto-Save mit mehreren Feldern, der noch alles schickt statt nur das Geänderte (`open-saves.changesSince`): Anschrift, Position, «Verkauf» am Artikel, «Direkt bestellen» – zwei Personen am selben Formular überschreiben sich | wenn es vorkommt, oder wenn eines dieser Formulare ohnehin geändert wird |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Offerte: der amtliche EU-Hinweis zur Gewährleistung, wenn Ware an Private in DE oder AT geht | vor der ersten solchen Offerte |
 | Offerte an Private in der EU oder im EWR: eigenes Kästchen «Arbeit soll vor Ablauf der Widerrufsfrist beginnen»; bei Ware, die nicht mit normaler Post geht, der höchste Betrag für die Rücksendung (AGB Ziff. 12.3) | die erste solche Offerte; bis dahin von Hand (E-Mail des Kunden, Text der Position) |
