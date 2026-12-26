@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 12 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Runde 8 liegt beim Inhaber**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 13 vom 26.12.2026 | Runden 1 bis 4 und 8 **entschieden**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -125,12 +125,12 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | C6 | Richtpreis für Krane | eine Spanne, öffentlich. Die Beträge nennt der Inhaber; bis dahin steht kein Betrag auf der Website | entschieden | Inhaber |
 | C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | Frage 7 | P5 |
 | C8 | Wer setzt Preise | alle mit Zugang zum ERP, wie L9; das ERP warnt ab 30 % Abweichung | Vorschlag | P5 |
-| C9 | Rabatt am Telefon | Büro bis 10 % mit Grund, darüber der Admin | Frage 8 | P7 |
+| C9 | Rabatt am Telefon | jeder mit ERP-Zugang, als eigene Position mit Minus auf dem Papier | **entschieden** (Runde 8, A) | P7 |
 | **D** | **Verfügbarkeit** | | | |
 | D1 | Ab Lager | ja oder nein, abgeleitet aus freien Stücken; direkt kaufbar ab zwei freien, höchstens acht je Bestellung | gebaut | P1 |
 | D2 | Lieferzeit | vor dem Kauf «Versandbereit in 2 Arbeitstagen», danach ein fester Tag «spätestens am …»; nie ein Ankunftstag | gebaut | N6 |
 | D3 | Nicht an Lager, auf Anfrage | wird eine Anfrage, kein Kauf | Vorschlag | P7 |
-| D4 | Lager stimmt | nur wenn jeder scannt; die acht Teile monatlich zählen | Frage 8 | P7 |
+| D4 | Lager stimmt | nur wenn jeder scannt; einmal im Jahr alles zählen, direkt kaufbar ab zwei freien Stücken | **entschieden** (Runde 8, A) | P7 |
 | **E** | **Bestellung und Geld** | | | |
 | E1 | Reihenfolge Geld und Auftrag | zuerst Geld, dann Auftrag (Kapitel 3) | gebaut | N2 |
 | E2 | Ablauf je Produkt | zwei Wege, abgeleitet; eine Vorlage «Verkauf ab Lager» ohne Schritte | gebaut | N2 |
@@ -188,7 +188,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | L1 | Wer antwortet, packt, pflegt | alle mit Zugang zum ERP; Aufgaben hängen an «Lager» und «Büro», nicht an einem Namen | entschieden | Inhaber |
 | L2 | Not-Aus und Ferien | «Bestellen pausiert bis …», die Seite bietet dann «Anfragen» | Vorschlag | N6 |
 | L3 | Welche Gesellschaft verkauft | INEXXIO GmbH; in der Produktion gibt es nur diese eine eigene | geklärt | ERP |
-| L4 | Inventur und Anfangsbestand | zählen, Buchung mit dem Treuhänder klären, **bevor** Eingänge erfasst werden | Frage 8 | P7 |
+| L4 | Teile, die schon im Regal liegen | gehören weiter dem Verkäufer des Betriebs; **keine Sonderlogik**, Ablauf in Runde 8 | **entschieden** (Runde 8) | P7 |
 | L5 | Handelsware | Bilder nur mit Erlaubnis; steigt der Einkaufspreis, kommt eine Aufgabe | offen | P7 |
 | L6 | Tippfehler im Preis | Warnung, wenn er stark abweicht | Vorschlag | P7 |
 | L7 | Paket verloren oder beschädigt | wir ersetzen, für alle, keine Police für Pakete. Die Haftung der Post muss den Warenwert decken: bis CHF 500 ohne Zusatz, bis 1'500 «Signature», bis 5'000 «Assurance». Krane und Paletten: je Fahrt versichert, Kosten in der Offerte | entschieden | R4 |
@@ -210,13 +210,30 @@ Der Inhaber will möglichst nichts eingrenzen und keine Rückgabe; Märkte und P
 (`docs/history/2026-12-26-produkte-runde-4.md`) haben entschieden, was in der Tabelle in Kapitel 5 steht. Danach wollte der Inhaber **eine Regel für alles** und gab die Wahl an Claude: keine Rückgabe.
 Alle Märkte direkt (C) gingen nur mit 14 Tagen Rückgabe für alle; darum bleibt F1 bei der Empfehlung.
 
-### Runde 8: gestellt am 26.12.2026, offen
+### Runde 8: entschieden am 26.12.2026
+
+Inhaber: überall A, ausser L4. Dort traf keine Variante zu (siehe unter der Tabelle).
 
 | Nr. | Frage | A (Empfehlung) | B | C |
 |---|---|---|---|---|
 | C9 | Rabatt am Telefon | jeder mit Zugang, als eigene Position mit Minus auf dem Papier; nichts zu bauen | bis 10 %, darüber der Admin | nie |
 | D4 | Zählen, damit «ab Lager» stimmt | einmal im Jahr alles (zum Abschluss ohnehin nötig); direkt kaufbar erst ab zwei freien Stücken | dazu jeden Monat die Teile der Website | nie zählen |
 | L4 | Teile, die schon im Regal liegen: woher? | mit dem Betrieb gekauft: Liste mit Anzahl und Wert, gebucht über den Beleg der Übernahme | geschenkt oder alt: «gefunden», ohne Wert | es gibt keine, alles wird neu gekauft |
+
+**L4, der Entscheid.** Das Ersatzteillager gehört nicht uns, sondern weiter dem Verkäufer des Betriebs. Bei Reparatur und
+Teileverkauf erhält er die Hälfte des verrechneten Verkaufspreises, bei neuen Anlagen einen Preis je Auftrag. Der Inhaber will
+dafür **keine Sonderlogik**; geprüft von Treuhand, ERP und Betrieb: es geht mit dem, was da ist.
+
+1. Ein Teil, das auf die Website soll, kommt als Eingang «Vom Lieferanten» (seine Firma), **ohne Belegzeile**, ins ERP. Es ist frei,
+   kaufbar, versendbar und verbaubar. Nicht «Vom Kunden» (dann nie frei), nicht «Gefunden» (dann fehlt die Firma).
+2. Eigene Einkäufe immer mit Belegzeile und in ein eigenes Fach. Beim Versenden und Einbauen immer scannen.
+3. Er stellt monatlich eine normale Rechnung, Kostenart «Material und Waren», an der Gesellschaft; die Pauschale einer Anlage am Auftrag.
+4. Was per 31.12. verkauft, aber nicht abgerechnet ist, ist unsere Schuld und wird abgegrenzt.
+
+Bekannte Grenzen: Auf dem Papier «Inventar» stehen solche Stücke ohne Betrag unter «Lager», ohne Vermerk, wem sie gehören
+(`services/year_paper`); die Auftragsrechnung zeigt sie als Lücke «ohne Preis»; eine Liste «verkaufte Stücke dieses Lieferanten im
+Monat» gibt es nicht (die Daten sind da). Beides steht im Backlog, gebaut wird es erst auf ein Wort des Inhabers.
+Offen beim Inhaber: mit dem Verkäufer klären, ob die Hälfte vor oder nach MWST gilt, dazu Material, Rückgabe, Versicherung, Dauer.
 
 ### Die weiteren Runden
 
@@ -225,7 +242,7 @@ Alle Märkte direkt (C) gingen nur mit 14 Tagen Rückgabe für alle; darum bleib
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
-| 8 | Alltag | Stufe 2 | C9, D4, L4 (gestellt, siehe oben) |
+| 8 | Alltag | Stufe 2 | C9, D4, L4 (entschieden, siehe oben) |
 
 Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in die passende Runde.
 

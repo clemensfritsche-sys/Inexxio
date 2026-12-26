@@ -91,6 +91,10 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
 - **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
 - **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
+- **Inventar ohne Preis** (fällig vor dem ersten Abschluss, 31.12.2027): Stücke ohne Einstand stehen unter «Lager» ohne Vermerk; ein eigener
+  Abschnitt «Ohne Einkaufspreis, nicht bewertet» genügt (`services/year_paper`), kein Sonderfall.
+- **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
+  Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
 
 ## Eigene Akten
 Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.
