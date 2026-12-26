@@ -15,6 +15,16 @@
   freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
 - **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
+- **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
+  («Heukran: Brückenkran») und die Preisspanne in CHF inkl. MWST. Je Platz ein Artikel; «bis» höchstens das Vierfache von «von»
+  (Schutz vor einer Null zu viel). Sie hängt am Artikel, nicht an der Fassung: ein neuer Preis braucht keine Freigabe. Zeigt die
+  Website keinen Betrag, sagt die Kachel warum.
+  **Ein Teil steht ganz hier** (Migration 291): Sein Platz ist ein **Regal** («Teil für Fahrmischer», «Teil für Krane»), das beliebig
+  viele Artikel trägt; dazu ein Preis (leer = «Preis auf Anfrage»), ein Satz (höchstens 120 Zeichen), «Passt zu» und bis zu drei
+  Bilder als Dokumente im Feld `article.picture` (Teil `article:frei` · `masse` · `eingebaut`). Ohne das erste Bild steht es nicht auf
+  der Website. Ein Bild ist immer offen: ein vertrauliches Dokument wird abgewiesen, und wird es später vertraulich, verschwindet das
+  Teil. Name und Satz übersetzt die KI auf Knopfdruck als Vorschlag, gespeichert wird erst mit «Übernehmen»; ändert sich der deutsche
+  Text, gilt die Übersetzung nicht mehr und die Website zeigt Deutsch (`sales.translation`);
 - der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
   sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt
   das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder
@@ -38,7 +48,19 @@
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
   Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
-  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Sie ist die einzige änderbare Spalte an `pieces` (`log.CHANGEABLE`);
+  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Änderbar ist an `pieces` nur sie
+  (`log.CHANGEABLE`);
+- **«Gehört»** (`services/piece_owner`, Tabelle `piece_owners`, append-only, Migration 296): das Stück liegt bei uns und gehört jemand anderem, Teile
+  auf Kommission oder eine Maschine. Jede Zeile heisst «ab diesem Tag und weiter»; an einem Tag gilt die jüngste, deren Tag nicht danach liegt
+  (`at`), leer = uns. Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück, dort mit **«Seit»** (nie in der Zukunft, `change`). Nicht bei
+  Kundenware und Gekauftem (`problem`), nicht solange es als Anlage geführt ist; nach Verkauf oder Verschrotten nur mit einem früheren Tag. Ein Teil erbt den
+  Besitzer beim Abteilen und hat danach seine eigene Geschichte. Es ist frei, kaufbar und verbaubar, zählt aber nicht zum Bestand. Das Inventar nennt den
+  Besitzer **am Stichtag**; ist es unterschrieben und änderte sich der Name, fragt das ERP nach (409 `ask`, weiter mit `sure`);
+- **Schild und Geräteseite** (Produkte, Stufe 3): jedes Stück hat sechs feste Zeichen (`pieces.tag_code`, `domain/tag`, nie geändert, ohne
+  verwechselbare Zeichen). Der QR auf Etikett und Schild ist `pieces.tag_url` (in der Produktion `id.inexxio.com`, U113; `infra/README.md` «Diese Adresse steht auf Metall»); das ERP liest daraus die Nummer. `services/plates` druckt vier Schilder in
+  wahrer Grösse (Maschine 120 × 80, Greifer 90 × 50, Bauteil 50 × 25, Betreut 70 × 40 mm). Ein Typenschild gibt es nur für selbst Gebautes
+  und nur mit bestätigten Angaben aus der Mappe; fehlt etwas, steht der Satz statt des Knopfs. Die Anleitung liegt im Feld `device.manual` am
+  Stück, sonst in der Mappe, sonst am Artikel. Öffentliche Seite: `docs/stand/website.md`;
 - EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10);
 - **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
   eine Firma –, ohne Kreis;
@@ -136,6 +158,9 @@
 - **gut zum Kunden geht nichts, solange das Schloss des Auftrags gilt** (T2: Zusage oder Anzahlung fehlt, storniert,
   widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
   an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
+- **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
+  Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es lieferte; Garantie, Lagerwert und Verkaufszahl folgen
+  daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
 - **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
   verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);

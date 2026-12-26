@@ -54,8 +54,10 @@ interface Props {
   id?: string;
   /** 2 = Formular direkt unter der H1 (/kontakt), 3 = in einer Sektion mit H2. */
   resultLevel?: 2 | 3;
+  /** Beginnt bei den Kontaktangaben – im Konfigurator IST die Wahl das Anliegen (scripts/products.ts). */
+  start?: 1 | 2;
 }
-const { id = 'anfrage-form', resultLevel = 3 } = Astro.props;
+const { id = 'anfrage-form', resultLevel = 3, start = 1 } = Astro.props;
 const L = inquiry.limits;
 /** Vokabular für Prüfung und mailto im Browser – dasselbe, das der Server bekommt. */
 const vocab = JSON.stringify(formVocab());
@@ -70,7 +72,8 @@ const f = (name: string) => `${id}-${name}`;
     action={`/api/v1/contact${here.code === SOURCE ? '' : `?lang=${here.code}`}`}
     enctype="multipart/form-data"
     data-inquiry
-    data-step="1"
+    data-step={start}
+    data-start={start}
     data-min-seconds={inquiry.minSeconds}
     data-max-files={inquiry.photos.max}
     data-max-bytes={inquiry.photos.maxTotalBytes}

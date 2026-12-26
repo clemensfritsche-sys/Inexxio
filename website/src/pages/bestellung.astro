@@ -1,0 +1,103 @@
+---
+/**
+ * ►►► /bestellung?t=… – «Ihre Bestellung» (Produkte, Stufe 2). ◄◄◄ Hierher führt das Zahlfeld nach dem Bezahlen und der Knopf
+ * jeder Mail. Ohne Anmeldung: der Schlüssel in der Adresse ist die Bestellung. Stand, Papiere, Sendung, Storno
+ * (scripts/shop.ts). `noindex`, und die Statistik zählt sie nicht: der Schlüssel gehört nur dem Kunden.
+ */
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { t } from '../i18n/t.mjs';
+
+const T = t('ui', {
+  title: 'Ihre Bestellung',
+  description: 'Der Stand Ihrer Bestellung bei INEXXIO.',
+  total: 'Total inkl. MWST',
+  papers: 'Ihre Papiere',
+  again: 'Zurück zum Teil',
+  cancel: 'Bestellung stornieren',
+  yes: 'Ja, stornieren',
+  no: 'Nein, behalten',
+  help: 'Fragen?',
+  contact: 'Kontakt',
+});
+const says = t('ui', {
+  number: 'Bestellung {nr}',
+  ordered: 'Bestellt',
+  orderedLead: 'Vielen Dank. Die Ware geht spätestens am {day} hinaus. Die Bestätigung kommt per E-Mail.',
+  orderedPickup: 'Vielen Dank. Die Ware liegt spätestens am {day} bereit. Wir schreiben Ihnen, sobald es so weit ist.',
+  short: 'Vielen Dank. Das letzte Stück ging gerade weg. Wir melden uns so rasch wie möglich bei Ihnen.',
+  ready: 'Liegt bereit',
+  readyLead: 'Sie können Ihre Bestellung in Tuttwil abholen. Nennen Sie uns die Nummer.',
+  shipped: 'Unterwegs',
+  shippedLead: 'Wir haben Ihre Bestellung versendet.',
+  picked: 'Abgeholt',
+  pickedLead: 'Vielen Dank für Ihre Bestellung.',
+  cancelled: 'Storniert',
+  cancelledLead: 'Wir erstatten {amount} auf demselben Weg, wie Sie bezahlt haben.',
+  open: 'Nicht bezahlt',
+  openLead: 'Es wurde nichts belastet und nichts bestellt.',
+  pending: 'Zahlung läuft',
+  pendingLead: 'Einen Moment. Sobald das Geld bestätigt ist, erhalten Sie die Bestätigung per E-Mail.',
+  missing: 'Diese Bestellung finden wir nicht.',
+  missingLead: 'Öffnen Sie sie am besten über den Knopf in unserer E-Mail.',
+  failed: 'Das hat gerade nicht geklappt.',
+  failedLead: 'Bitte laden Sie die Seite noch einmal. Haben Sie bezahlt, ist Ihre Bestellung bei uns sicher.',
+  shipping: 'Versand',
+  pickup: 'Abholen',
+  track: 'Sendung verfolgen: {nr}',
+  sure: 'Wirklich stornieren? Wir erstatten {amount}.',
+  tooLate: 'Ihre Bestellung ist schon unterwegs und lässt sich nicht mehr stornieren.',
+  cancelFailed: 'Das Stornieren hat nicht geklappt. Bitte versuchen Sie es noch einmal oder rufen Sie uns an.',
+});
+---
+<Base title={T.title} description={T.description} noindex>
+  <div class="wrap od" data-order-page data-words={JSON.stringify(says)} aria-busy="true">
+    <header data-hero>
+      <p class="od__nr tnum" data-number hidden></p>
+      <h1 class="v4-h2" data-title aria-live="polite">{T.title}</h1>
+      <p class="v4-sub" data-lead></p>
+    </header>
+    <div class="od__body" data-body data-rim-away hidden>
+      <a class="btn btn--quiet btn--lg" data-track target="_blank" rel="noreferrer" hidden><Icon name="truck" size={18} /> <span class="tnum"></span></a>
+      <a class="btn btn--quiet btn--lg" data-again data-base="/produkte" href="/produkte" hidden>{T.again}</a>
+      <dl class="od__sum">
+        <div><dt data-item></dt><dd class="tnum" data-item-sum></dd></div>
+        <div><dt data-way></dt><dd class="tnum" data-way-sum></dd></div>
+        <div class="od__total"><dt>{T.total}</dt><dd class="tnum" data-sum></dd></div>
+      </dl>
+      <ul class="od__papers tnum" data-papers aria-label={T.papers}></ul>
+      <p class="od__says" data-says role="alert"></p>
+      <button type="button" class="btn btn--quiet" data-cancel hidden>{T.cancel}</button>
+      <div class="od__sure" data-sure hidden>
+        <p data-sure-says></p>
+        <button type="button" class="btn btn--secondary" data-yes>{T.yes}</button>
+        <button type="button" class="btn btn--quiet" data-no>{T.no}</button>
+      </div>
+    </div>
+    <p class="od__help">{T.help} <a href="/kontakt">{T.contact}</a></p>
+  </div>
+</Base>
+
+<script>
+  import { initOrder } from '../scripts/shop';
+  void initOrder();
+</script>
+
+<style>
+  .od { max-width: 720px; min-height: 70svh; padding-block: 72px 96px; transition: opacity var(--t-base) var(--ease); }
+  .od[aria-busy='true'] header { opacity: 0; }
+  .od__nr { margin-bottom: 8px; font-size: 0.9375rem; color: var(--ink-3); }
+  .od__body { display: grid; gap: 28px; justify-items: start; margin-top: 32px; }
+  .od__body[hidden], .od__body [hidden] { display: none; }
+  .od__sum { width: 100%; margin: 0; border-top: 1px solid var(--line); }
+  .od__sum > div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 1rem; color: var(--ink); }
+  .od__sum dt { min-width: 0; overflow-wrap: anywhere; }
+  .od__sum dd { flex: none; margin: 0; }
+  .od__total { font-weight: 600; }
+  .od__papers { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .od__papers:empty, .od__says:empty { display: none; }
+  .od__papers :global(a), .od__help a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .od__sure { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .od__sure p { flex: 1 0 100%; color: var(--ink); }
+  .od__help { margin-top: 48px; font-size: 0.9375rem; color: var(--ink-3); }
+</style>

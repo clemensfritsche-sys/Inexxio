@@ -214,6 +214,7 @@ def _store(db: Session, inq: Inquiry, country: str | None, wants_json: bool,
     verwechselt, auch nicht: er steht unter «Aussortiert» und bekommt seine Bestätigung mit
     «Kein Spam»). Kommen gerade sehr viele (``crowded``), wird niemand abgewiesen: die Anfrage steht
     ungeprüft unter «Aussortiert» – ohne KI, ohne Bestätigung."""
+    _price(db, inq)
     finding = spam.crowded(db, inq) if crowded else spam.screen(db, inq)
     try:
         if finding:
@@ -236,6 +237,15 @@ def _store(db: Session, inq: Inquiry, country: str | None, wants_json: bool,
     report.info(f"INQUIRY stored id={inq.id} message={msg.id} channel={msg.channel} "
           f"photos={len(inq.photos)} confirmation={'ja' if confirmed else 'nein'}")
     return _done(inq, wants_json)
+
+
+def _price(db: Session, inq: Inquiry) -> None:
+    """Der Richtpreis zur Wahl ist Kür: scheitert er, geht die Anfrage ohne ihn."""
+    try:
+        with db.begin_nested():
+            svc.with_price(db, inq)
+    except Exception as exc:
+        report.warn(f"INQUIRY without price id={inq.id}: {type(exc).__name__}: {exc}")
 
 
 def _confirm(db: Session, msg, inq: Inquiry) -> bool:

@@ -18,8 +18,8 @@
 export const DATA_CHANGED = 'inexxio:data-changed';
 /** Neue oder verschickte Nachrichten (Abgleich, Senden) – Verlauf, «zu tun», Personen. */
 export const MESSAGES_CHANGED = 'inexxio:messages';
-/** **Ein Vorschlag ist übernommen und alles nachgeladen** – die offene Detailansicht beginnt neu:
- *  ihr Formular füllt sich nur einmal (Auto-Save), die neuen Werte sähe man sonst erst nach dem
+/** **Ein Vorschlag ist übernommen** (`detail.objectId` = der Datensatz, an dem er stand) – dessen Ansicht beginnt neu, sobald
+ *  sie die neuen Werte hat (`lib/detail-fresh`): ihr Formular füllt sich nur einmal (Auto-Save), die neuen Werte sähe man sonst erst nach dem
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
@@ -63,6 +63,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
+  // Übersetzungen eines Teils: ein Vorschlag, gespeichert wird nichts.
+  ['=erp/articles/*/sale/suggestion', []],
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung
@@ -153,6 +155,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
   // Der Schluss (E13): Stücke gehen hinaus, Papiere entstehen, Positionen tragen Stücke.
   ['erp/orders/*/finish', ['orders', 'order', 'piece', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // «Versendet» schliesst die Stücke ab, stellt Lieferschein und Rechnung und schreibt dem Kunden.
+  ['erp/orders/*/shipping', ['orders', 'order', 'piece', 'article', 'company', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/shop', ['company', 'article', 'templates', ...LOGGED]],
   ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
   ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
   ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],

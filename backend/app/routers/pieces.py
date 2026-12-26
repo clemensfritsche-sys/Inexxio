@@ -14,8 +14,8 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
-from ..services import articles, documents, loops, objects, orders, piece_release, pieces, record_labels, removals, uses, versions
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
+from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -53,7 +53,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     row = rows_of(db, [found])[0]
     s = pieces.seen(db, found)
     order = db.get(Order, s.order.order_id) if s.order else None
-    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id, *_parties(db, found),
+    theirs, since = piece_owner.now(db, found)
+    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id, theirs or 0, *_parties(db, found),
                                                                  found.company_object_id,
                                                                  found.party_object_id or 0,
                                                                  order.object_id if order else 0])
@@ -62,6 +63,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     held = piece_release.hold(db, found)
     stays = piece_release.problem(db, viewer, found, held)
     cert = documents.field_document(db, found.object_id, pieces.CERTIFICATE_FIELD)
+    guide = documents.field_document(db, found.object_id, "device.manual")
     checker = pieces.checker_of(db, found)
     paper = pieces.paper_state(db, found, checker.object_id if checker else None)
     why = pieces.scrap_problem(db, viewer, found)
@@ -69,8 +71,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     needs_paper = checker is not None and checker.object_id != viewer.object_id \
         and (value is None or value >= dp.LOSS_LIMIT)
     v = versions.by_n(db, found.article_object_id, found.version_n)
-    from ..services import finish
-    owner = _owner(db, found, s.facts.sold)
+    sold_in = finish.sold_order(db, found)
+    owner = _owner(db, found, s.facts.sold, theirs)
     cover = finish.cover(db, found)
     let = loops.rented(db, [found]).get(found.id) if s.state == "rented" else None
     return PieceOut(
@@ -80,13 +82,17 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         article=names.get(found.article_object_id, NamedRef(object_id=found.article_object_id)),
         chain=[names.get(h.object_id, NamedRef(object_id=h.object_id)) for h in s.facts.chain],
         company=names.get(found.company_object_id), party=names.get(found.party_object_id or 0),
-        owner=names.get(owner or 0), order=names.get(order.object_id) if order else None, reason=found.reason,
+        owner=names.get(owner or 0), foreign=theirs is not None and owner == theirs,
+        belongs=names.get(theirs or 0), belongs_since=since, may_own=piece_owner.problem(db, found) is None, gone=piece_owner.gone(db, found), tag=pieces.tag_url(found), order=names.get(order.object_id) if order else None, reason=found.reason,
         mark_reason=mark.reason if mark is not None and mark.kind in ("blocked", "scrapped") else None,
         certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
+        manual=NamedRef(object_id=guide.object_id, name=guide.name or "") if guide else None,
         needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
         line=_line_text(db, found), bill=_bill_of(db, found),
         may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked" and stays is None,
         unblock_problem=stays if s.state == "blocked" else None, release_note=piece_release.note(db, found, held),
+        may_return=finish.return_problem(db, found) is None,
+        sold_order=_names(db, [sold_in]).get(sold_in) if sold_in else None,
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
@@ -94,18 +100,17 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         **_links(db, found))
 
 
-def _owner(db: Session, found: Piece, sold: Optional[str]) -> Optional[int]:
-    """►► **Wem es gehört** (R15) – uns, der Partei des Belegs, auf dem es steht, oder nach einem Ausbau dem Kunden
-    des Geräts. ◄◄"""
+def _owner(db: Session, found: Piece, sold: Optional[str], theirs: Optional[int]) -> Optional[int]:
+    """►► **Wem es gehört** (R15) – uns, der Partei des Belegs, auf dem es steht, nach einem Ausbau dem Kunden des
+    Geräts, oder jemand anderem, dessen Stück bei uns liegt («Gehört»). ◄◄"""
     if dp.owned_by_us(found.origin, sold):
-        return found.company_object_id
+        return theirs or found.company_object_id
     parties = _parties(db, found) if sold == "party" else []
     return parties[0] if parties else found.party_object_id
 
 
 def _parties(db: Session, found: Piece) -> list[int]:
     """Die Partei, der das Stück gehören kann: die des Belegs (E13), sonst die des Auftrags, der es ausbaute (E14)."""
-    from ..services import finish
     sold = finish.on_line(db, [found.id]).get(found.id)
     if sold:
         return [sold[1].party_object_id]
@@ -223,8 +228,15 @@ def receive(object_id: int, body: PieceIn, db: Session = DB, actor: UserProfile 
 
 @router.patch("/pieces/{object_id}", response_model=PieceOut)
 def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran."""
-    return view(db, pieces.describe(db, actor, pieces.get(db, object_id), body.designation), actor)
+    """Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört
+    und seit wann, wenn es bei uns liegt und nicht uns gehört."""
+    found = pieces.get(db, object_id)
+    if "designation" in body.model_fields_set:
+        pieces.describe(db, actor, found, body.designation)
+    if body.model_fields_set & {"owner", "since"}:
+        owner = body.owner if "owner" in body.model_fields_set else piece_owner.now(db, found)[0]
+        piece_owner.change(db, actor, found, owner, body.since, body.sure)
+    return view(db, found, actor)
 
 
 @router.post("/pieces/{object_id}/move", response_model=PieceOut)
@@ -253,6 +265,15 @@ def unblock_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserP
     return view(db, pieces.unblock(db, actor, pieces.get(db, object_id), body.reason), actor)
 
 
+@router.post("/pieces/{object_id}/return", response_model=PieceOut)
+def return_piece(object_id: int, body: ReturnIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein verkauftes Stück zurücknehmen – es gehört wieder uns und liegt bei uns, frei oder gesperrt. Das Geld geht getrennt
+    zurück: Gutschrift oder Erstattung am Auftrag (`sold_order`)."""
+    found = pieces.get(db, object_id)
+    finish.take_back(db, actor, found, reason=body.reason, blocked=body.blocked, holder=body.holder, scanned=body.scanned)
+    return view(db, found, actor)
+
+
 @router.post("/pieces/{object_id}/scrap", response_model=PieceOut)
 def scrap_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
@@ -270,8 +291,22 @@ def scrap_paper(object_id: int, body: ReasonIn, db: Session = DB, actor: UserPro
 
 @router.get("/pieces/{object_id}/label", response_class=HTMLResponse)
 def piece_label(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
-    """Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser."""
-    return HTMLResponse(pieces.label_html(db, pieces.get(db, object_id)))
+    """Das Etikett eines Stücks (62 × 29 mm): QR auf die Geräteseite, Nummer, Artikel und Los – zum Drucken im Browser."""
+    return HTMLResponse(plates.label_html(db, pieces.get(db, object_id)))
+
+
+@router.get("/pieces/{object_id}/plates", response_model=list[PlateOut])
+def piece_plates(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Die Schilder eines Stücks und, was zu jedem noch fehlt."""
+    found = pieces.get(db, object_id)
+    return [PlateOut(kind=k, name=p.name, use=p.use, size=f"{p.width} × {p.height} mm", problem=plates.plate_problem(db, found, k))
+            for k, p in plates.PLATES.items()]
+
+
+@router.get("/pieces/{object_id}/plate/{kind}", response_class=HTMLResponse)
+def piece_plate(object_id: int, kind: str, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Ein Schild in wahrer Grösse, zum Drucken oder als PDF für die Gravur."""
+    return HTMLResponse(plates.plate_html(db, pieces.get(db, object_id), kind))
 
 
 @router.get("/orders/{object_id}/pieces", response_model=list[PieceRow])

@@ -755,8 +755,14 @@ _BY_US = """(NOT r.inbound OR (r.sender_object_id <> m.sender_object_id AND EXIS
             SELECT 1 FROM message_parties a JOIN user_profiles u ON u.object_id = a.object_id AND u.role = ANY(:staff)
              WHERE a.message_id = m.id AND a.role IN ('to', 'cc') AND a.object_id = r.sender_object_id)))"""
 _PASSED_ON = "(m.personal IS NOT NULL AND r.personal IS NULL AND r.inbound AND r.sender_object_id = ANY(m.personal))"
-_ANSWER = """SELECT {what} FROM messages r
-   WHERE r.topic = m.topic AND r.is_active AND r.at <= :now AND r.id <> m.id
+#: Wozu eine Antwort gehört: zum selben Anliegen. Oder – nur bei einer Anfrage der Website, aus der ein Auftrag wurde
+#: (``services/wishes``) – zu diesem Auftrag: geht seine Offerte hinaus, ist die Anfrage beantwortet.
+_SAME_TOPIC = "r.topic = m.topic"
+_SAME_ORDER = """r.id IN (SELECT b.message_id FROM message_parties a JOIN orders o ON o.object_id = a.object_id
+            JOIN message_parties b ON b.object_id = a.object_id AND b.role = 'about'
+           WHERE a.message_id = m.id AND a.role = 'about')"""
+_ANSWER_BY = """SELECT {what} FROM messages r
+   WHERE {link} AND r.is_active AND r.at <= :now AND r.id <> m.id
      AND r.channel <> 'note' AND NOT r.outgoing AND """ + _BY_US + """
      AND (m.personal IS NULL OR r.sender_object_id = ANY(m.personal))
      AND NOT """ + _FAILED.format(m="r") + """
@@ -769,7 +775,9 @@ _ANSWER = """SELECT {what} FROM messages r
      AND (r.sender_object_id = m.sender_object_id OR """ + _PASSED_ON + """ OR EXISTS (
             SELECT 1 FROM message_parties w WHERE w.message_id = r.id
                AND w.object_id = m.sender_object_id)){more}"""
-_ANSWERED = f"EXISTS ({_ANSWER.replace('{what}', '1').replace('{more}', '')})"
+_ANSWER = _ANSWER_BY.replace("{link}", _SAME_TOPIC)
+_ANSWERED = "(EXISTS ({}) OR (m.wish IS NOT NULL AND EXISTS ({})))".format(
+    *(_ANSWER_BY.replace("{link}", link).replace("{what}", "1").replace("{more}", "") for link in (_SAME_TOPIC, _SAME_ORDER)))
 
 
 def _rule_params() -> dict:
@@ -917,6 +925,7 @@ def _roles(db: Session, ids: list[int]) -> dict[int, dict[str, list[int]]]:
 def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> list[MessageOut]:
     """Die Nachrichten, wie die Oberfläche sie zeigt – ``viewer`` sagt, ob er das Schloss
     ändern darf (``may_lock``). Wer was sehen darf, hat der Aufrufer schon gefiltert."""
+    from . import wishes
     if not ids:
         return []
     msgs = db.query(Message).filter(Message.id.in_(ids)).order_by(Message.at, Message.id).all()
@@ -930,6 +939,7 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
     lost = failed(db, [m.id for m in msgs])
     back = undelivered(db, [m.id for m in msgs])
     docs = filed(db, [m.id for m in msgs])
+    ordered = wishes.taken(db, [m.id for m in msgs if m.wish is not None])
     now = clock.utcnow()
     labels = _labels(db, [m.channel for m in msgs])
     firms = _firms(db, people)
@@ -956,6 +966,7 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
             setattr(o, key, value)
         o.may_retract = viewer is not None and retract_problem(db, viewer, m) is None
         o.failed = o.id in lost
+        o.offer = m.wish is not None and o.id not in ordered
         o.undelivered = back.get(o.id)
         for i, a in enumerate(o.attachments):
             if (o.id, i) in docs:

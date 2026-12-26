@@ -5,6 +5,7 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
+- Spalte `pieces.owner_object_id` (`PENDING_DROP`): sobald Produktion Migration 296 hat; der Inhalt steht in `piece_owners`.
 - Spalten `messages.gmail_id`, `messages.thread_id`, `messages.read_marked` (`PENDING_DROP`): sobald Produktion Migration 274 hat; ihr Inhalt steht in `message_copies`. **Pflicht in derselben Migration, vor dem Drop**: das INSERT aus Migration 274 mit `ON CONFLICT DO NOTHING` wiederholen (während jenes Deploys schrieb der alte Code noch in die alten Spalten).
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
@@ -21,6 +22,7 @@ gehört hierher, bis er behoben ist.
 | Lohn: der 13. im Dezember bei Eintritt unter dem Jahr und Quellensteuer – wird er für den Satz auf ein Jahr umgerechnet? (KS 45 nennt kein Beispiel) | Frage ans Steueramt, bevor so ein Fall eintritt |
 | Lohn: Nachlauf mit Quellensteuer oder nach einem Todesfall rechnet das ERP nicht, er wird von Hand geregelt | der erste Fall |
 | Lohn: die Jahreslisten für AHV und Suva warten nicht auf einen noch offenen Nachlauf (danach kommt die Aufgabe wieder) | der erste Austritt im Dezember |
+| Auto-Save mit mehreren Feldern, der noch alles schickt statt nur das Geänderte (`open-saves.changesSince`): Anschrift, Position, «Verkauf» am Artikel, «Direkt bestellen» – zwei Personen am selben Formular überschreiben sich | wenn es vorkommt, oder wenn eines dieser Formulare ohnehin geändert wird |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Offerte: der amtliche EU-Hinweis zur Gewährleistung, wenn Ware an Private in DE oder AT geht | vor der ersten solchen Offerte |
 | Offerte an Private in der EU oder im EWR: eigenes Kästchen «Arbeit soll vor Ablauf der Widerrufsfrist beginnen»; bei Ware, die nicht mit normaler Post geht, der höchste Betrag für die Rücksendung (AGB Ziff. 12.3) | die erste solche Offerte; bis dahin von Hand (E-Mail des Kunden, Text der Position) |
@@ -36,7 +38,7 @@ gehört hierher, bis er behoben ist.
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
 | Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
-| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
+| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · Löschen räumt auch das Wissen und das Log · «Öffnen» am Handy, Rückfrage beim Verwerfen des Entwurfs · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
 | **KI messen (U52)**: nach vier Wochen zählen, wie viele Vorschläge unverändert, geändert oder weggelegt endeten; unter zehn echten Anliegen oder unter 60 % übernommen wird das Gespräch zurückgebaut. Später: Zeichen «aus der KI» an der Blase, Notizen der Stücke am laufenden Auftrag (`docs/history/2026-12-22-ki-variante-b.md`) | Ende Januar 2027 |
 | Lieferantenrechnung: «zahlbar innert 30 Tagen» als Fälligkeit; Positionen als «Ware» statt «Kosten» vorbelegen | zehn echte Rechnungen liegen vor |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |
@@ -79,15 +81,24 @@ gehört hierher, bis er behoben ist.
 
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
-  einschalten; Zahlungsarten: TWINT an, unpassende aus.
+  einschalten, dazu `refund.updated` und `refund.failed`; Zahlungsarten: TWINT an, unpassende aus.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
-- **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
-- **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
+- **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
+- **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
+- **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
+- **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
+  Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
+
+- **Schild:** Vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
+- **Google Shopping:** hat der Hersteller eines Zukaufteils eine GTIN vergeben, verlangt Google sie. Beim ersten solchen Teil ein Feld «GTIN» am Artikel.
+- **Fremdes Stück später selbst gekauft:** die Belegzeile lässt sich nur beim Eingang setzen, das Stück bleibt «ohne Preis». Bauen, wenn es vorkommt.
+- **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der
+  Rahmen nach IEC 61406 um den QR, eigene Anbindung an Marktplätze.
 
 ## Eigene Akten
 Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.

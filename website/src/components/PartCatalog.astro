@@ -5,10 +5,11 @@
  * Zeitschrift (components/Magazine). Die letzte Karte ist hell: «Ihr Teil ist nicht
  * dabei?» mit der Anfrage (`catalog.missing`). Ohne Filter, ohne Preis, ohne Warenkorb.
  * «Teil anfragen» öffnet das Formular mit vorausgefülltem Teil.
+ * Liefert das ERP Teile (Artikel, Kachel «Verkauf»), ersetzen sie diese festen Karten ganz (components/PartShelf).
  * «Passend für» steht einmal über dem Katalog (`catalog.fits`), an einem Teil nur, wenn es abweicht.
  */
 import { catalog } from '../config/catalog.mjs';
-import Magazine from './Magazine.astro';
+import PartShelf from './PartShelf.astro';
 import PhotoCard from './PhotoCard.astro';
 import Rich from './Rich.astro';
 import { t } from '../i18n/t.mjs';
@@ -16,7 +17,7 @@ const T = t('ui', { sku: 'Art.-Nr.', fits: 'Passend für' });
 
 const parts = catalog.groups.flatMap((g) => g.items.map((it, i) => ({ ...it, group: g.title, anchor: i === 0 ? g.id : undefined })));
 ---
-<Magazine>
+<PartShelf shelf="teile-fahrmischer">
   {parts.map((it) => (
     <li class="catalog__item" id={it.anchor}>
       <PhotoCard photo={it.photo} label={it.group} title={it.name} text={it.text} cta={{ label: 'Teil anfragen', href: `/kontakt?teil=${encodeURIComponent(it.name)}` }}>
@@ -30,10 +31,10 @@ const parts = catalog.groups.flatMap((g) => g.items.map((it, i) => ({ ...it, gro
       </PhotoCard>
     </li>
   ))}
-  <li class="catalog__item mag__end catalog__missing">
+  <li class="catalog__item mag__end catalog__missing" data-keep>
     <PhotoCard compact title={catalog.missing.title} text={catalog.missing.text} cta={{ label: catalog.missing.cta, href: '#anfrage' }} />
   </li>
-</Magazine>
+</PartShelf>
 
 <style>
   /* «Ihr Teil ist nicht dabei?» – eine kleine Notiz rechts unten, keine Karte wie die Teile. */

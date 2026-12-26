@@ -210,6 +210,8 @@ const pages = files.filter((f) => f.endsWith('.html')).map((file) => {
     file, html, path: pathOf(file), main,
     ids: new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => decode(m[1]))),
     noindex: /<meta name="robots" content="noindex/.test(html),
+    /** Eine Seite für viele Adressen (Base `filled`): Adresse und Angaben setzt das Skript. */
+    filled: /<html[^>]* data-filled="/.test(html),
   };
 });
 const byPath = new Map(pages.map((p) => [p.path, p]));
@@ -233,11 +235,12 @@ function checkHead(p) {
     if (text.includes(site.brand.formerly)) fail(p.path, `${what} nennt «${site.brand.formerly}»: «${text}»`);
   }
   const canonical = attr(/<link rel="canonical"[^>]*>/.exec(p.html)?.[0] ?? '', 'href');
-  if (canonical !== urlOf(p.path) && p.path !== '/404') fail(p.path, `canonical «${canonical}» ≠ «${urlOf(p.path)}»`);
-  for (const prop of ['og:title', 'og:description', 'og:image', 'og:url']) {
+  if (canonical !== urlOf(p.path) && p.path !== '/404' && !p.filled) fail(p.path, `canonical «${canonical}» ≠ «${urlOf(p.path)}»`);
+  if (p.filled && canonical) fail(p.path, 'canonical im Gebauten: das Skript setzt je Teil seine eigene');
+  for (const prop of ['og:title', 'og:description', 'og:image', ...(p.filled ? [] : ['og:url'])]) {
     if (!new RegExp(`<meta property="${prop}" content="[^"]+"`).test(p.html)) fail(p.path, `${prop} fehlt`);
   }
-  if (attr(/<meta property="og:url"[^>]*>/.exec(p.html)?.[0] ?? '', 'content') !== canonical) fail(p.path, 'og:url ≠ canonical');
+  if (attr(/<meta property="og:url"[^>]*>/.exec(p.html)?.[0] ?? '', 'content') !== canonical && !p.filled) fail(p.path, 'og:url ≠ canonical');
   for (const name of ['twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) {
     if (!new RegExp(`<meta name="${name}" content="[^"]+"`).test(p.html)) fail(p.path, `${name} fehlt`);
   }
@@ -308,7 +311,7 @@ function elementAt(html, m) {
  * daneben, nicht darin). Kein Bild dort mit `loading="lazy"`, das erste mit `fetchpriority="high"`. Ein Video
  * davor trägt sein Standbild selbst (`poster`) – dann gilt die Regel für das Video. Kleine Bilder
  * (jede Grösse in `sizes` höchstens 320px, z. B. ein Porträt neben der Telefonnummer) sind nie
- * das LCP-Element und zählen nicht.
+ * das LCP-Element und zählen nicht, ebenso die weiteren Bilder des Konfigurators (`data-later`, erst auf Wahl).
  */
 const small = (img) => {
   const sizes = attr(img, 'sizes');
@@ -319,7 +322,7 @@ function checkHeroImages(p, hero) {
   const main = p.html.search(/<main\b/);
   const el = p.html.slice(main >= 0 && main < hero.index ? main : hero.index, hero.index + elementAt(p.html, hero).length);
   const video = el.indexOf('<video');
-  const imgs = [...el.matchAll(/<img\b[^>]*>/g)].filter((m) => (video < 0 || m.index < video) && !small(m[0]));
+  const imgs = [...el.matchAll(/<img\b[^>]*>/g)].filter((m) => (video < 0 || m.index < video) && !small(m[0]) && !/\sdata-later/.test(m[0]));
   for (const m of imgs) if (/\sloading="lazy"/.test(m[0])) fail(p.path, `Bild im Seitenkopf lädt verzögert (loading="lazy"): ${m[0].slice(0, 90)}`);
   if (imgs.length && !/\sfetchpriority="high"/.test(imgs[0][0])) fail(p.path, `erstes Bild im Seitenkopf ohne fetchpriority="high": ${imgs[0][0].slice(0, 90)}`);
   if (video >= 0 && !imgs.length && !/<video\b[^>]*\sposter="/.test(el.slice(video))) fail(p.path, 'Video im Seitenkopf ohne Standbild (poster)');
@@ -455,6 +458,7 @@ function checkNode(p, node) {
 
 function checkJsonLd(p) {
   const blocks = [...p.html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  if (p.filled) return;
   if (blocks.length !== 1) fail(p.path, `${blocks.length} JSON-LD-Blöcke statt einem`);
   for (const b of blocks) {
     let data;
@@ -578,7 +582,7 @@ function checkSitemap() {
       else if (groups.get(href) !== group) fail('sitemap.xml', `${loc}: hreflang nicht gegenseitig mit «${href}»`);
     }
   }
-  for (const p of pages) if (!listed.has(p.path) && !p.noindex) fail(p.path, 'indexierbar, aber nicht in der Sitemap');
+  for (const p of pages) if (!listed.has(p.path) && !p.noindex && !p.filled) fail(p.path, 'indexierbar, aber nicht in der Sitemap');
   return listed;
 }
 

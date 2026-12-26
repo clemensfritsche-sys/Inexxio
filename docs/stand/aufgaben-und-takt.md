@@ -65,7 +65,8 @@
   Büro, Teil `material`); E13 «Abschliessen» (`finish:<Auftrag>`, Lager, Teil `schluss`) und ein Befund ohne Nachweis
   (`proof:<Auftrag>:<Tatsache>`); E14 «Fertig bis» vorbei (`order-due:<Auftrag>`, Büro) und eine Frist
   (`deadline:<Dokument>:<Ding>`, Büro); E15 «Ware fehlt» (`article-supply:<Artikel>`) und an der Wurzel `loop-missed`
-  · `loop-stop` · `loop-return` (alle Büro); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine
+  · `loop-stop` · `loop-return` (alle Büro); eine Bestellung der Website: «Bestellung versenden» (`ship:<Auftrag>`, Lager) oder, wenn ein Stück fehlt,
+  «Ware fehlt, Kunden anrufen» (`ship-short:<Auftrag>`, Büro, heute) statt «Abschliessen» (`services/shipping`); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine
   Aufgabe kann Personen ausnehmen (`tasks.Task.not_for`: nie, wer es machte oder verlangte); «Nehmen» steht nur am
   Datensatz, am roten Zeichen der Stelle (R78) – der Feed und «Jetzt» öffnen nur. Die alten Aufgaben am Kern (Zahlung,
   Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie
@@ -78,7 +79,7 @@ von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle*
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg, dazu die
 Zähler der automatischen Mails) · Zugang nach einem Austritt beenden (`leave`, `leaving.end_access`: ab dem Folgetag,
 einmal je Austritt) · fällige
-Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · die KI (Gespräche nachholen, auf die sie nicht antwortete,
+Wiederholungen anlegen (`loop`, E15) · bezahlte Bestellungen der Website nachholen, alte Zettel schwärzen (`shop`) · Mails holen und senden · die KI (Gespräche nachholen, auf die sie nicht antwortete,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s,
 `ai.until`) · Foto der Unterschrift holen, das von Ausgetretenen löschen (`portrait`) · Siegel des Logs nachrechnen (`seals`, `services/log_check`, jedes einmal im Monat; stimmt eines nicht → Fehlermeldung) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg →
 Fehlermeldung). Je Aufgabe eigene Sitzung

@@ -31,6 +31,7 @@ import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
 import { ArticleRelease, ReleaseHint } from './article-release';
 import { ArticleOverview, ArticleStart } from './article-overview';
 import { ArticleBooks } from './article-books';
+import { ArticleSaleCard } from './article-sale';
 import { ArticlePieces, ArticleStock } from '@/components/erp/piece/article-stock';
 import type { Article, ArticleVersion } from '@/types';
 
@@ -135,6 +136,7 @@ function ArticlePage({ article }: { article: Article }) {
             </TileStack>
             <ArticleBooks article={article} onChanged={put} />
           </div>
+          <ArticleSaleCard articleId={id} step={valid?.step?.object_id ?? null} />
           <HistoryCard objectId={id} />
         </DetailBody>
       </RecordPane>

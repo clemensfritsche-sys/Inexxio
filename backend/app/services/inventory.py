@@ -7,6 +7,8 @@ nichts.
 
 * **Lager** (``stock``): gekaufte Stücke, die uns gehören, zum Einstand, nach Rest. Betriebsmittel, Verschrottetes, Geliefertes und
   schon Verrechnetes nicht. Ohne Preis = eine Lücke, nie 0.
+* **Eigentum anderer** (``foreign``): was bei uns liegt, aber jemand anderem gehört («Gehört» am Stück). Es steht mit Namen im
+  Inventar und in der Zählliste, ohne Wert, und zählt nie zum Bestand. Es gilt der Besitzer **am Stichtag** (``piece_owner.at``).
 * **Angefangen** (``jobs``): je Auftrag ohne Schlussrechnung seine Kosten bis zum Stichtag, höchstens sein Preis. Was zu einem Auftrag
   gehört und selbst nichts verrechnet, zählt bei ihm. Macht ein Auftrag Teile fürs Lager, zählt, was davon noch da ist.
 """
@@ -28,7 +30,7 @@ from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain.costing import cents
 from ..models import (Cancellation, Order, OrderFinish, OrderPiece, Piece, StepFact, StepUse, VoucherLine, VoucherLinePiece)
-from . import costing, expenses, objects, order_status, pieces, record_labels, steps
+from . import costing, expenses, finish, objects, order_status, piece_owner, pieces, record_labels, steps
 from .ledger import Book
 
 ZERO = Decimal(0)
@@ -45,6 +47,9 @@ class Item:
     rest: Decimal
     unit: str
     value: Optional[Decimal]
+    #: Bei Eigentum anderer: wem es gehört.
+    owner: str = ""
+    owner_nr: Optional[int] = None
 
 
 @dataclass
@@ -83,6 +88,26 @@ class Inventory:
     @cached_property
     def there(self) -> dict[int, tuple[Piece, Decimal]]:
         """Jedes Stück, das am Stichtag uns gehörte und da war – mit seinem Rest."""
+        return {i: got for i, got in self._present.items() if i not in self._theirs}
+
+    @cached_property
+    def foreign(self) -> list[Item]:
+        """►► **Eigentum anderer bei uns**: Teile im Regal und Maschinen, mit Namen und ohne Wert. ◄◄"""
+        found = [(p, rest, self._theirs[i]) for i, (p, rest) in self._present.items() if i in self._theirs]
+        names = record_labels.labels(self.db, {n for p, _, owner in found for n in (p.article_object_id, owner)})
+        return [Item(p.object_id, p.article_object_id, names[p.article_object_id].name if p.article_object_id in names else "", p.lot,
+                     rest, pieces._unit(self.db, p), None, names[owner].name if owner in names else "", owner)
+                for p, rest, owner in found]
+
+    @cached_property
+    def _theirs(self) -> dict[int, int]:
+        """Stück → wem es am Stichtag gehörte, wenn nicht uns."""
+        rows = self.db.query(Piece.id).filter(Piece.company_object_id == self.book.nr, Piece.created_at < self.cut)
+        return piece_owner.at(self.db, [i for (i,) in rows], self.end)
+
+    @cached_property
+    def _present(self) -> dict[int, tuple[Piece, Decimal]]:
+        """Was am Stichtag da war und kein Betriebsmittel von uns ist, noch ohne die Frage «Gehört»."""
         rows = self.db.query(Piece).filter(Piece.company_object_id == self.book.nr, Piece.created_at < self.cut).order_by(Piece.id).all()
         ids = [p.id for p in rows]
         assets, owned = pieces._assets(self.db, rows), pieces.ours(self.db, rows)
@@ -90,7 +115,7 @@ class Inventory:
         out = {}
         for p in rows:
             rest = p.content - gone.get(p.id, ZERO)
-            if (rest > 0 and owned[p.id] and not assets.get(p.id) and marks.get(p.id) != "scrapped"
+            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.id in self._theirs) and marks.get(p.id) != "scrapped"
                     and p.id not in self.delivered and p.id not in self._sold):
                 out[p.id] = (p, rest)
         return out
@@ -100,9 +125,7 @@ class Inventory:
         """Stück → Auftrag: bis zum Stichtag beim Kunden."""
         rows = (self.db.query(OrderFinish).join(Order, Order.id == OrderFinish.order_id)
                 .filter(Order.company_object_id == self.book.nr, OrderFinish.day <= self.end).order_by(OrderFinish.id).all())
-        gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-        return {r.piece_id: r.order_id for r in rows
-                if r.outcome == "good" and r.target == "customer" and r.id not in gone and r.piece_id}
+        return {p: r.order_id for p, r in finish.at_customer(rows).items()}
 
     @cached_property
     def billed(self) -> set[int]:
@@ -112,7 +135,8 @@ class Inventory:
     @cached_property
     def _sold(self) -> set[int]:
         rows = self.db.query(VoucherLinePiece.piece_id).join(VoucherLine, VoucherLine.id == VoucherLinePiece.line_id).filter(
-            VoucherLine.voucher_id.in_(self.billed), VoucherLinePiece.is_active, VoucherLine.is_active)
+            VoucherLine.voucher_id.in_(self.billed), VoucherLinePiece.is_active, VoucherLine.is_active,
+            ~finish.came_back(self.end))
         return {i for (i,) in rows} if self.billed else set()
 
     @cached_property
@@ -250,7 +274,7 @@ class Inventory:
                 elif other is not None:
                     total += self._unit_value(other) * quantity if other != group else ZERO
                 else:
-                    gaps.add(f"Stück {objects.obj_nr(p.object_id)} ohne Preis")
+                    gaps.add(f"Stück {objects.obj_nr(p.object_id)} {'gehörte jemand anderem und ist' if p.id in self._theirs else 'ist'} ohne Preis")
         if minutes:
             rate = costing.rate(self.db, self.book.nr, self.end + timedelta(days=1)).value
             if rate is None:
@@ -271,7 +295,7 @@ class Inventory:
         steps = dict(self.db.query(StepFact.order_id, func.max(StepFact.created_at)).filter(
             StepFact.order_id.in_(self.orders)).group_by(StepFact.order_id).tuples())
         ends = dict(self.db.query(OrderFinish.order_id, func.max(OrderFinish.day)).filter(
-            OrderFinish.order_id.in_(self.orders)).group_by(OrderFinish.order_id).tuples())
+            OrderFinish.order_id.in_(self.orders), OrderFinish.outcome != "returned").group_by(OrderFinish.order_id).tuples())
         return {i for i, state in states.items() if state is not None
                 and (ends[i] <= self.end if i in ends else i in steps and steps[i] < self.cut)}
 

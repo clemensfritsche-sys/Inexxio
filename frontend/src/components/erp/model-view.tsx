@@ -138,7 +138,7 @@ function DimList({ dims, chosen, onClick }: {
 }
 
 /** Die Farben aus den Tokens – über ein Element gelesen (`light-dark()` kennt Three.js nicht). */
-function colors(host: HTMLElement) {
+export function colors(host: HTMLElement) {
   const probe = document.createElement('span');
   host.appendChild(probe);
   const read = (v: string) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };

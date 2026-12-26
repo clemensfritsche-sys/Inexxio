@@ -5,6 +5,7 @@
   darunter.
 * ``PieceMove`` – wo es liegt (R13): der Halter, eine Zeile je Ort. Der Ort jetzt ist die jüngste.
 * ``PieceMark`` – gesperrt · aufgehoben · verschrottet (R6, R7), je mit Grund.
+* ``PieceOwner`` – «Gehört»: wem es ab einem Tag gehört, solange es bei uns liegt.
 * ``OrderPiece`` – ein Stück in einem Auftrag, in höchstens einem laufenden (R8).
 """
 
@@ -16,6 +17,7 @@ from sqlalchemy import UniqueConstraint, text, BigInteger, Boolean, CheckConstra
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
+from ..domain import tag
 from .base import TimestampMixin
 
 
@@ -54,8 +56,10 @@ class Piece(Base, TimestampMixin):
     reason: Mapped[Optional[str]] = mapped_column(Text)
     #: E13: ein Teil eines anderen Stücks (Herkunft ``split``, R11) – der Rest bleibt im Mutterstück.
     parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
-    #: Wie es heisst («Halle 2, 5 t»), frei und jederzeit änderbar – die einzige änderbare Spalte (``log.CHANGEABLE``).
+    #: Wie es heisst («Halle 2, 5 t»), frei und jederzeit änderbar (``log.CHANGEABLE``).
     designation: Mapped[Optional[str]] = mapped_column(String(120))
+    #: Die sechs Zeichen neben der Nummer auf dem Schild (``domain/tag``) – nie geändert.
+    tag_code: Mapped[str] = mapped_column(String(6), nullable=False, default=tag.new_code)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
@@ -92,6 +96,20 @@ class PieceMark(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
+class PieceOwner(Base, TimestampMixin):
+    """►► **«Gehört»** (Migration 296): ab ``day`` und weiter gehört das Stück diesem, obwohl wir es verkaufen oder brauchen dürfen;
+    leer = uns. An einem Tag gilt die jüngste Zeile, deren Tag nicht danach liegt (``services/piece_owner``). ◄◄"""
+
+    __tablename__ = "piece_owners"
+    __table_args__ = (Index("ix_piece_owners_piece", "piece_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    owner_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
 class OrderPiece(Base, TimestampMixin):
     __tablename__ = "order_pieces"
     __table_args__ = (
@@ -113,11 +131,12 @@ class OrderFinish(Base, TimestampMixin):
     """►► **Der Schluss je Stück** (E13, Migration 239; R41, T5, T6): ``good`` → ``stock`` (ins Lager) · ``customer``
     (zum Kunden – ``day`` ist das Lieferdatum); ``blocked`` → ``stay`` (bleibt) · ``back`` (zurück zum Kunden). Ohne
     Stück (``piece_id`` leer) gilt die Zeile für den Auftrag. Zurücknehmen ist eine neue Zeile ``undone``
-    (``undoes_id``). append-only. ◄◄"""
+    (``undoes_id``). ``returned`` (Migration 293): das gelieferte Stück kam zurück – ab da gehört es wieder uns.
+    append-only. ◄◄"""
 
     __tablename__ = "order_finishes"
     __table_args__ = (
-        CheckConstraint("outcome IN ('good', 'blocked', 'undone')", name="ck_order_finishes_outcome"),
+        CheckConstraint("outcome IN ('good', 'blocked', 'undone', 'returned')", name="ck_order_finishes_outcome"),
         CheckConstraint("target IN ('stock', 'customer', 'stay', 'back', 'none')", name="ck_order_finishes_target"),
         CheckConstraint("(outcome = 'undone') = (undoes_id IS NOT NULL)", name="ck_order_finishes_undo"),
         Index("ix_order_finishes_order", "order_id", "id"),

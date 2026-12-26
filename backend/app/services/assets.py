@@ -27,7 +27,7 @@ from ..domain import assets as da
 from ..domain import number, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import AssetBooking, MoneyEvent, Piece, PieceAsset, PieceMark, UserProfile
-from . import journal, objects, periods, pieces, record_labels, sites
+from . import journal, objects, periods, piece_owner, pieces, record_labels, sites
 
 KIND = "depreciation"
 
@@ -86,12 +86,12 @@ def _amount(raw: Any, field: str) -> Optional[Decimal]:
     return found
 
 
-def problem(db: Session, found: Piece) -> Optional[str]:
-    """Warum dieses Stück keine Anlage sein kann – oder ``None``."""
+def problem(db: Session, found: Piece, day: Optional[date] = None) -> Optional[str]:
+    """Warum dieses Stück keine Anlage sein kann – oder ``None``; mit ``day``, ob es an jenem Tag uns gehörte."""
     s = pieces.seen(db, found)
     if not s.facts.asset:
         return "Abgeschrieben wird nur ein Betriebsmittel – Material und Ware sind Bestand."
-    if not pieces.ours(db, [found], sale=True)[found.id]:
+    if piece_owner.at(db, [found.id], day) or not pieces.ours(db, [found], sale=True)[found.id]:
         return "Das Stück gehört nicht uns."
     return None
 
@@ -117,7 +117,7 @@ def enter(db: Session, actor: UserProfile, found: Piece, data: dict[str, Any]) -
     """►►► **Anschaffung oder Investition eintragen – oder berichtigen** (``replaces``). ◄◄◄ Ohne Wert gilt der
     Einstand aus der Lieferantenrechnung, ohne Satz der höchste der Klasse."""
     now = _open(db, actor, found)
-    why = problem(db, found)
+    why = problem(db, found, data["day"])
     if why:
         raise Conflict(why, code="asset")
     before = _row(now, data.get("replaces"))

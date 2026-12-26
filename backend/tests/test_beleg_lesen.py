@@ -19,7 +19,7 @@ from app.domain import bill_reading
 from app.domain.errors import Unavailable
 from app.models import Document
 from app.schemas.expenses import BillLineIn, CompanyExpensesOut
-from app.services import ai, bill_supplier, documents, expenses, pages, reading, sites
+from app.services import ai, bill_supplier, documents, expenses, pages, reading, scan_pdf, sites
 from tests.factories import new_firm, new_person
 from tests.test_ausgaben import DAY, _bill, _home, _paper, _today, db, staff  # noqa: F401 – Fixtures
 
@@ -119,7 +119,7 @@ def _scan(db, n=3) -> Document:  # noqa: F811
         buf = io.BytesIO()
         Image.new("RGB", (60, 80), (random.randrange(256), 9, 9)).save(buf, "PNG")
         return buf.getvalue()
-    raw = documents.pages_to_pdf([page() for _ in range(n)]) + f"%{random.random()}".encode()
+    raw = scan_pdf.build([page() for _ in range(n)]) + f"%{random.random()}".encode()
     doc, _ = documents.file(db, raw=raw, filename="s.pdf", mime="application/pdf", art="Vertrag", name="Scan",
                             source="file", refs=[], actor=None, text="Vertrag")
     db.flush()

@@ -15,7 +15,6 @@
 
 from __future__ import annotations
 
-import html
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -27,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
+from ..core.config import get_settings
 from ..domain import competences as comp
 from ..domain import finish as dfin
 from ..domain import piece as dp
@@ -36,7 +36,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
 from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
                       UserProfile, Version, Voucher, VoucherLine)
-from . import articles, documents, lookup, objects, record_labels, sites, versions
+from . import articles, documents, lookup, objects, piece_owner, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
 SCRAP_FIELD = "piece.scrap"
@@ -133,7 +133,8 @@ def _removed(db: Session, ids: list[int]) -> dict[int, tuple[Any, str]]:
 
 def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
     """►► **R15 aus den Tatsachen** (E13, E14): je Stück das jüngere von beiden – die Eigentumswahl des jüngsten nicht
-    stornierten Belegs, auf dessen Position es steht, oder sein Ausbau (es folgt dem Gerät) – ``party`` · ``us``. ◄◄"""
+    stornierten Belegs, auf dessen Position es steht (zurückgenommen zählt er nicht mehr), oder sein Ausbau (es folgt dem
+    Gerät) – ``party`` · ``us``. ◄◄"""
     ids = list(set(piece_ids))
     if not ids:
         return {}
@@ -142,6 +143,8 @@ def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
         "JOIN voucher_lines l ON l.id = p.line_id AND l.is_active JOIN vouchers v ON v.id = l.voucher_id "
         "WHERE p.piece_id = ANY(:ids) AND p.is_active AND v.ownership IS NOT NULL "
         "AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) "
+        "AND NOT EXISTS (SELECT 1 FROM order_finishes r WHERE r.order_id = v.order_id AND r.piece_id = p.piece_id "
+        "AND r.outcome = 'returned') "
         "ORDER BY p.piece_id, p.id DESC"), {"ids": ids}).all()
     gone = _removed(db, ids)
     out = {p: owner for p, (_, owner) in gone.items()}
@@ -413,6 +416,8 @@ class Incoming:
     certificate: Optional[int] = None
     reason: Optional[str] = None
     designation: Optional[str] = None
+    #: «Gehört»: jemand anderem, obwohl es bei uns liegt; leer = uns.
+    owner: Optional[int] = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -566,6 +571,10 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
+    owner = piece_owner.valid(db, inc.owner)
+    if owner is not None and (inc.origin == "customer" or inc.line is not None):
+        raise Invalid("Ein Stück vom Kunden gehört ohnehin ihm." if inc.origin == "customer" else
+                      "Mit einer Belegzeile haben wir es gekauft: Es gehört uns.", field="owner")
     locks.xact(db, locks.PIECE, found.object_id)
     if inc.line is not None:
         if inc.origin != "supplier":
@@ -579,10 +588,13 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
-                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called, created_by=actor.id)
+                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called,
+                  created_by=actor.id)
         db.add(p)
         db.flush()
         db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
+        if owner is not None:
+            piece_owner.write(db, actor, p, owner)
         if inc.certificate is not None:
             documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
                                 field=CERTIFICATE_FIELD)
@@ -605,6 +617,13 @@ def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) ->
     found.designation = _designation(designation)
     db.flush()
     return found
+
+
+def tag_url(found: Piece) -> str:
+    """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (U113): in der Produktion
+    ``id.inexxio.com``, in der Testumgebung ihre eigene (ein Testschild öffnet nie ein echtes Gerät). Sie steht auf Metall: infra/README.md."""
+    host = (get_settings().tag_base_url or sites.website_url()).rstrip("/")
+    return f"{host}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
 
 
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
@@ -631,6 +650,9 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     db.add(child)
     db.flush()
     db.add(PieceMove(piece_id=child.id, holder_object_id=s.holder, scanned=False, created_by=actor.id))
+    theirs = piece_owner.at(db, [found.id]).get(found.id)
+    if theirs is not None:                                 # ab heute hat der Teil seine eigene Geschichte
+        piece_owner.write(db, actor, child, theirs)
     db.flush()
     return child
 
@@ -905,28 +927,6 @@ def running_order(db: Session, object_id: int) -> Optional[int]:
            .join(Piece, Piece.id == OrderPiece.piece_id)
            .filter(Piece.object_id == object_id, OrderPiece.released_at.is_(None)).first())
     return row[0] if row else None
-
-
-# ─── Das Etikett ────────────────────────────────────────────────────────────────────────────────────
-
-def label_html(db: Session, found: Piece) -> str:
-    """►► **Das Etikett eines Stücks** – 62 × 29 mm, der QR trägt die Nummer des Stücks (die Suche öffnet es). ◄◄"""
-    from . import qrbill
-    nr = objects.obj_nr(found.object_id)
-    name = record_labels.labels(db, [found.object_id]).get(found.object_id)
-    lot = f"Los {found.lot}" if found.lot else ""
-    return (
-        '<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>' + html.escape(nr) + '</title>'
-        '<style>@page{size:62mm 29mm;margin:0}html,body{margin:0;padding:0}'
-        'body{width:62mm;height:29mm;display:flex;align-items:center;gap:2mm;padding:1.5mm;box-sizing:border-box;'
-        'font-family:Inter,Arial,sans-serif;color:#000}'
-        '.q{width:26mm;height:26mm;flex:none}.t{min-width:0;flex:1}'
-        '.n{font-weight:700;font-size:13pt;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}'
-        '.m{font-size:7.5pt;line-height:1.2;margin-top:1mm;overflow:hidden;display:-webkit-box;'
-        '-webkit-line-clamp:3;-webkit-box-orient:vertical}</style></head><body>'
-        f'<div class="q">{qrbill.plain_svg(nr)}</div><div class="t"><div class="n">{html.escape(nr)}</div>'
-        f'<div class="m">{html.escape(name.name if name else "")}</div>'
-        f'<div class="m">{html.escape(lot)}</div></div></body></html>')
 
 
 # ─── Angemeldet bei anderen Stellen ─────────────────────────────────────────────────────────────────

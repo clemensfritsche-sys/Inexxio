@@ -260,8 +260,8 @@ function CaseForm({ piece, given, asksBefore, onDone, onClose }: Form & { given:
   );
 }
 
-const EMPTY: Data = { product: '', description: '', year: null, lifts: null, capacity_kg: null, moment_nm: null, hand: false, mobile: false, fixed: null, site: null, eu: false, acts: [], more_acts: [], norms: [] };
-const DATA_FIELDS = ['product', 'description', 'year', 'capacity_kg', 'moment_nm', 'fixed', 'site', 'norms', 'more_acts'];
+const EMPTY: Data = { product: '', description: '', year: null, lifts: null, capacity_kg: null, moment_nm: null, mass_kg: null, hand: false, mobile: false, fixed: null, site: null, eu: false, acts: [], more_acts: [], norms: [] };
+const DATA_FIELDS = ['product', 'description', 'year', 'capacity_kg', 'moment_nm', 'mass_kg', 'fixed', 'site', 'norms', 'more_acts'];
 
 function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name: string; given: Data | null; norms: string[] }) {
   const [f, setF] = useState<Data>({ ...EMPTY, product: name, ...(given ?? {}) });
@@ -283,6 +283,8 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
       <div className="kt-grid2">
         <Field name="year" label="Baujahr" value={f.year == null ? '' : String(f.year)} maxLength={4} required error={no.at('year')}
           onChange={(v) => set({ year: /^\d+$/.test(v.trim()) ? Number(v) : null })} />
+        <Field name="mass_kg" label="Eigengewicht (kg)" value={f.mass_kg ?? ''} decimals={3} error={no.at('mass_kg')}
+          onChange={(v) => set({ mass_kg: amount(v) })} info="Steht auf dem Schild. Bei einem Greifer nötig." />
         <YesNo label="Hebt sie Lasten?" value={f.lifts} onChange={(lifts) => set({ lifts })} />
         {f.lifts && <>
           <Field name="capacity_kg" label="Tragfähigkeit (kg)" value={f.capacity_kg ?? ''} decimals={3} required error={no.at('capacity_kg')}

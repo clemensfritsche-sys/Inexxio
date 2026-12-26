@@ -10,6 +10,7 @@ import Base from '../../layouts/Base.astro';
 import StageHero from '../../components/StageHero.astro';
 import ServiceTiers from '../../components/ServiceTiers.astro';
 import Guarantees from '../../components/home/Guarantees.astro';
+import PartShelf from '../../components/PartShelf.astro';
 import PhotoCard from '../../components/PhotoCard.astro';
 import FactGrid from '../../components/FactGrid.astro';
 import FaqStage from '../../components/FaqStage.astro';
@@ -62,6 +63,14 @@ const titel = pageTitle('/krantechnik/kranservice');
     </div>
   </section>
 
+  {/* Teile für Krane aus dem ERP – der Abschnitt erscheint, sobald eines auf der Website steht. */}
+  <section class="v4-section" id="ersatzteile" aria-labelledby="ersatzteile-title" data-shelf-section hidden>
+    <div class="wrap">
+      <header><h2 class="v4-h2" id="ersatzteile-title">{t('seiten', 'Ersatzteile für Ihren Kran.')}</h2></header>
+      <div class="ks-parts"><PartShelf shelf="teile-kran" /></div>
+    </div>
+  </section>
+
   <FactGrid id="pruefpflicht" title={d.title} lead={d.lead} items={d.items} />
 
   <FaqStage items={page.faq} illo={'menu/kranservice'} />
@@ -70,6 +79,7 @@ const titel = pageTitle('/krantechnik/kranservice');
 </Base>
 
 <style>
+  .ks-parts { margin-top: 40px; }
   .ks-work { list-style: none; padding: 0; display: grid; gap: 16px; margin-top: 40px; }
   .ks-work > li { scroll-margin-top: calc(var(--header-h) + 24px); }
   @media (min-width: 960px) { .ks-work { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 56px; } }

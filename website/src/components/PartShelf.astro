@@ -1,0 +1,33 @@
+---
+/**
+ * ►►► Ein Regal mit Teilen aus dem ERP (Artikel, Kachel «Verkauf»). ◄◄◄ Das Skript (scripts/parts.ts) holt die Liste und
+ * setzt je Teil eine Bildkarte aus der Vorlage; jede führt auf die Produktseite (/produkte/<name>-<nummer>).
+ *
+ * Solange das ERP für dieses Regal nichts liefert (oder nicht antwortet), bleibt stehen, was im Slot steht – der feste
+ * Katalog. Gibt es keinen, ist der Abschnitt darum herum mit `data-shelf-section` und `hidden` verborgen.
+ */
+import Magazine from './Magazine.astro';
+import PhotoCard from './PhotoCard.astro';
+import { t } from '../i18n/t.mjs';
+const T = t('ui', { open: 'Ansehen', onRequest: 'Preis auf Anfrage' });
+
+interface Props { shelf: 'teile-fahrmischer' | 'teile-kran' }
+const { shelf } = Astro.props;
+---
+<div data-shelf={shelf} data-on-request={T.onRequest}>
+  <Magazine><slot /></Magazine>
+  <template>
+    <li class="shelf__item">
+      <PhotoCard live title="" text="" cta={{ label: T.open, href: '/produkte' }}><p class="shelf__price tnum" data-price></p></PhotoCard>
+    </li>
+  </template>
+</div>
+
+<script>
+  import { initShelves } from '../scripts/parts';
+  initShelves();
+</script>
+
+<style>
+  .shelf__price { font-weight: 600; font-size: 1.0625rem; }
+</style>

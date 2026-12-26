@@ -12,6 +12,7 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
 * **Gehört zu** (R46): ein anderer Auftrag; beim Anlegen kann kein Zyklus entstehen (der neue hat
   noch keine Kinder); danach jederzeit änderbar (Inhaber 21.12.2026), unter einer Sperre und nie im Kreis
   (``set_parent``). ``below`` sind alle Aufträge darunter.
+* **Aus einer Anfrage** der Website (``inquiry``): sie betrifft ihn dann (``services/wishes``).
 * **Frist** (R54, E14): ein Auftrag, der für ein Dokument mit «gültig bis» gestartet wurde, merkt es sich.
 """
 
@@ -30,7 +31,7 @@ from ..domain.money import HOME_CURRENCY
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from ..schemas.money import LineIn
-from . import access, lookup, objects, people, sites, templates, versions
+from . import access, lookup, objects, people, sites, templates, versions, wishes
 from . import money as beleg
 
 
@@ -207,6 +208,8 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     db.flush()
     _start(db, actor, order, version, data)
     _lines(db, order, data.get("lines") or [], data.get("currency"))
+    if data.get("inquiry") is not None:
+        wishes.take(db, actor, order, data["inquiry"])
     return order
 
 

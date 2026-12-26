@@ -152,7 +152,8 @@ EVENTS = (COMPLETED, SUCCEEDED_LATER)
 #: Erstattet (E5a): die Zahlung (``charge``) mit ihren Erstattungen – bzw. eine Erstattung, deren Stand
 #: sich ändert (``succeeded`` erst später).
 REFUNDED = "charge.refunded"
-REFUND_UPDATED = "charge.refund.updated"
+#: Der Dienst nennt dieselbe Änderung heute ``refund.updated`` bzw. ``refund.failed`` (nur so meldet er ein spätes Scheitern sicher).
+REFUND_UPDATED = ("charge.refund.updated", "refund.updated", "refund.failed")
 #: Angefochten (Rückbelastung): die Kundschaft holt das Geld über ihre Bank zurück – der Dienst zieht es sofort ab.
 DISPUTES = ("charge.dispute.created", "charge.dispute.closed")
 
@@ -309,6 +310,60 @@ def _close(stripe: Any, session_id: str) -> None:
         stripe.checkout.Session.expire(session_id)
     except Exception as exc:  # noqa: BLE001 – ein altes Zahlfeld hält das neue nie auf
         log.info("Zahlungsdienst: früheres Zahlfeld nicht geschlossen – %s", type(exc).__name__)
+
+
+def close(session_id: str) -> None:
+    """Ein Zahlfeld schliessen (``_close``) – für den Bestellzettel (``web_orders``)."""
+    _close(_api(), session_id)
+
+
+# ─── Direkt bestellen (``services/web_orders``) ───────────────────────────────────────────────────────
+
+#: Wohin geliefert wird.
+SHIP_TO = ("CH", "LI")
+
+
+def shop_checkout(note: Any, *, name: str, back: str) -> tuple[str, dict[str, str]]:
+    """►► **Das Zahlfeld einer Bestellung** – Teil und Versand als Zeilen. Name, E-Mail, Telefon, Rechnungs- und
+    Lieferadresse, Firma und Referenz fragt das Zahlfeld selbst. ◄◄ Zurück: die Kennung der Bezahlung, und was die Seite zum
+    Öffnen braucht."""
+    from ..domain import tongue
+    from ..domain.tongue import say
+    from . import legal
+    stripe = _api()
+    meta = {"web_order": str(note.id), "company": str(note.company_object_id)}
+
+    def row(label: str, amount: Decimal, count: int) -> dict[str, Any]:
+        return {"quantity": count, "price_data": {"currency": "chf", "unit_amount": _minor(amount, "CHF"),
+                                                  "product_data": {"name": label}}}
+
+    def ask(key: str, label: str, most: int) -> dict[str, Any]:
+        return {"key": key, "type": "text", "optional": True, "label": {"type": "custom", "custom": label},
+                "text": {"maximum_length": most}}
+    with tongue.speaking(note.language):
+        rows = [row(name, note.price, note.quantity)] + ([row(say("Versand"), note.shipping, 1)] if note.shipping else [])
+        fields = [ask("company", say("Firma"), 200), ask("reference", say("Ihre Referenz"), 60)]
+        terms = say("Mit dem Bezahlen bestellen Sie verbindlich. Es gelten unsere [AGB]({url}).", url=legal.page_url(legal.AGB))
+    extra = {} if note.pickup else {"shipping_address_collection": {"allowed_countries": list(SHIP_TO)}}
+    with _speaking("Bestellung vorbereiten"):
+        made = _plain(stripe.checkout.Session.create(
+            mode="payment", ui_mode=UI_MODE, client_reference_id=f"web-{note.id}", metadata=meta, line_items=rows,
+            payment_intent_data={"metadata": meta, "description": name}, billing_address_collection="required",
+            phone_number_collection={"enabled": True}, custom_fields=fields, custom_text={"submit": {"message": terms}},
+            payment_method_options={"card": {"request_three_d_secure": "any"}},
+            adaptive_pricing={"enabled": False}, locale=note.language, redirect_on_completion="always",
+            expires_at=int(clock.utcnow().timestamp()) + OPEN_SECONDS, return_url=back, **extra))
+    if not made.get("client_secret") or not made.get("id"):
+        raise Conflict(STRIPE_TROUBLE)
+    return str(made["id"]), {"client_secret": str(made["client_secret"]),
+                             "publishable_key": get_settings().stripe_publishable_key}
+
+
+def shop_session(session_id: str) -> dict[str, Any]:
+    """Die Bezahlung einer Bestellung, gelesen beim Dienst."""
+    stripe = _api()
+    with _speaking("Stand der Bestellung lesen"):
+        return _plain(stripe.checkout.Session.retrieve(session_id))
 
 
 #: Die Sprachen der Seite – Stripe spricht sie alle (``locale``).
@@ -488,6 +543,8 @@ UNBOOKED = "unbooked"
 def _ours(db: Session, *metas: Any) -> bool:
     """Nennt eine der Angaben (Metadaten der Zahlung bzw. der Erstattung) einen Beleg von uns?"""
     for meta in metas:
+        if (meta or {}).get("web_order"):
+            return True
         nr = str((meta or {}).get("voucher") or "")
         voucher = db.get(Voucher, int(nr)) if nr.isdigit() else None
         if voucher is not None and str(voucher.company_object_id) == str(meta.get("company") or ""):
@@ -500,7 +557,7 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     keine Meldung des Dienstes, sondern ein Fremder, der Zahlungen erfinden möchte. ◄◄◄
 
     ``checkout.session.completed`` bzw. ``…async_payment_succeeded`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
-    ``known``); unbezahlt ``unpaid``; ``charge.refunded`` · ``charge.refund.updated`` buchen die
+    ``known``); unbezahlt ``unpaid``; ``charge.refunded`` · ``REFUND_UPDATED`` buchen die
     Rückzahlung (E5a; noch nicht gelungen ``pending``); eine Anfechtung (``DISPUTES``) meldet sich nur (``reported``); jede andere Meldung ``ignored``."""
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
@@ -519,7 +576,7 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     obj = (event.get("data") or {}).get("object") or {}
     if kind == REFUNDED:
         return _refunded(db, obj)
-    if kind == REFUND_UPDATED:
+    if kind in REFUND_UPDATED:
         return _refund(db, obj, obj.get("payment_intent"))
     if kind in DISPUTES:
         return _disputed(db, obj, closed=kind == DISPUTES[1])
@@ -530,6 +587,9 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
         report.info(f"Zahlungsdienst: Bezahlseite {session.get('id')} abgeschlossen, aber nicht "
                     f"bezahlt – nichts gebucht")
         return "unpaid"
+    if (session.get("metadata") or {}).get("web_order"):
+        from . import web_orders
+        return web_orders.paid(db, session)
     return _book(db, session)
 
 
@@ -656,20 +716,15 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any, meta: Any = None) 
     """►► **Eine Erstattung als Rückzahlung buchen** – nur ``succeeded``, Beleg über die gebuchte Zahlung
     mit der Kennung ``intent``, Referenz = Kennung der Erstattung (``known``, wenn schon gebucht); was zu
     keiner Zahlung passt, meldet sich als Fehler – nie still verloren (nennt sie unseren Beleg, ist nur die Zahlung noch
-    nicht da: ``unbooked``, der Dienst stellt noch einmal zu); ebenso eine gebuchte, die der Dienst
-    danach ``failed`` bzw. ``canceled`` meldet. ◄◄"""
+    nicht da: ``unbooked``, der Dienst stellt noch einmal zu); eine gebuchte, die der Dienst
+    danach ``failed`` bzw. ``canceled`` meldet, wird aufgehoben (``_came_back``). ◄◄"""
     ref = str(refund.get("id") or "")
     if refund.get("status") in FAILED and ref:
         booked = db.query(MoneyEvent).filter(MoneyEvent.reference == ref, MoneyEvent.kind == money.REFUND,
                                              MoneyEvent.method == money.ONLINE).first()
         if booked is not None:
-            # Gebucht war sie, nun meldet der Dienst sie gescheitert – das Geld ist nicht draussen. Keine
-            # Gegenbuchung von selbst (eine Online-Buchung bucht nur der Dienst): ein Mensch klärt es.
-            place = payments.place_of(db, db.get(Voucher, booked.voucher_id)) if booked.voucher_id else None
-            report.error(f"Zahlungsdienst: Erstattung {ref} ist «{refund.get('status')}», aber als "
-                         f"Rückzahlung gebucht (Auftrag {objects.obj_nr(place) if place else '?'}, "
-                         f"Geldereignis {booked.id}) – im Dashboard prüfen und klären")
-            return "failed"
+            # Gebucht war sie, nun meldet der Dienst sie gescheitert – das Geld ist nicht draussen.
+            return _came_back(db, booked, ref, str(refund.get("status")))
         return _refund_failed(db, refund) if ref else "pending"
     if refund.get("status") != "succeeded" or not ref:
         return "pending"
@@ -735,6 +790,18 @@ def _linked(db: Session, refund: dict[str, Any]) -> None:
     asked = db.execute(_KEYED_SQL, {"name": payments.REFUND_REQUESTED, "key": key, "voucher": voucher}).first()
     if asked is not None:
         events.event(db, payments.REFUND_SENT, asked[0], {"voucher": asked[1], "key": key, "refund": ref})
+
+
+def _came_back(db: Session, booked: MoneyEvent, ref: str, status: str) -> str:
+    """►► **Eine gebuchte Erstattung ist nachträglich gescheitert**: Gegenbuchung, Eintrag im Verlauf und Meldung, genau
+    einmal. ◄◄ Am Auftrag steht danach wieder die Aufgabe, das Geld zurückzugeben."""
+    place = payments.place_of(db, db.get(Voucher, booked.voucher_id))
+    if payments.refund_came_back(db, booked, f"Die Erstattung mit Karte ist gescheitert ({ref})."):
+        events.event(db, payments.REFUND_FAILED, place, {"voucher": booked.voucher_id, "refund": ref, "status": status,
+                                                         "journal_no": booked.journal_no})
+        report.error(f"Zahlungsdienst: Erstattung {ref} ist «{status}», die Buchung ist aufgehoben (Auftrag "
+                     f"{objects.obj_nr(place)}) – das Geld ist noch bei uns, bitte noch einmal zurückzahlen")
+    return "failed"
 
 
 def _refund_failed(db: Session, refund: dict[str, Any]) -> str:

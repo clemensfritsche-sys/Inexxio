@@ -152,6 +152,9 @@
   heute; Papier und Scan bleiben für immer; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres
   Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
   Reserve; bei Kapitalverlust nur mit dem Bericht des Revisors (OR 725a).
+- **Ohne Wert im Inventar**: Stücke ohne Einkaufspreis und Eigentum anderer («Gehört») stehen je in einem eigenen Abschnitt, mit Menge und Name
+  (`year_paper._unvalued`). Es gilt der Besitzer am 31.12. (`piece_owner.at`); ändert er sich nach dem Entscheid, ist «Lager» noch einmal anzusehen und
+  ein wartendes Papier gilt nicht mehr (`Year.theirs`). Das Inventar einer unterschriebenen Jahresrechnung bleibt wie sie (`_frozen`).
 - **Rückfrage**: stehen Maschinen in den Büchern, die an keinem Stück als Anlage geführt sind, fragt die Jahresrechnung einmal nach
   (`Year.ask`, 409 `ask`, weiter mit `sure`). Die Umsatzabstimmung meldet sich ab CHF 1, Gutschriften mit Vorzeichen.
 - Das erste Geschäftsjahr darf länger sein (`company_settings.first_year_start` · `_end`). Aufgabe

@@ -729,13 +729,28 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
     if why:
         raise Conflict(why, code="reversed" if event.kind in money.REVERSIBLE
                        and event.method != money.ONLINE else "not_reversible")
+    return _offset(db, actor, event, reason.strip())
+
+
+def refund_came_back(db: Session, event: MoneyEvent, reason: str) -> bool:
+    """►► **Eine gebuchte Erstattung ist beim Zahlungsdienst gescheitert** – das Geld ist nicht draussen, also hebt eine
+    Gegenbuchung sie auf, genau einmal (``False``: schon geschehen). ◄◄ Nur der Zahlungsdienst ruft das. Danach steht am
+    Auftrag wieder «Zu viel bezahlt klären» (``_refund_tasks``), und die Karte lässt sich noch einmal erstatten."""
+    locks.xact(db, locks.JOURNAL, event.company_object_id)
+    if db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None:
+        return False
+    _offset(db, None, event, reason)
+    return True
+
+
+def _offset(db: Session, actor: Optional[UserProfile], event: MoneyEvent, reason: str) -> MoneyEvent:
     voucher = db.get(Voucher, event.voucher_id)
     original = db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id).order_by(MoneyLine.id).all()
     rows = [{"code": ln.tax_code, "rate": f"{ln.rate:.2f}", "net": f"{-ln.net:.2f}",
              "tax": f"{-ln.tax:.2f}"} for ln in original]
     # E5b-1: die Gegenbuchung hebt genau auf – derselbe Kurs, dieselben Franken mit umgekehrtem Vorzeichen.
     return _book(db, actor, voucher, kind=money.OFFSET, day=clock.today(), rows=rows,
-                 method=event.method, payer=event.payer_object_id, reason=reason.strip(),
+                 method=event.method, payer=event.payer_object_id, reason=reason,
                  reverses_id=event.id, rate=fx.of_event(event),
                  chf=[(-ln.net_chf, -ln.tax_chf) for ln in original])
 
@@ -746,9 +761,10 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
 
 def online_left(db: Session, voucher: Optional[Voucher]) -> Decimal:
     """Was online mit Karte kam und noch nicht erstattet ist – Zahlungen ``online`` minus Rückzahlungen
-    ``online`` (beides bucht nur der Zahlungsdienst, nie gegengebucht). Den Teil erstattet der Dienst (Z2)."""
-    events = [e for e in events_of(db, voucher) if e.method == money.ONLINE
-              and e.kind in (money.PAYMENT, money.REFUND)]
+    ``online`` (beides bucht nur der Zahlungsdienst). Den Teil erstattet der Dienst (Z2)."""
+    every = events_of(db, voucher)
+    undone = undone_ids(every)                        # eine gescheiterte Erstattung (``refund_came_back``)
+    events = [e for e in every if e.method == money.ONLINE and e.kind in (money.PAYMENT, money.REFUND) and e.id not in undone]
     lines = _lines_by_event(db, events)
     return sum((_gross(lines[e.id]) * (1 if e.kind == money.PAYMENT else -1) for e in events), Decimal(0))
 
@@ -828,7 +844,9 @@ def card_refunded(db: Session, voucher: Optional[Voucher]) -> dict[int, Decimal]
     (Ereignis ``money.refund``) die Zahlung nennt (der Webhook kennt sie über die Kennung ``payment_intent``). ◄◄"""
     if voucher is None:
         return {}
-    events = [e for e in events_of(db, voucher) if e.kind == money.REFUND and e.method == money.ONLINE]
+    every = events_of(db, voucher)
+    undone = undone_ids(every)
+    events = [e for e in every if e.kind == money.REFUND and e.method == money.ONLINE and e.id not in undone]
     if not events:
         return {}
     of = {str(r.get("journal_no")): r.get("payment") for r in _logged_any(db, f"money.{money.REFUND}",
@@ -1052,7 +1070,7 @@ def receipt_left(db: Session, voucher: Optional[Voucher]) -> list[tuple[MoneyEve
     events = events_of(db, voucher)
     undone = {e.reverses_id for e in events if e.reverses_id}
     paid = [e for e in events if e.kind == money.PAYMENT and e.document_id and e.id not in undone]
-    back = [e for e in events if e.kind == money.REFUND and e.credits_id]
+    back = [e for e in events if e.kind == money.REFUND and e.credits_id and e.id not in undone]
     lines = _lines_by_event(db, paid + back)
     out = []
     for e in paid:

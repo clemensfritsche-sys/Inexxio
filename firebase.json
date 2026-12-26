@@ -148,6 +148,24 @@
         ]
       },
       {
+        "source": "/api/v1/public/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300"
+          }
+        ]
+      },
+      {
+        "source": "/api/v1/public/shop/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      },
+      {
         "source": "/@(erp|konto|login|abmelden|dokument){,/**}",
         "headers": [
           {
@@ -173,6 +191,15 @@
             "value": "public, max-age=86400, stale-while-revalidate=604800"
           }
         ]
+      },
+      {
+        "source": "/api/v1/public/device/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "private, no-store"
+          }
+        ]
       }
     ],
     "rewrites": [
@@ -196,6 +223,49 @@
           "serviceId": "inexxio-backend-dev",
           "region": "europe-west6"
         }
+      },
+      {
+        "source": "/feeds/**",
+        "run": {
+          "serviceId": "inexxio-backend-dev",
+          "region": "europe-west6"
+        }
+      },
+      {
+        "source": "/produkte/**",
+        "destination": "/produkte.html"
+      },
+      {
+        "source": "/fr/produits/**",
+        "destination": "/fr/produits.html"
+      },
+      {
+        "source": "/en/products/**",
+        "destination": "/en/products.html"
+      },
+      {
+        "source": "/it/prodotti/**",
+        "destination": "/it/prodotti.html"
+      },
+      {
+        "regex": "^/[1-9][0-9]{8}(?:/.*)?$",
+        "destination": "/geraet.html"
+      },
+      {
+        "source": "/geraet/**",
+        "destination": "/geraet.html"
+      },
+      {
+        "source": "/fr/appareil/**",
+        "destination": "/fr/appareil.html"
+      },
+      {
+        "source": "/en/device/**",
+        "destination": "/en/device.html"
+      },
+      {
+        "source": "/it/apparecchio/**",
+        "destination": "/it/apparecchio.html"
       }
     ]
   }

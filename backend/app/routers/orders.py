@@ -12,9 +12,9 @@ from ..domain import money, order_states
 from ..domain import template as tpl
 from ..models import Document, Order, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.process import OrderIn, OrderOut, OrderPatch, PartyOrderOut, SubOrderOut
+from ..schemas.process import InquiryDraftOut, InquiryLineOut, OrderIn, OrderOut, OrderPatch, PartyOrderOut, SubOrderOut
 from ..services import money as beleg
-from ..services import loops, offers, order_status, orders, record_labels, removals, sites, steps
+from ..services import loops, offers, order_status, orders, record_labels, removals, sites, steps, wishes
 from ..services import order_next  # noqa: F401 – meldet die Aufgaben am Geld und an den Stücken an
 from ..services.objects import version_nr
 
@@ -118,6 +118,14 @@ def _party_order(db: Session, o: Order, state: Optional[str], who: str) -> Party
 def create_order(body: OrderIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Einen Auftrag nach einer freigegebenen Fassung einer Vorlage anlegen – Anlegen ist Freigeben."""
     return view(db, orders.create(db, actor, body.model_dump(exclude_unset=True)))
+
+
+@router.get("/inquiries/{message_id}/order", response_model=InquiryDraftOut)
+def inquiry_draft(message_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Der Entwurf eines Auftrags aus einer Anfrage der Website – Person, Titel, Position; angelegt wird nichts."""
+    d = wishes.draft(db, message_id, user)
+    return InquiryDraftOut(party=d.party, title=d.title, template=d.template, text=d.text,
+                           lines=[InquiryLineOut(text=ln.text, price=ln.price, article=ln.article) for ln in d.lines])
 
 
 @router.get("/orders/{object_id}", response_model=OrderOut)

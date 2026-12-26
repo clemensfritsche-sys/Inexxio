@@ -16,11 +16,13 @@ from urllib.parse import unquote
 #: Der Schlüssel einer Mail in ihrer Adresse (``mail_link.url``).
 _DOCUMENT = re.compile(r"/dokument/?\?(?:[^#\s]*&)?t=([\w-]+)")
 #: Die übrigen Adressen, die handeln: Newsletter (``newsletter._url``) und Anmelden (Firebase, ``login_link``).
-_ACTS = re.compile(r"/newsletter/(?:confirm|unsubscribe)/?\?(?:[^#\s]*&)?t=|oobcode=", re.I)
+#: Dazu «Ihre Bestellung» (``web_orders.page_url``, je Sprache eine Adresse): dort storniert der Kunde.
+_ACTS = re.compile(r"/newsletter/(?:confirm|unsubscribe)/?\?(?:[^#\s]*&)?t=|oobcode=|"
+                   r"/(?:bestellung|commande|order|ordine)/?\?(?:[^#\s]*&)?t=", re.I)
 #: Ein Stück Text, das eine Adresse sein kann. ``\\`` beendet es: im JSON der KI steht dort ``\n``.
 _RUN = re.compile(r"[^\s<>\"'()\[\]\\]+")
 #: Ohne eines dieser Wörter ist ein Stück nie gemeint – so kostet ein langer Text nichts.
-_HINT = re.compile(r"dokument|newsletter|oobcode", re.I)
+_HINT = re.compile(r"dokument|newsletter|oobcode|bestellung|commande|/order|ordine", re.I)
 _START = re.compile(r"https?://|www\.", re.I)
 
 

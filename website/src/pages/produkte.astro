@@ -1,0 +1,129 @@
+---
+/**
+ * ►►► /produkte/<name>-<nummer> – die Seite eines Teils (Projekt Produkte, Stufe 1). ◄◄◄
+ * EINE gebaute Seite für alle Teile: Firebase leitet jede Adresse darunter hierher (firebase.json `rewrites`, je Sprache),
+ * scripts/parts.ts füllt sie aus dem ERP. Die Adresse steht später auch auf dem Schild und bleibt für immer; gefunden
+ * wird das Teil über die Nummer. Aufbau wie der Konfigurator: links das Bild, rechts Name, Preis und die Anfrage.
+ * In der Suche steht sie je Teil (`filled`, nur in der Produktion): scripts/part-index.ts setzt Adresse und Angaben zum Produkt
+ * und nimmt sie heraus, wenn es das Teil nicht gibt.
+ */
+import Base from '../layouts/Base.astro';
+import InquiryForm from '../components/InquiryForm.astro';
+import Icon from '../components/Icon.astro';
+import Model3d from '../components/Model3d.astro';
+import PartBuy from '../components/PartBuy.astro';
+import { t } from '../i18n/t.mjs';
+
+const T = t('ui', {
+  partTitle: 'Ersatzteil',
+  partDescription: 'Ersatzteil von INEXXIO: Bild, Preis und Anfrage auf einer Seite.',
+  partFits: 'Passt zu',
+  partTax: 'inkl. MWST',
+  partNr: 'Art.-Nr.',
+  partEuro: 'EUR {amount} für Kunden im Ausland, ohne MWST und Einfuhrabgaben. Auf Anfrage.',
+  partDevice: 'Für Ihr Gerät {nr}',
+  onRequest: 'Preis auf Anfrage',
+  partForm: 'Teil anfragen.',
+  partHelp: 'Unverbindlich. Nennen Sie uns am besten auch Marke und Typ Ihres Fahrzeugs oder Krans.',
+  partMissing: 'Dieses Teil können wir gerade nicht zeigen.',
+  partMissingText: 'Vielleicht führen wir es nicht mehr. Alle Teile stehen im Katalog, und wir helfen Ihnen gern persönlich.',
+  partCatalog: 'Zum Katalog',
+  partAsk: 'Anfrage stellen',
+  viewFree: 'Bild des Teils',
+  viewSize: 'Bild mit Massen',
+  viewIn: 'Bild eingebaut',
+});
+---
+<Base title={T.partTitle} description={T.partDescription} filled pay>
+  <div class="pd" data-part-page data-on-request={T.onRequest} data-euro={T.partEuro} aria-busy="true">
+    <article class="pd__in" data-part>
+      <div class="pd__stage">
+        <div class="pd__pic"><img data-main alt={T.viewFree} width="1400" height="1050" decoding="async" fetchpriority="high" hidden /><Model3d /></div>
+        <div class="pd__views" data-views data-frei={T.viewFree} data-masse={T.viewSize} data-eingebaut={T.viewIn} hidden>
+          <template><button type="button" class="pd__view" aria-pressed="false"><img alt="" width="96" height="72" decoding="async" /></button></template>
+        </div>
+      </div>
+      <div class="pd__col">
+        <header data-hero>
+          <a class="pd__dev tnum" href="/geraet" data-device data-text={T.partDevice} hidden><Icon name="qr-code" size={16} /> <span></span></a>
+          <h1>{T.partTitle}</h1>
+          <p class="v4-sub" data-sentence hidden></p>
+        </header>
+        <p class="pd__price tnum"><b data-price hidden></b> <small data-tax hidden>{T.partTax}</small></p>
+        <p class="pd__euro tnum" data-euro hidden></p>
+        <dl class="pd__facts">
+          <div data-fits-row hidden><dt>{T.partFits}</dt><dd data-fits></dd></div>
+          <div><dt>{T.partNr}</dt><dd class="tnum" data-number></dd></div>
+        </dl>
+        <PartBuy />
+        <div class="pd__form" id="anfrage">
+          <h2 class="h3">{T.partForm}</h2>
+          <p class="pd__help">{T.partHelp}</p>
+          <input type="hidden" name="part" value="" form="part-form" />
+          <input type="hidden" name="device" value="" form="part-form" />
+          <InquiryForm id="part-form" start={2} />
+        </div>
+      </div>
+    </article>
+    <section class="wrap pd__missing" data-missing hidden>
+      <h2 class="v4-h2">{T.partMissing}</h2>
+      <p class="v4-sub">{T.partMissingText}</p>
+      <p class="pd__ways">
+        <a class="btn btn--primary btn--lg" href="/kontakt">{T.partAsk}</a>
+        <a class="btn btn--lg" href="/fahrzeugtechnik/verschleissteile#katalog">{T.partCatalog} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { initPartPage } from '../scripts/parts';
+  void initPartPage();
+</script>
+
+<style>
+  .pd { min-height: 80svh; padding-bottom: 72px; }
+  .pd__in { transition: opacity var(--t-base) var(--ease); }
+  .pd[aria-busy='true'] .pd__in { opacity: 0; }
+  .pd__pic { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: linear-gradient(180deg, var(--white), var(--paper)); }
+  .pd__pic img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+  .pd__pic img[hidden] { display: none; }
+  .pd__views { display: flex; gap: 8px; padding: 12px 16px 0; }
+  .pd__views[hidden] { display: none; }
+  /* Die Knöpfe entstehen aus der Vorlage im selben Baustein und tragen darum dessen Stil. */
+  .pd__view { width: 96px; height: 72px; padding: 0; overflow: hidden; border: 1px solid var(--field-line); border-radius: var(--r); background: var(--white); cursor: pointer; }
+  .pd__view[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .pd__view:focus-visible { box-shadow: var(--focus-ring); }
+  .pd__view img { width: 100%; height: 100%; object-fit: cover; }
+  .pd__col { max-width: 640px; margin-inline: auto; padding: 28px 16px 0; }
+  .pd h1 { font-weight: 600; font-size: 2rem; line-height: 1.08; overflow-wrap: anywhere; hyphens: auto; }
+  .pd header .v4-sub { margin-top: 12px; }
+  .pd__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 24px; color: var(--ink); }
+  .pd__price b { font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; letter-spacing: var(--tracking-snug); }
+  .pd__price small { font-size: 0.8125rem; color: var(--ink-3); }
+  .pd__euro { margin-top: 6px; font-size: 0.875rem; line-height: 1.45; color: var(--ink-3); }
+  .pd__dev { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 0.9375rem; color: var(--ink-2); }
+  .pd__dev[hidden] { display: none; }
+  .pd__facts { margin: 20px 0 0; border-top: 1px solid var(--line); }
+  .pd__facts > div { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; }
+  .pd__facts > div[hidden] { display: none; }
+  .pd__facts dt { flex: none; width: 88px; color: var(--ink-3); }
+  .pd__facts dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+  .pd__form { margin-top: 48px; scroll-margin-top: 104px; }
+  .pd__help { margin: 4px 0 24px; font-size: 0.9375rem; line-height: 1.45; color: var(--ink-3); }
+  .pd__form :global(.iform__count) { visibility: hidden; }
+  .pd__form :global(.iform__row) { grid-template-columns: minmax(0, 1fr); }
+  .pd__missing { padding-block: 96px; }
+  .pd__ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  @media (min-width: 960px) {
+    .pd__in { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; padding: 0 24px; }
+    .pd__stage { position: sticky; top: 88px; }
+    .pd__pic { height: calc(100svh - 212px); min-height: 380px; width: 100%; aspect-ratio: auto; border-radius: var(--r); }
+    .pd__views { padding: 12px 0 0; }
+    .pd__col { width: 100%; max-width: none; padding: 24px 0 0; }
+    .pd h1 { font-size: 2.5rem; }
+  }
+  @media (min-width: 1200px) {
+    .pd__in { grid-template-columns: minmax(0, 1fr) 408px; gap: 48px; max-width: 1440px; margin: 12px auto 0; }
+  }
+</style>

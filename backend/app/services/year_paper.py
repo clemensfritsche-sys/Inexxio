@@ -13,6 +13,7 @@ from ..domain import year as dy
 from ..domain.errors import Conflict
 from ..models import Document, UserProfile
 from . import a4, assets, documents, legal, objects, sites
+from .inventory import Item
 from .year_close import Year
 
 ZERO = Decimal(0)
@@ -143,6 +144,8 @@ def inventory(y: Year, actor: UserProfile, n: int = 1) -> str:
             rows.append(_row(f"Unterschied: {entry.reason}", entry.amount - (proposal.amount or ZERO)))
         rows.append(_row("Total", entry.amount if entry is not None else ZERO, kind="sum"))
         sections.append(legal.Section(title=dy.ITEMS[key].word, blocks=rows))
+        if key == dy.STOCK:
+            sections += _unvalued(y)
     names: dict[str, list[Block]] = {"Offene Rechnungen von Kunden": [], "Offene Rechnungen von Lieferanten": []}
     sums = dict.fromkeys(names, ZERO)
     for s in book.open_at(y.month):
@@ -161,6 +164,17 @@ def inventory(y: Year, actor: UserProfile, n: int = 1) -> str:
     w = a4.Writing(word="Inventar", title=f"{sites.legal_name(y.company)}, Inventar per {clock.day(y.end)} in CHF" + (f" (Fassung {n})" if n > 1 else ""),
                    day=clock.day(clock.today()), sections=sections)
     return a4.written(w, sender=legal.sender_line(legal.values_of(y.company)), signers=[])
+
+
+def _unvalued(y: Year) -> list[legal.Section]:
+    """Was da ist und keinen Wert trägt: ohne Einkaufspreis, und was anderen gehört – mit Namen."""
+    def line(i: Item, more: str = "") -> Block:
+        parts = [f"{i.rest.normalize():f} {i.unit}".strip(), *([f"Los {i.lot}"] if i.lot else []), *([more] if more else [])]
+        return _row(words_of(f"{i.name}, {', '.join(parts)}", i.object_id))
+    without = [line(i) for i in y.inventory.stock if i.value is None]
+    foreign = [line(i, f"gehört {i.owner}") for i in y.inventory.foreign]
+    return [legal.Section(title=t, blocks=rows) for t, rows in (
+        ("Ohne Einkaufspreis, nicht bewertet", without), ("Eigentum anderer, nicht bewertet", foreign)) if rows]
 
 
 def words_of(text: str, object_id: Optional[int]) -> str:

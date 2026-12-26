@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, LayoutDashboard, Receipt } from 'lucide-react';
+import { ClipboardList, Globe, LayoutDashboard, Receipt } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction, fieldsOf } from '@/lib/use-action';
 import { dayInText, NOTHING } from '@/lib/when';
@@ -80,9 +80,15 @@ export function NewOrder({ initial, proposal, onSaved }: {
   const [belongs, setBelongs] = useState<number | null>(idOf(initial?.belongs_to));
   const [company, setCompany] = useState<number | null>(idOf(initial?.company));
   const deadline = idOf(initial?.deadline);
+  /** Die Anfrage der Website, aus der er entsteht – ihr Text steht hier zum Nachlesen. */
+  const inquiry = idOf(initial?.inquiry);
   const chosen = useQuery({
     queryKey: qk.template(template ?? 0), enabled: template != null,
     queryFn: ({ signal }) => api.template(template!, { signal }), meta: { what: 'Vorlage' },
+  });
+  const asked = useQuery({
+    queryKey: qk.inquiry(inquiry ?? 0), enabled: inquiry != null,
+    queryFn: ({ signal }) => api.inquiryDraft(inquiry!, { signal }), meta: { what: 'Anfrage' },
   });
   const start = chosen.data?.draft?.start as { pieces?: string } | undefined;
   const makes = start?.pieces === 'new';
@@ -91,11 +97,12 @@ export function NewOrder({ initial, proposal, onSaved }: {
   const removals = removalsOut(out);
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
   const missing = [!template && 'Vorlage', !party && 'Person', makes && !article && 'Artikel',
-    makes && !(Number(count) >= 1) && 'Anzahl', from && !piece && 'Gerät', from && !removals.length && 'was ausgebaut wird'].filter(Boolean) as string[];
+    makes && !(Number(count) >= 1) && 'Anzahl', from && !piece && 'Gerät', from && !removals.length && 'was ausgebaut wird',
+    lines.some((l) => !l.price.trim()) && 'Preis'].filter(Boolean) as string[];
   // Artikel, Anzahl, Stück und Gerät gibt es nur mit dem passenden Start – solange die Vorlage lädt, ist das offen.
   const known = !!chosen.data || template == null;
   const last = chosen.data?.versions.at(-1);
-  const lost = leftOver(proposal, ['template', 'party', 'title', 'due', 'deadline', 'business', 'not_before', 'belongs_to', 'company', 'lines', 'currency',
+  const lost = leftOver(proposal, ['template', 'party', 'title', 'due', 'deadline', 'business', 'not_before', 'belongs_to', 'company', 'lines', 'currency', 'inquiry',
     ...(!known || makes ? ['article', 'count'] : []), ...(!known || takes ? ['piece'] : []),
     ...(!known || from ? ['device', 'removals'] : []),
     // Der Auftrag läuft immer nach der jüngsten Fassung.
@@ -107,7 +114,7 @@ export function NewOrder({ initial, proposal, onSaved }: {
       ...(business ? { business: business === 'true' } : {}), not_before: notBefore || null, belongs_to: belongs, company,
       ...(lines.length ? { lines: linesOut(lines) as OrderLines, currency } : {}),
       ...(makes ? { article, count: Number(count) } : {}), ...(takes && piece ? { piece } : {}),
-      ...(from ? { device: piece, removals } : {}), ...(deadline ? { deadline } : {}) }));
+      ...(from ? { device: piece, removals } : {}), ...(deadline ? { deadline } : {}), ...(inquiry ? { inquiry } : {}) }));
   }, (e) => setRefused(fieldsOf(e)));
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -122,7 +129,14 @@ export function NewOrder({ initial, proposal, onSaved }: {
           <ProposalLeft items={lost} missing={missing} />
           {deadline && <Quiet>Für die Frist aus dem Dokument <IdentText text={formatObjectId(deadline)} /> – solange der Auftrag läuft, ruht sie.</Quiet>}
           <TileRow cols="5-7">
-            <DraftOverview title={title} due={due} missing={missing} flow={last?.version_nr ?? null} />
+            <TileStack>
+              <DraftOverview title={title} due={due} missing={missing} flow={last?.version_nr ?? null} />
+              {asked.data && (
+                <Card title="Anfrage" icon={Globe}>
+                  <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{asked.data.text}</div>
+                </Card>
+              )}
+            </TileStack>
             <TileStack>
               <Card title="Auftrag" icon={ClipboardList}>
                 <div className="kt-grid2">

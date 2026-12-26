@@ -226,6 +226,12 @@ class Year:
             p.mark = p.mark or ("" if p.amount is None else str(p.amount))
         return found
 
+    @cached_property
+    def theirs(self) -> str:
+        """Woran man merkt, dass sich das Eigentum anderer im Inventar geändert hat – leer ohne solches."""
+        found = self.inventory.foreign
+        return dy.digest(sorted([i.object_id, i.owner_nr] for i in found))[:16] if found else ""
+
     def _stock(self) -> Proposal:
         rows = [Row(words.joined([i.name, f"{i.rest.normalize():f} {i.unit}".strip(), f"Los {i.lot}" if i.lot else ""]), i.value, i.object_id)
                 for i in self.inventory.stock]
@@ -236,7 +242,7 @@ class Year:
         if doubt:
             gaps.append(f"In den Büchern steht ein Lager von {cur.shown(booked, 'CHF')}, die Stücke im ERP ergeben CHF 0.00. Bitte zählen und mit "
                         "«Ändern» den Wert eintragen – mit 0 wird alles zu Aufwand.")
-        return Proposal(amount, rows, gaps, mark=self._mark(rows, gaps), doubt=doubt)
+        return Proposal(amount, rows, gaps, mark=self._mark(rows, gaps) + (f"-{self.theirs}" if self.theirs else ""), doubt=doubt)
 
     def _wip(self) -> Proposal:
         jobs = [j for j in self.inventory.jobs if f"o{j.order.object_id}" not in self.refs]
@@ -556,6 +562,8 @@ def decide(db: Session, actor: UserProfile, object_id: int, year: int, item: str
         own = value != (proposal.amount if proposal.amount is not None else y.stands(item) or ZERO)
         why = _reason(reason, "Woher ist der Betrag? Ein Satz genügt." if own else None)
         data["proposal"] = None if proposal.amount is None else str(proposal.amount)
+    if item == dy.STOCK and y.theirs:                      # im Entscheid, damit ein älteres Papier nicht mehr gilt
+        data["theirs"] = y.theirs
     _save(y, actor, item, y.entry(item), amount=value, reason=why, data=data)
 
 
@@ -708,9 +716,9 @@ def make_paper(db: Session, actor: UserProfile, object_id: int, year: int, sure:
     if y.ask and not sure:
         raise Conflict(y.ask, code="ask", field="sure")
     n = db.query(Log.id).filter(Log.event == MADE, Log.object_id == y.nr, Log.payload["year"].astext == str(year)).count() + 1
-    year_paper.file(y, actor, "Inventar", year_paper.inventory(y, actor, n), n, STOCK_FIELD, f"books:inventory-{year}-{n}")
+    stock = year_paper.file(y, actor, "Inventar", year_paper.inventory(y, actor, n), n, STOCK_FIELD, f"books:inventory-{year}-{n}")
     doc = year_paper.file(y, actor, "Jahresrechnung", year_paper.accounts(y, actor, n), n, FIELD, f"books:year-{year}-{n}")
-    log.event(db, MADE, y.nr, {"year": year, "document": doc.object_id, "digest": y.digest(), "day": clock.today().isoformat()})
+    log.event(db, MADE, y.nr, {"year": year, "document": doc.object_id, "inventory": stock.object_id, "digest": y.digest(), "day": clock.today().isoformat()})
     return doc
 
 
@@ -798,11 +806,14 @@ def move_problem(db: Session, company: int, move_id: int) -> Optional[str]:
 
 
 def _frozen(db: Session, doc: Document) -> Optional[str]:
-    """►► **Was einmal unterschrieben war, bleibt für immer** – Papier und Scan, auch nach dem Neuöffnen (OR 958f). ◄◄ Dazu der Bericht
-    des Revisors zu einer Genehmigung."""
+    """►► **Was einmal unterschrieben war, bleibt für immer** – Papier und Scan, auch nach dem Neuöffnen (OR 958f). ◄◄ Dazu sein
+    Inventar und der Bericht des Revisors zu einer Genehmigung."""
     nr = str(doc.object_id)
     if db.query(Log.id).filter(Log.event == SIGNED, or_(Log.payload["document"].astext == nr, Log.payload["scan"].astext == nr)).first():
         return "Das ist eine unterschriebene Jahresrechnung – sie bleibt, wie sie ist. Neu öffnen lässt sie sich an der Gesellschaft."
+    made = db.query(Log.payload["document"].astext).filter(Log.event == MADE, Log.payload["inventory"].astext == nr)
+    if db.query(Log.id).filter(Log.event == SIGNED, Log.payload["document"].astext.in_(made)).first():
+        return "Dieses Inventar gehört zu einer unterschriebenen Jahresrechnung – es bleibt, wie es ist."
     if db.query(Log.id).filter(Log.event == APPROVED, Log.payload["review"].astext == nr).first():
         return "Dieser Bericht gehört zu einer genehmigten Jahresrechnung – er bleibt, wie er ist."
     return None
@@ -868,13 +879,13 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int] = 
 
 
 def counting(db: Session, actor: UserProfile, object_id: int, year: int) -> tuple[str, bytes]:
-    """►► **Die Zählliste**: was laut ERP im Lager ist, mit einer leeren Spalte «Gezählt». ◄◄"""
+    """►► **Die Zählliste**: was laut ERP im Lager ist, auch was anderen gehört, mit einer leeren Spalte «Gezählt». ◄◄"""
     from . import vat_package
     policy.require(actor, "costs")
     y = Year(db, sites.require_own(db, object_id), year)
-    raw = vat_package.table(["Stück", "Artikel", "Name", "Los", "Laut ERP", "Einheit", "Wert CHF", "Gezählt", "Bemerkung"], [
+    raw = vat_package.table(["Stück", "Artikel", "Name", "Los", "Laut ERP", "Einheit", "Wert CHF", "Gehört", "Gezählt", "Bemerkung"], [
         [objects.obj_nr(i.object_id), objects.obj_nr(i.article), i.name, i.lot, f"{i.rest.normalize():f}", i.unit,
-         None if i.value is None else f"{i.value:.2f}", None, None] for i in y.inventory.stock])
+         None if i.value is None else f"{i.value:.2f}", i.owner or None, None, None] for i in [*y.inventory.stock, *y.inventory.foreign]])
     return f"Zaehlliste-{year}-{objects.obj_nr(y.nr)}.csv", raw
 
 

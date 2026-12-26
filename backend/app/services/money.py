@@ -232,7 +232,8 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
     account = address_book.BUSINESS if firm is not None else address_book.PRIVATE
     billed = address_book.pick(db, u.id, None, "billing", account)
     shipped = address_book.pick(db, u.id, None, "delivery", account) or billed
-    return {
+    from . import web_orders
+    return web_orders.typed(db, order) or {
         "lines": people.billing_name(u, firm=firm is not None),
         "name": sites.legal_name(firm) if firm is not None else people.name(u),
         "address": address_book.lines(billed),
@@ -642,6 +643,7 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
     problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
                                  zero_reason=line.zero_reason, allowed=choices,
                                  work_place=line.work_place) or extension_problem(db, order, voucher, line)
+    _article(db, line, fields)
     if problem is None:
         from . import finish
         if "claim_piece" in fields:
@@ -650,6 +652,20 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
                                        else clock.today())
     if problem:
         raise Invalid(problem[1], field=problem[0])
+
+
+def _article(db: Session, line: VoucherLine, fields: dict[str, Any]) -> None:
+    """Der Artikel einer Ware – es gibt ihn; wird die Ware zur Arbeit, fällt er weg."""
+    from . import articles
+    if fields.get("article") is not None:
+        if line.kind != vat_place.GOODS:
+            raise Invalid("Einen Artikel trägt nur eine Ware.", field="article")
+        if articles.by_object_id(db, fields["article"]) is None:
+            raise Invalid(f"Einen Artikel {objects.obj_nr(fields['article'])} gibt es nicht.", field="article")
+    if "article" in fields:
+        line.article_object_id = fields["article"]
+    if line.kind != vat_place.GOODS:
+        line.article_object_id = None
 
 
 def _warranty(line: VoucherLine, fields: dict[str, Any]) -> None:
@@ -959,10 +975,13 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "claim_piece": ln.claim_piece_object_id, "problem": problem,
                       "problem_field": (customs[0] if customs and problem == customs[1]
                                         else ext[0] if ext and problem == ext[1] else None)})
-    from . import finish
+    from . import finish, record_labels
     held = finish.line_pieces(db, [ln.id for ln in rows])
-    for out in lines:
-        out["pieces"] = [p.object_id for p in held.get(out["id"], [])]
+    names = record_labels.labels(db, {ln.article_object_id for ln in rows if ln.article_object_id})
+    for out, ln in zip(lines, rows):
+        out["pieces"] = [p.object_id for p in held.get(ln.id, [])]
+        found = names.get(ln.article_object_id) if ln.article_object_id else None
+        out["article"] = {"object_id": ln.article_object_id, "name": found.name if found else ""} if ln.article_object_id else None
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
     kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]
@@ -1004,7 +1023,7 @@ def _iban_why(db: Session, order: Order, voucher: Optional[Voucher], gross: Deci
 #: Was ein Beleg aus einer Wiederholung (E15) von der Wurzel übernimmt – am Beleg und je Position.
 TERMS = ("currency", "language", "due_days", "ownership", "incoterm", "incoterm_place", "assembly")
 COPIED = ("kind", "text", "quantity", "unit", "price", "tax_code", "zero_reason", "work_place", "hs_code", "origin",
-          "customs_value")
+          "customs_value", "article_object_id")
 
 
 def repeat(db: Session, old: Voucher, new: Voucher, rows: list[VoucherLine]) -> None:

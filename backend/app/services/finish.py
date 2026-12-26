@@ -24,6 +24,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
@@ -34,7 +35,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.task_order import Timing
 from ..models import (Article, Order, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
-                      VoucherLinePiece)
+                      VoucherLinePiece, WebOrder)
 from . import objects, pieces, record_labels, tasks
 
 #: Die Aufgabe «Abschliessen» – je Auftrag EINE, solange ein Stück durch (oder gesperrt) und nicht abgeschlossen ist.
@@ -61,9 +62,43 @@ def live_of(db: Session, order: Order) -> dict[Optional[int], dfin.Done]:
     return dfin.live(_as_rows(rows_of(db, order)))
 
 
+def went_out(db: Session, order: Order) -> bool:
+    """Ging aus diesem Auftrag je etwas an den Kunden (nicht zurückgenommen im Sinn von «rückgängig»)? Auch, wenn das Stück
+    später zurückkam."""
+    rows = rows_of(db, order)
+    undone = {r.undoes_id for r in rows}
+    return any(r.outcome == "good" and r.target == "customer" and r.id not in undone for r in rows)
+
+
 def rows_of(db: Session, order: Order) -> list[OrderFinish]:
     """Jeder Eintrag am Schluss dieses Auftrags, der älteste zuerst (auch zurückgenommene)."""
     return list(reading.one("order", "finishes", order.id, lambda ids: _rows(db, ids)))
+
+
+def at_customer(rows: Iterable[OrderFinish]) -> dict[int, OrderFinish]:
+    """►► **Welche Stücke geliefert und nicht zurückgekommen sind** – je Stück der jüngste gültige Schluss «zum Kunden»;
+    eine Rücknahme danach hebt ihn auf. ``rows`` der Reihe nach (``id``). ◄◄"""
+    rows = list(rows)
+    gone = {r.undoes_id for r in rows if r.outcome == "undone"}
+    out: dict[int, OrderFinish] = {}
+    for r in rows:
+        if r.piece_id is None or r.id in gone:
+            continue
+        if r.outcome == "returned":
+            out.pop(r.piece_id, None)
+        elif r.outcome == "good" and r.target == "customer":
+            out[r.piece_id] = r
+    return out
+
+
+def came_back(until: Optional[date] = None) -> Any:
+    """Die Bedingung «dieses Stück kam aus dem Auftrag dieses Belegs zurück» – für Abfragen über ``voucher_line_pieces``
+    mit ``voucher_lines``; ``until``: bis zu diesem Tag."""
+    back = (select(OrderFinish.id).join(Voucher, Voucher.order_id == OrderFinish.order_id)
+            .where(Voucher.id == VoucherLine.voucher_id, OrderFinish.piece_id == VoucherLinePiece.piece_id,
+                   OrderFinish.outcome == "returned")
+            .correlate(VoucherLine, VoucherLinePiece))
+    return (back.where(OrderFinish.day <= until) if until is not None else back).exists()
 
 
 def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
@@ -73,11 +108,7 @@ def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
     if not ids:
         return {}
     rows = db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id).all()
-    gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-    out: dict[int, date] = {}
-    for r in rows:
-        if r.outcome == "good" and r.target == "customer" and r.id not in gone:
-            out[r.piece_id] = r.day
+    out = {p: r.day for p, r in at_customer(rows).items()}
     return out
 
 
@@ -337,11 +368,71 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     return back
 
 
+# ─── Zurückgenommen (Produkte, Stufe 2) ─────────────────────────────────────────────────────────────
+
+def return_problem(db: Session, found: Piece) -> Optional[str]:
+    """►► **Warum dieses Stück nicht zurückgenommen wird** – oder ``None`` (``domain/finish.return_problem``). ◄◄"""
+    return _return_state(db, found)[1]
+
+
+def sold_order(db: Session, found: Piece) -> Optional[int]:
+    """Der Auftrag, mit dem das Stück zuletzt zum Kunden ging – auch nach der Rücknahme (dort steht das Geld)."""
+    row = (db.query(Order.object_id).join(OrderFinish, OrderFinish.order_id == Order.id)
+           .filter(OrderFinish.piece_id == found.id, OrderFinish.outcome == "good", OrderFinish.target == "customer")
+           .order_by(OrderFinish.id.desc()).first())
+    return row[0] if row else None
+
+
+def _return_state(db: Session, found: Piece) -> tuple[Optional[OrderFinish], Optional[str]]:
+    from . import loops, money
+    seen = pieces.seen(db, found)
+    rows = db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id).all()
+    last = at_customer(rows).get(found.id)
+    order = db.get(Order, last.order_id) if last is not None else None
+    placed = on_line(db, [found.id]).get(found.id)
+    unbilled_line = placed is not None and not money.issued(db, placed[1])
+    may_undo = order is not None and placed is None and undo_problem(db, order, last) is None \
+        and money.cancellation_of(db, money.voucher_of(db, order)) is None
+    return last, dfin.return_problem(
+        word=objects.obj_nr(found.object_id), scrapped=seen.state == "scrapped",
+        running=objects.obj_nr(running) if (running := pieces.running_order(db, found.object_id)) else None,
+        ours=pieces.ours(db, [found])[found.id], delivered=last is not None,
+        rented=found.id in loops.rented(db, [found]),
+        undo=objects.obj_nr(order.object_id) if may_undo else None,
+        on_open_line=_where(db, *placed) if unbilled_line else None)
+
+
+def take_back(db: Session, actor: UserProfile, found: Piece, *, reason: Any, blocked: bool,
+              holder: Optional[int] = None, scanned: bool = False) -> OrderFinish:
+    """►►► **«Zurückgenommen»** – ein verkauftes Stück ist wieder bei uns und gehört wieder uns: eine neue Zeile
+    ``returned`` am Auftrag, der es lieferte, der Ort bei uns und, wenn es zuerst geprüft werden soll, die Sperre. Geld
+    fliesst hier keines: die Gutschrift oder Erstattung ist ein eigener Schritt am Auftrag. ◄◄◄"""
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    text = _reason(reason)
+    if text is None:
+        raise Invalid("Warum kommt es zurück? Ein Satz genügt.", field="reason")
+    last, why = _return_state(db, found)
+    if why or last is None:
+        raise Conflict(why or "", code="return", field="piece")
+    order = db.get(Order, last.order_id)
+    to = _holder(db, order, "stock", holder)
+    row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="returned", target="stock", holder_object_id=to,
+                      day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    seen = pieces.seen(db, found)
+    if seen.holder != to:
+        pieces.move(db, actor, found, to, scanned=bool(scanned))
+    if blocked and seen.facts.mark != "blocked":
+        pieces.block(db, actor, found, f"Zurückgenommen: {text}"[:500])
+    return row
+
+
 # ─── Die Position trägt Stücke (S3, R62) ────────────────────────────────────────────────────────────
 
 def on_line(db: Session, piece_ids: Iterable[Optional[int]],
             except_line: Optional[int] = None) -> dict[int, tuple[VoucherLine, Voucher]]:
-    """Je Stück die Position (aktiv, Beleg nicht storniert), auf der es steht."""
+    """Je Stück die Position (aktiv, Beleg nicht storniert, das Stück nicht zurückgenommen), auf der es steht."""
     from ..models import Cancellation
     ids = [i for i in set(piece_ids) if i is not None]
     if not ids:
@@ -350,7 +441,7 @@ def on_line(db: Session, piece_ids: Iterable[Optional[int]],
             .join(VoucherLine, VoucherLine.id == VoucherLinePiece.line_id)
             .join(Voucher, Voucher.id == VoucherLine.voucher_id)
             .filter(VoucherLinePiece.piece_id.in_(ids), VoucherLinePiece.is_active.is_(True),
-                    VoucherLine.is_active.is_(True),
+                    VoucherLine.is_active.is_(True), ~came_back(),
                     ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists()).all())
     return {p: (ln, v) for p, ln, v in rows if ln.id != except_line}
 
@@ -384,6 +475,17 @@ def _sample(db: Session, found: Piece) -> bool:
     return bool(v is not None and (v.content or {}).get("maturity") == "sample")
 
 
+def other_article(db: Session, line: VoucherLine, found: Piece) -> Optional[str]:
+    """Der verkaufte Artikel, wenn das Stück ein anderer ist (sein Nachfolger zählt als derselbe) – sonst ``None``."""
+    if line.article_object_id in (None, found.article_object_id):
+        return None
+    mine = db.query(Article.replaces_object_id).filter(Article.object_id == found.article_object_id).scalar()
+    if mine == line.article_object_id:
+        return None
+    label = record_labels.labels(db, [line.article_object_id]).get(line.article_object_id)
+    return f"«{objects.obj_nr(line.article_object_id)}{f' {label.name}' if label else ''}»"
+
+
 def assign(db: Session, actor: UserProfile, order: Order, line_id: int, piece_nr: int) -> VoucherLinePiece:
     """►►► **Ein Stück auf eine Position** (S3) – gut zum Kunden abgeschlossen in diesem Auftrag, nie gesperrt (T5),
     höchstens auf einer Position, ein Muster nur gratis (R27), die Menge reicht; bis zur Schlussrechnung. ◄◄◄"""
@@ -404,7 +506,7 @@ def assign(db: Session, actor: UserProfile, order: Order, line_id: int, piece_nr
                        field="piece")
     used = sum((_amount(db, line, p) for p in here), Decimal(0))
     why = dfin.line_piece_problem(
-        word=objects.obj_nr(piece_nr), finished_here=done is not None, to_customer=done is not None,
+        word=objects.obj_nr(piece_nr), other_article=other_article(db, line, found), finished_here=done is not None, to_customer=done is not None,
         blocked=pieces.seen(db, found).facts.mark == "blocked" or (done is not None and done.outcome != "good"),
         on_other=_where(db, *other) if other else None, sample=_sample(db, found), line_price=line.price,
         zero_reason=line.zero_reason, room=line.quantity - used, amount=_amount(db, line, found))
@@ -485,7 +587,9 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     from . import piece_release, steps
     open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
     out: list[tasks.Task] = []
-    orders = db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []
+    # Eine Bestellung der Website hat ihre eigene Aufgabe («Bestellung versenden», ``shipping``).
+    web = {o for (o,) in db.query(WebOrder.order_id).filter(WebOrder.order_id.isnot(None))}
+    orders = db.query(Order).filter(Order.id.in_(open_ids - web)).all() if open_ids - web else []
     beleg.expect(orders)
     for order in orders:
         got = steps.load(db, order)
@@ -547,10 +651,13 @@ class Cover:
 
 
 def _extended(db: Session, found: Piece) -> int:
-    """Die verkauften Verlängerungen eines Stücks in Monaten (Positionen auf nicht stornierten Belegen)."""
+    """Die verkauften Verlängerungen eines Stücks in Monaten (Positionen auf nicht stornierten Belegen) – nach einer
+    Rücknahme beginnt es neu."""
     from ..models import Cancellation
+    back = (select(OrderFinish.id).where(OrderFinish.order_id == Voucher.order_id, OrderFinish.piece_id == found.id,
+                                         OrderFinish.outcome == "returned").correlate(Voucher).exists())
     rows = (db.query(VoucherLine.warranty_months).join(Voucher, Voucher.id == VoucherLine.voucher_id)
-            .filter(VoucherLine.warranty_piece_object_id == found.object_id, VoucherLine.is_active.is_(True),
+            .filter(VoucherLine.warranty_piece_object_id == found.object_id, VoucherLine.is_active.is_(True), ~back,
                     ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists()).all())
     return sum(m or 0 for (m,) in rows)
 
@@ -561,9 +668,8 @@ def cover(db: Session, found: Piece) -> Cover:
     Offerte, die Garantie des Artikels plus jede Verlängerung. Nie geliefert: leer. ◄◄"""
     from ..domain import warranty
     from . import loops, money, offers
-    row = (db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id.desc()).all())
-    gone = {r.undoes_id for r in row if r.outcome == "undone"}
-    last = next((r for r in row if r.outcome == "good" and r.target == "customer" and r.id not in gone), None)
+    rows = db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id).all()
+    last = at_customer(rows).get(found.id)
     if last is None:
         return Cover()
     if found.id in loops.rented(db, [found]):

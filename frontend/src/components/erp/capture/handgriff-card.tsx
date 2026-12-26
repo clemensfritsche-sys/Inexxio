@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
 import { areaKey, HANDGRIFF_TAKEN } from '@/lib/feed';
+import { flushOpen, whileOpen } from '@/lib/open-saves';
+import { taken } from '@/lib/take-proposal';
 import { useAction } from '@/lib/use-action';
 import { when, whenTitle } from '@/lib/when';
 import { TileIcon } from '@/components/erp/detail-frame';
@@ -16,7 +18,7 @@ import { ProposalValues } from '@/components/erp/capture/proposal-values';
 import { filledForm, messageOf, missingOf, placeErrors, planOf, proposalOf, rowsOf, spotOf } from '@/lib/proposal';
 import { proposeMoneyForm } from '@/components/erp/order/order-form';
 import { openMessage } from '@/lib/open-message';
-import type { Handgriff } from '@/types';
+import type { Handgriff, Pinned as PinnedOut } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
@@ -35,10 +37,12 @@ import { SEP } from '@/lib/words';
  * den Datensatz, und die Karte dort scrollt sich ins Bild und leuchtet kurz (`want` ↔ `useWanted`).
  * Weist der Server ab, steht sein Satz am Wert, den er meint, und die Karte lädt neu.
  */
-export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
+export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
   h: Handgriff;
   /** Wo die Karte steht: im Gespräch (`talk`) oder am Datensatz (`record`). */
   at?: 'talk' | 'record';
+  /** Der Datensatz, auf dessen Seite sie steht. */
+  record?: number;
   /** Nach einer Handlung – das Gespräch bzw. der Datensatz lädt nach (`lib/feed`). */
   onChanged?: () => void;
   /** Öffnen führt woandershin – das «+» tritt zur Seite. */
@@ -64,14 +68,17 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
       for (const area of ['pins', 'talks'] as const) void qc.invalidateQueries({ queryKey: areaKey(area) });
     });
   };
-  // **Übernehmen kann alles ändern**: erst alles Offene neu holen, dann sagen, dass es geschah –
-  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`). Eine Notiz ändert nur den Verlauf: er
-  // bleibt offen, und sie steht darin.
-  const take = () => act(async () => {
-    await api.runHandgriff(h.id, h.rev ?? 0);
-    await qc.refetchQueries({ type: 'active' });
-    if (!messageOf(h)) window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
-  });
+  // **Übernommen ist es, sobald der Server es sagt** – nicht erst, wenn die Seite nachgeladen hat: das geschieht dahinter,
+  // einmal (`DATA_CHANGED`), und die Ansicht beginnt neu, sobald sie die neuen Werte hat (`lib/detail-fresh`). Getipptes geht
+  // vorher hinaus. Eine Notiz ändert nur den Verlauf: er bleibt offen, und sie steht darin.
+  const take = () => act(() => whileOpen(async () => {
+    await flushOpen();
+    const done = await taken(h);
+    // Bis das Nachladen sie wegnimmt, sagt die Karte «Übernommen».
+    qc.setQueriesData<PinnedOut>({ queryKey: areaKey('pins') },
+      (old) => old && { ...old, handgriffe: old.handgriffe.map((x) => (x.id === h.id ? done : x)) });
+    if (!messageOf(h)) window.dispatchEvent(new CustomEvent(HANDGRIFF_TAKEN, { detail: { objectId: record ?? h.object_id } }));
+  }));
   const toCard = () => { want(h.id); nav?.(h.object_id); };
   const open = () => run(async () => {
     if (plan.act === 'draft' && draft) capture?.openDraft(draft);

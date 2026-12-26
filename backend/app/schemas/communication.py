@@ -174,6 +174,8 @@ class MessageOut(BaseModel):
     overdue: bool = False
     #: Der Zeitpunkt liegt in der Zukunft («geplant»).
     planned: bool = False
+    #: Eine Anfrage der Website, aus der noch kein Auftrag wurde – «Offerte erstellen» (``services/wishes``).
+    offer: bool = False
     #: Eine Mail von uns, die noch nicht hinaus ist (geplant oder Versand gescheitert).
     pending: bool = False
     #: **Nicht gesendet** – Gmail wies sie wiederholt ab, der Versand gab auf

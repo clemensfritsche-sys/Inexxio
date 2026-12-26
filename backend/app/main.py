@@ -4,6 +4,7 @@ import time
 import traceback
 from contextlib import asynccontextmanager
 
+from anyio import to_thread
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,10 +23,10 @@ from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .routers import (
-    access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
+    access, admin, articles, assistant, attachments, auth, communication, contact, device, dictation, documents, erp, feed, legal,
     health, history, internal, mail_rest, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
-    public_documents, site_stats, spam, tasks, templates, timekeeping,
+    public_documents, sales, shop, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
 
@@ -146,9 +147,16 @@ def _check_geoip() -> None:
         report.error("GEOIP table missing – the visitor's country stays unknown (backend/scripts/build_geoip.py)")
 
 
+#: ►► **Jede zugelassene Anfrage bekommt einen Thread** ◄◄ – mehr, als Cloud Run zugleich schickt (``--concurrency 80``). Mit
+#: den üblichen 40 hielten zehn Anfragen alle Verbindungen und warteten auf einen Thread, während 40 in ihren Threads auf eine
+#: Verbindung warteten: 30 Sekunden Stillstand (26.12.2026).
+THREADS = 100
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _startup()      # vor der ersten Anfrage: blockieren darf es hier
+    to_thread.current_default_thread_limiter().total_tokens = THREADS
     yield
 
 
@@ -390,6 +398,12 @@ app.include_router(mcp.router)
 app.include_router(site_stats.router)
 app.include_router(templates.router)
 app.include_router(articles.router)
+app.include_router(sales.router)
+app.include_router(sales.public_router)
+app.include_router(shop.router)
+app.include_router(shop.public_router)
+app.include_router(device.router)
+app.include_router(feed.router)
 app.include_router(pieces.router)
 app.include_router(steps.router)
 app.include_router(planning.router)

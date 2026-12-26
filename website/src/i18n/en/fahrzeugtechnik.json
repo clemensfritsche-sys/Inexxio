@@ -61,7 +61,6 @@
   "Revision oder Trommeltausch – was ist der Unterschied?": "Overhaul or drum replacement – what is the difference?",
   "Bei der Revision überholen wir die bestehende Trommel: Lager, Dichtungen, Laufring, Rollen und Mischspiralen. Beim Tausch kommt eine neue Trommel auf das bestehende Fahrgestell.": "In an overhaul we refurbish the existing drum: bearings, seals, roller track, rollers and mixing spirals. In a replacement a new drum goes onto the existing chassis.",
   "Was kostet ein Trommeltausch?": "What does a drum replacement cost?",
-  "Das hängt von Trommel, Fahrzeug und Zustand ab. Nach der Kontrolle erhalten Sie eine verbindliche Offerte.": "That depends on the drum, the vehicle and its condition. After the check you receive a binding quote.",
   "Auf Bestellung, schnell beschafft.": "To order, sourced quickly.",
   "Verschleissteile am Fahrmischer": "Wear parts on the truck mixer",
   "Wann Rinne, Schurre und Spiralschutz ersetzen?": "When to replace the chute, hopper and spiral protection?",
@@ -122,5 +121,6 @@
   "Sie wählen: abholen oder Einbau": "You choose: collect or fitting",
   "Zeichnung: Fahrmischer, der Trommelantrieb mit Getriebe und Hydraulikmotor ist rot": "Drawing: truck mixer, the drum drive with gearbox and hydraulic motor in red",
   "{{brand.name}} setzt neue Mischtrommeln auf bestehende Fahrgestelle – etwa für {{marks.mixerList}}. Verbindliche Offerte vor jeder Arbeit, und mit der Funktionsgarantie bessern wir auf unsere Kosten nach, wenn etwas nicht wie vereinbart funktioniert – sonst zahlen wir 50 % zurück. Ist die Trommel noch zu retten, überholen wir sie (Trommel-Revision). Am besten im Winter – bei uns in {{address.home}}.": "{{brand.name}} fits new mixer drums onto existing chassis – for example for {{marks.mixerList}}. A binding quote before any work, and with the performance guarantee we put things right at our cost if something doesn't work as agreed – otherwise we refund 50 %. If the drum can still be saved, we overhaul it (drum overhaul). Ideally in winter – at our premises in {{address.home}}.",
-  "Wenn nur die Trommel verschlissen ist und der Rest noch gut ist. Wir prüfen das vorher und beraten Sie ehrlich.": "When only the drum is worn and everything else is still good. We check this beforehand and give you honest advice."
+  "Wenn nur die Trommel verschlissen ist und der Rest noch gut ist. Wir prüfen das vorher und beraten Sie ehrlich.": "When only the drum is worn and everything else is still good. We check this beforehand and give you honest advice.",
+  "Das hängt vor allem davon ab, wie viel Beton Sie laden. Oben auf dieser Seite wählen Sie, was zu Ihrem Fahrmischer passt. Können wir dafür einen Richtpreis nennen, steht er gleich dabei. Verbindlich ist die Offerte nach der Besichtigung.": "It mainly depends on how much concrete you load. At the top of this page, choose what suits your truck mixer. If we can give a guide price for it, it appears right there. Only the quote after the inspection is binding."
 }

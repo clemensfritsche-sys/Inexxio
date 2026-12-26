@@ -563,6 +563,8 @@ class FeeDraft:
     #: Der Kurs (E5b-1) – in CHF ``None``.
     fx: Optional[fx.Fx] = None
     reference: str = ""
+    #: Zur Vergütung die Annullierungsentschädigung (AGB 12.2) – eine zweite Zeile ohne MWST; sonst 0.
+    damages: Decimal = Decimal(0)
     #: Der Saldo nach allen Gutschriften und dieser Gebühr (``_after``) – ein Guthaben der Partei deckt sie.
     after: Optional[money.Balance] = None
 
@@ -614,10 +616,13 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
         # Die Annullierungsentschädigung ist Schadenersatz, keine Leistung: kein Ort, kein Halt.
         beleg.assert_place(db, order, voucher, field="fee.kind", bill=bill)
     code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill))
-    net = _value(data.net, "fee.net")
-    if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
-        raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "
-                      f"(«500.00»).", field="fee.net")
+    net = _fee_amount(data.net, voucher, "Die Stornogebühr", "fee.net")
+    extra = Decimal(0)
+    if (data.damages or "").strip():
+        if data.kind != money.FEE_REMUNERATION:
+            raise Invalid("Die Entschädigung dazu gibt es nur neben einer Vergütung – sonst gehört ihr Betrag ins Feld «Betrag netto».",
+                          field="fee.damages")
+        extra = _fee_amount(data.damages, voucher, "Die Annullierungsentschädigung", "fee.damages")
     problem = money.rate_problem(code, day, day)
     if problem:
         raise Invalid(problem, field="fee.tax_code")
@@ -625,10 +630,18 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     with tongue.speaking(voucher.language):
         text = (data.text or "").strip() or say(money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
                                                 else money.FEE_TEXT)
-    rows = money.split([(code, net)], voucher.currency, day)
+    parts = [(code, net), *([(money.DAMAGES, extra)] if extra else [])]
+    rows = money.split(parts, voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
                     doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day),
-                    reference=invoices.reference_of(data))
+                    reference=invoices.reference_of(data), damages=extra)
+
+
+def _fee_amount(raw: Any, voucher: Voucher, what: str, field: str) -> Decimal:
+    net = _value(raw, field)
+    if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
+        raise Invalid(f"{what} ist ein Betrag netto über 0, auf {voucher.currency} gerundet («500.00»).", field=field)
+    return net
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -661,14 +674,14 @@ FEE_BACK = "Was Sie darüber hinaus bezahlt haben ({amount}), überweisen wir Ih
 
 @beleg.spoken
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
-    """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil über das, was nach dem
+    """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile (mit Entschädigung dazu zwei), Steuer, Total, Zahlteil über das, was nach dem
     Guthaben der Partei bleibt (gedeckt: keiner, statt dessen «Verrechnet mit Ihrer Zahlung»); Faden wie jede
     Rechnung (Auftrag, angenommene Offerte). Als Annullierungsentschädigung ohne Netto, ohne MWST und ohne
     Vermerk (G); die Zeile nennt die Klausel. ◄◄"""
     company = sites.require_own(db, f.order.company_object_id)
     code = f.voucher.currency
-    row = f.rows[0]
-    taxable = money.CODES[row["code"]].taxable
+    taxed = [r for r in f.rows if money.CODES[r["code"]].taxable]
+    lines = [(f.text, f.net), *([(say(money.FEE_KINDS[money.FEE_DAMAGES]), f.damages)] if f.damages else [])]
     facts = [(say("Leistungsdatum"), clock.day(f.doc_date))]
     if f.rest:
         facts.append((say("Zahlbar bis"), clock.day(f.doc_date + timedelta(days=f.voucher.due_days))))
@@ -677,10 +690,10 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     facts += invoices.reference_line(f.reference)
     doc = a4.Doc(word=say(invoices.ART), number=number_ or say(invoices.NO_NUMBER), to=beleg.addressee(f.bill),
                  day=clock.day(f.doc_date), refs=invoices.thread_of(db, f.order, f.voucher), facts=facts,
-                 lines=[a4.Line(qty="1", name=f.text, sub="", price=invoices._shown(f.net, code),
-                                amount=invoices._shown(f.net, code))],
+                 lines=[a4.Line(qty="1", name=name, sub="", price=invoices._shown(net, code), amount=invoices._shown(net, code))
+                        for name, net in lines],
                  currency=code,
-                 sums=[(say("Netto"), invoices._shown(row["net"], code)), invoices.tax_line(row, code)] if taxable else [],
+                 sums=[(say("Netto"), invoices._shown(f.net + f.damages, code)), *(invoices.tax_line(r, code) for r in taxed)] if taxed else [],
                  notes=invoices.law_notes(f.rows) + invoices.rate_notes(f.voucher, f.fx, f.rows)
                  + ([say(FEE_BACK, amount=f"{code} {cur.shown(f.back, code)}")] if f.back > money.TOLERANCE else []),
                  total=invoices._shown(f.gross, code),

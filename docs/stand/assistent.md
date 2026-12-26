@@ -54,7 +54,8 @@
   ein Dokument ist. Was die Person nicht darf, wird nie eine Karte. **Derselbe Vorschlag noch einmal** (die Antwort kam nicht an)
   ist derselbe, mit seiner Nummer. Er steht nur an einem Datensatz, den es gibt (`handgriff.target_of`, beim Dokument an
   dem, an dem es hängen soll). **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
-  `ix_log_handgriff_done`), ganz oder gar nicht. **Kein Vorschlag wartet auf einen
+  `ix_log_handgriff_done`), ganz oder gar nicht. Die Karte sagt «Übernommen», sobald der Server gebucht hat; die Seite
+  lädt dahinter einmal nach. Ohne klare Antwort sieht sie nach, wie der Vorschlag steht (`lib/take-proposal`). **Kein Vorschlag wartet auf einen
   anderen**: was zusammengehört, ist einer. **Ändern statt ersetzen** (`handgriff.change`, Ereignis
   `handgriff.changed`, Werkzeug `aendern`): dieselbe
   Nummer, dieselbe Handlung, neuer Probelauf; geht er nicht, bleibt der alte Stand; betrifft er danach einen anderen

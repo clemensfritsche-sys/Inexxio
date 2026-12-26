@@ -189,6 +189,8 @@ def clean_data(raw: dict[str, Any]) -> dict[str, Any]:
     if out["lifts"] and not out["hand"] and cap < HEAVY_KG and nm is None:
         raise Invalid("Das Kippmoment fehlt: ab 40'000 Nm braucht es eine Überlastsicherung.", field="moment_nm")
     out |= {"capacity_kg": str(cap) if out["lifts"] else None, "moment_nm": str(nm) if out["lifts"] and nm else None}
+    if (mass := number(raw.get("mass_kg"), "mass_kg")) is not None:
+        out["mass_kg"] = str(mass)
     acts = raw.get("acts") or []
     if not isinstance(acts, list) or any(a not in ACTS for a in acts):
         raise Invalid(f"Weitere Vorschriften sind: {either(ACTS)}.", field="acts")

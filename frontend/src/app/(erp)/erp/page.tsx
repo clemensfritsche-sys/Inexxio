@@ -263,7 +263,7 @@ export default function ErpPage() {
   };
   const captureActions: CaptureActions = {
     openDraft: (d) => void openDraft(d),
-    startOrder: (values) => startCreate('order', { record: values }),
+    startOrder: (values, lines) => startCreate('order', { record: values, ...(lines ? { proposal: { body: { lines }, values: [] } } : {}) }),
   };
   const select = (s: { type: ErpRecordType; objectId: number | null }) => {
     setCreating(null);

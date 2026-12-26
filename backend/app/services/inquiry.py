@@ -23,6 +23,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Optional
 
@@ -31,8 +32,9 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from . import phone as tel
 from ..domain import communication as dc
+from ..domain.number import grouped
 from ..models import Message
-from . import attachments, auto_mail, mail_layout, mailbox, outbox, people, sites
+from . import attachments, auto_mail, mail_layout, mailbox, objects, outbox, people, sites
 from .communication import write
 
 #: Das Vokabular der Website (``website/src/config``, generiert von
@@ -106,6 +108,14 @@ class Inquiry:
     #: Das Häkchen «Post von INEXXIO» – eine Bitte, noch keine Anmeldung: angemeldet
     #: ist erst, wer in der Eingangsbestätigung klickt (Double Opt-in).
     newsletter: bool = False
+    #: Der Platz im Verkauf, den die Wahl trifft (``services/sales``) – daraus der Richtpreis von heute.
+    place: str = ""
+    #: Das Teil, von dessen Seite die Anfrage kommt (Artikelnummer).
+    part: Optional[int] = None
+    #: Das Gerät, dessen Schild gescannt war: «Nummer-Code», wie es die Seite schickt.
+    device: str = ""
+    #: Was gewählt war, als Schlüssel (``messages.wish``) – daraus wird der Entwurf der Offerte (``services/wishes``).
+    wish: dict = field(default_factory=dict)
     #: Die Sprache der Seite – in ihr antworten Meldungen und Bestätigung (``words``).
     lang: str = "de"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -127,6 +137,54 @@ def clean(raw: object, multiline: bool = False) -> str:
     if not multiline:
         text = " ".join(text.split())
     return text.strip()
+
+
+#: ►►► **Die Produkte mit Wahl** (``website/src/config/products.mjs``, generiert). ◄◄◄ Der Browser schickt nur Schlüssel
+#: (``product``, ``choice_<Frage>``); die Wörter setzt der Server, auf Deutsch, was immer die Sprache der Seite ist.
+PRODUCTS: dict = json.loads(
+    (Path(__file__).resolve().parent.parent / "assets" / "website_products.json").read_text("utf-8")
+)
+UNSURE = "unsure"
+
+
+def read_choice(form: dict[str, object]) -> tuple[str, str, dict]:
+    """Was jemand zusammengestellt hat: die Zeilen für die Nachricht, der Platz im Verkauf und die Schlüssel (``wish``). Alles leer, solange
+    nichts gewählt ist. Unbekanntes fällt still weg – daran scheitert nie eine Anfrage."""
+    product = PRODUCTS["products"].get(clean(form.get("product")))
+    if product is None:
+        return "", "", {}
+    lines, place, custom, chosen = [], "", False, {}
+    for question in product["questions"]:
+        given = clean(form.get(f"choice_{question['id']}"))
+        option = next((o for o in question["options"] if o["id"] == given), None)
+        if option is None and given != UNSURE:
+            continue
+        lines.append(f"{question['short']}: {option['title'] if option else PRODUCTS['unsure']}")
+        chosen[question["id"]] = given
+        place = (option or {}).get("place", place)
+        custom = custom or bool((option or {}).get("custom"))
+    if not lines:
+        return "", "", {}
+    return "\n".join([product["name"], *lines]), ("" if custom else place), {"product": clean(form.get("product")), "choice": chosen}
+
+
+def with_price(db: Session, inq: Inquiry) -> None:
+    """Den Richtpreis, den die Website zu dieser Wahl zeigt, in die Nachricht – so steht er auch morgen noch da; dazu das
+    Gerät, wenn Nummer und Code vom Schild zusammenpassen. Die Anfrage steht dann im Verlauf dieses Stücks."""
+    from . import device, sales
+    unit = device.match_ref(db, inq.device) if inq.device else None
+    if unit is not None:
+        inq.wish["device"] = unit.object_id
+        inq.message += f"\nGerät: {objects.obj_nr(unit.object_id)} {device.name_of(db, unit, 'de')}"
+    part = sales.part(db, inq.part) if inq.part else None
+    if part:
+        price = f"CHF {grouped(part.price)}" if part.price is not None else "auf Anfrage"
+        if part.price is not None:
+            inq.wish["price"] = str(part.price)
+        inq.message += f"\n{part.name}\nPreis auf der Website: {price}"
+    span = sales.spans(db).get(inq.place) if inq.place else None
+    if span:
+        inq.message += f"\nRichtpreis auf der Website: CHF {grouped(span.low.quantize(Decimal(1)))} bis {grouped(span.high.quantize(Decimal(1)))}"
 
 
 def _check_fields(values: dict[str, str], errors: dict[str, str], msg: dict[str, str] = MSG) -> None:
@@ -182,12 +240,26 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
     errors: dict[str, str] = {}
     values = {name: clean(form.get(name), multiline=(name == "message")) for name in FIELDS}
     _check_fields(values, errors, msg)
+    choice, place, wish = read_choice(form)
+    nr = clean(form.get("part"))
+    part = int(nr) if re.fullmatch(r"[1-9][0-9]{8}", nr) else None
+    if part:                # Name und Preis kommen aus dem ERP dazu (``with_price``), die Nummer steht in jedem Fall da
+        choice, wish = f"Teil: Artikel {objects.obj_nr(part)}", {"part": part}
+    if choice:              # die Wahl IST das Anliegen – der Text dazu ist freiwillig
+        if not values["message"]:
+            errors.pop("message", None)
+        values["message"] = "\n\n".join(x for x in (values["message"], choice) if x)
+    ref = clean(form.get("device"))[:20]
+    if ref and not values["message"] and not choice:      # vom Schild aus: das Gerät genügt als Anliegen
+        errors.pop("message", None)
+        values["message"] = "Bitte melden Sie sich."
     photos = _photos(files, errors, msg)
     source = clean(form.get("source")).lower()
     inq = Inquiry(name=values["name"], email=values["email"].lower(), message=values["message"],
                   phone=tel.tidy(values["phone"]) or "", company=values["company"],
                   source=source if SOURCE_RE.match(source) else "/kontakt",
-                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), lang=lang)
+                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part,
+                  device=ref, wish=wish, lang=lang)
     return inq, errors
 
 
@@ -231,8 +303,8 @@ def record(db: Session, inq: Inquiry, country: Optional[str], *,
     files = store_photos(db, inq) if files is None else files
     msg = Message(sender_object_id=person, channel=dc.company(firm.object_id),
                   subject=SUBJECT, body=_body(inq), at=clock.utcnow(),
-                  created_by=None, attachments=files or None, inbound=True)
-    write(db, msg, {"to": [], "cc": [], "bcc": [], "about": []})
+                  created_by=None, attachments=files or None, inbound=True, wish=inq.wish)
+    write(db, msg, {"to": [], "cc": [], "bcc": [], "about": [inq.wish["device"]] if inq.wish.get("device") else []})
     db.flush()
     return msg
 

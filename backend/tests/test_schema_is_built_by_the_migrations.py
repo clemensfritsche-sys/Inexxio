@@ -147,6 +147,8 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 PENDING_DROP: set[str] = {
     # Wo eine Mail liegt, steht je Postfach in ``message_copies`` (Mapping weg mit Migration 274).
     "messages.gmail_id", "messages.thread_id", "messages.read_marked",
+    # «Gehört» steht mit Tag in ``piece_owners`` (Mapping weg mit Migration 296).
+    "pieces.owner_object_id",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).

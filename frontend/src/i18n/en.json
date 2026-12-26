@@ -103,6 +103,7 @@
   "Lieferadresse hinzufügen": "Add delivery address",
   "Rechnungs-E-Mail": "Billing email",
   "Zu diesem Standort wurde keine Adresse gefunden.": "No address found for this location.",
+  "Diese Adresse liess sich nicht übernehmen. Bitte einen Vorschlag wählen oder manuell erfassen.": "This address could not be used. Please choose a suggestion or enter it manually.",
   "Standort nicht verfügbar – bitte im Browser freigeben.": "Location unavailable – please allow it in your browser.",
   "Stattdessen suchen": "Search instead",
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Address search unavailable (Google «Places API» not enabled) – please enter it manually.",

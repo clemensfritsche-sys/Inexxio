@@ -79,7 +79,7 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
                "version_confirmations",
                # Neubau E9: das Stück, sein Ort, seine Sperre (R6, R7, R13) – Tatsachen, nie geändert
-               "pieces", "piece_moves", "piece_marks",
+               "pieces", "piece_moves", "piece_marks", "piece_owners",
                # Neubau E10a: was an einem Schritt geschah (R29, R36) und jedes «Nehmen» (R50)
                "step_facts", "task_takes",
                # Neubau E11: die Antworten auf Prüfpunkte (R30) und die Abweichungen mit ihren Entscheiden (R38)
@@ -226,12 +226,17 @@ OBJECT: dict[str, str | None] = {
     "templates": _own("object_id"),
     "versions": _own("thing_object_id"),
     "articles": _own("object_id"),
+    "article_sales": _own("article_object_id"),
+    # Bis zur Zahlung hängt der Bestellzettel am Artikel, danach an seinem Auftrag.
+    "web_orders": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
+                   "($1->>'article_object_id')::bigint)"),
     "version_confirmations": ("SELECT thing_object_id FROM versions WHERE id = ($1->>'version_id')::bigint"),
     "orders": _own("object_id"),
     "pieces": _own("object_id"),
     "piece_moves": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "conformity_entries": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "piece_marks": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "piece_owners": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "order_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     # Neubau E10a (Migration 235): der Schritt steht am Auftrag, das «Nehmen» an der Person.
     "step_facts": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
@@ -337,12 +342,15 @@ TABLE_WORDS: dict[str, str] = {
     "templates": "Vorlage",
     "versions": "Fassung",
     "articles": "Artikel",
+    "article_sales": "Verkauf",
+    "web_orders": "Bestellung der Website",
     "version_confirmations": "Bestätigung einer Fassung",
     "orders": "Auftrag",
     "pieces": "Stück",
     "piece_moves": "Ort eines Stücks",
     "conformity_entries": "Mappe zur Konformität",
     "piece_marks": "Sperre eines Stücks",
+    "piece_owners": "Besitzer eines Stücks",
     "order_pieces": "Stück im Auftrag",
     "step_facts": "Schritt",
     "task_takes": "Aufgabe genommen",

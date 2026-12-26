@@ -2,15 +2,15 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { ArrowRightLeft, Ban, Box, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Trash2, Undo2, Unlock, X } from 'lucide-react';
+import { api, ApiError, type PieceUpdate } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { fieldOf, refusalOf, useAction, type Refusal } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { printHtml } from '@/lib/print-paper';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { joined, SEP } from '@/lib/words';
-import { NOTHING, day, formatWhen } from '@/lib/when';
+import { NOTHING, day, formatWhen, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
@@ -24,13 +24,13 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
 import { PieceOverview, useConformity } from './piece-overview';
-import { findHolder, pieceStatus } from './piece-ui';
+import { findHolder, findParty, pieceStatus } from './piece-ui';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
 
@@ -98,6 +98,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
             </TileStack>
           </TileRow>
           <TodoTiles items={todo} />
+          {piece.may_return && <Returned piece={piece} onChanged={put} />}
           <PieceCard piece={piece} onChanged={put} />
           <div className={wide ? 'erp-tilerow is-fit is-wide' : 'erp-tilerow is-fit'}>
             <PieceConformityCard piece={piece.object_id} name={piece.name} />
@@ -106,6 +107,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Links piece={piece} />
               </Card>
             )}
+            {piece.state !== 'scrapped' && <Plates piece={piece} />}
             {isAdmin && <PieceAssetCard piece={piece.object_id} />}
           </div>
           <HistoryCard objectId={piece.object_id} />
@@ -119,7 +121,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
 function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [name, setName] = useState(piece.designation ?? '');
   const { status, errorMsg } = useAutosaveValue(name, async (v) => {
-    onChanged(await api.namePiece(piece.object_id, v.trim() || null));
+    onChanged(await api.updatePiece(piece.object_id, { designation: v.trim() || null }));
   }, piece.object_id);
   return (
     <Card title="Stück" icon={Box} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
@@ -129,7 +131,85 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
             info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
         </div>
       )}
+      {piece.may_own && <Owner piece={piece} onChanged={onChanged} />}
       <Facts piece={piece} />
+    </Card>
+  );
+}
+
+/** **Wem es gehört, und seit wann** – leer ist uns; gesetzt, wenn Teile oder eine Maschine von jemand anderem bei uns liegen. Das
+ *  Inventar per 31.12. nennt den Besitzer jenes Tages; ist es schon unterschrieben, fragt der Server nach. */
+function Owner({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const { busy, run } = useAction('Nicht gespeichert.');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const [asked, setAsked] = useState<PieceUpdate | null>(null);
+  const save = (body: PieceUpdate) => {
+    setRefusal(null);
+    setAsked(null);
+    void run(async () => onChanged(await api.updatePiece(piece.object_id, body)), (e) => {
+      setRefusal(refusalOf(e, 'Nicht gespeichert.'));
+      if (fieldOf(e) === 'sure') setAsked(body);
+    });
+  };
+  const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
+  const owner = piece.belongs?.object_id ?? null;
+  // Nach einem Verkauf gilt nur ein früherer Tag: der Besitzer geht erst mit ihm hinaus.
+  const [draft, setDraft] = useState<number | null | undefined>(undefined);
+  const chosen = draft === undefined ? owner : draft;
+  return (
+    <div style={{ maxWidth: 520, marginTop: 16, display: 'grid', gap: 8 }}>
+      <ObjectSelect label={piece.gone ? 'Gehörte vorher' : 'Gehört'} value={chosen} find={findParty} kind="object"
+        placeholder="Leer = uns" emptyOption="Uns" error={at('owner') ?? undefined}
+        onChange={(next) => (piece.gone ? setDraft(next) : save({ owner: next }))} />
+      {(piece.belongs_since || chosen !== null) && (
+        <DayField name="since" label="Seit" value={piece.belongs_since ?? ''} max={today()} error={at('since')}
+          info="Der Tag, ab dem Nutzen und Gefahr übergingen, nicht der Tag der Rechnung. Das Inventar per 31.12. nennt den Besitzer jenes Tages."
+          onChange={(since) => { if (since) save({ owner: chosen, since }); }} />
+      )}
+      {asked && refusal && (
+        <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+          <Quiet>{refusal.msg}</Quiet>
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={() => save({ ...asked, sure: true })}>Trotzdem eintragen</button>
+        </div>
+      )}
+      {refusal && !['owner', 'since', 'sure'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      <Quiet>Nur, wenn es jemand anderem gehört und bei uns liegt. Dann zählt es nicht zum Bestand und steht im Inventar ohne Wert. Abgeteilte Stücke haben ihre eigene Angabe.</Quiet>
+    </div>
+  );
+}
+
+/** ►► **Schild und Geräteseite** (Produkte, Stufe 3) ◄◄ – was der QR öffnet, die Anleitung dazu, und die Schilder zum Drucken.
+ *  Ein Schild, dem etwas fehlt, sagt was: gedruckt wird nie eines mit Lücke. */
+function Plates({ piece }: { piece: Piece }) {
+  const list = useQuery({
+    queryKey: qk.piecePlates(piece.object_id),
+    queryFn: ({ signal }) => api.piecePlates(piece.object_id, { signal }),
+    meta: { what: 'Schilder' },
+  }).data ?? [];
+  const { busy, error, run } = useAction('Schild nicht gedruckt.');
+  return (
+    <Card title="Schild und Geräteseite" icon={QrCode} jump="Schild" anchor="schild"
+      info="Der QR auf Schild und Etikett öffnet die Geräteseite: anrufen, Teil finden, Anleitung lesen. Die sechs Zeichen dahinter kennt nur, wer davor steht.">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <a className="erp-actbtn erp-actbtn-neutral" style={{ alignSelf: 'flex-start' }} href={piece.tag} target="_blank" rel="noreferrer">
+          <ExternalLink size={14} /> Geräteseite öffnen</a>
+        <DocumentField value={piece.manual?.object_id ?? null} label="Anleitung" field="Anleitung" required={false}
+          target={{ object_id: piece.object_id, field: 'device.manual', extra: {}, label: 'Stück' }} />
+        <Quiet>Leer = die Anleitung aus der Mappe, sonst die vom Artikel.</Quiet>
+        {list.map((p) => (
+          <div key={p.kind} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg-1)' }}>{p.name} <span className="ix-tnum" style={{ fontWeight: 400, color: 'var(--fg-3)' }}>{p.size}</span></div>
+              <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>{p.problem ?? p.use}</div>
+            </div>
+            {!p.problem && (
+              <ActionButton icon={Printer} label={`${p.name} drucken`} disabled={busy}
+                onClick={() => void run(async () => printHtml(await api.piecePlate(piece.object_id, p.kind)))} />
+            )}
+          </div>
+        ))}
+        {error && <ErrorText msg={error} />}
+      </div>
     </Card>
   );
 }
@@ -156,8 +236,10 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label="Herkunft" value={[origin, piece.reason].filter(Boolean).join(SEP)} />
       <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
         value={piece.party ? <span><ObjId value={piece.party.object_id} /> {piece.party.name}</span> : NOTHING} />
-      <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
-        autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
+      {(!piece.may_own || piece.gone) && (
+        <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
+          autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
+      )}
       <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
       <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
         autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
@@ -321,6 +403,33 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
           {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
         </>
       )}
+      {act.error && <ErrorText msg={act.error} />}
+    </Card>
+  );
+}
+
+/**
+ * ►► **Zurückgenommen** – der Kunde gab ein geliefertes Stück zurück. ◄◄ Ab jetzt gehört es wieder uns und liegt bei uns; gut
+ * zum Verkaufen oder gesperrt, entscheidet der Mensch. Das Geld geht getrennt zurück (Gutschrift am Auftrag).
+ */
+function Returned({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht zurückgenommen.');
+  const go = (blocked: boolean) => void act.run(async () => {
+    onChanged(await api.returnPiece(piece.object_id, { reason: reason.trim(), blocked, scanned: false }));
+  });
+  return (
+    <Card title="Zurückgenommen?" icon={Undo2} jump="Zurück" anchor="zurueck"
+      info="Der Kunde gab das Stück zurück. Es gehört danach wieder uns. Das Geld geht getrennt zurück: Gutschrift am Auftrag.">
+      {piece.sold_order != null && <Quiet>Geliefert mit Auftrag <ObjId value={piece.sold_order.object_id} label={piece.sold_order.name} /></Quiet>}
+      <Field name="reason" label="Warum kam es zurück?" value={reason} onChange={setReason} maxLength={500} required
+        info="Steht mit Ihrem Namen im Verlauf." />
+      <Steady>
+        <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ActionButton icon={Undo2} label="Zurück, gut" worded tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()} onClick={() => go(false)} />
+          <ActionButton icon={Ban} label="Zurück, gesperrt" worded height={ACT_H.main} disabled={act.busy || !reason.trim()} onClick={() => go(true)} />
+        </div>
+      </Steady>
       {act.error && <ErrorText msg={act.error} />}
     </Card>
   );

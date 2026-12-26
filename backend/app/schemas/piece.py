@@ -10,6 +10,8 @@ from ..domain import piece as dp
 from .common import NamedRef
 
 _NR = "Objektnummer (9-stellig)"
+_OWNER = (f"{_NR} der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines "
+          "anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.")
 _DESIGNATION = ("Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf "
                 "Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz.")
 
@@ -41,10 +43,26 @@ class PieceIn(BaseModel):
     reason: Optional[str] = Field(None, max_length=500, description="Bei «gefunden» Pflicht, z. B. «Anfangsbestand».")
     designation: Optional[str] = Field(None, max_length=dp.DESIGNATION_MAX, description=(
         f"{_DESIGNATION} Nur bei einem einzigen Stück."))
+    owner: Optional[int] = Field(None, description=_OWNER)
 
 
 class PieceNameIn(BaseModel):
-    designation: Optional[str] = Field(max_length=dp.DESIGNATION_MAX, description=f"{_DESIGNATION} Leer = keine.")
+    """Was sich an einem Stück ändern lässt – was fehlt, bleibt."""
+    designation: Optional[str] = Field(None, max_length=dp.DESIGNATION_MAX, description=f"{_DESIGNATION} Leer = keine.")
+    owner: Optional[int] = Field(None, description=_OWNER)
+    since: Optional[date] = Field(None, description=(
+        "Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. "
+        "Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages."))
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.")
+
+
+class PlateOut(BaseModel):
+    """Ein Schild zum Stück."""
+    kind: str = Field(description="machine Maschine, gripper Greifer, component Bauteil, service Betreuung.")
+    name: str = Field(description="Wie das Schild heisst.")
+    use: str = Field(description="Wofür es ist.")
+    size: str = Field(description="Breite und Höhe.")
+    problem: Optional[str] = Field(description="Was noch fehlt, bis es sich drucken lässt; leer = es geht.")
 
 
 class MoveIn(BaseModel):
@@ -53,6 +71,16 @@ class MoveIn(BaseModel):
     reason: Optional[str] = Field(None, max_length=500, description=(
         "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld "
         "offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."))
+
+
+class ReturnIn(BaseModel):
+    """Ein verkauftes Stück zurücknehmen."""
+    reason: str = Field(min_length=1, max_length=500, description="Warum es zurückkommt (1–500 Zeichen).")
+    blocked: bool = Field(description=(
+        "true: zuerst prüfen, das Stück ist gesperrt | false: in Ordnung, es ist sofort wieder frei und verkäuflich."))
+    holder: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
+        f"{_NR} des Lagerplatzes (ein Stück bei uns); leer = unsere Gesellschaft."))
+    scanned: bool = Field(False, description="Das Stück wurde eben gescannt.")
 
 
 class ReasonIn(BaseModel):
@@ -106,7 +134,14 @@ class PieceOut(PieceRow):
     chain: list[NamedRef] = Field(description="Die Kette der Halter, vom direkten bis zur Person oder Firma.")
     company: Optional[NamedRef] = None
     party: Optional[NamedRef] = Field(None, description="Lieferant bzw. Kunde.")
-    owner: Optional[NamedRef] = Field(None, description="Wem es gehört (R15): uns bzw. dem Kunden.")
+    owner: Optional[NamedRef] = Field(None, description="Wem es gehört (R15): uns, dem Kunden oder jemand anderem («Gehört»).")
+    foreign: bool = Field(False, description="Gehört es jemand anderem, obwohl wir es verkaufen oder brauchen dürfen? Es zählt nicht zum Bestand.")
+    may_own: bool = Field(False, description="Lässt sich «Gehört» hier setzen? Nicht bei Ware vom Kunden und Gekauftem.")
+    belongs: Optional[NamedRef] = Field(None, description="Was bei «Gehört» eingetragen ist; leer = uns. Nach einem Verkauf: wem es vorher gehörte.")
+    belongs_since: Optional[date] = Field(None, description="Seit wann es dem bei «Gehört» gehört (oder wieder uns); leer = es gehörte immer uns.")
+    gone: bool = Field(False, description="Verkauft oder verschrottet: dann lässt sich nur noch ändern, wem es vorher gehörte.")
+    manual: Optional[NamedRef] = Field(None, description="Die eigene Anleitung dieses Stücks für die Geräteseite; leer = aus der Mappe oder vom Artikel.")
+    tag: str = Field(description="Was der QR auf Schild und Etikett öffnet: die Geräteseite mit Nummer und Code.")
     order: Optional[NamedRef] = Field(None, description="Der laufende Auftrag, in dem es steckt.")
     reason: Optional[str] = Field(None, description="Der Grund des Entstehens (bei «gefunden»).")
     mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre bzw. des Verschrottens.")
@@ -126,6 +161,8 @@ class PieceOut(PieceRow):
         "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
     release_note: Optional[str] = Field(None, description=(
         "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
+    may_return: bool = Field(False, description="Verkauft und geliefert – es lässt sich zurücknehmen.")
+    sold_order: Optional[NamedRef] = Field(None, description="Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift.")
     may_scrap: bool = False
     scrap_problem: Optional[str] = Field(None, description="Warum (noch) nicht verschrotten – Tor T12.")
     may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")

@@ -141,6 +141,12 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 
 ## E4 – Offerte, Zusage, Anzahlung, Schlussrechnung
 
+- **Aus einer Anfrage der Website** (`services/wishes`): «Offerte erstellen» an der Nachricht öffnet den Entwurf des Auftrags mit
+  Person, Titel, Vorlage und Position (`GET /erp/inquiries/{id}/order`); die Anfrage steht daneben. Die Wahl hält `messages.wish`
+  (Schlüssel; `{}` = nur Text), die Wörter der Position `offers` in `website/src/config/products.mjs`. Ein Teil bringt den Preis, den
+  der Kunde sah, netto; **aus einem Richtpreis wird nie ein Preis**, das Feld bleibt leer und «Anlegen» wartet. Vorlage: die zuletzt für
+  eine solche Anfrage gewählte, sonst die einzige mit Offerte, sonst wählt der Mensch. `OrderIn.inquiry` hängt die Anfrage
+  samt Fotos an den Auftrag, **je Anfrage genau einer** (Sperre `locks.INQUIRY`).
 - **Hat die Partei keine E-Mail**, sagt der Server keinen Mailtext (`MoneyOut.mail` und `receipt_mail` leer): dann ist «Ohne Mail stellen»
   der eine schwarze Knopf, die Seite des Papiers bietet nur «Von Hand übergeben» (`unsent_by_mail`), und die Offerte nennt keinen Link,
   sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Die Zusage erfasst das Büro.
@@ -164,7 +170,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 
 - Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**:
   Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem`
-  ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –;
+  ↔ `assert_fee`, `cancellations.fee_kind`); zur Vergütung kommt auf Wunsch die Entschädigung als zweite Zeile ohne MWST auf dieselbe Rechnung
+  (`fee.damages`, AGB 12.2; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –;
 - eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf
   ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag
   aus `reminders.open_after_credit`);
@@ -313,6 +320,27 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums;
 - Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;
 - jede Rechnung gibt ein Mensch frei – `services/loops` · `leadtime` · `supply`, Migration 241
+
+## Direktkauf auf der Website (Produkte, Stufe 2)
+Aus, bis der Admin am Betreiber «Direkt bestellen» einschaltet. Regeln und Entscheide: `docs/konzept/produkte.md`.
+
+- **Was direkt kaufbar ist, ist abgeleitet** (`services/shop.offer` · `part_problem`): Schalter ein und nicht pausiert, Preis, Bild, Gewicht und
+  Masse am Artikel, nicht sicherheitsrelevant, in Stück, **mindestens zwei Stücke frei**, höchstens acht je Bestellung, erst ab der Steuerpflicht
+  (`vat_return.LIABLE_FROM`). Alles andere bleibt «Anfragen». Paket, Sperrgut oder nur Abholen folgt aus Gewicht und Massen (`domain/parcel`).
+- **Zuerst das Geld, dann der Auftrag**: «Bestellen» schreibt nur einen Bestellzettel (`web_orders`, Migration 294) und öffnet das Zahlfeld. Meldet
+  der Zahlungsdienst das Geld (`checkout.session.completed` mit `metadata.web_order`), entstehen in **einem** Schritt Person, Auftrag nach der
+  Vorlage «Verkauf ab Lager», Positionen, gegriffene Stücke, Zahlung und Quittung (`web_orders.paid` · `fulfil`). Genau einmal; was nicht gelingt,
+  wird nicht quittiert und vom Takt (`shop`) nachgeholt. **Bezahlt heisst immer: es gibt einen Auftrag** – fehlt das Stück, mit einer roten Aufgabe.
+- **Der Preis auf dem Zettel gilt.** Auf dem Beleg steht er netto; die Rundung trägt die Position «Versand». Bei «Abholen» kann die Summe um wenige
+  Rappen abweichen, immer innerhalb der Toleranz von 5 Rappen (`money.TOLERANCE`).
+- **Der Leistungsempfänger** ist, was der Kunde tippte (`web_orders.typed`), nicht die Adresse an der Person: eine fremde E-Mail ändert nie eine Person.
+- **«Versendet» ist ein Knopf** (`services/shipping.ship`): Stücke abschliessen, Lieferschein, Schlussrechnung (nur mit `money.issue`, sonst bleibt sie
+  als Aufgabe) und die Mail an den Kunden. Er steht an jedem Auftrag ohne Schritte, der bezahlt ist. Bei Abholung zuerst «Bereit zum Abholen».
+- **«Ihre Bestellung»** (`/bestellung?t=…`): Stand, Papiere der eigenen Mails, Sendungsnummer, Storno bis zum Versand (`web_orders.cancel`). Das Stück
+  ist sofort frei; das Geld gibt ein Mensch zurück (Aufgabe «Zu viel bezahlt klären»).
+- **Die Position kennt ihren Artikel** (`voucher_lines.article_object_id`, Migration 293): ein Stück eines anderen Artikels lässt sich ihr nicht zuordnen
+  (`finish.other_article`; der Nachfolger zählt als derselbe). Arbeit hat keinen.
+- **Eine Kartenerstattung, die später scheitert** (`refund.failed` · `refund.updated`), hebt die gebuchte Rückzahlung mit einer Gegenbuchung auf.
 
 ## MWST der Schweiz
 

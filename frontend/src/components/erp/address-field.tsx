@@ -8,9 +8,10 @@
  * Ohne Google-Key oder bei Ladefehler: manueller Modus mit Hinweis.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Pencil, Search, CheckCircle2, LocateFixed, Loader2 } from 'lucide-react';
 import { useGoogleMaps } from '@/lib/use-google-maps';
+import { usePlaceSearch } from '@/lib/use-place-search';
 import { Field, FieldFrame, SelectField } from '@/components/form/field';
 import { useT } from '@/lib/lang';
 import { COMPANY_COUNTRIES, COUNTRY_ALIASES, lookup } from '@/lib/vocab';
@@ -54,10 +55,14 @@ export function parsePlace(place: google.maps.places.PlaceResult): PlacePick {
   const get = (t: string) => comps.find((c) => c.types.includes(t))?.long_name ?? '';
   const short = (t: string) => comps.find((c) => c.types.includes(t))?.short_name ?? '';
   const loc = place.geometry?.location;
+  const city = get('locality') || get('postal_town') || get('administrative_area_level_2');
+  const number = get('street_number');
+  // Dörfer ohne Strassennamen: die Hausnummer steht beim Weiler oder beim Ort («Matin 55») – nie allein.
+  const road = get('route') || (number && (get('neighborhood') || get('sublocality') || city));
   return {
-    street: [get('route'), get('street_number')].filter(Boolean).join(' ').trim(),
+    street: [road, number].filter(Boolean).join(' ').trim(),
     zip: get('postal_code'),
-    city: get('locality') || get('postal_town') || get('administrative_area_level_2'),
+    city,
     // Region = Kanton bzw. Bundesstaat, kurz vor lang («ZH», nicht «Zürich»).
     region: short('administrative_area_level_1') || get('administrative_area_level_1'),
     country: short('country') || get('country'),
@@ -102,7 +107,7 @@ export function AddressField({
   const [street2Open, setStreet2Open] = useState(false);
   const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
-  const [locateError, setLocateError] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -114,7 +119,7 @@ export function AddressField({
   /** **Standort verwenden**: GPS → Geocoder → derselbe Zweig wie ein Suchtreffer (`applyPlace`). */
   function useMyLocation() {
     if (!usable || !navigator.geolocation) return;
-    setLocating(true); setLocateError(null);
+    setLocating(true); setHint(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         new google.maps.Geocoder().geocode(
@@ -123,7 +128,7 @@ export function AddressField({
             setLocating(false);
             const hit = status === 'OK' ? results?.[0] : null;
             if (!hit?.address_components) {
-              setLocateError(t('Zu diesem Standort wurde keine Adresse gefunden.'));
+              setHint(t('Zu diesem Standort wurde keine Adresse gefunden.'));
               return;
             }
             applyPlace(hit);
@@ -132,7 +137,7 @@ export function AddressField({
       },
       () => {
         setLocating(false);
-        setLocateError(t('Standort nicht verfügbar – bitte im Browser freigeben.'));
+        setHint(t('Standort nicht verfügbar – bitte im Browser freigeben.'));
       },
       { enableHighAccuracy: true, timeout: 10_000 },
     );
@@ -154,25 +159,13 @@ export function AddressField({
     });
     setSearching(false);
     setQuery('');
+    setHint(null);
   }
 
-  // Als Ref, damit der Autocomplete-Effekt nicht bei jedem Render neu aufgesetzt wird.
-  const applyPlaceRef = useRef(applyPlace);
-  applyPlaceRef.current = applyPlace;
-
-  useEffect(() => {
-    if (!usable || manual || !searching || !inputRef.current || !google.maps.places) return;
-    const ac = new google.maps.places.Autocomplete(inputRef.current, {
-      fields: ['address_components', 'geometry'],
-      types: ['address'],
-    });
-    const listener = ac.addListener('place_changed', () => {
-      const place = ac.getPlace();
-      if (!place.address_components) return;
-      applyPlaceRef.current(place);
-    });
-    return () => listener.remove();
-  }, [usable, manual, searching, countryOptions]);
+  usePlaceSearch(inputRef, usable && !manual && searching, (place) => {
+    if (place) applyPlace(place);
+    else setHint(t('Diese Adresse liess sich nicht übernehmen. Bitte einen Vorschlag wählen oder manuell erfassen.'));
+  });
 
   const set = (k: keyof Address) => (v: string) => onChange({ ...value, [k]: v });
 
@@ -208,7 +201,7 @@ export function AddressField({
     return (
       <div style={S.wrap}>
         <FieldFrame id={searchId} label={label} mark={missing && 'missing'}
-          note={locateError ? { text: locateError, tone: 'warning' } : null}
+          note={hint ? { text: hint, tone: 'warning' } : null}
           aside={hasAddress(value) && (
             <button type="button" onClick={() => setSearching(false)} style={S.link}>{t('Abbrechen')}</button>
           )}>
@@ -220,7 +213,7 @@ export function AddressField({
                 ref={inputRef}
                 id={id}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setHint(null); }}
                 placeholder={t('Adresse suchen – z. B. Musterstrasse 12, Zürich')}
                 autoComplete="off"
                 className="kt-input"

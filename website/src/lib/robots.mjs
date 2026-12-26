@@ -8,7 +8,7 @@
  *           `noindex` auf jeder Seite (check-site), nicht durch robots.txt
  *  live     die Crawler aus `site.seo.bots` ausdrücklich zugelassen, `/api/` gesperrt
  *           (`site.privatePaths`), Sitemap genannt. Die Seiten des Kundenbereichs sind NICHT
- *           gesperrt: sie tragen `noindex` (`site.noindexPages`), und das sieht nur, wer lesen darf.
+ *           gesperrt (und `site.openApi` ist offen: daraus rechnet Google die Seite eines Teils): sie tragen `noindex` (`site.noindexPages`), und das sieht nur, wer lesen darf.
  *
  * Die Domain gehört auch dem ERP – diese Datei ist die EINE robots.txt für beide.
  */
@@ -24,7 +24,7 @@ export function robotsTxt(mode, base) {
     // Kopf) – gesperrt sähe Google das nie und könnte die blosse Adresse zeigen.
     return ['# Vorschau – nicht öffentlich, jede Seite noindex (SITE_MODE=preview)', 'User-agent: *', ...site.privatePaths.map((p) => `Disallow: ${p}`), ''].join('\n');
   }
-  const rules = ['Allow: /', ...site.privatePaths.map((p) => `Disallow: ${p}`)];
+  const rules = ['Allow: /', ...site.openApi.map((p) => `Allow: ${p.split('{')[0]}`), ...site.privatePaths.map((p) => `Disallow: ${p}`)];
   return [
     `# ${site.brand.name} – Website und Kundenbereich`,
     '',

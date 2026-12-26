@@ -11,6 +11,7 @@ EINE Stelle für alle Türen ohne Anmeldung (Anfrage, Newsletter, Passkey-Anmeld
 * ``allow_send`` – beides zusammen. Gezählt wird nur im Arbeitsspeicher dieser Instanz.
 * ``allow_link`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link, z. B. «Zahlungspflichtig
   annehmen»), dazu ``allow_all`` – das erst, wenn der Link gilt.
+* ``tried`` · ``count`` – zählen, ohne zugleich abzuweisen: eine Tür, bei der nur falsche Versuche zählen (``services/device``).
 * ``country`` – das Land des Besuchers (``geoip``), für die Gesellschaft, die ihm antwortet.
 """
 
@@ -57,6 +58,18 @@ def _allow(key: str, limit: int) -> bool:
         if len(_hits) > MAX_KEYS:
             _forget(now)
         return True
+
+
+def tried(key: str) -> int:
+    """Wie oft in der letzten Stunde schon gezählt wurde – ohne mitzuzählen (``count``)."""
+    now = time.monotonic()
+    with _hits_lock:
+        return sum(1 for at in _hits.get(key, ()) if now - at <= WINDOW_SECONDS)
+
+
+def count(key: str, limit: int) -> None:
+    """Einen Versuch zählen, etwa nur die falschen."""
+    _allow(key, limit)
 
 
 def _forget(now: float) -> None:

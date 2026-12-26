@@ -1,0 +1,178 @@
+{
+  "_comment": "Generiert aus website/src/config/products.mjs mit «npm run export:erp» – nicht von Hand ändern.",
+  "places": {
+    "heukran-schiene": "Heukran: Einschienenkran",
+    "heukran-bruecke": "Heukran: Brückenkran",
+    "heukran-drehkran": "Heukran: Drehkran",
+    "trommel-bis-7": "Trommel: bis 7 m³",
+    "trommel-7-bis-9": "Trommel: 8 oder 9 m³",
+    "trommel-ueber-9": "Trommel: 10 m³ und mehr"
+  },
+  "shelves": {
+    "teile-fahrmischer": "Teil für Fahrmischer",
+    "teile-kran": "Teil für Krane"
+  },
+  "unsure": "Weiss ich nicht",
+  "products": {
+    "heukran": {
+      "name": "Heukran",
+      "questions": [
+        {
+          "id": "stock",
+          "short": "Reichweite",
+          "options": [
+            {
+              "id": "ein",
+              "title": "Ein langer Heustock",
+              "place": "heukran-schiene",
+              "offer": "Einschienenkran"
+            },
+            {
+              "id": "mehrere",
+              "title": "Mehrere Heustöcke",
+              "place": "heukran-bruecke",
+              "offer": "Brückenkran"
+            },
+            {
+              "id": "winkel",
+              "title": "Auch verwinkelte Stellen",
+              "place": "heukran-drehkran",
+              "offer": "Drehkran"
+            }
+          ]
+        },
+        {
+          "id": "gut",
+          "short": "Greifgut",
+          "options": [
+            {
+              "id": "heu",
+              "title": "Loses Heu oder Stroh",
+              "offer": "Greifer für Heu und Stroh"
+            },
+            {
+              "id": "ballen",
+              "title": "Ballen",
+              "offer": "Greifer für Ballen"
+            },
+            {
+              "id": "schwer",
+              "title": "Silage oder Mist",
+              "offer": "Greifer für Silage und Mist"
+            }
+          ]
+        },
+        {
+          "id": "bau",
+          "short": "Scheune",
+          "options": [
+            {
+              "id": "neu",
+              "title": "Neubau geplant"
+            },
+            {
+              "id": "steht",
+              "title": "Die Scheune steht schon"
+            },
+            {
+              "id": "kurve",
+              "title": "Mit Kurve oder Steigung",
+              "custom": true,
+              "offer": "Schiene mit Kurve oder Steigung"
+            }
+          ]
+        }
+      ]
+    },
+    "trommel": {
+      "name": "Trommeltausch",
+      "questions": [
+        {
+          "id": "ladung",
+          "short": "Trommelgrösse",
+          "options": [
+            {
+              "id": "m7",
+              "title": "Bis 7 m³",
+              "place": "trommel-bis-7",
+              "offer": "Trommel bis 7 m³"
+            },
+            {
+              "id": "m9",
+              "title": "8 oder 9 m³",
+              "place": "trommel-7-bis-9",
+              "offer": "Trommel 8 oder 9 m³"
+            },
+            {
+              "id": "m10",
+              "title": "10 m³ und mehr",
+              "place": "trommel-ueber-9",
+              "offer": "Trommel ab 10 m³"
+            }
+          ]
+        },
+        {
+          "id": "farbe",
+          "short": "Farbe",
+          "options": [
+            {
+              "id": "rot",
+              "title": "Rot",
+              "offer": "Farbe Rot"
+            },
+            {
+              "id": "blau",
+              "title": "Blau",
+              "offer": "Farbe Blau"
+            },
+            {
+              "id": "gruen",
+              "title": "Grün",
+              "offer": "Farbe Grün"
+            },
+            {
+              "id": "weiss",
+              "title": "Weiss",
+              "offer": "Farbe Weiss"
+            },
+            {
+              "id": "andere",
+              "title": "Andere Farbe",
+              "offer": "Farbe nach Wunsch"
+            }
+          ]
+        },
+        {
+          "id": "antrieb",
+          "short": "Antrieb",
+          "options": [
+            {
+              "id": "gut",
+              "title": "Läuft gut"
+            },
+            {
+              "id": "muede",
+              "title": "Verliert Öl, ist laut",
+              "offer": "Antrieb instand stellen"
+            }
+          ]
+        },
+        {
+          "id": "teile",
+          "short": "Trichter und Rinnen",
+          "options": [
+            {
+              "id": "bleiben",
+              "title": "Sind noch gut"
+            },
+            {
+              "id": "neu",
+              "title": "Gleich mit ersetzen",
+              "offer": "Trichter, Schurre und Rinnen neu"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -365,6 +365,13 @@ export const site = t('site', {
     return this.erpPaths.filter((p) => p.private && !p.page).map((p) => `${p.path}/`);
   },
   /**
+   * Was Google von `/api/` doch lesen muss: aus diesen Antworten entsteht die Seite eines Teils (scripts/parts.ts), seine Bilder
+   * stehen in der Liste für Google Shopping. Die genauere Zeile gewinnt gegen «Disallow: /api/».
+   */
+  get openApi() {
+    return ['/api/v1/public/parts', '/api/v1/public/shop/parts/{number}'];
+  },
+  /**
    * Die privaten Seiten – sie tragen überall `noindex` (`firebase.json`, Wächter
    * `scripts/seo.test.mjs`) und bleiben für Crawler lesbar, damit das `noindex` wirkt.
    * @type {string[]}

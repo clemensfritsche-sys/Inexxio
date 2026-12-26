@@ -8,6 +8,7 @@ import { AddressField, type Address } from '@/components/erp/address-field';
 import { ErrorText } from '@/components/erp/hints';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { createNewEntry } from '@/lib/new-entry';
+import { track } from '@/lib/open-saves';
 import { onLeaving } from '@/lib/leaving';
 import { tell } from '@/lib/notice';
 import { SaveStatusIndicator } from '@/components/form/save-status';
@@ -341,8 +342,10 @@ function NewAddress({ book, account, mapsKey, label, extra, onDone, onCancel }: 
   useEffect(() => {
     call.current.shown = true;
     const stop = onLeaving(() => { void entry.flush(); });
+    const untrack = track(entry);
     return () => {
       stop();
+      untrack();
       call.current.shown = false;
       call.current.book.typing?.(call.current.account, null);
       void entry.flush();

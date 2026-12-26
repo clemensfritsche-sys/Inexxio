@@ -189,6 +189,19 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   (Weisung 21.11.2026; die frühere Regel «erste Nennung = INEXXIO (ehemals HS Steiner)» ist aufgehoben).
   `check-site` bricht ab, wenn Titel oder Beschreibung ihn nennen. Die Kontakt-E-Mail kommt aus dem ERP
   (Postfach der Betreiber-Gesellschaft); ohne Angabe dort steht info@inexxio.com.
+- **140 · Direkt bestellen** (Inhaber, 26.12.2026, Akte U109): Auf der Seite eines Teils steht «Bestellen», wenn das ERP es jetzt
+  verkauft; bezahlt wird in derselben Spalte, ohne Korb, Kasse und Konto. Rot ist dort der Kauf, die Anfrage bleibt darunter der
+  zweite Weg. Nach dem Bezahlen und über jede Mail führt der Weg auf «Ihre Bestellung». Ein Schalter im ERP; er steht auf Aus.
+- **139 · Teile kommen aus dem ERP** (Inhaber, 25.12.2026, Akte U106): Katalog und Produktseite eines Teils liest der
+  Browser zur Laufzeit aus dem ERP, damit ein neues Teil ohne Auslieferung dasteht. Der Preis eines Teils darf dort stehen.
+  Bewusst nicht: vom Backend gebaute Seiten (kalter Start) und eigene Suchtreffer je Teil; beides erst, wenn es genug
+  Teile gibt. Bei der Trommel fragt der Konfigurator neu die Trommelgrösse in ganzen Zahlen und die Farbe.
+- **138 · Konfigurator auf Heukran und Trommeltausch** (Inhaber, 25.12.2026, Akte U103 und U105): Zuoberst auf beiden
+  Seiten steht statt `StageHero` der Konfigurator nach dem Vorbild von Tesla: links steht das Bild, rechts rollen drei
+  Fragen vorbei, das Bild folgt der Antwort. Ein **Richtpreis als Spanne** ist damit erlaubt, aber nur dort und nur aus
+  dem ERP zur Laufzeit; im gebauten HTML steht nie ein Betrag, und «Preise» bleibt sonst ein verbotenes Wort (101).
+  Beim Heukran sind es echte Fotos gebauter Anlagen, nie ein erfundener Kran; bei der Trommel eine Bildreihe, die das
+  Prinzip zeigt. Nie eine Traglast, nie «gratis» für die Trommel.
 - **137 · INEXXIO bricht nie; Ratgeber-Kopf mit Autor und einem Datum; Fussnoten** (Inhaber,
   06.12.2026): Fliesstext trennt automatisch, Safari trennte dabei «IN-EXXIO». Jedes sichtbare INEXXIO
   steht darum beim Bauen in `<ix-brand>` mit `hyphens: manual` (`src/lib/whole.mjs` über

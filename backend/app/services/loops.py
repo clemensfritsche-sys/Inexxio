@@ -32,7 +32,7 @@ from ..domain.errors import Conflict, Invalid
 from ..domain.tongue import say
 from ..models import (Log, Order, OrderDeviation, OrderFinish, OrderLoop, Piece, UserProfile, Version, Voucher,
                       VoucherLine)
-from . import leadtime, log, objects, offers, orders, pieces, planning, supply, tasks, templates, tick
+from . import finish, leadtime, log, objects, offers, orders, pieces, planning, supply, tasks, templates, tick
 from . import money as beleg
 
 SKIPPED, KEPT = "loop.skipped", "loop.kept"
@@ -410,8 +410,7 @@ def rented(db: Session, held: Iterable[Piece]) -> dict[int, Let]:
     if not ids:
         return {}
     rows = db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id).all()
-    gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-    last = {r.piece_id: r for r in rows if r.outcome == "good" and r.target == "customer" and r.id not in gone}
+    last = finish.at_customer(rows)
     out: dict[int, Let] = {}
     for piece_id, r in last.items():
         c = rent_of(db, db.get(Order, r.order_id))

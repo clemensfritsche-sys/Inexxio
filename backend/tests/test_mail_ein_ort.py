@@ -636,5 +636,6 @@ def test_every_message_list_goes_through_the_one_rule():
         "services/unsent.py",             # nur, welche Papiere hinausgingen und ob es Kontakt gab – zeigt keine Mail
         "services/outbox.py",             # baut die Mail, die hinausgeht
         "services/mail_link.py",          # der Link der Kundschaft
+        "services/wishes.py",             # readable (sees_message); sonst nur, welcher Auftrag aus einer Anfrage wurde
     }, "eine neue Lesestelle: gilt dort viewers.sql bzw. sees_message?"
     assert "sees_message" in inspect.getsource(comm.readable)

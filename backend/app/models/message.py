@@ -49,6 +49,9 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
     #: **Das Zitat** einer abgeholten Mail – was unter dem Text stand (bei einer Weiterleitung die
     #: eigentliche Sache); zugeklappt an der Mail, die KI liest es mit (``mail_parse.text_and_quote``).
     quote: Mapped[Optional[str]] = mapped_column(Text)
+    #: **Was der Kunde auf der Website gewählt hat** – nur an einer Anfrage (``services/wishes``): ``{product, choice}`` ·
+    #: ``{part, price}`` · ``{}`` = nur Text. Leer = keine Anfrage der Website.
+    wish: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))
     #: Der Zeitpunkt der Nachricht – darf in der Zukunft liegen (Erinnerung, später senden).
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
                                          default=utcnow, index=True)

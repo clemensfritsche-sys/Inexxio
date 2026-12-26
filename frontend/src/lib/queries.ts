@@ -40,6 +40,9 @@ export const qk = {
   order: (id: number) => key('order', id),
   /** Neubau E8: ein Artikel (mit Fassungen, Zustand je Fassung, Schloss). */
   article: (id: number) => key('article', id),
+  /** Der Verkauf: Platz und Spanne auf der Website. */
+  piecePlates: (id: number) => key('piece', id, 'plates'),
+  articleSale: (id: number) => key('article', id, 'sale'),
   /** Die Merkmale, die Artikel schon tragen – Vorschläge beim Tippen. */
   articleTags: (q: string) => key('article', 'tags', q),
   /** Neubau E9: der Bestand am Artikel (unter dem Artikel, lädt mit ihm nach), ein Stück, die Stücke eines Auftrags. */
@@ -49,10 +52,14 @@ export const qk = {
   piece: (id: number) => key('piece', id),
   /** Die Aufträge einer Person oder Firma – im Bereich «order»: jedes Schreiben an einem Auftrag lädt sie nach. */
   partyOrders: (id: number) => key('order', 'party', id),
+  /** Die Anfrage der Website, aus der ein Auftrag entsteht. */
+  inquiry: (message: number) => key('order', 'inquiry', message),
   orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),
   /** Der Schluss eines Auftrags (E13): je Stück, Papiere, Befunde. */
+  orderShipping: (order: number) => key('order', order, 'shipping'),
+  shop: () => key('company', 'shop'),
   orderFinish: (order: number) => key('order', order, 'finish'),
   /** Termine je Schritt, Kosten (E14) – unter dem Auftrag. */
   orderDates: (order: number) => key('order', order, 'dates'),

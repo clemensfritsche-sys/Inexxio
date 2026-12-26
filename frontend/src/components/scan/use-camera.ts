@@ -12,8 +12,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 //   starting     → Kamera wird angefragt/initialisiert
 //   scanning     → Live-Bild läuft (und wer mitliest, liest mit)
 //   denied       → Kein Zugriff (Berechtigung abgelehnt / keine Kamera)
+//   occupied     → Die Kamera gehört gerade etwas anderem (Anruf, andere App)
 //   unsupported  → Browser kann nicht auf die Kamera zugreifen (kein getUserMedia)
-export type ScanState = 'starting' | 'scanning' | 'denied' | 'unsupported';
+export type ScanState = 'starting' | 'scanning' | 'denied' | 'occupied' | 'unsupported';
 
 /** Welche Kamera zuletzt getaugt hat – damit die Wahl nur EINMAL je Gerät passiert. */
 const CAMERA_KEY = 'inexxio_scan_camera';
@@ -62,20 +63,39 @@ function remember(id: string | null) {
 /**
  * Kapselt Stream, Linsenwahl, Taschenlampe und Aufräumen. `attach` läuft, sobald das Bild
  * steht, und darf ein eigenes Cleanup zurückgeben. Der Stream gehört diesem Hook, nicht dem,
- * der mitliest: ein Besitzer, ein Cleanup (Tracks werden explizit gestoppt).
+ * der mitliest: ein Besitzer, ein Cleanup (Tracks werden explizit gestoppt). `edge` = so viele Bildpunkte hat die lange
+ * Kante im Idealfall – ein Barcode braucht wenige (schnell), ein Blatt Papier viele; kann das Gerät weniger, gibt es das.
  */
-export function useCamera(active: boolean, attach?: Attach) {
+export function useCamera(active: boolean, attach?: Attach, edge = 1280) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [state, setState] = useState<ScanState>('starting');
   // `null` = das Gerät kann es nicht; sonst der aktuelle Zustand der Lampe.
   const [torch, setTorchState] = useState<boolean | null>(null);
   // Die Kamera-Wahl steckt im State, damit ein Wechsel über das Cleanup des Effekts läuft.
-  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState<string | null>(remembered);
+  // Neu öffnen, wenn das Gerät die Kamera weggenommen hat (Anruf, andere App).
+  const [round, setRound] = useState(0);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const attachRef = useRef(attach);
   attachRef.current = attach;
+  const edgeRef = useRef(edge);
+  const failedRef = useRef(false);
 
   useEffect(() => { if (active) setDeviceId(remembered()); }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    const back = () => {
+      const track = trackRef.current;
+      if (document.visibilityState !== 'visible') return;
+      // Ging es nicht, ist jetzt der Moment für einen neuen Versuch: man kommt vom Anruf oder aus den Einstellungen.
+      if (!track) { if (failedRef.current) setRound((n) => n + 1); return; }
+      if (track.readyState === 'ended' || track.muted) setRound((n) => n + 1);
+      else void videoRef.current?.play().catch(() => { /* das Bild kommt trotzdem */ });
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -83,34 +103,44 @@ export function useCamera(active: boolean, attach?: Attach) {
     const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
     if (!supported) { setState('unsupported'); return; }
 
-    // Video-Element einmal festhalten – stabil für die Lebensdauer dieses Effekts.
-    const videoEl = videoRef.current;
+    // Das Element zum Stream – gelesen, wenn er da ist: nach einem gescheiterten Versuch hängt es erst mit «starting» wieder da.
+    let videoEl: HTMLVideoElement | null = null;
     let cancelled = false;
     let detach: (() => void) | null = null;
     let stream: MediaStream | null = null;
+    failedRef.current = false;
     setState('starting');
 
     async function open(id: string | null): Promise<MediaStream> {
       const video: MediaTrackConstraints = id
         ? { deviceId: { exact: id } }
         : { facingMode: { ideal: 'environment' } };
-      video.width = { ideal: 1280 };
-      video.height = { ideal: 720 };
+      video.width = { ideal: edgeRef.current };
+      video.height = { ideal: (edgeRef.current * 9) / 16 };
       return navigator.mediaDevices.getUserMedia({ video });
     }
 
     async function start() {
       try {
         stream = await open(deviceId);
-      } catch {
+      } catch (e) {
         // Ein gemerktes Gerät kann verschwinden – dann zählt, dass die Kamera läuft.
-        if (deviceId) { remember(null); stream = await open(null).catch(() => null); }
+        if (!deviceId) throw e;
+        remember(null);
+        stream = await open(null);
       }
-      if (!stream) { if (!cancelled) setState('denied'); return; }
       if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
 
+      videoEl = videoRef.current;
       const track = stream.getVideoTracks()[0] ?? null;
+      const since = Date.now();
       trackRef.current = track;
+      // Weggenommen, während man hinschaut: gleich neu öffnen (sonst beim Zurückkommen, oben). `stop()` von uns meldet nichts.
+      // Endet sie gleich wieder, ist sie besetzt – nie ein Versuch im Kreis.
+      if (track) track.onended = () => {
+        if (cancelled || document.visibilityState !== 'visible') return;
+        if (Date.now() - since > 3000) setRound((n) => n + 1); else failed('occupied');
+      };
       const caps = track?.getCapabilities?.() as TorchCapabilities | undefined;
       setTorchState(caps?.torch ? false : null);
 
@@ -134,7 +164,13 @@ export function useCamera(active: boolean, attach?: Attach) {
       detach = (await attachRef.current?.(videoEl, stream)) ?? null;
     }
 
-    start().catch(() => { if (!cancelled) setState('denied'); });
+    function failed(why: ScanState) { failedRef.current = true; trackRef.current = null; setState(why); }
+    // Keine da, gerade besetzt und nicht erlaubt sind drei verschiedene Dinge.
+    start().catch((e: unknown) => {
+      if (cancelled) return;
+      const name = e instanceof DOMException ? e.name : '';
+      failed(name === 'NotFoundError' ? 'unsupported' : name === 'NotReadableError' || name === 'AbortError' ? 'occupied' : 'denied');
+    });
 
     return () => {
       cancelled = true;
@@ -145,7 +181,7 @@ export function useCamera(active: boolean, attach?: Attach) {
       open?.getTracks?.().forEach((t) => t.stop());
       if (videoEl) videoEl.srcObject = null;
     };
-  }, [active, deviceId]);
+  }, [active, deviceId, round]);
 
   /** Taschenlampe schalten. In Halle und Regal ist sie der Unterschied zwischen geht und nicht. */
   const setTorch = useCallback(async (on: boolean) => {

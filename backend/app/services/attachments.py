@@ -39,7 +39,7 @@ _MAX_UPLOAD_BYTES = 20 * 1024 * 1024   # 20 MB Rohupload-Limit (vor Verkleinerun
 _MAX_PIXELS = 40_000_000   # ~40 MP – Schutz vor Decompression-Bombs (kleine Datei, riesige Fläche)
 
 
-def _flatten_to_rgb(img):
+def flat(img):
     """Ein Bild nach RGB bringen und dabei etwaige **Transparenz auf WEISS** legen.
 
     Für gezeichnete Unterschriften (transparentes PNG): ein direktes ``convert("RGB")``
@@ -50,6 +50,8 @@ def _flatten_to_rgb(img):
         bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         bg.alpha_composite(rgba)
         return bg.convert("RGB")
+    if img.mode.startswith("I;16"):       # 16 Bit Grau: ``convert`` schnitte ab statt zu teilen – die Seite wäre weiss
+        img = img.convert("I").point(lambda v: v * (1 / 256)).convert("L")
     return img.convert("RGB")
 
 
@@ -86,7 +88,25 @@ def _shrink(img):
     if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
         img = img.convert("RGBA" if "transparency" in img.info else "RGB")
     img.thumbnail((_MAX_EDGE, _MAX_EDGE))
-    return _flatten_to_rgb(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
+    return flat(ImageOps.exif_transpose(img))     # Handy-Fotos korrekt drehen, Transparenz auf WEISS
+
+
+def as_jpeg(raw: bytes, width: int) -> bytes:
+    """Ein Bild verkleinert als JPEG – für die öffentliche Website (``sales.picture``); nie grösser als das Original."""
+    from PIL import ImageOps
+    try:
+        with one_picture():
+            img = open_picture(raw)
+            if img.mode not in ("RGB", "RGBA", "L", "LA", "CMYK", "YCbCr"):
+                img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+            img.thumbnail((width, width * 2))
+            out = io.BytesIO()
+            flat(ImageOps.exif_transpose(img)).save(out, format="JPEG", quality=_JPEG_QUALITY, optimize=True, progressive=True)
+            return out.getvalue()
+    except Rejected:
+        raise
+    except Exception as exc:                                   # noqa: BLE001 – ein kaputtes Bild ist kein 500
+        raise Invalid("Das Bild lässt sich nicht lesen.") from exc
 
 
 def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:

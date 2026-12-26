@@ -15,6 +15,8 @@
   Lieferung, bis dahin fragt die Einordnung danach. Vorher geliefert, bei Anhang I und bei einer Baugruppe entsteht
   die Erklärung
   ausserhalb und wird abgelegt; bei der fertigen Maschine eines anderen gehört die des Herstellers hinein.
+- **Das Eigengewicht** (`mass_kg`) ist freiwillig: es steht auf dem Schild und ist nur für das Schild eines Greifers Pflicht
+  (`services/plates`, `stueck-und-artikel.md`).
 - **Die Erklärung schreibt nie die KI**: feste Sätze nach Anhang V Teil A, Werte nur aus der Mappe
   (`finish_papers.make_conformity`, am Schluss des Auftrags),
   erst wenn nichts fehlt und die Funktion der unterschreibenden Person hinterlegt ist. Ändert sich die Mappe, ist sie

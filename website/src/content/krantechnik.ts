@@ -357,7 +357,7 @@ export const heukrananlagen: SubPage = t('krantechnik', {
     faqHsCare,
     {
       q: 'Was kostet eine neue Heukrananlage?',
-      a: 'Das hängt von Bauform, Spannweite, Hubhöhe und Gebäude ab. Nach der Besichtigung erhalten Sie eine verbindliche Offerte.',
+      a: 'Das hängt vor allem davon ab, wo der Greifer hinkommen soll. Oben auf dieser Seite wählen Sie, was zu Ihrer Scheune passt. Können wir dafür einen Richtpreis nennen, steht er gleich dabei. Verbindlich ist die Offerte nach der Besichtigung.',
     },
   ],
   related: [
@@ -384,18 +384,6 @@ export const radioControl = t('krantechnik', {
 
 /** Module der Heukran-Seite. */
 export const heukranModules = t('krantechnik', {
-  /** Bauformen (Anker #neuanlage) – Zeilen im Wechsel (components/PhotoRows), dazu die Abschlusskarte. */
-  forms: {
-    title: 'Bauformen',
-    lead: 'Vier Bauformen, alle ohne Kabine und per Funk bedient.',
-    items: [
-      { label: 'Einschiene', title: 'Einschienenkran', photo: 'heukran-einsatz', text: 'Der Kran fährt auf einer Laufschiene unter dem Dach. Für lange, schmale Scheunen mit einem Heustock entlang der Fahrbahn.' },
-      { label: 'Brücke', title: 'Brückenkran', photo: 'heukran-angepasst', text: 'Eine Kranbrücke fährt über die ganze Breite, die Katze quer dazu. Für breite Scheunen mit mehreren Stöcken oder Abladeplätzen.' },
-      { label: 'Drehkran', title: 'Drehkran, hydraulisch', photo: 'heukran-drehkran', text: 'Ein Drehturm mit Ausleger fährt längs und quer und dreht sich – der Greifer erreicht auch Ecken und Nischen.' },
-      { label: 'Angepasst', title: 'An das Gebäude angepasst', photo: 'heukran-bruecke', text: 'Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).' },
-    ],
-    missing: { title: 'Welche Anlage passt zu Ihrem Betrieb?', text: 'Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.', cta: { label: 'Neuanlage anfragen', href: '#anfrage' } },
-  },
   steps: {
     title: 'So läuft es ab.',
     start: 'Ihre Scheune',

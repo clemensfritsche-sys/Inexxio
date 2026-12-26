@@ -33,8 +33,8 @@ from . import ai, documents as docs, pdf
 PDF = "application/pdf"
 #: Weniger Zeichen als das auf einer Seite: sie ist ein Bild (Scan) – die KI liest sie.
 TEXT_LAYER_MIN = 30
-#: So lang wird die längere Kante des Seitenbilds für die KI (Pixel) – Schrift bleibt lesbar.
-IMAGE_EDGE = 1600
+#: So lang wird die längere Kante des Seitenbilds für die KI (Pixel) – A4 gerade so gross, wie sie es ohne Verkleinern sieht.
+IMAGE_EDGE = 2240
 MISSING = "noch nicht gelesen"
 #: Eine Seite, auf der nichts steht (die Rückseite eines Scans) – gelesen, kommt nicht wieder dran.
 EMPTY = "leer"

@@ -13,6 +13,9 @@
  * 2. **Ein Treffer bringt seine Region mit** (`parsePlace`: Kanton bzw. Bundesstaat, kurz vor
  *    lang) – vorher blieb die Region des vorherigen Ortes stehen.
  *
+ * Dazu (26.12.2026): **ein Klick auf einen Vorschlag gilt immer** – der Klick nahm dem Feld den Fokus, das Adressbuch
+ * zeichnete neu, die Suche wurde neu aufgesetzt, und Googles spätere Antwort lief ins Leere (`lib/use-place-search`).
+ *
  *     node --test scripts/address.test.mjs
  */
 
@@ -30,6 +33,7 @@ const keys = await load('lib/use-maps-key.ts', {
   '@/lib/notice': 'export const tell = () => () => {};',
 });
 const maps = await load('lib/use-google-maps.ts');
+const { usePlaceSearch } = await load('lib/use-place-search.ts');
 const { parsePlace } = await load('components/erp/address-field.tsx', {
   '@/lib/use-google-maps': 'export const useGoogleMaps = () => ({ loaded: false, error: null });',
   '@/lib/use-maps-key': 'export const useMapsApiKey = () => undefined;',
@@ -80,4 +84,41 @@ test('ein Treffer bringt Strasse, Ort, Land – und seine Region', () => {
   assert.deepEqual({ ...hit }, { street: 'Bahnhofstrasse 1', zip: '8001', city: 'Zürich',
     region: 'ZH', country: 'CH', lat: undefined, lng: undefined });
   assert.equal(parsePlace({ address_components: [] }).region, '', 'ohne Region: leer, nie die vorige');
+});
+
+test('ein Weiler ohne Strasse: die Hausnummer steht nie allein', () => {
+  const comp = (types, long) => ({ types, long_name: long, short_name: long });
+  const at = (...more) => parsePlace({ address_components: [
+    comp(['street_number'], '55'), comp(['locality'], 'Bürserberg'), ...more] }).street;
+  assert.equal(at(comp(['neighborhood'], 'Matin')), 'Matin 55');
+  assert.equal(at(comp(['sublocality_level_1', 'sublocality'], 'Matin')), 'Matin 55');
+  assert.equal(at(), 'Bürserberg 55');
+});
+
+/** Google, so weit die Suche es braucht: die Antwort kommt an der Suche an, auf deren Vorschlag geklickt wurde. */
+function fakeGoogle() {
+  const searches = [];
+  globalThis.google = { maps: { places: { Autocomplete: class {
+    constructor() { searches.push(this); }
+    addListener(_, fn) { this.fn = fn; return { remove: () => { this.fn = null; } }; }
+    getPlace() { return this.place; }
+    pick(place) { this.place = place; this.fn?.(); }
+  } } } };
+  return searches;
+}
+
+test('zeichnet der Aufrufer zwischen Klick und Antwort neu, kommt der Vorschlag trotzdem an', async () => {
+  const searches = fakeGoogle();
+  const input = { current: {} };
+  const got = [];
+  const { render, unmount } = await run(usePlaceSearch, input, true, () => got.push('alt'));
+  await render([input, true, (p) => got.push(p)]);
+  assert.equal(searches.length, 1, 'eine neue Suche verlöre die Antwort der ersten');
+  const place = { address_components: [{}] };
+  searches[0].pick(place);
+  assert.deepEqual(got, [place]);
+  searches[0].pick({ name: 'Matin 55' });
+  assert.equal(got.at(-1), null, 'ohne Angaben: der Aufrufer erfährt es, nichts scheitert still');
+  await unmount();
+  delete globalThis.google;
 });

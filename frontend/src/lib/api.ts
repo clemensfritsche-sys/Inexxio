@@ -86,7 +86,7 @@ async function reach(url: string, init: RequestInit): Promise<Response> {
  * **«Ich habe Daten geändert» – an EINER Stelle gesagt**: nach jeder erfolgreichen Anfrage,
  * die kein GET ist. Der Feed (`lib/feed.ts`) invalidiert, was der **Pfad** betrifft.
  */
-function notifyDataChanged(path: string) {
+export function notifyDataChanged(path: string) {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: { path } }));
 }
@@ -117,6 +117,9 @@ type Ok<O> = O extends { responses: infer R }
 
 /** Was `M` an `P` als JSON-Rumpf nimmt bzw. im Erfolg antwortet – für Parameter und Felder. */
 type In<M extends Method, P extends Route<M>> = BodyOf<Op<M, P>>;
+
+/** Was sich an einem Stück ändern lässt – was fehlt, bleibt. */
+export type PieceUpdate = Partial<In<'patch', '/api/v1/erp/pieces/{object_id}'>>;
 type Res<M extends Method, P extends Route<M>> = Narrowed<Ok<Op<M, P>>>;
 
 /** **Was `types/index.ts` enger fasst als das Backend** (die Rolle einer Person – dort
@@ -199,7 +202,7 @@ class ApiClient {
     this.me = null;
   }
 
-  // Bei 502/503 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
+  // Bei 502/503/504 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
   // gestorben sein). Ein `POST` legt etwas an und geht darum **nie von selbst ein zweites Mal** hinaus (sonst stünde es
   // doppelt da) – ausser der Wisch, der seinen Schlüssel trägt. Setzen und Entfernen (`PATCH`, `PUT`, `DELETE`) bewirkt zweimal dasselbe.
   // Direkt am Dienst (`base`) arbeitet die KI minutenlang: dort wird nichts still wiederholt.
@@ -255,7 +258,7 @@ class ApiClient {
         continue;
       }
       const said = await this.apiError(response);
-      throw !again && retriable && !said.code ? unsure(response.status) : said;
+      throw !again && (retriable || response.status === 504) && !said.code ? unsure(response.status) : said;
     }
     throw lastError;
   }
@@ -1189,6 +1192,44 @@ class ApiClient {
     return this.call('patch', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId }, body });
   }
 
+  /** Ein geliefertes Stück ist zurück: ab jetzt gehört es wieder uns – frei oder gesperrt. */
+  returnPiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/return'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/return', { path: { object_id: objectId }, body });
+  }
+
+  /** Der Verkauf eines Artikels: Platz auf der Website, Spanne, was sie zeigt. */
+  articleSale(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId } }, req);
+  }
+
+  /** Platz und Spanne setzen – gilt sofort auf der öffentlichen Website. */
+  /** **Das grobe 3D-Modell** (GLB) auf Website und Geräteseite zeigen – ein Mensch hat es angesehen. */
+  setSaleModel(objectId: number, model: Blob): Promise<Res<'put', '/api/v1/erp/articles/{object_id}/sale/model'>> {
+    const form = new FormData();
+    form.append('file', model, 'modell.glb');
+    const route: Route<'put'> = '/api/v1/erp/articles/{object_id}/sale/model';
+    return this.request(fill(route, { path: { object_id: objectId } }), { method: 'PUT', body: form });
+  }
+
+  /** Das 3D-Modell von Website und Geräteseite nehmen. */
+  dropSaleModel(objectId: number) {
+    return this.call('delete', '/api/v1/erp/articles/{object_id}/sale/model', { path: { object_id: objectId } });
+  }
+
+  updateArticleSale(objectId: number, body: In<'patch', '/api/v1/erp/articles/{object_id}/sale'>) {
+    return this.call('patch', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId }, body });
+  }
+
+  /** Name und Satz eines Teils von der KI übersetzt – ein Vorschlag, gespeichert ist nichts. */
+  suggestSaleTranslations(objectId: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/sale/suggestion', { path: { object_id: objectId } });
+  }
+
+  /** Die Übersetzungen eines Teils übernehmen. */
+  setSaleTranslations(objectId: number, body: In<'put', '/api/v1/erp/articles/{object_id}/sale/translations'>) {
+    return this.call('put', '/api/v1/erp/articles/{object_id}/sale/translations', { path: { object_id: objectId }, body });
+  }
+
   /** **Prüfen** – Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person; nichts gespeichert. */
   checkArticle(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/check'>, req?: Req) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);
@@ -1253,9 +1294,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** Wie das Stück heisst – frei, leer erlaubt (`pieces.describe`). */
-  namePiece(objectId: number, designation: string | null) {
-    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { designation } });
+  /** Wie das Stück heisst (frei, leer erlaubt) und wem es seit wann gehört (leer = uns) – was fehlt, bleibt. */
+  updatePiece(objectId: number, body: PieceUpdate) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { sure: false, ...body } });
   }
 
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
@@ -1287,6 +1328,18 @@ class ApiClient {
   async pieceLabel(objectId: number): Promise<string> {
     const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/label';
     const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId } }), {}, 'blob');
+    return blob.text();
+  }
+
+  /** **Die Schilder** zum Stück und, was zu jedem noch fehlt. */
+  piecePlates(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/plates', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Ein Schild** in wahrer Grösse als HTML – zum Drucken oder als PDF für die Gravur. */
+  async piecePlate(objectId: number, kind: string): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/plate/{kind}';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId, kind } }), {}, 'blob');
     return blob.text();
   }
 
@@ -1383,6 +1436,11 @@ class ApiClient {
   /** **«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste. */
   markOrdered(objectId: number, quantity: string) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
+  }
+
+  /** Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt wird nichts. */
+  inquiryDraft(messageId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/inquiries/{message_id}/order', { path: { message_id: messageId } }, req);
   }
 
   /** Die Aufträge einer Person oder einer Firma (die aller ihrer Personen) – der jüngste zuerst, höchstens 50. */
@@ -1627,6 +1685,30 @@ class ApiClient {
   dropLinePiece(objectId: number, line: number, piece: number) {
     return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}',
       { path: { object_id: objectId, line_id: line, piece } });
+  }
+
+  /** Der Versand eines bezahlten Auftrags ab Lager (`services/shipping`). */
+  orderShipping(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/shipping', { path: { object_id: objectId } }, req);
+  }
+
+  /** «Versendet» bzw. «Abgeholt»: abschliessen, Lieferschein, Rechnung, Mail – in einem Zug. */
+  shipOrder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/shipping'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/shipping', { path: { object_id: objectId }, body });
+  }
+
+  /** «Bereit zum Abholen» – der Kunde erfährt es. */
+  orderReady(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/shipping/ready', { path: { object_id: objectId } });
+  }
+
+  /** Direkt bestellen auf der Website: Schalter, Pause, Versandpreise. */
+  shop(req?: Req) {
+    return this.call('get', '/api/v1/erp/shop', {}, req);
+  }
+
+  updateShop(body: In<'patch', '/api/v1/erp/shop'>) {
+    return this.call('patch', '/api/v1/erp/shop', { body });
   }
 
   /** Nachweise und Unterzeichner der KE einer eigenen Gesellschaft. */

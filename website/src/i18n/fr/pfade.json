@@ -18,5 +18,8 @@
   "/ratgeber/kranpruefung-schweiz": "/fr/conseils/controle-grues-suisse",
   "/ratgeber/verschleissteile-fahrmischer": "/fr/conseils/pieces-usure-camion-malaxeur",
   "/newsletter/bestaetigt": "/fr/newsletter/confirme",
-  "/newsletter/abgemeldet": "/fr/newsletter/desinscrit"
+  "/newsletter/abgemeldet": "/fr/newsletter/desinscrit",
+  "/produkte": "/fr/produits",
+  "/bestellung": "/fr/commande",
+  "/geraet": "/fr/appareil"
 }

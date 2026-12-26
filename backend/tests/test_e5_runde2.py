@@ -612,3 +612,19 @@ def test_rejecting_by_hand_leaves_a_note_and_the_order_with_us(db, staff):
         and out["rejection"]["note"] == "nächstes Jahr"
     # R1-Prüfung 1: Grund (Schlüssel) und Satz getrennt – kein zusammengesetzter Text, den jemand zerschneiden müsste.
     assert "words" not in out["rejection"]
+
+
+def test_remuneration_and_damages_on_one_invoice(db, staff):
+    """AGB 12.2 verlangt zwei Teile: die geleistete Arbeit (mit MWST) und 10 % vom Rest als Entschädigung (ohne MWST). Beide stehen auf
+    EINER Rechnung, die Steuer nur auf der Arbeit. Gegenprobe: ohne Vergütung daneben ist das Feld abgewiesen, ein Betrag 0 auch."""
+    order, v = _deposit_with_clause(db, staff)
+    for fee in (FeeIn(net="500.00", kind="damages", damages="100.00"), FeeIn(net="500.00", kind="remuneration", tax_code="normal", damages="0")):
+        with pytest.raises(Invalid) as e:
+            credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=fee))
+        assert e.value.field == "fee.damages"
+    docs = credits.cancel(db, staff, order.object_id, CancelIn(reason="Kunde tritt zurück", fee=FeeIn(
+        net="500.00", kind="remuneration", tax_code="normal", damages="120.00")))
+    fee = db.query(MoneyEvent).filter(MoneyEvent.voucher_id == v.id, MoneyEvent.kind == "fee").one()
+    assert _lines(db, fee) == {"normal": (D("500.00"), D("40.50")), "damages": (D("120.00"), D("0.00"))}
+    html = documents.raw_of(db, docs[-1]).decode()
+    assert "660.50" in html and "620.00" in html and "Annullierungsentschädigung" in html and html.count('<span class="k">MWST') == 1

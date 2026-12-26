@@ -403,22 +403,27 @@ def test_a_card_payment_is_never_refunded_by_hand(db, staff, ready):
     assert not payments.view(db, voucher, staff)["may_refund"]
 
 
-def test_a_failed_card_refund_that_was_booked_reports_itself(db, staff, ready, monkeypatch):
-    """Befund der Prüfung: meldet der Dienst eine schon gebuchte Erstattung danach ``failed`` bzw.
-    ``canceled``, ist das Geld nicht draussen – das meldet sich als Fehler mit Auftrag und Referenz, ohne
-    Gegenbuchung von selbst. Gegenprobe: eine nie gebuchte, die scheitert, bleibt still (``pending``)."""
+def test_a_failed_card_refund_that_was_booked_is_undone_once(db, staff, ready, monkeypatch):
+    """►► Meldet der Dienst eine schon gebuchte Erstattung danach ``failed``, ist das Geld nicht draussen: eine
+    Gegenbuchung, genau einmal, gleich unter welchem Namen das Ereignis kommt; der Rest ist wieder erstattbar und die Meldung
+    geht einmal hinaus. ◄◄ Bug-Form: gebucht blieb «zurückbezahlt», das Geld war da, niemand sah es. Gegenprobe: eine nie
+    gebuchte, die scheitert, bleibt still (``pending``)."""
     from app.core import report
     said: list[str] = []
     monkeypatch.setattr(report, "error", lambda message, **facts: said.append(message))
     paper, voucher, _ = _sent_invoice(db, staff)
     _hook(db, _completed(voucher, paper))
+    before = payments.balance_of(db, voucher), payments.online_left(db, voucher)
     assert _hook(db, _refunded(refunds=[_re(amount=50000)])) == "booked"
-    failed = {"id": "evt_r3", "object": "event", "type": "charge.refund.updated",
-              "data": {"object": _re(amount=50000, status="failed")}}
-    assert _hook(db, failed) == "failed"
-    assert len(said) == 1 and "re_test_1" in said[0] and "Auftrag 1" in said[0] and "failed" in said[0]
-    assert db.query(MoneyEvent).filter(MoneyEvent.kind == "offset").count() == 0
-    never = {"id": "evt_r4", "object": "event", "type": "charge.refund.updated",
+    assert payments.online_left(db, voucher) == before[1] - D("500.00")
+    for n, kind in enumerate(("refund.failed", "refund.updated", "charge.refund.updated")):
+        failed = {"id": f"evt_r3{n}", "object": "event", "type": kind, "data": {"object": _re(amount=50000, status="failed")}}
+        assert _hook(db, failed) == "failed"
+    assert (payments.balance_of(db, voucher), payments.online_left(db, voucher)) == before
+    assert db.query(MoneyEvent).filter(MoneyEvent.kind == "offset").count() == 1
+    assert len(said) == 1 and "re_test_1" in said[0] and "failed" in said[0]
+    assert payments.card_refunded(db, voucher) == {}
+    never = {"id": "evt_r4", "object": "event", "type": "refund.updated",
              "data": {"object": _re("re_never", amount=100, status="canceled")}}
     assert _hook(db, never) == "pending" and len(said) == 1
 

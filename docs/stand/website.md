@@ -97,6 +97,31 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Angaben für Suchmaschinen (JSON-LD `openingHoursSpecification`, `hasMap`, `sameAs`, Anschrift) kommen sie **beim
   Build**, also mit der nächsten Auslieferung. `site.mjs` trägt nur die Vorgabe, wenn das ERP nicht erreichbar ist –
   für Anschrift, Telefon und Zeiten, nie für das Profil; Gemeinde, Kanton und Koordinaten stehen nur dort. Es gibt EIN Google-Profil (von HS Steiner übernommen, `alternateName` bleibt).
+- **Der Konfigurator** (`Konfigurator.astro`, Produkte Stufe 1) ist der Kopf von Heukrananlagen und Trommeltausch. Fragen,
+  Antworten, Bilder und Texte stehen einmal in `config/products.mjs`; welches Bild und welche Spanne gilt, rechnet
+  `lib/choice.mjs` (Test `scripts/products.test.mjs`), die Seite bedient `scripts/products.ts`.
+  **Der Richtpreis kommt zur Laufzeit** aus `GET /api/v1/public/prices` (höchstens 4 s), je **Platz** eine Spanne, gepflegt am
+  Artikel in der Kachel «Verkauf». Nur die erste Frage bestimmt ihn. Fehlt er, antwortet das ERP nicht oder ist die Antwort
+  «nach Mass» (`custom`), steht «Preis nach der Besichtigung» – die Seite funktioniert gleich. Ohne Antwort gilt die weite
+  Spanne, und nur, wenn jeder Platz einen Preis hat. Vorausgewählt ist nichts.
+  **Die Wahl geht mit der Anfrage**: `product` und `choice_<frage>`; der Server schreibt sie auf Deutsch in die Nachricht, dazu
+  den Richtpreis von heute (`inquiry.read_choice` · `with_price`, Liste `assets/website_products.json`, erzeugt von
+  `export-erp.mjs`). Unbekanntes fällt weg, ein Fehler beim Preis hält die Anfrage nie auf. Mit einer Wahl ist das Anliegen freiwillig.
+  Im ERP wird daraus mit einem Knopf der Entwurf einer Offerte (`docs/stand/geld-und-auftrag.md` E4).
+  Eine Antwort mit `paint` färbt das Bild um (Trommel in Kundenfarbe): ein SVG-Filter trifft nur, was rot ist, das graue Fahrgestell bleibt.
+- **Teile aus dem ERP** (`PartShelf.astro` · `scripts/parts.ts` · `lib/parts.mjs`): Der Katalog auf Verschleissteile und der Abschnitt
+  «Ersatzteile für Ihren Kran» auf Kranservice holen `GET /api/v1/public/parts?lang=`; was im ERP gespeichert ist, steht wenige
+  Minuten später da, ohne Auslieferung. Liefert das ERP nichts, bleibt der feste Katalog (`config/catalog.mjs`) stehen, bei den Kranen
+  fehlt der Abschnitt. **Eine gebaute Seite für alle Teile**: `/produkte/<name>-<nummer>` (`pages/produkte.astro`), je Sprache in
+  `firebase.json` hierher geleitet; gefunden wird über die Nummer, der Name darf wechseln. Bild links, rechts Name, Preis, «Passt zu»
+  und die Anfrage (`part` = Artikelnummer; Name und Preis schreibt der Server dazu). Unbekannt oder keine Antwort: ein Satz und der Weg
+  zum Katalog. Die Seite ist `noindex`, Google findet die Teile über die Katalogseite. Bilder gibt es in 700 und 1400 px
+  (`/api/v1/public/parts/<nr>/<ansicht>-<breite>-<marke>.jpg`, einen Tag im Zwischenspeicher, die Marke wechselt mit der Datei).
+- **Direkt bestellen** (`PartBuy.astro` · `scripts/shop.ts`, `/api/v1/public/shop`, nie im Zwischenspeicher): der Block auf der Teileseite steht nur da,
+  wenn das ERP das Teil jetzt verkauft: Menge, Versand oder Abholen, Total, «Bestellen». Das Zahlfeld (Stripe.js, erst beim Klick, dieselbe Fassung wie
+  im ERP, Wächter `frontend/scripts/stripe.test.mjs`) öffnet sich an derselben Stelle; nur diese Seite erlaubt es in der CSP (`Base pay`). Die Anfrage
+  bleibt darunter. **«Ihre Bestellung»** (`pages/bestellung.astro`, `/fr/commande` · `/en/order` · `/it/ordine`) ist `noindex` und zählt nicht in der
+  Statistik: der Schlüssel in der Adresse gehört nur dem Kunden. Neben Beträgen macht die Lasche am Rand Platz (`data-rim-away`).
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
@@ -135,8 +160,20 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   das ERP bleibt deutsch.
   Französisch, Englisch, Italienisch: `live` (gegengelesen und freigegeben November 2026; hreflang
   nur auf indexierten Seiten, die Organisation ist im JSON-LD EINE für alle Sprachen).
+- **Die Geräteseite** (`/geraet`, `scripts/device.ts`, `services/device`): was der QR am Schild öffnet, `/<Nummer>/<sechs Zeichen>`, von Firebase
+  ohne Weiterleitung ausgeliefert (`firebase.json`); wer scannt, landet in der Sprache des Handys. Der Satz zur Sicherheit und das Telefon stehen im
+  Gebauten und brauchen keinen Server. Darunter Teile, Anleitung, Konformitätserklärung (nur unterschrieben), Bild und 3D, Foto schicken.
+  **Nie** Kunde, Ort oder Bezeichnung des Stücks. Falscher Code und unbekannte Nummer klingen gleich; gebremst wird nur, wer falsch rät
+  (`visitor`). `noindex`, nicht gezählt, Antwort `no-store`. Die Teile (`device.parts_of`) sind, was im Stück verbaut ist, sonst in einem Zwilling desselben
+  Artikels, dazu früher Bestelltes, nur was auf der Website steht. Anfrage und Bestellung tragen das Gerät mit (`web_orders.device_object_id`).
+- **3D am Teil und am Gerät**: am Artikel rechnet das ERP aus dem STEP der gültigen Fassung eine grobe Hülle (GLB, höchstens 1.5 MB,
+  `lib/model.toWebModel`), ein Mensch sieht sie an und gibt sie frei. Das STEP geht nie hinaus. three.js lädt erst beim Tippen.
+- **Jedes Teil steht einzeln bei Google** (Base `filled`): gebaut ist eine Seite, `scripts/part-index.ts` setzt Adresse und Produktangaben und nimmt
+  heraus, was es nicht gibt; robots.txt lässt dafür `site.openApi` offen. **Google Shopping** liest `/feeds/google-<sprache>.xml` (`services/feed`): nur, was
+  gerade direkt bestellbar ist und versendet wird; ohne eingeschalteten Direktkauf leer. **Euro**: ein Preis ohne MWST am Artikel steht als zweite Zeile,
+  Vorschlag zum Monatskurs, bestellt wird in Euro per Anfrage.
 - **Suchmaschinen – eine Regel: was nicht in den Index soll, trägt `noindex`; robots.txt sperrt nur
-  `/api/`** (eine gesperrte Seite kann Google nicht lesen, also auch ihr `noindex` nicht). Produktion
+  `/api/`** ohne die Teile (eine gesperrte Seite kann Google nicht lesen, also auch ihr `noindex` nicht). Produktion
   `live` (indexierbar, Sitemap); Staging ganz `noindex` (X-Robots-Tag auf jeder Antwort, Meta auf jeder
   Seite). Der Kundenbereich (`/erp`, `/konto`, `/login`, `/abmelden`, `/dokument`, `site.noindexPages`)
   trägt überall den Kopf `noindex` (`firebase.json`, Wächter `seo.test.mjs`, `check-site`).

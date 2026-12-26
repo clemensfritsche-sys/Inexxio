@@ -19,7 +19,7 @@ export const linesOut = (lines: readonly DraftLine[]) => lines.map(({ rest, ...l
 }));
 
 const WORDS: Record<string, string> = {
-  tax_code: 'Steuercode', work_place: 'Ort der Arbeit', zero_reason: 'Grund für Preis 0', hs_code: 'Zolltarifnummer',
+  article: 'Artikel', tax_code: 'Steuercode', work_place: 'Ort der Arbeit', zero_reason: 'Grund für Preis 0', hs_code: 'Zolltarifnummer',
   origin: 'Ursprung', customs_value: 'Zollwert', warranty_piece: 'Garantieverlängerung am Stück',
   warranty_months: 'Garantieverlängerung in Monaten', claim_piece: 'Garantiefall am Stück',
 };

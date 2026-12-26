@@ -103,6 +103,7 @@
   "Lieferadresse hinzufügen": "Aggiungere un indirizzo di consegna",
   "Rechnungs-E-Mail": "E-mail per la fattura",
   "Zu diesem Standort wurde keine Adresse gefunden.": "Nessun indirizzo trovato per questa posizione.",
+  "Diese Adresse liess sich nicht übernehmen. Bitte einen Vorschlag wählen oder manuell erfassen.": "Non è stato possibile usare questo indirizzo. Scelga un suggerimento o lo inserisca manualmente.",
   "Standort nicht verfügbar – bitte im Browser freigeben.": "Posizione non disponibile – la autorizzi nel browser.",
   "Stattdessen suchen": "Cercare invece",
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Ricerca indirizzi non disponibile (Google «Places API» non attivata) – inserisca a mano.",

@@ -53,10 +53,12 @@ function setup(form: HTMLFormElement): void {
     prefillAccount(form);
     if (okPanel) okPanel.hidden = true;
     form.hidden = false;
-    step(1);
+    step(form.dataset.start === '2' ? 2 : 1);
   });
 
   mailHint(form);
+  // Die Wahl im Konfigurator gehört zum Formular (Radios mit `form="…"`), liegt aber ausserhalb.
+  form.addEventListener('inquiry:choice', () => { if (choice(form).length) clearError(form, 'message'); step(form.dataset.step === '1' ? 1 : 2); });
 
   // ---------- Live: Fehler verschwinden beim Korrigieren ----------
   form.addEventListener('input', (e) => clearError(form, (e.target as HTMLInputElement).name));
@@ -159,7 +161,7 @@ function steps(form: HTMLFormElement, vocab: Vocab): (n: 1 | 2) => void {
     form.dataset.step = String(n);
     fit();
     if (recap) {
-      const msg = value(form, 'message').replace(/\s+/g, ' ');
+      const msg = [value(form, 'message').replace(/\s+/g, ' '), choice(form).join(', ')].filter(Boolean).join(' | ');
       recap.textContent = msg.length > 80 ? `${msg.slice(0, 79)}…` : msg;
     }
     if (focus) form.querySelector<HTMLElement>(n === 1 ? '[name="message"]' : '[name="name"]')?.focus({ preventScroll: true });
@@ -180,7 +182,7 @@ function steps(form: HTMLFormElement, vocab: Vocab): (n: 1 | 2) => void {
 function validate(form: HTMLFormElement, vocab: Vocab): Errors {
   const m = vocab.messages;
   const errors: Errors = {};
-  if (!value(form, 'message')) errors.message = m.message;
+  if (!value(form, 'message') && !choice(form).length) errors.message = m.message;
   const photos = form.querySelector<HTMLInputElement>('input[type="file"][name="photos"]');
   if (photos) Object.assign(errors, photoErrors(form, photos, vocab));
   if (!value(form, 'name')) errors.name = m.name;
@@ -241,6 +243,11 @@ function clearError(form: HTMLFormElement, name: string): void {
 function value(form: HTMLFormElement, name: string): string {
   const el = form.querySelector<HTMLInputElement>(`[name="${name}"]:not([type="file"])`);
   return el?.value.trim() ?? '';
+}
+/** Was im Konfigurator gewählt ist (oder das Teil der Produktseite, `name="part"`, oder das Gerät vom Schild, `name="device"`) – in den Wörtern der Seite. Der Server schreibt es selbst (services/inquiry). */
+function choice(form: HTMLFormElement): string[] {
+  return Array.from(form.elements).filter((el): el is HTMLInputElement =>
+    el instanceof HTMLInputElement && ((el.type === 'radio' && el.checked && el.name.startsWith('choice_')) || (['part', 'device'].includes(el.name) && !!el.value))).map((el) => el.dataset.says ?? el.value);
 }
 function setValue(form: HTMLFormElement, name: string, v: string): void {
   const el = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
@@ -325,7 +332,7 @@ function mailto(form: HTMLFormElement, vocab: Vocab): string {
   const get = (n: string) => str(data.get(n)).trim();
   const lines = vocab.labels.map(([field, label]) => [label, field === 'message' ? get(field).slice(0, 1200) : get(field)] as const);
   const photos = form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.length ?? 0;
-  const body = lines.filter(([, v]) => v).map(([l, v]) => `${l}: ${v}`).join('\n') +
+  const body = choice(form).map((c) => `${c}\n`).join('') + lines.filter(([, v]) => v).map(([l, v]) => `${l}: ${v}`).join('\n') +
     (photos ? `\n\nDateien: bitte ${photos === 1 ? 'die Datei' : `die ${photos} Dateien`} an diese E-Mail anhängen.` : '');
   return `mailto:${form.dataset.mail ?? ''}?subject=${encodeURIComponent(vocab.subject)}&body=${encodeURIComponent(body)}`;
 }

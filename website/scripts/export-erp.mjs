@@ -7,6 +7,7 @@
 //    backend/app/routers/contact.py prüft gegen DIESELBEN Listen und Muster wie das Formular
 //    im Browser, die Nachricht im ERP trägt dieselben Beschriftungen und denselben Betreff
 //    (services/inquiry), und die Eingangsbestätigung spricht mit den Wörtern der Website.
+//    Daneben backend/app/assets/website_products.json – die Produkte mit Wahl (services/sales, services/inquiry).
 // 2. frontend/src/lib/site-meta.json – Name und Satz für die Metadaten des Konto-/ERP-
 //    Bereichs. Kopf und Fuss sind die der Website selbst (scripts/export-shell.mjs, Entscheid 60).
 //
@@ -28,6 +29,7 @@ process.env.SITE_ERP = '0';
 const { site, contactEmail } = await import('../src/config/site.mjs');
 const { inquiry } = await import('../src/config/inquiry.mjs');
 const { newsletter } = await import('../src/config/newsletter.mjs');
+const { offers, places, products, shelves } = await import('../src/config/products.mjs');
 const { formVocab } = await import('../src/lib/inquiry-vocab.mjs');
 const { plain, plainIn } = await import('../src/lib/text.mjs');
 const { tFor } = await import('../src/i18n/t.mjs');
@@ -36,6 +38,7 @@ const { languages, SOURCE } = await import('../src/config/languages.mjs');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = resolve(ROOT, '../backend/app/assets/website_contact.json');
+const PRODUCTS = resolve(ROOT, '../backend/app/assets/website_products.json');
 const SHELL = resolve(ROOT, '../frontend/src/lib/site-meta.json');
 const LOGOS = ['inexxio-horizontal-light.svg'];
 const BRAND = resolve(ROOT, '../frontend/public/brand');
@@ -43,7 +46,7 @@ const BRAND = resolve(ROOT, '../frontend/public/brand');
 const v = formVocab();
 
 /** Die Seiten, auf die der Server nach einem Schritt führt – je Sprache ihre Adresse (pfade.json). */
-const PAGES = { thanks: '/kontakt/danke', newsletterConfirmed: '/newsletter/bestaetigt', newsletterUnsubscribed: '/newsletter/abgemeldet' };
+const PAGES = { thanks: '/kontakt/danke', newsletterConfirmed: '/newsletter/bestaetigt', newsletterUnsubscribed: '/newsletter/abgemeldet', order: '/bestellung', parts: '/produkte' };
 
 /**
  * Die Wörter, die der Server in der Sprache des Besuchers spricht (WEBSITE_PLAN Entscheid 136):
@@ -115,7 +118,25 @@ const shell = {
   newsletter: { footer: plain(newsletter.footer), unsubscribe: plain(newsletter.unsubscribe) },
 };
 
+/** Die Produkte mit Wahl: Plätze (Artikel, Kachel «Verkauf») und die deutschen Wörter jeder Wahl (Anfrage im ERP). */
+const { words: productWords, ...configurable } = products;
+const choices = {
+  _comment: 'Generiert aus website/src/config/products.mjs mit «npm run export:erp» – nicht von Hand ändern.',
+  places,
+  shelves,
+  unsure: productWords.unsure,
+  products: Object.fromEntries(Object.values(configurable).map((p) => [p.id, {
+    name: p.name,
+    questions: p.questions.map((q) => ({
+      id: q.id, short: q.short,
+      options: q.options.map((o) => ({ id: o.id, title: o.title, ...(o.place && { place: o.place }), ...(o.custom && { custom: true }),
+        ...(offers[p.id]?.[q.id]?.[o.id] && { offer: offers[p.id][q.id][o.id] }) })),
+    })),
+  }])),
+};
+
 const outputs = [
+  [PRODUCTS, `${JSON.stringify(choices, null, 2)}\n`],
   [TARGET, `${JSON.stringify(data, null, 2)}\n`],
   [SHELL, `${JSON.stringify(shell, null, 2)}\n`],
   ...LOGOS.map((f) => [resolve(BRAND, f), readFileSync(resolve(ROOT, 'public/logo', f), 'utf8')]),

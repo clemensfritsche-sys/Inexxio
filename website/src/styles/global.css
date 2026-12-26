@@ -319,6 +319,8 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 .btn--lg { --btn-h: 48px; padding: 0 22px; font-size: 0.9375rem; }
 /* Leiser Knopf (auf hellem Grund): die zweite Aktion neben Rot – weiss mit feiner Linie. */
 .btn--quiet { color: var(--ink); background: var(--white); border-color: var(--line-2); }
+/* Im Konfigurator ist sein Knopf der eine rote – der im Kopf ist weiss, bis er aus dem Bild ist (scripts/products.ts). */
+html.js:not(.kf-out):has(.kf) .hd__cta { color: var(--ink); background: var(--white); border-color: var(--line-2); }
 .btn--quiet:hover { background: var(--paper); border-color: var(--ink-4); color: var(--ink); }
 .btn-row { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
 

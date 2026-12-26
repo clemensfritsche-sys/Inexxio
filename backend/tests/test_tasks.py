@@ -269,7 +269,7 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     assert len(found) == 1 and found[0].part == "referenz"
     assert tasks.may(staff, found[0]) and not tasks.may(other, found[0])
     ref = docs.attach(db, doc, other.object_id)
-    assert not [t for t in tasks.collect(db) if t.key.startswith("unfiled:")]
+    assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     docs.detach(db, doc, ref.id)
     assert [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     docs.delete(db, doc, "falsch", staff)

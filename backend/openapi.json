@@ -10004,6 +10004,1228 @@
         }
       }
     },
+    "/api/v1/erp/articles/{object_id}/sale": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Get Sale",
+        "description": "Der Verkauf eines Artikels: sein Platz auf der Website, die Preisspanne und ob die Website sie zeigt.",
+        "operationId": "get_sale_api_v1_erp_articles__object_id__sale_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Update Sale",
+        "description": "Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz, «Passt zu», Gewicht und Masse – gilt gleich\ndanach auf der öffentlichen Website.",
+        "operationId": "update_sale_api_v1_erp_articles__object_id__sale_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleSaleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/sale/suggestion": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Suggest Translations",
+        "description": "Name und Satz eines Teils von der KI übersetzen lassen – ein Vorschlag, gespeichert wird nichts.",
+        "operationId": "suggest_translations_api_v1_erp_articles__object_id__sale_suggestion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wordings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/sale/translations": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Set Translations",
+        "description": "Die Übersetzungen eines Teils übernehmen – sie gelten, bis sich Name oder Satz auf Deutsch ändern.",
+        "operationId": "set_translations_api_v1_erp_articles__object_id__sale_translations_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Wordings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/sale/model": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Set Model",
+        "description": "Das grobe 3D-Modell eines Artikels auf Website und Geräteseite zeigen – das ERP rechnet es aus dem STEP.",
+        "operationId": "set_model_api_v1_erp_articles__object_id__sale_model_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_model_api_v1_erp_articles__object_id__sale_model_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Drop Model",
+        "description": "Das 3D-Modell eines Artikels von Website und Geräteseite nehmen.",
+        "operationId": "drop_model_api_v1_erp_articles__object_id__sale_model_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleSaleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/prices": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Prices",
+        "description": "Die Preisspannen der Website – für alle gleich, darum kurz zwischengespeichert.",
+        "operationId": "public_prices_api_v1_public_prices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPrices"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/parts": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Parts",
+        "description": "Die Teile der Website in einer Sprache – aus dieser Liste entstehen Katalog und Produktseite.",
+        "operationId": "public_parts_api_v1_public_parts_get",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "de",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicParts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/parts/{number}/model-{mark}.glb": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Model",
+        "description": "Das grobe 3D-Modell eines Teils – nur, solange das Teil auf der Website steht.",
+        "operationId": "public_model_api_v1_public_parts__number__model__mark__glb_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "model/gltf-binary": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/parts/{number}/{view}-{width}-{mark}.jpg": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Public Picture",
+        "description": "Ein Bild eines Teils – nur, solange das Teil auf der Website steht. ``mark`` wechselt mit der Datei.",
+        "operationId": "public_picture_api_v1_public_parts__number___view___width___mark__jpg_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "View"
+            }
+          },
+          {
+            "name": "width",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Width"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/shop": {
+      "get": {
+        "tags": [
+          "shop"
+        ],
+        "summary": "Read Shop",
+        "description": "Direkt bestellen auf der Website: der Schalter, die Pause, die Versandpreise und wie viele Teile bestellbar sind.",
+        "operationId": "read_shop_api_v1_erp_shop_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "shop"
+        ],
+        "summary": "Update Shop",
+        "description": "Direkt bestellen ein- oder ausschalten, pausieren, Versandpreise setzen – nur der Admin, gilt sofort.",
+        "operationId": "update_shop_api_v1_erp_shop_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/shipping": {
+      "get": {
+        "tags": [
+          "shop"
+        ],
+        "summary": "Read Shipping",
+        "description": "Der Versand eines bezahlten Auftrags ab Lager: was hinausgeht, wohin, und warum es (noch) nicht geht.",
+        "operationId": "read_shipping_api_v1_erp_orders__object_id__shipping_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shop"
+        ],
+        "summary": "Ship",
+        "description": "«Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben\ndarf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte.",
+        "operationId": "ship_api_v1_erp_orders__object_id__shipping_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/shipping/ready": {
+      "post": {
+        "tags": [
+          "shop"
+        ],
+        "summary": "Ready",
+        "description": "«Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal.",
+        "operationId": "ready_api_v1_erp_orders__object_id__shipping_ready_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shop/parts/{number}": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Part Stock",
+        "description": "Kann man dieses Teil jetzt direkt bestellen, wie viele, und was kostet der Versand?",
+        "operationId": "part_stock_api_v1_public_shop_parts__number__get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartStock"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shop/checkout": {
+      "post": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Buy",
+        "description": "«Bestellen»: der Zettel und das Zahlfeld. Der Auftrag entsteht erst mit der Zahlung.",
+        "operationId": "buy_api_v1_public_shop_checkout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shop/orders/{token}": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "My Order",
+        "description": "«Ihre Bestellung» – ihr Stand, ihre Papiere.",
+        "operationId": "my_order_api_v1_public_shop_orders__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shop/orders/{token}/arrive": {
+      "post": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Arrive",
+        "description": "Zurück vom Zahlfeld: ist bezahlt, steht der Auftrag danach – auch wenn die Meldung des Dienstes noch aussteht.",
+        "operationId": "arrive_api_v1_public_shop_orders__token__arrive_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArriveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shop/orders/{token}/cancel": {
+      "post": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Cancel",
+        "description": "Die Bestellung stornieren – bis sie unterwegs ist.",
+        "operationId": "cancel_api_v1_public_shop_orders__token__cancel_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/device/{number}/{code}": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Read Device",
+        "description": "Ein Gerät mit Nummer und Code vom Schild: Typ, Anleitung, Erklärung und die Teile dazu.",
+        "operationId": "read_device_api_v1_public_device__number___code__get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "de",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/device/{number}/{code}/picture-{width}-{mark}.jpg": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Device Picture",
+        "description": "Das Bild zum Gerät. ``mark`` wechselt mit der Datei.",
+        "operationId": "device_picture_api_v1_public_device__number___code__picture__width___mark__jpg_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "width",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Width"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/device/{number}/{code}/model-{mark}.glb": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Device Model",
+        "description": "Das grobe 3D-Modell zum Gerät.",
+        "operationId": "device_model_api_v1_public_device__number___code__model__mark__glb_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "model/gltf-binary": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/device/{number}/{code}/{key}-{mark}.pdf": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Device Paper",
+        "description": "Die Anleitung (``manual``) oder die Konformitätserklärung (``conformity``) zum Gerät.",
+        "operationId": "device_paper_api_v1_public_device__number___code___key___mark__pdf_get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feeds/google-{lang}.xml": {
+      "get": {
+        "tags": [
+          "website"
+        ],
+        "summary": "Google Feed",
+        "description": "Die direkt bestellbaren Teile für Google Shopping, je Sprache eine Liste.",
+        "operationId": "google_feed_feeds_google__lang__xml_get",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/xml": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/pieces": {
       "get": {
         "tags": [
@@ -10127,7 +11349,7 @@
           "pieces"
         ],
         "summary": "Name Piece",
-        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.",
+        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört\nund seit wann, wenn es bei uns liegt und nicht uns gehört.",
         "operationId": "name_piece_api_v1_erp_pieces__object_id__patch",
         "security": [
           {
@@ -10596,6 +11818,64 @@
         }
       }
     },
+    "/api/v1/erp/pieces/{object_id}/return": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Return Piece",
+        "description": "Ein verkauftes Stück zurücknehmen – es gehört wieder uns und liegt bei uns, frei oder gesperrt. Das Geld geht getrennt\nzurück: Gutschrift oder Erstattung am Auftrag (`sold_order`).",
+        "operationId": "return_piece_api_v1_erp_pieces__object_id__return_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/pieces/{object_id}/scrap": {
       "post": {
         "tags": [
@@ -10718,7 +11998,7 @@
           "pieces"
         ],
         "summary": "Piece Label",
-        "description": "Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser.",
+        "description": "Das Etikett eines Stücks (62 × 29 mm): QR auf die Geräteseite, Nummer, Artikel und Los – zum Drucken im Browser.",
         "operationId": "piece_label_api_v1_erp_pieces__object_id__label_get",
         "security": [
           {
@@ -10733,6 +12013,115 @@
             "schema": {
               "type": "integer",
               "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/plates": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Piece Plates",
+        "description": "Die Schilder eines Stücks und, was zu jedem noch fehlt.",
+        "operationId": "piece_plates_api_v1_erp_pieces__object_id__plates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlateOut"
+                  },
+                  "title": "Response Piece Plates Api V1 Erp Pieces  Object Id  Plates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/plate/{kind}": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Piece Plate",
+        "description": "Ein Schild in wahrer Grösse, zum Drucken oder als PDF für die Gravur.",
+        "operationId": "piece_plate_api_v1_erp_pieces__object_id__plate__kind__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
             }
           }
         ],
@@ -16547,6 +17936,54 @@
         }
       }
     },
+    "/api/v1/erp/inquiries/{message_id}/order": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Inquiry Draft",
+        "description": "Der Entwurf eines Auftrags aus einer Anfrage der Website – Person, Titel, Position; angelegt wird nichts.",
+        "operationId": "inquiry_draft_api_v1_erp_inquiries__message_id__order_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}": {
       "get": {
         "tags": [
@@ -20605,6 +22042,31 @@
         "title": "ApproveOut",
         "description": "Die Adresse zurück zum Client (mit Code oder Absage)."
       },
+      "ArriveOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "pending",
+              "paid"
+            ],
+            "title": "State",
+            "description": "open nicht bezahlt, pending Geld unterwegs, paid bestellt."
+          },
+          "order": {
+            "$ref": "#/components/schemas/WebOrderOut",
+            "description": "Die Bestellung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "order"
+        ],
+        "title": "ArriveOut",
+        "description": "Zurück vom Zahlfeld."
+      },
       "ArtOut": {
         "properties": {
           "key": {
@@ -21125,6 +22587,424 @@
         "type": "object",
         "title": "ArticlePatch",
         "description": "Was am Artikel ohne Fassung steht – was fehlt, bleibt."
+      },
+      "ArticleSaleIn": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "Der Platz auf der Website, ein Schlüssel aus «places» dieses Artikels, z. B. «heukran-bruecke»; leer = nicht auf der Website. Je Platz ein Artikel; ein Platz «teile-…» trägt beliebig viele Teile."
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From",
+            "description": "Preis von: der Anfang der Spanne, bei einem Teil sein Preis, in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website."
+          },
+          "price_to": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price To",
+            "description": "Preis bis: das Ende der Spanne in CHF inkl. MWST, so wie es auf der Website steht, z. B. 35000. Leer = kein Betrag auf der Website. Höchstens das Vierfache des Anfangs. Bei einem Teil leer."
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence",
+            "description": "Satz: nur bei einem Teil, was es für den Kunden tut, höchstens 120 Zeichen, z. B. «Leitet den Beton aus der Trommel in die Rinne.»"
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fits",
+            "description": "Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9»."
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg",
+            "description": "Gewicht: ein Stück verpackt in Kilogramm, z. B. 12.5. Mit den Massen ergibt sich der Versand; ohne sie nur «Anfragen»."
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm",
+            "description": "Länge: ein Stück verpackt, in ganzen Zentimetern, z. B. 145."
+          },
+          "width_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Cm",
+            "description": "Breite: ein Stück verpackt, in ganzen Zentimetern, z. B. 40."
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm",
+            "description": "Höhe: ein Stück verpackt, in ganzen Zentimetern, z. B. 30."
+          },
+          "price_eur": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Eur",
+            "description": "Preis in EUR ohne MWST, nur bei einem Teil mit Preis in CHF, z. B. 210. Er steht für Kunden im Ausland daneben; leer = keiner."
+          }
+        },
+        "type": "object",
+        "title": "ArticleSaleIn",
+        "description": "Platz und Spanne eines Artikels – was fehlt, bleibt."
+      },
+      "ArticleSaleOut": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "Der Platz auf der Website; leer = keiner."
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From",
+            "description": "Anfang der Preisspanne, CHF inkl. MWST."
+          },
+          "price_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price To",
+            "description": "Ende der Preisspanne, CHF inkl. MWST."
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence",
+            "description": "Der Satz zum Teil."
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fits",
+            "description": "Wozu das Teil passt."
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg",
+            "description": "Gewicht eines Stücks, verpackt, in kg."
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm",
+            "description": "Länge verpackt, cm."
+          },
+          "width_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Cm",
+            "description": "Breite verpackt, cm."
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm",
+            "description": "Höhe verpackt, cm."
+          },
+          "shipped_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped As",
+            "description": "Wie es versendet wird: «Paket», «Sperrgut» oder «Nur abholen»; leer = Masse fehlen."
+          },
+          "direct_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Problem",
+            "description": "Warum das Teil nicht direkt bestellbar ist, ohne Schalter und Bestand; leer = es ist es."
+          },
+          "price_eur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Eur",
+            "description": "Preis in EUR ohne MWST, für Kunden im Ausland."
+          },
+          "eur_suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eur Suggestion",
+            "description": "Vorschlag für den Euro-Preis: ohne MWST zum jüngsten Monatskurs."
+          },
+          "manual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual",
+            "description": "Nummer des Dokuments mit der Anleitung, die der QR am Schild zeigt."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Die Adresse des 3D-Modells, das die Website zeigt; leer = keines."
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free",
+            "description": "So viele Stücke sind frei; direkt bestellen geht ab 2."
+          },
+          "pictures": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Pictures",
+            "description": "Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments."
+          },
+          "translations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wordings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die übernommenen Übersetzungen des Teils; leer = keine."
+          },
+          "translated": {
+            "type": "boolean",
+            "title": "Translated",
+            "description": "Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn."
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/SalePlace"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "Alle Plätze der Website."
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "price_from",
+          "price_to",
+          "sentence",
+          "fits",
+          "weight_kg",
+          "length_cm",
+          "width_cm",
+          "height_cm",
+          "shipped_as",
+          "direct_problem",
+          "price_eur",
+          "eur_suggestion",
+          "manual",
+          "model",
+          "free",
+          "pictures",
+          "translations",
+          "translated",
+          "problem",
+          "places"
+        ],
+        "title": "ArticleSaleOut",
+        "description": "Der Verkauf eines Artikels, wie er jetzt steht."
       },
       "ArticleVersionIn": {
         "properties": {
@@ -23364,6 +25244,21 @@
         ],
         "title": "Body_read_draft_api_v1_erp_documents_read_post"
       },
+      "Body_set_model_api_v1_erp_articles__object_id__sale_model_put": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Das grobe 3D-Modell (GLB, höchstens 1.5 MB)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_set_model_api_v1_erp_articles__object_id__sale_model_put"
+      },
       "Body_upload_attachment_api_v1_erp_attachments_post": {
         "properties": {
           "file": {
@@ -23463,6 +25358,111 @@
           "by"
         ],
         "title": "BookingOut"
+      },
+      "BuyIn": {
+        "properties": {
+          "article": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Article",
+            "description": "9-stellige Objektnummer des Teils."
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "description": "So viele Stücke.",
+            "default": 1
+          },
+          "pickup": {
+            "type": "boolean",
+            "title": "Pickup",
+            "description": "Abholen (true) statt senden.",
+            "default": false
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Total",
+            "description": "Das Total in CHF inkl. MWST und Versand, das die Seite zeigte – stimmt es nicht mehr, wird abgewiesen."
+          },
+          "lang": {
+            "type": "string",
+            "maxLength": 2,
+            "title": "Lang",
+            "description": "Die Sprache der Seite: de, fr, en oder it.",
+            "default": "de"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "Für welches Gerät: Nummer und Code vom Schild, z. B. «100000825-K7M2Q9»; leer = keines."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "Der Schlüssel der vorigen Bestellung im selben Fenster: ihr Zahlfeld geht zu."
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "total"
+        ],
+        "title": "BuyIn",
+        "description": "«Bestellen» auf der Website."
+      },
+      "BuyOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Der Schlüssel der Bestellung."
+          },
+          "client_secret": {
+            "type": "string",
+            "title": "Client Secret",
+            "description": "Für das Zahlfeld."
+          },
+          "publishable_key": {
+            "type": "string",
+            "title": "Publishable Key",
+            "description": "Der öffentliche Schlüssel des Zahlungsdienstes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "client_secret",
+          "publishable_key"
+        ],
+        "title": "BuyOut",
+        "description": "Womit die Seite das Zahlfeld öffnet."
       },
       "CancelIn": {
         "properties": {
@@ -26280,6 +28280,19 @@
             "title": "Moment Nm",
             "description": "Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben."
           },
+          "mass_kg": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mass Kg",
+            "description": "Das Eigengewicht in kg, z. B. «1000» oder «0.5»; es steht auf dem Schild. Pflicht für das Schild eines Greifers."
+          },
           "hand": {
             "type": "boolean",
             "title": "Hand",
@@ -26882,6 +28895,186 @@
         ],
         "title": "DeviationOut",
         "description": "Eine Abweichung im Auftrag mit ihren Entscheiden (E11)."
+      },
+      "DeviceOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Die Nummer des Stücks, zugleich seine Seriennummer."
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Die sechs Zeichen, so geschrieben wie am Schild."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Typ (Name des Artikels) in der Sprache der Seite."
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "Baujahr, wenn es in der Mappe steht."
+          },
+          "capacity_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Kg",
+            "description": "Tragfähigkeit in kg, wenn sie in der Mappe steht, z. B. «1'000»."
+          },
+          "scrapped": {
+            "type": "boolean",
+            "title": "Scrapped",
+            "description": "Ausser Betrieb genommen (verschrottet)."
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture",
+            "description": "Das Bild; «{w}» ist die Breite, 700 oder 1400."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Das grobe 3D-Modell (GLB)."
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/DevicePaper"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Anleitung und Konformitätserklärung, soweit vorhanden."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DevicePart"
+            },
+            "type": "array",
+            "title": "Parts",
+            "description": "Die Teile zu diesem Gerät, die häufigsten zuerst."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "code",
+          "name",
+          "year",
+          "capacity_kg",
+          "scrapped",
+          "picture",
+          "model",
+          "papers",
+          "parts"
+        ],
+        "title": "DeviceOut",
+        "description": "Ein Gerät, wie es jeder sieht, der Nummer und Code vom Schild liest – nie mit Kunde, Standort oder Verlauf."
+      },
+      "DevicePaper": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "conformity"
+            ],
+            "title": "Key",
+            "description": "manual Anleitung, conformity Konformitätserklärung."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Wo es sich öffnet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "url"
+        ],
+        "title": "DevicePaper",
+        "description": "Ein Papier zum Gerät."
+      },
+      "DevicePart": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Die Artikelnummer."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Der Name in der Adresse seiner Seite."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name in der Sprache der Seite."
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "Was es tut; kann leer sein."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "CHF inkl. MWST; leer = Preis auf Anfrage."
+          },
+          "picture": {
+            "type": "string",
+            "title": "Picture",
+            "description": "Das Bild; «{w}» ist die Breite, 700 oder 1400."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "slug",
+          "name",
+          "sentence",
+          "price",
+          "picture"
+        ],
+        "title": "DevicePart",
+        "description": "Ein Teil zu diesem Gerät, das die Website zeigt."
       },
       "DiffOut": {
         "properties": {
@@ -29000,6 +31193,19 @@
             "title": "Tax Code",
             "description": "Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer."
           },
+          "damages": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damages",
+            "description": "Nur zur Vergütung (`remuneration`), freiwillig: die Annullierungsentschädigung dazu, NETTO in der Währung des Belegs («120.00»). Sie steht als zweite Zeile ohne MWST auf derselben Rechnung. Leer = nur die Vergütung."
+          },
           "reference": {
             "anyOf": [
               {
@@ -30594,6 +32800,99 @@
         "title": "IncludeIn",
         "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."
       },
+      "InquiryDraftOut": {
+        "properties": {
+          "party": {
+            "type": "integer",
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) der anfragenden Person."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Vorschlag für den Titel; leer = keiner."
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template",
+            "description": "Objektnummer (9-stellig) der vorgeschlagenen Vorlage; leer = bitte wählen."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InquiryLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Die Positionen; leer = nur Text."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Was der Kunde schrieb und wählte."
+          }
+        },
+        "type": "object",
+        "required": [
+          "party",
+          "title",
+          "lines",
+          "text"
+        ],
+        "title": "InquiryDraftOut",
+        "description": "Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt ist noch nichts."
+      },
+      "InquiryLineOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Ware oder Arbeit – änderbar im Entwurf.",
+            "default": "goods"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Die Bezeichnung."
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "Die Menge.",
+            "default": "1"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price",
+            "description": "Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis."
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Der Artikel, wenn ein Teil gewählt war."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "price"
+        ],
+        "title": "InquiryLineOut",
+        "description": "Eine Position, wie sie im Entwurf steht."
+      },
       "InsideOut": {
         "properties": {
           "use": {
@@ -32145,6 +34444,20 @@
             ],
             "title": "Claim Piece",
             "description": "E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz»."
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Nur an einer Ware, freiwillig: die Nummer des Artikels (9-stellig), der verkauft wird. Auf die Position kommt dann nur ein Stück dieses Artikels. Steht auf keinem Papier."
           }
         },
         "type": "object",
@@ -32408,6 +34721,17 @@
             "title": "Claim Piece",
             "description": "Garantiefall (E13): das gelieferte Stück, das die Position deckt."
           },
+          "article": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Artikel, der verkauft wird."
+          },
           "pieces": {
             "items": {
               "type": "integer"
@@ -32631,6 +34955,20 @@
             ],
             "title": "Claim Piece",
             "description": "E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz». null nimmt das Stück weg."
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Nur an einer Ware, freiwillig: die Nummer des Artikels (9-stellig), der verkauft wird. Auf die Position kommt dann nur ein Stück dieses Artikels. Steht auf keinem Papier. null nimmt ihn weg."
           }
         },
         "type": "object",
@@ -33943,6 +36281,11 @@
           "planned": {
             "type": "boolean",
             "title": "Planned",
+            "default": false
+          },
+          "offer": {
+            "type": "boolean",
+            "title": "Offer",
             "default": false
           },
           "pending": {
@@ -36622,6 +38965,19 @@
             "title": "Deadline",
             "description": "Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine."
           },
+          "inquiry": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inquiry",
+            "description": "Die Nummer der Anfrage der Website (Nachricht), aus der er entsteht – sie steht dann auch am Auftrag, und die Offerte beantwortet sie; leer = keine."
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/LineIn"
@@ -37554,6 +39910,57 @@
         "type": "object",
         "title": "PartIn",
         "description": "**Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen."
+      },
+      "PartStock": {
+        "properties": {
+          "most": {
+            "type": "integer",
+            "title": "Most",
+            "description": "So viele kann man direkt bestellen; 0 = nur «Anfragen»."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Preis je Stück, CHF inkl. MWST."
+          },
+          "shipping": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shipping",
+            "description": "Der Versand für 1, 2, 3 … Stück; leer = nur abholen."
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Bestellen ist pausiert bis und mit diesem Tag."
+          }
+        },
+        "type": "object",
+        "required": [
+          "most",
+          "price",
+          "shipping",
+          "paused_until"
+        ],
+        "title": "PartStock",
+        "description": "Was ein Teil jetzt gerade kostet und ob es frei ist – frisch, nicht zwischengespeichert."
       },
       "PartyOrderOut": {
         "properties": {
@@ -38804,13 +41211,42 @@
             ],
             "title": "Designation",
             "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine."
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner",
+            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.",
+            "default": false
           }
         },
         "type": "object",
-        "required": [
-          "designation"
-        ],
-        "title": "PieceNameIn"
+        "title": "PieceNameIn",
+        "description": "Was sich an einem Stück ändern lässt – was fehlt, bleibt."
       },
       "PieceOut": {
         "properties": {
@@ -38949,7 +41385,65 @@
                 "type": "null"
               }
             ],
-            "description": "Wem es gehört (R15): uns bzw. dem Kunden."
+            "description": "Wem es gehört (R15): uns, dem Kunden oder jemand anderem («Gehört»)."
+          },
+          "foreign": {
+            "type": "boolean",
+            "title": "Foreign",
+            "description": "Gehört es jemand anderem, obwohl wir es verkaufen oder brauchen dürfen? Es zählt nicht zum Bestand.",
+            "default": false
+          },
+          "may_own": {
+            "type": "boolean",
+            "title": "May Own",
+            "description": "Lässt sich «Gehört» hier setzen? Nicht bei Ware vom Kunden und Gekauftem.",
+            "default": false
+          },
+          "belongs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Was bei «Gehört» eingetragen ist; leer = uns. Nach einem Verkauf: wem es vorher gehörte."
+          },
+          "belongs_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Belongs Since",
+            "description": "Seit wann es dem bei «Gehört» gehört (oder wieder uns); leer = es gehörte immer uns."
+          },
+          "gone": {
+            "type": "boolean",
+            "title": "Gone",
+            "description": "Verkauft oder verschrottet: dann lässt sich nur noch ändern, wem es vorher gehörte.",
+            "default": false
+          },
+          "manual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die eigene Anleitung dieses Stücks für die Geräteseite; leer = aus der Mappe oder vom Artikel."
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "Was der QR auf Schild und Etikett öffnet: die Geräteseite mit Nummer und Code."
           },
           "order": {
             "anyOf": [
@@ -39122,6 +41616,23 @@
             "title": "Release Note",
             "description": "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."
           },
+          "may_return": {
+            "type": "boolean",
+            "title": "May Return",
+            "description": "Verkauft und geliefert – es lässt sich zurücknehmen.",
+            "default": false
+          },
+          "sold_order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift."
+          },
           "may_scrap": {
             "type": "boolean",
             "title": "May Scrap",
@@ -39220,7 +41731,8 @@
           "created_at",
           "name",
           "article",
-          "chain"
+          "chain",
+          "tag"
         ],
         "title": "PieceOut",
         "description": "Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12)."
@@ -39399,6 +41911,52 @@
         ],
         "title": "PinnedOut",
         "description": "**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."
+      },
+      "PlateOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "machine Maschine, gripper Greifer, component Bauteil, service Betreuung."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Wie das Schild heisst."
+          },
+          "use": {
+            "type": "string",
+            "title": "Use",
+            "description": "Wofür es ist."
+          },
+          "size": {
+            "type": "string",
+            "title": "Size",
+            "description": "Breite und Höhe."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Was noch fehlt, bis es sich drucken lässt; leer = es geht."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "use",
+          "size",
+          "problem"
+        ],
+        "title": "PlateOut",
+        "description": "Ein Schild zum Stück."
       },
       "PocketOut": {
         "properties": {
@@ -40311,6 +42869,115 @@
         "title": "PublicOffer",
         "description": "Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."
       },
+      "PublicPart": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Die Artikelnummer."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Der Name in der Adresse der Produktseite."
+          },
+          "shelf": {
+            "type": "string",
+            "title": "Shelf",
+            "description": "Das Regal, z. B. «teile-kran»."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name in der Sprache der Seite."
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "Was es tut; kann leer sein."
+          },
+          "fits": {
+            "type": "string",
+            "title": "Fits",
+            "description": "Wozu es passt; kann leer sein."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "CHF inkl. MWST; leer = Preis auf Anfrage."
+          },
+          "price_eur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Eur",
+            "description": "EUR ohne MWST und Einfuhrabgaben, für Kunden im Ausland; leer = keiner."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Das grobe 3D-Modell (GLB); leer = keines."
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPicture"
+            },
+            "type": "array",
+            "title": "Pictures",
+            "description": "Die Bilder, das erste ist das Hauptbild."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "slug",
+          "shelf",
+          "name",
+          "sentence",
+          "fits",
+          "price",
+          "pictures"
+        ],
+        "title": "PublicPart",
+        "description": "Ein Teil auf der Website."
+      },
+      "PublicParts": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPart"
+            },
+            "type": "array",
+            "title": "Parts",
+            "description": "Die Teile, je Regal nach Namen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parts"
+        ],
+        "title": "PublicParts",
+        "description": "Alle Teile der Website."
+      },
       "PublicPay": {
         "properties": {
           "open": {
@@ -40331,6 +42998,45 @@
         ],
         "title": "PublicPay",
         "description": "Was der Knopf «Mit Karte bezahlen» zeigt."
+      },
+      "PublicPicture": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "title": "View",
+            "description": "Die Ansicht: frei, masse oder eingebaut."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Adresse; «{w}» ist die Breite, 700 oder 1400."
+          }
+        },
+        "type": "object",
+        "required": [
+          "view",
+          "url"
+        ],
+        "title": "PublicPicture",
+        "description": "Ein Bild eines Teils."
+      },
+      "PublicPrices": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicSpan"
+            },
+            "type": "object",
+            "title": "Prices",
+            "description": "Je Platz der Website seine Spanne."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prices"
+        ],
+        "title": "PublicPrices",
+        "description": "Die Spannen der Website: Platz → Spanne. Was fehlt, hat keinen Betrag."
       },
       "PublicSigner": {
         "properties": {
@@ -40368,6 +43074,27 @@
           "name"
         ],
         "title": "PublicSigner"
+      },
+      "PublicSpan": {
+        "properties": {
+          "low": {
+            "type": "string",
+            "title": "Low",
+            "description": "Von, CHF inkl. MWST."
+          },
+          "high": {
+            "type": "string",
+            "title": "High",
+            "description": "Bis, CHF inkl. MWST."
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "PublicSpan",
+        "description": "Eine Spanne auf der Website."
       },
       "PublicWithdrawal": {
         "properties": {
@@ -42061,6 +44788,49 @@
         "title": "RetireIn",
         "description": "Der Abgang einer Anlage."
       },
+      "ReturnIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum es zurückkommt (1–500 Zeichen)."
+          },
+          "blocked": {
+            "type": "boolean",
+            "title": "Blocked",
+            "description": "true: zuerst prüfen, das Stück ist gesperrt | false: in Ordnung, es ist sofort wieder frei und verkäuflich."
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder",
+            "description": "Objektnummer (9-stellig) des Lagerplatzes (ein Stück bei uns); leer = unsere Gesellschaft."
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Das Stück wurde eben gescannt.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "blocked"
+        ],
+        "title": "ReturnIn",
+        "description": "Ein verkauftes Stück zurücknehmen."
+      },
       "ReverseIn": {
         "properties": {
           "reason": {
@@ -42580,6 +45350,33 @@
         "title": "RunView",
         "description": "Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."
       },
+      "SalePlace": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Schlüssel des Platzes, z. B. «heukran-bruecke»."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "So heisst der Platz, z. B. «Heukran: Brückenkran»."
+          },
+          "shelf": {
+            "type": "boolean",
+            "title": "Shelf",
+            "description": "Ein Regal für Teile: trägt viele Artikel, der ganze Inhalt kommt aus dem ERP."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "shelf"
+        ],
+        "title": "SalePlace",
+        "description": "Ein Platz auf der Website."
+      },
       "Section": {
         "properties": {
           "title": {
@@ -42674,6 +45471,401 @@
         "type": "object",
         "title": "ServiceIn",
         "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum, dazu die Referenz des Kunden."
+      },
+      "ShipIn": {
+        "properties": {
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/ShipPieceIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Pieces",
+            "description": "Jedes Stück, das hinausgeht – genau so viele, wie bestellt sind."
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking",
+            "description": "Die Sendungsnummer der Post, z. B. 99.00.123456.12345678; leer = keine. Der Kunde erhält sie per E-Mail."
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected",
+            "description": "Der Betrag der Rechnung, den die Person am Knopf sah («540.50»): stimmt er nicht mehr, wird nichts gestellt. Pflicht, wer Rechnungen freigeben darf."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pieces"
+        ],
+        "title": "ShipIn",
+        "description": "«Versendet» – alles in einem Zug."
+      },
+      "ShipLine": {
+        "properties": {
+          "article": {
+            "type": "integer",
+            "title": "Article",
+            "description": "Die Artikelnummer."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name des Artikels."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "So viele Stücke."
+          },
+          "pieces": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Die gegriffenen Stücke (Nummern)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "name",
+          "count",
+          "pieces"
+        ],
+        "title": "ShipLine",
+        "description": "Eine Position, die hinausgeht."
+      },
+      "ShipOut": {
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "title": "Applies",
+            "description": "Gibt es hier «Versendet»? Nur ohne Schritte, mit Ware aus Artikeln und vor der Rechnung."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ShipLine"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Was hinausgeht."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum es (noch) nicht geht; leer = es geht."
+          },
+          "pickup": {
+            "type": "boolean",
+            "title": "Pickup",
+            "description": "Der Kunde holt ab."
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Der Kunde weiss schon, dass es bereitliegt."
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross",
+            "description": "Der Betrag der Rechnung inkl. MWST."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Ihre Währung."
+          },
+          "issues": {
+            "type": "boolean",
+            "title": "Issues",
+            "description": "Gibt die Person mit dem Knopf auch die Rechnung frei?"
+          },
+          "address": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Address",
+            "description": "Wohin: Name und Lieferadresse, Zeile für Zeile."
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "Was beim Versand zu beachten ist (Haftung der Post)."
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking",
+            "description": "Die Sendungsnummer, wenn versendet."
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url",
+            "description": "Die Seite der Post dazu."
+          },
+          "web": {
+            "type": "boolean",
+            "title": "Web",
+            "description": "Auf der Website bestellt und bezahlt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "applies",
+          "lines",
+          "problem",
+          "pickup",
+          "ready",
+          "gross",
+          "currency",
+          "issues",
+          "address",
+          "hint",
+          "tracking",
+          "tracking_url",
+          "web"
+        ],
+        "title": "ShipOut",
+        "description": "Der Versand eines Auftrags."
+      },
+      "ShipPieceIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks, das hinausgeht."
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit Rückverfolgung einen Grund.",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Scan (höchstens 500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "ShipPieceIn",
+        "description": "Ein gescanntes Stück."
+      },
+      "ShopIn": {
+        "properties": {
+          "open": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "Direkt bestellen ein (true) oder aus (false)."
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Pausiert bis und mit diesem Tag, z. B. in den Ferien: die Website zeigt «Anfragen» und den Tag; leer = keine Pause."
+          },
+          "parcel": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parcel",
+            "description": "Versand eines Pakets (bis 30 kg und 100 × 60 × 60 cm) in CHF inkl. MWST, z. B. 22.50. Pflicht zum Einschalten."
+          },
+          "bulky": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bulky",
+            "description": "Versand als Sperrgut, je Stück, in CHF inkl. MWST, z. B. 32.50. Pflicht zum Einschalten."
+          }
+        },
+        "type": "object",
+        "title": "ShopIn",
+        "description": "Direkt bestellen auf der Website einstellen – was fehlt, bleibt."
+      },
+      "ShopOut": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company",
+            "description": "Die Gesellschaft, die verkauft (Betreiber der Website)."
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name",
+            "description": "Ihr Name."
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Ist der Schalter an?"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until",
+            "description": "Pausiert bis und mit diesem Tag."
+          },
+          "parcel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parcel",
+            "description": "Versand eines Pakets, CHF inkl. MWST."
+          },
+          "bulky": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bulky",
+            "description": "Versand als Sperrgut je Stück, CHF inkl. MWST."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum gerade niemand direkt bestellen kann; leer = es geht."
+          },
+          "parts": {
+            "type": "integer",
+            "title": "Parts",
+            "description": "So viele Teile sind jetzt direkt bestellbar."
+          },
+          "may_change": {
+            "type": "boolean",
+            "title": "May Change",
+            "description": "Darf die Person es ändern (nur der Admin)?"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "company_name",
+          "open",
+          "paused_until",
+          "parcel",
+          "bulky",
+          "problem",
+          "parts",
+          "may_change"
+        ],
+        "title": "ShopOut",
+        "description": "Direkt bestellen, wie es jetzt eingestellt ist."
       },
       "SignIn": {
         "properties": {
@@ -47608,6 +50800,172 @@
         "title": "ViewersIn",
         "description": "**Das Schloss ändern** – an einem Dokument oder einer Nachricht."
       },
+      "WebOrderOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ordered",
+              "ready",
+              "shipped",
+              "picked",
+              "cancelled"
+            ],
+            "title": "State",
+            "description": "open nicht bezahlt, ordered bestellt, ready liegt bereit, shipped unterwegs, picked abgeholt, cancelled storniert."
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Die Nummer der Bestellung (unser Auftrag)."
+          },
+          "article": {
+            "type": "integer",
+            "title": "Article",
+            "description": "Die Artikelnummer."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name des Teils."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "So viele Stücke."
+          },
+          "price": {
+            "type": "string",
+            "title": "Price",
+            "description": "Je Stück, CHF inkl. MWST."
+          },
+          "shipping": {
+            "type": "string",
+            "title": "Shipping",
+            "description": "Versand, CHF inkl. MWST."
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "Zusammen, CHF inkl. MWST."
+          },
+          "pickup": {
+            "type": "boolean",
+            "title": "Pickup",
+            "description": "Wird abgeholt."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Spätestens dann ist sie versandbereit."
+          },
+          "short": {
+            "type": "boolean",
+            "title": "Short",
+            "description": "Das letzte Stück ging gerade weg."
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking",
+            "description": "Die Sendungsnummer."
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url",
+            "description": "Die Seite der Post dazu."
+          },
+          "may_cancel": {
+            "type": "boolean",
+            "title": "May Cancel",
+            "description": "Lässt sie sich noch stornieren?"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/WebPaper"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Quittung, Rechnung, Lieferschein."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "number",
+          "article",
+          "name",
+          "count",
+          "price",
+          "shipping",
+          "total",
+          "pickup",
+          "day",
+          "short",
+          "tracking",
+          "tracking_url",
+          "may_cancel",
+          "papers"
+        ],
+        "title": "WebOrderOut",
+        "description": "«Ihre Bestellung»."
+      },
+      "WebPaper": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word",
+            "description": "Was es ist, in der Sprache der Bestellung."
+          },
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "Seine Nummer."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Wo es sich öffnet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "number",
+          "url"
+        ],
+        "title": "WebPaper",
+        "description": "Ein Papier zur Bestellung."
+      },
       "WeekDay": {
         "properties": {
           "day": {
@@ -47833,6 +51191,54 @@
           "note"
         ],
         "title": "WordOut"
+      },
+      "Wording": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Name: so heisst das Teil in dieser Sprache, z. B. «Goulotte»."
+          },
+          "sentence": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Sentence",
+            "description": "Satz: was das Teil tut, in dieser Sprache, höchstens 120 Zeichen.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Wording",
+        "description": "Ein Teil in einer Sprache – für die KI wie für den Menschen."
+      },
+      "Wordings": {
+        "properties": {
+          "fr": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Französisch: Name und Satz."
+          },
+          "en": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Englisch: Name und Satz."
+          },
+          "it": {
+            "$ref": "#/components/schemas/Wording",
+            "description": "Italienisch: Name und Satz."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fr",
+          "en",
+          "it"
+        ],
+        "title": "Wordings",
+        "description": "Ein Teil in jeder Sprache der Website neben Deutsch."
       },
       "WorkIn": {
         "properties": {
@@ -49409,6 +52815,18 @@
             ],
             "title": "Designation",
             "description": "Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück."
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner",
+            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns."
           }
         },
         "type": "object",

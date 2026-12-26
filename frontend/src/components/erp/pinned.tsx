@@ -18,7 +18,7 @@ export function Pinned({ objectId }: { objectId: number }) {
         <Sparkles size={13} aria-hidden style={{ color: 'var(--fg-3)' }} />
         <span className="ix-micro">{data.handgriffe.length > 1 ? 'Vorschläge' : 'Vorschlag'}</span>
       </div>
-      {data.handgriffe.map((h) => <HandgriffCard key={h.id} h={h} at="record" />)}
+      {data.handgriffe.map((h) => <HandgriffCard key={h.id} h={h} at="record" record={objectId} />)}
     </section>
   );
 }

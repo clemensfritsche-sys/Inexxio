@@ -122,14 +122,17 @@ def svg(text: str) -> str:
     )
 
 
-def plain_svg(text: str) -> str:
-    """Ein gewöhnlicher QR-Code als SVG (ohne Schweizerkreuz) – für Etiketten (E8)."""
-    matrix = [list(row) for row in segno.make(text, error="m", boost_error=False).matrix]
+def plain_svg(*parts: str, error: str = "m") -> str:
+    """Ein gewöhnlicher QR-Code als SVG (ohne Schweizerkreuz) – für Etiketten (E8), mit der Ruhezone von 4 Feldern, die der Standard
+    verlangt. ``error``: die Fehlerkorrektur, «q» für Schilder, die verkratzen. Mehrere Teile ergeben denselben Text, jeder in der
+    kürzesten Schreibweise (Ziffern, Grossbuchstaben): weniger und damit grössere Felder."""
+    text = "".join(parts)
+    matrix = [list(row) for row in segno.make(list(parts), error=error, boost_error=False).matrix]
     n = len(matrix)
     dots = " ".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(matrix) for x, on in enumerate(row) if on)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 {n + 4} {n + 4}" shape-rendering="crispEdges" '
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n + 8} {n + 8}" shape-rendering="crispEdges" '
             f'style="display:block;width:100%;height:100%" role="img" aria-label="{text}">'
-            f'<rect x="-2" y="-2" width="{n + 4}" height="{n + 4}" fill="#fff"/><path d="{dots}" fill="#000"/></svg>')
+            f'<rect x="-4" y="-4" width="{n + 8}" height="{n + 8}" fill="#fff"/><path d="{dots}" fill="#000"/></svg>')
 
 
 #: Das Schweizerkreuz misst 7 × 7 mm auf einem Code von 46 × 46 mm – ein weisser Rand, darin

@@ -196,6 +196,8 @@ def _absence(book: Book, data, now: datetime
         return None, Invalid("Eine Absenz dauert höchstens ein Jahr – bitte aufteilen.")
     if tk.paid(d, book.paid):
         return None, Conflict(tk.paid_sentence(d, "eine Absenz an diesem Tag"))
+    if contract_on(book, d) is None:
+        return None, _no_contract(d)
     if not is_workday(book, d):
         return None, Invalid(f"Der {_clock.day(d)} ist kein Arbeitstag.")
     if data.minutes is not None and data.minutes <= 0:
