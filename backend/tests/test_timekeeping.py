@@ -734,6 +734,10 @@ def test_absence_rules(world):
     with pytest.raises(Rejected) as e:
         time_entries.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 10, 24)))
     assert "kein Arbeitstag" in e.value.detail
+    # Vor dem Eintritt fehlt der Vertrag – «kein Arbeitstag» schickte einen auf die falsche Spur.
+    with pytest.raises(Rejected) as e:
+        time_entries.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 9, 30)))
+    assert "besteht kein Vertrag" in e.value.detail
     a = next(r for r in time_book.load(db, lena).live if r.kind == "absence")
     time_entries.record(db, lena, lena, EntryIn(kind="void", replaces_id=a.id))
     assert not [r for r in time_book.load(db, lena).live if r.kind == "absence"]

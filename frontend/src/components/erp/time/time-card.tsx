@@ -31,6 +31,8 @@ import { TimeOrders } from './time-orders';
 import { daysLabel, daysOf, hm, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
+import { shownContract } from '@/lib/contract-shown';
+import { day as dayText } from '@/lib/when';
 import { Skeleton } from '../skeleton';
 import { SEP, joined } from '@/lib/words';
 
@@ -198,7 +200,8 @@ export function TimeToday({ person }: { person: number }) {
       </Card>
     );
   }
-  const current = view.contracts.find((c) => c.state === 'current');
+  // Gilt noch keiner, zählt der nächste geplante – ein erfasster Vertrag ist nicht «Kein Vertrag».
+  const contract = shownContract(view.contracts);
   return (
     <Card title="Zeit" icon={Clock} jump anchor="stempeln" info={view.vocab.texts.card}
       right={view.can_stamp ? <span className="erp-lab">{stampState(view)}</span> : undefined}>
@@ -210,12 +213,12 @@ export function TimeToday({ person }: { person: number }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 136px), 1fr))', gap: 8 }}>
         <VacationFigure view={view} />
         <Figure label="Vertrag" info={view.vocab.texts.contract}>
-          {current ? `${hours(current.weekly_minutes)} h` : 'Kein Vertrag'}
-          {current && <Below>{daysLabel(current.workdays)}</Below>}
+          {contract ? `${hours(contract.weekly_minutes)} h` : 'Kein Vertrag'}
+          {contract && <Below>{joined([daysLabel(contract.workdays), contract.state === 'planned' && `ab ${dayText(contract.valid_from)}`])}</Below>}
           <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>
             Buchungen{open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}</button>
         </Figure>
-        {!current?.overtime_included && <Overtime view={view} />}
+        {!contract?.overtime_included && <Overtime view={view} />}
       </div>
       {open && <Bookings view={view} onBook={book} />}
     </Card>
