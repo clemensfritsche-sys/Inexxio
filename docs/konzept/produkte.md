@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 8 vom 25.12.2026 | Runden 1 bis 3 **entschieden**, **Runde 4 liegt beim Inhaber**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 9 vom 26.12.2026 | Runden 1 bis 3 **entschieden**, Runde 4 bis auf F1 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -59,7 +59,7 @@ Es gibt **zwei Wege**, nicht fünf. Der einzige Unterschied, der zählt: Kann de
 | Zahlung abgelehnt | nichts abgebucht, nichts bestellt, nochmals versuchen |
 | TWINT bestätigt spät | der Kunde sieht «Wir warten auf TWINT», der Takt fragt nach |
 | Kunde storniert vor dem Scan | Stück wird frei, ein Mensch drückt «CHF … erstatten» |
-| Kunde schickt zurück | 14 Tage, unbenutzt, nur Lagerware |
+| Kunde will zurückgeben | keine Rückgabe; Ausnahme sind Mängel, falsches Teil und der gesetzliche Widerruf |
 | **Falsches Teil geliefert** | Ersatz sofort, das Porto zahlen wir; gehört in die AGB |
 | Alle in den Ferien | «Bestellen pausiert bis …», die Seite bietet «Anfragen» |
 | Stripe oder Server aus | der Knopf wird «Anfragen» oder «Anrufen», das Telefon steht fest auf der Seite |
@@ -134,24 +134,24 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E2 | Ablauf je Produkt | zwei Wege, abgeleitet; eine Vorlage «Verkauf ab Lager» ohne Schritte | Vorschlag | N2 |
 | E3 | Vorauszahlung, Teilzahlung | gibt es im ERP bereits: Anzahlung in Prozent, Rest nach Lieferung | Vorschlag | P1 |
 | E4 | Kauf auf Rechnung | online zum Start nicht; über Anfrage und Offerte, 30 Tage. Online erst, wenn dieselbe Firma zum dritten Mal bestellt | Vorschlag | N6 |
-| E5 | Stornieren | der Kunde selbst bis zum Scan, danach Rückgabe | Vorschlag | N2, N6 |
-| E6 | Rückgabe | 14 Tage, unbenutzte Lagerware, für alle; bei unserem Fehler zahlen wir das Porto | entschieden | P4, N6 |
+| E5 | Stornieren | der Kunde selbst bis zum Scan, danach nicht mehr. Kulanz im Ablauf, kein Recht in den AGB | Vorschlag | N2, N6 |
+| E6 | Rückgabe | **keine**, ausser wir stimmen vorher zu. Es bleiben Mängel, falsches Teil und der gesetzliche Widerruf (Private in LI und in der EU: 14 Tage) | entschieden | Inhaber, R4 |
 | E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
 | E12 | Besichtigung gratis? | ja, in der ganzen Schweiz | entschieden | Inhaber |
 | E15 | Besichtigung Fahrmischer | überall; kostet die Anfahrt etwas, sagen wir es vorher | entschieden | Inhaber |
-| E13 | Porto der Rückgabe | der Kunde; bei unserem Fehler wir | entschieden | Inhaber |
+| E13 | Porto bei falschem Teil | wir, hin und zurück | entschieden | Inhaber |
 | E14 | Weitergeben, Referenz, Baustelle | «Link weitergeben» trägt Teil, Menge und Gerät; Referenz und andere Adresse freiwillig | Vorschlag | N5, N6 |
 | E16 | Anfrage wird Offerte | ein Knopf an der Anfrage öffnet den Entwurf; ein Richtpreis wird nie zum Preis, das Feld bleibt leer | gebaut | Inhaber |
 | E17 | Service auf der Website | vorerst keine Sonderlösung: die normale Anfrage genügt | entschieden | Inhaber |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
-| E9 | Grenze je Bestellung | CHF 2'000, und jede Karte wird bei der Bank bestätigt (3-D Secure) | Frage 4 | P7 |
+| E9 | Grenze je Bestellung | **kein Höchstbetrag.** Jede Karte wird bei der Bank bestätigt (3-D Secure); ab CHF 2'000 ruft vor dem Versand ein Mensch an, auf eine selbst nachgeschlagene Nummer | entschieden | Inhaber, R4 |
 | E10 | Stripe, TWINT, Gebühren | TWINT muss Stripe bewilligen, geht nur für Private in CH, höchstens CHF 5'000; Betriebe zahlen mit Karte. Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
 | E11 | «Ihre Bestellung» | wächst aus der heutigen Seite `/dokument`, ohne Konto | Vorschlag | P1, P2 |
 | **F** | **Recht** | | | |
-| F1 | Märkte | CH alle; LI Firmen direkt; Private in LI und Firmen in DE und AT per Offerte; Private in der EU später | Frage 4 | P4 |
-| F2 | AGB | eine AGB mit neuer Ziffer «Bestellung auf der Website», vor Stufe 2 vom Anwalt gelesen. Ziff. 12.1 widerspricht heute E6 (Rückgabe nur, wenn wir zustimmen) | Frage 4 | P4 |
+| F1 | Märkte | Anfragen kann jeder. Direkt bezahlen: Betriebe und Private mit Wohnsitz in der Schweiz, geliefert nach CH oder LI oder abgeholt. Alle anderen erhalten auf derselben Seite eine Offerte. Kein Paket nach DE, bevor die Verpackung dort angemeldet ist | Empfehlung der Fachleute, wartet auf den Inhaber | R4 |
+| F2 | AGB | Vorlage vom 26.12.2026 sagt «keine Rückgabe» (Ziff. 10 und 12.1). Ziff. 17 «Bestellung auf der Website» liegt als Entwurf bereit und gilt erst mit Stufe 2, vorher liest sie ein Anwalt | entschieden | Inhaber, R4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
-| F4 | Haftung, Versicherung | Betriebshaftpflicht unterschrieben, ab 1.1.2027. Schriftlich bestätigen lassen: Teileverkauf, Online-Verkauf, Ausland, Kundenfahrzeug in Arbeit | Frage 4 | P4 |
+| F4 | Haftung, Versicherung | Betriebshaftpflicht unterschrieben, ab 1.1.2027. Schriftlich bestätigen lassen: Teileverkauf, Online-Verkauf, Ausland, Kundenfahrzeug in Arbeit. Eine Frage an die Mobiliar, keine Wahl | beim Inhaber | R4 |
 | F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
 | **G** | **Dokumente und Garantie** | | | |
 | G1 | Anleitung, Nachweise, Zertifikate | am Artikel oder am Stück abgelegt, wie heute | Vorschlag | P4 |
@@ -189,7 +189,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | L4 | Inventur und Anfangsbestand | zählen, Buchung mit dem Treuhänder klären, **bevor** Eingänge erfasst werden | Frage 8 | P7 |
 | L5 | Handelsware | Bilder nur mit Erlaubnis; steigt der Einkaufspreis, kommt eine Aufgabe | offen | P7 |
 | L6 | Tippfehler im Preis | Warnung, wenn er stark abweicht | Vorschlag | P7 |
-| L7 | Paket verloren oder beschädigt | wir, bis der Kunde es hat, für alle: Ersatz sofort. Eine Transportversicherung haben wir nicht | Frage 4 | P7 |
+| L7 | Paket verloren oder beschädigt | wir ersetzen, für alle, keine Police für Pakete. Die Haftung der Post muss den Warenwert decken: bis CHF 500 ohne Zusatz, bis 1'500 «Signature», bis 5'000 «Assurance». Krane und Paletten: je Fahrt versichert, Kosten in der Offerte | entschieden | R4 |
 | L9 | Wer erstattet und Rechnungen freigibt | alle mit Zugang zum ERP: jede Person erhält «Büro»; an der Regel im Code ändert sich nichts | entschieden | Inhaber |
 | L10 | Falsches Teil geliefert | Ersatz sofort, Porto und Rückweg zahlen wir; der Scan weist ein falsches Teil vorher ab | Vorschlag | N6 |
 | L8 | Nur in der Produktion pflegen | Artikel in der Testumgebung sind Testdaten | Vorschlag | P7 |
@@ -202,25 +202,16 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 
 Krane und Trommel zuerst | die Spanne nennt der Inhaber | KI-Bilder macht er selbst oder mit Claude | sonst Bild aus dem 3D-Modell | alle Sprachen. Stufe 1 ist freigegeben. Die nächste Runde mit Fragen ist Runde 4, vor Stufe 2.
 
-### Runde 4: gestellt am 25.12.2026, offen
+### Runde 4: beantwortet am 26.12.2026
 
-| Nr. | Frage | A (Empfehlung) | B | C |
-|---|---|---|---|---|
-| F1 | Wer kann direkt kaufen? | CH alle, LI Betriebe; Private in LI und Betriebe in DE und AT per Offerte | nur CH | dazu Private in LI, DE, AT |
-| E9 | Höchstbetrag je Bestellung | CHF 2'000, jede Karte von der Bank bestätigt | CHF 1'000 | CHF 5'000 |
-| F2 | AGB | Claude schreibt den Nachtrag, ein Anwalt liest ihn vor Stufe 2 | ohne Anwalt | eigene Shop-AGB vom Anwalt |
-| L7 | Paket weg oder kaputt | wir ersetzen, für alle | nur für Private | Transportversicherung für alle |
-| F4 | Versicherung | jetzt schriftlich bestätigen lassen | erst vor dem ersten Teil | – |
-
-**Nachgelesen am 25.12.2026:** Eine von der Bank bestätigte Karte verschiebt das Risiko bei Betrug meist zur Kartenbank, eine Garantie gibt Stripe nicht
-(docs.stripe.com, 3-D Secure). In Liechtenstein haben Private 14 Tage Rücktritt, und der Knopf muss «zahlungspflichtig bestellen» oder gleich eindeutig
-heissen (Fern- und Auswärtsgeschäfte-Gesetz, Fassung 1.2.2025). Der Knopf der Geldbörse heisst «Bezahlen», darum gehen Private in LI über die Offerte.
+Der Inhaber will möglichst nichts eingrenzen und keine Rückgabe; Märkte und Paketschaden gab er an die Fachleute. Drei Fachleute und ein Gegner
+(`docs/history/2026-12-26-produkte-runde-4.md`) haben entschieden, was in der Tabelle in Kapitel 5 steht. **Offen ist nur F1:** Der Inhaber neigte zu «alle Märkte».
 
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 4 | Recht und Grenzen | Stufe 2 | E9, F1, F2, F4, L7 (gestellt, siehe oben) |
+| 4 | Recht und Grenzen | Stufe 2 | nur noch F1 bestätigen |
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
@@ -234,14 +225,14 @@ Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in
 |---|---|---|---|
 | 25.12.2026 | Womit beginnen? | die fünf Stufen, zuerst Stufe 1 | Inhaber |
 | 25.12.2026 | Wer betreut es? (L1) | alle, die Zugang zum ERP haben | Inhaber |
-| 25.12.2026 | Rückgabe (E6) | 14 Tage, unbenutzte Lagerware, für alle | Inhaber |
+| 25.12.2026 | Rückgabe (E6) | 14 Tage, unbenutzte Lagerware, für alle (**am 26.12.2026 ersetzt**) | Inhaber |
 | 25.12.2026 | Wann entsteht der Auftrag? (E1) | wenn das Geld da ist | den Fachleuten übertragen, N2 |
 | 25.12.2026 | Was steht auf dem Schild? (H1) | Nummer und sechs offene Zeichen auf eigener Adresse, alles Wichtige im Klartext | den Fachleuten übertragen, N1 |
 | 25.12.2026 | «Glut und Frost» (B2) | Bühne laut, Katalog mit warmem Schein | Inhaber |
 | 25.12.2026 | Kranpreis (C6) | gleich eine Spanne (Empfehlung war: zuerst eine Anlage mit Preis) | Inhaber |
 | 25.12.2026 | Besichtigung (E12) | gratis in der ganzen Schweiz (Empfehlung war: bis zu einer Fahrzeit) | Inhaber |
 | 25.12.2026 | Geld zurückgeben, Rechnungen freigeben (L9) | alle mit Zugang zum ERP (Empfehlung war: nur «Büro», mindestens zwei) | Inhaber |
-| 25.12.2026 | Porto der Rückgabe (E13) | der Kunde; bei unserem Fehler wir | Inhaber |
+| 25.12.2026 | Porto der Rückgabe (E13) | der Kunde; bei unserem Fehler wir (der erste Teil entfällt mit E6) | Inhaber |
 | 25.12.2026 | Womit zuerst? | Krane und Trommel, nicht die Kleinteile | Inhaber |
 | 25.12.2026 | Vorbild (A9) | Tesla in den Grundzügen, gepaart mit unserer Website | Inhaber |
 | 25.12.2026 | Teileliste (H12) | aus dem Verbauten im ERP, nie aus Onshape | Inhaber |
@@ -251,8 +242,11 @@ Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in
 | 25.12.2026 | Farbe der Trommel (B9), Besichtigung (E15), Platzhalterbilder | ja, überall, ja | Inhaber |
 | 25.12.2026 | Anfrage wird Offerte (E16) | ja, jetzt | Inhaber |
 | 25.12.2026 | Service (E17) | keine Sonderlösung im Moment | Inhaber |
+| 26.12.2026 | Rückgabe (E6) | keine, soweit das Gesetz es erlaubt; AGB entsprechend | Inhaber |
+| 26.12.2026 | Höchstbetrag (E9) | keiner (Empfehlung war: CHF 2'000) | Inhaber |
+| 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U107).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U108).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -263,6 +257,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U107).
 3. Fotos: draussen im Schatten, drei Schritte weg und zweifach herangeholt, auf Höhe des Teils, abgewischt, rundum Luft. Je Teil drei: frei, von vorn mit ganzem Umriss, eingebaut.
 4. Google-Unternehmensprofil einrichten. Bei Stripe schriftlich klären, ob TWINT für Verkäufe an Firmen erlaubt ist.
 5. Mit dem Treuhänder klären, wie der erste gezählte Bestand gebucht wird. **Vorher keine Eingänge erfassen.**
+6. Der Mobiliar die vier Fragen aus F4 schicken und die AGB vom 26.12.2026 im ERP übernehmen, sobald sie dort angeboten werden.
 
 ## 8 Was heute im Code fehlt
 
