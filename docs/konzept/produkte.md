@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 9 vom 26.12.2026 | Runden 1 bis 3 **entschieden**, Runde 4 bis auf F1 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 10 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -135,7 +135,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E3 | Vorauszahlung, Teilzahlung | gibt es im ERP bereits: Anzahlung in Prozent, Rest nach Lieferung | Vorschlag | P1 |
 | E4 | Kauf auf Rechnung | online zum Start nicht; über Anfrage und Offerte, 30 Tage. Online erst, wenn dieselbe Firma zum dritten Mal bestellt | Vorschlag | N6 |
 | E5 | Stornieren | der Kunde selbst bis zum Scan, danach nicht mehr. Kulanz im Ablauf, kein Recht in den AGB | Vorschlag | N2, N6 |
-| E6 | Rückgabe | **keine**, ausser wir stimmen vorher zu. Es bleiben Mängel, falsches Teil und der gesetzliche Widerruf (Private in LI und in der EU: 14 Tage) | entschieden | Inhaber, R4 |
+| E6 | Rückgabe | **eine Regel für jeden Direktkauf: keine Rückgabe.** Das geht, weil direkt nur bezahlt, wer keinen gesetzlichen Widerruf hat (F1). Mängel und falsches Teil sind keine Rückgabe und bleiben. Der Widerruf an einer Offerte (AGB 12.3, 12.4) ist Gesetz und bleibt, wie er gebaut ist | entschieden | Inhaber, R4 |
 | E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
 | E12 | Besichtigung gratis? | ja, in der ganzen Schweiz | entschieden | Inhaber |
 | E15 | Besichtigung Fahrmischer | überall; kostet die Anfahrt etwas, sagen wir es vorher | entschieden | Inhaber |
@@ -144,14 +144,14 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E16 | Anfrage wird Offerte | ein Knopf an der Anfrage öffnet den Entwurf; ein Richtpreis wird nie zum Preis, das Feld bleibt leer | gebaut | Inhaber |
 | E17 | Service auf der Website | vorerst keine Sonderlösung: die normale Anfrage genügt | entschieden | Inhaber |
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
-| E9 | Grenze je Bestellung | **kein Höchstbetrag.** Jede Karte wird bei der Bank bestätigt (3-D Secure); ab CHF 2'000 ruft vor dem Versand ein Mensch an, auf eine selbst nachgeschlagene Nummer | entschieden | Inhaber, R4 |
+| E9 | Grenze je Bestellung | **kein Höchstbetrag.** Jede Karte wird bei der Bank bestätigt (3-D Secure, eine Einstellung). Keine Prüfung und kein Anruf vor dem Versand | entschieden | Inhaber, R4 |
 | E10 | Stripe, TWINT, Gebühren | TWINT muss Stripe bewilligen, geht nur für Private in CH, höchstens CHF 5'000; Betriebe zahlen mit Karte. Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
 | E11 | «Ihre Bestellung» | wächst aus der heutigen Seite `/dokument`, ohne Konto | Vorschlag | P1, P2 |
 | **F** | **Recht** | | | |
-| F1 | Märkte | Anfragen kann jeder. Direkt bezahlen: Betriebe und Private mit Wohnsitz in der Schweiz, geliefert nach CH oder LI oder abgeholt. Alle anderen erhalten auf derselben Seite eine Offerte. Kein Paket nach DE, bevor die Verpackung dort angemeldet ist | Empfehlung der Fachleute, wartet auf den Inhaber | R4 |
+| F1 | Märkte | Anfragen kann jeder. Direkt bezahlen: Betriebe und Private mit Wohnsitz in der Schweiz, geliefert nach CH oder LI oder abgeholt. Alle anderen erhalten auf derselben Seite eine Offerte. Kein Paket nach DE, bevor die Verpackung dort angemeldet ist | entschieden | R4, Folge von E6 |
 | F2 | AGB | Vorlage vom 26.12.2026 sagt «keine Rückgabe» (Ziff. 10 und 12.1). Ziff. 17 «Bestellung auf der Website» liegt als Entwurf bereit und gilt erst mit Stufe 2, vorher liest sie ein Anwalt | entschieden | Inhaber, R4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
-| F4 | Haftung, Versicherung | Betriebshaftpflicht unterschrieben, ab 1.1.2027. Schriftlich bestätigen lassen: Teileverkauf, Online-Verkauf, Ausland, Kundenfahrzeug in Arbeit. Eine Frage an die Mobiliar, keine Wahl | beim Inhaber | R4 |
+| F4 | Haftung, Versicherung | Betriebshaftpflicht ab 1.1.2027, bleibt so. Kundenfahrzeug in Arbeit: der Inhaber klärt eine Lösung über die U-Nummer | entschieden, Inhaber | R4 |
 | F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
 | **G** | **Dokumente und Garantie** | | | |
 | G1 | Anleitung, Nachweise, Zertifikate | am Artikel oder am Stück abgelegt, wie heute | Vorschlag | P4 |
@@ -205,13 +205,13 @@ Krane und Trommel zuerst | die Spanne nennt der Inhaber | KI-Bilder macht er sel
 ### Runde 4: beantwortet am 26.12.2026
 
 Der Inhaber will möglichst nichts eingrenzen und keine Rückgabe; Märkte und Paketschaden gab er an die Fachleute. Drei Fachleute und ein Gegner
-(`docs/history/2026-12-26-produkte-runde-4.md`) haben entschieden, was in der Tabelle in Kapitel 5 steht. **Offen ist nur F1:** Der Inhaber neigte zu «alle Märkte».
+(`docs/history/2026-12-26-produkte-runde-4.md`) haben entschieden, was in der Tabelle in Kapitel 5 steht. Danach wollte der Inhaber **eine Regel für alles** und gab die Wahl an Claude: keine Rückgabe.
+Alle Märkte direkt (C) gingen nur mit 14 Tagen Rückgabe für alle; darum bleibt F1 bei der Empfehlung.
 
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 4 | Recht und Grenzen | Stufe 2 | nur noch F1 bestätigen |
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
@@ -242,8 +242,8 @@ Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in
 | 25.12.2026 | Farbe der Trommel (B9), Besichtigung (E15), Platzhalterbilder | ja, überall, ja | Inhaber |
 | 25.12.2026 | Anfrage wird Offerte (E16) | ja, jetzt | Inhaber |
 | 25.12.2026 | Service (E17) | keine Sonderlösung im Moment | Inhaber |
-| 26.12.2026 | Rückgabe (E6) | keine, soweit das Gesetz es erlaubt; AGB entsprechend | Inhaber |
-| 26.12.2026 | Höchstbetrag (E9) | keiner (Empfehlung war: CHF 2'000) | Inhaber |
+| 26.12.2026 | Rückgabe (E6), Märkte (F1) | keine Rückgabe, eine Regel für jeden Direktkauf; darum direkt nur Betriebe und Private mit Wohnsitz in der Schweiz | Inhaber, die Wahl an Claude übertragen |
+| 26.12.2026 | Höchstbetrag (E9) | keiner, auch kein Anruf vor dem Versand (Empfehlung war: ab CHF 2'000 anrufen) | Inhaber |
 | 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
 
 Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U108).
@@ -257,7 +257,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U108).
 3. Fotos: draussen im Schatten, drei Schritte weg und zweifach herangeholt, auf Höhe des Teils, abgewischt, rundum Luft. Je Teil drei: frei, von vorn mit ganzem Umriss, eingebaut.
 4. Google-Unternehmensprofil einrichten. Bei Stripe schriftlich klären, ob TWINT für Verkäufe an Firmen erlaubt ist.
 5. Mit dem Treuhänder klären, wie der erste gezählte Bestand gebucht wird. **Vorher keine Eingänge erfassen.**
-6. Der Mobiliar die vier Fragen aus F4 schicken und die AGB vom 26.12.2026 im ERP übernehmen, sobald sie dort angeboten werden.
+6. Die AGB vom 26.12.2026 im ERP übernehmen, sobald sie dort angeboten werden.
 
 ## 8 Was heute im Code fehlt
 

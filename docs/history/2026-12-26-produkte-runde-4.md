@@ -15,4 +15,6 @@ So kommt der Direktkauf ohne Widerrufsknopf aus.
 **Umgesetzt.** AGB-Vorlage `2026-12-26` in vier Sprachen: Ziff. 10 (falsches Teil) und 12.1 (keine Rückgabe). Am Text des Gegners geändert: «Als Arbeit gilt **hier** auch …»,
 damit die Funktionsgarantie (Ziff. 11) nicht mitwächst. Ziff. 17 und der Satz in 12.3 für den Direktkauf stehen als Entwurf im Papier 4, Kapitel 6 b.
 
+**Danach entschieden (Inhaber, 26.12.2026).** Kein Anruf vor dem Versand, auch nicht ab CHF 2'000. Eine Regel für alles: keine Rückgabe. Versicherung bleibt.
+
 **Nicht geprüft.** Keine Rechtsberatung. Schwach belegt sind die Kosten eines Bevollmächtigten in Österreich und die Schadenquote der Pakete.
