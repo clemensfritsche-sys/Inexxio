@@ -14,3 +14,6 @@ Der Inhaber fragte, wozu es `id.inexxio.com` braucht. Drei Fachpersonen (Marktve
 
 **Nebenbefund:** Der QR trug die ganze Adresse in Grossbuchstaben. Android vergleicht Schema und Domain buchstabengenau (developer.android.com). Jetzt ist die
 Domain klein, Nummer und Zeichen sind eigene Teile: weiter 29 Felder, mit OpenCV gelesen, nicht mit echten Handys.
+
+**Nachtrag, gleicher Tag:** Der Inhaber entschied sich nach dem Vergleich für `id.inexxio.com` (U113), weil es die meisten Hersteller und GS1 so machen. Noch war kein
+Schild graviert. Der QR hat damit 33 statt 29 Felder; beim kleinsten Schild (Bauteil) sind sie 0.51 mm gross.

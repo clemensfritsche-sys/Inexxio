@@ -1,6 +1,6 @@
 """►►► **Der Code auf dem Schild** (Produkte, Stufe 3; H1). ◄◄◄
 
-Neben der Nummer des Stücks stehen sechs zufällige Zeichen: ``https://inexxio.com/100000825/K7M2Q9``. Die Nummern laufen
+Neben der Nummer des Stücks stehen sechs zufällige Zeichen: ``https://id.inexxio.com/100000825/K7M2Q9``. Die Nummern laufen
 fortlaufend, ohne den Code blätterte jeder durch alle Geräte. Er ist gespeichert, nie gerechnet, und ändert sich nie: ein
 Schild hält zwanzig Jahre. Ohne Vokale und ohne 0, O, 1, I und L: kein Wort, nichts zu verwechseln.
 """

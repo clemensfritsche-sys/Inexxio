@@ -37,11 +37,13 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
 - **Bilder des Backends**: Artifact Registry `europe-west6-docker.pkg.dev/<projekt>/<repo>`.
 
 ## Diese Adresse steht auf Metall
-`https://inexxio.com/<neun Ziffern>/<sechs Zeichen>` ist auf Schilder graviert, die zwanzig Jahre und länger halten (U112). Darum:
+`https://id.inexxio.com/<neun Ziffern>/<sechs Zeichen>` ist auf Schilder graviert, die zwanzig Jahre und länger halten (U113). `id.` ist eine
+zusätzliche Domain auf der Hosting-Site `inexxio-prod`; bei Infomaniak zeigt sie als CNAME auf `inexxio-prod.web.app`. Darum:
 - **Domain und DNS bleiben bei der GmbH**, auch wenn jemand anderes die Website baut. Läuft `inexxio.com` ab, führen alle Schilder ins Leere.
-- **Jede künftige Website öffnet unter `/` + neun Ziffern die Geräteseite** (heute eine Regel in `firebase.json`). Der Deploy prüft es.
-- **Kann eine neue Website das nicht** (Baukasten, Shop): sie zieht auf `www.inexxio.com`, und `inexxio.com` wird eine kleine Weiterleitung – neun Ziffern zur
-  Geräteseite, alles andere zu `www`. Kein Schild ändert sich, aber es ist ein Umzug mit Folgen für Google und Links: vorher einplanen.
+- **Zieht die Website um, bleibt `id.` stehen** oder zeigt per DNS auf eine Weiterleitung zur neuen Geräteseite. Heute springt die Seite von `id.` auf
+  `inexxio.com/geraet/…` (`website/src/scripts/device.ts`): bleibt `id.` allein zurück, muss dieser Sprung weg.
+- **Nie die Domain in Firebase lösen, solange der DNS-Eintrag steht**: sonst kann ein Fremder sie übernehmen.
+- `inexxio.com/<neun Ziffern>/…` gilt ebenso (Etiketten aus der Zeit davor); der Deploy prüft beide.
 
 ## Der Ablauf
 
@@ -107,7 +109,7 @@ gcloud monitoring uptime create inexxio-health --project $P \
 # 2b · Die Adresse vom Schild (nur Prod, vor dem ersten Metallschild): meldet auch einen Umbau der Website, der sie vergisst.
 #      Danach dieselbe Mail bei Ausfall einrichten wie bei 2.
 gcloud monitoring uptime create inexxio-schild --project inexxio-prod \
-  --resource-type=uptime-url --resource-labels=host=inexxio.com,project_id=inexxio-prod \
+  --resource-type=uptime-url --resource-labels=host=id.inexxio.com,project_id=inexxio-prod \
   --path=/100000825/K7M2Q9 --protocol=https --period=15 \
   --matcher-type=contains-string --matcher-content=data-device-page
 

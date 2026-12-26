@@ -193,9 +193,17 @@ def test_label_and_plate_carry_the_same_address(db, staff):
 
 
 def test_the_code_keeps_the_domain_lower_case_and_stays_small():
-    """Android vergleicht die Domain buchstabengenau. Fehlerform: alles gross (öffnet nicht überall) oder alles klein (33 Felder)."""
-    svg = qrbill.plain_svg("https://inexxio.com/", "100000825", "/K7M2Q9", error="q")
-    assert 'aria-label="https://inexxio.com/100000825/K7M2Q9"' in svg and 'viewBox="-4 -4 37 37"' in svg
+    """Android vergleicht die Domain buchstabengenau. Fehlerform: alles gross (öffnet nicht überall)."""
+    svg = qrbill.plain_svg("https://id.inexxio.com/", "100000825", "/K7M2Q9", error="q")
+    assert 'aria-label="https://id.inexxio.com/100000825/K7M2Q9"' in svg and 'viewBox="-4 -4 41 41"' in svg
+
+
+def test_the_deploy_says_which_address_the_code_opens(db, staff, monkeypatch):
+    p = _piece(db, staff)
+    monkeypatch.setattr(pieces, "get_settings", lambda: SimpleNamespace(tag_base_url="https://id.inexxio.com/"))
+    assert pieces.tag_url(p) == f"https://id.inexxio.com/{p.object_id}/{p.tag_code}"
+    monkeypatch.setattr(pieces, "get_settings", lambda: SimpleNamespace(tag_base_url=""))
+    assert pieces.tag_url(p) == f"{sites.website_url()}/{p.object_id}/{p.tag_code}"
 
 
 # ── Eigentum anderer ────────────────────────────────────────────────────────────────────────────────
