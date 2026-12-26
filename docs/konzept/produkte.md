@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 10 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 11 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Runde 8 liegt beim Inhaber**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -181,7 +181,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | K2 | Amazon, agropool, landwirt.com | eine Ausgabe der gleichen Daten; erst bei echter Nachfrage. Zuerst Händler anrufen | Frage 7 | P5 |
 | K3 | Händler | offen, wer Garantie gibt und wer als Besitzer erscheint | Frage 7 | P7 |
 | K4 | «Für Sie zugeschnitten» im Konto | seine Geräte, passende Teile, Produkte nur für ihn | Vorschlag | P2, P5 |
-| K5 | Kunden ohne E-Mail | das Büro erfasst dieselbe Bestellung am Telefon | Frage 8 | P7 |
+| K5 | Kunden ohne E-Mail | das ERP kann es schon: Person ohne E-Mail anlegen (Telefon oder Anschrift genügt), Auftrag wie sonst, Rechnung als PDF drucken. Nichts zu bauen | geklärt | Code |
 | **L** | **Betrieb** | | | |
 | L1 | Wer antwortet, packt, pflegt | alle mit Zugang zum ERP; Aufgaben hängen an «Lager» und «Büro», nicht an einem Namen | entschieden | Inhaber |
 | L2 | Not-Aus und Ferien | «Bestellen pausiert bis …», die Seite bietet dann «Anfragen» | Vorschlag | N6 |
@@ -208,6 +208,14 @@ Der Inhaber will möglichst nichts eingrenzen und keine Rückgabe; Märkte und P
 (`docs/history/2026-12-26-produkte-runde-4.md`) haben entschieden, was in der Tabelle in Kapitel 5 steht. Danach wollte der Inhaber **eine Regel für alles** und gab die Wahl an Claude: keine Rückgabe.
 Alle Märkte direkt (C) gingen nur mit 14 Tagen Rückgabe für alle; darum bleibt F1 bei der Empfehlung.
 
+### Runde 8: gestellt am 26.12.2026, offen
+
+| Nr. | Frage | A (Empfehlung) | B | C |
+|---|---|---|---|---|
+| C9 | Rabatt am Telefon | jeder mit Zugang, als eigene Position mit Minus auf dem Papier; nichts zu bauen | bis 10 %, darüber der Admin | nie |
+| D4 | Zählen, damit «ab Lager» stimmt | einmal im Jahr alles (zum Abschluss ohnehin nötig); direkt kaufbar erst ab zwei freien Stücken | dazu jeden Monat die Teile der Website | nie zählen |
+| L4 | Teile, die schon im Regal liegen: woher? | mit dem Betrieb gekauft: Liste mit Anzahl und Wert, gebucht über den Beleg der Übernahme | geschenkt oder alt: «gefunden», ohne Wert | es gibt keine, alles wird neu gekauft |
+
 ### Die weiteren Runden
 
 | Runde | Thema | Vor | Themen |
@@ -215,7 +223,7 @@ Alle Märkte direkt (C) gingen nur mit 14 Tagen Rückgabe für alle; darum bleib
 | 5 | Schild und Gerät | Stufe 3 | H3, H4 |
 | 6 | Ersatzteile | Stufe 4 | H5, H9 |
 | 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
-| 8 | Alltag | Stufe 2 | C9, D4, K5, L4 |
+| 8 | Alltag | Stufe 2 | C9, D4, L4 (gestellt, siehe oben) |
 
 Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in die passende Runde.
 
