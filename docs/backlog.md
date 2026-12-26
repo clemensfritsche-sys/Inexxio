@@ -5,6 +5,7 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
+- Spalte `pieces.owner_object_id` (`PENDING_DROP`): sobald Produktion Migration 296 hat; der Inhalt steht in `piece_owners`.
 - Spalten `messages.gmail_id`, `messages.thread_id`, `messages.read_marked` (`PENDING_DROP`): sobald Produktion Migration 274 hat; ihr Inhalt steht in `message_copies`. **Pflicht in derselben Migration, vor dem Drop**: das INSERT aus Migration 274 mit `ON CONFLICT DO NOTHING` wiederholen (während jenes Deploys schrieb der alte Code noch in die alten Spalten).
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
@@ -94,8 +95,8 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
   Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
 
 - **Schild:** `id.inexxio.com` in Firebase verbinden (Inhaber), dann `tag_url` in `deploy-prod.yml` einkommentieren. Vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
-- **Google Shopping** nennt als Marke immer INEXXIO: bei Zukaufteilen stimmt das nicht. Vor dem Anmelden im Merchant Center ein Feld «Marke» am Artikel.
-- **Inventar** liest «Gehört» von heute, auch für den 31.12.: wechselt es nach Neujahr, gilt am Stichtag das Neue.
+- **Google Shopping:** hat der Hersteller eines Zukaufteils eine GTIN vergeben, verlangt Google sie. Beim ersten solchen Teil ein Feld «GTIN» am Artikel.
+- **Fremdes Stück später selbst gekauft:** die Belegzeile lässt sich nur beim Eingang setzen, das Stück bleibt «ohne Preis». Bauen, wenn es vorkommt.
 - **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der
   Rahmen nach IEC 61406 um den QR, eigene Anbindung an Marktplätze.
 

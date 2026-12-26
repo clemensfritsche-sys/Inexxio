@@ -3,14 +3,14 @@
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Ban, Box, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Trash2, Undo2, Unlock, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type PieceUpdate } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { fieldOf, refusalOf, useAction, type Refusal } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { printHtml } from '@/lib/print-paper';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { joined, SEP } from '@/lib/words';
-import { NOTHING, day, formatWhen } from '@/lib/when';
+import { NOTHING, day, formatWhen, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
@@ -24,7 +24,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
@@ -137,15 +137,43 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
   );
 }
 
-/** **Wem es gehört** – leer ist uns; gesetzt, wenn Teile oder eine Maschine von jemand anderem bei uns liegen. */
+/** **Wem es gehört, und seit wann** – leer ist uns; gesetzt, wenn Teile oder eine Maschine von jemand anderem bei uns liegen. Das
+ *  Inventar per 31.12. nennt den Besitzer jenes Tages; ist es schon unterschrieben, fragt der Server nach. */
 function Owner({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
-  const { error, run } = useAction('Nicht gespeichert.');
+  const { busy, run } = useAction('Nicht gespeichert.');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const [asked, setAsked] = useState<PieceUpdate | null>(null);
+  const save = (body: PieceUpdate) => {
+    setRefusal(null);
+    setAsked(null);
+    void run(async () => onChanged(await api.updatePiece(piece.object_id, body)), (e) => {
+      setRefusal(refusalOf(e, 'Nicht gespeichert.'));
+      if (fieldOf(e) === 'sure') setAsked(body);
+    });
+  };
+  const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
+  const owner = piece.belongs?.object_id ?? null;
+  // Nach einem Verkauf gilt nur ein früherer Tag: der Besitzer geht erst mit ihm hinaus.
+  const [draft, setDraft] = useState<number | null | undefined>(undefined);
+  const chosen = draft === undefined ? owner : draft;
   return (
     <div style={{ maxWidth: 520, marginTop: 16, display: 'grid', gap: 8 }}>
-      <ObjectSelect label="Gehört" value={piece.foreign ? piece.owner?.object_id ?? null : null} find={findParty} kind="object"
-        placeholder="Leer = uns" emptyOption="Uns" error={error || undefined}
-        onChange={(owner) => void run(async () => onChanged(await api.updatePiece(piece.object_id, { owner })))} />
-      <Quiet>Nur, wenn es jemand anderem gehört und bei uns liegt. Dann zählt es weder zum Bestand noch zum Inventar.</Quiet>
+      <ObjectSelect label={piece.gone ? 'Gehörte vorher' : 'Gehört'} value={chosen} find={findParty} kind="object"
+        placeholder="Leer = uns" emptyOption="Uns" error={at('owner') ?? undefined}
+        onChange={(next) => (piece.gone ? setDraft(next) : save({ owner: next }))} />
+      {(piece.belongs_since || chosen !== null) && (
+        <DayField name="since" label="Seit" value={piece.belongs_since ?? ''} max={today()} error={at('since')}
+          info="Der Tag, ab dem Nutzen und Gefahr übergingen, nicht der Tag der Rechnung. Das Inventar per 31.12. nennt den Besitzer jenes Tages."
+          onChange={(since) => { if (since) save({ owner: chosen, since }); }} />
+      )}
+      {asked && refusal && (
+        <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+          <Quiet>{refusal.msg}</Quiet>
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={() => save({ ...asked, sure: true })}>Trotzdem eintragen</button>
+        </div>
+      )}
+      {refusal && !['owner', 'since', 'sure'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      <Quiet>Nur, wenn es jemand anderem gehört und bei uns liegt. Dann zählt es nicht zum Bestand und steht im Inventar ohne Wert. Abgeteilte Stücke haben ihre eigene Angabe.</Quiet>
     </div>
   );
 }
@@ -208,7 +236,7 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label="Herkunft" value={[origin, piece.reason].filter(Boolean).join(SEP)} />
       <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
         value={piece.party ? <span><ObjId value={piece.party.object_id} /> {piece.party.name}</span> : NOTHING} />
-      {!piece.may_own && (
+      {(!piece.may_own || piece.gone) && (
         <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
           autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
       )}

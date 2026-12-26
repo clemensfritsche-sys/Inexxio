@@ -4044,8 +4044,8 @@ export interface paths {
         head?: never;
         /**
          * Name Piece
-         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört,
-         *     wenn es bei uns liegt und nicht uns gehört.
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört
+         *     und seit wann, wenn es bei uns liegt und nicht uns gehört.
          */
         patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
@@ -16879,6 +16879,17 @@ export interface components {
              * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.
              */
             owner?: number | null;
+            /**
+             * Since
+             * @description Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages.
+             */
+            since?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PieceOut
@@ -16960,10 +16971,23 @@ export interface components {
             foreign: boolean;
             /**
              * May Own
-             * @description Lässt sich «Gehört» hier setzen?
+             * @description Lässt sich «Gehört» hier setzen? Nicht bei Ware vom Kunden und Gekauftem.
              * @default false
              */
             may_own: boolean;
+            /** @description Was bei «Gehört» eingetragen ist; leer = uns. Nach einem Verkauf: wem es vorher gehörte. */
+            belongs?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Belongs Since
+             * @description Seit wann es dem bei «Gehört» gehört (oder wieder uns); leer = es gehörte immer uns.
+             */
+            belongs_since?: string | null;
+            /**
+             * Gone
+             * @description Verkauft oder verschrottet: dann lässt sich nur noch ändern, wem es vorher gehörte.
+             * @default false
+             */
+            gone: boolean;
             /** @description Die eigene Anleitung dieses Stücks für die Geräteseite; leer = aus der Mappe oder vom Artikel. */
             manual?: components["schemas"]["NamedRef"] | null;
             /**

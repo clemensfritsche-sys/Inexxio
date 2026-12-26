@@ -50,6 +50,10 @@ class PieceNameIn(BaseModel):
     """Was sich an einem Stück ändern lässt – was fehlt, bleibt."""
     designation: Optional[str] = Field(None, max_length=dp.DESIGNATION_MAX, description=f"{_DESIGNATION} Leer = keine.")
     owner: Optional[int] = Field(None, description=_OWNER)
+    since: Optional[date] = Field(None, description=(
+        "Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. "
+        "Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages."))
+    sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.")
 
 
 class PlateOut(BaseModel):
@@ -132,7 +136,10 @@ class PieceOut(PieceRow):
     party: Optional[NamedRef] = Field(None, description="Lieferant bzw. Kunde.")
     owner: Optional[NamedRef] = Field(None, description="Wem es gehört (R15): uns, dem Kunden oder jemand anderem («Gehört»).")
     foreign: bool = Field(False, description="Gehört es jemand anderem, obwohl wir es verkaufen oder brauchen dürfen? Es zählt nicht zum Bestand.")
-    may_own: bool = Field(False, description="Lässt sich «Gehört» hier setzen?")
+    may_own: bool = Field(False, description="Lässt sich «Gehört» hier setzen? Nicht bei Ware vom Kunden und Gekauftem.")
+    belongs: Optional[NamedRef] = Field(None, description="Was bei «Gehört» eingetragen ist; leer = uns. Nach einem Verkauf: wem es vorher gehörte.")
+    belongs_since: Optional[date] = Field(None, description="Seit wann es dem bei «Gehört» gehört (oder wieder uns); leer = es gehörte immer uns.")
+    gone: bool = Field(False, description="Verkauft oder verschrottet: dann lässt sich nur noch ändern, wem es vorher gehörte.")
     manual: Optional[NamedRef] = Field(None, description="Die eigene Anleitung dieses Stücks für die Geräteseite; leer = aus der Mappe oder vom Artikel.")
     tag: str = Field(description="Was der QR auf Schild und Etikett öffnet: die Geräteseite mit Nummer und Code.")
     order: Optional[NamedRef] = Field(None, description="Der laufende Auftrag, in dem es steckt.")

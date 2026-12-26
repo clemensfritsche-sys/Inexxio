@@ -34,9 +34,9 @@ from ..domain import uses as du
 from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
-from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceAsset, PieceMark, PieceMove,
+from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
                       UserProfile, Version, Voucher, VoucherLine)
-from . import articles, documents, lookup, objects, record_labels, sites, versions
+from . import articles, documents, lookup, objects, piece_owner, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
 SCRAP_FIELD = "piece.scrap"
@@ -571,7 +571,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
-    owner = _owner(db, inc.owner)
+    owner = piece_owner.valid(db, inc.owner)
     if owner is not None and (inc.origin == "customer" or inc.line is not None):
         raise Invalid("Ein Stück vom Kunden gehört ohnehin ihm." if inc.origin == "customer" else
                       "Mit einer Belegzeile haben wir es gekauft: Es gehört uns.", field="owner")
@@ -589,10 +589,12 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
                   voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called,
-                  owner_object_id=owner, created_by=actor.id)
+                  created_by=actor.id)
         db.add(p)
         db.flush()
         db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
+        if owner is not None:
+            piece_owner.write(db, actor, p, owner)
         if inc.certificate is not None:
             documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
                                 field=CERTIFICATE_FIELD)
@@ -617,50 +619,11 @@ def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) ->
     return found
 
 
-def _owner(db: Session, raw: Optional[int]) -> Optional[int]:
-    """Wem ein Stück gehört, das bei uns liegt: eine Person oder Firma, nie wir selbst (das heisst leer)."""
-    if raw is None:
-        return None
-    if objects.resolve_object_type(db, raw) not in ("user", "organization"):
-        raise Invalid(f"«{objects.obj_nr(raw)}» ist keine Person und keine Firma.", field="owner")
-    firm = sites.by_object_id(db, raw)
-    if firm is not None and firm.is_own:
-        raise Invalid("Gehört es uns, bleibt «Gehört» leer.", field="owner")
-    return raw
-
-
-def owner_problem(db: Session, found: Piece) -> Optional[str]:
-    """Warum dieses Stück nicht jemand anderem gehören kann – ``None``: es kann."""
-    if found.origin == "customer" or not ours(db, [found], sale=True)[found.id]:
-        return "Das Stück gehört schon einem Kunden."
-    if _root(db, found).voucher_line_id is not None:
-        return "Das Stück ist über eine Lieferantenrechnung gekauft: Es gehört uns."
-    if db.query(PieceAsset.id).filter(PieceAsset.piece_id == found.id).first() is not None:
-        return "Das Stück steht in unseren Anlagen. Zuerst dort ausbuchen."
-    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
-        return "Das Stück ist verschrottet."
-    return None
-
-
 def tag_url(found: Piece) -> str:
     """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (U113): in der Produktion
     ``id.inexxio.com``, in der Testumgebung ihre eigene (ein Testschild öffnet nie ein echtes Gerät). Sie steht auf Metall: infra/README.md."""
     host = (get_settings().tag_base_url or sites.website_url()).rstrip("/")
     return f"{host}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
-
-
-def set_owner(db: Session, actor: UserProfile, found: Piece, raw: Optional[int]) -> Piece:
-    """►► **«Gehört»**: das Stück gehört jemand anderem, wir dürfen es aber verkaufen oder brauchen (Teile im Regal, eine
-    Maschine). ◄◄ Es zählt dann nie zu unserem Bestand; leer = es gehört uns. Was wir gekauft, verkauft oder als Anlage
-    haben, ist entschieden."""
-    _scrapped(db, found)
-    who = _owner(db, raw)
-    why = owner_problem(db, found) if who is not None else None
-    if why is not None:
-        raise Conflict(why, field="owner")
-    found.owner_object_id = who
-    db.flush()
-    return found
 
 
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
@@ -683,10 +646,13 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     child = Piece(object_id=objects.next_object_id(db, "piece"), article_object_id=found.article_object_id,
                   version_n=found.version_n, content=amount, lot=found.lot, origin=dp.SPLIT,
                   company_object_id=found.company_object_id, party_object_id=found.party_object_id,
-                  parent_id=found.id, owner_object_id=found.owner_object_id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
+                  parent_id=found.id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
     db.add(child)
     db.flush()
     db.add(PieceMove(piece_id=child.id, holder_object_id=s.holder, scanned=False, created_by=actor.id))
+    theirs = piece_owner.at(db, [found.id]).get(found.id)
+    if theirs is not None:                                 # ab heute hat der Teil seine eigene Geschichte
+        piece_owner.write(db, actor, child, theirs)
     db.flush()
     return child
 

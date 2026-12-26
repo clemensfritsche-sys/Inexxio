@@ -15,7 +15,7 @@ from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
-from ..services import articles, documents, finish, loops, objects, orders, piece_release, pieces, plates, record_labels, removals, uses, versions
+from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -53,7 +53,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     row = rows_of(db, [found])[0]
     s = pieces.seen(db, found)
     order = db.get(Order, s.order.order_id) if s.order else None
-    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id, found.owner_object_id or 0, *_parties(db, found),
+    theirs, since = piece_owner.now(db, found)
+    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id, theirs or 0, *_parties(db, found),
                                                                  found.company_object_id,
                                                                  found.party_object_id or 0,
                                                                  order.object_id if order else 0])
@@ -71,7 +72,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         and (value is None or value >= dp.LOSS_LIMIT)
     v = versions.by_n(db, found.article_object_id, found.version_n)
     sold_in = finish.sold_order(db, found)
-    owner = _owner(db, found, s.facts.sold)
+    owner = _owner(db, found, s.facts.sold, theirs)
     cover = finish.cover(db, found)
     let = loops.rented(db, [found]).get(found.id) if s.state == "rented" else None
     return PieceOut(
@@ -81,8 +82,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         article=names.get(found.article_object_id, NamedRef(object_id=found.article_object_id)),
         chain=[names.get(h.object_id, NamedRef(object_id=h.object_id)) for h in s.facts.chain],
         company=names.get(found.company_object_id), party=names.get(found.party_object_id or 0),
-        owner=names.get(owner or 0), foreign=found.owner_object_id is not None and owner == found.owner_object_id,
-        may_own=pieces.owner_problem(db, found) is None, tag=pieces.tag_url(found), order=names.get(order.object_id) if order else None, reason=found.reason,
+        owner=names.get(owner or 0), foreign=theirs is not None and owner == theirs,
+        belongs=names.get(theirs or 0), belongs_since=since, may_own=piece_owner.problem(db, found) is None, gone=piece_owner.gone(db, found), tag=pieces.tag_url(found), order=names.get(order.object_id) if order else None, reason=found.reason,
         mark_reason=mark.reason if mark is not None and mark.kind in ("blocked", "scrapped") else None,
         certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
         manual=NamedRef(object_id=guide.object_id, name=guide.name or "") if guide else None,
@@ -99,11 +100,11 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         **_links(db, found))
 
 
-def _owner(db: Session, found: Piece, sold: Optional[str]) -> Optional[int]:
+def _owner(db: Session, found: Piece, sold: Optional[str], theirs: Optional[int]) -> Optional[int]:
     """►► **Wem es gehört** (R15) – uns, der Partei des Belegs, auf dem es steht, nach einem Ausbau dem Kunden des
     Geräts, oder jemand anderem, dessen Stück bei uns liegt («Gehört»). ◄◄"""
     if dp.owned_by_us(found.origin, sold):
-        return found.owner_object_id or found.company_object_id
+        return theirs or found.company_object_id
     parties = _parties(db, found) if sold == "party" else []
     return parties[0] if parties else found.party_object_id
 
@@ -227,13 +228,14 @@ def receive(object_id: int, body: PieceIn, db: Session = DB, actor: UserProfile 
 
 @router.patch("/pieces/{object_id}", response_model=PieceOut)
 def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört,
-    wenn es bei uns liegt und nicht uns gehört."""
+    """Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört
+    und seit wann, wenn es bei uns liegt und nicht uns gehört."""
     found = pieces.get(db, object_id)
     if "designation" in body.model_fields_set:
         pieces.describe(db, actor, found, body.designation)
-    if "owner" in body.model_fields_set:
-        pieces.set_owner(db, actor, found, body.owner)
+    if body.model_fields_set & {"owner", "since"}:
+        owner = body.owner if "owner" in body.model_fields_set else piece_owner.now(db, found)[0]
+        piece_owner.change(db, actor, found, owner, body.since, body.sure)
     return view(db, found, actor)
 
 

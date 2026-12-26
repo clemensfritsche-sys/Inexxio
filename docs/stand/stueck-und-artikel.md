@@ -48,12 +48,14 @@
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
   Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
-  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Änderbar sind an `pieces` nur sie und
-  «Gehört» (`log.CHANGEABLE`);
-- **«Gehört»** (`pieces.owner_object_id`, Migration 295): das Stück liegt bei uns und gehört jemand anderem, Teile auf Kommission
-  oder eine Maschine. Leer = uns. Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück (`pieces.set_owner`,
-  `owner_problem`: nicht bei Kundenware, Gekauftem, einer Anlage, Verschrottetem). Es ist frei, kaufbar und verbaubar, zählt aber nicht zum
-  Bestand; im Inventar steht es mit Namen und ohne Wert. Es gilt, was heute dort steht, auch für einen früheren Stichtag;
+  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Änderbar ist an `pieces` nur sie
+  (`log.CHANGEABLE`);
+- **«Gehört»** (`services/piece_owner`, Tabelle `piece_owners`, append-only, Migration 296): das Stück liegt bei uns und gehört jemand anderem, Teile
+  auf Kommission oder eine Maschine. Jede Zeile heisst «ab diesem Tag und weiter»; an einem Tag gilt die jüngste, deren Tag nicht danach liegt
+  (`at`), leer = uns. Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück, dort mit **«Seit»** (nie in der Zukunft, `change`). Nicht bei
+  Kundenware und Gekauftem (`problem`), nicht solange es als Anlage geführt ist; nach Verkauf oder Verschrotten nur mit einem früheren Tag. Ein Teil erbt den
+  Besitzer beim Abteilen und hat danach seine eigene Geschichte. Es ist frei, kaufbar und verbaubar, zählt aber nicht zum Bestand. Das Inventar nennt den
+  Besitzer **am Stichtag**; ist es unterschrieben und änderte sich der Name, fragt das ERP nach (409 `ask`, weiter mit `sure`);
 - **Schild und Geräteseite** (Produkte, Stufe 3): jedes Stück hat sechs feste Zeichen (`pieces.tag_code`, `domain/tag`, nie geändert, ohne
   verwechselbare Zeichen). Der QR auf Etikett und Schild ist `pieces.tag_url` (in der Produktion `id.inexxio.com`, sobald `tag_url` gesetzt ist, U113; `infra/README.md` «Diese Adresse steht auf Metall»); das ERP liest daraus die Nummer. `services/plates` druckt vier Schilder in
   wahrer Grösse (Maschine 120 × 80, Greifer 90 × 50, Bauteil 50 × 25, Betreut 70 × 40 mm). Ein Typenschild gibt es nur für selbst Gebautes

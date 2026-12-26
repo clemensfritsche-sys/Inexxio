@@ -1,10 +1,11 @@
 """Das Stück (Neubau E9, Migration 234; Zielbild Fassung 9 R2, R6–R8, R12–R15, R17, R18, R25).
 
 * ``Piece`` – ein Stück: eigene Objektnummer (R2, nie ein Suffix), Artikel und Fassung, nach der es entstand (R25),
-  Inhalt, Los, Herkunft. append-only (ausser Bezeichnung und «Gehört») – was sich ändert, ist eine neue Zeile in den Tabellen
+  Inhalt, Los, Herkunft. append-only (ausser der Bezeichnung) – was sich ändert, ist eine neue Zeile in den Tabellen
   darunter.
 * ``PieceMove`` – wo es liegt (R13): der Halter, eine Zeile je Ort. Der Ort jetzt ist die jüngste.
 * ``PieceMark`` – gesperrt · aufgehoben · verschrottet (R6, R7), je mit Grund.
+* ``PieceOwner`` – «Gehört»: wem es ab einem Tag gehört, solange es bei uns liegt.
 * ``OrderPiece`` – ein Stück in einem Auftrag, in höchstens einem laufenden (R8).
 """
 
@@ -32,7 +33,6 @@ class Piece(Base, TimestampMixin):
         CheckConstraint("origin <> 'customer' OR party_object_id IS NOT NULL", name="ck_pieces_customer_party"),
         Index("ix_pieces_article", "article_object_id"),
         Index("ix_pieces_line", "voucher_line_id"),
-        Index("ix_pieces_owner", "owner_object_id", postgresql_where="owner_object_id IS NOT NULL"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -58,9 +58,6 @@ class Piece(Base, TimestampMixin):
     parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
     #: Wie es heisst («Halle 2, 5 t»), frei und jederzeit änderbar (``log.CHANGEABLE``).
     designation: Mapped[Optional[str]] = mapped_column(String(120))
-    #: «Gehört»: wem es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns).
-    #: Leer = wie abgeleitet (``pieces.ours``). Es zählt nie zu unserem Bestand; änderbar (``log.CHANGEABLE``).
-    owner_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: Die sechs Zeichen neben der Nummer auf dem Schild (``domain/tag``) – nie geändert.
     tag_code: Mapped[str] = mapped_column(String(6), nullable=False, default=tag.new_code)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
@@ -96,6 +93,20 @@ class PieceMark(Base, TimestampMixin):
     piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PieceOwner(Base, TimestampMixin):
+    """►► **«Gehört»** (Migration 296): ab ``day`` und weiter gehört das Stück diesem, obwohl wir es verkaufen oder brauchen dürfen;
+    leer = uns. An einem Tag gilt die jüngste Zeile, deren Tag nicht danach liegt (``services/piece_owner``). ◄◄"""
+
+    __tablename__ = "piece_owners"
+    __table_args__ = (Index("ix_piece_owners_piece", "piece_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    owner_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

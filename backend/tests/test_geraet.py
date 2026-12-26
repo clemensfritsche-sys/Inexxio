@@ -14,7 +14,7 @@ from starlette.datastructures import Headers
 from app.domain import tag
 from app.domain.errors import Conflict, Invalid, NotFound, TooMany
 from app.models import Message, WebOrder
-from app.services import (assets, conformity, device, documents, feed, fields, inquiry, pieces, plates, qrbill, sales, shop, sites, visitor, web_orders)
+from app.services import (assets, conformity, device, documents, feed, fields, inquiry, piece_owner, pieces, plates, qrbill, sales, shop, sites, visitor, web_orders)
 from app.services.inventory import Inventory
 from tests.factories import document, fill_conformity, new_firm, party
 from tests.test_e12_womit import PART, _article, _done, _order, bar, db, staff  # noqa: F401
@@ -214,30 +214,31 @@ def test_what_belongs_to_another_is_sold_but_never_our_stock(db, staff):
     theirs, = pieces.receive(db, staff, found, pieces.Incoming(origin="found", count=1, reason="Regal", owner=heiri.object_id))
     ours, = pieces.receive(db, staff, found, pieces.Incoming(origin="found", count=1, reason="Regal"))
     assert {p.id for p in shop.free(db, found.object_id)} >= {theirs.id, ours.id}
-    inv = Inventory(book(db, sites.by_object_id(db, theirs.company_object_id)), theirs.created_at.year)
+    inv = Inventory(book(db, sites.by_object_id(db, theirs.company_object_id)), pieces.clock.today().year)
     assert [i.object_id for i in inv.stock] == [ours.object_id]
     assert [(i.object_id, i.value) for i in inv.foreign] == [(theirs.object_id, None)] and "Heiri" in inv.foreign[0].owner
-    pieces.set_owner(db, staff, theirs, None)
-    assert theirs.owner_object_id is None
+    piece_owner.change(db, staff, theirs, None)
+    assert piece_owner.now(db, theirs)[0] is None
 
 
 def test_who_may_own_a_piece(db, staff):
     p, firm = _piece(db, staff), new_firm(db, "Fremd AG")
     for wrong in (p.article_object_id, sites.operator(db).object_id):
         with pytest.raises(Invalid) as e:
-            pieces.set_owner(db, staff, p, wrong)
+            piece_owner.change(db, staff, p, wrong)
         assert e.value.field == "owner"
-    pieces.set_owner(db, staff, p, firm.object_id)
-    assert p.owner_object_id == firm.object_id
+    piece_owner.change(db, staff, p, firm.object_id)
+    assert piece_owner.at(db, [p.id]) == {p.id: firm.object_id}
     guest, = pieces.receive(db, staff, _article(db, staff, PART, "Motor"), pieces.Incoming(origin="customer", count=1, party=party(db, "K").object_id))
     with pytest.raises(Conflict):
-        pieces.set_owner(db, staff, guest, firm.object_id)
+        piece_owner.change(db, staff, guest, firm.object_id)
 
 
 def test_a_split_keeps_the_owner(db, staff, bar):
-    pieces.set_owner(db, staff, bar[1], new_firm(db, "Fremd AG").object_id)
+    firm = new_firm(db, "Fremd AG")
+    piece_owner.change(db, staff, bar[1], firm.object_id)
     child = pieces.split(db, staff, bar[1], "2")
-    assert child.owner_object_id == bar[1].owner_object_id and child.tag_code != bar[1].tag_code
+    assert piece_owner.at(db, [child.id]) == {child.id: firm.object_id} and child.tag_code != bar[1].tag_code
 
 
 # ── Kanäle ──────────────────────────────────────────────────────────────────────────────────────────
@@ -279,5 +280,5 @@ def test_the_model_for_the_website_is_small_and_a_glb(db, staff, open_shop):
 def test_a_foreign_machine_is_never_our_asset(db, staff):
     press = pieces.receive(db, staff, _article(db, staff, {**PART, "asset": True}, "Presse"),
                            pieces.Incoming(origin="found", count=1, reason="Bestand"))[0]
-    pieces.set_owner(db, staff, press, new_firm(db, "Fremd AG").object_id)
+    piece_owner.change(db, staff, press, new_firm(db, "Fremd AG").object_id)
     assert assets.problem(db, press) == "Das Stück gehört nicht uns."

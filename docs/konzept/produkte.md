@@ -172,7 +172,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | H11 | Domain sichern | GmbH als Halterin, zehn Jahre, zwei Personen mit Zugang, Kontaktadresse ausserhalb von `inexxio.com` | offen | N1, N6 |
 | H12 | Woher die Teileliste kommt | aus dem, was beim jeweiligen Artikel und Stück im ERP verbaut wird, **nie aus Onshape** | gebaut | Inhaber |
 | H7 | Teil getauscht | ein Scan am neuen Teil, dann stimmt der Zwilling | Vorschlag | P3 |
-| H8 | Zukaufteile | Hersteller und Nummer nennen, ganze Einheit selbst verkaufen | Vorschlag | P3 |
+| H8 | Zukaufteile | Überall unter INEXXIO, auch bei Google. Wer seinen Namen anbringt, haftet wie der Hersteller: tragende und elektrische Teile erst mit seinen Unterlagen, ein fremdes Typenschild bleibt dran | entschieden (U115); der zweite Satz ist ein Vorschlag | – |
 | H9 | Zehn Jahre Ersatzteile versprechen | erst, wenn die Lieferanten es tragen | angenommen: nicht versprechen | P3, P7 |
 | **I** | **Leben eines Produkts** | | | |
 | I1 | Kleine Änderung innen | neue Fassung des Artikels, für den Kunden unsichtbar | Vorschlag | P1 |
@@ -232,7 +232,7 @@ dafür **keine Sonderlogik**; geprüft von Treuhand, ERP und Betrieb: es geht mi
 3. Er stellt monatlich eine normale Rechnung, Kostenart «Material und Waren», an der Gesellschaft; die Pauschale einer Anlage am Auftrag.
 4. Was per 31.12. verkauft, aber nicht abgerechnet ist, ist unsere Schuld und wird abgegrenzt.
 
-Beim Eingang dazu **«Gehört»** wählen (seit 26.12.2026): dann steht das Teil im Inventar unter «Eigentum anderer», mit Namen und ohne Wert. Dasselbe gilt für Maschinen.
+Beim Eingang dazu **«Gehört»** wählen (seit 26.12.2026): dann steht das Teil im Inventar unter «Eigentum anderer», mit Namen und ohne Wert. Dasselbe gilt für Maschinen. Wechselt der Besitzer später, am Stück «Seit» angeben: das Inventar nennt den Besitzer vom 31.12.
 
 Bekannte Grenzen: Die Auftragsrechnung zeigt sie als Lücke «ohne Preis»; eine Liste «verkaufte Stücke dieses Lieferanten im
 Monat» gibt es nicht (die Daten sind da). Sie steht im Backlog.
@@ -291,7 +291,7 @@ Miete und Abo später (C7) | Google Shopping ja, Marktplätze nein (K1, K2).
 | 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
 | 26.12.2026 | Adresse am Schild (H1) | `id.inexxio.com`, wie es die meisten Hersteller machen | Inhaber, nach einer Fachrunde |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U113).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U115).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 

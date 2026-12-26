@@ -144,6 +144,8 @@ Stand: 09.11.2026
 | U111 | Produkte, Stufen 3 bis 5 (26.12.2026) | «Einfach, ich will es gebaut haben, auch wenn noch nichts drauf steht.» Schild, Geräteseite, Teile am Gerät, 3D, Google Shopping, Euro-Preis. Die offenen Fragen der Runden 5 bis 7 sind nach Empfehlung angenommen und jederzeit änderbar | gebaut auf Test; vor dem ersten Schild: Domain verlängern |
 | U112 | Produkte: Adresse am Schild (26.12.2026) | «Ja, bitte herausnehmen, aber davor bitte mit dem Expertenteam nochmal besprechen.» `inexxio.com/<Stück>/<sechs Zeichen>` statt `id.inexxio.com` (ersetzt den Teil in U101). Geprüft wird nach jedem Deploy | ersetzt durch U113 |
 | U113 | Produkte: Adresse am Schild, endgültig (26.12.2026) | «Dann gehen wir wieder zurück, wenn das wirklich die richtige professionelle Art ist, auf id.» `id.inexxio.com/<Stück>/<sechs Zeichen>` | gebaut; wirkt, sobald die Domain verbunden und `tag_url` eingeschaltet ist |
+| U114 | Produkte: «Gehört» am Stichtag (26.12.2026) | «Ist das jetzt fertig oder nicht? Wenn nicht, dann bitte richtig machen.» «Gehört» trägt ein «Seit»; das Inventar per 31.12. nennt den Besitzer von damals | gebaut |
+| U115 | Produkte: Marke (26.12.2026) | «Die Marke soll überall Inexio stehen. … Das ist alles quasi White Labeling.» Auch bei Zukaufteilen INEXXIO, kein Feld «Marke». Ersetzt H8 | gebaut (`services/feed`); Folgen in `docs/history/2026-12-26-gehoert-am-stichtag.md` |
 
 ## 3. Vorschläge: Entscheid offen
 

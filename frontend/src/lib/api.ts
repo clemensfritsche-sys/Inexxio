@@ -117,6 +117,9 @@ type Ok<O> = O extends { responses: infer R }
 
 /** Was `M` an `P` als JSON-Rumpf nimmt bzw. im Erfolg antwortet – für Parameter und Felder. */
 type In<M extends Method, P extends Route<M>> = BodyOf<Op<M, P>>;
+
+/** Was sich an einem Stück ändern lässt – was fehlt, bleibt. */
+export type PieceUpdate = Partial<In<'patch', '/api/v1/erp/pieces/{object_id}'>>;
 type Res<M extends Method, P extends Route<M>> = Narrowed<Ok<Op<M, P>>>;
 
 /** **Was `types/index.ts` enger fasst als das Backend** (die Rolle einer Person – dort
@@ -1291,9 +1294,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** Wie das Stück heisst (frei, leer erlaubt) und wem es gehört (leer = uns) – was fehlt, bleibt. */
-  updatePiece(objectId: number, body: Partial<In<'patch', '/api/v1/erp/pieces/{object_id}'>>) {
-    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body });
+  /** Wie das Stück heisst (frei, leer erlaubt) und wem es seit wann gehört (leer = uns) – was fehlt, bleibt. */
+  updatePiece(objectId: number, body: PieceUpdate) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { sure: false, ...body } });
   }
 
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
