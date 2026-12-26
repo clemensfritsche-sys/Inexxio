@@ -320,6 +320,27 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;
 - jede Rechnung gibt ein Mensch frei – `services/loops` · `leadtime` · `supply`, Migration 241
 
+## Direktkauf auf der Website (Produkte, Stufe 2)
+Aus, bis der Admin am Betreiber «Direkt bestellen» einschaltet. Regeln und Entscheide: `docs/konzept/produkte.md`.
+
+- **Was direkt kaufbar ist, ist abgeleitet** (`services/shop.offer` · `part_problem`): Schalter ein und nicht pausiert, Preis, Bild, Gewicht und
+  Masse am Artikel, nicht sicherheitsrelevant, in Stück, **mindestens zwei Stücke frei**, höchstens acht je Bestellung, erst ab der Steuerpflicht
+  (`vat_return.LIABLE_FROM`). Alles andere bleibt «Anfragen». Paket, Sperrgut oder nur Abholen folgt aus Gewicht und Massen (`domain/parcel`).
+- **Zuerst das Geld, dann der Auftrag**: «Bestellen» schreibt nur einen Bestellzettel (`web_orders`, Migration 294) und öffnet das Zahlfeld. Meldet
+  der Zahlungsdienst das Geld (`checkout.session.completed` mit `metadata.web_order`), entstehen in **einem** Schritt Person, Auftrag nach der
+  Vorlage «Verkauf ab Lager», Positionen, gegriffene Stücke, Zahlung und Quittung (`web_orders.paid` · `fulfil`). Genau einmal; was nicht gelingt,
+  wird nicht quittiert und vom Takt (`shop`) nachgeholt. **Bezahlt heisst immer: es gibt einen Auftrag** – fehlt das Stück, mit einer roten Aufgabe.
+- **Der Preis auf dem Zettel gilt.** Auf dem Beleg steht er netto; die Rundung trägt die Position «Versand». Bei «Abholen» kann die Summe um wenige
+  Rappen abweichen, immer innerhalb der Toleranz von 5 Rappen (`money.TOLERANCE`).
+- **Der Leistungsempfänger** ist, was der Kunde tippte (`web_orders.typed`), nicht die Adresse an der Person: eine fremde E-Mail ändert nie eine Person.
+- **«Versendet» ist ein Knopf** (`services/shipping.ship`): Stücke abschliessen, Lieferschein, Schlussrechnung (nur mit `money.issue`, sonst bleibt sie
+  als Aufgabe) und die Mail an den Kunden. Er steht an jedem Auftrag ohne Schritte, der bezahlt ist. Bei Abholung zuerst «Bereit zum Abholen».
+- **«Ihre Bestellung»** (`/bestellung?t=…`): Stand, Papiere der eigenen Mails, Sendungsnummer, Storno bis zum Versand (`web_orders.cancel`). Das Stück
+  ist sofort frei; das Geld gibt ein Mensch zurück (Aufgabe «Zu viel bezahlt klären»).
+- **Die Position kennt ihren Artikel** (`voucher_lines.article_object_id`, Migration 293): ein Stück eines anderen Artikels lässt sich ihr nicht zuordnen
+  (`finish.other_article`; der Nachfolger zählt als derselbe). Arbeit hat keinen.
+- **Eine Kartenerstattung, die später scheitert** (`refund.failed` · `refund.updated`), hebt die gebuchte Rückzahlung mit einer Gegenbuchung auf.
+
 ## MWST der Schweiz
 
 - **MWST CH** (Steuercodes `domain/money.CODES` mit den Sätzen aus `money.RATES`, mit Gültigkeit, R63): 8.1 % ·

@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 11 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Runde 8 liegt beim Inhaber**, **Stufe 1 fertig programmiert** (Test): Heukran, Trommel, Teile und der Weg zur Offerte. Es fehlen Preise und Artikel vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 12 vom 26.12.2026 | Runden 1 bis 4 **entschieden**, **Runde 8 liegt beim Inhaber**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -80,6 +80,8 @@ Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext 
 
 **Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, mit Farbe bei der Trommel | die Kachel «Verkauf» am Artikel | Teile ganz aus dem ERP, mit Katalog, eigener Seite und Anfrage | «Offerte erstellen» an der Anfrage: Person, Titel und Position stehen schon da, bei einem Teil auch der Preis. Es fehlen Preise und Teile im ERP (Inhaber). **Fertig ist Stufe 1 erst**, wenn eine echte Anfrage so zur Offerte wurde und jemand ausser dem Inhaber ein Teil online stellte (Tabelle oben).
 
+**Stand Stufe 2 (26.12.2026).** Gebaut und im Testlabor ganz durchgespielt: bestellen, bezahlen, versenden, abholen, stornieren, zurücknehmen (`docs/history/2026-12-26-produkte-stufe-2.md`). Der Schalter steht am Betreiber unter «Website», «Direkt bestellen», auf Aus. **Fertig ist Stufe 2 erst**, wenn Kauf, Storno und Erstattung mit echtem Geld bis zum Bankabgleich durchgespielt sind.
+
 **Vom Inhaber beantwortet (25.12.2026):** Der Fahrmischer wird überall besichtigt | die Trommel gibt es in Kundenfarbe | beim Kran bestimmen Kranschiene, Grösse und Funktionsumfang den Preis, eine Liste «nicht dabei» lässt sich nicht sauber ziehen | fehlende Bilder vorerst mit vorhandenen überbrücken | die Trommelgrenzen klären Fachleute.
 
 **Trommelgrenzen, geprüft:** bis 7, 8 oder 9, 10 m³ und mehr, als Trommelgrösse gefragt und nicht als Ladung: Auf einem Vierachser sitzt oft eine 9er-Trommel, laden darf er gerechnet nur gut 7 m³. Die Achsen stehen als «meist» da, nicht als Regel.
@@ -98,7 +100,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | A1 | Seite «Produkte» | alle Produkte, Suche nach Name, Nummer, Gerät; Menüpunkt erst ab acht fertigen Produkten | Vorschlag | P2 |
 | A2 | Produkte in jeder Rubrik | dieselbe Karte, dieselbe Quelle | Vorschlag | P2 |
 | A3 | Produktseite | links das Bild (frei, Masse, eingebaut), rechts Satz, «passt zu», Preis, Anfrage. Alles aus dem ERP, ohne Auslieferung; Versand kommt mit Stufe 2 | gebaut | Inhaber |
-| A4 | Wie wenig Klicks | Apple oder Google Pay 2 Tipper ohne Feld; TWINT ohne Konto 4 Tipper und 3 Felder; bezahlt wird in derselben Spalte | Vorschlag | N3 |
+| A4 | Wie wenig Klicks | Apple oder Google Pay 2 Tipper ohne Feld; TWINT ohne Konto 4 Tipper und 3 Felder; bezahlt wird in derselben Spalte | gebaut | N3 |
 | A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
 | A7 | Suchmaschinen | die Adresse `/produkte/<name>-<nummer>` steht, die Nummer wechselt nie. Eigene Treffer je Teil bei Google: noch nicht, erst mit genug Teilen; bis dahin findet man sie über die Katalogseite | Vorschlag | P2, P5 |
@@ -125,18 +127,18 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | C8 | Wer setzt Preise | alle mit Zugang zum ERP, wie L9; das ERP warnt ab 30 % Abweichung | Vorschlag | P5 |
 | C9 | Rabatt am Telefon | Büro bis 10 % mit Grund, darüber der Admin | Frage 8 | P7 |
 | **D** | **Verfügbarkeit** | | | |
-| D1 | Ab Lager | ja oder nein, abgeleitet aus freien Stücken, nie von Hand | Vorschlag | P1 |
-| D2 | Lieferzeit | vor dem Kauf «Versandbereit in 2 Arbeitstagen», danach ein fester Tag «spätestens am …»; nie ein Ankunftstag | Vorschlag | N6 |
+| D1 | Ab Lager | ja oder nein, abgeleitet aus freien Stücken; direkt kaufbar ab zwei freien, höchstens acht je Bestellung | gebaut | P1 |
+| D2 | Lieferzeit | vor dem Kauf «Versandbereit in 2 Arbeitstagen», danach ein fester Tag «spätestens am …»; nie ein Ankunftstag | gebaut | N6 |
 | D3 | Nicht an Lager, auf Anfrage | wird eine Anfrage, kein Kauf | Vorschlag | P7 |
 | D4 | Lager stimmt | nur wenn jeder scannt; die acht Teile monatlich zählen | Frage 8 | P7 |
 | **E** | **Bestellung und Geld** | | | |
-| E1 | Reihenfolge Geld und Auftrag | zuerst Geld, dann Auftrag (Kapitel 3) | entschieden | N2 |
-| E2 | Ablauf je Produkt | zwei Wege, abgeleitet; eine Vorlage «Verkauf ab Lager» ohne Schritte | Vorschlag | N2 |
+| E1 | Reihenfolge Geld und Auftrag | zuerst Geld, dann Auftrag (Kapitel 3) | gebaut | N2 |
+| E2 | Ablauf je Produkt | zwei Wege, abgeleitet; eine Vorlage «Verkauf ab Lager» ohne Schritte | gebaut | N2 |
 | E3 | Vorauszahlung, Teilzahlung | gibt es im ERP bereits: Anzahlung in Prozent, Rest nach Lieferung | Vorschlag | P1 |
 | E4 | Kauf auf Rechnung | online zum Start nicht; über Anfrage und Offerte, 30 Tage. Online erst, wenn dieselbe Firma zum dritten Mal bestellt | Vorschlag | N6 |
-| E5 | Stornieren | der Kunde selbst bis zum Scan, danach nicht mehr. Kulanz im Ablauf, kein Recht in den AGB | Vorschlag | N2, N6 |
-| E6 | Rückgabe | **eine Regel für jeden Direktkauf: keine Rückgabe.** Das geht, weil direkt nur bezahlt, wer keinen gesetzlichen Widerruf hat (F1). Mängel und falsches Teil sind keine Rückgabe und bleiben. Der Widerruf an einer Offerte (AGB 12.3, 12.4) ist Gesetz und bleibt, wie er gebaut ist | entschieden | Inhaber, R4 |
-| E7 | Versand | abgeleitet aus Massen und Gewicht: Paket, Sperrgut oder abholen | Vorschlag | N6 |
+| E5 | Stornieren | der Kunde selbst bis zum Scan, danach nicht mehr. Kulanz im Ablauf, kein Recht in den AGB | gebaut | N2, N6 |
+| E6 | Rückgabe | **eine Regel für jeden Direktkauf: keine Rückgabe.** Das geht, weil direkt nur bezahlt, wer keinen gesetzlichen Widerruf hat (F1). Mängel und falsches Teil sind keine Rückgabe und bleiben. Der Widerruf an einer Offerte (AGB 12.3, 12.4) ist Gesetz und bleibt, wie er gebaut ist | gebaut | Inhaber, R4 |
+| E7 | Versand | abgeleitet: Paket bis 30 kg und 100 × 60 × 60 cm, Sperrgut bis 200 cm, sonst abholen; zwei Versandpreise am Betreiber | gebaut | N6 |
 | E12 | Besichtigung gratis? | ja, in der ganzen Schweiz | entschieden | Inhaber |
 | E15 | Besichtigung Fahrmischer | überall; kostet die Anfahrt etwas, sagen wir es vorher | entschieden | Inhaber |
 | E13 | Porto bei falschem Teil | wir, hin und zurück | entschieden | Inhaber |
@@ -146,9 +148,9 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | E8 | Spedition | per Offerte; ihre Rechnung wird Ausgabe auf dem Auftrag | Vorschlag | P1 |
 | E9 | Grenze je Bestellung | **kein Höchstbetrag.** Jede Karte wird bei der Bank bestätigt (3-D Secure, eine Einstellung). Keine Prüfung und kein Anruf vor dem Versand | entschieden | Inhaber, R4 |
 | E10 | Stripe, TWINT, Gebühren | TWINT muss Stripe bewilligen, geht nur für Private in CH, höchstens CHF 5'000; Betriebe zahlen mit Karte. Auszahlung einmal bis zum Bankabgleich durchspielen | offen | P7 |
-| E11 | «Ihre Bestellung» | wächst aus der heutigen Seite `/dokument`, ohne Konto | Vorschlag | P1, P2 |
+| E11 | «Ihre Bestellung» | eigene Seite `/bestellung` ohne Konto: Stand, Papiere, Sendungsnummer, Storno | gebaut | P1, P2 |
 | **F** | **Recht** | | | |
-| F1 | Märkte | Anfragen kann jeder. Direkt bezahlen: Betriebe und Private mit Wohnsitz in der Schweiz, geliefert nach CH oder LI oder abgeholt. Alle anderen erhalten auf derselben Seite eine Offerte. Kein Paket nach DE, bevor die Verpackung dort angemeldet ist | entschieden | R4, Folge von E6 |
+| F1 | Märkte | Anfragen kann jeder. Direkt bezahlen: Betriebe und Private mit Wohnsitz in der Schweiz, geliefert nach CH oder LI oder abgeholt. Alle anderen erhalten auf derselben Seite eine Offerte. Kein Paket nach DE, bevor die Verpackung dort angemeldet ist | gebaut | R4, Folge von E6 |
 | F2 | AGB | Vorlage vom 26.12.2026 sagt «keine Rückgabe» (Ziff. 10 und 12.1). Ziff. 17 «Bestellung auf der Website» liegt als Entwurf bereit und gilt erst mit Stufe 2, vorher liest sie ein Anwalt | entschieden | Inhaber, R4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
 | F4 | Haftung, Versicherung | Betriebshaftpflicht ab 1.1.2027, bleibt so. Kundenfahrzeug in Arbeit: der Inhaber klärt eine Lösung über die U-Nummer | entschieden, Inhaber | R4 |
@@ -252,13 +254,16 @@ Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in
 | 25.12.2026 | Service (E17) | keine Sonderlösung im Moment | Inhaber |
 | 26.12.2026 | Rückgabe (E6), Märkte (F1) | keine Rückgabe, eine Regel für jeden Direktkauf; darum direkt nur Betriebe und Private mit Wohnsitz in der Schweiz | Inhaber, die Wahl an Claude übertragen |
 | 26.12.2026 | Höchstbetrag (E9) | keiner, auch kein Anruf vor dem Versand (Empfehlung war: ab CHF 2'000 anrufen) | Inhaber |
+| 26.12.2026 | Stufe 2 | bauen: vier Grundlagen, dann der Direktkauf | Inhaber |
 | 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U108).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U109).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
 ## 7 Was der Inhaber jetzt schon tun kann
+
+**Damit der Direktkauf eingeschaltet werden kann:** ein Teil mit Bild, Preis, Gewicht und Massen und mindestens zwei gezählten Stücken | Ziff. 17 der AGB vom Anwalt gelesen | bei Stripe die Ereignisse `refund.updated` und `refund.failed` am Endpunkt einschalten (`docs/stripe-setup.md`) und TWINT klären | die zwei Versandpreise | ein Testkauf mit echtem Geld. Vor dem 1.1.2027 verkauft die Website nichts direkt, weil unsere Rechnungen dann noch keine MWST tragen.
 
 1. **Domain sichern:** `inexxio.com` läuft am 3.5.2029 ab. GmbH als Halterin prüfen, auf zehn Jahre verlängern, zwei Personen mit Zugang.
 2. Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.
@@ -271,15 +276,11 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U108).
 
 | Was | Wo | Grösse |
 |---|---|---|
-| Artikel an der Position von Offerte und Rechnung | `voucher_lines.article_object_id`; der Fingerabdruck der Offerte muss mitgehen | klein |
-| Bestellung von der Website | Bestellzettel `web_orders`, Zahlfeld in der Spalte (zuerst eine Probe mit `ui_mode="form"`), eigener Zweig im Webhook, der erst nach dem Speichern 200 antwortet, dazu `refund.updated` und `refund.failed` | gross |
-| «Zurückgenommen» am verkauften Stück | heute wird ein zurückgegebenes, verrechnetes Stück nie mehr frei; muss vor Stufe 2 da sein | mittel |
-| «Versendet und Rechnung freigeben» | ein Knopf über vorhandene Dienste, Tor `money.issue` bleibt | mittel |
 | Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
 | Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
 
-Neue Migrationen beginnen bei 293 (Stand 25.12.2026). Die 13 Fälle aus Papier 7 stehen als Tests, bevor der Direktkauf gebaut wird.
-Lücken, die schon heute bestehen und vor Stufe 2 zu sein müssen: `docs/backlog.md` «Produkte: Befunde».
+Neue Migrationen beginnen bei 295 (Stand 26.12.2026).
+Kleine offene Befunde: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert
 

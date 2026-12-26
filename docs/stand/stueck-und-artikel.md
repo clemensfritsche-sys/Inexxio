@@ -146,6 +146,9 @@
 - **gut zum Kunden geht nichts, solange das Schloss des Auftrags gilt** (T2: Zusage oder Anzahlung fehlt, storniert,
   widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
   an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
+- **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
+  Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es lieferte; Garantie, Lagerwert und Verkaufszahl folgen
+  daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
 - **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
   verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);

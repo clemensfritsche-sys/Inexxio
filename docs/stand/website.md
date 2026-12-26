@@ -117,6 +117,11 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   und die Anfrage (`part` = Artikelnummer; Name und Preis schreibt der Server dazu). Unbekannt oder keine Antwort: ein Satz und der Weg
   zum Katalog. Die Seite ist `noindex`, Google findet die Teile über die Katalogseite. Bilder gibt es in 700 und 1400 px
   (`/api/v1/public/parts/<nr>/<ansicht>-<breite>-<marke>.jpg`, einen Tag im Zwischenspeicher, die Marke wechselt mit der Datei).
+- **Direkt bestellen** (`PartBuy.astro` · `scripts/shop.ts`, `/api/v1/public/shop`, nie im Zwischenspeicher): der Block auf der Teileseite steht nur da,
+  wenn das ERP das Teil jetzt verkauft: Menge, Versand oder Abholen, Total, «Bestellen». Das Zahlfeld (Stripe.js, erst beim Klick, dieselbe Fassung wie
+  im ERP, Wächter `frontend/scripts/stripe.test.mjs`) öffnet sich an derselben Stelle; nur diese Seite erlaubt es in der CSP (`Base pay`). Die Anfrage
+  bleibt darunter. **«Ihre Bestellung»** (`pages/bestellung.astro`, `/fr/commande` · `/en/order` · `/it/ordine`) ist `noindex` und zählt nicht in der
+  Statistik: der Schlüssel in der Adresse gehört nur dem Kunden. Neben Beträgen macht die Lasche am Rand Platz (`data-rim-away`).
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
   Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.

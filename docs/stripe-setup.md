@@ -170,7 +170,7 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau diese sechs, mehr liest der Code nicht:
+3. **Events** — genau diese acht, mehr liest der Code nicht:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
      ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
@@ -179,6 +179,8 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
    - `charge.refund.updated` (eine Erstattung, die beim ersten Ereignis noch `pending` war, wird
      gebucht, sobald sie `succeeded` ist; eine im ERP ausgelöste, die `failed` bzw. `canceled` wird, wartet
      nicht mehr – Ereignis `money.refund_failed`, Antwort `failed`)
+   - `refund.updated` und `refund.failed` (eine Erstattung, die nach der Buchung doch noch scheitert, etwa weil die Karte
+     nicht mehr gilt: die Rückzahlung wird mit einer Gegenbuchung aufgehoben und der Betrag steht wieder als «zu viel bezahlt» da)
    - `charge.dispute.created` und `charge.dispute.closed` (eine Kartenzahlung ist angefochten bzw. entschieden:
      **gebucht wird nichts**, aber es kommt eine Meldung per Mail – Auftrag, Betrag, bis wann im Dashboard zu
      antworten ist, danach der Ausgang; Antwort `reported`)
@@ -205,6 +207,8 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -d "enabled_events[]=checkout.session.async_payment_succeeded" \
   -d "enabled_events[]=charge.refunded" \
   -d "enabled_events[]=charge.refund.updated" \
+  -d "enabled_events[]=refund.updated" \
+  -d "enabled_events[]=refund.failed" \
   -d "enabled_events[]=charge.dispute.created" \
   -d "enabled_events[]=charge.dispute.closed" \
   -d description="Inexxio dev" | python3 -m json.tool
@@ -337,6 +341,13 @@ nicht (`stripe_pay.offer` gibt `None`).
 | `stripe_customer_id` & Co. | Die Id steht in `money_events.reference` — in derselben Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege. |
 | Ein zweiter Weg für die **Buchung** einer Erstattung | Ausgelöst wird eine Erstattung im ERP («Mit Karte erstatten») oder im Dashboard; **gebucht** wird sie nur vom Webhook (`charge.refunded` · `charge.refund.updated`) – eine Quelle. Die Route bucht nichts. |
 | Eine Überweisung beim Dienst | Für **CHF** bietet er gar keine an, und wo er sie anbietet, kostet sie Gebühren für Geld, das sonst gratis ankommt. Genau deshalb überweist man — die **QR-Rechnung** (`services/qrbill`) ist eine Auskunft, keine Buchung. |
+
+## Direktkauf auf der Website
+
+Dieselbe Bezahlseite, derselbe Endpunkt: eine Session mit `metadata.web_order` wird zuerst zum Auftrag und dann gebucht
+(`services/web_orders.paid`). Antwort `booked` erst, wenn beides gespeichert ist; sonst stellt der Dienst noch einmal zu, und der
+Takt fragt alle 5 Minuten selbst nach. Name, Adresse und Firma tippt der Kunde beim Dienst ein. Eingeschaltet wird im ERP am
+Betreiber («Website» → «Direkt bestellen»), nicht hier.
 
 ## Go-Live
 

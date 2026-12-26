@@ -96,7 +96,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   ganz oder gar nicht); was nach aussen geht (Mails, Dateien, Zahlung, KI), geschieht erst danach
   bzw. nie in einem Probelauf (`core/outside`).
 
-**Nicht vorhanden** (entfernt, nicht abgeschaltet – `docs/attic.md`): Shop, Module
+**Nicht vorhanden** (entfernt, nicht abgeschaltet – `docs/attic.md`): der alte Shop, Module
 Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», der alte Kern (Artikel, Auftrag, Instanz, fünf Module,
 Beleg; E1), das alte Dokumentmodul (neu gebaut, siehe
 oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
@@ -114,5 +114,5 @@ Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
 - Der Assistent: Lektionen (ab ~100 Fällen) · «Notiz gehört woandershin» als Handlung
   (`docs/attic.md`) · Massenänderungen
   (eine eigene Handlung im ERP, dann kann die KI sie) · Schwärzen der Bedeutungs-Zahlen.
-- Bewusst offen: Shop
-  (`docs/backlog.md`), offene-Posten-Liste je Partner, TOTP-MFA.
+- Direktkauf auf der Website: gebaut, ausgeschaltet; was dafür fehlt, steht in `docs/konzept/produkte.md`.
+- Bewusst offen: offene-Posten-Liste je Partner, TOTP-MFA.

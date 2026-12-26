@@ -189,6 +189,9 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   (Weisung 21.11.2026; die frühere Regel «erste Nennung = INEXXIO (ehemals HS Steiner)» ist aufgehoben).
   `check-site` bricht ab, wenn Titel oder Beschreibung ihn nennen. Die Kontakt-E-Mail kommt aus dem ERP
   (Postfach der Betreiber-Gesellschaft); ohne Angabe dort steht info@inexxio.com.
+- **140 · Direkt bestellen** (Inhaber, 26.12.2026, Akte U109): Auf der Seite eines Teils steht «Bestellen», wenn das ERP es jetzt
+  verkauft; bezahlt wird in derselben Spalte, ohne Korb, Kasse und Konto. Rot ist dort der Kauf, die Anfrage bleibt darunter der
+  zweite Weg. Nach dem Bezahlen und über jede Mail führt der Weg auf «Ihre Bestellung». Ein Schalter im ERP; er steht auf Aus.
 - **139 · Teile kommen aus dem ERP** (Inhaber, 25.12.2026, Akte U106): Katalog und Produktseite eines Teils liest der
   Browser zur Laufzeit aus dem ERP, damit ein neues Teil ohne Auslieferung dasteht. Der Preis eines Teils darf dort stehen.
   Bewusst nicht: vom Backend gebaute Seiten (kalter Start) und eigene Suchtreffer je Teil; beides erst, wenn es genug
