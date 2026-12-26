@@ -299,7 +299,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U115).
 
 **Damit der Direktkauf eingeschaltet werden kann:** ein Teil mit Bild, Preis, Gewicht und Massen und mindestens zwei gezählten Stücken | Ziff. 17 der AGB vom Anwalt gelesen | bei Stripe die Ereignisse `refund.updated` und `refund.failed` am Endpunkt einschalten (`docs/stripe-setup.md`) und TWINT klären | die zwei Versandpreise | ein Testkauf mit echtem Geld. Vor dem 1.1.2027 verkauft die Website nichts direkt, weil unsere Rechnungen dann noch keine MWST tragen.
 
-**Vor dem ersten Schild:** Domain verlängern (Punkt 1), `id.inexxio.com` in Firebase verbinden, die Überwachung der Adresse einschalten (`infra/README.md`, 2b), ein Musterschild gravieren und draussen scannen. **Vor Google Shopping:** Direktkauf eingeschaltet, Merchant Center eröffnet.
+**Vor dem ersten Schild:** Domain verlängern (Punkt 1), die Überwachung der Adresse einschalten (`infra/README.md`, 2b), ein Musterschild gravieren und draussen scannen. **Vor Google Shopping:** Direktkauf eingeschaltet, Merchant Center eröffnet.
 
 1. **Domain sichern:** `inexxio.com` läuft am 3.5.2029 ab. GmbH als Halterin prüfen, auf zehn Jahre verlängern, zwei Personen mit Zugang.
 2. Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.

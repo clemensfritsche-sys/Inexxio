@@ -94,7 +94,7 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
   Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
 
-- **Schild:** `id.inexxio.com` in Firebase verbinden (Inhaber), dann `tag_url` in `deploy-prod.yml` einkommentieren. Vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
+- **Schild:** Vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
 - **Google Shopping:** hat der Hersteller eines Zukaufteils eine GTIN vergeben, verlangt Google sie. Beim ersten solchen Teil ein Feld «GTIN» am Artikel.
 - **Fremdes Stück später selbst gekauft:** die Belegzeile lässt sich nur beim Eingang setzen, das Stück bleibt «ohne Preis». Bauen, wenn es vorkommt.
 - **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der
