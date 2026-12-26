@@ -133,7 +133,8 @@ def _removed(db: Session, ids: list[int]) -> dict[int, tuple[Any, str]]:
 
 def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
     """►► **R15 aus den Tatsachen** (E13, E14): je Stück das jüngere von beiden – die Eigentumswahl des jüngsten nicht
-    stornierten Belegs, auf dessen Position es steht, oder sein Ausbau (es folgt dem Gerät) – ``party`` · ``us``. ◄◄"""
+    stornierten Belegs, auf dessen Position es steht (zurückgenommen zählt er nicht mehr), oder sein Ausbau (es folgt dem
+    Gerät) – ``party`` · ``us``. ◄◄"""
     ids = list(set(piece_ids))
     if not ids:
         return {}
@@ -142,6 +143,8 @@ def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
         "JOIN voucher_lines l ON l.id = p.line_id AND l.is_active JOIN vouchers v ON v.id = l.voucher_id "
         "WHERE p.piece_id = ANY(:ids) AND p.is_active AND v.ownership IS NOT NULL "
         "AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) "
+        "AND NOT EXISTS (SELECT 1 FROM order_finishes r WHERE r.order_id = v.order_id AND r.piece_id = p.piece_id "
+        "AND r.outcome = 'returned') "
         "ORDER BY p.piece_id, p.id DESC"), {"ids": ids}).all()
     gone = _removed(db, ids)
     out = {p: owner for p, (_, owner) in gone.items()}

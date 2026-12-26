@@ -19,5 +19,6 @@
   "/ratgeber/verschleissteile-fahrmischer": "/en/guides/truck-mixer-wear-parts",
   "/newsletter/bestaetigt": "/en/newsletter/confirmed",
   "/newsletter/abgemeldet": "/en/newsletter/unsubscribed",
-  "/produkte": "/en/products"
+  "/produkte": "/en/products",
+  "/bestellung": "/en/order"
 }

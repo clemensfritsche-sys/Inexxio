@@ -113,11 +113,12 @@ class OrderFinish(Base, TimestampMixin):
     """►► **Der Schluss je Stück** (E13, Migration 239; R41, T5, T6): ``good`` → ``stock`` (ins Lager) · ``customer``
     (zum Kunden – ``day`` ist das Lieferdatum); ``blocked`` → ``stay`` (bleibt) · ``back`` (zurück zum Kunden). Ohne
     Stück (``piece_id`` leer) gilt die Zeile für den Auftrag. Zurücknehmen ist eine neue Zeile ``undone``
-    (``undoes_id``). append-only. ◄◄"""
+    (``undoes_id``). ``returned`` (Migration 293): das gelieferte Stück kam zurück – ab da gehört es wieder uns.
+    append-only. ◄◄"""
 
     __tablename__ = "order_finishes"
     __table_args__ = (
-        CheckConstraint("outcome IN ('good', 'blocked', 'undone')", name="ck_order_finishes_outcome"),
+        CheckConstraint("outcome IN ('good', 'blocked', 'undone', 'returned')", name="ck_order_finishes_outcome"),
         CheckConstraint("target IN ('stock', 'customer', 'stay', 'back', 'none')", name="ck_order_finishes_target"),
         CheckConstraint("(outcome = 'undone') = (undoes_id IS NOT NULL)", name="ck_order_finishes_undo"),
         Index("ix_order_finishes_order", "order_id", "id"),

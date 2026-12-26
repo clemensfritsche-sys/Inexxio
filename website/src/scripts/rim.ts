@@ -4,7 +4,7 @@
  * Mail, Menü und Anrufen in einer Wölbung. **Auf Unterseiten steht er immer da**, von Anfang an und
  * ohne Bewegung (U67); der Seitenkopf lässt ihm rechts Platz (global.css). **Auf der Startseite**
  * (`data-hero="stage"`, die Bühne) und bei einem Konfigurator fliesst er erst herein, wenn sie aus dem Bild ist, stupst beim ersten
- * Mal je Sitzung nach innen und weicht über der Anfrage und dem Fuss. Solange jemand etwas eintippt,
+ * Mal je Sitzung nach innen und weicht über der Anfrage und dem Fuss. Neben Beträgen (`data-rim-away`) weicht er überall. Solange jemand etwas eintippt,
  * macht er überall Platz.
  */
 import type { Wave } from '../../../frontend/src/lib/wave';
@@ -48,6 +48,8 @@ export function initRim(root: HTMLElement, wave: Wave): void {
     const seen = new IntersectionObserver((entries) => entries.forEach((e) => keep(e.target, e.isIntersecting)), { rootMargin });
     for (const el of els) seen.observe(el);
   };
+  // Wo am rechten Rand Beträge stehen (Bestellen, Ihre Bestellung), macht er Platz, solange sie in seinem Band sind.
+  if ('IntersectionObserver' in window) watch(document.querySelectorAll('[data-rim-away]'), '-32% 0px -28% 0px');
   if (stage && 'IntersectionObserver' in window) {
     away.add(stage);
     watch([stage], '0px');

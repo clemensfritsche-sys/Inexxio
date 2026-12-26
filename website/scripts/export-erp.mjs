@@ -46,7 +46,7 @@ const BRAND = resolve(ROOT, '../frontend/public/brand');
 const v = formVocab();
 
 /** Die Seiten, auf die der Server nach einem Schritt führt – je Sprache ihre Adresse (pfade.json). */
-const PAGES = { thanks: '/kontakt/danke', newsletterConfirmed: '/newsletter/bestaetigt', newsletterUnsubscribed: '/newsletter/abgemeldet' };
+const PAGES = { thanks: '/kontakt/danke', newsletterConfirmed: '/newsletter/bestaetigt', newsletterUnsubscribed: '/newsletter/abgemeldet', order: '/bestellung' };
 
 /**
  * Die Wörter, die der Server in der Sprache des Besuchers spricht (WEBSITE_PLAN Entscheid 136):

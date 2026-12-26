@@ -1,0 +1,88 @@
+---
+/**
+ * ►►► «Bestellen» auf der Seite eines Teils (Produkte, Stufe 2). ◄◄◄ Steht nur da, wenn das ERP das Teil jetzt verkauft
+ * (scripts/shop.ts): Menge, Versand oder Abholen, Total, ein roter Knopf. Danach steht an derselben Stelle das Zahlfeld.
+ */
+import { t } from '../i18n/t.mjs';
+import Rich from './Rich.astro';
+
+const T = t('ui', {
+  stock: 'Ab Lager. Versandbereit in 2 Arbeitstagen.',
+  count: 'Menge',
+  less: 'Weniger',
+  more: 'Mehr',
+  way: 'Lieferung',
+  post: 'Versand',
+  postText: 'In die ganze Schweiz und nach Liechtenstein',
+  pickup: 'Abholen',
+  pickupText: 'In Tuttwil. Wir schreiben Ihnen, sobald es bereitliegt.',
+  total: 'Total inkl. MWST',
+  button: 'Bestellen',
+  terms: 'Für Betriebe und für Private mit Wohnsitz in der Schweiz. Mit dem Bezahlen bestellen Sie verbindlich. Es gelten unsere [AGB](/agb).',
+  back: 'Zurück',
+  field: 'Zahlfeld',
+});
+const says = t('ui', {
+  paused: 'Direkt bestellen geht wieder nach dem {day}. Fragen Sie uns bis dahin einfach an.',
+  price: 'Der Preis hat sich geändert. Bitte sehen Sie ihn sich noch einmal an.',
+  closed: 'Direkt bestellen geht gerade nicht. Fragen Sie uns einfach an.',
+  sold_out: 'Gerade ausverkauft. Fragen Sie uns an, wir sagen Ihnen, wann es wieder da ist.',
+  too_many: 'So viele haben wir gerade nicht an Lager.',
+  failed: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal oder fragen Sie uns an.',
+});
+
+---
+<section class="buy" data-buy data-rim-away data-words={JSON.stringify(says)} hidden>
+  <p class="buy__note" data-paused hidden></p>
+  <div data-panel>
+    <p class="buy__stock">{T.stock}</p>
+    <div class="buy__row">
+      <span id="buy-count">{T.count}</span>
+      <div class="buy__count" role="group" aria-labelledby="buy-count">
+        <button type="button" data-less aria-label={T.less}>−</button>
+        <output class="tnum" data-count aria-live="polite">1</output>
+        <button type="button" data-more aria-label={T.more}>+</button>
+      </div>
+    </div>
+    <fieldset class="buy__ways" data-ways>
+      <legend class="visually-hidden">{T.way}</legend>
+      <label><input type="radio" name="way" value="post" checked /><span><b>{T.post}</b><small>{T.postText}</small></span><span class="tnum" data-cost></span></label>
+      <label><input type="radio" name="way" value="pickup" /><span><b>{T.pickup}</b><small>{T.pickupText}</small></span></label>
+    </fieldset>
+    <p class="buy__total"><span>{T.total}</span><b class="tnum" data-total aria-live="polite"></b></p>
+    <button type="button" class="btn btn--primary btn--lg buy__go" data-order>{T.button}</button>
+    <p class="buy__says" data-says role="alert"></p>
+    <Rich as="p" class="buy__terms" text={T.terms} />
+  </div>
+  <div data-field hidden>
+    <button type="button" class="btn btn--quiet buy__back" data-back>{T.back}</button>
+    <div data-mount role="region" aria-label={T.field}></div>
+  </div>
+</section>
+
+<style>
+  .buy { margin-top: 28px; scroll-margin-top: 104px; }
+  .buy__stock, .buy__note { font-size: 0.9375rem; line-height: 1.45; color: var(--ink); }
+  .buy__row, .buy__total { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; font-size: 0.9375rem; color: var(--ink); }
+  .buy__count { display: flex; align-items: center; border: 1px solid var(--field-line); border-radius: var(--r); background: var(--white); }
+  .buy__count button { width: 48px; height: 48px; border: 0; background: none; color: var(--ink); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+  .buy__count button:disabled { color: var(--ink-4); cursor: default; }
+  .buy__count button:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--r); }
+  .buy__count output { min-width: 32px; text-align: center; font-weight: 600; }
+  .buy__ways { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; border: 0; }
+  .buy__ways label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; min-height: 48px; padding: 12px 14px; border: 1px solid var(--field-line); border-radius: var(--r); background: var(--white); cursor: pointer; font-size: 0.9375rem; line-height: 1.4; color: var(--ink); }
+  .buy__ways label[hidden] { display: none; }
+  .buy__ways label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .buy__ways label:has(:focus-visible) { box-shadow: var(--focus-ring); }
+  .buy__ways input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
+  .buy__ways b { display: block; font-weight: 600; }
+  .buy__ways small { display: block; font-size: 0.8125rem; color: var(--ink-3); }
+  .buy__total { padding-top: 16px; border-top: 1px solid var(--line); }
+  .buy__total b { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; }
+  .buy__go { width: 100%; justify-content: center; margin-top: 16px; }
+  .buy__says { margin-top: 10px; font-size: 0.9375rem; line-height: 1.45; color: var(--ink); }
+  .buy__says:empty { display: none; }
+  .buy__terms { margin-top: 10px; font-size: 0.8125rem; line-height: 1.45; color: var(--ink-3); }
+  .buy__terms :global(a) { color: inherit; text-decoration: underline; }
+  .buy__back { margin-bottom: 12px; }
+</style>

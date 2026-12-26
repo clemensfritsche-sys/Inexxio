@@ -43,11 +43,13 @@ interface Props {
   /** Ratgeber-Artikel: Open Graph als «article» mit Datum. */
   article?: { published: string; updated: string };
   noindex?: boolean;
+  /** Auf dieser Seite öffnet sich das Zahlfeld (Stripe): nur hier sind sein Skript und sein Rahmen erlaubt. */
+  pay?: boolean;
   /** Die Seite beginnt mit einer dunklen Bühne: der Kopf liegt durchsichtig darüber. */
   stage?: boolean;
 }
 
-const { title, titleFull, description, crumbs = [], og = 'default', jsonLd = [], article, noindex = false, stage = false } = Astro.props;
+const { title, titleFull, description, crumbs = [], og = 'default', jsonLd = [], article, noindex = false, pay = false, stage = false } = Astro.props;
 const mode = siteMode();
 const siteUrl = (Astro.site?.href ?? '').replace(/\/$/, '');
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/$/, '') || '/';
@@ -86,19 +88,20 @@ const nodes = [organization(siteUrl), website(siteUrl), pageNode, ...(crumbs.len
 // eigenen Ursprung, keine Fremd-Einbettungen. Im Dev-Server nicht, dort braucht Vite Inline-Skripte.
 // Eingebettet wird nur Eigenes: das «+» für Personal ist die Seite /erp/erfassen in einem Rahmen
 // (scripts/capture.ts) – sie bringt ihre Anmeldung selbst mit, die Website lädt nichts von Google.
+const STRIPE = ' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com';
 const csp = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self'${pay ? STRIPE : ''}`,
   "style-src 'self' 'unsafe-inline'",
   // Bild-Quellen wie der Hosting-Header (EINE Quelle, src/lib/csp.mjs) – sonst blockiert
   // diese Liste das Profilbild im gemeinsamen Kopf (#1139).
   `img-src ${hostingCsp()['img-src']}`,
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self'${pay ? ' https://api.stripe.com https://checkout.stripe.com' : ''}`,
   "form-action 'self'",
   "base-uri 'self'",
   "object-src 'none'",
-  "frame-src 'self'",
+  `frame-src 'self'${pay ? `${STRIPE} https://hooks.stripe.com` : ''}`,
   'upgrade-insecure-requests',
 ].join('; ');
 ---

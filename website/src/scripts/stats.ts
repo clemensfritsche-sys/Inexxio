@@ -16,6 +16,8 @@ type Hit = { k: string; r?: string; h?: string; q?: string };
 function counts(): boolean {
   const root = document.documentElement;
   return root.hasAttribute('data-site') && root.dataset.account !== 'staff'
+    // «Ihre Bestellung» trägt den Schlüssel des Kunden in der Adresse – sie zählt nie.
+    && !new URLSearchParams(location.search).has('t')
     && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
 }
 

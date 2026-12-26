@@ -3586,7 +3586,7 @@ export interface paths {
         head?: never;
         /**
          * Update Sale
-         * @description Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz und «Passt zu» – gilt gleich
+         * @description Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz, «Passt zu», Gewicht und Masse – gilt gleich
          *     danach auf der öffentlichen Website.
          */
         patch: operations["update_sale_api_v1_erp_articles__object_id__sale_patch"];
@@ -3686,6 +3686,175 @@ export interface paths {
         get: operations["public_picture_api_v1_public_parts__number___view___width___mark__jpg_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Shop
+         * @description Direkt bestellen auf der Website: der Schalter, die Pause, die Versandpreise und wie viele Teile bestellbar sind.
+         */
+        get: operations["read_shop_api_v1_erp_shop_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Shop
+         * @description Direkt bestellen ein- oder ausschalten, pausieren, Versandpreise setzen – nur der Admin, gilt sofort.
+         */
+        patch: operations["update_shop_api_v1_erp_shop_patch"];
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/shipping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Shipping
+         * @description Der Versand eines bezahlten Auftrags ab Lager: was hinausgeht, wohin, und warum es (noch) nicht geht.
+         */
+        get: operations["read_shipping_api_v1_erp_orders__object_id__shipping_get"];
+        put?: never;
+        /**
+         * Ship
+         * @description «Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben
+         *     darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte.
+         */
+        post: operations["ship_api_v1_erp_orders__object_id__shipping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/shipping/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ready
+         * @description «Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal.
+         */
+        post: operations["ready_api_v1_erp_orders__object_id__shipping_ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/parts/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Part Stock
+         * @description Kann man dieses Teil jetzt direkt bestellen, wie viele, und was kostet der Versand?
+         */
+        get: operations["part_stock_api_v1_public_shop_parts__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy
+         * @description «Bestellen»: der Zettel und das Zahlfeld. Der Auftrag entsteht erst mit der Zahlung.
+         */
+        post: operations["buy_api_v1_public_shop_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/orders/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Order
+         * @description «Ihre Bestellung» – ihr Stand, ihre Papiere.
+         */
+        get: operations["my_order_api_v1_public_shop_orders__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/orders/{token}/arrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arrive
+         * @description Zurück vom Zahlfeld: ist bezahlt, steht der Auftrag danach – auch wenn die Meldung des Dienstes noch aussteht.
+         */
+        post: operations["arrive_api_v1_public_shop_orders__token__arrive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/orders/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Die Bestellung stornieren – bis sie unterwegs ist.
+         */
+        post: operations["cancel_api_v1_public_shop_orders__token__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3857,6 +4026,27 @@ export interface paths {
          * @description Die Sperre eines Stücks mit Grund aufheben.
          */
         post: operations["unblock_piece_api_v1_erp_pieces__object_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return Piece
+         * @description Ein verkauftes Stück zurücknehmen – es gehört wieder uns und liegt bei uns, frei oder gesperrt. Das Geld geht getrennt
+         *     zurück: Gutschrift oder Erstattung am Auftrag (`sold_order`).
+         */
+        post: operations["return_piece_api_v1_erp_pieces__object_id__return_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7173,6 +7363,20 @@ export interface components {
             /** Redirect */
             redirect: string;
         };
+        /**
+         * ArriveOut
+         * @description Zurück vom Zahlfeld.
+         */
+        ArriveOut: {
+            /**
+             * State
+             * @description open nicht bezahlt, pending Geld unterwegs, paid bestellt.
+             * @enum {string}
+             */
+            state: "open" | "pending" | "paid";
+            /** @description Die Bestellung. */
+            order: components["schemas"]["WebOrderOut"];
+        };
         /** ArtOut */
         ArtOut: {
             /** Key */
@@ -7434,6 +7638,26 @@ export interface components {
              * @description Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9».
              */
             fits?: string | null;
+            /**
+             * Weight Kg
+             * @description Gewicht: ein Stück verpackt in Kilogramm, z. B. 12.5. Mit den Massen ergibt sich der Versand; ohne sie nur «Anfragen».
+             */
+            weight_kg?: number | string | null;
+            /**
+             * Length Cm
+             * @description Länge: ein Stück verpackt, in ganzen Zentimetern, z. B. 145.
+             */
+            length_cm?: number | null;
+            /**
+             * Width Cm
+             * @description Breite: ein Stück verpackt, in ganzen Zentimetern, z. B. 40.
+             */
+            width_cm?: number | null;
+            /**
+             * Height Cm
+             * @description Höhe: ein Stück verpackt, in ganzen Zentimetern, z. B. 30.
+             */
+            height_cm?: number | null;
         };
         /**
          * ArticleSaleOut
@@ -7465,6 +7689,41 @@ export interface components {
              * @description Wozu das Teil passt.
              */
             fits: string | null;
+            /**
+             * Weight Kg
+             * @description Gewicht eines Stücks, verpackt, in kg.
+             */
+            weight_kg: string | null;
+            /**
+             * Length Cm
+             * @description Länge verpackt, cm.
+             */
+            length_cm: number | null;
+            /**
+             * Width Cm
+             * @description Breite verpackt, cm.
+             */
+            width_cm: number | null;
+            /**
+             * Height Cm
+             * @description Höhe verpackt, cm.
+             */
+            height_cm: number | null;
+            /**
+             * Shipped As
+             * @description Wie es versendet wird: «Paket», «Sperrgut» oder «Nur abholen»; leer = Masse fehlen.
+             */
+            shipped_as: string | null;
+            /**
+             * Direct Problem
+             * @description Warum das Teil nicht direkt bestellbar ist, ohne Schalter und Bestand; leer = es ist es.
+             */
+            direct_problem: string | null;
+            /**
+             * Free
+             * @description So viele Stücke sind frei; direkt bestellen geht ab 2.
+             */
+            free: number;
             /**
              * Pictures
              * @description Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments.
@@ -8621,6 +8880,66 @@ export interface components {
              * @default false
              */
             voidable: boolean;
+        };
+        /**
+         * BuyIn
+         * @description «Bestellen» auf der Website.
+         */
+        BuyIn: {
+            /**
+             * Article
+             * @description 9-stellige Objektnummer des Teils.
+             */
+            article: number;
+            /**
+             * Count
+             * @description So viele Stücke.
+             * @default 1
+             */
+            count: number;
+            /**
+             * Pickup
+             * @description Abholen (true) statt senden.
+             * @default false
+             */
+            pickup: boolean;
+            /**
+             * Total
+             * @description Das Total in CHF inkl. MWST und Versand, das die Seite zeigte – stimmt es nicht mehr, wird abgewiesen.
+             */
+            total: number | string;
+            /**
+             * Lang
+             * @description Die Sprache der Seite: de, fr, en oder it.
+             * @default de
+             */
+            lang: string;
+            /**
+             * Before
+             * @description Der Schlüssel der vorigen Bestellung im selben Fenster: ihr Zahlfeld geht zu.
+             */
+            before?: string | null;
+        };
+        /**
+         * BuyOut
+         * @description Womit die Seite das Zahlfeld öffnet.
+         */
+        BuyOut: {
+            /**
+             * Token
+             * @description Der Schlüssel der Bestellung.
+             */
+            token: string;
+            /**
+             * Client Secret
+             * @description Für das Zahlfeld.
+             */
+            client_secret: string;
+            /**
+             * Publishable Key
+             * @description Der öffentliche Schlüssel des Zahlungsdienstes.
+             */
+            publishable_key: string;
         };
         /**
          * CancelIn
@@ -11977,6 +12296,11 @@ export interface components {
              * @description Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis.
              */
             price: string;
+            /**
+             * Article
+             * @description Der Artikel, wenn ein Teil gewählt war.
+             */
+            article?: number | null;
         };
         /**
          * InsideOut
@@ -12763,6 +13087,11 @@ export interface components {
              * @description E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz».
              */
             claim_piece?: number | null;
+            /**
+             * Article
+             * @description Nur an einer Ware, freiwillig: die Nummer des Artikels (9-stellig), der verkauft wird. Auf die Position kommt dann nur ein Stück dieses Artikels. Steht auf keinem Papier.
+             */
+            article?: number | null;
         };
         /**
          * LineLeftOut
@@ -12884,6 +13213,8 @@ export interface components {
              * @description Garantiefall (E13): das gelieferte Stück, das die Position deckt.
              */
             claim_piece?: number | null;
+            /** @description Der Artikel, der verkauft wird. */
+            article?: components["schemas"]["NamedRef"] | null;
             /**
              * Pieces
              * @description Die Stücke auf dieser Position (E13, S3) – ihre Nummern.
@@ -12965,6 +13296,11 @@ export interface components {
              * @description E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz». null nimmt das Stück weg.
              */
             claim_piece?: number | null;
+            /**
+             * Article
+             * @description Nur an einer Ware, freiwillig: die Nummer des Artikels (9-stellig), der verkauft wird. Auf die Position kommt dann nur ein Stück dieses Artikels. Steht auf keinem Papier. null nimmt ihn weg.
+             */
+            article?: number | null;
         };
         /**
          * LinkOut
@@ -15541,6 +15877,32 @@ export interface components {
             amount?: string | null;
         };
         /**
+         * PartStock
+         * @description Was ein Teil jetzt gerade kostet und ob es frei ist – frisch, nicht zwischengespeichert.
+         */
+        PartStock: {
+            /**
+             * Most
+             * @description So viele kann man direkt bestellen; 0 = nur «Anfragen».
+             */
+            most: number;
+            /**
+             * Price
+             * @description Preis je Stück, CHF inkl. MWST.
+             */
+            price: string | null;
+            /**
+             * Shipping
+             * @description Der Versand für 1, 2, 3 … Stück; leer = nur abholen.
+             */
+            shipping: string[];
+            /**
+             * Paused Until
+             * @description Bestellen ist pausiert bis und mit diesem Tag.
+             */
+            paused_until: string | null;
+        };
+        /**
          * PartyOrderOut
          * @description Ein Auftrag einer Person oder Firma, mit dem, was er kostet und wie er steht.
          */
@@ -16308,6 +16670,14 @@ export interface components {
              * @description Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum.
              */
             release_note?: string | null;
+            /**
+             * May Return
+             * @description Verkauft und geliefert – es lässt sich zurücknehmen.
+             * @default false
+             */
+            may_return: boolean;
+            /** @description Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift. */
+            sold_order?: components["schemas"]["NamedRef"] | null;
             /**
              * May Scrap
              * @default false
@@ -17920,6 +18290,33 @@ export interface components {
             replaces?: number | null;
         };
         /**
+         * ReturnIn
+         * @description Ein verkauftes Stück zurücknehmen.
+         */
+        ReturnIn: {
+            /**
+             * Reason
+             * @description Warum es zurückkommt (1–500 Zeichen).
+             */
+            reason: string;
+            /**
+             * Blocked
+             * @description true: zuerst prüfen, das Stück ist gesperrt | false: in Ordnung, es ist sofort wieder frei und verkäuflich.
+             */
+            blocked: boolean;
+            /**
+             * Holder
+             * @description Objektnummer (9-stellig) des Lagerplatzes (ein Stück bei uns); leer = unsere Gesellschaft.
+             */
+            holder?: number | null;
+            /**
+             * Scanned
+             * @description Das Stück wurde eben gescannt.
+             * @default false
+             */
+            scanned: boolean;
+        };
+        /**
          * ReverseIn
          * @description **Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben.
          */
@@ -18218,6 +18615,223 @@ export interface components {
              * @description Ende des Leistungszeitraums (nicht vor `service_from`); leer = ein Leistungsdatum.
              */
             service_to?: string | null;
+        };
+        /**
+         * ShipIn
+         * @description «Versendet» – alles in einem Zug.
+         */
+        ShipIn: {
+            /**
+             * Pieces
+             * @description Jedes Stück, das hinausgeht – genau so viele, wie bestellt sind.
+             */
+            pieces: components["schemas"]["ShipPieceIn"][];
+            /**
+             * Tracking
+             * @description Die Sendungsnummer der Post, z. B. 99.00.123456.12345678; leer = keine. Der Kunde erhält sie per E-Mail.
+             */
+            tracking?: string | null;
+            /**
+             * Expected
+             * @description Der Betrag der Rechnung, den die Person am Knopf sah («540.50»): stimmt er nicht mehr, wird nichts gestellt. Pflicht, wer Rechnungen freigeben darf.
+             */
+            expected?: string | null;
+        };
+        /**
+         * ShipLine
+         * @description Eine Position, die hinausgeht.
+         */
+        ShipLine: {
+            /**
+             * Article
+             * @description Die Artikelnummer.
+             */
+            article: number;
+            /**
+             * Name
+             * @description Der Name des Artikels.
+             */
+            name: string;
+            /**
+             * Count
+             * @description So viele Stücke.
+             */
+            count: number;
+            /**
+             * Pieces
+             * @description Die gegriffenen Stücke (Nummern).
+             */
+            pieces: number[];
+        };
+        /**
+         * ShipOut
+         * @description Der Versand eines Auftrags.
+         */
+        ShipOut: {
+            /**
+             * Applies
+             * @description Gibt es hier «Versendet»? Nur ohne Schritte, mit Ware aus Artikeln und vor der Rechnung.
+             */
+            applies: boolean;
+            /**
+             * Lines
+             * @description Was hinausgeht.
+             */
+            lines: components["schemas"]["ShipLine"][];
+            /**
+             * Problem
+             * @description Warum es (noch) nicht geht; leer = es geht.
+             */
+            problem: string | null;
+            /**
+             * Pickup
+             * @description Der Kunde holt ab.
+             */
+            pickup: boolean;
+            /**
+             * Ready
+             * @description Der Kunde weiss schon, dass es bereitliegt.
+             */
+            ready: boolean;
+            /**
+             * Gross
+             * @description Der Betrag der Rechnung inkl. MWST.
+             */
+            gross: string;
+            /**
+             * Currency
+             * @description Ihre Währung.
+             */
+            currency: string;
+            /**
+             * Issues
+             * @description Gibt die Person mit dem Knopf auch die Rechnung frei?
+             */
+            issues: boolean;
+            /**
+             * Address
+             * @description Wohin: Name und Lieferadresse, Zeile für Zeile.
+             */
+            address: string[];
+            /**
+             * Hint
+             * @description Was beim Versand zu beachten ist (Haftung der Post).
+             */
+            hint: string | null;
+            /**
+             * Tracking
+             * @description Die Sendungsnummer, wenn versendet.
+             */
+            tracking: string | null;
+            /**
+             * Tracking Url
+             * @description Die Seite der Post dazu.
+             */
+            tracking_url: string | null;
+            /**
+             * Web
+             * @description Auf der Website bestellt und bezahlt.
+             */
+            web: boolean;
+        };
+        /**
+         * ShipPieceIn
+         * @description Ein gescanntes Stück.
+         */
+        ShipPieceIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks, das hinausgeht.
+             */
+            piece: number;
+            /**
+             * Scanned
+             * @description Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit Rückverfolgung einen Grund.
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 500 Zeichen).
+             */
+            reason?: string | null;
+        };
+        /**
+         * ShopIn
+         * @description Direkt bestellen auf der Website einstellen – was fehlt, bleibt.
+         */
+        ShopIn: {
+            /**
+             * Open
+             * @description Direkt bestellen ein (true) oder aus (false).
+             */
+            open?: boolean | null;
+            /**
+             * Paused Until
+             * @description Pausiert bis und mit diesem Tag, z. B. in den Ferien: die Website zeigt «Anfragen» und den Tag; leer = keine Pause.
+             */
+            paused_until?: string | null;
+            /**
+             * Parcel
+             * @description Versand eines Pakets (bis 30 kg und 100 × 60 × 60 cm) in CHF inkl. MWST, z. B. 22.50. Pflicht zum Einschalten.
+             */
+            parcel?: number | string | null;
+            /**
+             * Bulky
+             * @description Versand als Sperrgut, je Stück, in CHF inkl. MWST, z. B. 32.50. Pflicht zum Einschalten.
+             */
+            bulky?: number | string | null;
+        };
+        /**
+         * ShopOut
+         * @description Direkt bestellen, wie es jetzt eingestellt ist.
+         */
+        ShopOut: {
+            /**
+             * Company
+             * @description Die Gesellschaft, die verkauft (Betreiber der Website).
+             */
+            company: number;
+            /**
+             * Company Name
+             * @description Ihr Name.
+             */
+            company_name: string;
+            /**
+             * Open
+             * @description Ist der Schalter an?
+             */
+            open: boolean;
+            /**
+             * Paused Until
+             * @description Pausiert bis und mit diesem Tag.
+             */
+            paused_until: string | null;
+            /**
+             * Parcel
+             * @description Versand eines Pakets, CHF inkl. MWST.
+             */
+            parcel: string | null;
+            /**
+             * Bulky
+             * @description Versand als Sperrgut je Stück, CHF inkl. MWST.
+             */
+            bulky: string | null;
+            /**
+             * Problem
+             * @description Warum gerade niemand direkt bestellen kann; leer = es geht.
+             */
+            problem: string | null;
+            /**
+             * Parts
+             * @description So viele Teile sind jetzt direkt bestellbar.
+             */
+            parts: number;
+            /**
+             * May Change
+             * @description Darf die Person es ändern (nur der Admin)?
+             */
+            may_change: boolean;
         };
         /** SignIn */
         SignIn: {
@@ -20370,6 +20984,109 @@ export interface components {
              * @description null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
              */
             viewers: number[] | null;
+        };
+        /**
+         * WebOrderOut
+         * @description «Ihre Bestellung».
+         */
+        WebOrderOut: {
+            /**
+             * State
+             * @description open nicht bezahlt, ordered bestellt, ready liegt bereit, shipped unterwegs, picked abgeholt, cancelled storniert.
+             * @enum {string}
+             */
+            state: "open" | "ordered" | "ready" | "shipped" | "picked" | "cancelled";
+            /**
+             * Number
+             * @description Die Nummer der Bestellung (unser Auftrag).
+             */
+            number: string | null;
+            /**
+             * Article
+             * @description Die Artikelnummer.
+             */
+            article: number;
+            /**
+             * Name
+             * @description Der Name des Teils.
+             */
+            name: string;
+            /**
+             * Count
+             * @description So viele Stücke.
+             */
+            count: number;
+            /**
+             * Price
+             * @description Je Stück, CHF inkl. MWST.
+             */
+            price: string;
+            /**
+             * Shipping
+             * @description Versand, CHF inkl. MWST.
+             */
+            shipping: string;
+            /**
+             * Total
+             * @description Zusammen, CHF inkl. MWST.
+             */
+            total: string;
+            /**
+             * Pickup
+             * @description Wird abgeholt.
+             */
+            pickup: boolean;
+            /**
+             * Day
+             * @description Spätestens dann ist sie versandbereit.
+             */
+            day: string | null;
+            /**
+             * Short
+             * @description Das letzte Stück ging gerade weg.
+             */
+            short: boolean;
+            /**
+             * Tracking
+             * @description Die Sendungsnummer.
+             */
+            tracking: string | null;
+            /**
+             * Tracking Url
+             * @description Die Seite der Post dazu.
+             */
+            tracking_url: string | null;
+            /**
+             * May Cancel
+             * @description Lässt sie sich noch stornieren?
+             */
+            may_cancel: boolean;
+            /**
+             * Papers
+             * @description Quittung, Rechnung, Lieferschein.
+             */
+            papers: components["schemas"]["WebPaper"][];
+        };
+        /**
+         * WebPaper
+         * @description Ein Papier zur Bestellung.
+         */
+        WebPaper: {
+            /**
+             * Word
+             * @description Was es ist, in der Sprache der Bestellung.
+             */
+            word: string;
+            /**
+             * Number
+             * @description Seine Nummer.
+             */
+            number: string;
+            /**
+             * Url
+             * @description Wo es sich öffnet.
+             */
+            url: string;
         };
         /** WeekDay */
         WeekDay: {
@@ -27596,6 +28313,313 @@ export interface operations {
             };
         };
     };
+    read_shop_api_v1_erp_shop_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"];
+                };
+            };
+        };
+    };
+    update_shop_api_v1_erp_shop_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_shipping_api_v1_erp_orders__object_id__shipping_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ship_api_v1_erp_orders__object_id__shipping_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ready_api_v1_erp_orders__object_id__shipping_ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    part_stock_api_v1_public_shop_parts__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartStock"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buy_api_v1_public_shop_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_order_api_v1_public_shop_orders__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrive_api_v1_public_shop_orders__token__arrive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArriveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_public_shop_orders__token__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_pieces_api_v1_erp_pieces_get: {
         parameters: {
             query: {
@@ -27913,6 +28937,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_piece_api_v1_erp_pieces__object_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnIn"];
             };
         };
         responses: {

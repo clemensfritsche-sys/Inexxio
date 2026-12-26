@@ -10,6 +10,7 @@ import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
 import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, WhenSeen } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
+import { CompanyShop } from '@/components/erp/company-shop';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
@@ -454,6 +455,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
             wenn man zu ihr hinunterscrollt. */}
         {isOperator && <>
           <SectionSep label="Website" icon={Globe} jump />
+          <CompanyShop />
           <WhenSeen><SiteStats /></WhenSeen>
         </>}
         </DetailBody>

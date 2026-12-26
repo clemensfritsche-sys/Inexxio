@@ -31,7 +31,7 @@ from ..domain import costing, money, policy
 from ..domain import piece as dp
 from ..domain import steps as ds
 from ..models import MoneyEvent, MoneyLine, Order, OrderFinish, Piece, TaskTake, UserProfile, Voucher
-from . import expenses, fx, objects, orders, pay_slips, pieces, sites, task_time, time_book, uses
+from . import expenses, finish, fx, objects, orders, pay_slips, pieces, sites, task_time, time_book, uses
 from . import money as beleg
 
 ZERO = Decimal(0)
@@ -146,8 +146,7 @@ def _made_in(db: Session, found: Piece) -> Optional[int]:
 
 def _delivered(db: Session, order: Order) -> list[Piece]:
     rows = db.query(OrderFinish).filter(OrderFinish.order_id == order.id).order_by(OrderFinish.id).all()
-    gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-    ids = {r.piece_id for r in rows if r.outcome == "good" and r.target == "customer" and r.id not in gone}
+    ids = set(finish.at_customer(rows))
     return db.query(Piece).filter(Piece.id.in_(ids)).all() if ids else []
 
 

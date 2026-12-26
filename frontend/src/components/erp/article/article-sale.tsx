@@ -31,12 +31,15 @@ export function ArticleSaleCard({ articleId }: { articleId: number }) {
 
 const str = (v: unknown): string => (v == null ? '' : String(Number(v)));
 const amount = (v: string): string | null => (v.trim() ? v.trim().replace(/['’\s]/g, '').replace(',', '.') : null);
+/** Ganze Zentimeter; was keine ganze Zahl ist, geht unverändert hinaus und der Server sagt es am Feld. */
+const whole = (v: string): number | null => (v.trim() ? Number(v.trim().replace(',', '.')) : null);
 const GRID = { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' } as const;
 
 function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     place: sale.place ?? '', low: str(sale.price_from), high: str(sale.price_to), sentence: sale.sentence ?? '', fits: sale.fits ?? '',
+    weight: str(sale.weight_kg), length: str(sale.length_cm), width: str(sale.width_cm), height: str(sale.height_cm),
   });
   const [wrong, setWrong] = useState<{ field?: string; message: string } | null>(null);
   const shelf = sale.places.some((p) => p.key === form.place && p.shelf);
@@ -46,6 +49,7 @@ function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale })
       const saved = await api.updateArticleSale(articleId, {
         place: v.place || null, price_from: amount(v.low), price_to: shelf ? null : amount(v.high),
         sentence: v.sentence || null, fits: v.fits || null,
+        weight_kg: amount(v.weight), length_cm: whole(v.length), width_cm: whole(v.width), height_cm: whole(v.height),
       });
       qc.setQueryData(qk.articleSale(articleId), saved);
       setWrong(null);
@@ -74,6 +78,13 @@ function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale })
         <div style={{ display: 'grid', gap: 16, marginTop: 16 }}>
           <Field name="sentence" label="Satz" value={form.sentence} onChange={(sentence) => set({ sentence })} maxLength={120}
             error={at('sentence')} info="Was das Teil für den Kunden tut, in einem Satz." />
+          <div style={GRID}>
+            <Field name="weight_kg" label="Gewicht verpackt in kg" value={form.weight} onChange={(weight) => set({ weight })} decimals={3}
+              error={at('weight_kg')} info="Ein Stück samt Verpackung. Mit den Massen ergibt sich der Versand." />
+            {([['length', 'Länge verpackt in cm'], ['width', 'Breite verpackt in cm'], ['height', 'Höhe verpackt in cm']] as const).map(([k, label]) => (
+              <Field key={k} name={`${k}_cm`} label={label} value={form[k]} onChange={(v) => set({ [k]: v })} decimals={0} error={at(`${k}_cm`)} />
+            ))}
+          </div>
           <div style={GRID}><Pictures articleId={articleId} sale={sale} /></div>
           <Translations key={JSON.stringify(sale.translations)} articleId={articleId} sale={sale} />
         </div>
@@ -83,6 +94,12 @@ function SaleForm({ articleId, sale }: { articleId: number; sale: ArticleSale })
           ? `Auf der Website steht: ${sale.price_from == null ? 'Preis auf Anfrage' : `CHF ${formatAmount(sale.price_from)}`}.`
           : `Auf der Website steht: CHF ${formatAmount(sale.price_from)} bis ${formatAmount(sale.price_to)}.`)}
       </p>
+      {shelf && !sale.problem && (
+        <p className="ix-tnum" style={{ marginTop: 4, fontSize: 13, color: 'var(--fg-2)' }}>
+          {sale.direct_problem ? `Direkt bestellen geht noch nicht: ${sale.direct_problem}`
+            : `Direkt bestellbar, sobald zwei Stück frei sind (jetzt ${sale.free}). Versand: ${sale.shipped_as}.`}
+        </p>
+      )}
     </Card>
   );
 }

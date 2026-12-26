@@ -25,7 +25,7 @@ from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
     health, history, internal, mail_rest, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
-    public_documents, sales, site_stats, spam, tasks, templates, timekeeping,
+    public_documents, sales, shop, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
 
@@ -392,6 +392,8 @@ app.include_router(templates.router)
 app.include_router(articles.router)
 app.include_router(sales.router)
 app.include_router(sales.public_router)
+app.include_router(shop.router)
+app.include_router(shop.public_router)
 app.include_router(pieces.router)
 app.include_router(steps.router)
 app.include_router(planning.router)

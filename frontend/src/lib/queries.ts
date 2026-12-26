@@ -57,6 +57,8 @@ export const qk = {
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),
   /** Der Schluss eines Auftrags (E13): je Stück, Papiere, Befunde. */
+  orderShipping: (order: number) => key('order', order, 'shipping'),
+  shop: () => key('company', 'shop'),
   orderFinish: (order: number) => key('order', order, 'finish'),
   /** Termine je Schritt, Kosten (E14) – unter dem Auftrag. */
   orderDates: (order: number) => key('order', order, 'dates'),

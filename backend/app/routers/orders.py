@@ -125,7 +125,7 @@ def inquiry_draft(message_id: int, db: Session = DB, user: UserProfile = Depends
     """Der Entwurf eines Auftrags aus einer Anfrage der Website – Person, Titel, Position; angelegt wird nichts."""
     d = wishes.draft(db, message_id, user)
     return InquiryDraftOut(party=d.party, title=d.title, template=d.template, text=d.text,
-                           lines=[InquiryLineOut(text=ln.text, price=ln.price) for ln in d.lines])
+                           lines=[InquiryLineOut(text=ln.text, price=ln.price, article=ln.article) for ln in d.lines])
 
 
 @router.get("/orders/{object_id}", response_model=OrderOut)

@@ -11,6 +11,7 @@ from ..domain import hs as _hs
 from ..domain import incoterms as _inco
 from ..domain import money as _m
 from ..domain import vat_place as _vp
+from .common import NamedRef
 
 if TYPE_CHECKING:                      # E6-1: zur Laufzeit setzt ``schemas/expenses`` es ein (``model_rebuild``)
     from .expenses import ExpensesOut
@@ -61,6 +62,10 @@ _LANGUAGE_HELP = (", in der Sprache des Belegs (`language` im Abschnitt «Geld»
                   "Person) – das ERP übersetzt sie nicht.")
 
 
+_ARTICLE_HELP = ("Nur an einer Ware, freiwillig: die Nummer des Artikels (9-stellig), der verkauft wird. Auf die Position kommt dann "
+                 "nur ein Stück dieses Artikels. Steht auf keinem Papier.")
+
+
 class LineIn(BaseModel):
     """**Eine Position** am Beleg des Auftrags – Ware oder Arbeit."""
 
@@ -83,6 +88,7 @@ class LineIn(BaseModel):
     warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_WARRANTY_PIECE_HELP)
     warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP)
     claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_CLAIM_HELP)
+    article: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_ARTICLE_HELP)
 
 
 class LinePatch(BaseModel):
@@ -108,6 +114,8 @@ class LinePatch(BaseModel):
     warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP + " null nimmt sie weg.")
     claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
                                        description=_CLAIM_HELP + " null nimmt das Stück weg.")
+    article: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
+                                   description=_ARTICLE_HELP + " null nimmt ihn weg.")
 
 
 class AbroadIn(BaseModel):
@@ -619,6 +627,7 @@ class LineOut(BaseModel):
     warranty_months: Optional[int] = Field(None, description="Garantieverlängerung (E10b): um wie viele Monate.")
     claim_piece: Optional[int] = Field(None, description="Garantiefall (E13): das gelieferte Stück, das die Position "
                                        "deckt.")
+    article: Optional[NamedRef] = Field(None, description="Der Artikel, der verkauft wird.")
     pieces: list[int] = Field(default_factory=list, description="Die Stücke auf dieser Position (E13, S3) – ihre "
                               "Nummern.")
 

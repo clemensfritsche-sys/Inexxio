@@ -1189,6 +1189,11 @@ class ApiClient {
     return this.call('patch', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId }, body });
   }
 
+  /** Ein geliefertes Stück ist zurück: ab jetzt gehört es wieder uns – frei oder gesperrt. */
+  returnPiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/return'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/return', { path: { object_id: objectId }, body });
+  }
+
   /** Der Verkauf eines Artikels: Platz auf der Website, Spanne, was sie zeigt. */
   articleSale(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId } }, req);
@@ -1652,6 +1657,30 @@ class ApiClient {
   dropLinePiece(objectId: number, line: number, piece: number) {
     return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}',
       { path: { object_id: objectId, line_id: line, piece } });
+  }
+
+  /** Der Versand eines bezahlten Auftrags ab Lager (`services/shipping`). */
+  orderShipping(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/shipping', { path: { object_id: objectId } }, req);
+  }
+
+  /** «Versendet» bzw. «Abgeholt»: abschliessen, Lieferschein, Rechnung, Mail – in einem Zug. */
+  shipOrder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/shipping'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/shipping', { path: { object_id: objectId }, body });
+  }
+
+  /** «Bereit zum Abholen» – der Kunde erfährt es. */
+  orderReady(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/shipping/ready', { path: { object_id: objectId } });
+  }
+
+  /** Direkt bestellen auf der Website: Schalter, Pause, Versandpreise. */
+  shop(req?: Req) {
+    return this.call('get', '/api/v1/erp/shop', {}, req);
+  }
+
+  updateShop(body: In<'patch', '/api/v1/erp/shop'>) {
+    return this.call('patch', '/api/v1/erp/shop', { body });
   }
 
   /** Nachweise und Unterzeichner der KE einer eigenen Gesellschaft. */

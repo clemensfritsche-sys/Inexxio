@@ -51,7 +51,7 @@ def test_a_part_becomes_a_line_with_the_net_price_the_customer_saw(world, builde
     sales.update(world.db, chute, {"price_from": Decimal("600")})       # später teurer: es gilt, was er sah
     d = wishes.draft(world.db, msg.id, world.staff)
     assert (d.party, d.title, d.lines) == (msg.sender_object_id, "Auslaufrinne für Fahrmischer",
-                                           [("Auslaufrinne für Fahrmischer", "444.03")])
+                                           [("Auslaufrinne für Fahrmischer", "444.03", chute.object_id)])
 
 
 def test_the_line_speaks_the_language_of_the_person(world, builder, chute):  # noqa: F811
@@ -66,7 +66,7 @@ def test_the_line_speaks_the_language_of_the_person(world, builder, chute):  # n
 
 def test_a_choice_becomes_one_line_and_the_guide_price_never_a_price(world):  # noqa: F811
     d = wishes.draft(world.db, _post(world, **CRANE).id, world.staff)
-    assert d.title == "Heukran" and d.lines == [("Heukran, Brückenkran, Greifer für Ballen", "")]
+    assert d.title == "Heukran" and d.lines == [("Heukran, Brückenkran, Greifer für Ballen", "", None)]
     assert "Scheune: Weiss ich nicht" in d.text
 
 

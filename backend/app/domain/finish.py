@@ -61,9 +61,30 @@ def live(rows: list[Row]) -> dict[Optional[int], Done]:
     gone = {r.undoes for r in rows if r.outcome == "undone"}
     out: dict[Optional[int], Done] = {}
     for r in sorted(rows, key=lambda r: r.id):
-        if r.outcome != "undone" and r.id not in gone:
+        if r.outcome not in ("undone", "returned") and r.id not in gone:
             out[r.piece] = Done(r.id, r.piece, r.outcome, r.target, r.day, r.by)
     return out
+
+
+def return_problem(*, word: str, scrapped: bool, running: Optional[str], ours: bool, delivered: bool, rented: bool,
+                   undo: Optional[str], on_open_line: Optional[str]) -> Optional[str]:
+    """►► **Warum ein Stück nicht «zurückgenommen» wird** – oder ``None``. ◄◄ Zurück kommt nur, was wir verkauft und
+    geliefert haben. Solange nichts verrechnet ist, genügt «Schluss zurücknehmen» am Auftrag (``undo`` = sein Auftrag)."""
+    if scrapped:
+        return f"Das Stück {word} ist verschrottet."
+    if not ours:
+        return f"Das Stück {word} gehörte immer dem Kunden – zurückgenommen wird nur, was wir verkauft haben."
+    if not delivered:
+        return f"Das Stück {word} ist nicht beim Kunden."
+    if rented:
+        return f"Das Stück {word} ist vermietet, nicht verkauft – «Umlagern» genügt."
+    if running:
+        return f"Das Stück {word} steckt im Auftrag {running} – zuerst dort loslassen."
+    if on_open_line:
+        return f"Das Stück {word} steht auf {on_open_line}, die noch nicht verrechnet ist – zuerst dort wegnehmen."
+    if undo:
+        return f"Das Stück {word} ist noch nicht verrechnet – am Auftrag {undo} genügt «Schluss zurücknehmen»."
+    return None
 
 
 def targets(blocked: bool, good: str, from_customer: bool) -> list[str]:
@@ -145,7 +166,7 @@ def version_problem(word: str, version_nr: str, blocked: bool, valid_nr: Optiona
 
 # ─── Die Position mit Stücken (S3, R62, R27) ────────────────────────────────────────────────────────
 
-def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, blocked: bool, on_other: Optional[str],
+def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, other_article: Optional[str] = None, blocked: bool, on_other: Optional[str],
                        sample: bool, line_price: Decimal, zero_reason: Optional[str], room: Decimal,
                        amount: Decimal) -> Optional[str]:
     """►► **Darf dieses Stück auf diese Position?** – der Satz, oder ``None``. ◄◄ Gut zum Kunden abgeschlossen in
@@ -159,6 +180,8 @@ def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, blo
         return f"Das Stück {word} ist in diesem Auftrag nicht zum Kunden abgeschlossen – zuerst «Abschliessen»."
     if on_other:
         return f"Das Stück {word} steht schon auf {on_other}."
+    if other_article:
+        return f"Verkauft ist {other_article} – das Stück {word} ist ein anderer Artikel."
     if sample and (line_price != 0 or zero_reason != "muster"):
         return f"Das Stück {word} ist ein Muster – es steht nur auf einer Position mit Preis 0 und Grund «Muster»."
     if amount > room:

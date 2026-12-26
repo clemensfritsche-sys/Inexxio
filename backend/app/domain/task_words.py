@@ -70,6 +70,8 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "pieces": ("Stücke klären", None),
     "material": ("Material des Kunden klären", None),
     "finish": ("Abschliessen", None),
+    "ship": ("Bestellung versenden", "Bestellungen versenden"),
+    "ship-short": ("Stück fehlt: Kunden anrufen", None),
     "proof": ("Nachweis bestätigen", "Nachweise bestätigen"),
     "piece-release": ("Stück freigeben", "Stücke freigeben"),
     "conformity": ("Unterschreiben", None),

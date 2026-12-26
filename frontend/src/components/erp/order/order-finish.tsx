@@ -25,6 +25,7 @@ import { useScan } from '@/components/scan/scan-provider';
 import { DayField, Field } from '@/components/form/field';
 import { LANGUAGE_OPTIONS, type Language } from '@/lib/languages';
 import type { FinishUnit, OrderFinish } from '@/types';
+import { OrderShip, Shipment, useOrderShipping } from './order-ship';
 
 type ProtocolRow = NonNullable<OrderFinish['protocol_rows']>[number];
 
@@ -53,17 +54,22 @@ export function useOrderFinish(order: number) {
 export function OrderFinishCard({ order }: { order: number }) {
   const q = useOrderFinish(order);
   const data = q.data;
-  const todo = useTodoAt('schluss', order);
+  const ship = useOrderShipping(order).data;
+  // Beide Aufgaben stehen hier: «Abschliessen» und die Bestellung der Website («Versenden»).
+  const todo = [...useTodoAt('schluss', order), ...useTodoAt('versand', order)];
   if (data && !data.applies) return null;
   const good = data?.good && data.good in TEMPLATE_WORDS.good
     ? TEMPLATE_WORDS.good[data.good as keyof typeof TEMPLATE_WORDS.good] : null;
   return (
-    <Card title="Schluss" icon={Flag} jump anchor="schluss" extra={<TodoChip items={todo} />} fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss'] }}
+    <Card title="Schluss" icon={Flag} jump anchor="schluss" extra={<TodoChip items={todo} />} fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss', 'versand'] }}
       info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
       {!data ? <Skeleton lines={3} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
-          {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+          {ship?.applies && !ship.problem ? <OrderShip order={order} ship={ship} /> : <>
+            {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
+            {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+          </>}
+          {ship && <Shipment ship={ship} />}
           <Findings order={order} data={data} />
           <Protocols order={order} data={data} />
           <Papers order={order} data={data} />

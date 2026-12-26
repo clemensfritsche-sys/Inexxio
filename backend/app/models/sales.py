@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, CheckConstraint, Index, Numeric, String, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, Numeric, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,8 @@ class ArticleSale(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("price_from > 0", name="ck_article_sales_from"),
         CheckConstraint("price_to >= price_from", name="ck_article_sales_range"),
+        CheckConstraint("weight_kg > 0 AND length_cm > 0 AND width_cm > 0 AND height_cm > 0",
+                        name="ck_article_sales_parcel"),
         # Der Platz einer Wahl gehört einem Artikel, ein Regal («teile-…») trägt viele.
         Index("ux_article_sales_place", "place", unique=True, postgresql_where=text("place NOT LIKE 'teile-%'")),
     )
@@ -37,3 +39,40 @@ class ArticleSale(Base, TimestampMixin):
     sentence: Mapped[Optional[str]] = mapped_column(String(120))
     fits: Mapped[Optional[str]] = mapped_column(String(160))
     translations: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    #: Nur für ein Teil: Gewicht und Masse **verpackt** – daraus der Versand (``domain/shipping``).
+    weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 3))
+    length_cm: Mapped[Optional[int]] = mapped_column(Integer)
+    width_cm: Mapped[Optional[int]] = mapped_column(Integer)
+    height_cm: Mapped[Optional[int]] = mapped_column(Integer)
+
+
+class WebOrder(Base, TimestampMixin):
+    """►► **Der Bestellzettel** (Migration 294, ``services/web_orders``): was jemand auf der Website zu welchem Preis
+    bestellt. Er entsteht mit «Bestellen» und ist noch kein Auftrag; der entsteht mit der Zahlung (``order_id``), genau
+    einer. Ohne Zahlung trägt der Zettel keine Personendaten (``buyer`` kommt erst mit ihr). ◄◄"""
+
+    __tablename__ = "web_orders"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_web_orders_quantity"),
+        CheckConstraint("price > 0 AND shipping >= 0", name="ck_web_orders_amounts"),
+        Index("ix_web_orders_article", "article_object_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    #: Der Schlüssel der Seite «Ihre Bestellung» – unerratbar.
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    article_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Preis je Stück und Versand in CHF inkl. MWST, eingefroren mit «Bestellen».
+    price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    shipping: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    pickup: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    language: Mapped[str] = mapped_column(String(2), nullable=False)
+    #: Die AGB, die beim Bestellen galten (Dokument).
+    terms_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die Bezahlung beim Zahlungsdienst.
+    session_id: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
+    order_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), unique=True)
+    #: Wer bestellt hat, wie im Zahlfeld getippt: Name, Firma, Referenz, E-Mail, Telefon, Rechnungs- und Lieferadresse.
+    buyer: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)

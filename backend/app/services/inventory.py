@@ -28,7 +28,7 @@ from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain.costing import cents
 from ..models import (Cancellation, Order, OrderFinish, OrderPiece, Piece, StepFact, StepUse, VoucherLine, VoucherLinePiece)
-from . import costing, expenses, objects, order_status, pieces, record_labels, steps
+from . import costing, expenses, finish, objects, order_status, pieces, record_labels, steps
 from .ledger import Book
 
 ZERO = Decimal(0)
@@ -100,9 +100,7 @@ class Inventory:
         """Stück → Auftrag: bis zum Stichtag beim Kunden."""
         rows = (self.db.query(OrderFinish).join(Order, Order.id == OrderFinish.order_id)
                 .filter(Order.company_object_id == self.book.nr, OrderFinish.day <= self.end).order_by(OrderFinish.id).all())
-        gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-        return {r.piece_id: r.order_id for r in rows
-                if r.outcome == "good" and r.target == "customer" and r.id not in gone and r.piece_id}
+        return {p: r.order_id for p, r in finish.at_customer(rows).items()}
 
     @cached_property
     def billed(self) -> set[int]:
@@ -112,7 +110,8 @@ class Inventory:
     @cached_property
     def _sold(self) -> set[int]:
         rows = self.db.query(VoucherLinePiece.piece_id).join(VoucherLine, VoucherLine.id == VoucherLinePiece.line_id).filter(
-            VoucherLine.voucher_id.in_(self.billed), VoucherLinePiece.is_active, VoucherLine.is_active)
+            VoucherLine.voucher_id.in_(self.billed), VoucherLinePiece.is_active, VoucherLine.is_active,
+            ~finish.came_back(self.end))
         return {i for (i,) in rows} if self.billed else set()
 
     @cached_property
@@ -271,7 +270,7 @@ class Inventory:
         steps = dict(self.db.query(StepFact.order_id, func.max(StepFact.created_at)).filter(
             StepFact.order_id.in_(self.orders)).group_by(StepFact.order_id).tuples())
         ends = dict(self.db.query(OrderFinish.order_id, func.max(OrderFinish.day)).filter(
-            OrderFinish.order_id.in_(self.orders)).group_by(OrderFinish.order_id).tuples())
+            OrderFinish.order_id.in_(self.orders), OrderFinish.outcome != "returned").group_by(OrderFinish.order_id).tuples())
         return {i for i, state in states.items() if state is not None
                 and (ends[i] <= self.end if i in ends else i in steps and steps[i] < self.cut)}
 

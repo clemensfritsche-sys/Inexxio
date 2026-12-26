@@ -143,6 +143,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     warranty_months: Mapped[Optional[int]] = mapped_column(Integer)
     #: E13: der Garantiefall – das Ursprungs-Stück einer Position mit Preis 0 und Grund «Garantie».
     claim_piece_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Welcher Artikel verkauft ist (Migration 293) – freiwillig, nur an einer Ware; steht auf keinem Papier.
+    article_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
 class VoucherLinePiece(Base, TimestampMixin, SoftDeleteMixin):

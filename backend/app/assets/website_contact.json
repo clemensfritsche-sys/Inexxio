@@ -13,7 +13,8 @@
   "pages": {
     "thanks": "/kontakt/danke",
     "newsletterConfirmed": "/newsletter/bestaetigt",
-    "newsletterUnsubscribed": "/newsletter/abgemeldet"
+    "newsletterUnsubscribed": "/newsletter/abgemeldet",
+    "order": "/bestellung"
   },
   "photos": {
     "max": 3,
@@ -129,7 +130,8 @@
       "pages": {
         "thanks": "/fr/contact/merci",
         "newsletterConfirmed": "/fr/newsletter/confirme",
-        "newsletterUnsubscribed": "/fr/newsletter/desinscrit"
+        "newsletterUnsubscribed": "/fr/newsletter/desinscrit",
+        "order": "/fr/commande"
       },
       "messages": {
         "message": "Veuillez décrire brièvement votre demande.",
@@ -198,7 +200,8 @@
       "pages": {
         "thanks": "/en/contact/thank-you",
         "newsletterConfirmed": "/en/newsletter/confirmed",
-        "newsletterUnsubscribed": "/en/newsletter/unsubscribed"
+        "newsletterUnsubscribed": "/en/newsletter/unsubscribed",
+        "order": "/en/order"
       },
       "messages": {
         "message": "Please describe your request briefly.",
@@ -267,7 +270,8 @@
       "pages": {
         "thanks": "/it/contatto/grazie",
         "newsletterConfirmed": "/it/newsletter/confermata",
-        "newsletterUnsubscribed": "/it/newsletter/disiscrizione"
+        "newsletterUnsubscribed": "/it/newsletter/disiscrizione",
+        "order": "/it/ordine"
       },
       "messages": {
         "message": "Descriva brevemente la Sua richiesta.",

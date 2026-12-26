@@ -21,6 +21,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { IdentText } from '@/components/erp/ident-text';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
+import { findArticles } from '@/lib/find';
 import { formatAmount, formatObjectId } from '@/lib/utils';
 import { useOrderFinish } from './order-finish';
 import { useMoneyForm } from './order-form';
@@ -37,6 +38,8 @@ interface LineForm {
   warranty: boolean; warranty_piece: number | null; warranty_months: string;
   /** Garantiefall (E13): das gelieferte Stück, das diese Position betrifft – leer = keiner. */
   claim: boolean; claim_piece: number | null;
+  /** Der Artikel hinter einer Ware – leer = keiner. Mit ihm passt nur ein Stück dieses Artikels auf die Position. */
+  article: number | null;
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
@@ -44,7 +47,7 @@ interface LineForm {
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '', warranty: false, warranty_piece: null, warranty_months: '', claim: false, claim_piece: null };
+const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '', warranty: false, warranty_piece: null, warranty_months: '', claim: false, claim_piece: null, article: null };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'work', text: l.text,
@@ -54,7 +57,7 @@ const formOf = (l: MoneyLine): LineForm => ({
   hs_code: l.hs_code ?? '', origin: l.origin ?? '', customs_value: l.customs_value ?? '',
   warranty: l.warranty_piece != null, warranty_piece: l.warranty_piece ?? null,
   warranty_months: l.warranty_months != null ? String(l.warranty_months) : '',
-  claim: l.claim_piece != null, claim_piece: l.claim_piece ?? null,
+  claim: l.claim_piece != null, claim_piece: l.claim_piece ?? null, article: l.article?.object_id ?? null,
 });
 
 /** Fragt eine Ware nach Zollangaben? Nur mit Ausfuhr – der Code, den der Server einer Ware hier gibt, ist
@@ -89,6 +92,7 @@ function bodyOf(f: LineForm, money: OrderMoney) {
     warranty_piece: f.warranty ? f.warranty_piece : null,
     warranty_months: f.warranty && f.warranty_months.trim() ? Number(f.warranty_months.trim()) : null,
     claim_piece: f.claim ? f.claim_piece : null,
+    article: f.kind === 'goods' ? f.article : null,
     ...(f.kind === 'goods' ? { hs_code: f.hs_code.trim(), origin: f.origin, customs_value: isZero(f.price) ? f.customs_value.trim() : '' }
       : {}),
   };
@@ -117,6 +121,13 @@ function LineFields({ form, set, money, refusal, onEnter }: {
           <Segmented value={whereOf(form)} onChange={(v) => set(fromWhere(v as WorkWhere))}
             options={(Object.keys(WORK_WHERE) as WorkWhere[]).map((value) => ({ value, label: WORK_WHERE[value].label, tip: WORK_WHERE[value].hint }))} />
           {at('work_place') && <ErrorText msg={at('work_place')!} />}
+        </div>
+      )}
+      {form.kind === 'goods' && (
+        <div>
+          <ObjectSelect label="Artikel" value={form.article} onChange={(article) => set({ article })} find={findArticles} kind="object"
+            placeholder="Nummer, Name oder scannen – leer = keiner" scanLabel="Artikel" />
+          {at('article') && <ErrorText msg={at('article')!} />}
         </div>
       )}
       <Field name="text" label="Bezeichnung" value={form.text} onChange={(text) => set({ text })} maxLength={500}
@@ -438,6 +449,7 @@ function LineRow({ line: l, currency, rates, onOpen }: {
 }) {
   const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
   const extension = l.warranty_piece != null ? `${SEP}Garantie + ${l.warranty_months} Monate${SEP}Stück ${l.warranty_piece}` : '';
+  const article = l.article != null ? `${SEP}Artikel ${formatObjectId(l.article.object_id)}` : '';
   const claim = l.claim_piece != null ? `${SEP}Garantiefall ${formatObjectId(l.claim_piece)}` : '';
   const pieces = l.pieces?.length ? `${SEP}${l.pieces.length} Stück` : '';
   const customs = l.customs ? [l.hs_code && `Zolltarif ${l.hs_code}`, l.origin && `Ursprung ${l.origin}`].filter(Boolean).map((x) => `${SEP}${x}`).join('') : '';
@@ -445,7 +457,7 @@ function LineRow({ line: l, currency, rates, onOpen }: {
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}<IdentText text={extension + claim} />{pieces}{customs}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}<IdentText text={article + extension + claim} />{pieces}{customs}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

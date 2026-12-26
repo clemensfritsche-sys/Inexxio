@@ -1,7 +1,8 @@
 from datetime import date
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, Index, Integer, String, Text, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, Index, Integer, Numeric, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -87,6 +88,14 @@ class CompanySettings(Base):
     #: sein als ein Kalenderjahr. Leer: jedes Geschäftsjahr ist ein Kalenderjahr. ◄◄
     first_year_start: Mapped[Optional[date]] = mapped_column(Date)
     first_year_end: Mapped[Optional[date]] = mapped_column(Date)
+
+    #: ►► **Direkt bestellen auf der Website** (Migration 294, ``services/shop``) – gelesen wird nur der Betreiber: der
+    #: Schalter, «pausiert bis und mit», Versand in CHF inkl. MWST (Paket · Sperrgut) und die Vorlage der Aufträge. ◄◄
+    shop_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    shop_paused_until: Mapped[Optional[date]] = mapped_column(Date)
+    shop_parcel: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
+    shop_bulky: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
+    shop_template_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
 class CompanyTerritory(Base):

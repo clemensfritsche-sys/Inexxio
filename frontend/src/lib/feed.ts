@@ -155,6 +155,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
   // Der Schluss (E13): Stücke gehen hinaus, Papiere entstehen, Positionen tragen Stücke.
   ['erp/orders/*/finish', ['orders', 'order', 'piece', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // «Versendet» schliesst die Stücke ab, stellt Lieferschein und Rechnung und schreibt dem Kunden.
+  ['erp/orders/*/shipping', ['orders', 'order', 'piece', 'article', 'company', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/shop', ['company', 'article', 'templates', ...LOGGED]],
   ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
   ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
   ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],

@@ -174,6 +174,14 @@ def _loop(db, deadline: float) -> dict[str, int]:
     return loops.run_due(db, deadline)
 
 
+def _shop(db, deadline: float) -> dict[str, int]:
+    """**Bezahlte Bestellungen der Website nachholen**, deren Meldung nie ankam (``web_orders.catch_up``)."""
+    from . import web_orders
+    todo = [n for n in web_orders.waiting(db) if not gave_up(db, "shop", n)]
+    ran = each(db, todo, web_orders.catch_up, deadline, what="shop", failed=item_failed("shop"))
+    return {"orders": sum(ran.done), "failed": ran.failed}
+
+
 def _mail(db, deadline: float) -> dict[str, int]:
     """Die Postfächer abgleichen und Fälliges senden (``mailbox.sync_all``) – das Netz unter
     Gmails Meldungen (``mailbox.push``); ein Browser gleicht nichts ab."""
@@ -249,6 +257,7 @@ TASKS: tuple[Task, ...] = (
     Task("site", _site),
     Task("leave", _leave),
     Task("loop", _loop),
+    Task("shop", _shop),
     Task("mail", _mail),
     Task("portrait", _portrait),
     Task("ai", _ai),

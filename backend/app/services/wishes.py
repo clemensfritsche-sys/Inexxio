@@ -32,6 +32,8 @@ class Line(NamedTuple):
     text: str
     #: Netto in Franken – leer: der Kunde sah keinen festen Preis.
     price: str
+    #: Der Artikel, wenn ein Teil gewählt war.
+    article: Optional[int] = None
 
 
 class Draft(NamedTuple):
@@ -73,7 +75,7 @@ def _wanted(db: Session, wish: dict[str, Any], person: Optional[UserProfile]) ->
             return "", None
         name = articles.name_of(db, found)
         shown = sales.part(db, found.object_id, person.language if person and person.language else "de")
-        return name, Line(shown.name if shown else name, _net(wish.get("price")))
+        return name, Line(shown.name if shown else name, _net(wish.get("price")), found.object_id)
     product = inquiry.PRODUCTS["products"].get(wish.get("product"))
     if product is None:
         return "", None

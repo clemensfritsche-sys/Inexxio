@@ -42,7 +42,7 @@ VIEWS = {"frei": "Bild", "masse": "Bild mit Massen", "eingebaut": "Bild eingebau
 WIDTHS = (700, 1400)
 #: Die Sprachen der Website neben Deutsch.
 LANGS = tuple(k for k in tongue.NAMES if k != "de")
-_VALUES = ("place", "price_from", "price_to", "sentence", "fits")
+_VALUES = ("place", "price_from", "price_to", "sentence", "fits", "weight_kg", "length_cm", "width_cm", "height_cm")
 
 
 class Span(NamedTuple):

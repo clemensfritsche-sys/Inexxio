@@ -5,6 +5,7 @@
  * der feste Katalog stehen, und die Produktseite sagt es mit dem Weg zurück.
  */
 import { partMoney, partNumber } from '../lib/parts.mjs';
+import { initBuy } from './shop';
 
 interface Part { number: number; slug: string; shelf: string; name: string; sentence: string; fits: string; price: string | number | null; pictures: { view: string; url: string }[] }
 
@@ -79,6 +80,7 @@ export async function initPartPage(): Promise<void> {
   root.querySelector<HTMLElement>('[data-tax]')!.hidden = part.price === null;
   put(shown, '[data-number]', String(part.number).replace(/(?=(\d{3})+$)/g, ' ').trim());
   views(root, part);
+  void initBuy(root.querySelector<HTMLElement>('[data-buy]')!, part.number);
 
   const field = root.querySelector<HTMLInputElement>('input[name="part"]')!;
   field.value = String(part.number);

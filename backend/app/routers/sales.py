@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from ..core.actor import public
 from ..core.auth import require_employee
 from ..core.database import DB
+from ..domain import parcel
 from ..models import Article, ArticleSale, UserProfile
 from ..schemas.sales import (ArticleSaleIn, ArticleSaleOut, PublicPart, PublicParts, PublicPicture, PublicPrices, PublicSpan,
                              SalePlace, Wordings)
-from ..services import articles, inquiry, sales
+from ..services import articles, inquiry, sales, shop
 
 router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
 public_router = APIRouter(prefix="/api/v1/public", tags=["website"])
@@ -23,6 +24,9 @@ def _view(db: Session, found: Article, row: Optional[ArticleSale]) -> ArticleSal
     return ArticleSaleOut(
         place=row.place if row else None, price_from=row.price_from if row else None,
         price_to=row.price_to if row else None, sentence=row.sentence if row else None, fits=row.fits if row else None,
+        **{k: getattr(row, k, None) for k in ("weight_kg", "length_cm", "width_cm", "height_cm")},
+        shipped_as=(parcel.WORDS.get(parcel.kind(size), "Nur abholen") if (size := shop.size_of(row) if row else None) else None),
+        direct_problem=shop.part_problem(db, found, row), free=len(shop.free(db, found.object_id)),
         pictures=pictures, translations=Wordings.model_validate(said) if said else None,
         translated=sales.translated(db, found, row), problem=sales.public_problem(db, found, row),
         places=[SalePlace(key=k, label=w, shelf=k in sales.shelves()) for k, w in sales.places().items()])
@@ -38,7 +42,7 @@ def get_sale(object_id: int, db: Session = DB, viewer: UserProfile = Depends(req
 @router.patch("/articles/{object_id}/sale", response_model=ArticleSaleOut)
 def update_sale(object_id: int, body: ArticleSaleIn, db: Session = DB,
                 actor: UserProfile = Depends(require_employee)):
-    """Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz und «Passt zu» – gilt gleich
+    """Platz auf der Website und Preis eines Artikels setzen, bei einem Teil auch Satz, «Passt zu», Gewicht und Masse – gilt gleich
     danach auf der öffentlichen Website."""
     found = articles.get(db, object_id)
     return _view(db, found, sales.update(db, found, body.model_dump(exclude_unset=True)))

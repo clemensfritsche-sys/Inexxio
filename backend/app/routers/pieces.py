@@ -14,8 +14,8 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
-from ..services import articles, documents, loops, objects, orders, piece_release, pieces, record_labels, removals, uses, versions
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, ReasonIn, ReturnIn, SplitIn, StockOut
+from ..services import articles, documents, finish, loops, objects, orders, piece_release, pieces, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -69,7 +69,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     needs_paper = checker is not None and checker.object_id != viewer.object_id \
         and (value is None or value >= dp.LOSS_LIMIT)
     v = versions.by_n(db, found.article_object_id, found.version_n)
-    from ..services import finish
+    sold_in = finish.sold_order(db, found)
     owner = _owner(db, found, s.facts.sold)
     cover = finish.cover(db, found)
     let = loops.rented(db, [found]).get(found.id) if s.state == "rented" else None
@@ -87,6 +87,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         line=_line_text(db, found), bill=_bill_of(db, found),
         may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked" and stays is None,
         unblock_problem=stays if s.state == "blocked" else None, release_note=piece_release.note(db, found, held),
+        may_return=finish.return_problem(db, found) is None,
+        sold_order=_names(db, [sold_in]).get(sold_in) if sold_in else None,
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
@@ -105,7 +107,6 @@ def _owner(db: Session, found: Piece, sold: Optional[str]) -> Optional[int]:
 
 def _parties(db: Session, found: Piece) -> list[int]:
     """Die Partei, der das Stück gehören kann: die des Belegs (E13), sonst die des Auftrags, der es ausbaute (E14)."""
-    from ..services import finish
     sold = finish.on_line(db, [found.id]).get(found.id)
     if sold:
         return [sold[1].party_object_id]
@@ -251,6 +252,15 @@ def split_piece(object_id: int, body: SplitIn, db: Session = DB, actor: UserProf
 def unblock_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Die Sperre eines Stücks mit Grund aufheben."""
     return view(db, pieces.unblock(db, actor, pieces.get(db, object_id), body.reason), actor)
+
+
+@router.post("/pieces/{object_id}/return", response_model=PieceOut)
+def return_piece(object_id: int, body: ReturnIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein verkauftes Stück zurücknehmen – es gehört wieder uns und liegt bei uns, frei oder gesperrt. Das Geld geht getrennt
+    zurück: Gutschrift oder Erstattung am Auftrag (`sold_order`)."""
+    found = pieces.get(db, object_id)
+    finish.take_back(db, actor, found, reason=body.reason, blocked=body.blocked, holder=body.holder, scanned=body.scanned)
+    return view(db, found, actor)
 
 
 @router.post("/pieces/{object_id}/scrap", response_model=PieceOut)

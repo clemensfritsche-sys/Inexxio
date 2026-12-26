@@ -203,7 +203,7 @@ def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dic
     from . import pieces
     closed = {(o, p): r for o, p, r in db.execute(text(
         "SELECT f.order_id, f.piece_id, f.outcome FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
-        "AND f.outcome <> 'undone' AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = f.id)"),
+        "AND f.outcome NOT IN ('undone', 'returned') AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = f.id)"),
         {"ids": order_ids}).all()}
     for op in db.query(OrderPiece).filter(OrderPiece.order_id.in_(order_ids)).order_by(OrderPiece.id):
         here = op.released_at is None or (op.order_id, op.piece_id) in closed
@@ -391,7 +391,7 @@ def _object_ids(db: Session, profile_ids: set[int]) -> dict[int, int]:
 _OPEN = """(
  (EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id)
   AND NOT EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id AND NOT EXISTS (
-      SELECT 1 FROM order_finishes e WHERE e.order_id = orders.id AND e.piece_id = p.piece_id AND e.outcome <> 'undone'
+      SELECT 1 FROM order_finishes e WHERE e.order_id = orders.id AND e.piece_id = p.piece_id AND e.outcome NOT IN ('undone', 'returned')
         AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.order_id = e.order_id AND u.undoes_id = e.id))))
  OR (NOT EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id)
   AND (SELECT count(DISTINCT f.step) FROM step_facts f WHERE f.order_id = orders.id AND f.kind <> 'undone'

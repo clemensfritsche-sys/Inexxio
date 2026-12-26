@@ -157,6 +157,15 @@
         ]
       },
       {
+        "source": "/api/v1/public/shop/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      },
+      {
         "source": "/@(erp|konto|login|abmelden|dokument){,/**}",
         "headers": [
           {

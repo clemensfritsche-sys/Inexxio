@@ -227,6 +227,9 @@ OBJECT: dict[str, str | None] = {
     "versions": _own("thing_object_id"),
     "articles": _own("object_id"),
     "article_sales": _own("article_object_id"),
+    # Bis zur Zahlung hängt der Bestellzettel am Artikel, danach an seinem Auftrag.
+    "web_orders": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
+                   "($1->>'article_object_id')::bigint)"),
     "version_confirmations": ("SELECT thing_object_id FROM versions WHERE id = ($1->>'version_id')::bigint"),
     "orders": _own("object_id"),
     "pieces": _own("object_id"),
@@ -339,6 +342,7 @@ TABLE_WORDS: dict[str, str] = {
     "versions": "Fassung",
     "articles": "Artikel",
     "article_sales": "Verkauf",
+    "web_orders": "Bestellung der Website",
     "version_confirmations": "Bestätigung einer Fassung",
     "orders": "Auftrag",
     "pieces": "Stück",

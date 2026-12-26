@@ -55,6 +55,16 @@ class MoveIn(BaseModel):
         "offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."))
 
 
+class ReturnIn(BaseModel):
+    """Ein verkauftes Stück zurücknehmen."""
+    reason: str = Field(min_length=1, max_length=500, description="Warum es zurückkommt (1–500 Zeichen).")
+    blocked: bool = Field(description=(
+        "true: zuerst prüfen, das Stück ist gesperrt | false: in Ordnung, es ist sofort wieder frei und verkäuflich."))
+    holder: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
+        f"{_NR} des Lagerplatzes (ein Stück bei uns); leer = unsere Gesellschaft."))
+    scanned: bool = Field(False, description="Das Stück wurde eben gescannt.")
+
+
 class ReasonIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500, description="Der Grund (Pflicht).")
 
@@ -126,6 +136,8 @@ class PieceOut(PieceRow):
         "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
     release_note: Optional[str] = Field(None, description=(
         "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
+    may_return: bool = Field(False, description="Verkauft und geliefert – es lässt sich zurücknehmen.")
+    sold_order: Optional[NamedRef] = Field(None, description="Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift.")
     may_scrap: bool = False
     scrap_problem: Optional[str] = Field(None, description="Warum (noch) nicht verschrotten – Tor T12.")
     may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")

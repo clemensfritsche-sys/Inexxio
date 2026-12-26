@@ -2,7 +2,7 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Unlock, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, Box, Combine, FileSignature, LockKeyhole, MapPin, Printer, Scissors, Trash2, Undo2, Unlock, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -98,6 +98,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
             </TileStack>
           </TileRow>
           <TodoTiles items={todo} />
+          {piece.may_return && <Returned piece={piece} onChanged={put} />}
           <PieceCard piece={piece} onChanged={put} />
           <div className={wide ? 'erp-tilerow is-fit is-wide' : 'erp-tilerow is-fit'}>
             <PieceConformityCard piece={piece.object_id} name={piece.name} />
@@ -321,6 +322,33 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
           {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
         </>
       )}
+      {act.error && <ErrorText msg={act.error} />}
+    </Card>
+  );
+}
+
+/**
+ * ►► **Zurückgenommen** – der Kunde gab ein geliefertes Stück zurück. ◄◄ Ab jetzt gehört es wieder uns und liegt bei uns; gut
+ * zum Verkaufen oder gesperrt, entscheidet der Mensch. Das Geld geht getrennt zurück (Gutschrift am Auftrag).
+ */
+function Returned({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht zurückgenommen.');
+  const go = (blocked: boolean) => void act.run(async () => {
+    onChanged(await api.returnPiece(piece.object_id, { reason: reason.trim(), blocked, scanned: false }));
+  });
+  return (
+    <Card title="Zurückgenommen?" icon={Undo2} jump="Zurück" anchor="zurueck"
+      info="Der Kunde gab das Stück zurück. Es gehört danach wieder uns. Das Geld geht getrennt zurück: Gutschrift am Auftrag.">
+      {piece.sold_order != null && <Quiet>Geliefert mit Auftrag <ObjId value={piece.sold_order.object_id} label={piece.sold_order.name} /></Quiet>}
+      <Field name="reason" label="Warum kam es zurück?" value={reason} onChange={setReason} maxLength={500} required
+        info="Steht mit Ihrem Namen im Verlauf." />
+      <Steady>
+        <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ActionButton icon={Undo2} label="Zurück, gut" worded tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()} onClick={() => go(false)} />
+          <ActionButton icon={Ban} label="Zurück, gesperrt" worded height={ACT_H.main} disabled={act.busy || !reason.trim()} onClick={() => go(true)} />
+        </div>
+      </Steady>
       {act.error && <ErrorText msg={act.error} />}
     </Card>
   );

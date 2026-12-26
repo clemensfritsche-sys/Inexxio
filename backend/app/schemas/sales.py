@@ -30,6 +30,11 @@ class ArticleSaleIn(BaseModel):
         "Satz: nur bei einem Teil, was es für den Kunden tut, höchstens 120 Zeichen, z. B. «Leitet den Beton aus der Trommel in die Rinne.»"))
     fits: Optional[str] = Field(None, max_length=160, description=(
         "Passt zu: nur bei einem Teil, Marken und Typen, die in jeder Sprache gleich heissen, z. B. «Liebherr HTM 904, Stetter AM 9»."))
+    weight_kg: Optional[Decimal] = Field(None, gt=0, max_digits=8, decimal_places=3, description=(
+        "Gewicht: ein Stück verpackt in Kilogramm, z. B. 12.5. Mit den Massen ergibt sich der Versand; ohne sie nur «Anfragen»."))
+    length_cm: Optional[int] = Field(None, gt=0, le=2000, description="Länge: ein Stück verpackt, in ganzen Zentimetern, z. B. 145.")
+    width_cm: Optional[int] = Field(None, gt=0, le=2000, description="Breite: ein Stück verpackt, in ganzen Zentimetern, z. B. 40.")
+    height_cm: Optional[int] = Field(None, gt=0, le=2000, description="Höhe: ein Stück verpackt, in ganzen Zentimetern, z. B. 30.")
 
 
 class ArticleSaleOut(BaseModel):
@@ -39,6 +44,13 @@ class ArticleSaleOut(BaseModel):
     price_to: Optional[Decimal] = Field(description="Ende der Preisspanne, CHF inkl. MWST.")
     sentence: Optional[str] = Field(description="Der Satz zum Teil.")
     fits: Optional[str] = Field(description="Wozu das Teil passt.")
+    weight_kg: Optional[Decimal] = Field(description="Gewicht eines Stücks, verpackt, in kg.")
+    length_cm: Optional[int] = Field(description="Länge verpackt, cm.")
+    width_cm: Optional[int] = Field(description="Breite verpackt, cm.")
+    height_cm: Optional[int] = Field(description="Höhe verpackt, cm.")
+    shipped_as: Optional[str] = Field(description="Wie es versendet wird: «Paket», «Sperrgut» oder «Nur abholen»; leer = Masse fehlen.")
+    direct_problem: Optional[str] = Field(description="Warum das Teil nicht direkt bestellbar ist, ohne Schalter und Bestand; leer = es ist es.")
+    free: int = Field(description="So viele Stücke sind frei; direkt bestellen geht ab 2.")
     pictures: dict[str, Optional[int]] = Field(description="Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments.")
     translations: Optional[Wordings] = Field(description="Die übernommenen Übersetzungen des Teils; leer = keine.")
     translated: bool = Field(description="Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche.")

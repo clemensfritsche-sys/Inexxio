@@ -9,6 +9,7 @@
 import Base from '../layouts/Base.astro';
 import InquiryForm from '../components/InquiryForm.astro';
 import Icon from '../components/Icon.astro';
+import PartBuy from '../components/PartBuy.astro';
 import { t } from '../i18n/t.mjs';
 
 const T = t('ui', {
@@ -29,7 +30,7 @@ const T = t('ui', {
   viewIn: 'Bild eingebaut',
 });
 ---
-<Base title={T.partTitle} description={T.partDescription} noindex>
+<Base title={T.partTitle} description={T.partDescription} noindex pay>
   <div class="pd" data-part-page data-on-request={T.onRequest} aria-busy="true">
     <article class="pd__in" data-part>
       <div class="pd__stage">
@@ -48,6 +49,7 @@ const T = t('ui', {
           <div data-fits-row hidden><dt>{T.partFits}</dt><dd data-fits></dd></div>
           <div><dt>{T.partNr}</dt><dd class="tnum" data-number></dd></div>
         </dl>
+        <PartBuy />
         <div class="pd__form" id="anfrage">
           <h2 class="h3">{T.partForm}</h2>
           <p class="pd__help">{T.partHelp}</p>

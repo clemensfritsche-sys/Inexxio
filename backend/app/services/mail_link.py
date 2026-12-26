@@ -116,6 +116,20 @@ def documents(db: Session, link: MailLink) -> list[Document]:
     return rows
 
 
+def papers_about(db: Session, object_id: int, party: int) -> list[tuple[str, Document]]:
+    """Die offenen Dokumente aus Mails zu einem Datensatz, die an genau diese Person gingen – je Dokument sein erster Link
+    (die Seite «Ihre Bestellung»). Vertrauliches steht nie da."""
+    links = (db.query(MailLink).join(MessageParty, MessageParty.message_id == MailLink.message_id)
+             .filter(MessageParty.object_id == object_id, MessageParty.role == "about").order_by(MailLink.id).all())
+    out: dict[int, tuple[str, Document]] = {}
+    for link in links:
+        if person(db, link) == party:
+            for doc in documents(db, link):
+                if doc.viewers is None:
+                    out.setdefault(doc.object_id, (link.token, doc))
+    return list(out.values())
+
+
 def person(db: Session, link: MailLink) -> Optional[int]:
     """►► **Für wen der Link ist** – die eine Person im «An» einer Mail ohne Cc und Bcc; sonst
     niemand Bestimmtes. ◄◄"""

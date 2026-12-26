@@ -108,6 +108,7 @@ class InquiryLineOut(BaseModel):
     text: str = Field(description="Die Bezeichnung.")
     quantity: str = Field("1", description="Die Menge.")
     price: str = Field(description="Netto je Einheit in Franken; leer = der Kunde sah keinen festen Preis.")
+    article: Optional[int] = Field(None, description="Der Artikel, wenn ein Teil gewählt war.")
 
 
 class InquiryDraftOut(BaseModel):
