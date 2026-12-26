@@ -162,7 +162,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | G2 | Seriennummer für den Kunden | die Nummer des Stücks, auf Lieferschein, Schild und im Konto | gebaut | P1, P3 |
 | G3 | Garantie | wie AGB: 12 Monate für Betriebe, 2 Jahre für Private | Vorschlag | N4 |
 | **H** | **Ersatzteile und Schild** | | | |
-| H1 | Adresse am Schild | `inexxio.com/<Nummer>/<sechs Zeichen>`, offen und für immer (Kapitel 4, U112) | gebaut | N1 |
+| H1 | Adresse am Schild | `id.inexxio.com/<Nummer>/<sechs Zeichen>`, offen und für immer (Kapitel 4, U113) | gebaut | N1 |
 | H2 | Wer sieht was | Jeder: Typ, Anleitung, Erklärung, Teile. Besitzer: dazu Prüfungen, Geschichte, Schema. Techniker wie der Besitzer, ohne Preise | gebaut für jeden, Besitzer offen | N1 |
 | H3 | Schild an Bauteilen | ja, an Motor und Greifer; führt direkt zum Teil | gebaut | P3 |
 | H4 | Bestehende Krane | bei jedem Servicebesuch Schild und Fotos | angenommen | P3 |
@@ -289,9 +289,9 @@ Miete und Abo später (C7) | Google Shopping ja, Marktplätze nein (K1, K2).
 | 26.12.2026 | Höchstbetrag (E9) | keiner, auch kein Anruf vor dem Versand (Empfehlung war: ab CHF 2'000 anrufen) | Inhaber |
 | 26.12.2026 | Stufe 2 | bauen: vier Grundlagen, dann der Direktkauf | Inhaber |
 | 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
-| 26.12.2026 | Adresse am Schild (H1) | die Hauptdomain, `id.` entfällt | Inhaber, nach einer Fachrunde (2 zu 1) |
+| 26.12.2026 | Adresse am Schild (H1) | `id.inexxio.com`, wie es die meisten Hersteller machen | Inhaber, nach einer Fachrunde |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U112).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U113).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
@@ -299,7 +299,7 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U112).
 
 **Damit der Direktkauf eingeschaltet werden kann:** ein Teil mit Bild, Preis, Gewicht und Massen und mindestens zwei gezählten Stücken | Ziff. 17 der AGB vom Anwalt gelesen | bei Stripe die Ereignisse `refund.updated` und `refund.failed` am Endpunkt einschalten (`docs/stripe-setup.md`) und TWINT klären | die zwei Versandpreise | ein Testkauf mit echtem Geld. Vor dem 1.1.2027 verkauft die Website nichts direkt, weil unsere Rechnungen dann noch keine MWST tragen.
 
-**Vor dem ersten Schild:** Domain verlängern (Punkt 1), die Überwachung der Adresse einschalten (`infra/README.md`, 2b), ein Musterschild gravieren und draussen scannen. **Vor Google Shopping:** Direktkauf eingeschaltet, Merchant Center eröffnet.
+**Vor dem ersten Schild:** Domain verlängern (Punkt 1), `id.inexxio.com` in Firebase verbinden, die Überwachung der Adresse einschalten (`infra/README.md`, 2b), ein Musterschild gravieren und draussen scannen. **Vor Google Shopping:** Direktkauf eingeschaltet, Merchant Center eröffnet.
 
 1. **Domain sichern:** `inexxio.com` läuft am 3.5.2029 ab. GmbH als Halterin prüfen, auf zehn Jahre verlängern, zwei Personen mit Zugang.
 2. Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.

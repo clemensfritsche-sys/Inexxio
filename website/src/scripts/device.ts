@@ -1,7 +1,7 @@
 /**
  * ►►► Die Geräteseite (pages/geraet) – was der QR am Schild öffnet. ◄◄◄
  *
- * Die Adresse am Schild (`inexxio.com/100000825/K7M2Q9`) liefert dieselbe gebaute Seite aus; Nummer und Code liest dieses Skript
+ * Die Adresse am Schild (`id.inexxio.com/100000825/K7M2Q9`) liefert dieselbe gebaute Seite aus; Nummer und Code liest dieses Skript
  * aus der Adresse. Der Satz zur Sicherheit und das Telefon stehen im Gebauten: sie sind da, auch wenn unser Server schweigt.
  */
 import { devicePath, deviceRef, partMoney } from '../lib/parts.mjs';
@@ -18,13 +18,14 @@ interface Device {
 const FIRST = 6;
 const spaced = (n: number | string) => String(n).replace(/(\d{3})(?=\d)/g, '$1 ');
 
-/** Vom Schild her: in die Sprache des Handys – `true`: die Seite lädt neu. */
+/** Vom Schild her: auf die Hauptadresse und in die Sprache des Handys – `true`: die Seite lädt neu. */
 function settle(root: HTMLElement): boolean {
   const { number, code, scanned } = devicePath(location.pathname);
-  if (!scanned) return false;
+  const host = location.host.replace(/^id\./, '');
+  if (!scanned && host === location.host) return false;
   const paths = JSON.parse(root.dataset.paths ?? '{}') as Record<string, string>;
   const page = paths[navigator.language.slice(0, 2)] ?? paths.de;
-  location.replace(`${page}${number ? `/${number}` : ''}${code ? `/${code}` : ''}${location.hash}`);
+  location.replace(`${location.protocol}//${host}${page}${number ? `/${number}` : ''}${code ? `/${code}` : ''}${location.hash}`);
   return true;
 }
 
