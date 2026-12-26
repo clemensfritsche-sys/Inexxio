@@ -1,6 +1,6 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 13 vom 26.12.2026 | Runden 1 bis 4 und 8 **entschieden**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Kopfstatus:** Fassung 14 vom 26.12.2026 | Runden 1 bis 4 und 8 **entschieden**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
 > **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
@@ -233,7 +233,15 @@ dafür **keine Sonderlogik**; geprüft von Treuhand, ERP und Betrieb: es geht mi
 Bekannte Grenzen: Auf dem Papier «Inventar» stehen solche Stücke ohne Betrag unter «Lager», ohne Vermerk, wem sie gehören
 (`services/year_paper`); die Auftragsrechnung zeigt sie als Lücke «ohne Preis»; eine Liste «verkaufte Stücke dieses Lieferanten im
 Monat» gibt es nicht (die Daten sind da). Beides steht im Backlog, gebaut wird es erst auf ein Wort des Inhabers.
-Offen beim Inhaber: mit dem Verkäufer klären, ob die Hälfte vor oder nach MWST gilt, dazu Material, Rückgabe, Versicherung, Dauer.
+
+**Die Regel für die Hälfte** (Inhaber überliess sie den Fachleuten, 26.12.2026): die Hälfte des **dem Kunden verrechneten Teilepreises ohne
+MWST**, nach Rabatt, ohne Versand und Arbeit, ohne Abzug von Kartengebühren. Ist der Verkäufer MWST-pflichtig, kommt seine MWST dazu (für uns
+Vorsteuer). Nur so teilt sich der Erlös in jedem Fall gleich. Beispiel CHF 480 inkl. MWST: netto 444.03, je Seite 222.02. Eine Grenze für
+Rabatte gibt es bewusst nicht (C9: jeder mit Zugang), der Rabatt trifft beide gleich.
+**Vom Inhaber entschieden:** Formrohre und Metallwaren gehören dazu | bei Rückgabe und Garantie kommt die Hälfte zurück, abgezogen in der
+nächsten Abrechnung | es gilt, solange wir von ihm Teile beziehen.
+**Noch offen:** das Einverständnis des Verkäufers, schriftlich | ob er 2027 MWST-pflichtig ist | ob unsere Sachversicherung fremde Ware deckt und
+die Summe reicht (die Offerte nennt «Bewegliche Sachen», sagt aber nichts zu fremdem Eigentum).
 
 ### Die weiteren Runden
 
