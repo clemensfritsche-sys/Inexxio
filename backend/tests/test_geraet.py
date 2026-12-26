@@ -14,7 +14,7 @@ from starlette.datastructures import Headers
 from app.domain import tag
 from app.domain.errors import Conflict, Invalid, NotFound, TooMany
 from app.models import Message, WebOrder
-from app.services import (assets, conformity, device, documents, feed, fields, inquiry, pieces, plates, sales, shop, sites, visitor, web_orders)
+from app.services import (assets, conformity, device, documents, feed, fields, inquiry, pieces, plates, qrbill, sales, shop, sites, visitor, web_orders)
 from app.services.inventory import Inventory
 from tests.factories import document, fill_conformity, new_firm, party
 from tests.test_e12_womit import PART, _article, _done, _order, bar, db, staff  # noqa: F401
@@ -187,9 +187,15 @@ def test_a_type_plate_only_for_what_we_built_and_only_with_recorded_values(db, s
 
 def test_label_and_plate_carry_the_same_address(db, staff):
     p = _piece(db, staff)
-    url = pieces.tag_url(p).upper()
+    url = pieces.tag_url(p)
     assert url.endswith(f"/{p.object_id}/{p.tag_code}")
     assert all(f'aria-label="{url}"' in x for x in (plates.label_html(db, p), plates.plate_html(db, p, "component")))
+
+
+def test_the_code_keeps_the_domain_lower_case_and_stays_small():
+    """Android vergleicht die Domain buchstabengenau. Fehlerform: alles gross (öffnet nicht überall) oder alles klein (33 Felder)."""
+    svg = qrbill.plain_svg("https://inexxio.com/", "100000825", "/K7M2Q9", error="q")
+    assert 'aria-label="https://inexxio.com/100000825/K7M2Q9"' in svg and 'viewBox="-4 -4 37 37"' in svg
 
 
 # ── Eigentum anderer ────────────────────────────────────────────────────────────────────────────────

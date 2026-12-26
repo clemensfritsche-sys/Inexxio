@@ -62,8 +62,11 @@ def plate_problem(db: Session, found: Piece, kind: str) -> Optional[str]:
 
 
 def _code(db: Session, found: Piece) -> str:
-    # Grossbuchstaben brauchen im QR weniger Felder, die Felder werden grösser; die Adresse ist dieselbe.
-    return qrbill.plain_svg(pieces.tag_url(found).upper(), error="q")
+    # Die Domain bleibt klein geschrieben: Android vergleicht sie buchstabengenau. Nummer und Zeichen sind eigene Teile, so
+    # bleibt der Code gleich klein wie ganz in Grossbuchstaben.
+    number = objects.obj_nr(found.object_id)
+    host, _, code = pieces.tag_url(found).partition(number)
+    return qrbill.plain_svg(host, number, code, error="q")
 
 
 def _mark(found: Piece) -> str:

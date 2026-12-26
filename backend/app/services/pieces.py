@@ -26,7 +26,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
-from ..core.config import get_settings
 from ..domain import competences as comp
 from ..domain import finish as dfin
 from ..domain import piece as dp
@@ -643,10 +642,9 @@ def owner_problem(db: Session, found: Piece) -> Optional[str]:
 
 
 def tag_url(found: Piece) -> str:
-    """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (H1). ◄◄ In der Produktion
-    die kurze Adresse ``id.``, auf der Testumgebung ihre eigene: ein Testschild öffnet nie ein echtes Gerät."""
-    host = get_settings().tag_base_url or sites.website_url()
-    return f"{host}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
+    """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (U112): die Hauptdomain, in
+    der Testumgebung ihre eigene (ein Testschild öffnet nie ein echtes Gerät). Sie steht auf Metall: infra/README.md."""
+    return f"{sites.website_url()}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
 
 
 def set_owner(db: Session, actor: UserProfile, found: Piece, raw: Optional[int]) -> Piece:

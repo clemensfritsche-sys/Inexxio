@@ -55,7 +55,7 @@
   `owner_problem`: nicht bei Kundenware, Gekauftem, einer Anlage, Verschrottetem). Es ist frei, kaufbar und verbaubar, zählt aber nicht zum
   Bestand; im Inventar steht es mit Namen und ohne Wert. Es gilt, was heute dort steht, auch für einen früheren Stichtag;
 - **Schild und Geräteseite** (Produkte, Stufe 3): jedes Stück hat sechs feste Zeichen (`pieces.tag_code`, `domain/tag`, nie geändert, ohne
-  verwechselbare Zeichen). Der QR auf Etikett und Schild ist `pieces.tag_url`; das ERP liest daraus die Nummer. `services/plates` druckt vier Schilder in
+  verwechselbare Zeichen). Der QR auf Etikett und Schild ist `pieces.tag_url` (Hauptdomain, U112; `infra/README.md` «Diese Adresse steht auf Metall»); das ERP liest daraus die Nummer. `services/plates` druckt vier Schilder in
   wahrer Grösse (Maschine 120 × 80, Greifer 90 × 50, Bauteil 50 × 25, Betreut 70 × 40 mm). Ein Typenschild gibt es nur für selbst Gebautes
   und nur mit bestätigten Angaben aus der Mappe; fehlt etwas, steht der Satz statt des Knopfs. Die Anleitung liegt im Feld `device.manual` am
   Stück, sonst in der Mappe, sonst am Artikel. Öffentliche Seite: `docs/stand/website.md`;

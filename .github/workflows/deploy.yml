@@ -21,7 +21,6 @@ on:
       sql_instance:      { type: string, required: true }
       site_url:          { type: string, required: true }    # Hosting-Adresse, auch API (same origin)
       # Die Adresse im QR auf Schild und Etikett. Leer = site_url. Erst setzen, wenn die Domain mit Firebase verbunden ist.
-      tag_url:           { type: string, default: '' }
       site_mode:         { type: string, default: preview }  # preview | live (website/START.md)
       app_env:           { type: string, required: true }    # development | production
       min_instances:     { type: number, default: 0 }
@@ -253,7 +252,7 @@ jobs:
       # einen öffentlichen Dienst weiter; wer etwas darf, prüft das Backend bei jeder Anfrage.
       - name: Deploy to Cloud Run
         run: |
-          vars="APP_ENV=${{ inputs.app_env }},FRONTEND_BASE_URL=${{ inputs.site_url }},FILES_BUCKET=${{ inputs.gcp_project }}-files,WEB_WORKERS=${{ inputs.web_workers }},TAG_BASE_URL=${{ inputs.tag_url }}"
+          vars="APP_ENV=${{ inputs.app_env }},FRONTEND_BASE_URL=${{ inputs.site_url }},FILES_BUCKET=${{ inputs.gcp_project }}-files,WEB_WORKERS=${{ inputs.web_workers }}"
           # Der Takt (backend/app/core/oidc.py): wer ihn rufen darf – kein Geheimnis.
           vars="$vars,TICK_SERVICE_ACCOUNT=inexxio-tick@${{ inputs.gcp_project }}.iam.gserviceaccount.com,TICK_AUDIENCE=inexxio-tick-${{ inputs.env_name }}"
           # Gmail meldet neue Mails selbst (backend/app/services/mailbox.watch) – das Thema;
@@ -397,6 +396,12 @@ jobs:
 
       - name: Deploy to Firebase Hosting
         run: firebase deploy --only hosting --project "${{ inputs.gcp_project }}" --non-interactive
+
+      # Diese Adresse steht auf Metall (infra/README.md): sie muss nach jedem Deploy die Geräteseite öffnen.
+      - name: Öffnet die Adresse vom Schild die Geräteseite?
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "${{ inputs.site_url }}/100000825/K7M2Q9" -o schild.html
+          grep -q data-device-page schild.html || { echo "::error::${{ inputs.site_url }}/<Nummer>/<Zeichen> öffnet nicht mehr die Geräteseite – jedes montierte Schild führt ins Leere."; exit 1; }
 
       - name: IndexNow – geänderte Seiten melden
         if: ${{ inputs.env_name == 'prod' }}

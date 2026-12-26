@@ -92,7 +92,7 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
   Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
 
-- **Schild:** `id.inexxio.com` in Firebase verbinden, dann `tag_url` in `deploy-prod.yml` einkommentieren. Bis dahin steht im QR `inexxio.com/…`, beides bleibt gültig.
+- **Schild:** vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
 - **Google Shopping** nennt als Marke immer INEXXIO: bei Zukaufteilen stimmt das nicht. Vor dem Anmelden im Merchant Center ein Feld «Marke» am Artikel.
 - **Inventar** liest «Gehört» von heute, auch für den 31.12.: wechselt es nach Neujahr, gilt am Stichtag das Neue.
 - **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der

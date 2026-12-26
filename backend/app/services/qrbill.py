@@ -122,10 +122,12 @@ def svg(text: str) -> str:
     )
 
 
-def plain_svg(text: str, error: str = "m") -> str:
+def plain_svg(*parts: str, error: str = "m") -> str:
     """Ein gewöhnlicher QR-Code als SVG (ohne Schweizerkreuz) – für Etiketten (E8), mit der Ruhezone von 4 Feldern, die der Standard
-    verlangt. ``error``: die Fehlerkorrektur, «q» für Schilder, die verkratzen."""
-    matrix = [list(row) for row in segno.make(text, error=error, boost_error=False).matrix]
+    verlangt. ``error``: die Fehlerkorrektur, «q» für Schilder, die verkratzen. Mehrere Teile ergeben denselben Text, jeder in der
+    kürzesten Schreibweise (Ziffern, Grossbuchstaben): weniger und damit grössere Felder."""
+    text = "".join(parts)
+    matrix = [list(row) for row in segno.make(list(parts), error=error, boost_error=False).matrix]
     n = len(matrix)
     dots = " ".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(matrix) for x, on in enumerate(row) if on)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n + 8} {n + 8}" shape-rendering="crispEdges" '

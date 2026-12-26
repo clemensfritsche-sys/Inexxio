@@ -36,6 +36,13 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
   Pflicht-Secret oder ist die Liste nicht lesbar, wird der Deploy rot.
 - **Bilder des Backends**: Artifact Registry `europe-west6-docker.pkg.dev/<projekt>/<repo>`.
 
+## Diese Adresse steht auf Metall
+`https://inexxio.com/<neun Ziffern>/<sechs Zeichen>` ist auf Schilder graviert, die zwanzig Jahre und länger halten (U112). Darum:
+- **Domain und DNS bleiben bei der GmbH**, auch wenn jemand anderes die Website baut. Läuft `inexxio.com` ab, führen alle Schilder ins Leere.
+- **Jede künftige Website öffnet unter `/` + neun Ziffern die Geräteseite** (heute eine Regel in `firebase.json`). Der Deploy prüft es.
+- **Kann eine neue Website das nicht** (Baukasten, Shop): sie zieht auf `www.inexxio.com`, und `inexxio.com` wird eine kleine Weiterleitung – neun Ziffern zur
+  Geräteseite, alles andere zu `www`. Kein Schild ändert sich, aber es ist ein Umzug mit Folgen für Google und Links: vorher einplanen.
+
 ## Der Ablauf
 
 1. **Das Gate** (`quality.yml`) – auch auf jedem Push eines Feature-Branches und jedem Pull
@@ -96,6 +103,13 @@ gcloud monitoring uptime create inexxio-health --project $P \
   --path=/health --protocol=https --period=5
 #   Mail bei Ausfall: Console → Monitoring → Uptime checks → «inexxio-health» →
 #   «Create alert» → Benachrichtigung per E-Mail.
+
+# 2b · Die Adresse vom Schild (nur Prod, vor dem ersten Metallschild): meldet auch einen Umbau der Website, der sie vergisst.
+#      Danach dieselbe Mail bei Ausfall einrichten wie bei 2.
+gcloud monitoring uptime create inexxio-schild --project inexxio-prod \
+  --resource-type=uptime-url --resource-labels=host=inexxio.com,project_id=inexxio-prod \
+  --path=/100000825/K7M2Q9 --protocol=https --period=15 \
+  --matcher-type=contains-string --matcher-content=data-device-page
 
 # 3 · Prod: tägliche Sicherung + Wiederherstellung auf die Minute (vor dem Go-live)
 gcloud sql instances patch inexxio-prod-db --project inexxio-prod \
