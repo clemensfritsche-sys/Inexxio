@@ -43,19 +43,22 @@ interface Props {
   /** Ratgeber-Artikel: Open Graph als «article» mit Datum. */
   article?: { published: string; updated: string };
   noindex?: boolean;
+  /** EINE gebaute Seite für viele Adressen, ein Skript füllt sie (/produkte): in der Suche, aber nicht in der Sitemap; die Adresse
+      (canonical) setzt das Skript (scripts/part-index.ts). Google liest ein `noindex` im Gebauten und führt das Skript dann nicht aus. */
+  filled?: boolean;
   /** Auf dieser Seite öffnet sich das Zahlfeld (Stripe): nur hier sind sein Skript und sein Rahmen erlaubt. */
   pay?: boolean;
   /** Die Seite beginnt mit einer dunklen Bühne: der Kopf liegt durchsichtig darüber. */
   stage?: boolean;
 }
 
-const { title, titleFull, description, crumbs = [], og = 'default', jsonLd = [], article, noindex = false, pay = false, stage = false } = Astro.props;
+const { title, titleFull, description, crumbs = [], og = 'default', jsonLd = [], article, noindex = false, filled = false, pay = false, stage = false } = Astro.props;
 const mode = siteMode();
 const siteUrl = (Astro.site?.href ?? '').replace(/\/$/, '');
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/$/, '') || '/';
 
 // Jede Seite steht in der EINEN Liste (Sitemap, llms.txt) – oder trägt ausdrücklich noindex.
-if (!noindex && !isListed(path)) {
+if (!noindex && !filled && !isListed(path)) {
   throw new Error(`Seite «${path}» fehlt in src/lib/pages.ts – dort eintragen (Sitemap, llms.txt) oder mit noindex kennzeichnen.`);
 }
 if (noindex && isListed(path)) {
@@ -64,6 +67,7 @@ if (noindex && isListed(path)) {
 const canonical = abs(siteUrl, path);
 const fullTitle = plain(titleFull ?? `${title} | ${site.brand.name}`);
 const desc = plain(description);
+const open = filled && mode === 'live' && currentLang().status === 'live';
 const ogImage = `${siteUrl}/${ogPath(og)}`;
 const indexable = mode === 'live' && !noindex && currentLang().status === 'live';
 
@@ -71,14 +75,14 @@ const indexable = mode === 'live' && !noindex && currentLang().status === 'live'
 // ohne noindex, Sprache freigegeben in src/config/languages.mjs); sonst wäre es ein Widerspruch.
 const lang = currentLang();
 const T = t('ui', { skip: 'Zum Inhalt springen' });
-const alternates = !indexable ? [] : publishedLanguages()
+const alternates = !indexable || filled ? [] : publishedLanguages()
   .map((l) => ({ l, p: localPath(path, l.code) }))
   .filter((x) => x.p)
   .map(({ l, p }) => ({ hreflang: l.locale, href: abs(siteUrl, p!) }));
 const xDefault = alternates.length > 1 ? abs(siteUrl, path) : undefined;
 
 // Die Seite selbst (WebPage) mit ihrem Stand aus src/lib/pages.ts – derselbe wie `lastmod` der Sitemap.
-const entry = noindex ? undefined : pageOf(path);
+const entry = noindex || filled ? undefined : pageOf(path);
 const pageNode = webPage(siteUrl, {
   path, name: fullTitle, description: desc, updated: entry?.updated, type: entry?.type, breadcrumb: crumbs.length > 0, image: ogImage,
 });
@@ -106,14 +110,14 @@ const csp = [
 ].join('; ');
 ---
 <!doctype html>
-<html lang={lang.locale} data-site>
+<html lang={lang.locale} data-site data-filled={open ? canonical : undefined}>
   <head>
     <meta charset="utf-8" />
     {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={desc} />
-    <link rel="canonical" href={canonical} />
+    {!open && <link rel="canonical" href={canonical} />}
     {alternates.length > 1 && alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
     {xDefault && <link rel="alternate" hreflang="x-default" href={xDefault} />}
     <meta name="robots" content={indexable ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, nofollow'} />
@@ -136,7 +140,7 @@ const csp = [
     <meta property="og:site_name" content={site.brand.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={desc} />
-    <meta property="og:url" content={canonical} />
+    {!open && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -145,7 +149,7 @@ const csp = [
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content={ogImage} />
-    <script type="application/ld+json" is:inline set:html={graph(nodes)} />
+    {!open && <script type="application/ld+json" is:inline set:html={graph(nodes)} />}
   </head>
   <body data-contact={builtContact}>
     <a class="skip-link" href="#inhalt">{T.skip}</a>

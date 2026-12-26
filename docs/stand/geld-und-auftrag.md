@@ -170,7 +170,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 
 - Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**:
   Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem`
-  ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –;
+  ↔ `assert_fee`, `cancellations.fee_kind`); zur Vergütung kommt auf Wunsch die Entschädigung als zweite Zeile ohne MWST auf dieselbe Rechnung
+  (`fee.damages`, AGB 12.2; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –;
 - eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf
   ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag
   aus `reminders.open_after_credit`);

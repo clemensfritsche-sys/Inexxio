@@ -20,6 +20,8 @@ on:
       service:           { type: string, required: true }    # Cloud-Run-Dienst
       sql_instance:      { type: string, required: true }
       site_url:          { type: string, required: true }    # Hosting-Adresse, auch API (same origin)
+      # Die Adresse im QR auf Schild und Etikett. Leer = site_url. Erst setzen, wenn die Domain mit Firebase verbunden ist.
+      tag_url:           { type: string, default: '' }
       site_mode:         { type: string, default: preview }  # preview | live (website/START.md)
       app_env:           { type: string, required: true }    # development | production
       min_instances:     { type: number, default: 0 }
@@ -251,7 +253,7 @@ jobs:
       # einen öffentlichen Dienst weiter; wer etwas darf, prüft das Backend bei jeder Anfrage.
       - name: Deploy to Cloud Run
         run: |
-          vars="APP_ENV=${{ inputs.app_env }},FRONTEND_BASE_URL=${{ inputs.site_url }},FILES_BUCKET=${{ inputs.gcp_project }}-files,WEB_WORKERS=${{ inputs.web_workers }}"
+          vars="APP_ENV=${{ inputs.app_env }},FRONTEND_BASE_URL=${{ inputs.site_url }},FILES_BUCKET=${{ inputs.gcp_project }}-files,WEB_WORKERS=${{ inputs.web_workers }},TAG_BASE_URL=${{ inputs.tag_url }}"
           # Der Takt (backend/app/core/oidc.py): wer ihn rufen darf – kein Geheimnis.
           vars="$vars,TICK_SERVICE_ACCOUNT=inexxio-tick@${{ inputs.gcp_project }}.iam.gserviceaccount.com,TICK_AUDIENCE=inexxio-tick-${{ inputs.env_name }}"
           # Gmail meldet neue Mails selbst (backend/app/services/mailbox.watch) – das Thema;

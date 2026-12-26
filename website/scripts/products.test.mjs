@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { francs, isCustom, pictureOf, spanOf } from '../src/lib/choice.mjs';
-import { partMoney, partNumber } from '../src/lib/parts.mjs';
+import { deviceOf, devicePath, deviceRef, partMoney, partNumber } from '../src/lib/parts.mjs';
 import { places, products } from '../src/config/products.mjs';
 
 const { words, ...all } = products;
@@ -78,12 +78,34 @@ test('Teile: Preis und Nummer aus der Adresse', () => {
   assert.equal(partNumber('/produkte/rinne-1234'), 0);
 });
 
-test('jede Sprache leitet die Adressen der Teile auf ihre Produktseite', async () => {
+test('jede Sprache leitet die Adressen der Teile und Geräte auf ihre Seite', async () => {
   const { readFileSync } = await import('node:fs');
   const { hosting } = JSON.parse(readFileSync('../firebase.json', 'utf8'));
   const { languages, SOURCE } = await import('../src/config/languages.mjs');
   for (const l of languages.filter((x) => x.status !== 'planned')) {
-    const base = l.code === SOURCE ? '/produkte' : JSON.parse(readFileSync(`src/i18n/${l.code}/pfade.json`, 'utf8'))['/produkte'];
-    assert.ok(hosting.rewrites.some((r) => r.source === `${base}/**` && r.destination === `${base}.html`), `${l.code}: ${base}`);
+    for (const page of ['/produkte', '/geraet']) {
+      const base = l.code === SOURCE ? page : JSON.parse(readFileSync(`src/i18n/${l.code}/pfade.json`, 'utf8'))[page];
+      assert.ok(hosting.rewrites.some((r) => r.source === `${base}/**` && r.destination === `${base}.html`), `${l.code}: ${base}`);
+    }
   }
+});
+
+test('Schild: Nummer und Code, wie sie jemand tippt oder scannt', () => {
+  assert.equal(deviceRef('100 000 825', 'k7m-2q9'), '100000825-K7M2Q9');
+  for (const [n, c] of [['100000825', 'K7M2Q'], ['100000825', 'K7M2QO'], ['10000082', 'K7M2Q9'], ['', '']]) assert.equal(deviceRef(n, c), '');
+  assert.equal(deviceOf('?geraet=100000825-K7M2Q9'), '100000825-K7M2Q9');
+  assert.equal(deviceOf('?geraet=<script>'), '');
+  assert.deepEqual(devicePath('/100000825/K7M2Q9'), { number: '100000825', code: 'K7M2Q9', scanned: true });
+  assert.deepEqual(devicePath('/fr/appareil/100000825/K7M2Q9/'), { number: '100000825', code: 'K7M2Q9', scanned: false });
+  assert.deepEqual(devicePath('/geraet'), { number: '', code: '', scanned: false });
+});
+
+test('die Adresse am Schild führt auf die Geräteseite – für immer, und sonst keine', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { hosting } = JSON.parse(readFileSync('../firebase.json', 'utf8'));
+  const { pattern, destination } = hosting.rewrites.filter((r) => r.regex).map((r) => ({ pattern: new RegExp(r.regex), destination: r.destination }))[0];
+  assert.equal(destination, '/geraet.html');
+  for (const good of ['/100000825', '/100000825/K7M2Q9', '/100000825/K7M2Q9/']) assert.ok(pattern.test(good), good);
+  for (const bad of ['/1000008250/K7M2Q9', '/010000825/K7M2Q9', '/erp/100000825', '/en/100000825']) assert.ok(!pattern.test(bad), bad);
+  assert.ok(!hosting.redirects.some((r) => new RegExp(r.regex.replace('(?i)', ''), 'i').test('/100000825/K7M2Q9')), 'keine Weiterleitung davor');
 });

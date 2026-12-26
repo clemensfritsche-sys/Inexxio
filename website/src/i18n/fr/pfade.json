@@ -20,5 +20,6 @@
   "/newsletter/bestaetigt": "/fr/newsletter/confirme",
   "/newsletter/abgemeldet": "/fr/newsletter/desinscrit",
   "/produkte": "/fr/produits",
-  "/bestellung": "/fr/commande"
+  "/bestellung": "/fr/commande",
+  "/geraet": "/fr/appareil"
 }

@@ -105,7 +105,7 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
 
 #: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6). ``updated_at`` läuft mit;
 #:    jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
-CHANGEABLE = {"pieces": ("designation", "updated_at")}
+CHANGEABLE = {"pieces": ("designation", "owner_object_id", "updated_at")}
 
 
 def append_only_sql() -> str:

@@ -39,6 +39,7 @@
   "Die Ware geht spätestens am {day} hinaus.": "Your goods will be sent by {day} at the latest.",
   "Es gelten unsere AGB: {url}": "Our Terms apply: {url}",
   "Storniert – Bestellung {nr}": "Cancelled – order {nr}",
+  "für Gerät {nr}": "for device {nr}",
   "Ihre Bestellung {nr} ist storniert.": "Your order {nr} is cancelled.",
   "Wir erstatten CHF {amount} auf demselben Weg, wie Sie bezahlt haben.": "We will refund CHF {amount} the same way you paid.",
   "Unterwegs – Bestellung {nr}": "On its way – order {nr}",

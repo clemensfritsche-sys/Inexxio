@@ -191,6 +191,15 @@
             "value": "public, max-age=86400, stale-while-revalidate=604800"
           }
         ]
+      },
+      {
+        "source": "/api/v1/public/device/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "private, no-store"
+          }
+        ]
       }
     ],
     "rewrites": [
@@ -216,6 +225,13 @@
         }
       },
       {
+        "source": "/feeds/**",
+        "run": {
+          "serviceId": "inexxio-backend-dev",
+          "region": "europe-west6"
+        }
+      },
+      {
         "source": "/produkte/**",
         "destination": "/produkte.html"
       },
@@ -230,6 +246,26 @@
       {
         "source": "/it/prodotti/**",
         "destination": "/it/prodotti.html"
+      },
+      {
+        "regex": "^/[1-9][0-9]{8}(?:/.*)?$",
+        "destination": "/geraet.html"
+      },
+      {
+        "source": "/geraet/**",
+        "destination": "/geraet.html"
+      },
+      {
+        "source": "/fr/appareil/**",
+        "destination": "/fr/appareil.html"
+      },
+      {
+        "source": "/en/device/**",
+        "destination": "/en/device.html"
+      },
+      {
+        "source": "/it/apparecchio/**",
+        "destination": "/it/apparecchio.html"
       }
     ]
   }

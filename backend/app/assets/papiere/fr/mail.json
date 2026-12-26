@@ -39,6 +39,7 @@
   "Die Ware geht spätestens am {day} hinaus.": "La marchandise part au plus tard le {day}.",
   "Es gelten unsere AGB: {url}": "Nos CG s’appliquent : {url}",
   "Storniert – Bestellung {nr}": "Annulée – commande {nr}",
+  "für Gerät {nr}": "pour l’appareil {nr}",
   "Ihre Bestellung {nr} ist storniert.": "Votre commande {nr} est annulée.",
   "Wir erstatten CHF {amount} auf demselben Weg, wie Sie bezahlt haben.": "Nous vous remboursons CHF {amount} par le même moyen de paiement.",
   "Unterwegs – Bestellung {nr}": "En route – commande {nr}",

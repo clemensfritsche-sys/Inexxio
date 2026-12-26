@@ -22,7 +22,7 @@ from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .routers import (
-    access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
+    access, admin, articles, assistant, attachments, auth, communication, contact, device, dictation, documents, erp, feed, legal,
     health, history, internal, mail_rest, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
     public_documents, sales, shop, site_stats, spam, tasks, templates, timekeeping,
@@ -394,6 +394,8 @@ app.include_router(sales.router)
 app.include_router(sales.public_router)
 app.include_router(shop.router)
 app.include_router(shop.public_router)
+app.include_router(device.router)
+app.include_router(feed.router)
 app.include_router(pieces.router)
 app.include_router(steps.router)
 app.include_router(planning.router)

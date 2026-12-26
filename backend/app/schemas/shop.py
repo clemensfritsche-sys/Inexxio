@@ -85,6 +85,8 @@ class BuyIn(BaseModel):
     total: Decimal = Field(gt=0, max_digits=14, decimal_places=2, description=(
         "Das Total in CHF inkl. MWST und Versand, das die Seite zeigte – stimmt es nicht mehr, wird abgewiesen."))
     lang: str = Field("de", max_length=2, description="Die Sprache der Seite: de, fr, en oder it.")
+    device: Optional[str] = Field(None, max_length=20, description=(
+        "Für welches Gerät: Nummer und Code vom Schild, z. B. «100000825-K7M2Q9»; leer = keines."))
     before: Optional[str] = Field(None, max_length=64, description="Der Schlüssel der vorigen Bestellung im selben Fenster: ihr Zahlfeld geht zu.")
 
 

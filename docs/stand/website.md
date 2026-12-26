@@ -160,8 +160,20 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   das ERP bleibt deutsch.
   Französisch, Englisch, Italienisch: `live` (gegengelesen und freigegeben November 2026; hreflang
   nur auf indexierten Seiten, die Organisation ist im JSON-LD EINE für alle Sprachen).
+- **Die Geräteseite** (`/geraet`, `scripts/device.ts`, `services/device`): was der QR am Schild öffnet, `/<Nummer>/<sechs Zeichen>`, von Firebase
+  ohne Weiterleitung ausgeliefert (`firebase.json`); wer scannt, landet in der Sprache des Handys. Der Satz zur Sicherheit und das Telefon stehen im
+  Gebauten und brauchen keinen Server. Darunter Teile, Anleitung, Konformitätserklärung (nur unterschrieben), Bild und 3D, Foto schicken.
+  **Nie** Kunde, Ort oder Bezeichnung des Stücks. Falscher Code und unbekannte Nummer klingen gleich; gebremst wird nur, wer falsch rät
+  (`visitor`). `noindex`, nicht gezählt, Antwort `no-store`. Die Teile (`device.parts_of`) sind, was im Stück verbaut ist, sonst in einem Zwilling desselben
+  Artikels, dazu früher Bestelltes, nur was auf der Website steht. Anfrage und Bestellung tragen das Gerät mit (`web_orders.device_object_id`).
+- **3D am Teil und am Gerät**: am Artikel rechnet das ERP aus dem STEP der gültigen Fassung eine grobe Hülle (GLB, höchstens 1.5 MB,
+  `lib/model.toWebModel`), ein Mensch sieht sie an und gibt sie frei. Das STEP geht nie hinaus. three.js lädt erst beim Tippen.
+- **Jedes Teil steht einzeln bei Google** (Base `filled`): gebaut ist eine Seite, `scripts/part-index.ts` setzt Adresse und Produktangaben und nimmt
+  heraus, was es nicht gibt; robots.txt lässt dafür `site.openApi` offen. **Google Shopping** liest `/feeds/google-<sprache>.xml` (`services/feed`): nur, was
+  gerade direkt bestellbar ist und versendet wird; ohne eingeschalteten Direktkauf leer. **Euro**: ein Preis ohne MWST am Artikel steht als zweite Zeile,
+  Vorschlag zum Monatskurs, bestellt wird in Euro per Anfrage.
 - **Suchmaschinen – eine Regel: was nicht in den Index soll, trägt `noindex`; robots.txt sperrt nur
-  `/api/`** (eine gesperrte Seite kann Google nicht lesen, also auch ihr `noindex` nicht). Produktion
+  `/api/`** ohne die Teile (eine gesperrte Seite kann Google nicht lesen, also auch ihr `noindex` nicht). Produktion
   `live` (indexierbar, Sitemap); Staging ganz `noindex` (X-Robots-Tag auf jeder Antwort, Meta auf jeder
   Seite). Der Kundenbereich (`/erp`, `/konto`, `/login`, `/abmelden`, `/dokument`, `site.noindexPages`)
   trägt überall den Kopf `noindex` (`firebase.json`, Wächter `seo.test.mjs`, `check-site`).

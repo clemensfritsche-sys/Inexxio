@@ -868,13 +868,13 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int] = 
 
 
 def counting(db: Session, actor: UserProfile, object_id: int, year: int) -> tuple[str, bytes]:
-    """►► **Die Zählliste**: was laut ERP im Lager ist, mit einer leeren Spalte «Gezählt». ◄◄"""
+    """►► **Die Zählliste**: was laut ERP im Lager ist, auch was anderen gehört, mit einer leeren Spalte «Gezählt». ◄◄"""
     from . import vat_package
     policy.require(actor, "costs")
     y = Year(db, sites.require_own(db, object_id), year)
-    raw = vat_package.table(["Stück", "Artikel", "Name", "Los", "Laut ERP", "Einheit", "Wert CHF", "Gezählt", "Bemerkung"], [
+    raw = vat_package.table(["Stück", "Artikel", "Name", "Los", "Laut ERP", "Einheit", "Wert CHF", "Gehört", "Gezählt", "Bemerkung"], [
         [objects.obj_nr(i.object_id), objects.obj_nr(i.article), i.name, i.lot, f"{i.rest.normalize():f}", i.unit,
-         None if i.value is None else f"{i.value:.2f}", None, None] for i in y.inventory.stock])
+         None if i.value is None else f"{i.value:.2f}", i.owner or None, None, None] for i in [*y.inventory.stock, *y.inventory.foreign]])
     return f"Zaehlliste-{year}-{objects.obj_nr(y.nr)}.csv", raw
 
 

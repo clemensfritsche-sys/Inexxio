@@ -327,6 +327,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const [withFee, setWithFee] = useState('none');
   const [text, setText] = useState('Stornogebühr');
   const [net, setNet] = useState('');
+  const [damages, setDamages] = useState('');
   const [kind, setKind] = useState<FeeKind | ''>('');
   const [code, setCode] = useState('');
   const [reference, setReference] = useState(money.reference ?? '');
@@ -337,7 +338,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const body: CancelIn = { reason: reason.trim(),
     fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
       tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null,
-      reference: reference.trim() || null } : null };
+      damages: kind === 'remuneration' ? damages.trim() || null : null, reference: reference.trim() || null } : null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht storniert.'));
   const at = (f: string) => (refusal?.field === f || refusal?.field === `fee.${f}` ? refusal.msg : null);
   const look = async () => {
@@ -385,6 +386,11 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
               {at('tax_code') && <ErrorText msg={at('tax_code') ?? ''} />}
             </div>
           )}
+          {kind === 'remuneration' && (
+            <Field name="fee_damages" label="Dazu Annullierungsentschädigung netto" value={damages} onChange={setDamages} decimals={2} currency={money.currency}
+              info="Freiwillig, ohne MWST: nach unseren AGB (Ziffer 12.2) 10 % vom Nettopreis der Leistung, die wir nicht mehr ausführen. Zusammen nie mehr als der vereinbarte Preis."
+              error={at('damages')} />
+          )}
           <ReferenceField value={reference} onChange={setReference} />
         </>
       )}
@@ -394,7 +400,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
           onMail={papered && mail ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
       {!reason.trim() && <div><BackButton onClick={onDone} /></div>}
-      {refusal && !['reason', 'fee.text', 'fee.net', 'fee.kind', 'fee.tax_code', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['reason', 'fee.text', 'fee.net', 'fee.kind', 'fee.tax_code', 'fee.damages', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {papers !== null && (papers.length
         ? <PreviewSheet word={PAPER_WORDS.cancel} html={papers} onClose={() => setPapers(null)} />
         : <Quiet>Der Storno stellt kein Papier – es gibt nichts gutzuschreiben.</Quiet>)}

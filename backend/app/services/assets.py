@@ -91,7 +91,7 @@ def problem(db: Session, found: Piece) -> Optional[str]:
     s = pieces.seen(db, found)
     if not s.facts.asset:
         return "Abgeschrieben wird nur ein Betriebsmittel – Material und Ware sind Bestand."
-    if not pieces.ours(db, [found], sale=True)[found.id]:
+    if found.owner_object_id is not None or not pieces.ours(db, [found], sale=True)[found.id]:
         return "Das Stück gehört nicht uns."
     return None
 

@@ -21,6 +21,7 @@ class ArticleSale(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("price_from > 0", name="ck_article_sales_from"),
         CheckConstraint("price_to >= price_from", name="ck_article_sales_range"),
+        CheckConstraint("price_eur > 0", name="ck_article_sales_eur"),
         CheckConstraint("weight_kg > 0 AND length_cm > 0 AND width_cm > 0 AND height_cm > 0",
                         name="ck_article_sales_parcel"),
         # Der Platz einer Wahl gehört einem Artikel, ein Regal («teile-…») trägt viele.
@@ -34,11 +35,15 @@ class ArticleSale(Base, TimestampMixin):
     #: Die Spanne in CHF inkl. MWST, so wie sie auf der Website steht.
     price_from: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     price_to: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    #: Nur für ein Teil: der Preis in Euro ohne MWST, für Anfragen aus dem Ausland – leer = keiner auf der Seite.
+    price_eur: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     #: Nur für ein Teil: was es für den Kunden tut, wozu es passt, und Name und Satz je weitere Sprache
     #: (``{"fr": {"name": …, "sentence": …}}``) – fehlt eine Sprache, steht dort das Deutsche.
     sentence: Mapped[Optional[str]] = mapped_column(String(120))
     fits: Mapped[Optional[str]] = mapped_column(String(160))
     translations: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    #: Das grobe 3D-Modell der Hülle (GLB) für Website und Geräteseite, im ERP aus dem STEP gerechnet; leer = keines.
+    model_file_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("attachments.id", ondelete="RESTRICT"))
     #: Nur für ein Teil: Gewicht und Masse **verpackt** – daraus der Versand (``domain/shipping``).
     weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 3))
     length_cm: Mapped[Optional[int]] = mapped_column(Integer)
@@ -63,6 +68,8 @@ class WebOrder(Base, TimestampMixin):
     token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     article_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Für welches Gerät: das Stück, dessen Schild der Kunde gescannt hat; leer = keines.
+    device_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     #: Preis je Stück und Versand in CHF inkl. MWST, eingefroren mit «Bestellen».
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)

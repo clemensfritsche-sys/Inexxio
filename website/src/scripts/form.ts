@@ -244,10 +244,10 @@ function value(form: HTMLFormElement, name: string): string {
   const el = form.querySelector<HTMLInputElement>(`[name="${name}"]:not([type="file"])`);
   return el?.value.trim() ?? '';
 }
-/** Was im Konfigurator gewählt ist (oder das Teil der Produktseite, `name="part"`) – in den Wörtern der Seite. Der Server schreibt es selbst (services/inquiry). */
+/** Was im Konfigurator gewählt ist (oder das Teil der Produktseite, `name="part"`, oder das Gerät vom Schild, `name="device"`) – in den Wörtern der Seite. Der Server schreibt es selbst (services/inquiry). */
 function choice(form: HTMLFormElement): string[] {
   return Array.from(form.elements).filter((el): el is HTMLInputElement =>
-    el instanceof HTMLInputElement && ((el.type === 'radio' && el.checked && el.name.startsWith('choice_')) || (el.name === 'part' && !!el.value))).map((el) => el.dataset.says ?? el.value);
+    el instanceof HTMLInputElement && ((el.type === 'radio' && el.checked && el.name.startsWith('choice_')) || (['part', 'device'].includes(el.name) && !!el.value))).map((el) => el.dataset.says ?? el.value);
 }
 function setValue(form: HTMLFormElement, name: string, v: string): void {
   const el = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);

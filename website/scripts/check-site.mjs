@@ -210,6 +210,8 @@ const pages = files.filter((f) => f.endsWith('.html')).map((file) => {
     file, html, path: pathOf(file), main,
     ids: new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => decode(m[1]))),
     noindex: /<meta name="robots" content="noindex/.test(html),
+    /** Eine Seite für viele Adressen (Base `filled`): Adresse und Angaben setzt das Skript. */
+    filled: /<html[^>]* data-filled="/.test(html),
   };
 });
 const byPath = new Map(pages.map((p) => [p.path, p]));
@@ -233,11 +235,12 @@ function checkHead(p) {
     if (text.includes(site.brand.formerly)) fail(p.path, `${what} nennt «${site.brand.formerly}»: «${text}»`);
   }
   const canonical = attr(/<link rel="canonical"[^>]*>/.exec(p.html)?.[0] ?? '', 'href');
-  if (canonical !== urlOf(p.path) && p.path !== '/404') fail(p.path, `canonical «${canonical}» ≠ «${urlOf(p.path)}»`);
-  for (const prop of ['og:title', 'og:description', 'og:image', 'og:url']) {
+  if (canonical !== urlOf(p.path) && p.path !== '/404' && !p.filled) fail(p.path, `canonical «${canonical}» ≠ «${urlOf(p.path)}»`);
+  if (p.filled && canonical) fail(p.path, 'canonical im Gebauten: das Skript setzt je Teil seine eigene');
+  for (const prop of ['og:title', 'og:description', 'og:image', ...(p.filled ? [] : ['og:url'])]) {
     if (!new RegExp(`<meta property="${prop}" content="[^"]+"`).test(p.html)) fail(p.path, `${prop} fehlt`);
   }
-  if (attr(/<meta property="og:url"[^>]*>/.exec(p.html)?.[0] ?? '', 'content') !== canonical) fail(p.path, 'og:url ≠ canonical');
+  if (attr(/<meta property="og:url"[^>]*>/.exec(p.html)?.[0] ?? '', 'content') !== canonical && !p.filled) fail(p.path, 'og:url ≠ canonical');
   for (const name of ['twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) {
     if (!new RegExp(`<meta name="${name}" content="[^"]+"`).test(p.html)) fail(p.path, `${name} fehlt`);
   }
@@ -455,6 +458,7 @@ function checkNode(p, node) {
 
 function checkJsonLd(p) {
   const blocks = [...p.html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  if (p.filled) return;
   if (blocks.length !== 1) fail(p.path, `${blocks.length} JSON-LD-Blöcke statt einem`);
   for (const b of blocks) {
     let data;
@@ -578,7 +582,7 @@ function checkSitemap() {
       else if (groups.get(href) !== group) fail('sitemap.xml', `${loc}: hreflang nicht gegenseitig mit «${href}»`);
     }
   }
-  for (const p of pages) if (!listed.has(p.path) && !p.noindex) fail(p.path, 'indexierbar, aber nicht in der Sitemap');
+  for (const p of pages) if (!listed.has(p.path) && !p.noindex && !p.filled) fail(p.path, 'indexierbar, aber nicht in der Sitemap');
   return listed;
 }
 

@@ -3632,6 +3632,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/articles/{object_id}/sale/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Model
+         * @description Das grobe 3D-Modell eines Artikels auf Website und Geräteseite zeigen – das ERP rechnet es aus dem STEP.
+         */
+        put: operations["set_model_api_v1_erp_articles__object_id__sale_model_put"];
+        post?: never;
+        /**
+         * Drop Model
+         * @description Das 3D-Modell eines Artikels von Website und Geräteseite nehmen.
+         */
+        delete: operations["drop_model_api_v1_erp_articles__object_id__sale_model_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/prices": {
         parameters: {
             query?: never;
@@ -3664,6 +3688,26 @@ export interface paths {
          * @description Die Teile der Website in einer Sprache – aus dieser Liste entstehen Katalog und Produktseite.
          */
         get: operations["public_parts_api_v1_public_parts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/parts/{number}/model-{mark}.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Model
+         * @description Das grobe 3D-Modell eines Teils – nur, solange das Teil auf der Website steht.
+         */
+        get: operations["public_model_api_v1_public_parts__number__model__mark__glb_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3861,6 +3905,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/device/{number}/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Device
+         * @description Ein Gerät mit Nummer und Code vom Schild: Typ, Anleitung, Erklärung und die Teile dazu.
+         */
+        get: operations["read_device_api_v1_public_device__number___code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/device/{number}/{code}/picture-{width}-{mark}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Picture
+         * @description Das Bild zum Gerät. ``mark`` wechselt mit der Datei.
+         */
+        get: operations["device_picture_api_v1_public_device__number___code__picture__width___mark__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/device/{number}/{code}/model-{mark}.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Model
+         * @description Das grobe 3D-Modell zum Gerät.
+         */
+        get: operations["device_model_api_v1_public_device__number___code__model__mark__glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/device/{number}/{code}/{key}-{mark}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Paper
+         * @description Die Anleitung (``manual``) oder die Konformitätserklärung (``conformity``) zum Gerät.
+         */
+        get: operations["device_paper_api_v1_public_device__number___code___key___mark__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feeds/google-{lang}.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Feed
+         * @description Die direkt bestellbaren Teile für Google Shopping, je Sprache eine Liste.
+         */
+        get: operations["google_feed_feeds_google__lang__xml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pieces": {
         parameters: {
             query?: never;
@@ -3900,7 +4044,8 @@ export interface paths {
         head?: never;
         /**
          * Name Piece
-         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren – sie steht in seinem Namen voran.
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört,
+         *     wenn es bei uns liegt und nicht uns gehört.
          */
         patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
@@ -4104,9 +4249,49 @@ export interface paths {
         };
         /**
          * Piece Label
-         * @description Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser.
+         * @description Das Etikett eines Stücks (62 × 29 mm): QR auf die Geräteseite, Nummer, Artikel und Los – zum Drucken im Browser.
          */
         get: operations["piece_label_api_v1_erp_pieces__object_id__label_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/plates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Plates
+         * @description Die Schilder eines Stücks und, was zu jedem noch fehlt.
+         */
+        get: operations["piece_plates_api_v1_erp_pieces__object_id__plates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/plate/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Plate
+         * @description Ein Schild in wahrer Grösse, zum Drucken oder als PDF für die Gravur.
+         */
+        get: operations["piece_plate_api_v1_erp_pieces__object_id__plate__kind__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7658,6 +7843,11 @@ export interface components {
              * @description Höhe: ein Stück verpackt, in ganzen Zentimetern, z. B. 30.
              */
             height_cm?: number | null;
+            /**
+             * Price Eur
+             * @description Preis in EUR ohne MWST, nur bei einem Teil mit Preis in CHF, z. B. 210. Er steht für Kunden im Ausland daneben; leer = keiner.
+             */
+            price_eur?: number | string | null;
         };
         /**
          * ArticleSaleOut
@@ -7719,6 +7909,26 @@ export interface components {
              * @description Warum das Teil nicht direkt bestellbar ist, ohne Schalter und Bestand; leer = es ist es.
              */
             direct_problem: string | null;
+            /**
+             * Price Eur
+             * @description Preis in EUR ohne MWST, für Kunden im Ausland.
+             */
+            price_eur: string | null;
+            /**
+             * Eur Suggestion
+             * @description Vorschlag für den Euro-Preis: ohne MWST zum jüngsten Monatskurs.
+             */
+            eur_suggestion: string | null;
+            /**
+             * Manual
+             * @description Nummer des Dokuments mit der Anleitung, die der QR am Schild zeigt.
+             */
+            manual: number | null;
+            /**
+             * Model
+             * @description Die Adresse des 3D-Modells, das die Website zeigt; leer = keines.
+             */
+            model: string | null;
             /**
              * Free
              * @description So viele Stücke sind frei; direkt bestellen geht ab 2.
@@ -8834,6 +9044,14 @@ export interface components {
              */
             hint: string;
         };
+        /** Body_set_model_api_v1_erp_articles__object_id__sale_model_put */
+        Body_set_model_api_v1_erp_articles__object_id__sale_model_put: {
+            /**
+             * File
+             * @description Das grobe 3D-Modell (GLB, höchstens 1.5 MB).
+             */
+            file: string;
+        };
         /** Body_upload_attachment_api_v1_erp_attachments_post */
         Body_upload_attachment_api_v1_erp_attachments_post: {
             /**
@@ -8914,6 +9132,11 @@ export interface components {
              * @default de
              */
             lang: string;
+            /**
+             * Device
+             * @description Für welches Gerät: Nummer und Code vom Schild, z. B. «100000825-K7M2Q9»; leer = keines.
+             */
+            device?: string | null;
             /**
              * Before
              * @description Der Schlüssel der vorigen Bestellung im selben Fenster: ihr Zahlfeld geht zu.
@@ -10243,6 +10466,11 @@ export interface components {
              */
             moment_nm?: string | null;
             /**
+             * Mass Kg
+             * @description Das Eigengewicht in kg, z. B. «1000» oder «0.5»; es steht auf dem Schild. Pflicht für das Schild eines Greifers.
+             */
+            mass_kg?: string | null;
+            /**
              * Hand
              * @description Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal.
              * @default false
@@ -10550,6 +10778,115 @@ export interface components {
             withdrawn_by?: string | null;
             /** Withdrawn Reason */
             withdrawn_reason?: string | null;
+        };
+        /**
+         * DeviceOut
+         * @description Ein Gerät, wie es jeder sieht, der Nummer und Code vom Schild liest – nie mit Kunde, Standort oder Verlauf.
+         */
+        DeviceOut: {
+            /**
+             * Number
+             * @description Die Nummer des Stücks, zugleich seine Seriennummer.
+             */
+            number: number;
+            /**
+             * Code
+             * @description Die sechs Zeichen, so geschrieben wie am Schild.
+             */
+            code: string;
+            /**
+             * Name
+             * @description Der Typ (Name des Artikels) in der Sprache der Seite.
+             */
+            name: string;
+            /**
+             * Year
+             * @description Baujahr, wenn es in der Mappe steht.
+             */
+            year: number | null;
+            /**
+             * Capacity Kg
+             * @description Tragfähigkeit in kg, wenn sie in der Mappe steht, z. B. «1'000».
+             */
+            capacity_kg: string | null;
+            /**
+             * Scrapped
+             * @description Ausser Betrieb genommen (verschrottet).
+             */
+            scrapped: boolean;
+            /**
+             * Picture
+             * @description Das Bild; «{w}» ist die Breite, 700 oder 1400.
+             */
+            picture: string | null;
+            /**
+             * Model
+             * @description Das grobe 3D-Modell (GLB).
+             */
+            model: string | null;
+            /**
+             * Papers
+             * @description Anleitung und Konformitätserklärung, soweit vorhanden.
+             */
+            papers: components["schemas"]["DevicePaper"][];
+            /**
+             * Parts
+             * @description Die Teile zu diesem Gerät, die häufigsten zuerst.
+             */
+            parts: components["schemas"]["DevicePart"][];
+        };
+        /**
+         * DevicePaper
+         * @description Ein Papier zum Gerät.
+         */
+        DevicePaper: {
+            /**
+             * Key
+             * @description manual Anleitung, conformity Konformitätserklärung.
+             * @enum {string}
+             */
+            key: "manual" | "conformity";
+            /**
+             * Url
+             * @description Wo es sich öffnet.
+             */
+            url: string;
+        };
+        /**
+         * DevicePart
+         * @description Ein Teil zu diesem Gerät, das die Website zeigt.
+         */
+        DevicePart: {
+            /**
+             * Number
+             * @description Die Artikelnummer.
+             */
+            number: number;
+            /**
+             * Slug
+             * @description Der Name in der Adresse seiner Seite.
+             */
+            slug: string;
+            /**
+             * Name
+             * @description Der Name in der Sprache der Seite.
+             */
+            name: string;
+            /**
+             * Sentence
+             * @description Was es tut; kann leer sein.
+             */
+            sentence: string;
+            /**
+             * Price
+             * @description CHF inkl. MWST; leer = Preis auf Anfrage.
+             */
+            price: string | null;
+            /**
+             * Picture
+             * @description Das Bild; «{w}» ist die Breite, 700 oder 1400.
+             */
+            picture: string;
         };
         /** DiffOut */
         DiffOut: {
@@ -11473,6 +11810,11 @@ export interface components {
              * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
+            /**
+             * Damages
+             * @description Nur zur Vergütung (`remuneration`), freiwillig: die Annullierungsentschädigung dazu, NETTO in der Währung des Belegs («120.00»). Sie steht als zweite Zeile ohne MWST auf derselben Rechnung. Leer = nur die Vergütung.
+             */
+            damages?: string | null;
             /**
              * Reference
              * @description Die Bestellnummer oder Referenz des Kunden (höchstens 60 Zeichen) – steht als «Ihre Referenz» auf diesem Papier und nirgends sonst; leer = keine Zeile. Vorschlag: `reference` im Abschnitt «Geld».
@@ -16522,13 +16864,21 @@ export interface components {
              */
             name: string;
         };
-        /** PieceNameIn */
+        /**
+         * PieceNameIn
+         * @description Was sich an einem Stück ändern lässt – was fehlt, bleibt.
+         */
         PieceNameIn: {
             /**
              * Designation
              * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Leer = keine.
              */
-            designation: string | null;
+            designation?: string | null;
+            /**
+             * Owner
+             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.
+             */
+            owner?: number | null;
         };
         /**
          * PieceOut
@@ -16600,8 +16950,27 @@ export interface components {
             company?: components["schemas"]["NamedRef"] | null;
             /** @description Lieferant bzw. Kunde. */
             party?: components["schemas"]["NamedRef"] | null;
-            /** @description Wem es gehört (R15): uns bzw. dem Kunden. */
+            /** @description Wem es gehört (R15): uns, dem Kunden oder jemand anderem («Gehört»). */
             owner?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Foreign
+             * @description Gehört es jemand anderem, obwohl wir es verkaufen oder brauchen dürfen? Es zählt nicht zum Bestand.
+             * @default false
+             */
+            foreign: boolean;
+            /**
+             * May Own
+             * @description Lässt sich «Gehört» hier setzen?
+             * @default false
+             */
+            may_own: boolean;
+            /** @description Die eigene Anleitung dieses Stücks für die Geräteseite; leer = aus der Mappe oder vom Artikel. */
+            manual?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Tag
+             * @description Was der QR auf Schild und Etikett öffnet: die Geräteseite mit Nummer und Code.
+             */
+            tag: string;
             /** @description Der laufende Auftrag, in dem es steckt. */
             order?: components["schemas"]["NamedRef"] | null;
             /**
@@ -16821,6 +17190,37 @@ export interface components {
         PinnedOut: {
             /** Handgriffe */
             handgriffe: components["schemas"]["HandgriffOut"][];
+        };
+        /**
+         * PlateOut
+         * @description Ein Schild zum Stück.
+         */
+        PlateOut: {
+            /**
+             * Kind
+             * @description machine Maschine, gripper Greifer, component Bauteil, service Betreuung.
+             */
+            kind: string;
+            /**
+             * Name
+             * @description Wie das Schild heisst.
+             */
+            name: string;
+            /**
+             * Use
+             * @description Wofür es ist.
+             */
+            use: string;
+            /**
+             * Size
+             * @description Breite und Höhe.
+             */
+            size: string;
+            /**
+             * Problem
+             * @description Was noch fehlt, bis es sich drucken lässt; leer = es geht.
+             */
+            problem: string | null;
         };
         /**
          * PocketOut
@@ -17312,6 +17712,16 @@ export interface components {
              * @description CHF inkl. MWST; leer = Preis auf Anfrage.
              */
             price: string | null;
+            /**
+             * Price Eur
+             * @description EUR ohne MWST und Einfuhrabgaben, für Kunden im Ausland; leer = keiner.
+             */
+            price_eur?: string | null;
+            /**
+             * Model
+             * @description Das grobe 3D-Modell (GLB); leer = keines.
+             */
+            model?: string | null;
             /**
              * Pictures
              * @description Die Bilder, das erste ist das Hauptbild.
@@ -21986,6 +22396,11 @@ export interface components {
              * @description Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz. Nur bei einem einzigen Stück.
              */
             designation?: string | null;
+            /**
+             * Owner
+             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.
+             */
+            owner?: number | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -28228,6 +28643,72 @@ export interface operations {
             };
         };
     };
+    set_model_api_v1_erp_articles__object_id__sale_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_set_model_api_v1_erp_articles__object_id__sale_model_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_model_api_v1_erp_articles__object_id__sale_model_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     public_prices_api_v1_public_prices_get: {
         parameters: {
             query?: never;
@@ -28266,6 +28747,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicParts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_model_api_v1_public_parts__number__model__mark__glb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+                mark: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "model/gltf-binary": unknown;
                 };
             };
             /** @description Validation Error */
@@ -28607,6 +29120,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_device_api_v1_public_device__number___code__get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                number: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_picture_api_v1_public_device__number___code__picture__width___mark__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+                code: string;
+                width: number;
+                mark: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_model_api_v1_public_device__number___code__model__mark__glb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+                code: string;
+                mark: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "model/gltf-binary": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_paper_api_v1_public_device__number___code___key___mark__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+                code: string;
+                key: string;
+                mark: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_feed_feeds_google__lang__xml_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lang: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": unknown;
                 };
             };
             /** @description Validation Error */
@@ -29071,6 +29750,69 @@ export interface operations {
             header?: never;
             path: {
                 object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    piece_plates_api_v1_erp_pieces__object_id__plates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    piece_plate_api_v1_erp_pieces__object_id__plate__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                kind: string;
             };
             cookie?: never;
         };

@@ -36,6 +36,9 @@ class ArticleSaleIn(BaseModel):
     width_cm: Optional[int] = Field(None, gt=0, le=2000, description="Breite: ein Stück verpackt, in ganzen Zentimetern, z. B. 40.")
     height_cm: Optional[int] = Field(None, gt=0, le=2000, description="Höhe: ein Stück verpackt, in ganzen Zentimetern, z. B. 30.")
 
+    price_eur: Optional[Decimal] = Field(None, gt=0, max_digits=14, decimal_places=2, description=(
+        "Preis in EUR ohne MWST, nur bei einem Teil mit Preis in CHF, z. B. 210. Er steht für Kunden im Ausland daneben; leer = keiner."))
+
 
 class ArticleSaleOut(BaseModel):
     """Der Verkauf eines Artikels, wie er jetzt steht."""
@@ -50,6 +53,10 @@ class ArticleSaleOut(BaseModel):
     height_cm: Optional[int] = Field(description="Höhe verpackt, cm.")
     shipped_as: Optional[str] = Field(description="Wie es versendet wird: «Paket», «Sperrgut» oder «Nur abholen»; leer = Masse fehlen.")
     direct_problem: Optional[str] = Field(description="Warum das Teil nicht direkt bestellbar ist, ohne Schalter und Bestand; leer = es ist es.")
+    price_eur: Optional[Decimal] = Field(description="Preis in EUR ohne MWST, für Kunden im Ausland.")
+    eur_suggestion: Optional[Decimal] = Field(description="Vorschlag für den Euro-Preis: ohne MWST zum jüngsten Monatskurs.")
+    manual: Optional[int] = Field(description="Nummer des Dokuments mit der Anleitung, die der QR am Schild zeigt.")
+    model: Optional[str] = Field(description="Die Adresse des 3D-Modells, das die Website zeigt; leer = keines.")
     free: int = Field(description="So viele Stücke sind frei; direkt bestellen geht ab 2.")
     pictures: dict[str, Optional[int]] = Field(description="Je Ansicht (frei, masse, eingebaut) die Nummer des Dokuments.")
     translations: Optional[Wordings] = Field(description="Die übernommenen Übersetzungen des Teils; leer = keine.")
@@ -84,6 +91,8 @@ class PublicPart(BaseModel):
     sentence: str = Field(description="Was es tut; kann leer sein.")
     fits: str = Field(description="Wozu es passt; kann leer sein.")
     price: Optional[Decimal] = Field(description="CHF inkl. MWST; leer = Preis auf Anfrage.")
+    price_eur: Optional[Decimal] = Field(None, description="EUR ohne MWST und Einfuhrabgaben, für Kunden im Ausland; leer = keiner.")
+    model: Optional[str] = Field(None, description="Das grobe 3D-Modell (GLB); leer = keines.")
     pictures: list[PublicPicture] = Field(description="Die Bilder, das erste ist das Hauptbild.")
 
 

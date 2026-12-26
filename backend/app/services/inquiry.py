@@ -112,6 +112,8 @@ class Inquiry:
     place: str = ""
     #: Das Teil, von dessen Seite die Anfrage kommt (Artikelnummer).
     part: Optional[int] = None
+    #: Das Gerät, dessen Schild gescannt war: «Nummer-Code», wie es die Seite schickt.
+    device: str = ""
     #: Was gewählt war, als Schlüssel (``messages.wish``) – daraus wird der Entwurf der Offerte (``services/wishes``).
     wish: dict = field(default_factory=dict)
     #: Die Sprache der Seite – in ihr antworten Meldungen und Bestätigung (``words``).
@@ -167,8 +169,13 @@ def read_choice(form: dict[str, object]) -> tuple[str, str, dict]:
 
 
 def with_price(db: Session, inq: Inquiry) -> None:
-    """Den Richtpreis, den die Website zu dieser Wahl zeigt, in die Nachricht – so steht er auch morgen noch da."""
-    from . import sales
+    """Den Richtpreis, den die Website zu dieser Wahl zeigt, in die Nachricht – so steht er auch morgen noch da; dazu das
+    Gerät, wenn Nummer und Code vom Schild zusammenpassen. Die Anfrage steht dann im Verlauf dieses Stücks."""
+    from . import device, sales
+    unit = device.match_ref(db, inq.device) if inq.device else None
+    if unit is not None:
+        inq.wish["device"] = unit.object_id
+        inq.message += f"\nGerät: {objects.obj_nr(unit.object_id)} {device.name_of(db, unit, 'de')}"
     part = sales.part(db, inq.part) if inq.part else None
     if part:
         price = f"CHF {grouped(part.price)}" if part.price is not None else "auf Anfrage"
@@ -242,12 +249,17 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
         if not values["message"]:
             errors.pop("message", None)
         values["message"] = "\n\n".join(x for x in (values["message"], choice) if x)
+    ref = clean(form.get("device"))[:20]
+    if ref and not values["message"] and not choice:      # vom Schild aus: das Gerät genügt als Anliegen
+        errors.pop("message", None)
+        values["message"] = "Bitte melden Sie sich."
     photos = _photos(files, errors, msg)
     source = clean(form.get("source")).lower()
     inq = Inquiry(name=values["name"], email=values["email"].lower(), message=values["message"],
                   phone=tel.tidy(values["phone"]) or "", company=values["company"],
                   source=source if SOURCE_RE.match(source) else "/kontakt",
-                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part, wish=wish, lang=lang)
+                  photos=photos, newsletter=bool(clean(form.get("newsletter"))), place=place, part=part,
+                  device=ref, wish=wish, lang=lang)
     return inq, errors
 
 
@@ -292,7 +304,7 @@ def record(db: Session, inq: Inquiry, country: Optional[str], *,
     msg = Message(sender_object_id=person, channel=dc.company(firm.object_id),
                   subject=SUBJECT, body=_body(inq), at=clock.utcnow(),
                   created_by=None, attachments=files or None, inbound=True, wish=inq.wish)
-    write(db, msg, {"to": [], "cc": [], "bcc": [], "about": []})
+    write(db, msg, {"to": [], "cc": [], "bcc": [], "about": [inq.wish["device"]] if inq.wish.get("device") else []})
     db.flush()
     return msg
 

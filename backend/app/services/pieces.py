@@ -15,7 +15,6 @@
 
 from __future__ import annotations
 
-import html
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -27,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
+from ..core.config import get_settings
 from ..domain import competences as comp
 from ..domain import finish as dfin
 from ..domain import piece as dp
@@ -34,7 +34,7 @@ from ..domain import uses as du
 from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
-from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
+from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceAsset, PieceMark, PieceMove,
                       UserProfile, Version, Voucher, VoucherLine)
 from . import articles, documents, lookup, objects, record_labels, sites, versions
 
@@ -416,6 +416,8 @@ class Incoming:
     certificate: Optional[int] = None
     reason: Optional[str] = None
     designation: Optional[str] = None
+    #: «Gehört»: jemand anderem, obwohl es bei uns liegt; leer = uns.
+    owner: Optional[int] = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -569,6 +571,10 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
+    owner = _owner(db, inc.owner)
+    if owner is not None and (inc.origin == "customer" or inc.line is not None):
+        raise Invalid("Ein Stück vom Kunden gehört ohnehin ihm." if inc.origin == "customer" else
+                      "Mit einer Belegzeile haben wir es gekauft: Es gehört uns.", field="owner")
     locks.xact(db, locks.PIECE, found.object_id)
     if inc.line is not None:
         if inc.origin != "supplier":
@@ -582,7 +588,8 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
-                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called, created_by=actor.id)
+                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, designation=called,
+                  owner_object_id=owner, created_by=actor.id)
         db.add(p)
         db.flush()
         db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
@@ -610,6 +617,52 @@ def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) ->
     return found
 
 
+def _owner(db: Session, raw: Optional[int]) -> Optional[int]:
+    """Wem ein Stück gehört, das bei uns liegt: eine Person oder Firma, nie wir selbst (das heisst leer)."""
+    if raw is None:
+        return None
+    if objects.resolve_object_type(db, raw) not in ("user", "organization"):
+        raise Invalid(f"«{objects.obj_nr(raw)}» ist keine Person und keine Firma.", field="owner")
+    firm = sites.by_object_id(db, raw)
+    if firm is not None and firm.is_own:
+        raise Invalid("Gehört es uns, bleibt «Gehört» leer.", field="owner")
+    return raw
+
+
+def owner_problem(db: Session, found: Piece) -> Optional[str]:
+    """Warum dieses Stück nicht jemand anderem gehören kann – ``None``: es kann."""
+    if found.origin == "customer" or not ours(db, [found], sale=True)[found.id]:
+        return "Das Stück gehört schon einem Kunden."
+    if _root(db, found).voucher_line_id is not None:
+        return "Das Stück ist über eine Lieferantenrechnung gekauft: Es gehört uns."
+    if db.query(PieceAsset.id).filter(PieceAsset.piece_id == found.id).first() is not None:
+        return "Das Stück steht in unseren Anlagen. Zuerst dort ausbuchen."
+    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
+        return "Das Stück ist verschrottet."
+    return None
+
+
+def tag_url(found: Piece) -> str:
+    """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (H1). ◄◄ In der Produktion
+    die kurze Adresse ``id.``, auf der Testumgebung ihre eigene: ein Testschild öffnet nie ein echtes Gerät."""
+    host = get_settings().tag_base_url or sites.website_url()
+    return f"{host}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
+
+
+def set_owner(db: Session, actor: UserProfile, found: Piece, raw: Optional[int]) -> Piece:
+    """►► **«Gehört»**: das Stück gehört jemand anderem, wir dürfen es aber verkaufen oder brauchen (Teile im Regal, eine
+    Maschine). ◄◄ Es zählt dann nie zu unserem Bestand; leer = es gehört uns. Was wir gekauft, verkauft oder als Anlage
+    haben, ist entschieden."""
+    _scrapped(db, found)
+    who = _owner(db, raw)
+    why = owner_problem(db, found) if who is not None else None
+    if why is not None:
+        raise Conflict(why, field="owner")
+    found.owner_object_id = who
+    db.flush()
+    return found
+
+
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
     """►► **Abteilen** (E13, R11) – ein Teil des Rests wird ein eigenes Stück (Herkunft «Abgeteilt», ``parent_id``)
     am selben Ort, mit derselben Fassung und demselben Los; der Rest bleibt im Stück (``taken`` zählt den Teil). So
@@ -630,7 +683,7 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     child = Piece(object_id=objects.next_object_id(db, "piece"), article_object_id=found.article_object_id,
                   version_n=found.version_n, content=amount, lot=found.lot, origin=dp.SPLIT,
                   company_object_id=found.company_object_id, party_object_id=found.party_object_id,
-                  parent_id=found.id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
+                  parent_id=found.id, owner_object_id=found.owner_object_id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
     db.add(child)
     db.flush()
     db.add(PieceMove(piece_id=child.id, holder_object_id=s.holder, scanned=False, created_by=actor.id))
@@ -908,28 +961,6 @@ def running_order(db: Session, object_id: int) -> Optional[int]:
            .join(Piece, Piece.id == OrderPiece.piece_id)
            .filter(Piece.object_id == object_id, OrderPiece.released_at.is_(None)).first())
     return row[0] if row else None
-
-
-# ─── Das Etikett ────────────────────────────────────────────────────────────────────────────────────
-
-def label_html(db: Session, found: Piece) -> str:
-    """►► **Das Etikett eines Stücks** – 62 × 29 mm, der QR trägt die Nummer des Stücks (die Suche öffnet es). ◄◄"""
-    from . import qrbill
-    nr = objects.obj_nr(found.object_id)
-    name = record_labels.labels(db, [found.object_id]).get(found.object_id)
-    lot = f"Los {found.lot}" if found.lot else ""
-    return (
-        '<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>' + html.escape(nr) + '</title>'
-        '<style>@page{size:62mm 29mm;margin:0}html,body{margin:0;padding:0}'
-        'body{width:62mm;height:29mm;display:flex;align-items:center;gap:2mm;padding:1.5mm;box-sizing:border-box;'
-        'font-family:Inter,Arial,sans-serif;color:#000}'
-        '.q{width:26mm;height:26mm;flex:none}.t{min-width:0;flex:1}'
-        '.n{font-weight:700;font-size:13pt;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}'
-        '.m{font-size:7.5pt;line-height:1.2;margin-top:1mm;overflow:hidden;display:-webkit-box;'
-        '-webkit-line-clamp:3;-webkit-box-orient:vertical}</style></head><body>'
-        f'<div class="q">{qrbill.plain_svg(nr)}</div><div class="t"><div class="n">{html.escape(nr)}</div>'
-        f'<div class="m">{html.escape(name.name if name else "")}</div>'
-        f'<div class="m">{html.escape(lot)}</div></div></body></html>')
 
 
 # ─── Angemeldet bei anderen Stellen ─────────────────────────────────────────────────────────────────

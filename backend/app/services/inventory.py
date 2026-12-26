@@ -7,6 +7,8 @@ nichts.
 
 * **Lager** (``stock``): gekaufte Stücke, die uns gehören, zum Einstand, nach Rest. Betriebsmittel, Verschrottetes, Geliefertes und
   schon Verrechnetes nicht. Ohne Preis = eine Lücke, nie 0.
+* **Eigentum anderer** (``foreign``): was bei uns liegt, aber jemand anderem gehört («Gehört» am Stück). Es steht mit Namen im
+  Inventar und in der Zählliste, ohne Wert, und zählt nie zum Bestand. Es gilt, was heute am Stück steht.
 * **Angefangen** (``jobs``): je Auftrag ohne Schlussrechnung seine Kosten bis zum Stichtag, höchstens sein Preis. Was zu einem Auftrag
   gehört und selbst nichts verrechnet, zählt bei ihm. Macht ein Auftrag Teile fürs Lager, zählt, was davon noch da ist.
 """
@@ -45,6 +47,8 @@ class Item:
     rest: Decimal
     unit: str
     value: Optional[Decimal]
+    #: Bei Eigentum anderer: wem es gehört.
+    owner: str = ""
 
 
 @dataclass
@@ -83,6 +87,20 @@ class Inventory:
     @cached_property
     def there(self) -> dict[int, tuple[Piece, Decimal]]:
         """Jedes Stück, das am Stichtag uns gehörte und da war – mit seinem Rest."""
+        return {i: got for i, got in self._present.items() if got[0].owner_object_id is None}
+
+    @cached_property
+    def foreign(self) -> list[Item]:
+        """►► **Eigentum anderer bei uns**: Teile im Regal und Maschinen, mit Namen und ohne Wert. ◄◄"""
+        found = [got for got in self._present.values() if got[0].owner_object_id is not None]
+        names = record_labels.labels(self.db, {n for p, _ in found for n in (p.article_object_id, p.owner_object_id)})
+        return [Item(p.object_id, p.article_object_id, names[p.article_object_id].name if p.article_object_id in names else "", p.lot,
+                     rest, pieces._unit(self.db, p), None, names[p.owner_object_id].name if p.owner_object_id in names else "")
+                for p, rest in found]
+
+    @cached_property
+    def _present(self) -> dict[int, tuple[Piece, Decimal]]:
+        """Was am Stichtag da war und kein Betriebsmittel von uns ist, noch ohne die Frage «Gehört»."""
         rows = self.db.query(Piece).filter(Piece.company_object_id == self.book.nr, Piece.created_at < self.cut).order_by(Piece.id).all()
         ids = [p.id for p in rows]
         assets, owned = pieces._assets(self.db, rows), pieces.ours(self.db, rows)
@@ -90,7 +108,7 @@ class Inventory:
         out = {}
         for p in rows:
             rest = p.content - gone.get(p.id, ZERO)
-            if (rest > 0 and owned[p.id] and not assets.get(p.id) and marks.get(p.id) != "scrapped"
+            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.owner_object_id is not None) and marks.get(p.id) != "scrapped"
                     and p.id not in self.delivered and p.id not in self._sold):
                 out[p.id] = (p, rest)
         return out

@@ -47,6 +47,9 @@ jobs:
       # Die Hauptadresse (seit 22.11.2026 mit Firebase verbunden; www und alle anderen Domains
       # leiten dorthin). Mails, Links, Sitemap und Website-Daten sprechen sie.
       site_url: https://inexxio.com
+      # Schild (U101): einkommentieren, sobald id.inexxio.com in Firebase verbunden ist. Bis dahin steht im QR
+      # https://inexxio.com/<Nummer>/<Zeichen>; beide Adressen öffnen dieselbe Seite, ein Etikett bleibt also gültig.
+      # tag_url: https://id.inexxio.com
       # «live» seit 23.11.2026 (Freigabe Heiri Steiner): Suchmaschinen dürfen die Website lesen –
       # ohne noindex, robots.txt offen, Sitemap https://inexxio.com/sitemap.xml (website/START.md).
       site_mode: live

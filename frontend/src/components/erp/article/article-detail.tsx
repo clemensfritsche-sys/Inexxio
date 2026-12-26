@@ -136,7 +136,7 @@ function ArticlePage({ article }: { article: Article }) {
             </TileStack>
             <ArticleBooks article={article} onChanged={put} />
           </div>
-          <ArticleSaleCard articleId={id} />
+          <ArticleSaleCard articleId={id} step={valid?.step?.object_id ?? null} />
           <HistoryCard objectId={id} />
         </DetailBody>
       </RecordPane>

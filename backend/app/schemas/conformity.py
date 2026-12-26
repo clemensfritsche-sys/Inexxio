@@ -34,6 +34,8 @@ class DataIn(BaseModel):
     capacity_kg: Optional[str] = Field(None, max_length=20, description=f"Die Tragfähigkeit {_KG}; Pflicht, wenn sie Lasten hebt.")
     moment_nm: Optional[str] = Field(None, max_length=20, description=(
         "Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben."))
+    mass_kg: Optional[str] = Field(None, max_length=20, description=(
+        f"Das Eigengewicht {_KG}; es steht auf dem Schild. Pflicht für das Schild eines Greifers."))
     hand: bool = Field(False, description=(
         "Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal."))
     mobile: bool = Field(False, description="Fährt sie selbst oder wird sie gezogen?")

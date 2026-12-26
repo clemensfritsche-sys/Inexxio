@@ -66,13 +66,16 @@ def page_url(note: WebOrder) -> str:
 
 
 def start(db: Session, *, article: int, count: int, pickup: bool, lang: str, expected: Decimal,
-          before: Optional[str] = None) -> tuple[WebOrder, dict[str, str]]:
+          before: Optional[str] = None, device: Optional[str] = None) -> tuple[WebOrder, dict[str, str]]:
     """►► **«Bestellen»**: geprüft, geschrieben, Zahlfeld geöffnet. ◄◄ ``expected`` ist das Total, das der Kunde sah – stimmt
-    es nicht mehr, sagt ein Satz das neue; ``before`` ist sein voriger Zettel: dessen Zahlfeld geht zu."""
+    es nicht mehr, sagt ein Satz das neue; ``before`` ist sein voriger Zettel: dessen Zahlfeld geht zu. ``device`` ist das
+    Gerät, dessen Schild er scannte («Nummer-Code»); passt beides nicht zusammen, bestellt er einfach ohne Gerät."""
+    from . import device as devices
     from . import stripe_pay
+    unit = devices.match_ref(db, device)
     seller, found, row, cost = shop.assert_open(db, article, count, pickup)
     note = WebOrder(token=secrets.token_urlsafe(24), article_object_id=article, company_object_id=seller.object_id,
-                    quantity=count, price=row.price_from, shipping=cost, pickup=pickup, language=tongue.of(lang))
+                    device_object_id=unit.object_id if unit is not None else None, quantity=count, price=row.price_from, shipping=cost, pickup=pickup, language=tongue.of(lang))
     if total(note) != expected:
         raise Conflict(f"Der Preis ist neu: CHF {cur.shown(total(note), 'CHF')}.", code="price")
     terms = legal.document_of(db, seller, legal.AGB)
@@ -228,7 +231,7 @@ def _order(db: Session, note: WebOrder, who: UserProfile) -> Order:
     rate = 1 + money.rate_of("normal", clock.today()) / 100
     each = cur.round_to(note.price / rate, "CHF")
     beleg.add_line(db, order.object_id, LineIn(
-        kind="goods", text=f"{name}, {objects.obj_nr(note.article_object_id)}", quantity=str(note.quantity),
+        kind="goods", text=_text(note, name), quantity=str(note.quantity),
         price=str(each), article=note.article_object_id))
     if note.shipping:
         # Der Versand trägt die Rundung: so ergibt die Rechnung genau, was bezahlt ist.
@@ -236,6 +239,15 @@ def _order(db: Session, note: WebOrder, who: UserProfile) -> Order:
         with tongue.speaking(note.language):
             beleg.add_line(db, order.object_id, LineIn(kind="goods", text=say("Versand"), quantity="1", price=str(rest)))
     return order
+
+
+def _text(note: WebOrder, name: str) -> str:
+    """Die Position auf jedem Papier: Name, Artikelnummer und, wenn er vom Schild kam, für welches Gerät."""
+    text = f"{name}, {objects.obj_nr(note.article_object_id)}"
+    if note.device_object_id is None:
+        return text
+    with tongue.speaking(note.language):
+        return text + ", " + say("für Gerät {nr}", nr=objects.obj_nr(note.device_object_id))
 
 
 def _grip(db: Session, note: WebOrder, order: Order) -> int:

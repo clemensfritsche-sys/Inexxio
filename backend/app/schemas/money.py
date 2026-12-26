@@ -247,6 +247,9 @@ class FeeIn(BaseModel):
     tax_code: Optional[str] = Field(None, max_length=20, description=(
         f"Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags "
         f"(`fee_codes`): {_CODES}. Bei der Annullierungsentschädigung leer."))
+    damages: Optional[str] = Field(None, max_length=20, description=(
+        "Nur zur Vergütung (`remuneration`), freiwillig: die Annullierungsentschädigung dazu, NETTO in der Währung des Belegs («120.00»). "
+        "Sie steht als zweite Zeile ohne MWST auf derselben Rechnung. Leer = nur die Vergütung."))
     reference: Optional[str] = Field(None, max_length=60, description=_REFERENCE)
 
 

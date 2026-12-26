@@ -48,7 +48,17 @@
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
   Hallenkran»), wird überall gefunden (`record_labels.pieces_query`) und steht auf Lieferschein und Prüfprotokoll. Unsere
-  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Sie ist die einzige änderbare Spalte an `pieces` (`log.CHANGEABLE`);
+  Nummer bleibt, ein Abgeteiltes erbt sie nicht. Änderbar sind an `pieces` nur sie und
+  «Gehört» (`log.CHANGEABLE`);
+- **«Gehört»** (`pieces.owner_object_id`, Migration 295): das Stück liegt bei uns und gehört jemand anderem, Teile auf Kommission
+  oder eine Maschine. Leer = uns. Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück (`pieces.set_owner`,
+  `owner_problem`: nicht bei Kundenware, Gekauftem, einer Anlage, Verschrottetem). Es ist frei, kaufbar und verbaubar, zählt aber nicht zum
+  Bestand; im Inventar steht es mit Namen und ohne Wert. Es gilt, was heute dort steht, auch für einen früheren Stichtag;
+- **Schild und Geräteseite** (Produkte, Stufe 3): jedes Stück hat sechs feste Zeichen (`pieces.tag_code`, `domain/tag`, nie geändert, ohne
+  verwechselbare Zeichen). Der QR auf Etikett und Schild ist `pieces.tag_url`; das ERP liest daraus die Nummer. `services/plates` druckt vier Schilder in
+  wahrer Grösse (Maschine 120 × 80, Greifer 90 × 50, Bauteil 50 × 25, Betreut 70 × 40 mm). Ein Typenschild gibt es nur für selbst Gebautes
+  und nur mit bestätigten Angaben aus der Mappe; fehlt etwas, steht der Satz statt des Knopfs. Die Anleitung liegt im Feld `device.manual` am
+  Stück, sonst in der Mappe, sonst am Artikel. Öffentliche Seite: `docs/stand/website.md`;
 - EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10);
 - **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
   eine Firma –, ohne Kreis;

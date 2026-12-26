@@ -43,11 +43,11 @@ function loadOcct(): Promise<Occt> {
 export type Body = { position: Float32Array; normal: Float32Array | null; index: Uint32Array }[];
 
 /** **Der Körper** – je Fläche des Modells ein Netz aus Dreiecken, in mm. */
-export async function readBody(bytes: ArrayBuffer): Promise<Body> {
+export async function readBody(bytes: ArrayBuffer, linearDeflection = 0.001, angularDeflection = 0.5): Promise<Body> {
   const lib = await loadOcct();
   const out = lib.ReadStepFile(new Uint8Array(bytes), {
     linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio',
-    linearDeflection: 0.001, angularDeflection: 0.5,
+    linearDeflection, angularDeflection,
   });
   if (!out.success) throw new Error('Die Datei lässt sich nicht als Körper lesen');
   return out.meshes.map((m) => ({
@@ -55,6 +55,39 @@ export async function readBody(bytes: ArrayBuffer): Promise<Body> {
     normal: m.attributes.normal ? new Float32Array(m.attributes.normal.array) : null,
     index: new Uint32Array(m.index.array),
   }));
+}
+
+/** So viel darf ein Modell auf der Website wiegen (`services/sales.MODEL_MAX`). */
+const GLB_MAX = 1_500_000;
+
+/**
+ * ►► **Das grobe Modell für Website und Geräteseite** ◄◄ – nur die Hülle aus Dreiecken als GLB: keine Masse, keine Namen, kein STEP.
+ * Zuerst fein, dann immer gröber, bis es ins Handynetz passt. Im STEP zeigt z nach oben, im GLB y, und dort sind es Meter.
+ */
+export async function toWebModel(bytes: ArrayBuffer): Promise<{ file: Blob; body: Body }> {
+  for (const [linear, angular] of [[0.003, 0.5], [0.008, 0.8], [0.02, 1.1], [0.05, 1.5]]) {
+    const body = await readBody(bytes, linear, angular);
+    const file = await toGlb(body);
+    if (file.size <= GLB_MAX) return { file, body };
+  }
+  throw new Error('Das Modell ist auch grob gerechnet zu gross für das Handynetz. Bitte in Onshape vereinfachen');
+}
+
+/** Dreiecke → GLB, alles in EINEM Netz, gemeinsame Ecken nur einmal. */
+export async function toGlb(body: Body): Promise<Blob> {
+  const THREE = await import('three');
+  const { mergeGeometries, mergeVertices } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+  const parts = body.map((m) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
+    g.setIndex(new THREE.BufferAttribute(m.index, 1));
+    return g;
+  });
+  const whole = mergeVertices(mergeGeometries(parts), 0.01);
+  whole.rotateX(-Math.PI / 2).scale(0.001, 0.001, 0.001);
+  const out = await new GLTFExporter().parseAsync(new THREE.Mesh(whole, new THREE.MeshStandardMaterial()), { binary: true });
+  return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' });
 }
 
 /** «120 × 80 × 15 mm» – das Hüllmass aus dem Körper. */

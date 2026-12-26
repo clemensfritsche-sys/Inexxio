@@ -1,0 +1,20 @@
+---
+/**
+ * ►►► «In 3D ansehen» (Produkte, Stufe 4) – auf der Seite eines Teils und auf der Geräteseite. ◄◄◄ Der Knopf erscheint nur,
+ * wenn das ERP ein 3D-Modell freigegeben hat; Betrachter und Modell laden erst beim Klick (scripts/model.ts). Liegt über dem Bild.
+ */
+import Icon from './Icon.astro';
+import { t } from '../i18n/t.mjs';
+const T = t('ui', { open: 'In 3D ansehen', close: 'Bild zeigen', failed: 'Das 3D-Modell lädt gerade nicht.', view: '3D-Modell, mit Finger oder Maus drehen' });
+---
+<div class="m3" data-model data-failed={T.failed} hidden>
+  <div class="m3__view" data-model-view role="img" aria-label={T.view} hidden></div>
+  <button type="button" class="btn btn--quiet m3__go" data-model-open data-open={T.open} data-close={T.close} aria-pressed="false"><Icon name="package" size={18} /> <span>{T.open}</span></button>
+</div>
+
+<style>
+  .m3 { position: absolute; inset: 0; pointer-events: none; }
+  .m3[hidden], .m3 [hidden] { display: none; }
+  .m3__view { position: absolute; inset: 0; background: linear-gradient(180deg, var(--white), var(--paper)); pointer-events: auto; touch-action: pan-y; }
+  .m3__go { position: absolute; right: 12px; bottom: 12px; z-index: 1; pointer-events: auto; }
+</style>

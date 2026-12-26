@@ -24,7 +24,7 @@ from app.domain.errors import Conflict, Invalid
 from app.models import OrderPiece, Piece, PieceMove, Voucher
 from app.schemas.expenses import BillLineIn
 from app.schemas.piece import PieceNameIn
-from app.services import articles, expenses, finish_papers, objects, pay_journal, payroll_exit, pieces, record_labels, signing, tasks
+from app.services import articles, expenses, finish_papers, objects, pay_journal, payroll_exit, pieces, plates, record_labels, signing, tasks
 from tests.factories import house, new_firm, new_person
 from tests.runner import session
 from tests.test_ausgaben import _bill, _paper
@@ -549,11 +549,12 @@ def test_a_split_piece_does_not_inherit_the_designation(db, staff):
     assert pieces.split(db, staff, bar, "2").designation is None
 
 
-def test_only_the_designation_of_a_piece_changes(db, staff):
-    """`log.CHANGEABLE`: die Bezeichnung geht, jede andere Spalte und das Löschen weist die Datenbank weiter ab."""
+def test_only_designation_and_owner_of_a_piece_change(db, staff):
+    """`log.CHANGEABLE`: Bezeichnung und «Gehört» gehen, jede andere Spalte (auch die sechs Zeichen vom Schild) und das Löschen weist die Datenbank weiter ab."""
     crane = _found(db, staff, _article(db, staff), designation="A")[0]
     db.execute(text("UPDATE pieces SET designation = 'B' WHERE id = :i"), {"i": crane.id})
     for sql in ("UPDATE pieces SET lot = 'L' WHERE id = :i", "UPDATE pieces SET designation = 'C', content = 9 WHERE id = :i",
+                "UPDATE pieces SET tag_code = 'KKKKKK' WHERE id = :i",
                 "DELETE FROM pieces WHERE id = :i"):
         with pytest.raises(DBAPIError), db.begin_nested():
             db.execute(text(sql), {"i": crane.id})
@@ -563,5 +564,5 @@ def test_only_the_designation_of_a_piece_changes(db, staff):
 
 def test_a_designation_is_text_on_label_and_paper(db, staff):
     crane = _found(db, staff, _article(db, staff), designation="<b>Halle</b>")[0]
-    assert "&lt;b&gt;Halle" in pieces.label_html(db, crane) and "<b>Halle" not in pieces.label_html(db, crane)
+    assert "&lt;b&gt;Halle" in plates.label_html(db, crane) and "<b>Halle" not in plates.label_html(db, crane)
     assert finish_papers._piece_line(db, crane).split(" | ")[1] == "<b>Halle</b>"   # roh – das Papier maskiert (e13)

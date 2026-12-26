@@ -86,15 +86,17 @@ gehört hierher, bis er behoben ist.
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
-- **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
-- **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
 - **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
 - **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
 - **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
-- **Inventar ohne Preis** (fällig vor dem ersten Abschluss, 31.12.2027): Stücke ohne Einstand stehen unter «Lager» ohne Vermerk; ein eigener
-  Abschnitt «Ohne Einkaufspreis, nicht bewertet» genügt (`services/year_paper`), kein Sonderfall.
 - **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
   Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
+
+- **Schild:** `id.inexxio.com` in Firebase verbinden, dann `tag_url` in `deploy-prod.yml` einkommentieren. Bis dahin steht im QR `inexxio.com/…`, beides bleibt gültig.
+- **Google Shopping** nennt als Marke immer INEXXIO: bei Zukaufteilen stimmt das nicht. Vor dem Anmelden im Merchant Center ein Feld «Marke» am Artikel.
+- **Inventar** liest «Gehört» von heute, auch für den 31.12.: wechselt es nach Neujahr, gilt am Stichtag das Neue.
+- **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der
+  Rahmen nach IEC 61406 um den QR, eigene Anbindung an Marktplätze.
 
 ## Eigene Akten
 Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.

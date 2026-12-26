@@ -28,10 +28,11 @@ from typing import Any, NamedTuple, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..domain import tongue
+from ..core import clock
+from ..domain import currency, money, tongue
 from ..domain.errors import Conflict, Invalid, NotFound, Unavailable
 from ..models import Article, ArticleSale, Attachment, Document, UserProfile
-from . import access, ai, articles, attachments, documents, fields, objects, versions
+from . import access, ai, articles, attachments, documents, fields, fx, objects, versions
 
 #: Weiter auseinander ist keine Auskunft, sondern ein Tippfehler («3» statt «35000»).
 WIDEST = 4
@@ -42,7 +43,9 @@ VIEWS = {"frei": "Bild", "masse": "Bild mit Massen", "eingebaut": "Bild eingebau
 WIDTHS = (700, 1400)
 #: Die Sprachen der Website neben Deutsch.
 LANGS = tuple(k for k in tongue.NAMES if k != "de")
-_VALUES = ("place", "price_from", "price_to", "sentence", "fits", "weight_kg", "length_cm", "width_cm", "height_cm")
+_VALUES = ("place", "price_from", "price_to", "sentence", "fits", "weight_kg", "length_cm", "width_cm", "height_cm", "price_eur")
+#: Das grobe 3D-Modell der Hülle: GLB, klein genug fürs Handynetz.
+MODEL_MIME, MODEL_MAX = "model/gltf-binary", 1_500_000
 
 
 class Span(NamedTuple):
@@ -111,6 +114,49 @@ def _assert_span(low: Optional[Decimal], high: Optional[Decimal]) -> None:
         raise Invalid(f"«Bis» ist mehr als das {WIDEST}-Fache von «von». Stimmt eine Zahl nicht?", field="price_to")
 
 
+def net_eur(db: Session, row: Optional[ArticleSale]) -> Optional[Decimal]:
+    """Der Vorschlag für den Euro-Preis: der Preis ohne MWST zum jüngsten Monatskurs – ``None``: Preis oder Kurs fehlt."""
+    today = clock.today()
+    rate = fx.rate_of(db, "EUR", today) or fx.latest_before(db, "EUR", today)
+    if row is None or row.price_from is None or rate is None:
+        return None
+    return currency.round_to(row.price_from / (1 + money.rate_of("normal", today) / 100) / rate.rate, "EUR")
+
+
+def _assert_eur(price: Optional[Decimal], gross: Optional[Decimal], *, shelf: bool) -> None:
+    """Der Euro-Preis gilt für ein Teil mit Preis – und weicht er weit ab, ist es ein Tippfehler."""
+    if price is None:
+        return
+    if not shelf or gross is None:
+        raise Invalid("Ein Preis in Euro gehört zu einem Teil, das auch einen Preis in Franken hat.", field="price_eur")
+    if not gross / WIDEST <= price <= gross * WIDEST:
+        raise Invalid("Der Preis in Euro passt nicht zum Preis in Franken. Stimmt eine Zahl nicht?", field="price_eur")
+
+
+def set_model(db: Session, found: Article, raw: bytes) -> ArticleSale:
+    """►► **Das 3D-Modell für Website und Geräteseite** ◄◄ – die grobe Hülle, im ERP aus dem STEP gerechnet und von einem
+    Menschen angesehen. Das STEP selbst geht nie hinaus."""
+    row = of(db, found)
+    if row is None or row.place is None:
+        raise Invalid("Ein 3D-Modell zeigt die Website nur zu einem Artikel mit Platz. Zuerst den Platz wählen.", field="place")
+    if raw[:4] != b"glTF":
+        raise Invalid("Das ist kein 3D-Modell für die Website (GLB).", field="file")
+    if len(raw) > MODEL_MAX:
+        raise Invalid("Das 3D-Modell ist zu gross für das Handynetz (höchstens 1.5 MB). Bitte gröber rechnen.", field="file")
+    row.model_file_id = attachments.store_raw(db, raw, f"{objects.obj_nr(found.object_id)}.glb", MODEL_MIME).id
+    db.flush()
+    return row
+
+
+def drop_model(db: Session, found: Article) -> Optional[ArticleSale]:
+    """Das 3D-Modell von der Website nehmen."""
+    row = of(db, found)
+    if row is not None:
+        row.model_file_id = None
+        db.flush()
+    return row
+
+
 def update(db: Session, found: Article, fields: dict[str, Any]) -> Optional[ArticleSale]:
     """Platz, Preis und Worte setzen – was fehlt, bleibt, wie es ist. Ein Teil hat EINEN Preis (``price_from``)."""
     row = of(db, found)
@@ -122,6 +168,9 @@ def update(db: Session, found: Article, fields: dict[str, Any]) -> Optional[Arti
     for key in ("sentence", "fits"):
         now[key] = " ".join((now[key] or "").split()) or None
     _assert_span(now["price_from"], now["price_to"])
+    if now["price_from"] is None or now["place"] not in shelves():
+        now["price_eur"] = fields.get("price_eur")
+    _assert_eur(now["price_eur"], now["price_from"], shelf=now["place"] in shelves())
     if row is None:
         if not any(v is not None for v in now.values()):
             return None
@@ -157,6 +206,9 @@ class Part(NamedTuple):
     fits: str
     price: Optional[Decimal]
     pictures: list[tuple[str, str]]
+    price_eur: Optional[Decimal] = None
+    #: Die Adresse des 3D-Modells.
+    model: Optional[str] = None
 
 
 def _source(name: str, row: ArticleSale) -> str:
@@ -241,6 +293,22 @@ def _picture_url(found: Article, view: str, doc: Document) -> str:
     return f"/api/v1/public/parts/{found.object_id}/{view}-{{w}}-{mark}.jpg"
 
 
+def _model_url(found: Article, row: ArticleSale) -> Optional[str]:
+    if row.model_file_id is None:
+        return None
+    mark = hashlib.sha256(f"part-model:{row.model_file_id}".encode()).hexdigest()[:8]
+    return f"/api/v1/public/parts/{found.object_id}/model-{mark}.glb"
+
+
+def model(db: Session, number: int) -> bytes:
+    """Das 3D-Modell eines Teils, das auf der Website steht."""
+    found = articles.by_object_id(db, number)
+    row = of(db, found) if found else None
+    if found is None or row is None or row.model_file_id is None or row.place not in shelves() or public_problem(db, found, row) is not None:
+        raise NotFound("Dieses 3D-Modell gibt es nicht.")
+    return attachments.bytes_of(db.get(Attachment, row.model_file_id))
+
+
 def parts(db: Session, lang: str = "de") -> list[Part]:
     """►► Alle Teile der Website in einer Sprache – die Liste, aus der Katalog und Produktseite entstehen. ◄◄"""
     out = []
@@ -252,7 +320,7 @@ def parts(db: Session, lang: str = "de") -> list[Part]:
         said = translation(name, row, lang) or {"name": name, "sentence": row.sentence or ""}
         pictures = [(view, _picture_url(found, view, doc)) for view in VIEWS if (doc := picture_of(db, found, view))]
         out.append(Part(found.object_id, slug(said["name"]), row.place, said["name"], said["sentence"], row.fits or "",
-                        row.price_from, pictures))
+                        row.price_from, pictures, row.price_eur, _model_url(found, row)))
     return sorted(out, key=lambda p: (p.shelf, p.name.lower(), p.number))
 
 

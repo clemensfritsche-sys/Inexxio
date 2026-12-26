@@ -2,17 +2,17 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.actor import public
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import parcel
-from ..models import Article, ArticleSale, UserProfile
+from ..models import Article, ArticleSale, Attachment, UserProfile
 from ..schemas.sales import (ArticleSaleIn, ArticleSaleOut, PublicPart, PublicParts, PublicPicture, PublicPrices, PublicSpan,
                              SalePlace, Wordings)
-from ..services import articles, inquiry, sales, shop
+from ..services import articles, attachments, documents, inquiry, sales, shop
 
 router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
 public_router = APIRouter(prefix="/api/v1/public", tags=["website"])
@@ -24,7 +24,9 @@ def _view(db: Session, found: Article, row: Optional[ArticleSale]) -> ArticleSal
     return ArticleSaleOut(
         place=row.place if row else None, price_from=row.price_from if row else None,
         price_to=row.price_to if row else None, sentence=row.sentence if row else None, fits=row.fits if row else None,
-        **{k: getattr(row, k, None) for k in ("weight_kg", "length_cm", "width_cm", "height_cm")},
+        **{k: getattr(row, k, None) for k in ("weight_kg", "length_cm", "width_cm", "height_cm", "price_eur")},
+        manual=guide.object_id if (guide := documents.field_document(db, found.object_id, "device.manual")) else None,
+        eur_suggestion=sales.net_eur(db, row), model=attachments.public_url(db.get(Attachment, row.model_file_id)) if row and row.model_file_id else None,
         shipped_as=(parcel.WORDS.get(parcel.kind(size), "Nur abholen") if (size := shop.size_of(row) if row else None) else None),
         direct_problem=shop.part_problem(db, found, row), free=len(shop.free(db, found.object_id)),
         pictures=pictures, translations=Wordings.model_validate(said) if said else None,
@@ -61,6 +63,21 @@ def set_translations(object_id: int, body: Wordings, db: Session = DB, actor: Us
     return _view(db, found, sales.set_translations(db, found, body.model_dump()))
 
 
+@router.put("/articles/{object_id}/sale/model", response_model=ArticleSaleOut)
+def set_model(object_id: int, file: UploadFile = File(..., description="Das grobe 3D-Modell (GLB, höchstens 1.5 MB)."),
+              db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Das grobe 3D-Modell eines Artikels auf Website und Geräteseite zeigen – das ERP rechnet es aus dem STEP."""
+    found = articles.get(db, object_id)
+    return _view(db, found, sales.set_model(db, found, file.file.read(sales.MODEL_MAX + 1)))
+
+
+@router.delete("/articles/{object_id}/sale/model", response_model=ArticleSaleOut)
+def drop_model(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Das 3D-Modell eines Artikels von Website und Geräteseite nehmen."""
+    found = articles.get(db, object_id)
+    return _view(db, found, sales.drop_model(db, found))
+
+
 #: So lange liegt eine öffentliche Antwort im Zwischenspeicher des Hostings (dieselbe Zeile in ``firebase.json``).
 _SHORT = "public, max-age=60, s-maxage=300"
 
@@ -79,6 +96,13 @@ def public_parts(response: Response, lang: str = "de", db: Session = DB):
     return PublicParts(parts=[
         PublicPart(**{**p._asdict(), "pictures": [PublicPicture(view=v, url=u) for v, u in p.pictures]})
         for p in sales.parts(db, inquiry.lang_of(lang))])
+
+
+@public_router.get("/parts/{number}/model-{mark}.glb", dependencies=[public("web")], response_class=Response,
+                   responses={200: {"content": {sales.MODEL_MIME: {}}}})
+def public_model(number: int, mark: str, db: Session = DB):
+    """Das grobe 3D-Modell eines Teils – nur, solange das Teil auf der Website steht."""
+    return Response(sales.model(db, number), media_type=sales.MODEL_MIME, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @public_router.get("/parts/{number}/{view}-{width}-{mark}.jpg", dependencies=[public("web")], response_class=Response,

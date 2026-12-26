@@ -20,5 +20,6 @@
   "/newsletter/bestaetigt": "/it/newsletter/confermata",
   "/newsletter/abgemeldet": "/it/newsletter/disiscrizione",
   "/produkte": "/it/prodotti",
-  "/bestellung": "/it/ordine"
+  "/bestellung": "/it/ordine",
+  "/geraet": "/it/apparecchio"
 }

@@ -115,7 +115,8 @@ def buy(body: BuyIn, request: Request, response: Response, db: Session = DB):
     if not visitor.allow_send("shop", request, BUY_LIMIT, BUY_TOTAL):
         raise TooMany(_BUSY)
     note, out = web_orders.start(db, article=body.article, count=body.count, pickup=body.pickup,
-                                 lang=inquiry.lang_of(body.lang), expected=body.total, before=body.before)
+                                 lang=inquiry.lang_of(body.lang), expected=body.total, before=body.before,
+                                 device=body.device)
     return {"token": note.token, **out}
 
 

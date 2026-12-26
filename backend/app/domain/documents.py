@@ -88,6 +88,8 @@ FIELDS: dict[str, str] = {
     "article.step": "STEP-Abzug einer Fassung",
     # Produkte, Stufe 1: die Bilder eines Teils auf der Website (Teil ``article:frei`` · ``article:masse`` · ``article:eingebaut``)
     "article.picture": "Bild auf der Website",
+    # Produkte, Stufe 3: die Anleitung, die der QR am Schild offen zeigt – am Artikel oder am Stück (``services/device``)
+    "device.manual": "Anleitung für die Geräteseite",
     # E9: das Zeugnis eines Stücks (R12, nach der Rückverfolgung) und der Auftrag zum Verschrotten für die zweite
     # Person (T12, Teil ``piece:scrap-<n>``)
     "piece.certificate": "Zeugnis",

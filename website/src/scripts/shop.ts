@@ -4,7 +4,7 @@
  * Der Block auf der Teileseite erscheint nur, wenn das ERP das Teil jetzt gerade verkauft; sonst bleibt die Anfrage. Name,
  * Adresse und Karte tippt der Kunde ins Zahlfeld von Stripe – unsere Seite sieht sie nie. Stripe lädt erst beim Klick.
  */
-import { partMoney } from '../lib/parts.mjs';
+import { deviceOf, partMoney } from '../lib/parts.mjs';
 
 /** Dieselbe Fassung wie im ERP (`@stripe/stripe-js`, Wächter frontend/scripts/stripe.test.mjs). */
 const STRIPE_JS = 'https://js.stripe.com/endive/stripe.js';
@@ -91,7 +91,8 @@ export async function initBuy(root: HTMLElement, number: number): Promise<boolea
     says.textContent = '';
     try {
       const made = await call<{ token: string; client_secret: string; publishable_key: string }>('/api/v1/public/shop/checkout', {
-        article: number, count: n, pickup: pickup(), total: total().toFixed(2), lang: lang().slice(0, 2), before });
+        article: number, count: n, pickup: pickup(), total: total().toFixed(2), lang: lang().slice(0, 2), before,
+        device: deviceOf(location.search) || null });
       before = made.token;
       const js = await stripe(made.publishable_key);
       open = await js.createEmbeddedCheckoutPage({ fetchClientSecret: () => Promise.resolve(made.client_secret) });

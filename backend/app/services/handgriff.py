@@ -208,8 +208,8 @@ def _proposable(found: list[Operation]) -> tuple[Operation, ...]:
 
 
 #: Nie ein Vorschlag: eine Vorschau; das Verbinden eines Postfachs (Zustimmung bei Google); Geld auf eine Karte
-#: zurück (der Dialog trägt den Schlüssel, der es genau einmal macht).
-_BY_HAND = ("/preview", "/connect", "/card-refunds")
+#: zurück (der Dialog trägt den Schlüssel, der es genau einmal macht); das 3D-Modell der Website (gerechnet und angesehen im ERP).
+_BY_HAND = ("/preview", "/connect", "/card-refunds", "/sale/model")
 
 
 def _with_file(schema: dict[str, Any]) -> dict[str, Any]:

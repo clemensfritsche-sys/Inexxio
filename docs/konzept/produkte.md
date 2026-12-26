@@ -1,7 +1,7 @@
 # Projektakte «Produkte»
 
-> **Kopfstatus:** Fassung 14 vom 26.12.2026 | Runden 1 bis 4 und 8 **entschieden**, **Stufe 1 und Stufe 2 fertig programmiert** (Test), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
-> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (20 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
+> **Kopfstatus:** Fassung 15 vom 26.12.2026 | Runden 1 bis 4 und 8 **entschieden**, **alle fünf Stufen programmiert** (Test; 3 bis 5 mit angenommenen Antworten, Kapitel 6), der Direktkauf ist **ausgeschaltet**. Es fehlen Artikel, Preise, Gewichte und gezählte Stücke vom Inhaber | Entscheid: Inhaber | Führung: Claude
+> **Zum Anschauen und Klicken:** Artefakt «INEXXIO Produkte», https://claude.ai/artifact/ArU5QB9nLGawcTZzKmVMwL (22 Stationen, 1:1 auf der heutigen Website und dem heutigen ERP)
 > **Woher es kommt:** Runde 1 `docs/history/2026-12-23-produkte-expertenrunde.md` (P1 bis P8), Runde 2 `docs/history/2026-12-25-produkte-runde-2.md` (N1 bis N6; N6 entscheidet bei Widerspruch)
 > Ersetzt die Akte «Sortiment», Fassung 2 (`docs/history/2026-12-23-sortiment-akte-fassung-2.md`).
 
@@ -82,6 +82,8 @@ Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext 
 
 **Stand Stufe 2 (26.12.2026).** Gebaut und im Testlabor ganz durchgespielt: bestellen, bezahlen, versenden, abholen, stornieren, zurücknehmen (`docs/history/2026-12-26-produkte-stufe-2.md`). Der Schalter steht am Betreiber unter «Website», «Direkt bestellen», auf Aus. **Fertig ist Stufe 2 erst**, wenn Kauf, Storno und Erstattung mit echtem Geld bis zum Bankabgleich durchgespielt sind.
 
+**Stand Stufe 3 bis 5 (26.12.2026).** Gebaut, obwohl noch kein Artikel dasteht (Wort des Inhabers): Code und vier Schilder am Stück | Geräteseite in vier Sprachen | Teile am eigenen Gerät mit Suche | 3D-Modell, vom Menschen freigegeben | Teile einzeln bei Google, Liste für Google Shopping | Euro-Preis | «Gehört» am Stück (`docs/history/2026-12-26-produkte-stufe-3-bis-5.md`). **Fertig im Sinn der Tabelle oben ist keine davon**, solange kein Schild montiert und kein Kran gepflegt ist.
+
 **Vom Inhaber beantwortet (25.12.2026):** Der Fahrmischer wird überall besichtigt | die Trommel gibt es in Kundenfarbe | beim Kran bestimmen Kranschiene, Grösse und Funktionsumfang den Preis, eine Liste «nicht dabei» lässt sich nicht sauber ziehen | fehlende Bilder vorerst mit vorhandenen überbrücken | die Trommelgrenzen klären Fachleute.
 
 **Trommelgrenzen, geprüft:** bis 7, 8 oder 9, 10 m³ und mehr, als Trommelgrösse gefragt und nicht als Ladung: Auf einem Vierachser sitzt oft eine 9er-Trommel, laden darf er gerechnet nur gut 7 m³. Die Achsen stehen als «meist» da, nicht als Regel.
@@ -103,7 +105,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | A4 | Wie wenig Klicks | Apple oder Google Pay 2 Tipper ohne Feld; TWINT ohne Konto 4 Tipper und 3 Felder; bezahlt wird in derselben Spalte | gebaut | N3 |
 | A5 | Korb | keiner; höchstens **ein** passendes Teil zum Ankreuzen | Vorschlag | N3, N6 |
 | A6 | Rot | Rot ist der nächste Schritt dieser Seite, genau einmal je Bildschirm; der Knopf im Kopf wird dort weiss | Vorschlag | N6 |
-| A7 | Suchmaschinen | die Adresse `/produkte/<name>-<nummer>` steht, die Nummer wechselt nie. Eigene Treffer je Teil bei Google: noch nicht, erst mit genug Teilen; bis dahin findet man sie über die Katalogseite | Vorschlag | P2, P5 |
+| A7 | Suchmaschinen | die Adresse `/produkte/<name>-<nummer>` steht, die Nummer wechselt nie. Jedes Teil ist ein eigener Treffer | gebaut | P2, P5 |
 | A8 | Sprachen | jede gebaute Sprache, wie heute auf der Website | entschieden | Inhaber |
 | A9 | Vorbilder | **Tesla ist das Leitbild für Produkte mit Wahl:** das Bild steht, man scrollt durch die Fragen, das Bild folgt jeder Wahl. Dazu Apple. Immer gepaart mit unserer heutigen Website, nichts neu erfinden | entschieden | Inhaber |
 | **B** | **Bilder und Inhalt** | | | |
@@ -112,7 +114,7 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | B3 | KI-Bilder (Gemini) | der Inhaber macht die KI-Bilder selbst oder zusammen mit Claude | entschieden | Inhaber |
 | B4 | Teile ohne Foto | Bild aus dem 3D-Modell | entschieden | Inhaber |
 | B5 | Video | zuerst ein Film von 15 Sekunden für die Bühne, danach «So wird es montiert» | Vorschlag | N6 |
-| B6 | 3D auf der Website | eigener Betrachter aus der STEP-Datei am Artikel; nie aus Onshape, die Anbindung fällt demnächst weg | Vorschlag | Inhaber |
+| B6 | 3D auf der Website | eigener Betrachter aus der STEP-Datei am Artikel; nie aus Onshape, die Anbindung fällt demnächst weg | gebaut | Inhaber |
 | B8 | Übersetzungen | die KI schlägt vor, der Mensch übernimmt; ändert sich der deutsche Text, zeigt die Website bis dahin Deutsch | gebaut | Claude |
 | B9 | Farbe der Trommel | als Frage im Konfigurator, das Bild färbt sich mit | gebaut | Inhaber |
 | B7 | Texte | ein Satz bis 120 Zeichen: Was tut es für den Kunden? Fertige Sätze in N4 | Vorschlag | N4 |
@@ -120,10 +122,10 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | C1 | Preis am Artikel | ein Feld netto, brutto eintippen ist erlaubt; eingefroren an Offerte und Bestellung | Vorschlag | P5, P7 |
 | C2 | Eigener Preis für Kunden, Rabatte | erst mit dem ersten solchen Kunden; bis dahin per Offerte | Vorschlag | N6 |
 | C3 | Aktion mit durchgestrichenem Preis | erst nach 30 Tagen zum alten Preis, sonst unlauter | Vorschlag | P4, P5 |
-| C4 | Währung | CHF zuerst, Euro von Hand beim ersten Teil für DE oder AT | Frage 7 | P5 |
+| C4 | Währung | CHF zuerst, Euro von Hand beim ersten Teil für DE oder AT | gebaut | P5 |
 | C5 | Kaufkraft je Markt | **nein:** rechtlich heikel und schlecht fürs Vertrauen; je Währung ein bewusst gesetzter Preis | Vorschlag | P5 |
 | C6 | Richtpreis für Krane | eine Spanne, öffentlich. Die Beträge nennt der Inhaber; bis dahin steht kein Betrag auf der Website | entschieden | Inhaber |
-| C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | Frage 7 | P5 |
+| C7 | Kaufen, mieten, Abo | Kaufen zuerst; Miete und Abo auf der Website beim zweiten gleichen Fall im ERP | angenommen: später | P5 |
 | C8 | Wer setzt Preise | alle mit Zugang zum ERP, wie L9; das ERP warnt ab 30 % Abweichung | Vorschlag | P5 |
 | C9 | Rabatt am Telefon | jeder mit ERP-Zugang, als eigene Position mit Minus auf dem Papier | **entschieden** (Runde 8, A) | P7 |
 | **D** | **Verfügbarkeit** | | | |
@@ -154,24 +156,24 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | F2 | AGB | Vorlage vom 26.12.2026 sagt «keine Rückgabe» (Ziff. 10 und 12.1). Ziff. 17 «Bestellung auf der Website» liegt als Entwurf bereit und gilt erst mit Stufe 2, vorher liest sie ein Anwalt | entschieden | Inhaber, R4 |
 | F3 | Tragende und sicherheitsrelevante Teile | nur auf Anfrage, auch vom gescannten Gerät aus; das entscheidet das Feld «Sicherheitsrelevant» | Vorschlag | N6 |
 | F4 | Haftung, Versicherung | Betriebshaftpflicht ab 1.1.2027, bleibt so. Kundenfahrzeug in Arbeit: der Inhaber klärt eine Lösung über die U-Nummer | entschieden, Inhaber | R4 |
-| F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | Vorschlag | P4 |
+| F5 | Anleitung im Netz | mindestens zehn Jahre erreichbar (neue EU-Regeln ab 20.1.2027) | gebaut | P4 |
 | **G** | **Dokumente und Garantie** | | | |
 | G1 | Anleitung, Nachweise, Zertifikate | am Artikel oder am Stück abgelegt, wie heute | Vorschlag | P4 |
-| G2 | Seriennummer für den Kunden | die Nummer des Stücks, auf Lieferschein, Schild und im Konto | Vorschlag | P1, P3 |
+| G2 | Seriennummer für den Kunden | die Nummer des Stücks, auf Lieferschein, Schild und im Konto | gebaut | P1, P3 |
 | G3 | Garantie | wie AGB: 12 Monate für Betriebe, 2 Jahre für Private | Vorschlag | N4 |
 | **H** | **Ersatzteile und Schild** | | | |
-| H1 | Adresse am Schild | `id.inexxio.com/<Nummer>/<sechs Zeichen>`, offen und für immer (Kapitel 4) | entschieden | N1 |
-| H2 | Wer sieht was | Jeder: Typ, Anleitung, Erklärung, Teile. Besitzer: dazu Prüfungen, Geschichte, Schema. Techniker wie der Besitzer, ohne Preise | Vorschlag | N1 |
-| H3 | Schild an Bauteilen | ja, an Motor und Greifer; führt direkt zum Teil | Frage 5 | P3 |
-| H4 | Bestehende Krane | bei jedem Servicebesuch Schild und Fotos | Frage 5 | P3 |
-| H5 | Wie fein | das kleinste verkaufte Teil, daneben immer die ganze Baugruppe. Eine Schraube nennt ihre Norm und führt zum Rollenträger | Frage 6 | P3 |
-| H6 | Teil finden | Suche und sechs häufige Teile als Bilder zuerst, 3D nur auf Tippen | Vorschlag | N3 |
-| H10 | Nach dem Scan | «Zuerst sichern», dann anrufen (rot), Teil finden, Anleitung; grosse Flächen für Handschuhe | Vorschlag | N3, N6 |
+| H1 | Adresse am Schild | `id.inexxio.com/<Nummer>/<sechs Zeichen>`, offen und für immer (Kapitel 4) | gebaut | N1 |
+| H2 | Wer sieht was | Jeder: Typ, Anleitung, Erklärung, Teile. Besitzer: dazu Prüfungen, Geschichte, Schema. Techniker wie der Besitzer, ohne Preise | gebaut für jeden, Besitzer offen | N1 |
+| H3 | Schild an Bauteilen | ja, an Motor und Greifer; führt direkt zum Teil | gebaut | P3 |
+| H4 | Bestehende Krane | bei jedem Servicebesuch Schild und Fotos | angenommen | P3 |
+| H5 | Wie fein | das kleinste verkaufte Teil, daneben immer die ganze Baugruppe. Eine Schraube nennt ihre Norm und führt zum Rollenträger | angenommen | P3 |
+| H6 | Teil finden | Suche und sechs häufige Teile als Bilder zuerst, 3D nur auf Tippen | gebaut | N3 |
+| H10 | Nach dem Scan | «Zuerst sichern», dann anrufen (rot), Teil finden, Anleitung; grosse Flächen für Handschuhe | gebaut | N3, N6 |
 | H11 | Domain sichern | GmbH als Halterin, zehn Jahre, zwei Personen mit Zugang, Kontaktadresse ausserhalb von `inexxio.com` | offen | N1, N6 |
-| H12 | Woher die Teileliste kommt | aus dem, was beim jeweiligen Artikel und Stück im ERP verbaut wird, **nie aus Onshape** | entschieden | Inhaber |
+| H12 | Woher die Teileliste kommt | aus dem, was beim jeweiligen Artikel und Stück im ERP verbaut wird, **nie aus Onshape** | gebaut | Inhaber |
 | H7 | Teil getauscht | ein Scan am neuen Teil, dann stimmt der Zwilling | Vorschlag | P3 |
 | H8 | Zukaufteile | Hersteller und Nummer nennen, ganze Einheit selbst verkaufen | Vorschlag | P3 |
-| H9 | Zehn Jahre Ersatzteile versprechen | erst, wenn die Lieferanten es tragen | Frage 6 | P3, P7 |
+| H9 | Zehn Jahre Ersatzteile versprechen | erst, wenn die Lieferanten es tragen | angenommen: nicht versprechen | P3, P7 |
 | **I** | **Leben eines Produkts** | | | |
 | I1 | Kleine Änderung innen | neue Fassung des Artikels, für den Kunden unsichtbar | Vorschlag | P1 |
 | I2 | Ersetzt | Nachfolger eintragen; «passt in alte Geräte?» beantwortet ein Mensch, sonst Anfrage | Vorschlag | P3, P7 |
@@ -179,8 +181,8 @@ P1 bis P8 sind die Papiere der Runde 1, N1 bis N6 die der Runde 2.
 | I4 | Nachfolger übernimmt Verkaufsangaben | als Entwurf, ein Klick | Vorschlag | P6 |
 | I5 | Occasionen | Preis und Foto am Stück, immer Anfrage | offen | P7 |
 | **K** | **Kanäle und Kunden** | | | |
-| K1 | Google Shopping | dieselben Daten, sobald der Direktkauf läuft | Frage 7 | P5 |
-| K2 | Amazon, agropool, landwirt.com | eine Ausgabe der gleichen Daten; erst bei echter Nachfrage. Zuerst Händler anrufen | Frage 7 | P5 |
+| K1 | Google Shopping | dieselben Daten, sobald der Direktkauf läuft | gebaut | P5 |
+| K2 | Amazon, agropool, landwirt.com | eine Ausgabe der gleichen Daten; erst bei echter Nachfrage. Zuerst Händler anrufen | angenommen: nicht bauen | P5 |
 | K3 | Händler | offen, wer Garantie gibt und wer als Besitzer erscheint | Frage 7 | P7 |
 | K4 | «Für Sie zugeschnitten» im Konto | seine Geräte, passende Teile, Produkte nur für ihn | Vorschlag | P2, P5 |
 | K5 | Kunden ohne E-Mail | das ERP kann es schon: Person ohne E-Mail anlegen (Telefon oder Anschrift genügt), Auftrag wie sonst, Rechnung als PDF drucken. Nichts zu bauen | geklärt | Code |
@@ -230,9 +232,10 @@ dafür **keine Sonderlogik**; geprüft von Treuhand, ERP und Betrieb: es geht mi
 3. Er stellt monatlich eine normale Rechnung, Kostenart «Material und Waren», an der Gesellschaft; die Pauschale einer Anlage am Auftrag.
 4. Was per 31.12. verkauft, aber nicht abgerechnet ist, ist unsere Schuld und wird abgegrenzt.
 
-Bekannte Grenzen: Auf dem Papier «Inventar» stehen solche Stücke ohne Betrag unter «Lager», ohne Vermerk, wem sie gehören
-(`services/year_paper`); die Auftragsrechnung zeigt sie als Lücke «ohne Preis»; eine Liste «verkaufte Stücke dieses Lieferanten im
-Monat» gibt es nicht (die Daten sind da). Beides steht im Backlog, gebaut wird es erst auf ein Wort des Inhabers.
+Beim Eingang dazu **«Gehört»** wählen (seit 26.12.2026): dann steht das Teil im Inventar unter «Eigentum anderer», mit Namen und ohne Wert. Dasselbe gilt für Maschinen.
+
+Bekannte Grenzen: Die Auftragsrechnung zeigt sie als Lücke «ohne Preis»; eine Liste «verkaufte Stücke dieses Lieferanten im
+Monat» gibt es nicht (die Daten sind da). Sie steht im Backlog.
 
 **Die Regel für die Hälfte** (Inhaber überliess sie den Fachleuten, 26.12.2026): die Hälfte des **dem Kunden verrechneten Teilepreises ohne
 MWST**, nach Rabatt, ohne Versand und Arbeit, ohne Abzug von Kartengebühren. Ist der Verkäufer MWST-pflichtig, kommt seine MWST dazu (für uns
@@ -247,12 +250,17 @@ die Summe reicht (die Offerte nennt «Bewegliche Sachen», sagt aber nichts zu f
 
 | Runde | Thema | Vor | Themen |
 |---|---|---|---|
-| 5 | Schild und Gerät | Stufe 3 | H3, H4 |
-| 6 | Ersatzteile | Stufe 4 | H5, H9 |
-| 7 | Kanäle und Märkte | Stufe 5 | C4, C7, K1, K2, K3 |
+| 5 | Schild und Gerät | erstes Schild | H3, H4 |
+| 6 | Ersatzteile | erster gepflegter Kran | H5, H9 |
+| 7 | Kanäle und Märkte | Merchant Center | C4, C7, K1, K2, K3 |
 | 8 | Alltag | Stufe 2 | C9, D4, L4 (entschieden, siehe oben) |
 
 Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in die passende Runde.
+
+**Angenommen, damit gebaut werden konnte (26.12.2026).** Der Inhaber kann jede Zeile umwerfen, nichts davon ist teuer zu ändern:
+Schild auch an Motor, Getriebe und Steuerung (H3) | bestehende Krane erhalten bei jedem Service ein Schild «Betreut durch uns» (H4) | gezeigt wird
+das kleinste Teil, das wir verkaufen (H5) | kein Versprechen «zehn Jahre Ersatzteile» (H9) | Euro von Hand je Teil, keine Umschaltung nach Land (C4) |
+Miete und Abo später (C7) | Google Shopping ja, Marktplätze nein (K1, K2).
 
 ### Entschieden
 
@@ -282,13 +290,15 @@ Was `offen` ist (E10, H11, I5, L5), klärt Claude vor und bringt es als Frage in
 | 26.12.2026 | Stufe 2 | bauen: vier Grundlagen, dann der Direktkauf | Inhaber |
 | 26.12.2026 | Paketschaden (L7) | wir ersetzen, keine Police für Pakete | den Fachleuten übertragen, R4 |
 
-Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U109).
+Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U111).
 
 **Folge von L9.** «Büro» gilt im ganzen ERP, nicht nur für Produkte: Wer es hat, stellt auch Offerten, Mahnungen und Gutschriften und erfasst Zahlungen (`domain/policy`, `money.issue` und `money.payment`). Das hebt G9 vom 22.12.2026 in der Wirkung auf. Eingestellt wird es je Person, ohne Code, vor Stufe 2. Was schützt: Eine Kartenerstattung geht nur auf dieselbe Zahlung zurück, höchstens bis zu ihrem Rest, und alles steht mit Namen im Log.
 
 ## 7 Was der Inhaber jetzt schon tun kann
 
 **Damit der Direktkauf eingeschaltet werden kann:** ein Teil mit Bild, Preis, Gewicht und Massen und mindestens zwei gezählten Stücken | Ziff. 17 der AGB vom Anwalt gelesen | bei Stripe die Ereignisse `refund.updated` und `refund.failed` am Endpunkt einschalten (`docs/stripe-setup.md`) und TWINT klären | die zwei Versandpreise | ein Testkauf mit echtem Geld. Vor dem 1.1.2027 verkauft die Website nichts direkt, weil unsere Rechnungen dann noch keine MWST tragen.
+
+**Vor dem ersten Schild:** Domain verlängern (Punkt 1), `id.inexxio.com` in Firebase verbinden, ein Musterschild gravieren und draussen scannen. **Vor Google Shopping:** Direktkauf eingeschaltet, Merchant Center eröffnet.
 
 1. **Domain sichern:** `inexxio.com` läuft am 3.5.2029 ab. GmbH als Halterin prüfen, auf zehn Jahre verlängern, zwei Personen mit Zugang.
 2. Teile bestimmen, die oft verlangt werden und nichts tragen. Zählen, Preis setzen.
@@ -301,10 +311,10 @@ Alle stehen auch in `docs/aenderungsakte.md` (U99 bis U103, U105 bis U109).
 
 | Was | Wo | Grösse |
 |---|---|---|
-| Teileliste | aus dem Verbauten: `step_uses` am Stück, «Womit» an der Vorlage; was am Artikel fehlt, klärt der Plan zu Stufe 4 | mittel |
-| Schild | Feld `tag_code` am Stück, Weiterleitung unter `id.inexxio.com` | klein, Geräteseite mittel |
+| Teile im 3D-Bild antippen | braucht einen vollständig gepflegten Kran und saubere Modelle | mittel |
+| Ansicht des Besitzers (Prüfungen, Geschichte) | Geräteseite mit Anmeldung | mittel |
 
-Neue Migrationen beginnen bei 295 (Stand 26.12.2026).
+Neue Migrationen beginnen bei 296 (Stand 26.12.2026).
 Kleine offene Befunde: `docs/backlog.md` «Produkte: Befunde».
 
 ## 9 Was sich gegenüber «Sortiment» ändert

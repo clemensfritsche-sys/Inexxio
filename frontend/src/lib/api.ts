@@ -1200,6 +1200,19 @@ class ApiClient {
   }
 
   /** Platz und Spanne setzen – gilt sofort auf der öffentlichen Website. */
+  /** **Das grobe 3D-Modell** (GLB) auf Website und Geräteseite zeigen – ein Mensch hat es angesehen. */
+  setSaleModel(objectId: number, model: Blob): Promise<Res<'put', '/api/v1/erp/articles/{object_id}/sale/model'>> {
+    const form = new FormData();
+    form.append('file', model, 'modell.glb');
+    const route: Route<'put'> = '/api/v1/erp/articles/{object_id}/sale/model';
+    return this.request(fill(route, { path: { object_id: objectId } }), { method: 'PUT', body: form });
+  }
+
+  /** Das 3D-Modell von Website und Geräteseite nehmen. */
+  dropSaleModel(objectId: number) {
+    return this.call('delete', '/api/v1/erp/articles/{object_id}/sale/model', { path: { object_id: objectId } });
+  }
+
   updateArticleSale(objectId: number, body: In<'patch', '/api/v1/erp/articles/{object_id}/sale'>) {
     return this.call('patch', '/api/v1/erp/articles/{object_id}/sale', { path: { object_id: objectId }, body });
   }
@@ -1278,9 +1291,9 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  /** Wie das Stück heisst – frei, leer erlaubt (`pieces.describe`). */
-  namePiece(objectId: number, designation: string | null) {
-    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body: { designation } });
+  /** Wie das Stück heisst (frei, leer erlaubt) und wem es gehört (leer = uns) – was fehlt, bleibt. */
+  updatePiece(objectId: number, body: Partial<In<'patch', '/api/v1/erp/pieces/{object_id}'>>) {
+    return this.call('patch', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId }, body });
   }
 
   /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
@@ -1312,6 +1325,18 @@ class ApiClient {
   async pieceLabel(objectId: number): Promise<string> {
     const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/label';
     const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId } }), {}, 'blob');
+    return blob.text();
+  }
+
+  /** **Die Schilder** zum Stück und, was zu jedem noch fehlt. */
+  piecePlates(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/plates', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Ein Schild** in wahrer Grösse als HTML – zum Drucken oder als PDF für die Gravur. */
+  async piecePlate(objectId: number, kind: string): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/plate/{kind}';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId, kind } }), {}, 'blob');
     return blob.text();
   }
 
