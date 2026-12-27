@@ -98,6 +98,8 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Schild:** Die Überwachung der Adresse ist ein (27.12.2026). Vor dem ersten Metallschild ein Muster mit iPhone und Android scannen.
 - **Google Shopping:** hat der Hersteller eines Zukaufteils eine GTIN vergeben, verlangt Google sie. Beim ersten solchen Teil ein Feld «GTIN» am Artikel.
 - **Fremdes Stück später selbst gekauft:** die Belegzeile lässt sich nur beim Eingang setzen, das Stück bleibt «ohne Preis». Bauen, wenn es vorkommt.
+- **Besitzer vor dem Beginn einer Anlage:** `piece_owner._allowed` sperrt «Gehört» auch für eine Zeit vor der Inbetriebnahme und rät zu einem Abgang, den
+  `assets.retire` dann abweist. Umweg: Anlage mit Grund entfernen, Besitzer setzen, Anlage neu eintragen. Bauen, wenn es vorkommt.
 - **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der
   Rahmen nach IEC 61406 um den QR, eigene Anbindung an Marktplätze.
 

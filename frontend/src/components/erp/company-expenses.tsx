@@ -22,7 +22,7 @@ export function CompanyExpenses({ company, name }: { company: number; name: stri
   const x = useQuery({ queryKey: qk.expenses(company), queryFn: ({ signal }) => api.companyExpenses(company, { signal }),
     meta: { what: 'Ausgaben' } }).data;
   if (!x) return <Skeleton rows={2} />;
-  const place = { objectId: company, label: name, order: false };
+  const place = { objectId: company, label: name, name, order: false };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {x.kinds.map((k) => (

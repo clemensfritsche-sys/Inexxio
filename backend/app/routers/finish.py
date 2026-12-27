@@ -9,6 +9,7 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
+from ..schemas.common import NamedRef
 from ..schemas.finish import (ClaimOut, CompanyFinishOut, ConformityIn, FinishIn, FinishOut, FinishUndoIn, PieceIn, ProofConfirmIn,
                               ProofRuleIn, ProofRulesIn, ProtocolIn, SignerIn)
 from ..schemas.money import MoneyOut
@@ -99,9 +100,11 @@ def drop_line_piece(object_id: int, line_id: int, piece: int, db: Session = DB,
 def _company(db: Session, object_id: int) -> CompanyFinishOut:
     firm = sites.require_own(db, object_id)
     signer = finish_papers.signer_of(db, firm) if firm.conformity_signer_object_id else None
+    otherwise = finish_papers.signer_of(db, None)
     return CompanyFinishOut(rules=[ProofRuleIn(skill=k, art=v) for k, v in proofs.rules_of(firm).items()],
                             signer=firm.conformity_signer_object_id,
                             signer_name=signer.display_name if signer else None,
+                            signer_default=NamedRef(object_id=otherwise.object_id, name=otherwise.display_name) if otherwise else None,
                             signer_function=firm.conformity_signer_function)
 
 

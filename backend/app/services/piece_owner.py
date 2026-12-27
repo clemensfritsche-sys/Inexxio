@@ -57,15 +57,17 @@ def now(db: Session, found: Piece) -> tuple[Optional[int], Optional[date]]:
     return (spans[-1][1], spans[-1][0]) if spans else (None, None)
 
 
-def valid(db: Session, raw: Optional[int]) -> Optional[int]:
-    """Eine Person oder Firma, nie wir selbst (das heisst leer)."""
-    if raw is None:
+def valid(db: Session, raw: Optional[int], ours: int) -> Optional[int]:
+    """Eine Person oder Firma. Die Gesellschaft, bei der das Stück geführt wird (``ours``), heisst dasselbe wie leer: es gehört uns –
+    gespeichert wird immer leer, sonst hielte ``at`` das Stück für fremd."""
+    if raw is None or raw == ours:
         return None
     if objects.resolve_object_type(db, raw) not in ("user", "organization"):
         raise Invalid(f"«{objects.obj_nr(raw)}» ist keine Person und keine Firma.", field="owner")
     firm = sites.by_object_id(db, raw)
     if firm is not None and firm.is_own:
-        raise Invalid("Gehört es uns, bleibt «Gehört» leer.", field="owner")
+        raise Invalid(f"«{sites.legal_name(firm)}» ist auch unsere Gesellschaft, geführt wird das Stück aber bei "
+                      f"«{sites.legal_name(sites.by_object_id(db, ours))}». Hier steht nur diese oder jemand Fremdes.", field="owner")
     return raw
 
 
@@ -123,7 +125,7 @@ def change(db: Session, actor: UserProfile, found: Piece, raw: Optional[int], si
     """►►► **«Gehört» ändern** ◄◄◄ – jemand anderem (Teile im Regal, eine Maschine) oder leer = uns, ab ``since`` (ohne: heute, bei
     demselben Besitzer sein bisheriger Tag). Rückt «Seit» beim selben Besitzer nach hinten, gilt davor wieder, wer es vor ihm war."""
     locks.xact(db, locks.PIECE, found.article_object_id)
-    owner, rows = valid(db, raw), _rows(db, found)
+    owner, rows = valid(db, raw, found.company_object_id), _rows(db, found)
     spans = _spans(rows)
     held, begun = spans[-1][::-1] if spans else (None, None)
     day = since or (begun if owner == held else None) or clock.today()

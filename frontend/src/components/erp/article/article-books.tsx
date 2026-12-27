@@ -70,7 +70,7 @@ export function ArticleBooks({ article, onChanged }: { article: Article; onChang
           info="So viele Tage vor «gültig bis» wird die Frist eines Stücks zur Aufgabe; leer = 30." />
         <ObjectSelect<Choice> label="Vorlage für «Starten»" value={b.deadline_template} find={findTemplates}
           selected={template && template.object_id === b.deadline_template ? { object_id: template.object_id, name: template.name ?? '' } : null}
-          placeholder="Vorlage – Nummer oder Name" emptyOption="Keine"
+          placeholder="Vorlage – Nummer oder Name" emptyOption="Keine" opens
           onChange={(id) => set({ deadline_template: id })} />
       </div>
     </Card>

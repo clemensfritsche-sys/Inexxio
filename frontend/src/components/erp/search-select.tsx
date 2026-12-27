@@ -22,7 +22,7 @@ import { SEP } from '@/lib/words';
 export interface SelectOption { value: string; label: string; name?: string }
 
 /** Wie eine Zeile als **Text** aussieht – im geschlossenen Feld und beim Filtern. */
-const optionText = (o: SelectOption) => (o.name ? `${o.label}${SEP}${o.name}` : o.label);
+export const optionText = (o: SelectOption) => (o.name ? `${o.label}${SEP}${o.name}` : o.label);
 
 /** Durchsuchbare Referenz-Auswahl (Combobox). Filtert Optionen per Tippen –
  *  z. B. «003» findet die Objektnummer 100000003. */
@@ -144,13 +144,15 @@ function liftSoon(el: Element) {
 }
 
 export function SearchSelect({ label, value, onChange, options, required, placeholder,
-                               search, emptyOption, action, error, disabled }: {
+                               search, emptyOption, action, aside, error, disabled }: {
   label?: string; value: string; onChange: (v: string) => void;
   options: SelectOption[]; required?: boolean; placeholder?: string;
   /**
    * **Eine Handlung AM Feld, nicht daneben** – am rechten Innenrand anstelle des Chevrons.
    */
   action?: { icon: ReactNode; label: string; onClick: () => void; disabled?: boolean };
+  /** Rechts neben der Beschriftung (`FieldFrame.aside`). */
+  aside?: ReactNode;
   /**
    * **«Nichts» ist eine Wahl – also steht sie in der Liste**: erste Zeile mit dem Wert `''`,
    * und ein leeres Feld zeigt sie an. Ohne die Angabe heisst leer «noch nicht gewählt».
@@ -267,7 +269,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {label ? <FieldFrame label={label} mark={required && !value && !disabled && 'missing'}
+      {label ? <FieldFrame label={label} aside={aside} mark={required && !value && !disabled && 'missing'}
         note={problem ? { text: problem, tone: 'danger' } : null}>{control}</FieldFrame> : <>{control()}{problem && <ErrorText msg={problem} />}</>}
       {open && box && createPortal(
         // `onMouseDown`: der Druck auf eine Zeile nimmt dem Feld den Fokus nicht – sonst ginge am

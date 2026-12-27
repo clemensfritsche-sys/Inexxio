@@ -164,7 +164,7 @@ export function NewOrder({ initial, proposal, onSaved }: {
                       placeholder="Nummer oder Name" onChange={(id) => setBelongs(id)} />
                   )}
                   {initial?.company && (
-                    <ObjectSelect<Choice> label="Unsere Gesellschaft" value={company} find={findOwn} emptyOption="Meine Gesellschaft"
+                    <ObjectSelect<Choice> label="Unsere Gesellschaft" value={company} find={findOwn} required
                       placeholder="Nummer oder Name" onChange={(id) => setCompany(id)} />
                   )}
                   {makes && (

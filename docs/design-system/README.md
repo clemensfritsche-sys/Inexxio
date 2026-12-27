@@ -234,6 +234,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   beim Tippen ist es weiss. Nie auch die leeren grau: das sähe gesperrt aus. In Formular, grauem Kasten, weisser Zelle, Pop-up, Konto und Website ist jedes Feld weiss. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
   schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
+- **Der Datensatz statt eines Worts dafür** (Inhaber 27.12.2026): meint ein Feld einen bestimmten Datensatz, steht er da, mit Nummer und Name,
+  auch wenn er nur gilt, weil nichts gewählt ist (am Stück «Gehört»: unsere Gesellschaft, nicht «Uns»). Gelesen ist die Nummer eine Marke, die ihn
+  öffnet (`ObjId`), am gespeicherten Feld öffnet ihn der Pfeil neben der Beschriftung (`ObjectSelect.opens`). Ein Wort steht nur für «nichts»
+  («Keine»), für eine Regel («Nach der Ware verteilt») und für einen Zustand («frei bei uns»). Wächter `frontend/scripts/reference-field.test.mjs`.
 - **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
 - **Links die Datensätze, rechts der Assistent** (Inhaber 24.12.2026): das «+» (`capture/plus`) ist auf jeder Breite und auf der Website eine
   rote Wölbung am **rechten Rand** (43 px, Mitte auf 80 % der Höhe, tiefer als die Liste), das Blatt kommt von rechts (höchstens 460 px), in der

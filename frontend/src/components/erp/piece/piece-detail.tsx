@@ -161,8 +161,8 @@ function Owner({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
   const chosen = draft === undefined ? owner : draft;
   return (
     <div style={{ maxWidth: 520, marginTop: 16, display: 'grid', gap: 8 }}>
-      <ObjectSelect label={piece.gone ? 'Gehörte vorher' : 'Gehört'} value={chosen} find={findParty} kind="object"
-        placeholder="Leer = uns" emptyOption="Uns" error={at('owner') ?? undefined}
+      <ObjectSelect label={piece.gone ? 'Gehörte vorher' : 'Gehört'} value={chosen} selected={piece.belongs} find={findParty} kind="object"
+        opens emptyOption={piece.company} error={at('owner') ?? undefined}
         onChange={(next) => (piece.gone ? setDraft(next) : save({ owner: next }))} />
       {(piece.belongs_since || chosen !== null) && (
         <DayField name="since" label="Seit" value={piece.belongs_since ?? ''} max={today()} error={at('since')}
@@ -240,7 +240,7 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
         value={piece.party ? <span><ObjId value={piece.party.object_id} /> {piece.party.name}</span> : NOTHING} />
       {(!piece.may_own || piece.gone) && (
-        <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
+        <ReadField label="Gehört" value={piece.owner ? <span><ObjId value={piece.owner.object_id} /> {piece.owner.name}</span> : NOTHING}
           autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
       )}
       <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />

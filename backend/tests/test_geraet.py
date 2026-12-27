@@ -223,12 +223,17 @@ def test_what_belongs_to_another_is_sold_but_never_our_stock(db, staff):
 
 def test_who_may_own_a_piece(db, staff):
     p, firm = _piece(db, staff), new_firm(db, "Fremd AG")
-    for wrong in (p.article_object_id, sites.operator(db).object_id):
+    ours, second = sites.operator(db).object_id, new_firm(db, "Zweite", "GmbH", own=True)
+    for wrong in (p.article_object_id, second.object_id):
         with pytest.raises(Invalid) as e:
             piece_owner.change(db, staff, p, wrong)
         assert e.value.field == "owner"
     piece_owner.change(db, staff, p, firm.object_id)
     assert piece_owner.at(db, [p.id]) == {p.id: firm.object_id}
+    piece_owner.change(db, staff, p, ours)                                 # unsere Nummer heisst dasselbe wie leer
+    assert piece_owner.at(db, [p.id]) == {} and piece_owner.now(db, p)[0] is None
+    came, = pieces.receive(db, staff, _article(db, staff, PART, "Bolzen"), pieces.Incoming(origin="supplier", count=1, party=firm.object_id, owner=ours))
+    assert piece_owner.at(db, [came.id]) == {}
     guest, = pieces.receive(db, staff, _article(db, staff, PART, "Motor"), pieces.Incoming(origin="customer", count=1, party=party(db, "K").object_id))
     with pytest.raises(Conflict):
         piece_owner.change(db, staff, guest, firm.object_id)

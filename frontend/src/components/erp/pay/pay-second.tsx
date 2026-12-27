@@ -40,7 +40,7 @@ export function PayChecker({ run, company }: { run: PayRunView; company: number 
   return (
     <div style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
       <ObjectSelect<Choice> label="Zweite Person" value={who?.object_id ?? null} selected={who}
-        find={findPeople} kind="user" scanLabel="Person" emptyOption="Niemand – die Datei entsteht allein"
+        find={findPeople} kind="user" opens scanLabel="Person" emptyOption="Niemand – die Datei entsteht allein"
         placeholder="Person – Nummer oder Name" onChange={(id) => { void pick(id); }} />
       <Quiet>{who
         ? `Jede Zahlungsdatei braucht zuerst den Zahlungsauftrag, unterschrieben von «${who.name}».`

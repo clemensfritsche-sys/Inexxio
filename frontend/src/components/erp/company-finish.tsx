@@ -43,7 +43,7 @@ export function CompanyFinish({ company, isAdmin }: { company: number; isAdmin: 
         </Card>
         <Card title="Konformitätserklärung" icon={PenLine} wide info="Unterschreibt die hinterlegte Person, sonst der Admin.">
           {!q.data ? <Skeleton lines={2} />
-            : <Signer company={company} signer={q.data.signer ?? null} name={q.data.signer_name ?? null} role={q.data.signer_function ?? null} may={isAdmin} />}
+            : <Signer company={company} signer={q.data.signer ?? null} otherwise={q.data.signer_default ?? null} name={q.data.signer_name ?? null} role={q.data.signer_function ?? null} may={isAdmin} />}
         </Card>
       </TileRow>
       {isAdmin
@@ -91,8 +91,8 @@ function Rules({ company, rules, may }: { company: number; rules: Rule[]; may: b
   );
 }
 
-function Signer({ company, signer, name, role, may }: {
-  company: number; signer: number | null; name: string | null; role: string | null; may: boolean;
+function Signer({ company, signer, otherwise, name, role, may }: {
+  company: number; signer: number | null; otherwise: { object_id: number; name?: string | null } | null; name: string | null; role: string | null; may: boolean;
 }) {
   const qc = useQueryClient();
   const act = useAction('Nicht gespeichert.');
@@ -105,9 +105,9 @@ function Signer({ company, signer, name, role, may }: {
   return (
     <div style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
       <ObjectSelect<Choice> label="Unterschreibt die Konformitätserklärung" value={signer} selected={selected}
-        find={findStaff} kind="user" scanLabel="Person" emptyOption="Niemand hinterlegt – der Admin"
+        find={findStaff} kind="user" scanLabel="Person" emptyOption={otherwise} opens
         placeholder="Person – Nummer oder Name" disabled={!may}
-        onChange={(id) => { setSaid(''); void save(id, ''); }} />
+        onChange={(id) => { if (id === signer) return; setSaid(''); void save(id, ''); }} />
       <Field name="function" label="Ihre Funktion auf der Erklärung" value={said} onChange={setSaid} maxLength={80} required readOnly={!may}
         placeholder="Geschäftsführung" info="Eine Pflichtangabe. Ohne sie entsteht keine Konformitätserklärung." />
       {act.error && <ErrorText msg={act.error} />}

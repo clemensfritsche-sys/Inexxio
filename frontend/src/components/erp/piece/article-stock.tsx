@@ -226,10 +226,10 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           )}
           {ownable && (
             <ObjectSelect label="Gehört" value={f.owner} onChange={(owner) => set({ owner })} find={findParty} kind="object"
-              placeholder="Leer = uns. Sonst, wem die Ware bei uns gehört" emptyOption="Uns" error={at.owner} />
+              emptyOption={s.company} error={at.owner} />
           )}
           <ObjectSelect label="Ort" value={f.holder} onChange={(holder) => set({ holder })} find={findHolder}
-            kind="object" placeholder="Leer = die Gesellschaft" emptyOption="Die Gesellschaft" error={at.holder} />
+            kind="object" emptyOption={s.company} error={at.holder} />
         </div>
       )}
       {at.n && <ErrorText msg={at.n} />}

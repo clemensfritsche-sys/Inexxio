@@ -3,12 +3,16 @@
 import { useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/queries';
-import { ScanLine } from 'lucide-react';
-import { SearchSelect, type SelectOption } from '@/components/erp/search-select';
+import { ArrowUpRight, ScanLine } from 'lucide-react';
+import { useErpNav } from '@/components/erp/obj-id';
+import { SearchSelect, optionText, type SelectOption } from '@/components/erp/search-select';
 import { useScan } from '@/components/scan/scan-provider';
 import { LOOKUP_HINT, lookupHint, type ScanKind } from '@/lib/scan';
 import { formatObjectId } from '@/lib/utils';
 import { tell } from '@/lib/notice';
+
+/** Der Datensatz, der gilt, solange nichts gewählt ist. */
+type Meant = { object_id: number; name?: string | null; nr?: string };
 
 /** **Die Form, in der ein Datensatz genannt wird** – die der API (`object_id`); ein anders
  *  benanntes Namensfeld reicht der Aufrufer in `find` als `name` durch. */
@@ -34,7 +38,7 @@ interface ObjectOption {
  */
 export function ObjectSelect<T extends ObjectOption>({
   label, value, selected, onChange, find, kind, placeholder, emptyOption, required,
-  scanLabel, disabled, error,
+  scanLabel, disabled, error, opens = false,
 }: {
   label?: string;
   /** Objektnummer des gewählten Datensatzes – `null`, solange keiner gewählt ist. */
@@ -48,15 +52,25 @@ export function ObjectSelect<T extends ObjectOption>({
   /** Erwarteter Objekttyp → Symbol im Scanner. */
   kind?: ScanKind;
   placeholder?: string;
-  /** Steht «nichts» zur Wahl, gehört es in die Liste – siehe `SearchSelect.emptyOption`. */
-  emptyOption?: string;
+  /**
+   * **Was gilt, wenn nichts gewählt ist** – steht als Zeile in der Liste. Ein **Wort**, wo wirklich nichts gemeint ist
+   * («Keine») oder eine Regel («Nach der Ware verteilt»). Ist ein **Datensatz** gemeint (unsere Gesellschaft, dieser
+   * Auftrag), er selbst: das Feld zeigt ihn mit Nummer und Name, und wer ihn wählt oder scannt, wählt «leer» – nach
+   * aussen bleibt der Wert `null` (Wächter `scripts/reference-field.test.mjs`).
+   */
+  emptyOption?: string | Meant | null;
   required?: boolean;
   /** Was der Scanner im Zielrahmen nennt – die **Sorte**, nie eine Nummer. */
   scanLabel?: string;
   disabled?: boolean;
   /** Der Satz des Servers zu diesem Feld (`ApiError.fields`) – er steht hier, nicht unter dem Formular (B6). */
   error?: string | null;
+  /** Der genannte Datensatz lässt sich vom Feld aus öffnen – nur an einem gespeicherten Datensatz (in einer Eingabe ginge sie verloren). */
+  opens?: boolean;
 }) {
+  const nav = useErpNav();
+  const meant = typeof emptyOption === 'object' ? emptyOption : null;
+  const word = typeof emptyOption === 'string' ? emptyOption : undefined;
   const scan = useScan();
   // Die Nummer ohne bekannten Datensatz: einmal über die eigene Suche benennen.
   const unnamed = value != null && selected?.object_id !== value ? value : null;
@@ -70,7 +84,7 @@ export function ObjectSelect<T extends ObjectOption>({
   const known = selected?.object_id === value ? selected : named.data ?? null;
 
   // Nummer und Name getrennt übergeben, damit `SearchSelect` sie auszeichnen kann.
-  const row = (o: ObjectOption): SelectOption => ({
+  const row = (o: ObjectOption | Meant): SelectOption => ({
     value: String(o.object_id),
     label: o.nr ?? formatObjectId(o.object_id),
     name: o.name || undefined,
@@ -88,10 +102,16 @@ export function ObjectSelect<T extends ObjectOption>({
     [find],
   );
 
+  /** Der gemeinte Datensatz IST «leer» – beim Tippen wie beim Scannen. */
+  function choose(id: number, option: T | null) {
+    if (id === meant?.object_id) onChange(null, null);
+    else onChange(id, option);
+  }
+
   function pick(v: string) {
     if (!v) { onChange(null, null); return; }
     const id = Number(v);
-    onChange(id, shown.current.find((o) => o.object_id === id) ?? null);
+    choose(id, shown.current.find((o) => o.object_id === id) ?? null);
   }
 
   /** **Der Scanner ist dieses Feld, nur gross**: dieselbe Suche, Existenzprüfung und «nichts»-Zeile. */
@@ -105,31 +125,35 @@ export function ObjectSelect<T extends ObjectOption>({
         // Was es nicht gibt, kommt nicht durch.
         exists: (id: number) => find(String(id))
           .then((rows) => rows.some((o) => o.object_id === id)),
-        emptyOption: emptyOption ? { label: emptyOption, pick: () => onChange(null, null) } : undefined,
+        emptyOption: emptyOption ? { label: word ?? optionText(row(meant!)), pick: () => onChange(null, null) } : undefined,
       }],
       onComplete: (ids) => {
         const id = ids[0];
         if (id == null) return;
         find(String(id))
-          .then((rows) => onChange(id, rows.find((o) => o.object_id === id) ?? null))
-          .catch((e: unknown) => { tell('Name des Datensatzes')(e); onChange(id, null); });
+          .then((rows) => choose(id, rows.find((o) => o.object_id === id) ?? null))
+          .catch((e: unknown) => { tell('Name des Datensatzes')(e); choose(id, null); });
       },
     });
   }
 
+  // Was das Feld nennt: das Gewählte, sonst der gemeinte Datensatz.
+  const target = value ?? meant?.object_id ?? null;
   return (
     <SearchSelect
       label={label}
       error={error}
       disabled={disabled}
       required={required}
-      value={value == null ? '' : String(value)}
+      value={target == null ? '' : String(target)}
+      aside={opens && nav && target != null ? (
+        <button type="button" className="erp-linkbtn" aria-label="Datensatz öffnen" data-tip="Datensatz öffnen"
+          onClick={() => nav(target)}><ArrowUpRight size={14} /></button>) : undefined}
       onChange={pick}
-      options={known ? [row(known)]
-        : value != null ? [{ value: String(value), label: formatObjectId(value) }]
-          : []}
+      options={[...(known ? [row(known)] : value != null ? [{ value: String(value), label: formatObjectId(value) }] : []),
+        ...(meant && meant.object_id !== value ? [row(meant)] : [])]}
       search={search}
-      emptyOption={emptyOption}
+      emptyOption={word}
       // ►►► **Die Sorte steht GENAU EINMAL** ◄◄◄ – in der Beschriftung, sonst im Platzhalter.
       placeholder={placeholder ?? (label ? LOOKUP_HINT : lookupHint(scanLabel))}
       action={{
