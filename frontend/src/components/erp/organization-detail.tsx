@@ -21,6 +21,7 @@ import { CompanyOverview, Initials } from '@/components/erp/company-overview';
 import { CompanyVat } from '@/components/erp/company-vat';
 import { PartyOrders } from '@/components/erp/party-orders';
 import { Deadlines } from '@/components/erp/deadlines';
+import { AllLogins, CompanyLogins } from '@/components/erp/logins';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
 import { PayRun } from '@/components/erp/pay/pay-run';
@@ -451,6 +452,8 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
         {/* ►►► **Nachweise und Betrieb** – Fähigkeiten mit Nachweis, wer die Konformitätserklärung unterschreibt, Garantiefälle; für den Admin
             Stunden und Anlagen. */}
         {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
+        {/* ►►► **Konten bei Anbietern** (U117) – am Anbieter gepflegt, an der eigenen Gesellschaft alle in einer Liste; nur der Admin. */}
+        {isAdmin && record.object_id != null && (own ? <AllLogins /> : <CompanyLogins company={record.object_id} />)}
         {record.object_id != null && <Deadlines objectId={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,

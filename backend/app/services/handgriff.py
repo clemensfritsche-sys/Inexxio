@@ -168,6 +168,10 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.
         if not reading and "/conformity" in c.path:
             continue
+        # Welches Konto bei einem Anbieter gemeint ist und was darin steht, kann die Karte nicht zeigen: berichtigt
+        # und entfernt wird es von Hand (Eintragen darf ein Vorschlag sein).
+        if not reading and c.path.endswith("/logins/{login_id}"):
+            continue
         calls = _calls(route.dependant)
         # Lesen darf die KI, was jedes Personal darf, dazu die Zahlen der Bücher (``BOOKS``) – sie liest
         # als die Person, einem anderen als dem Admin sagt die Route nein. Eine

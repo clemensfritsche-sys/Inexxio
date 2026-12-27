@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from ..models import CompanySettings, CompanyTerritory
 from . import geography
 from .objects import next_object_id
+from ..core import locks
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..domain import countries, opening
 from ..domain import uid as uid_fmt
@@ -607,10 +608,15 @@ def apply_update(db: Session, company: CompanySettings, data: dict, *, admin: bo
     if (company.is_own or "is_own" in data) and not admin:
         raise Forbidden(f"«{legal_name(company)}» ist eine unserer "
                                         f"Gesellschaften – ändern darf sie nur ein Admin.")
+    from . import logins
     own = bool(data.get("is_own", company.is_own))
     assert_identity(data, own=own, partial=True, label=legal_name(company))
     if company.is_own and not own:
         _assert_may_leave(db, company)
+    if own and not company.is_own:
+        locks.xact(db, locks.LOGINS, company.object_id)          # es trägt gerade niemand eines ein
+    if own and not company.is_own and logins.exist(db, company.object_id):
+        raise Conflict(f"Bei «{legal_name(company)}» sind Konten eingetragen – zuerst dort entfernen.", field="is_own")
     # Geprüft, bevor etwas geschrieben ist.
     _assert_unique(db, company, data)
     if own != company.is_own:

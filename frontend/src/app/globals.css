@@ -713,6 +713,9 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-cell > div { min-width: 0; }
 .erp-cell b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .erp-cell small { display: block; font-size: 13px; color: var(--fg-3); }
+/* Ein Konto in der Liste (`logins`): Anbieter, E-Mail, Weg – schmal untereinander. */
+.erp-login { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 2px 16px; }
+.erp-login > span { min-width: 0; overflow-wrap: anywhere; }
 /* Die Bankkarte. */
 .erp-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 168px; padding: 18px 20px; border-radius: var(--r); overflow: hidden; color: #fff;
   background: radial-gradient(110% 120% at 100% 0, var(--gray-700), transparent 60%), var(--bg-dark); }

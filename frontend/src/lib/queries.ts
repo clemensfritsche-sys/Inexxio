@@ -90,6 +90,8 @@ export const qk = {
   companyBank: (company: number) => key('company', company, 'bank'),
   bankChoices: (company: number, line: number) => key('company', company, 'bank', 'line', line),
   bankLines: (company: number, account: number, month: string) => key('company', company, 'bank', account, month),
+  /** Alle Konten bei Anbietern (U117, nur Admin) – am Anbieter und an der eigenen Gesellschaft dieselbe Liste. */
+  logins: () => key('company', 'logins'),
   /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
   companyFinish: (company: number) => key('company', company, 'finish'),
   claims: (company: number, year: number) => key('company', company, 'claims', year),

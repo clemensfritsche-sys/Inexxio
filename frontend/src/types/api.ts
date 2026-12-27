@@ -6051,6 +6051,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Logins
+         * @description Wo wir überall ein Konto haben, nach Anbieter.
+         */
+        get: operations["read_logins_api_v1_erp_logins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Login
+         * @description Ein Konto eintragen, das wir bei diesem Anbieter haben (Amazon, Google, Bank) – womit wir angemeldet sind, nie ein Passwort.
+         */
+        post: operations["add_login_api_v1_erp_companies__object_id__logins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/logins/{login_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Login
+         * @description Die Angaben eines Kontos bei diesem Anbieter ersetzen.
+         */
+        put: operations["change_login_api_v1_erp_companies__object_id__logins__login_id__put"];
+        post?: never;
+        /**
+         * Remove Login
+         * @description Ein Konto aus der Liste nehmen – beim Anbieter löscht das nichts.
+         */
+        delete: operations["remove_login_api_v1_erp_companies__object_id__logins__login_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders": {
         parameters: {
             query?: never;
@@ -13701,6 +13765,33 @@ export interface components {
             };
         };
         /**
+         * LoginIn
+         * @description Womit wir bei einem Anbieter angemeldet sind – nie ein Passwort oder ein Code.
+         */
+        LoginIn: {
+            /**
+             * Email
+             * @description Angemeldet mit: die E-Mail-Adresse des Kontos; leer, wenn der Anbieter keine kennt (Bank). Nie ein Passwort.
+             */
+            email?: string | null;
+            /**
+             * Via
+             * @description Anmeldung über: 'password' (Passwort), 'passkey' (Passkey), 'google' (Google), 'apple' (Apple), 'swissid' (SwissID), 'mail_link' (Link per E-Mail), 'other' (Eigenes Verfahren).
+             * @enum {string}
+             */
+            via: "password" | "passkey" | "google" | "apple" | "swissid" | "mail_link" | "other";
+            /**
+             * Second
+             * @description Zweite Bestätigung: 'sms' (SMS oder Anruf), 'app' (Code aus App), 'device' (Bestätigung am Handy), 'key' (Sicherheitsschlüssel), 'mail' (Code per E-Mail), 'none' (Keine); leer = noch offen. Bei Google, Apple, SwissID und Passkey immer leer.
+             */
+            second?: ("sms" | "app" | "device" | "key" | "mail" | "none") | null;
+            /**
+             * Phone
+             * @description Hinterlegte Telefonnummer: so, wie sie beim Anbieter steht. Bei Google, Apple und SwissID leer.
+             */
+            phone?: string | null;
+        };
+        /**
          * LoginLinkIn
          * @description Die Adresse, an die der Anmeldelink geht.
          */
@@ -13728,6 +13819,26 @@ export interface components {
              * @description True = die Mail ist hinausgegangen; False = über Firebase schicken.
              */
             sent: boolean;
+        };
+        /** LoginOut */
+        LoginOut: {
+            /** Id */
+            id: number;
+            /** Company Object Id */
+            company_object_id: number;
+            /**
+             * Company
+             * @description Der Name des Anbieters.
+             */
+            company: string;
+            /** Email */
+            email?: string | null;
+            /** Via */
+            via: string;
+            /** Second */
+            second?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** LoopDeviceOut */
         LoopDeviceOut: {
@@ -32968,6 +33079,127 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClaimOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_logins_api_v1_erp_logins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"][];
+                };
+            };
+        };
+    };
+    add_login_api_v1_erp_companies__object_id__logins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_login_api_v1_erp_companies__object_id__logins__login_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                login_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_login_api_v1_erp_companies__object_id__logins__login_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                login_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
