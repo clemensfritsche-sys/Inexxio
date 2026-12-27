@@ -63,13 +63,17 @@ test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine St
   const spot = (path) => P.spotOf({ path: ["", "api", "v1", "erp"].join("/") + path, object_id: 1 });
   assert.deepEqual(spot('/orders/100000200/money/bills'), { objectId: 100000200, part: 'ausgaben' });
   assert.deepEqual(spot('/orders/100000200/invoice'), { objectId: 100000200, part: 'geld' });
-  assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'fassungen' });
+  assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'freigeben' });
 });
 
-test('die Offerte öffnet ausgefüllt und meldet sich selbst zurück – «Von Hand erledigt» steht nur bei den anderen', () => {
+test('die Offerte und die Fassung öffnen ausgefüllt und melden sich selbst zurück – «Von Hand erledigt» steht nur bei den anderen', () => {
   const at = (path) => h({ method: 'POST', opens: 'form', state: 'open', path: ['', 'api', 'v1', 'erp'].join('/') + path });
   assert.equal(P.filledForm(at('/orders/100000200/money/offer')), 'offer');
   assert.equal(P.filledForm(at('/orders/100000200/money/offer/preview')), null);
+  for (const kind of ['articles', 'templates']) {
+    assert.equal(P.filledForm(at(`/${kind}/100000200/versions`)), 'version');
+    assert.equal(P.planOf(at(`/${kind}/100000200/versions`), 'record', false).byHand, false);
+  }
   assert.equal(P.planOf(at('/orders/100000200/money/offer'), 'record', false).byHand, false);
   assert.equal(P.planOf(at('/orders/100000200/invoice'), 'record', false).byHand, true);
 });

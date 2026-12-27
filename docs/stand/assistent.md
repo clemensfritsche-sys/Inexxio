@@ -21,7 +21,9 @@
   (`OrderIn.lines`, höchstens 50, ganz oder gar nicht, mit ihrer Währung `currency` – nie still die der Anschrift),
   die Person mit ihrer neuen Firma, das Dokument mit Datei; die Offerte öffnet ihr
   Formular am Auftrag ausgefüllt (`lib/proposal.filledForm`, `order-form.proposeMoneyForm`) und erledigt den Vorschlag
-  selbst. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
+  selbst; die nächste Fassung eines Artikels oder einer Vorlage füllt der Vorschlag als Entwurf am Datensatz aus
+  (`lib/version-draft.proposeVersion`: Inhalt, Grund, Wechsel), mit der Freigabe ist er erledigt. Ein eigener Entwurf wird
+  dabei nie überschrieben, und gibt es nichts freizugeben, sagt es die Kachel. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**

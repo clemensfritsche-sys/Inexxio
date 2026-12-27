@@ -107,7 +107,7 @@ export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): 
 const PARTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/(orders|companies)\/\d+\/money\/(bills|imports)/, 'ausgaben'],
   [/\/orders\/\d+\/(money|invoice|lines)/, 'geld'],
-  [/\/versions$/, 'fassungen'],
+  [/\/versions$/, 'freigeben'],
 ];
 export function spotOf(h: Pick<Handgriff, 'path' | 'object_id'>): { objectId: number; part?: string } {
   const nr = /\/(?:orders|companies|articles|templates|pieces|records|documents)\/(\d{9})(?:\/|$)/.exec(h.path);
@@ -115,7 +115,10 @@ export function spotOf(h: Pick<Handgriff, 'path' | 'object_id'>): { objectId: nu
 }
 
 /** **Formulare, die ein Vorschlag ausgefüllt öffnet** – sie melden sich selbst zurück, sobald gestellt ist. */
-const FILLED: ReadonlyArray<readonly [RegExp, string]> = [[/\/orders\/\d+\/money\/offer$/, 'offer']];
+const FILLED: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\/orders\/\d+\/money\/offer$/, 'offer'],
+  [/\/(articles|templates)\/\d+\/versions$/, 'version'],
+];
 export const filledForm = (h: Pick<Handgriff, 'method' | 'path'>): string | null =>
   (h.method === 'POST' && FILLED.find(([rule]) => rule.test(h.path))?.[1]) || null;
 

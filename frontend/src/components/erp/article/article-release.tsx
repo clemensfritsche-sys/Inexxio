@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
@@ -12,9 +11,12 @@ import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { DraftBand } from '@/components/erp/version-draft-note';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { sameSentence } from '@/lib/version-draft';
+import { DraftBand, StoppedRelease } from '@/components/erp/version-draft-note';
 import { DayField, Field } from '@/components/form/field';
 import { changeOf, contentOf, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
+import type { ReleaseDraft } from '@/lib/use-version-draft';
 import type { Article, ArticleCheck } from '@/types';
 
 const INTERCHANGE_TIP: Record<keyof typeof ARTICLE_WORDS.interchange, string> = {
@@ -120,12 +122,12 @@ export function ReleaseHint({ article, dirty }: { article: Article; dirty: boole
  * das Schloss mit dem Satz des Servers, solange etwas fehlt (R84). ◄◄◄ `onReleased` bekommt den Artikel, an dem
  * die Fassung steht – bei «Nein» ist es der neue.
  */
-export function ArticleRelease({ article, form, name, change, dirty, base, at, onChange, onAt, onReset, onReleased }: {
-  article: Article; form: ArticleForm; name: string; change: ChangeForm; dirty: boolean; base: number;
+export function ArticleRelease({ article, form, name, change, draft, at, onChange, onAt, onReset, onReleased }: {
+  article: Article; form: ArticleForm; name: string; change: ChangeForm; draft: ReleaseDraft;
   at: (field: string) => string | null; onChange: (c: ChangeForm) => void;
   onAt: (fields: Record<string, string>) => void; onReset: () => void; onReleased: (a: Article) => void;
 }) {
-  const [reason, setReason] = useState('');
+  const { dirty, base, reason, setReason } = draft;
   const { busy, error, run } = useAction('Nicht freigegeben.');
   const n = article.versions.length + 1;
   const first = n === 1;
@@ -135,18 +137,19 @@ export function ArticleRelease({ article, form, name, change, dirty, base, at, o
     name: `article-${article.object_id}`, input: !article.may_release || (!first && !dirty) ? null : body,
     ask: (b, req) => api.checkArticle(article.object_id, b, req), what: 'Prüfung',
   });
-  if (!article.may_release || (!asks && !first)) return null;
+  const stopped = !article.may_release ? article.release_problem ?? '' : !asks && !first ? sameSentence(n - 1) : null;
+  if (stopped != null) return draft.handgriff ? <StoppedRelease n={n} sentence={stopped} onReset={onReset} /> : null;
   const refused = check.error instanceof ApiError ? check.error : null;
   const c = check.data;
   const release = () => void run(async () => {
     const done = await api.releaseArticleVersion(article.object_id, { ...body, name: name.trim() || null });
-    setReason('');
     onReleased(done);
   }, (e) => { if (e instanceof ApiError) onAt({ ...(e.fields ?? {}), ...(e.field ? { [e.field]: e.message } : {}) }); });
   const halt = refused?.message ?? (c?.problem && c.problem_field !== 'reason' ? c.problem : null);
   return (
     <Card title={`${WORDS.version} ${n} freigeben`} icon={BadgeCheck} jump="Freigeben" anchor="freigeben">
       {dirty && <DraftBand base={base} latest={n - 1} />}
+      <ProposalLeft items={draft.left} />
       {c && <Diff check={c} />}
       {asks && <ChangeQuestion change={change} set={onChange} at={at} />}
       {c && <Consequence check={c} />}
@@ -164,7 +167,7 @@ export function ArticleRelease({ article, form, name, change, dirty, base, at, o
           )}
         {dirty && (
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
-            onClick={() => { setReason(''); onReset(); }}>
+            onClick={onReset}>
             Verwerfen
           </button>
         )}

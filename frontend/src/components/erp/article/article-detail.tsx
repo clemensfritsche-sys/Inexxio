@@ -25,6 +25,7 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import { printHtml } from '@/lib/print-paper';
 import { contentOf, dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
 import { TodoContext } from '@/lib/todo';
+import { settleProposal } from '@/lib/assistant';
 import { useVersionDraft } from '@/lib/use-version-draft';
 import { DraftBadge } from '@/components/erp/version-draft-note';
 import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
@@ -73,10 +74,10 @@ function ArticlePage({ article }: { article: Article }) {
   const count = article.versions.length;
   // Der Entwurf der nächsten Fassung – bleibt bis zum Freigeben oder Verwerfen im Browser.
   const start = (a: Article): Draft => ({ form: formOf(a), change: NO_CHANGE, name: a.name });
-  const draft = useVersionDraft<Draft>(id, count, {
+  const draft = useVersionDraft<Draft>(article, {
     fresh: () => start(article),
-    read: (d) => ({ form: formOf({ draft: d.content }), change: { ...NO_CHANGE, ...d.change },
-      name: free ? article.name : d.name }),
+    read: (d, typed) => ({ form: formOf({ draft: d.content }), change: { ...NO_CHANGE, ...d.change },
+      name: (free ? typed?.name : d.name) || article.name }),
     write: (x) => (dirtyOf(article, x.form) || (!free && x.name.trim() !== article.name)
       ? { name: x.name, content: contentOf(x.form), change: { ...x.change } } : null),
   });
@@ -91,6 +92,7 @@ function ArticlePage({ article }: { article: Article }) {
   const at = (f: string) => fieldErrors[f] ?? null;
   const reset = () => { draft.reset(); setFieldErrors({}); };
   const released = (a: Article) => {
+    if (draft.handgriff) settleProposal(draft.handgriff, a.object_id);
     put(a);
     if (a.object_id !== id) { draft.reset(); nav?.(a.object_id); return; }
     draft.reset(start(a), a.versions.length);
@@ -127,7 +129,7 @@ function ArticlePage({ article }: { article: Article }) {
             </Card>
             <TileStack>
               {!count && <ArticleStart article={article} name={name} form={form} />}
-              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty} base={draft.base} at={at}
+              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} draft={draft} at={at}
                 onChange={(c) => { draft.setForm((x) => ({ ...x, change: c })); setFieldErrors({}); }}
                 onAt={setFieldErrors} onReset={reset} onReleased={released} />
               {count > 0 && (

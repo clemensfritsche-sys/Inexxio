@@ -25,6 +25,7 @@ import { TemplateFlow, TemplateRelease, useRefused } from './template-flow';
 import { TemplateOverview, TemplateStart } from './template-overview';
 import { TemplateSteps } from './template-steps';
 import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
+import { settleProposal } from '@/lib/assistant';
 import { useVersionDraft } from '@/lib/use-version-draft';
 import type { Template, TemplateVersion } from '@/types';
 
@@ -61,9 +62,9 @@ function TemplatePage({ template }: { template: Template }) {
   const free = !template.rename_problem;
   const count = template.versions.length;
   // Der Entwurf der nächsten Fassung (`lib/template-draft`): gilt erst mit ihr und bleibt bis dahin im Browser.
-  const draft = useVersionDraft<TemplateForm>(id, count, {
+  const draft = useVersionDraft<TemplateForm>(template, {
     fresh: () => formOf(template),
-    read: (d) => formOf({ name: free ? template.name : d.name, draft: d.content }),
+    read: (d, typed) => formOf({ name: (free ? typed?.name : d.name) || template.name, draft: d.content }),
     write: (f) => (dirtyOf(template, free ? { ...f, name: template.name } : f)
       ? { name: f.name, content: contentOf(template, f) } : null),
   });
@@ -77,7 +78,11 @@ function TemplatePage({ template }: { template: Template }) {
   const valid = template.versions.find((v) => v.state === 'valid');
   const waiting = template.versions.find((v) => v.state === 'waiting');
   const shown = free ? form.name.trim() : template.name;
-  const released = (t: Template) => { put(t); draft.reset(formOf(t), t.versions.length); };
+  const released = (t: Template) => {
+    if (draft.handgriff) settleProposal(draft.handgriff, t.object_id);
+    put(t);
+    draft.reset(formOf(t), t.versions.length);
+  };
   const { refused, setRefused } = useRefused();
   const todos = useContext(TodoContext).get(id);
   const todo = todos?.items ?? [];
