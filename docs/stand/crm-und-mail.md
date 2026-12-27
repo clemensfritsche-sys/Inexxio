@@ -24,7 +24,8 @@
   Google, Apple oder SwissID anmeldet, entfallen zweite Bestätigung und Nummer, beim Passkey die zweite Bestätigung (`domain/logins`,
   generiert nach `lib/vocab.LOGIN_RULES`). Gepflegt wird **am Anbieter**; die eigene Gesellschaft zeigt alle in einer Liste, nur lesend,
   mit Suche und «An Google», «Am Handy», «Offen». **Nur der Admin** sieht und ändert sie (`policy` «logins»), auch im Verlauf
-  (`history.ADMIN_ONLY`). Die KI bereitet einen Eintrag vor, die Liste liest sie nicht. Eine Firma mit Konten lässt sich nicht zu einer
+  (`history.ADMIN_ONLY`). Die KI kann einen Eintrag vorschlagen; ändern und entfernen geht nur von Hand, weil ihre
+  Karte nicht zeigen kann, welches Konto sie trifft. Die Liste liest sie nicht, den Verlauf eines Anbieters für den Admin schon. Eine Firma mit Konten lässt sich nicht zu einer
   eigenen Gesellschaft machen.
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`

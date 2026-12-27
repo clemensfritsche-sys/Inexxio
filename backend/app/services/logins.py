@@ -62,12 +62,12 @@ def exist(db: Session, object_id: Optional[int]) -> bool:
 def _company(db: Session, actor: UserProfile, object_id: int) -> CompanySettings:
     """Der Anbieter – eine fremde Firma; bis zum Ende der Anfrage schreibt nur einer an seinen Konten."""
     policy.require(actor, "logins")
+    locks.xact(db, locks.LOGINS, object_id)          # vor dem Lesen: ``sites.apply_update`` macht sie vielleicht gerade zu unserer
     company = sites.by_object_id(db, object_id)
     if company is None:
         raise NotFound(f"Die Firma «{object_id}» gibt es nicht.")
     if company.is_own:
         raise Invalid(f"«{sites.legal_name(company)}» ist eine unserer Gesellschaften – ein Konto steht am Anbieter.")
-    locks.xact(db, locks.LOGINS, company.object_id)
     return company
 
 
@@ -84,8 +84,8 @@ def _write(db: Session, row: Login, company: CompanySettings, body: LoginIn) -> 
     if email and not people.is_email(email):
         raise Invalid("Hier gehört nur eine E-Mail-Adresse hin, nie ein Passwort.", field="email")
     number = phone.tidy(body.phone)
-    if number and phone.problem(number):
-        raise Invalid(phone.problem(number), field="phone")
+    if number and (why := phone.problem((body.phone or "").strip())):     # das Getippte: ``tidy`` liesse Buchstaben weg
+        raise Invalid(why, field="phone")
     if wrong := rules.problem(body.via, body.second, number):
         raise Invalid(wrong[1], field=wrong[0])
     with db.no_autoflush:

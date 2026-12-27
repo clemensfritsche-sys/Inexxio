@@ -64,7 +64,7 @@ def display(phone: Optional[str], e164: Optional[str]) -> Optional[str]:
 def problem(phone: str) -> Optional[str]:
     """Der Satz, wenn das keine Telefonnummer sein kann (andere Zeichen, zu kurz, zu lang) – sonst ``None``."""
     digits = sum(c.isdigit() for c in phone)
-    if all(c.isdigit() or c in "+ ()/.-" for c in phone) and 8 <= digits <= 15:
+    if all(c.isdigit() or c in "+ ()/.-" for c in phone) and 8 <= digits <= 15 and len(phone) <= 30:
         return None
     return "Hier gehört nur eine Telefonnummer hin, zum Beispiel «+41 79 000 00 00»."
 

@@ -60,7 +60,7 @@ def test_an_account_is_entered_changed_and_removed(db, admin, firm):
 
 @pytest.mark.parametrize("values, field", [
     ({"email": "Sommer2027!"}, "email"),                    # Bug-Form: ein Passwort im Feld der E-Mail
-    ({"phone": "Code 4711-0815"}, "phone"), ({"phone": "4711"}, "phone"),
+    ({"phone": "Code 4711-0815"}, "phone"), ({"phone": "4711"}, "phone"), ({"phone": "Sommer079 000 00 00"}, "phone"),
     ({"via": "google", "second": "app"}, "second"), ({"via": "passkey", "second": "none"}, "second"),
     ({"via": "swissid", "phone": "079 000 00 00"}, "phone"),
 ])
@@ -115,6 +115,8 @@ def test_the_ai_proposes_it_and_the_card_speaks_words():
     op = handgriff.operation("POST /api/v1/erp/companies/{object_id}/logins")
     assert op and op.admin and handgriff.opens(op, {}) == "take"
     assert handgriff.operation("GET /api/v1/erp/logins") is None        # lesen tut sie die Liste nicht
+    for method in ("PUT", "DELETE"):                                    # ihre Karte sagte nicht, welches Konto sie trifft
+        assert handgriff.operation(f"{method} /api/v1/erp/companies/{{object_id}}/logins/{{login_id}}") is None
     h = handgriff.Handgriff(1, None, 100000300, None, {"method": "POST", "path": "/api/v1/erp/companies/100000300/logins"})
     said = {v.field: v.after for v in proposal_view._values(h, op, {"email": "a@x.ch", "via": "passkey"}, None, {})}
     assert said["via"] == "Passkey" and said["email"] == "a@x.ch"
