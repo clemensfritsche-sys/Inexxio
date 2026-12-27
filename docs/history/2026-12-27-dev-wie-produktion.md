@@ -11,7 +11,8 @@ neu einmal in `scripts/lib/db.sh`, auch für `dump-db.sh`). Dazu der Riegel `mai
 sich dort selbst angemeldet hat.
 
 **Geprüft:** mit zwei echten Datenbanken lokal, Google nachgestellt: guter Lauf, gescheiterte Dateikopie, gescheitertes Einspielen
-(Dev blieb, wie es war), Produktion danach Zeile für Zeile gleich. Gegen Cloud SQL selbst nicht geprüft. Tests:
+(Dev blieb, wie es war), Produktion danach Zeile für Zeile gleich. Danach vom Inhaber gegen Cloud SQL
+ausgeführt (27.12.2026): der Lauf war erfolgreich. Tests:
 `tests/test_dev_wie_prod.py`.
 
 **Verworfen:** Angleichen über Vorschläge (MCP) oder im Browser – hunderte Handgriffe, andere Nummern, und das Gebuchte bliebe.
