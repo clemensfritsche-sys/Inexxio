@@ -421,7 +421,9 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
 8. **Website: jede Sprache mitdenken** – eine Änderung an einem Text der Website ist erst fertig,
    wenn sie in jeder gebauten Sprache (`website/src/config/languages.mjs`) nachgezogen ist (Glossar
    und Regeln: `website/src/i18n/README.md`); der Build erzwingt es.
-9. **Rollback-Punkte als Commit-Hash nennen** – Git-Tags lassen sich aus der
+9. **Daten zuerst auf Dev, dann in der Produktion** (Inhaber, 27.12.2026): was ins ERP eingespielt wird, wird auf Dev geprobt.
+   Dev bekommt den Inhalt der Produktion mit `scripts/copy-prod-to-dev.sh` (`infra/README.md`).
+10. **Rollback-Punkte als Commit-Hash nennen** – Git-Tags lassen sich aus der
    Cloud-Umgebung nicht pushen und sind auf dem Remote nicht nachweisbar.
 
 ## Lokale Entwicklung
