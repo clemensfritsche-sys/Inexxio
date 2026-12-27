@@ -76,6 +76,8 @@ def test_dev_keeps_its_logins_and_mailboxes(db, make_person, own_company):
 
 
 def test_without_an_admin_who_can_sign_in_nothing_is_replaced(db, make_person, own_company):
+    # Andere Tests lassen Admins mit Anmeldung zurück – hier zählt nur dieser eine.
+    db.query(UserProfile).filter(UserProfile.role == "admin").update({"role": "user"})
     _dev(db, make_person, own_company, uid="mail:dev-adapa@example.com")
     _run(db, "dev-keep.sql")
     with pytest.raises(Exception, match="niemand käme danach hinein"):
