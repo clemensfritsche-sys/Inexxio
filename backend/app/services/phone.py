@@ -20,6 +20,8 @@ _CALLING = {"CH": "41", "LI": "423", "DE": "49", "AT": "43", "IT": "39", "FR": "
 
 # Gruppen nach der Vorwahl (Testnotiz #1187 – «+41790000000» liest niemand).
 _GROUPS = {"41": (2, 3, 2, 2), "423": (3, 2, 2)}
+# Schweizer Servicenummern (0800 · 084x · 090x) haben eine DREISTELLIGE Kennzahl: «+41 800 86 80 86».
+_SERVICE_CH, _SERVICE_GROUPS = ("80", "84", "90"), (3, 2, 2, 2)
 
 
 def e164(phone: Optional[str], country: Optional[str] = None) -> Optional[str]:
@@ -42,6 +44,8 @@ def display(phone: Optional[str], e164: Optional[str]) -> Optional[str]:
     number = e164 or ""
     for code, groups in _GROUPS.items():
         rest = number[1 + len(code):]
+        if code == "41" and rest.startswith(_SERVICE_CH):
+            groups = _SERVICE_GROUPS
         if number.startswith(f"+{code}") and rest.isdigit() and len(rest) == sum(groups):
             parts, i = [], 0
             for n in groups:

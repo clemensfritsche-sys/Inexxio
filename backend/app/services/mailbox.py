@@ -43,7 +43,7 @@ from ..core import outside, signed
 from ..core.config import get_settings
 from ..domain import communication as dc
 from ..models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
-from .people import by_email, by_object_id, ensure, normalize_email
+from .people import by_email, by_object_id, ensure, has_login, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
 from . import login_link, mail_place
@@ -918,6 +918,28 @@ def _tell_writer(db: Session, msg: Message, body: str) -> None:
     write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
 
 
+def may_reach(person: UserProfile) -> bool:
+    """►►► **Darf eine Mail von hier an diese Person hinaus?** ◄◄◄ In der Produktion immer. Eine Testumgebung trägt den Inhalt
+    der Produktion (``scripts/copy-prod-to-dev.sh``), also echte Kunden: sie schreibt nur, wer sich hier selbst angemeldet hat."""
+    return get_settings().app_env.lower() == "production" or has_login(person)
+
+
+def _held_back(db: Session, msg: Message, roles: dict[str, list[int]]) -> bool:
+    """Eine Mail der Testumgebung an jemanden, den sie nicht erreichen darf, geht nicht hinaus – sofort und sichtbar im Verlauf."""
+    ids = {i for role in ("to", "cc", "bcc") for i in roles.get(role) or []}
+    closed = [u.display_name for u in db.query(UserProfile).filter(UserProfile.object_id.in_(ids)).order_by(UserProfile.id)
+              if not may_reach(u)]
+    if not closed:
+        return False
+    from . import log
+    msg.outgoing = False
+    log.event(db, "mail.gave_up", None if msg.personal else msg.sender_object_id, {"reason": "Testumgebung"},
+              table="messages", row=msg.id)
+    _tell_writer(db, msg, f"Testumgebung: Diese Mail ging absichtlich nicht hinaus. «{', '.join(closed)}» hat sich hier nie "
+                          f"angemeldet und könnte ein echter Kunde sein.")
+    return True
+
+
 def send(db: Session, msg: Message,
          tokens: Optional[dict[int, Optional[str]]] = None) -> bool:
     """Eine Mail über das Postfach ihres Kanals hinausschicken – im Faden, auf den sie
@@ -940,7 +962,10 @@ def send(db: Session, msg: Message,
         msg.outgoing = False        # draussen ist sie schon – nur das Speichern danach scheiterte
         mail_place.place(db, msg.id, msg.channel, gone)
         return False
-    lost = sending.address_problem(db, communication._roles(db, [msg.id])[msg.id])
+    roles = communication._roles(db, [msg.id])[msg.id]
+    if _held_back(db, msg, roles):
+        return False
+    lost = sending.address_problem(db, roles)
     if lost:                    # die Adresse wurde seit dem Schreiben geleert
         _failed(db, msg, lost[1])
         return False

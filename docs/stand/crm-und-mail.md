@@ -139,6 +139,9 @@
   der Kommunikation; **von Anfang an stehen fünf Einträge da, dazu Geplantes und alles, was auf eine Antwort wartet, egal wie alt**
   (`lib/history-shown`, U97), der Rest hinter «Ältere zeigen»; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
   Zeile, was zuletzt kam.
+- **Eine Testumgebung schreibt keinen echten Kunden** (`mailbox.may_reach`): sie trägt den Inhalt der Produktion. Ausserhalb der
+  Produktion (`APP_ENV`) geht eine Mail nur hinaus, wenn sich jede Person darin dort schon einmal angemeldet hat; sonst steht sie als
+  «Nicht gesendet» im Verlauf, mit dem Grund. Der Anmeldelink geht nicht durch dieses Tor.
 - **Alle Mails an einem Ort** (`services/mail_place.py`, Änderungsakte U86): ein Postfach je eigener Gesellschaft (`c<Nummer>`)
   und eines je Person im ERP (`u<Nummer>`, verbindet nur sie selbst, nur unter ihrer E-Mail). **Wer eine Mail sieht, sagt ihr
   Kopf**: ist die Gesellschaft beteiligt (Absender, An, Cc oder ihr Postfach), sehen sie alle; ging sie nur an persönliche

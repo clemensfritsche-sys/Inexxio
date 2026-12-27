@@ -322,6 +322,14 @@ alten Schlüssel löschen (`gcloud iam service-accounts keys list --iam-account 
 - `scripts/dump-db.sh` – vollständige Sicherung einer Datenbank (Cloud Shell); Vorgabe dev, Produktion nur mit `PROJECT=inexxio-prod` (Instanz und Datenbank folgen aus dem Projekt).
 - `scripts/reset-dev-db.sql` – dev leeren, damit sie neu aus den Migrationen entsteht
   (`backend/CLAUDE.md`). Bricht auf jeder anderen Datenbank ab.
+- `scripts/copy-prod-to-dev.sh` – **Dev auf den Inhalt der Produktion bringen** (Cloud Shell, wiederholbar). Die Produktion
+  wird nur gelesen; Dev wird vorher gesichert und in EINER Transaktion ersetzt (ganz oder gar nicht). Dev behält E-Mail,
+  Anmeldung und Passkeys des Personals (erkannt am Namen), seine Postfächer und die Kontakt-E-Mail der Gesellschaft
+  (`dev-keep.sql` · `dev-adapt.sql`); alles andere, was nur auf Dev stand, ist weg. Danach Claude (MCP) mit Dev neu verbinden.
+  Auf Dev liegen dann echte Personendaten – Zugang wie zur Produktion behandeln.
+  ```bash
+  D=$(mktemp -d) && git clone -q --branch develop https://github.com/clemensfritsche-sys/inexxio.git "$D" && "$D/scripts/copy-prod-to-dev.sh"
+  ```
 
 ## Logs und Rollback
 

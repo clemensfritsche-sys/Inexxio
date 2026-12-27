@@ -24,6 +24,10 @@ def test_every_phone_everywhere_is_international():
     Bug-Form: eine Landesnummer («052 …») blieb national stehen – im Ausland nicht wählbar."""
     from app.services import address, phone
     assert phone.tidy("052 378 22 47") == "+41 52 378 22 47"
+    for typed in ("0800 868 086", "+41 80 086 80 86"):   # Servicenummer: dreistellige Kennzahl, auch die alte Form
+        assert phone.tidy(typed) == "+41 800 86 80 86"
+    assert phone.tidy("0848000000") == "+41 848 00 00 00"
+    assert phone.tidy("0900000000") == "+41 900 00 00 00"
     assert phone.tidy("+423 2345678") == "+423 234 56 78"
     assert phone.tidy("0043 1 2345678") == "+43 1 2345678"
     assert phone.tidy("  ") is None
