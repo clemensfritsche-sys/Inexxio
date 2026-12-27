@@ -143,7 +143,7 @@ def test_only_a_photo_from_google_is_fetched(w):
                 "https://x@lh3.googleusercontent.com/a", "https://169.254.169.254/latest", ""):
         w.me.photo_url = url
         _run(w)
-    assert w.asked == [] and w.db.query(Attachment).filter(Attachment.token.like("p%-%")).count() == 0
+    assert w.asked == [] and w.db.query(Attachment).filter(Attachment.token.startswith(portrait._prefix(w.me.object_id))).count() == 0
 
 
 def test_the_shape_is_the_slant_of_the_signet():

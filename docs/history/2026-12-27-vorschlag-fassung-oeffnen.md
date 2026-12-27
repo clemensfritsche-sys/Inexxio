@@ -16,3 +16,6 @@ das Recht, steht die Kachel mit dem Grund da; ein eben getippter Name und Grund 
 
 **Bewusst offen:** Vom «+» der Website aus lädt «Öffnen» das ERP neu und zeigt nur den Datensatz (auch bei der Offerte). Dort steht
 die Karte, ihr «Öffnen» füllt aus.
+
+**Release-Gate:** Der erste Lauf in die Produktion war rot (`test_portrait`): der Test zählte Dateien nach dem Muster «p…-…», und ein
+zufälliger Name eines anderen Tests passte darauf. Er zählt jetzt nur die Fotos seiner eigenen Person.
