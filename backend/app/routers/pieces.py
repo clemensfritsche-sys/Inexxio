@@ -14,7 +14,7 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
 from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -181,6 +181,19 @@ def search_pieces(q: str = Query("", max_length=200, description="Nummer oder Be
     rows = rows_of(db, [s.piece for s in found])
     names = record_labels.labels(db, [r.object_id for r in rows])
     return [PieceHit(**r.model_dump(), name=names[r.object_id].name if r.object_id in names else "") for r in rows]
+
+
+@router.get("/pieces/list", response_model=list[PieceListed])
+def list_pieces(q: str = Query("", max_length=200, description="Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil)."),
+                limit: int = Query(100, ge=1, le=200, description="Höchstens so viele."),
+                offset: int = Query(0, ge=0, description="Ab dem wievielten."),
+                db: Session = DB, _: UserProfile = Depends(require_employee)):
+    """Alle Stücke, das jüngste zuerst, seitenweise – mit ``q`` nur, was Nummer, Bezeichnung oder Artikel trifft."""
+    rows = pieces.listing(db, q, limit, offset)
+    seen = pieces.facts_of(db, rows)
+    names = _names(db, [p.object_id for p in rows])
+    return [PieceListed(object_id=p.object_id, name=(names[p.object_id].name or "") if p.object_id in names else "",
+                        state=seen[p.id].state) for p in rows]
 
 
 @router.get("/pieces/{object_id}", response_model=PieceOut)

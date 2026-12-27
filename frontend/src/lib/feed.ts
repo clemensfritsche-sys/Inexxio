@@ -23,7 +23,7 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders', 'articles'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders', 'articles', 'pieces'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
@@ -133,38 +133,39 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/articles/*/check', []],
   // Neubau E9: Stücke entstehen am Artikel (Bestand, «zu tun» Nachbestellen), ziehen um, werden gesperrt,
   // verschrottet (ein Papier für die zweite Person) und stecken in Aufträgen.
-  ['erp/articles/*/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
+  ['erp/articles/*/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
   // E14: eine Anlage ändert Buchwert, Verzeichnis und das Jahr der Gesellschaft; eine Frist, an die nicht mehr
   // erinnert wird, nimmt ihre Aufgabe weg.
-  ['erp/pieces/*/asset', ['piece', 'company', ...LOGGED]],
+  ['erp/pieces/*/asset', ['piece', 'pieces', 'company', ...LOGGED]],
   // Die Mappe zur Konformität: ihre Dokumente hängen am Stück, der Schluss des Auftrags liest sie.
-  ['erp/pieces/*/conformity', ['piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/pieces/*/conformity', ['piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
-  ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
-  ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
+  ['erp/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders/*/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
   // E11: eine Antwort «nicht gut» sperrt das Stück (T4), die zweite Person nimmt die Aufgabe «Prüfen» weg.
   // Eine Wiederholung (E15) legt Aufträge an und ändert, was an den Artikeln fehlt.
-  ['erp/orders/*/loop', ['orders', 'order', 'article', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/loop', ['orders', 'order', 'article', 'piece', 'pieces', 'todo', 'now', ...LOGGED]],
   ['erp/articles/*/ordered', ['article', 'order', 'todo', ...LOGGED]],
-  ['erp/orders/*/steps', ['order', 'piece', 'article', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/steps', ['order', 'piece', 'pieces', 'article', 'todo', 'now', ...LOGGED]],
   // E11: eine Abweichung ist eine Aufgabe (bestätigen, verrechnen); «Verrechnen» legt eine Position an;
   // eine neue Fassung übernehmen ändert die Schritte des Auftrags.
-  ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'pieces', 'todo', 'now', ...LOGGED]],
   // E12: eine Entnahme verrechnen legt eine Position an; entschieden nimmt sie die Aufgabe «Material» weg.
-  ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/uses', ['orders', 'order', 'piece', 'pieces', 'todo', 'now', ...LOGGED]],
   // Der Schluss (E13): Stücke gehen hinaus, Papiere entstehen, Positionen tragen Stücke.
-  ['erp/orders/*/finish', ['orders', 'order', 'piece', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders/*/finish', ['orders', 'order', 'piece', 'pieces', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // «Versendet» schliesst die Stücke ab, stellt Lieferschein und Rechnung und schreibt dem Kunden.
-  ['erp/orders/*/shipping', ['orders', 'order', 'piece', 'article', 'company', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders/*/shipping', ['orders', 'order', 'piece', 'pieces', 'article', 'company', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/shop', ['company', 'article', 'templates', ...LOGGED]],
   // Ein Konto bei einem Anbieter (U117) steht an ihm und in der Liste der eigenen Gesellschaft (beides `company`).
   ['erp/companies/*/logins', ['company', ...LOGGED]],
   ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
   ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
-  ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],
+  ['erp/orders/*/lines/*/pieces', ['order', 'piece', 'pieces', ...LOGGED]],
   ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
-  ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
+  // Ein Stück heisst wie sein Artikel (`pieces`); eine Fassung kann auf die zweite Person warten (`todo`).
+  ['erp/articles', ['articles', 'article', 'pieces', 'todo', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
@@ -172,15 +173,15 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Position gehört zu einem anderen Auftrag: Kosten beider Aufträge und der Einstand ihrer Stücke.
-  ['erp/money/vouchers/*/lines', ['orders', 'order', 'piece', ...LOGGED]],
+  ['erp/money/vouchers/*/lines', ['orders', 'order', 'piece', 'pieces', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Ein Auftrag bringt Aufgaben, greift oder erzeugt Stücke und lässt eine Frist ruhen (E14); «gehört zu» ändert auch
   // den anderen Auftrag.
-  ['erp/orders', ['orders', 'order', 'piece', 'article', 'documentsOf', 'todo', 'now', ...LOGGED]],
+  ['erp/orders', ['orders', 'order', 'piece', 'pieces', 'article', 'documentsOf', 'todo', 'now', ...LOGGED]],
   // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
   // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14) und schreibt den Monat fest (Buchhaltung 3).
-  ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
+  ['erp/companies/*/periods', ['company', 'piece', 'pieces', ...LOGGED]],
   // Umbuchen, festschreiben.
   ['erp/companies/*/ledger', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
@@ -257,26 +258,30 @@ export function feedWaits(at: { loading: boolean; tasksPending: boolean; filter:
   return at.loading || (at.tasksPending && !at.filter && !at.search);
 }
 
-/** So viele Datensätze stehen höchstens unter «Zu tun»: die eine Aufgabe und was sonst ein rotes Zeichen trägt. */
+/** So viele Datensätze stehen unter «Zu tun», bis man «weitere» öffnet. */
 export const TODO_ROWS = 3;
 
+/** Was der Feed über die Aufgaben eines Datensatzes wissen muss (`types.Todo`). */
+interface Doable { object_id: number; items: readonly { type?: string | null; mine?: boolean; offered?: boolean }[] }
+
 /**
- * ►► **Was zuoberst steht** – ohne Suche: der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch
- * im Filter «Person»), darunter ohne Filter «Zu tun» (U56): die eine Aufgabe, dann was sonst ein Zeichen trägt, höchstens
- * {@link TODO_ROWS}. Jeder Datensatz steht genau einmal da: eine Zeile rückt nach oben, sie wird nicht kopiert. ◄◄
+ * ►►► **Was zuoberst steht** – ohne Suche der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch im
+ * Filter «Person»), darunter ohne Filter **«Zu tun»: jeder Datensatz mit einer Aufgabe**, ob seine Zeile geladen ist oder
+ * nicht (ein Stück, ein Auftrag hinter der ersten Seite). ◄◄◄ Die Reihenfolge ist die des Servers (Dringendes zuerst): die
+ * eine Aufgabe, dann was ich tun kann, dann was nur der Admin sieht. `todo` = was davon dasteht (höchstens
+ * {@link TODO_ROWS}, mit `all` alle), `waiting` = wie viele es sind. Jeder Datensatz steht genau einmal da: was oben
+ * steht, fehlt unten.
  */
-export function pinnedRows<R extends { type: string; objectId: number | null }>(
-  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string;
-    /** Trägt dieser Datensatz ein rotes Zeichen? */
-    marked?: (nr: number) => boolean },
-): { own: R | null; task: R | null; marked: R[]; rest: R[] } {
-  const find = (nr: number | null) => (nr == null ? null : rows.find((r) => r.objectId === nr) ?? null);
-  const own = !at.search && (!at.filter || at.filter === 'user') ? find(at.me) : null;
-  const open = !at.search && !at.filter;
-  const task = open && at.task !== at.me ? find(at.task) : null;
-  const first = at.task != null && at.task !== at.me ? 1 : 0;   // auch wenn ihr Datensatz noch nicht geladen ist
-  const marked = open && at.marked
-    ? rows.filter((r) => r !== own && r !== task && r.objectId != null && at.marked?.(r.objectId)).slice(0, TODO_ROWS - first) : [];
-  const up = new Set<R | null>([own, task, ...marked]);
-  return { own, task, marked, rest: own || task || marked.length ? rows.filter((r) => !up.has(r)) : rows };
+export function pinnedRows<R extends { type: string; objectId: number | null }, T extends Doable>(
+  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string; todos: Iterable<T>; all?: boolean },
+): { own: R | null; todo: { todo: T; row: R | null }[]; waiting: number; rest: R[] } {
+  const own = !at.search && at.me != null && (!at.filter || at.filter === 'user') ? rows.find((r) => r.objectId === at.me) ?? null : null;
+  if (at.search || at.filter) return { own, todo: [], waiting: 0, rest: own ? rows.filter((r) => r !== own) : rows };
+  const rank = (t: T) => (t.object_id === at.task ? 0 : t.items.some((i) => i.mine || i.offered) ? 1 : 2);
+  // `sort` ist stabil: innerhalb eines Rangs bleibt die Reihenfolge des Servers.
+  const due = [...at.todos].filter((t) => t.items[0]?.type && t.object_id !== at.me).sort((a, b) => rank(a) - rank(b));
+  const loaded = new Map(rows.map((r) => [r.objectId, r]));
+  const todo = due.slice(0, at.all ? due.length : TODO_ROWS).map((t) => ({ todo: t, row: loaded.get(t.object_id) ?? null }));
+  const up = new Set<R | null>([own, ...todo.map((t) => t.row)]);
+  return { own, todo, waiting: due.length, rest: rows.filter((r) => !up.has(r)) };
 }

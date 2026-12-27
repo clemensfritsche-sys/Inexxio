@@ -26,7 +26,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   (Website, Mails, Papiere, ERP); bestehende Nummern zog Migration 190 nach.
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); eine Zeile «Notiz» an jedem Datensatz.
-- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an
+- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente · Vorlagen · Aufträge · Artikel · Stücke; Objektnummer und Kamera-Scan an
   jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf
   die gewählte Zeile schliesst ihn wieder – `feed.rowClick`; findet die Suche nichts und ist sie eine Objektnummer,

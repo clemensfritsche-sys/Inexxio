@@ -127,7 +127,7 @@ def read_asset(object_id: int, db: Session = DB, actor: UserProfile = Depends(re
 
 @router.post("/pieces/{object_id}/asset", response_model=AssetOut, openapi_extra=policy.PRIVATE_ROUTE)
 def enter_asset(object_id: int, body: AssetIn, db: Session = DB, actor: UserProfile = Depends(require_admin)):
-    """Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen."""
+    """Eine Anschaffung oder Investition als Anlage eintragen oder berichtigen."""
     assets.enter(db, actor, pieces.get(db, object_id), body.model_dump())
     return _asset(db, actor, object_id)
 

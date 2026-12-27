@@ -285,6 +285,13 @@ def search(db: Session, q: str, purpose: str) -> list[Seen]:
     return hits[:SEARCH_LIMIT]
 
 
+def listing(db: Session, q: str = "", limit: int = 100, offset: int = 0) -> list[Piece]:
+    """►► **Die Stücke für die Liste links** ◄◄ – das jüngste zuerst, Seite um Seite; mit ``q`` nur, was die EINE
+    Treffer-Regel trifft (``record_labels.pieces_query``). Auch verschrottete und verkaufte: man sucht nach alten
+    Nummern, und ausgesiebt nach dem Blättern fehlten Zeilen."""
+    return record_labels.pieces_query(db, q).order_by(Piece.id.desc()).offset(offset).limit(limit).all()
+
+
 def of_article(db: Session, article_object_id: int) -> list[Piece]:
     return (db.query(Piece).filter(Piece.article_object_id == article_object_id)
             .order_by(Piece.id.desc()).all())

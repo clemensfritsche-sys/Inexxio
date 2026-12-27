@@ -65,10 +65,10 @@ export default function ErpPage() {
     return () => clearTimeout(t);
   }, [search]);
   const current = query === search.trim();
-  const feed = useFeedLists(query);
+  const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
+  const feed = useFeedLists(query, typeFilter);
   const { rows, staff, isAdmin, me, todos, mine, offered } = feed;
 
-  const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
   const [sel, setSel] = useState<{ type: ErpRecordType; objectId: number } | null>(null);
   const [creating, setCreating] = useState<Creatable | null>(null);
   /** Was ein Entwurf aus «+» oder einem Handgriff mitbringt; `no` beginnt ihn neu;
@@ -119,14 +119,18 @@ export default function ErpPage() {
     acc[r.type] = (acc[r.type] ?? 0) + 1;
     return acc;
   }, {});
-  const count = (t: ErpRecordType): number => counts[t] ?? 0;
+  /** Wie viele es sind – «100+», solange der Server noch eine Seite hat; ohne Antwort keine Zahl, nie eine falsche Null. */
+  const count = (t: ErpRecordType): string => (counts[t] ? `${counts[t]}${feed.hasMore(t) ? '+' : ''}` : '');
   const filtered = rows.filter((r) => {
-    if (typeFilter && r.type !== typeFilter) return false;
-    // Dokumente, Vorlagen, Aufträge und Artikel sind auf dem Server durchsucht – aber nur, wenn sie zu
+    // Stücke stehen nur in ihrem Filter – in der Suche haben sie ihren eigenen Block (`pieces`).
+    if (typeFilter ? r.type !== typeFilter : r.type === 'piece') return false;
+    // Dokumente, Vorlagen, Aufträge, Artikel und Stücke sind auf dem Server durchsucht – aber nur, wenn sie zu
     // DIESER Suche gehören.
     if (isPaged(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
+
+  const pieces = search.trim() && !typeFilter && current ? rows.filter((r) => r.type === 'piece') : [];
 
   const activeRow: Row | null = sel ? rows.find((r) => r.type === sel.type && r.objectId === sel.objectId) ?? null : null;
 
@@ -162,17 +166,19 @@ export default function ErpPage() {
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
     // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
-    const [documents, orders, templates, articles] = await Promise.all([
+    const [documents, orders, templates, articles, pieces] = await Promise.all([
       api.getDocuments(needle, SUGGEST_LIMIT).catch((e: unknown) => { tell('Dokumente')(e); return []; }),
       api.orders(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
       api.templates(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
       api.articles(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Artikel')(e); return []; }),
+      api.pieces(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Stücke')(e); return []; }),
     ]);
     const found = [
       ...orders.map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
       ...documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
       ...templates.map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
       ...articles.map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
+      ...pieces.map((p): Row => ({ type: 'piece', key: `p${p.object_id}`, objectId: p.object_id, data: p })),
     ];
     return [...local, ...found.map(toCandidate)];
   }
@@ -302,9 +308,9 @@ export default function ErpPage() {
             <WaveSheet shape={LIST_WAVE} active={narrow} still open={listOpen} onOpen={setListOpen} label="Liste"
               icon={<List size={20} aria-hidden />} className="erp-listcol" style={LIST_COLORS}>
             <FeedPanel narrow={narrow} search={search} query={query} onSearch={setSearch}
-              typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
+              typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} pieces={pieces} count={count}
               loading={feedWaits({ loading: feed.loading, tasksPending: feed.tasksPending, filter: typeFilter, search })}
-              pending={!!search.trim() && (!current || feed.searching)}
+              pending={feed.opening || (!!search.trim() && (!current || feed.searching))}
               onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
               onSelect={(r) => {

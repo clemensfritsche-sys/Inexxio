@@ -22,6 +22,7 @@ from app.domain import piece as dp
 from app.domain import warranty as w
 from app.domain.errors import Conflict, Invalid
 from app.models import OrderPiece, Piece, PieceMove, Voucher
+from app.routers.pieces import list_pieces
 from app.schemas.expenses import BillLineIn
 from app.schemas.piece import PieceNameIn
 from app.services import articles, expenses, finish_papers, objects, pay_journal, payroll_exit, pieces, plates, record_labels, signing, tasks
@@ -121,6 +122,41 @@ def test_the_piece_search_puts_free_first_shows_the_state_and_drops_scrapped(db,
     assert [h.state for h in hits] == ["free", "blocked"]
     assert gone.object_id in record_labels.numbers(db, str(gone.object_id))
     assert pieces.search(db, str(blocked.object_id), "grip")[0].piece.object_id == blocked.object_id
+
+
+def test_the_list_pages_every_piece_newest_first(db, staff):
+    """Der Filter «Stücke»: jedes genau einmal, das jüngste zuerst, auch das verschrottete mit seinem Zustand. Bug-Form:
+    nach dem Blättern ausgesiebt – die Seite wäre kürzer, und der Feed hielte sie für die letzte."""
+    found = _article(db, staff, name="Listenschraube Zebra")
+    made = _found(db, staff, found, count=5)
+    pieces.scrap(db, staff, made[3], "Rost")
+    pages = [list_pieces(q="Listenschraube Zebra", limit=2, offset=at, db=db, _=staff) for at in (0, 2, 4)]
+    assert [len(p) for p in pages] == [2, 2, 1]
+    rows = [r for p in pages for r in p]
+    assert [r.object_id for r in rows] == [p.object_id for p in reversed(made)]
+    assert [r.state for r in rows] == ["free", "scrapped", "free", "free", "free"]
+    assert all("Listenschraube Zebra" in r.name for r in rows)
+    assert list_pieces(q="", limit=1, offset=0, db=db, _=staff)[0].object_id == made[-1].object_id
+
+
+def test_the_list_asks_the_same_number_of_questions_for_more_pieces(db, staff):
+    """Wächter N+1: 20 Stücke kosten nicht mehr Abfragen als 2."""
+    found = _article(db, staff, name="Zählschraube")
+    _found(db, staff, found, count=20)
+    count = [0]
+
+    def listen(*_):
+        count[0] += 1
+    engine, seen = db.get_bind(), []
+    event.listen(engine, "before_cursor_execute", listen)
+    try:
+        for n in (2, 20):
+            count[0] = 0
+            assert len(list_pieces(q="Zählschraube", limit=n, offset=0, db=db, _=staff)) == n
+            seen.append(count[0])
+    finally:
+        event.remove(engine, "before_cursor_execute", listen)
+    assert seen[1] <= seen[0], seen
 
 
 def test_relocating_offers_the_places_first(db, staff):

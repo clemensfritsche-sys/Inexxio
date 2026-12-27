@@ -4025,6 +4025,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pieces/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pieces
+         * @description Alle Stücke, das jüngste zuerst, seitenweise – mit ``q`` nur, was Nummer, Bezeichnung oder Artikel trifft.
+         */
+        get: operations["list_pieces_api_v1_erp_pieces_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pieces/{object_id}": {
         parameters: {
             query?: never;
@@ -4864,7 +4884,7 @@ export interface paths {
         put?: never;
         /**
          * Enter Asset
-         * @description Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.
+         * @description Eine Anschaffung oder Investition als Anlage eintragen oder berichtigen.
          */
         post: operations["enter_asset_api_v1_erp_pieces__object_id__asset_post"];
         delete?: never;
@@ -16979,6 +16999,27 @@ export interface components {
              * @description Der Name des Stücks: die Fassung seines Artikels und deren Name.
              */
             name: string;
+        };
+        /**
+         * PieceListed
+         * @description Ein Stück in der Liste links – nur, was die Zeile zeigt (ohne Einstand).
+         */
+        PieceListed: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Name
+             * @description Der Name des Stücks: Bezeichnung, Fassung seines Artikels und deren Name.
+             */
+            name: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             */
+            state: string;
         };
         /**
          * PieceNameIn
@@ -29460,6 +29501,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PieceHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pieces_api_v1_erp_pieces_list_get: {
+        parameters: {
+            query?: {
+                /** @description Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil). */
+                q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceListed"][];
                 };
             };
             /** @description Validation Error */

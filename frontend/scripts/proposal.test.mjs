@@ -59,7 +59,13 @@ test('was fehlt, sperrt «Übernehmen» mit Grund – und lässt einen Ausweg', 
 });
 
 test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine Stelle', () => {
-  assert.equal(P.planOf(h({ opens: 'form' }), 'record', false).act, 'form');
+  const at = (path, where = 'record') => P.planOf(h({ opens: 'form', state: 'open', method: 'POST', object_id: 100000200,
+    path: ['', 'api', 'v1', 'erp'].join('/') + path }), where, false);
+  assert.equal(at('/orders/100000200/invoice').act, 'form');
+  // Ohne bekannte Stelle täte «Öffnen» am Datensatz nichts – dann ein Satz und «Von Hand erledigt»; aus dem Gespräch zur Karte.
+  assert.deepEqual(at('/records/100000200/sign-out'), { act: 'hand', locked: '', byHand: true });
+  assert.equal(at('/records/100000200/sign-out', 'talk').act, 'record');
+  assert.equal(at('/records/100000999/sign-out').act, 'form');           // steht an einem anderen Datensatz: dorthin
   const spot = (path) => P.spotOf({ path: ["", "api", "v1", "erp"].join("/") + path, object_id: 1 });
   assert.deepEqual(spot('/orders/100000200/money/bills'), { objectId: 100000200, part: 'ausgaben' });
   assert.deepEqual(spot('/orders/100000200/invoice'), { objectId: 100000200, part: 'geld' });

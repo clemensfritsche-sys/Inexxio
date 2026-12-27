@@ -11297,6 +11297,89 @@
         }
       }
     },
+    "/api/v1/erp/pieces/list": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "List Pieces",
+        "description": "Alle Stücke, das jüngste zuerst, seitenweise – mit ``q`` nur, was Nummer, Bezeichnung oder Artikel trifft.",
+        "operationId": "list_pieces_api_v1_erp_pieces_list_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Bezeichnung des Stücks, Nummer oder Name seines Artikels (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceListed"
+                  },
+                  "title": "Response List Pieces Api V1 Erp Pieces List Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/pieces/{object_id}": {
       "get": {
         "tags": [
@@ -13948,7 +14031,7 @@
           "planning"
         ],
         "summary": "Enter Asset",
-        "description": "Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.",
+        "description": "Eine Anschaffung oder Investition als Anlage eintragen oder berichtigen.",
         "operationId": "enter_asset_api_v1_erp_pieces__object_id__asset_post",
         "security": [
           {
@@ -41546,6 +41629,33 @@
         ],
         "title": "PieceHit",
         "description": "Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."
+      },
+      "PieceListed": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name des Stücks: Bezeichnung, Fassung seines Artikels und deren Name."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "state"
+        ],
+        "title": "PieceListed",
+        "description": "Ein Stück in der Liste links – nur, was die Zeile zeigt (ohne Einstand)."
       },
       "PieceNameIn": {
         "properties": {

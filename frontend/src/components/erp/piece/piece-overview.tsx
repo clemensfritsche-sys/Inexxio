@@ -13,7 +13,7 @@ import { Card } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
 import { ObjId } from '@/components/erp/obj-id';
 import { Jump } from '@/components/erp/overview-ui';
-import { pieceStatus } from './piece-ui';
+import { pieceStatus } from '@/lib/record-status';
 
 const qty = (v: string | number) => formatQuantityNumber(Number(v), 3);
 /** So viele Sprünge haben nebeneinander Platz. */

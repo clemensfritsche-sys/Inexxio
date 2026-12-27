@@ -131,9 +131,10 @@ export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
       {rest.filter((x) => x !== problem).map((x) => (
         <p key={x} role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{x}</p>
       ))}
+      {live && plan.act === 'hand' && <p className="erp-hg-hand">Bitte auf dieser Seite von Hand eintragen.</p>}
       {live && (
         <div className="erp-hg-actions">
-          {(plan.act === 'take' || nav || draft) && (
+          {plan.act !== 'hand' && (plan.act === 'take' || nav || draft) && (
             // Die Blase hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
             <span data-tip={plan.locked || undefined} style={{ display: 'inline-flex' }}>
               <button type="button" disabled={busy || !!plan.locked} onClick={() => void (plan.act === 'take' ? take() : open())}

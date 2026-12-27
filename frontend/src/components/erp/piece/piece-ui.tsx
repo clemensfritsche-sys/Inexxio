@@ -1,8 +1,7 @@
 'use client';
 
-import { Ban, CheckCircle2, Clock } from 'lucide-react';
 import { api } from '@/lib/api';
-import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { pieceStatus } from '@/lib/record-status';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
@@ -11,27 +10,6 @@ import { IdentText } from '@/components/erp/ident-text';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
 import type { PieceHit, PieceRow } from '@/types';
-
-/**
- * ►►► **Der Zustand eines Stücks** als Etikett mit Wort (abgeleitet am Server, R14): nur «frei bei uns» zählt zum
- * Bestand; gesperrt ist rot, im Auftrag wartet, alles andere ist nicht da. ◄◄◄
- */
-const STATE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
-  free: { label: PIECE_WORDS.state.free, ...TONE.done, icon: CheckCircle2 },
-  blocked: { label: PIECE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
-  in_order: { label: PIECE_WORDS.state.in_order, ...TONE.pending, icon: Clock },
-  scrapped: { label: PIECE_WORDS.state.scrapped, ...TONE.closed },
-  used: { label: PIECE_WORDS.state.used, ...TONE.closed },
-  built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
-  person: { label: PIECE_WORDS.state.person, ...TONE.closed },
-  customer: { label: PIECE_WORDS.state.customer, ...TONE.closed },
-  rented: { label: PIECE_WORDS.state.rented, ...TONE.pending, icon: Clock },
-  elsewhere: { label: PIECE_WORDS.state.elsewhere, ...TONE.closed },
-};
-
-export function pieceStatus(state: string): StatusCfg | undefined {
-  return lookup(STATE_CFG, state);
-}
 
 /**
  * **Wo ein Stück hin darf** – zuerst Lagerplätze (Stücke eines Betriebsmittels, aus der Suche der Stücke), dann Personen
