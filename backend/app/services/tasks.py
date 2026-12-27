@@ -159,11 +159,11 @@ def _mailboxes(db: Session) -> list[Task]:
 
 def _proposals(db: Session) -> list[Task]:
     """Offene Vorschläge am Datensatz, aus dem «+» oder aus Claude – nur für die Person, die sie
-    vorbereiten liess (privat, ``only``). Datum = der älteste offene Vorschlag dort."""
+    vorbereiten liess (``only``), und auch für den Admin unsichtbar (``personal``): er sähe die Karte dort nicht. Datum = der älteste offene Vorschlag dort."""
     from . import handgriff
     return [Task(key=f"proposal:{r.object_id}:{r.only}",
                  object_id=r.object_id, part="handgriffe", since=r.since,
-                 competence=None, only=r.only)
+                 competence=None, only=r.only, personal=(r.only,))
             for r in handgriff.open_where(db)]
 
 

@@ -516,6 +516,9 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
 
     own = [t for t in tasks._proposals(db) if t.only == staff.object_id]
     assert [(t.object_id, t.part) for t in own] == [(firm.object_id, "handgriffe")]
+    # Seine Karte sieht nur er – also ist es auch nur seine Aufgabe (Bug-Form: der Admin sah sie und fand dort nichts).
+    seen = lambda who: [t.key for t in tasks.view(db, who).visible if t.part == "handgriffe" and t.object_id == firm.object_id]  # noqa: E731
+    assert seen(staff) == [own[0].key] and seen(boss) == []
 
     handgriff.drop(db, staff, hid)
     assert handgriff.open_at(db, firm.object_id, staff) == []

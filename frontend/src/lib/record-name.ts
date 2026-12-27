@@ -31,3 +31,7 @@ export function organizationName(
 export function orderName(o: Pick<Order, 'title' | 'party'>): string | null {
   return o.title?.trim() || (o.party.name ? `für ${o.party.name}` : null);
 }
+
+/** **Ein Stück in der Liste** – seine Bezeichnung und der Name des Artikels, ohne dessen Nummer davor («100000557-1 Schraube»):
+ *  darunter steht die Nummer des Stücks, und am Handy bliebe vom Namen sonst nichts übrig. */
+export const pieceName = (name: string): string => name.replace(/\b\d{9}-\d+ (?=\S)/, '');

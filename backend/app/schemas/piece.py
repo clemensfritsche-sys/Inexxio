@@ -118,6 +118,13 @@ class PieceHit(PieceRow):
     name: str = Field(description="Der Name des Stücks: die Fassung seines Artikels und deren Name.")
 
 
+class PieceListed(BaseModel):
+    """Ein Stück in der Liste links – nur, was die Zeile zeigt (ohne Einstand)."""
+    object_id: int = Field(description=f"{_NR} des Stücks.")
+    name: str = Field(description="Der Name des Stücks: Bezeichnung, Fassung seines Artikels und deren Name.")
+    state: str = Field(description=_words(dp.STATES))
+
+
 class LinkOut(BaseModel):
     """Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag."""
     piece: Optional[NamedRef] = None

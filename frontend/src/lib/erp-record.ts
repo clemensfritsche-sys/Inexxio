@@ -1,4 +1,4 @@
-import { Users, Building2, FileText, Workflow, ClipboardList, Package, Box, type LucideIcon } from 'lucide-react';
+import { Users, Building2, FileText, Workflow, ClipboardList, Package, Tag, type LucideIcon } from 'lucide-react';
 import type { ErpRecordType } from '@/types';
 
 /**
@@ -22,8 +22,9 @@ export const TYPE_META: Record<ErpRecordType, TypeMeta> = {
   order:            { label: 'Auftrag',     many: 'Aufträge',    icon: ClipboardList },
   // Neubau E8: was wir bauen, kaufen oder nutzen – mit Fassungen.
   article:          { label: 'Artikel',     many: 'Artikel',     icon: Package },
-  // Neubau E9: ein Ding mit eigener Nummer – kein Eintrag im Feed, erreicht über Artikel, Auftrag und Scan.
-  piece:            { label: 'Stück',       many: 'Stücke',      icon: Box },
+  // Neubau E9: ein Ding mit eigener Nummer – im Feed über seinen Filter, die Suche und «Zu tun», nie unter «Alle»
+  // (ein Eingang bringt Hunderte Schrauben). Das Schild ist sein Zeichen: es trägt eine eigene Nummer.
+  piece:            { label: 'Stück',       many: 'Stücke',      icon: Tag },
 };
 
 /**
@@ -39,7 +40,7 @@ export const SCAN_RECORD_TYPE: Record<string, ErpRecordType> = {
   company: 'organization',
 };
 
-// 'organization' sieht jedes Personal (displayCount blendet 0-Zähler aus).
+// Jede Art steht immer da: eine leere Liste ist auch eine Auskunft.
 export const FILTER_TYPES: ErpRecordType[] = [
-  'order', 'user', 'organization', 'document', 'template', 'article',
+  'order', 'user', 'organization', 'document', 'template', 'article', 'piece',
 ];

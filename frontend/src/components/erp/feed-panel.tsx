@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Home, LayoutGrid, Loader2, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
-import { CLOSE_TIP, pinnedRows } from '@/lib/feed';
+import { CLOSE_TIP, pinnedRows, TODO_ROWS } from '@/lib/feed';
 import { typedNumber } from '@/lib/ident';
 import { type Row, rowNote, rowTitle } from '@/lib/use-feed-lists';
 import { api } from '@/lib/api';
@@ -18,7 +18,8 @@ import { sinceDay, when } from '@/lib/when';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { Skeleton } from './skeleton';
 import { Now } from './now';
-import { SEP } from '@/lib/words';
+import { pieceName } from '@/lib/record-name';
+import { SEP, joined } from '@/lib/words';
 import { todoTip, todoWord } from '@/lib/todo';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
@@ -88,17 +89,34 @@ function FeedItem({ row, sel, onClick, todo, tell }: {
 
 const isRecordType = (t: string | null | undefined): t is ErpRecordType => !!t && t in TYPE_META;
 
-/** ►► **Die eine Aufgabe zuoberst, wenn ihr Datensatz (noch) nicht in der Liste steht** – Symbol,
- *  Name, was zu tun ist; kein Knopf (R78: «Nehmen» steht am Datensatz). Steht er darin, rückt seine eigene Zeile nach oben (keine Kopie). ◄◄ */
-function TaskItem({ task, sel, onOpen }: {
-  task: TodoItem; sel: boolean; onOpen: (type: ErpRecordType, objectId: number) => void;
+/** ►► **Ein Datensatz mit einer Aufgabe, dessen Zeile nicht geladen ist** (ein Stück, ein Auftrag hinter der ersten Seite) –
+ *  Symbol, Name, was zu tun ist, alles aus der Aufgabe; kein Knopf (R78: «Nehmen» steht am Datensatz). ◄◄ */
+function TaskItem({ todo, sel, onOpen }: {
+  todo: Todo; sel: boolean; onOpen: (type: ErpRecordType, objectId: number) => void;
 }) {
-  const type = isRecordType(task.type) ? task.type : null;
-  if (!type) return null;
+  const { type, name } = todo.items[0];
+  if (!isRecordType(type)) return null;
   return (
-    <Tile type={type} sel={sel} onClick={() => onOpen(type, task.object_id)} title={task.name || formatObjectId(task.object_id)}
-      todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }}
-      sub={<Doing items={[task]} />} />
+    <div className="erp-row">
+      <Tile type={type} sel={sel} onClick={() => onOpen(type, todo.object_id)} title={(name && type === 'piece' ? pieceName(name) : name) || formatObjectId(todo.object_id)}
+        todo={todo} sub={<Doing items={todo.items} />} />
+    </div>
+  );
+}
+
+/** So viele Stücke zeigt die Suche über alles – der Rest steht im Filter «Stücke». */
+const PIECE_HITS = 5;
+
+/** ►► **Stücke in der Suche** – ein eigener Block unter den Datensätzen: ein Eingang bringt Hunderte gleicher Schrauben, sie
+ *  dürfen den Artikel nie verdrängen. ◄◄ */
+function PieceHits({ rows, line, onAll }: { rows: Row[]; line: (r: Row) => ReactNode; onAll: () => void }) {
+  if (!rows.length) return null;
+  return (
+    <section aria-label="Stücke" className="erp-feed-part">
+      <h3 className="erp-feed-h">Stücke</h3>
+      {rows.slice(0, PIECE_HITS).map(line)}
+      {rows.length > PIECE_HITS && <button type="button" className="erp-feed-more" onClick={onAll}>Alle Stücke zeigen</button>}
+    </section>
   );
 }
 
@@ -123,18 +141,18 @@ function SearchBar({ search, onSearch, onScan }: {
 /** Typ-Filter – je Art ihr Symbol, alle gleich breit; das gewählte ist schwarz mit einem Strich darunter (Name und Anzahl im Hover). */
 function TypeChips({ typeFilter, onTypeFilter, count }: {
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
-  count: (t: ErpRecordType) => number;
+  count: (t: ErpRecordType) => string;
 }) {
   return (
     <div className="erp-chips" role="group" aria-label="Art">
       <button type="button" onClick={() => onTypeFilter(null)} aria-pressed={!typeFilter} aria-label="Alle zeigen" data-tip="Alle"
         data-tip-pos="bottom"><LayoutGrid size={20} strokeWidth={1.75} aria-hidden /></button>
-      {FILTER_TYPES.filter((t) => count(t) || typeFilter === t).map((t) => {
+      {FILTER_TYPES.map((t) => {
         const active = typeFilter === t;
         const { many, icon: Icon } = TYPE_META[t];
         return (
           <button key={t} type="button" onClick={() => onTypeFilter(active ? null : t)} aria-pressed={active} data-tip-pos="bottom"
-            aria-label={`Nur ${many} zeigen (${count(t)})`} data-tip={`${many}${SEP}${count(t)}`}><Icon size={20} strokeWidth={1.75} aria-hidden /></button>
+            aria-label={`Nur ${many} zeigen${count(t) && ` (${count(t)})`}`} data-tip={joined([many, count(t)])}><Icon size={20} strokeWidth={1.75} aria-hidden /></button>
         );
       })}
     </div>
@@ -193,14 +211,16 @@ function Empty({ search, typeFilter, onNumber }: {
   );
 }
 
-export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
+export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, rows, pieces, count, loading, pending, onNumber,
   more, onMore, isSelected, onSelect, todos, me, mine, offered, selected, onOpen, onWrite, staff, narrow, onScan }: {
   search: string; onSearch: (q: string) => void;
   /** Die Suche, für die der Server gefragt wird (entprellt). */
   query: string;
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   rows: Row[];
-  count: (t: ErpRecordType) => number;
+  /** Die Stücke, die die Suche über alles trifft (ihr eigener Block). */
+  pieces: Row[];
+  count: (t: ErpRecordType) => string;
   /** Die graue Form statt der Zeilen (`lib/feed.feedWaits`). */
   loading: boolean;
   /** Die Suche ist noch unterwegs (entprellt oder beim Server) – dann die graue Form, nie «Keine Treffer». */
@@ -232,15 +252,17 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
   const client = useQueryClient();
   const scroller = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(CHUNK);
+  /** Stehen unter «Zu tun» alle da? Bleibt, bis man es wieder schliesst – auch nach «Übernehmen». */
+  const [allDue, setAllDue] = useState(false);
   /** Die Zeile, die gerade zur Seite steht – höchstens eine. */
   const [swiped, setSwiped] = useState<string | null>(null);
   const found = useMessageHits(query, staff && !typeFilter);
   const hits = search.trim() === query ? found : [];   // nie Fundstellen einer früheren Eingabe
   // ►► **«Zu tun» zuoberst** (U56): die eine Aufgabe – meine, sonst die früheste, die ich nehmen kann (Inhaber
-  //    06.12.2026) –, darunter was sonst ein rotes Zeichen trägt; nur ohne Filter und Suche. Ein Datensatz, eine Zeile. ◄◄
+  //    06.12.2026) –, darunter jeder andere Datensatz mit einer Aufgabe; nur ohne Filter und Suche. ◄◄
   const top = !typeFilter && !search ? mine ?? offered[0] ?? null : null;
-  const { own, task: topRow, marked, rest: list } = pinnedRows(rows, { me, task: top?.object_id ?? null, filter: typeFilter, search,
-    marked: (nr) => !!todos.get(nr)?.count });
+  const { own, todo: due, waiting, rest: list } = pinnedRows(rows, { me, task: top?.object_id ?? null, filter: typeFilter, search,
+    todos: todos.values(), all: allDue });
   // Wechselt die Suche oder der Filter, beginnt die Liste wieder oben.
   useEffect(() => { setVisible(CHUNK); setSwiped(null); scroller.current?.scrollTo({ top: 0 }); }, [typeFilter, search]);
   const next = useRef(() => {});
@@ -265,10 +287,7 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
       </SwipeRow>
     );
   };
-  const loose = top && isRecordType(top.type) && !topRow && top.object_id !== own?.objectId ? top : null;
-  // Wie viele Datensätze warten – auch die, die unten in der Liste stehen.
-  const waiting = [...todos.values()].filter((t) => t.count && t.object_id !== me).length;
-  const doing = !!topRow || !!loose || marked.length > 0;
+  const doing = due.length > 0;
 
   return (
     <div className="erp-feed">
@@ -281,14 +300,17 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
         {loading ? <Skeleton tiles={8} label="Datensätze werden geladen" /> : <>
           {rows.length === 0 && (pending
             ? <Skeleton tiles={4} label="Suche läuft" />
-            : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
+            : !hits.length && !pieces.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
           {own && line(own)}
           {doing && (
             <section aria-label="Zu tun" className="erp-feed-do">
               <h3>Zu tun<span className="ix-tnum">{waiting}</span></h3>
-              {topRow && line(topRow)}
-              {loose && <div className="erp-row"><TaskItem task={loose} sel={selected === loose.object_id} onOpen={onOpen} /></div>}
-              {marked.map(line)}
+              {due.map(({ todo, row }) => (row ? line(row)
+                : <TaskItem key={todo.object_id} todo={todo} sel={selected === todo.object_id} onOpen={onOpen} />))}
+              {waiting > TODO_ROWS && (
+                <button type="button" className="erp-feed-more" aria-expanded={allDue} onClick={() => setAllDue((a) => !a)}>
+                  {allDue ? 'Weniger zeigen' : `${waiting - TODO_ROWS} weitere zeigen`}</button>
+              )}
             </section>
           )}
           {/* Am Handy stehen meine Aufträge und die Woche unter «Zu tun» und scrollen mit weg (am Computer füllt «Jetzt» den
@@ -296,7 +318,8 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
           {narrow && !search && !typeFilter && <Now compact />}
           {list.length > 0 && (
             <section aria-label="Alle" className="erp-feed-part">
-              {doing && <h3 className="erp-feed-h">Alle</h3>}
+              {/* Am Handy sagt kein Hover, welches Symbol gewählt ist – das Wort steht über der Liste. */}
+              {(doing || typeFilter) && <h3 className="erp-feed-h">{typeFilter ? TYPE_META[typeFilter].many : 'Alle'}</h3>}
               {list.slice(0, visible).map(line)}
             </section>
           )}
@@ -306,6 +329,7 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
               <span>Weitere werden geladen…</span>
             </div>
           )}
+          {!pending && <PieceHits rows={pieces} line={line} onAll={() => onTypeFilter('piece')} />}
           {!pending && <MessageHits hits={hits} />}
         </>}
       </div>

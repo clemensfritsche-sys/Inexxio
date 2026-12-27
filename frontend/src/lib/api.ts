@@ -1272,6 +1272,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId } }, req);
   }
 
+  /** Der Filter «Stücke» im Feed – das jüngste zuerst, durchsucht auf dem Server. */
+  pieces(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/list', { query: { q, ...page } }, req);
+  }
+
   /** **Stücke suchen, zu einem Zweck** – greifen (frei zuerst) oder Ort zum Umlagern (Lagerplätze zuerst); je Treffer der
    *  Zustand, verschrottete nicht. */
   searchPieces(q: string, purpose: 'grip' | 'place') {

@@ -44,7 +44,9 @@
 - **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed der eigene Datensatz (dort wird gestempelt; am Handy vor «Jetzt», `lib/feed.pinnedRows`), darunter (ohne Filter und Suche) **EINE
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
   mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
-  Inhaber 06.12.2026); das
+  Inhaber 06.12.2026). Darunter **jeder andere Datensatz mit einer Aufgabe, auch ohne geladene Zeile** (ein Stück, ein Auftrag
+  hinter der ersten Seite: Art und Name kommen aus der Aufgabe), in der Reihenfolge des Servers; drei stehen da, «… weitere
+  zeigen» öffnet alle und bleibt offen. Die Zahl oben ist genau das, was die Liste zeigen kann. Das
   **rote Zeichen** am Symbol und an der Stelle, **immer in der Titelzeile gleich nach dem Titel, mit «Nehmen» oder
   «Loslassen» daneben, nie schwebend** (`Card todo`, `TodoChip`; ein Block ohne Kachel: `TodoAt`; U97) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen

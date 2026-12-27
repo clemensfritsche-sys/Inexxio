@@ -1234,6 +1234,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-missing { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--r);
   background: var(--warning-bg); color: var(--fg-1); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .erp-hg > .erp-hg-missing { margin: 0; }
+.erp-hg-hand { margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg-2); }
 .erp-hg-missing svg { flex: none; margin-top: 2px; color: var(--warning); }
 .erp-hg-missing > span { min-width: 0; }
 .erp-hg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1673,6 +1674,10 @@ html[data-embed] .erp-wave.is-right { top: 0; }
 .erp-feed-do .erp-tile { min-height: 60px; padding: 7px 6px; background: var(--bg-2); }
 .erp-feed-do .erp-tile-ic { background: var(--bg-1); color: var(--fg-1); }
 .erp-feed-do .erp-tile[aria-current] { background: var(--bg-3); }
+/* «6 weitere zeigen», «Alle Stücke zeigen» – eine leise Zeile unter ihrer Liste. */
+.erp-feed-more { min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; text-align: left; font: 500 13px/1.4 var(--font-body); color: var(--fg-2); cursor: pointer; }
+.erp-feed-more:hover { color: var(--fg-1); }
+.erp-feed-more:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 /* Eine Zeile: offen auf Weiss, das Symbol davor; die gewählte nur grau. */
 .erp-tile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1);
   text-align: left; color: var(--fg-1); cursor: pointer; transition: background var(--dur-fast); }

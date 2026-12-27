@@ -3,7 +3,7 @@ import type { Article, CompanySettings, Order, Template, UserProfile } from '@/t
 import { WORDS } from '@/lib/words';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { DOCUMENT_STATE_CATALOG, ORDER_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
-import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
+import { PIECE_WORDS, STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
 
 /**
  * **Der Zustand eines ERP-Datensatzes – EINE Regel für alle Typen**; Feed und Detail lesen
@@ -14,6 +14,7 @@ import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
  * - **Dokument** → sein abgeleiteter Zustand, aus dem eigenen Katalog (`DOCUMENT_STATE_CATALOG`).
  * - **Auftrag** → sein abgeleiteter Zustand (`ORDER_STATE_CATALOG`); läuft er noch, kein Etikett.
  * - **Vorlage** → nur die Ausnahme: noch ohne Fassung (kein Auftrag kann nach ihr laufen).
+ * - **Stück** → sein abgeleiteter Zustand (`PIECE_CFG`); in der Liste nur, was nicht «frei» ist.
  * - **Artikel** → nur die Ausnahme: ersetzt · eine Fassung wartet auf die zweite Person · ohne gültige Fassung.
  */
 
@@ -99,4 +100,25 @@ export function articleStatus(a: Pick<Article, 'versions' | 'replaced_by' | 'ver
   if (a.replaced_by) return REPLACED;
   if (a.versions.some((v) => v.state === 'waiting')) return WAITING;
   return a.version_nr ? null : NO_VERSION;
+}
+
+/**
+ * ►►► **Der Zustand eines Stücks** als Etikett mit Wort (abgeleitet am Server, R14): nur «frei bei uns» zählt zum
+ * Bestand; gesperrt ist rot, im Auftrag wartet, alles andere ist nicht da. ◄◄◄
+ */
+const PIECE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
+  free: { label: PIECE_WORDS.state.free, ...TONE.done, icon: CheckCircle2 },
+  blocked: { label: PIECE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
+  in_order: { label: PIECE_WORDS.state.in_order, ...TONE.pending, icon: Clock },
+  scrapped: { label: PIECE_WORDS.state.scrapped, ...TONE.closed },
+  used: { label: PIECE_WORDS.state.used, ...TONE.closed },
+  built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
+  person: { label: PIECE_WORDS.state.person, ...TONE.closed },
+  customer: { label: PIECE_WORDS.state.customer, ...TONE.closed },
+  rented: { label: PIECE_WORDS.state.rented, ...TONE.pending, icon: Clock },
+  elsewhere: { label: PIECE_WORDS.state.elsewhere, ...TONE.closed },
+};
+
+export function pieceStatus(state: string): StatusCfg | undefined {
+  return lookup(PIECE_CFG, state);
 }

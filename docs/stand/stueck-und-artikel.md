@@ -72,6 +72,9 @@
 - Aufgabe «Nachbestellen» (`article-stock:<Artikel>`, Büro) unter dem Mindestbestand;
 - «aufbrauchen» ohne Tag endet als «aufgebraucht», wenn kein Stück der Fassung mehr frei ist;
 - der Scan eines Stücks in einem laufenden Auftrag öffnet den Auftrag;
+- **in der Liste links** steht ein Stück in seinem Filter «Stücke», in der Suche (eigener Block, höchstens 5, dann «Alle Stücke
+  zeigen») und unter «Zu tun» – nie unter «Alle», ein Eingang bringt Hunderte Schrauben. Vom Server geblättert, das jüngste
+  zuerst, auch verschrottete mit ihrem Zustand (`GET /erp/pieces/list`, `pieces.listing`);
 - gesucht wird ein Stück über seine Nummer oder Nummer und Name seines Artikels (`pieces.search`, `GET
   /erp/pieces?for=grip|place`: zum Greifen die freien zuerst, zum Umlagern die Lagerplätze, je mit Zustand,
   verschrottete nie);

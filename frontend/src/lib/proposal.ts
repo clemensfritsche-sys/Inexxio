@@ -77,10 +77,10 @@ export function opensOf(h: Handgriff): 'take' | 'draft' | 'form' {
   return h.opens;
 }
 
-/** Was die Karte tut: den Entwurf oder die Eingabe öffnen, an die Stelle im Datensatz führen, zur Karte dort führen – oder
- *  selbst übernehmen. */
+/** Was die Karte tut: den Entwurf oder die Eingabe öffnen, an die Stelle im Datensatz führen, zur Karte dort führen,
+ *  selbst übernehmen – oder (`hand`) nur sagen, dass man es von Hand einträgt: es gibt keine Stelle, an die sie führen könnte. */
 export interface Plan {
-  act: 'draft' | 'message' | 'form' | 'record' | 'take';
+  act: 'draft' | 'message' | 'form' | 'record' | 'take' | 'hand';
   /** Warum es noch nicht geht – leer: es geht. */
   locked: string;
   /** «Von Hand erledigt» steht daneben: das Formular am Datensatz meldet sich nicht zurück, und was unvollständig ist,
@@ -98,6 +98,7 @@ export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): 
     return { act: 'message', locked: '', byHand: open && at === 'record' && !!missing };
   }
   if (where === 'draft' && hasDraft) return { act: 'draft', locked: '', byHand: false };
+  if (where !== 'take' && !leads(h)) return { act: at === 'talk' ? 'record' : 'hand', locked: '', byHand: open && at === 'record' };
   if (where !== 'take') return { act: 'form', locked: '', byHand: open && !filledForm(h) };
   if (at === 'talk') return { act: 'record', locked: '', byHand: false };
   return { act: 'take', locked: missing && `Fehlt noch: ${missing}`, byHand: open && !!missing };
@@ -135,6 +136,13 @@ export function placeErrors(rows: readonly { field: string; word: string }[], fi
     else rest.push(said);
   }
   return { at, rest };
+}
+
+/** Führt «Öffnen» irgendwohin – in ein ausgefülltes Formular, an eine bekannte Stelle oder zu einem anderen Datensatz? Sonst
+ *  täte der Knopf auf der Seite, auf der man schon steht, nichts. */
+function leads(h: Handgriff): boolean {
+  const spot = spotOf(h);
+  return !!filledForm(h) || !!spot.part || spot.objectId !== h.object_id;
 }
 
 /** Was ein Entwurf vom Vorschlag bekommt: der ganze Wertesatz und seine Worte. */

@@ -138,9 +138,11 @@
   Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
 - **Aus Mails bereitet die KI nichts vor** (aus seit 22.12.2026, `docs/attic.md`): der Vorschlag lief mit den Rechten dessen,
   dem das Postfach gehört, aus dem Text eines Fremden. Einen Vorschlag sieht immer nur die Person, die ihn vorbereiten
-  liess (und der Admin).
+  liess – auch seine Aufgabe (`tasks._proposals`, `personal`), nicht der Admin.
 - **Vorschläge am Datensatz** (`components/erp/pinned.tsx`, `GET …/assistant/pins/{nr}`) zuoberst auf jeder Datensatz-Seite, mit
-  «Übernehmen»: nur meine offenen; ohne einen steht nichts da. Eine Zusammenfassung des Wissens durch die KI gibt es nicht (`docs/attic.md`); gesucht wird in den Notizen selbst.
+  «Übernehmen»: nur meine offenen; ohne einen steht nichts da, und solange er lädt, ist sein Platz frei.
+  Mehrere stehen offen untereinander, der älteste zuerst. Führt «Öffnen» an keine bekannte Stelle (`proposal.planOf`, `hand`), steht statt des Knopfs ein
+  Satz und «Von Hand erledigt». Eine Zusammenfassung des Wissens durch die KI gibt es nicht (`docs/attic.md`); gesucht wird in den Notizen selbst.
 - **«Entwurf» in der Mail** (`services/mail_write`, `POST /erp/messages/write`): die KI schreibt den Text aus
   Stichworten, Verlauf und der Mail, auf die
   geantwortet wird – liest als die schreibende Person, nie Notizen, Internes, Stücke oder Artikel, speichert und

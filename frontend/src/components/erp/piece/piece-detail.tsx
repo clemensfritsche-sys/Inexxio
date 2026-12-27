@@ -2,7 +2,7 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Box, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Trash2, Undo2, Unlock, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Tag, Trash2, Undo2, Unlock, X } from 'lucide-react';
 import { api, ApiError, type PieceUpdate } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { fieldOf, refusalOf, useAction, type Refusal } from '@/lib/use-action';
@@ -31,7 +31,8 @@ import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
 import { PieceOverview, useConformity } from './piece-overview';
-import { findHolder, findParty, pieceStatus } from './piece-ui';
+import { findHolder, findParty } from './piece-ui';
+import { pieceStatus } from '@/lib/record-status';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
 
@@ -126,7 +127,7 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
     onChanged(await api.updatePiece(piece.object_id, { designation: v.trim() || null }));
   }, piece.object_id);
   return (
-    <Card title="Stück" icon={Box} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
+    <Card title="Stück" icon={Tag} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
       {piece.state === 'scrapped' ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
         <div style={{ maxWidth: 520 }}>
           <Field name="designation" label="Bezeichnung" value={name} onChange={setName} maxLength={120}

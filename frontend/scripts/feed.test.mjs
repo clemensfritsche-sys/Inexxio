@@ -28,7 +28,7 @@ const { feedWaits, pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGE
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
 const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
 /** Die Listen des Feeds – vorher notiert. */
-const FEED_LISTS = ['articles', 'companies', 'documents', 'orders', 'people', 'templates', 'todo'];
+const FEED_LISTS = ['articles', 'companies', 'documents', 'orders', 'people', 'pieces', 'templates', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
 const oid = 100000123, step = 4, token = 'abc', month = '2027-01';
 const API = '/api/v1';
@@ -54,11 +54,11 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
   // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung). E14: ein Auftrag bringt Aufgaben, greift Stücke und lässt eine Frist ruhen.
   assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates', 'todo']);  // E11: eine Fassung wartet auf die zweite Person
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders', 'todo']);
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders', 'todo']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders', 'pieces', 'todo']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders', 'pieces', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
   // E14: eine Anlage ändert keine Liste, «nicht mehr erinnern» nimmt eine Aufgabe weg.
-  assert.deepEqual(touched(`/api/v1/erp/pieces/${oid}/asset/retire`), []);
+  assert.deepEqual(touched(`/api/v1/erp/pieces/${oid}/asset/retire`), ['pieces']);   // sein Zustand steht in der Liste der Stücke
   assert.deepEqual(touched(`/api/v1/erp/deadlines/${oid}/drop`), ['todo']);
   // E4: Offerte, Zusage, Anzahlung legen Papiere an und ändern das Schloss oben am Auftrag.
   // E5a: Gutschrift, Storno, Rückzahlung und Mahnung ebenso.
@@ -196,36 +196,37 @@ test('B22: ein Klick auf die offene Zeile schliesst – erst nach 500 ms, nie im
   assert.equal(rowClick(false, 1000, 9000), 'open');         // eine andere Zeile, oder am Handy die Liste
 });
 
+/** Eine Aufgabe an Datensatz `nr` – nehmbar oder (nur für den Admin sichtbar) die eines anderen. */
+const due = (nr, over = {}) => ({ object_id: nr, items: [{ type: 'order', offered: true, ...over }] });
+
 test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile genau einmal', () => {
   const rows = [{ type: 'order', objectId: 9 }, { type: 'article', objectId: 5 }, { type: 'user', objectId: 3 }, { type: 'user', objectId: 2 }];
   const at = (over) => {
-    const p = pinnedRows(rows, { me: 3, task: 5, filter: null, search: '', ...over });
+    const p = pinnedRows(rows, { me: 3, task: 5, filter: null, search: '', todos: [due(3), due(5)], ...over });
     const nrs = p.rest.map((r) => r.objectId);
-    assert.equal([p.own, p.task].filter(Boolean).length + nrs.length, rows.length);   // nichts doppelt, nichts weg
-    return [p.own?.objectId ?? null, p.task?.objectId ?? null, nrs];
+    assert.equal((p.own ? 1 : 0) + p.todo.filter((t) => t.row).length + nrs.length, rows.length);   // nichts doppelt, nichts weg
+    return [p.own?.objectId ?? null, p.todo.map((t) => t.todo.object_id), nrs];
   };
-  assert.deepEqual(at({}), [3, 5, [9, 2]]);
-  assert.deepEqual(at({ task: 3 }), [3, null, [9, 5, 2]]);                 // meine Aufgabe ist an mir selbst
-  assert.deepEqual(at({ filter: 'user' }), [3, null, [9, 5, 2]]);
-  assert.deepEqual(at({ filter: 'order' }), [null, null, [9, 5, 3, 2]]);   // ein anderer Filter zeigt nur seine Art
-  assert.deepEqual(at({ search: 'kran' }), [null, null, [9, 5, 3, 2]]);    // die Suche ordnet niemand um
-  assert.deepEqual(at({ me: null, task: null }), [null, null, [9, 5, 3, 2]]);
+  assert.deepEqual(at({}), [3, [5], [9, 2]]);                            // meine Aufgabe an mir selbst steht in meiner Zeile
+  assert.deepEqual(at({ filter: 'user' }), [3, [], [9, 5, 2]]);
+  assert.deepEqual(at({ filter: 'order' }), [null, [], [9, 5, 3, 2]]);   // ein anderer Filter zeigt nur seine Art
+  assert.deepEqual(at({ search: 'kran' }), [null, [], [9, 5, 3, 2]]);    // die Suche ordnet niemand um
+  assert.deepEqual(at({ me: null, task: null, todos: [] }), [null, [], [9, 5, 3, 2]]);
 });
 
-test('«Zu tun»: die Aufgabe, dann was ein Zeichen trägt – höchstens drei, keine Zeile doppelt (U56)', () => {
+test('«Zu tun» zeigt jeden Datensatz mit einer Aufgabe – auch ohne geladene Zeile, in der Reihenfolge des Servers', () => {
   const rows = [1, 2, 3, 4, 5, 6].map((n) => ({ type: 'order', objectId: n }));
+  // 99 ist ein Stück: seine Zeile ist nie geladen. Bug-Form: es zählte mit und stand nirgends (27.12.2026).
+  const todos = [due(5, { offered: false }), due(99, { type: 'piece' }), due(2), due(4), due(1)];
   const at = (over) => {
-    const p = pinnedRows(rows, { me: null, task: 4, filter: null, search: '', marked: (nr) => nr !== 6, ...over });
-    const all = [p.own, p.task, ...p.marked, ...p.rest].filter(Boolean).map((r) => r.objectId);
-    assert.deepEqual([...all].sort(), [1, 2, 3, 4, 5, 6]);
-    return [p.task?.objectId ?? null, p.marked.map((r) => r.objectId)];
+    const p = pinnedRows(rows, { me: null, task: 4, filter: null, search: '', todos, ...over });
+    return [p.todo.map((t) => t.todo.object_id), p.waiting, p.rest.map((r) => r.objectId)];
   };
-  assert.deepEqual(at({}), [4, [1, 2]]);
-  assert.deepEqual(at({ task: null }), [null, [1, 2, 3]]);
-  assert.deepEqual(at({ task: 99 }), [null, [1, 2]]);          // ihr Datensatz ist noch nicht geladen – sie zählt trotzdem
-  assert.deepEqual(at({ me: 1 }), [4, [2, 3]]);
-  assert.deepEqual(at({ filter: 'order' }), [null, []]);
-  assert.deepEqual(at({ search: 'kran' }), [null, []]);
+  assert.deepEqual(at({}), [[4, 99, 2], 5, [1, 3, 5, 6]]);               // eingeklappt bleibt, was oben fehlt, unten stehen
+  assert.deepEqual(at({ all: true }), [[4, 99, 2, 1, 5], 5, [3, 6]]);    // was nur der Admin sieht, zuletzt
+  assert.deepEqual(at({ me: 2 }), [[4, 99, 1], 4, [3, 5, 6]]);
+  assert.deepEqual(at({ filter: 'order' }), [[], 0, [1, 2, 3, 4, 5, 6]]);
+  assert.deepEqual(at({ todos: [due(7, { type: null })] })[1], 0);       // ohne Art lässt es sich nicht öffnen – dann zählt es auch nicht
 });
 
 test('auf «Zu tun» wartet nur die Liste, die es zuoberst zeigt', () => {

@@ -239,8 +239,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   rote Wölbung am **rechten Rand** (43 px, Mitte auf 80 % der Höhe, tiefer als die Liste), das Blatt kommt von rechts (höchstens 460 px), in der
   Richtung des Fingers. Jede Wölbung trägt dieselbe helle Haarlinie (1 px, im Kern `lib/wave`). Auf dem Blatt zieht nur der Finger, die Maus markiert Text. Darin Grau-50-Kacheln mit schwarzem Kästchen, unten immer das weisse Feld.
 - **Die Liste: «Zu tun» in einer Kachel, der Rest offen auf Weiss** (Inhaber 23.12.2026, gleich am Handy und am PC): oben ein graues
-  Suchfeld, darunter der Filter als **Symbole**, gleich breit, das gewählte schwarz mit einem Strich (Name und Anzahl im Hover). Zuoberst
-  der eigene Datensatz, dann die Kachel «Zu tun» (Grau-50, `.erp-feed-do`, höchstens drei Zeilen, `feed.TODO_ROWS`; rechts, wie viele Datensätze
+  Suchfeld, darunter der Filter als **Symbole**, gleich breit, das gewählte schwarz mit einem Strich (Name und Anzahl im Hover, der Name dazu über der Liste); jede Art steht immer da. Zuoberst
+  der eigene Datensatz, dann die Kachel «Zu tun» (Grau-50, `.erp-feed-do`, drei Zeilen, `feed.TODO_ROWS`, dann «… weitere zeigen»; rechts, wie viele Datensätze
   warten), dann «Alle». Wo etwas zu tun ist, sagt die Zeile **was und seit wann** statt der Nummer (`what` vom Server, `lib/todo.todoWord`); beim
   Suchen und Filtern steht überall die Nummer. **Ein roter Punkt** heisst «zu tun», sonst keine Farbe; die gewählte Zeile ist nur grau; ein
   Zustand steht nur bei der Ausnahme (`use-feed-lists.rowNote`).

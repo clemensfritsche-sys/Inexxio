@@ -51,6 +51,7 @@ export type Wordings = components['schemas']['Wordings'];
 export type ArticleVersion = components['schemas']['ArticleVersionOut'];
 /** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
 export type Piece = components['schemas']['PieceOut'];
+export type PieceListed = components['schemas']['PieceListed'];
 export type PieceRow = components['schemas']['PieceRow'];
 export type PieceHit = components['schemas']['PieceHit'];
 export type Stock = components['schemas']['StockOut'];
