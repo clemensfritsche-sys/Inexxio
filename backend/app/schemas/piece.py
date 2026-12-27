@@ -11,7 +11,7 @@ from .common import NamedRef
 
 _NR = "Objektnummer (9-stellig)"
 _OWNER = (f"{_NR} der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines "
-          "anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.")
+          "anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.")
 _DESIGNATION = ("Bezeichnung des Stücks, frei gewählt, höchstens 120 Zeichen, z. B. «Halle 2, 5 t». Sie steht auch auf "
                 "Lieferschein und Prüfprotokoll; Internes gehört in eine Notiz.")
 
@@ -206,6 +206,7 @@ class StockOut(BaseModel):
     receive_problem: Optional[str] = None
     needs_lot: bool = False
     needs_certificate: bool = False
+    company: Optional[NamedRef] = Field(None, description="Unsere Gesellschaft, bei der ein Eingang ohne andere Angabe geführt wird.")
 
 
 class SplitIn(BaseModel):

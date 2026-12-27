@@ -15,7 +15,7 @@ from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
-from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, uses, versions
+from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, sites, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -215,11 +215,13 @@ def article_stock(object_id: int, db: Session = DB, viewer: UserProfile = Depend
     current = articles.valid(db, found)
     content = dict(current.content or {}) if current else {}
     lot, cert = pieces.trace_needs(content)
+    firm = sites.find_operator(db)
     return StockOut(free=free, unit=str(content.get("unit") or ""), min_stock=found.min_stock,
                     below=found.min_stock is not None and found.min_stock > 0 and free < found.min_stock,
                     by_state=by_state, pieces=listed[:200], may_receive=current is not None,
                     receive_problem=None if current else "Zuerst eine Fassung freigeben – danach entstehen Stücke.",
-                    needs_lot=lot, needs_certificate=cert)
+                    needs_lot=lot, needs_certificate=cert,
+                    company=NamedRef(object_id=firm.object_id, name=sites.legal_name(firm)) if firm else None)
 
 
 @router.get("/articles/{object_id}/pieces/lines", response_model=list[OpenLineOut])

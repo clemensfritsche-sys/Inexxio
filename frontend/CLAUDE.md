@@ -434,7 +434,9 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 ## Referenz-Eingabe und Kamera-Scan
 - **`ObjectSelect`** ist auf `SearchSelect` gebaut: tippen sucht auf dem Server (Nummer ODER
   Name), die **Kamera sitzt im Feld** (`SearchSelect.action`), beides führt zur selben Wahl.
-  «Nichts» ist eine Zeile der Liste (`emptyOption`). Die Vorschlagsliste hängt per Portal an
+  «Nichts» ist eine Zeile der Liste (`emptyOption`). **Ist mit «leer» ein bestimmter Datensatz gemeint, steht er
+  da** (Nummer und Name, `emptyOption` = der Datensatz; nach aussen bleibt der Wert `null`), nie ein Wort wie «Uns»
+  (Wächter `reference-field.test.mjs`). An einem gespeicherten Datensatz öffnet der Pfeil neben der Beschriftung ihn (`opens`). Die Vorschlagsliste hängt per Portal an
   `document.body` (kein Vorfahr kann sie abschneiden). **Am Handy** (`hover: none`) rückt das Feld
   beim Fokus unter den oberen Rand des Sichtbaren, die Liste misst am `visualViewport` (endet über
   der Tastatur), Scrollen schliesst sie nicht; ein Tipp auf eine Zeile nimmt dem Feld den Fokus

@@ -41,7 +41,7 @@ export function PieceAssetCard({ piece }: { piece: number }) {
         {!a.rows.length && <Quiet>Keine Anlage – der Kauf ist Aufwand.</Quiet>}
         {a.rows.map((r) => (
           <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
-            <span style={{ flex: '1 1 200px', minWidth: 0 }}>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
+            <span style={{ flex: '1 1 200px', minWidth: 0 }}>{joined([r.word, `${Number(r.rate)} % im Jahr`, `${r.day > today() ? 'ab' : 'seit'} ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
               r.opening != null ? `Buchwert am Stichtag CHF ${formatAmount(r.opening)}` : null, r.reason])}</span>
             <Steady>
               <ActionButton icon={PenLine} label="Berichtigen" onClick={() => setOpen({ kind: 'enter', row: r })} />
@@ -68,6 +68,10 @@ export function PieceAssetCard({ piece }: { piece: number }) {
 }
 
 function Values({ a }: { a: PieceAsset }) {
+  // Vor dem Beginn wäre der Buchwert 0.00 – das liest sich wie «wertlos».
+  if (a.end == null && a.rows[0].day.slice(0, 7) > today().slice(0, 7)) {
+    return <Quiet>Beginnt am {day(a.rows[0].day)}. Bis dahin zählt sie nicht zu den Anlagen.{a.until && ` Abgeschrieben bis ${monthTitle(a.until.slice(0, 7))}.`}</Quiet>;
+  }
   return (
     <div style={{ maxWidth: 480 }}>
       {a.end == null ? <>

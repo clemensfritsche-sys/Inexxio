@@ -52,7 +52,8 @@
   (`log.CHANGEABLE`);
 - **«Gehört»** (`services/piece_owner`, Tabelle `piece_owners`, append-only, Migration 296): das Stück liegt bei uns und gehört jemand anderem, Teile
   auf Kommission oder eine Maschine. Jede Zeile heisst «ab diesem Tag und weiter»; an einem Tag gilt die jüngste, deren Tag nicht danach liegt
-  (`at`), leer = uns. Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück, dort mit **«Seit»** (nie in der Zukunft, `change`). Nicht bei
+  (`at`), leer = uns; das Feld zeigt dann unsere Gesellschaft mit Nummer und Name, und ihre Nummer heisst am Server dasselbe wie leer (`valid`;
+  eine andere eigene Gesellschaft wird abgewiesen). Gesetzt beim Eingang vom Lieferanten ohne Belegzeile oder am Stück, dort mit **«Seit»** (nie in der Zukunft, `change`). Nicht bei
   Kundenware und Gekauftem (`problem`), nicht solange es als Anlage geführt ist; nach Verkauf oder Verschrotten nur mit einem früheren Tag. Ein Teil erbt den
   Besitzer beim Abteilen und hat danach seine eigene Geschichte. Es ist frei, kaufbar und verbaubar, zählt aber nicht zum Bestand. Das Inventar nennt den
   Besitzer **am Stichtag**; ist es unterschrieben und änderte sich der Name, fragt das ERP nach (409 `ask`, weiter mit `sure`);

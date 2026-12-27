@@ -578,7 +578,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     why = _incoming_problem(vc, inc)
     if why is not None:
         raise Invalid(why[1], field=why[0])
-    owner = piece_owner.valid(db, inc.owner)
+    owner = piece_owner.valid(db, inc.owner, firm.object_id)
     if owner is not None and (inc.origin == "customer" or inc.line is not None):
         raise Invalid("Ein Stück vom Kunden gehört ohnehin ihm." if inc.origin == "customer" else
                       "Mit einer Belegzeile haben wir es gekauft: Es gehört uns.", field="owner")

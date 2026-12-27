@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..domain import finish as _f
 from .admin import Language
+from .common import NamedRef
 
 _NR = "9-stellige Objektnummer"
 Target = Literal[tuple(_f.TARGETS)]  # type: ignore[valid-type]
@@ -150,6 +151,7 @@ class CompanyFinishOut(BaseModel):
     rules: list[ProofRuleIn]
     signer: Optional[int] = Field(None, description="Wer die KE unterschreibt – leer = der Admin.")
     signer_name: Optional[str] = None
+    signer_default: Optional[NamedRef] = Field(None, description="Wer unterschreibt, solange niemand hinterlegt ist – der Admin.")
     signer_function: Optional[str] = Field(None, description="Ihre Funktion auf der Erklärung – ohne sie entsteht keine.")
 
 

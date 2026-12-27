@@ -26563,6 +26563,17 @@
             ],
             "title": "Signer Name"
           },
+          "signer_default": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wer unterschreibt, solange niemand hinterlegt ist – der Admin."
+          },
           "signer_function": {
             "anyOf": [
               {
@@ -41682,7 +41693,7 @@
               }
             ],
             "title": "Owner",
-            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns."
+            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns."
           },
           "since": {
             "anyOf": [
@@ -48323,6 +48334,17 @@
             "type": "boolean",
             "title": "Needs Certificate",
             "default": false
+          },
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unsere Gesellschaft, bei der ein Eingang ohne andere Angabe geführt wird."
           }
         },
         "type": "object",
@@ -53286,7 +53308,7 @@
               }
             ],
             "title": "Owner",
-            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns."
+            "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns."
           }
         },
         "type": "object",

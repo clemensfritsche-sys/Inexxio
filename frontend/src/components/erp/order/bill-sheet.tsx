@@ -25,7 +25,7 @@ import { HOME, findPayers } from './order-payments';
 import type { AccountNote, BillIn, BillPreview, OpenBillDoc } from '@/types';
 
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
-export interface BillPlace { objectId: number; label: string; order: boolean }
+export interface BillPlace { objectId: number; label: string; name: string; order: boolean }
 
 /** Die Einheit einer Position – dieselbe feste Liste wie am Verkauf; der Eingang am Artikel liest Menge in ihr. */
 const UNIT_OPTIONS = Object.keys(MONEY_UNITS).map((u) => ({ value: u, label: u }));
@@ -283,7 +283,7 @@ function BillLines({ place, billed, lines, change, refusal, doubt }: {
               onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
           ) : (
             <ObjectSelect<Choice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
-              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
+              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : { object_id: place.objectId, name: place.name }}
               placeholder="Nummer oder Name" error={at(i, 'order')} />
           ))}
         </div>

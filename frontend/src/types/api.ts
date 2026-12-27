@@ -9670,6 +9670,8 @@ export interface components {
             signer?: number | null;
             /** Signer Name */
             signer_name?: string | null;
+            /** @description Wer unterschreibt, solange niemand hinterlegt ist – der Admin. */
+            signer_default?: components["schemas"]["NamedRef"] | null;
             /**
              * Signer Function
              * @description Ihre Funktion auf der Erklärung – ohne sie entsteht keine.
@@ -17033,7 +17035,7 @@ export interface components {
             designation?: string | null;
             /**
              * Owner
-             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.
+             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.
              */
             owner?: number | null;
             /**
@@ -20071,6 +20073,8 @@ export interface components {
              * @default false
              */
             needs_certificate: boolean;
+            /** @description Unsere Gesellschaft, bei der ein Eingang ohne andere Angabe geführt wird. */
+            company?: components["schemas"]["NamedRef"] | null;
         };
         /**
          * SubOrderOut
@@ -22579,7 +22583,7 @@ export interface components {
             designation?: string | null;
             /**
              * Owner
-             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer = es gehört uns.
+             * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.
              */
             owner?: number | null;
         };

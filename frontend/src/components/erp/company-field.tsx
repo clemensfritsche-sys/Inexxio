@@ -66,7 +66,7 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
       {search ? (
         <ObjectSelect<{ object_id: number; name: string }>
           label="Firma" value={company?.object_id ?? null} disabled={readOnly}
-          kind="company" scanLabel="Firma"
+          kind="company" scanLabel="Firma" opens
           emptyOption="Keine – Privatperson"
           selected={company ? { object_id: company.object_id, name: company.legal_name } : null}
           find={async (q) => (await api.searchCompanies(q))
