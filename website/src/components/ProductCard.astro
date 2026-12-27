@@ -1,0 +1,50 @@
+---
+/**
+ * ►►► Die Einladung zum Konfigurator: eine breite Bildkarte auf der Seite des Angebots (Akte U118). ◄◄◄
+ * Verborgen gebaut; scripts/product-card.ts zeigt sie, sobald jeder Platz des Produkts im ERP einen Preis hat.
+ * Der Knopf ist weiss: Rot bleibt der Anfrage.
+ */
+import Icon from './Icon.astro';
+import Photo from './Photo.astro';
+import { products } from '../config/products.mjs';
+
+interface Props { product: 'heukran' | 'trommel' }
+const p = products[Astro.props.product];
+const places = p.questions.flatMap((q) => q.options.flatMap((o) => o.place ?? [])).join(' ');
+const id = `${p.id}-karte`;
+---
+<section class="v4-section" aria-labelledby={id} data-product-card={places} hidden>
+  <div class="wrap">
+    <div class="pcd zoom-on-hover">
+      <Photo id={p.card.photo} sizes="(min-width: 1440px) 1392px, 100vw" />
+      <div class="pcd__body">
+        <div>
+          <h2 class="v4-h2" id={id}>{p.card.title}</h2>
+          <p>{p.card.text}</p>
+        </div>
+        <a class="btn btn--lg pcd__go" href={`${p.href}/zusammenstellen`}>{products.words.open} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initProductCards } from '../scripts/product-card';
+  initProductCards();
+</script>
+
+<style>
+  .pcd { position: relative; display: flex; align-items: flex-end; min-height: 480px; overflow: hidden; border-radius: var(--r); background: var(--dark); isolation: isolate; }
+  .pcd > :global(picture) { position: absolute; inset: 0; }
+  .pcd :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .pcd::after { content: ''; position: absolute; inset: 30% 0 0; z-index: 0; background: linear-gradient(180deg, rgba(10, 10, 11, 0) 0%, rgba(10, 10, 11, 0.62) 50%, rgba(10, 10, 11, 0.9) 100%); pointer-events: none; }
+  .pcd__body { position: relative; z-index: 1; display: grid; gap: 20px; justify-items: start; width: 100%; padding: 24px 56px 24px 24px; color: var(--white); }
+  .pcd__body h2 { color: var(--white); }
+  .pcd__body p { margin-top: 10px; font-size: 1.0625rem; line-height: 1.5; color: rgba(255, 255, 255, 0.84); }
+  .pcd__go { background: var(--white); color: var(--ink); border: 1px solid var(--white); }
+  .pcd__go:hover { background: var(--paper); color: var(--ink); }
+  @media (min-width: 960px) {
+    .pcd { min-height: 520px; }
+    .pcd__body { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 32px; padding: 40px; }
+  }
+</style>

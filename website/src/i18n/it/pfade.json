@@ -21,5 +21,7 @@
   "/newsletter/abgemeldet": "/it/newsletter/disiscrizione",
   "/produkte": "/it/prodotti",
   "/bestellung": "/it/ordine",
-  "/geraet": "/it/apparecchio"
+  "/geraet": "/it/apparecchio",
+  "/krantechnik/heukrananlagen/zusammenstellen": "/it/tecnica-di-sollevamento/gru-per-fieno/configurare",
+  "/fahrzeugtechnik/trommeltausch/zusammenstellen": "/it/tecnica-veicoli/sostituzione-tamburo/configurare"
 }

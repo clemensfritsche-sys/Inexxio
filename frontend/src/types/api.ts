@@ -7954,6 +7954,11 @@ export interface components {
              */
             problem: string | null;
             /**
+             * Waiting For
+             * @description Heukran und Trommel: Plätze, denen noch der Preis fehlt. Erst wenn keiner fehlt, lädt die Website zum Zusammenstellen ein.
+             */
+            waiting_for: string[];
+            /**
              * Places
              * @description Alle Plätze der Website.
              */

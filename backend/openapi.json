@@ -22970,6 +22970,14 @@
             "title": "Problem",
             "description": "Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn."
           },
+          "waiting_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waiting For",
+            "description": "Heukran und Trommel: Plätze, denen noch der Preis fehlt. Erst wenn keiner fehlt, lädt die Website zum Zusammenstellen ein."
+          },
           "places": {
             "items": {
               "$ref": "#/components/schemas/SalePlace"
@@ -23001,6 +23009,7 @@
           "translations",
           "translated",
           "problem",
+          "waiting_for",
           "places"
         ],
         "title": "ArticleSaleOut",

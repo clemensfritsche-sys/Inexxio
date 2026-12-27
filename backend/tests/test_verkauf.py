@@ -37,6 +37,17 @@ def test_half_a_sale_is_kept_but_never_public(db, crane, missing):
     assert "heukran-bruecke" not in sales.spans(db)
 
 
+def test_the_website_invites_only_when_every_place_has_its_price(db, builder, crane):
+    assert sales.waiting_for(db, None) == []
+    row = sales.update(db, crane, BRIDGE)
+    assert sales.waiting_for(db, row) == ["Heukran: Einschienenkran", "Heukran: Drehkran"]
+    for name, place in (("Schiene", "heukran-schiene"), ("Dreh", "heukran-drehkran")):
+        sales.update(db, articles.create(db, builder, name), {**BRIDGE, "place": place})
+    assert sales.waiting_for(db, row) == []
+    sales.update(db, crane, {"price_to": None})
+    assert sales.waiting_for(db, row) == ["Heukran: Brückenkran"], "ohne Preis verschwindet er wieder"
+
+
 def test_what_is_not_sent_stays(db, crane):
     sales.update(db, crane, BRIDGE)
     row = sales.update(db, crane, {"price_to": Decimal("70000")})

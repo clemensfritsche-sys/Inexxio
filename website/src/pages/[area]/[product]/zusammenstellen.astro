@@ -1,0 +1,23 @@
+---
+/**
+ * ►►► /krantechnik/heukrananlagen/zusammenstellen und /fahrzeugtechnik/trommeltausch/zusammenstellen: der Konfigurator ◄◄◄
+ * auf eigener Seite (Akte U118). Eingeladen wird mit components/ProductCard auf der Seite des Angebots. `noindex`: gefunden werden
+ * soll das Angebot, und ohne Preise im ERP führt diese Seite dorthin zurück (scripts/products.ts).
+ */
+import Base from '../../../layouts/Base.astro';
+import Konfigurator from '../../../components/Konfigurator.astro';
+import { products } from '../../../config/products.mjs';
+
+export function getStaticPaths() {
+  const { words, ...all } = products;
+  return Object.values(all).map((p) => {
+    const [area, product] = p.href.slice(1).split('/');
+    return { params: { area, product }, props: { id: p.id } };
+  });
+}
+interface Props { id: 'heukran' | 'trommel' }
+const { card } = products[Astro.props.id];
+---
+<Base title={card.page} description={card.description} noindex>
+  <Konfigurator product={Astro.props.id} id="wahl" />
+</Base>

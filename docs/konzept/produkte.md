@@ -80,7 +80,7 @@ Geht vor Stufe 3 eine Maschine hinaus, braucht sie ihr Metallschild im Klartext 
 
 **Stand Stufe 1 (25.12.2026).** Gebaut: der Konfigurator auf Heukrananlagen und Trommeltausch in allen Sprachen, mit Farbe bei der Trommel | die Kachel «Verkauf» am Artikel | Teile ganz aus dem ERP, mit Katalog, eigener Seite und Anfrage | «Offerte erstellen» an der Anfrage: Person, Titel und Position stehen schon da, bei einem Teil auch der Preis. Es fehlen Preise und Teile im ERP (Inhaber). **Fertig ist Stufe 1 erst**, wenn eine echte Anfrage so zur Offerte wurde und jemand ausser dem Inhaber ein Teil online stellte (Tabelle oben).
 
-**Ausgeblendet am 27.12.2026 (U116).** Der Konfigurator steht auf keiner Seite; Heukrananlagen und Trommeltausch tragen wieder ihren grossen Kopf. Vorschlag für die neue Einbindung: Karte auf der Seite, Konfigurator auf eigener Seite, sichtbar erst mit Preisen im ERP (`docs/history/2026-12-27-seitenkopf-zurueck.md`). Der Inhaber entscheidet.
+**Neu eingebunden am 27.12.2026 (U116, U118).** Heukrananlagen und Trommeltausch tragen wieder ihren grossen Kopf. Weiter unten lädt eine Bildkarte zum Konfigurator auf eigener Seite ein. Beides erscheint erst, wenn alle drei Plätze eines Produkts im ERP einen Preis haben.
 
 **Stand Stufe 2 (26.12.2026).** Gebaut und im Testlabor ganz durchgespielt: bestellen, bezahlen, versenden, abholen, stornieren, zurücknehmen (`docs/history/2026-12-26-produkte-stufe-2.md`). Der Schalter steht am Betreiber unter «Website», «Direkt bestellen», auf Aus. **Fertig ist Stufe 2 erst**, wenn Kauf, Storno und Erstattung mit echtem Geld bis zum Bankabgleich durchgespielt sind.
 

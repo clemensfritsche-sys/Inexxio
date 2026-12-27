@@ -62,6 +62,8 @@ class ArticleSaleOut(BaseModel):
     translations: Optional[Wordings] = Field(description="Die übernommenen Übersetzungen des Teils; leer = keine.")
     translated: bool = Field(description="Passen die Übersetzungen zum deutschen Text? Sonst zeigt die Website das Deutsche.")
     problem: Optional[str] = Field(description="Warum die Website den Artikel bzw. den Betrag nicht zeigt; leer = sie zeigt ihn.")
+    waiting_for: list[str] = Field(description=(
+        "Heukran und Trommel: Plätze, denen noch der Preis fehlt. Erst wenn keiner fehlt, lädt die Website zum Zusammenstellen ein."))
     places: list[SalePlace] = Field(description="Alle Plätze der Website.")
 
 

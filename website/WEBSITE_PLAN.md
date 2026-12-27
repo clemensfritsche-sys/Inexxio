@@ -190,7 +190,8 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   `check-site` bricht ab, wenn Titel oder Beschreibung ihn nennen. Die Kontakt-E-Mail kommt aus dem ERP
   (Postfach der Betreiber-Gesellschaft); ohne Angabe dort steht info@inexxio.com.
 - **141 · Seitenkopf zurück** (Inhaber, 27.12.2026, Akte U116): Heukrananlagen und Trommeltausch beginnen wieder mit `StageHero`, die
-  Bauformen stehen wieder da. Der Konfigurator (138) ist ausgeblendet, bis entschieden ist, wie er eingebunden wird.
+  Bauformen stehen wieder da. Der Konfigurator (138) steht auf eigener Seite darunter; eine Bildkarte lädt ein, sobald im ERP alle drei
+  Preise eines Produkts stehen (Akte U118). Ihr Knopf ist weiss, Rot bleibt der Anfrage.
 - **140 · Direkt bestellen** (Inhaber, 26.12.2026, Akte U109): Auf der Seite eines Teils steht «Bestellen», wenn das ERP es jetzt
   verkauft; bezahlt wird in derselben Spalte, ohne Korb, Kasse und Konto. Rot ist dort der Kauf, die Anfrage bleibt darunter der
   zweite Weg. Nach dem Bezahlen und über jede Mail führt der Weg auf «Ihre Bestellung». Ein Schalter im ERP; er steht auf Aus.

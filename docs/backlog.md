@@ -90,7 +90,6 @@ Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-pr
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
 - **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
-- **Konfigurator ausgeblendet** (U116): Bis er zurück ist, wirkt eine Preisspanne am Platz «Heukran» oder «Trommel» (Kachel «Verkauf») nirgends sichtbar.
 - **`/produkte` ohne Teil** ist im Gebauten `index`; das Skript nimmt sie erst danach heraus. Nirgends verlinkt.
 - **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
 - **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
