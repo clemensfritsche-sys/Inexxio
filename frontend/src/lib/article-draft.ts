@@ -34,7 +34,7 @@ export interface ArticleForm {
 /** Was der Artikel dazu braucht – nur die gelesenen Teile der Antwort (`Article`). */
 export interface ArticleLike { draft: Record<string, unknown> }
 
-const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+const text = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 const choice = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
 /** Die Merkmale einer Fassung – eine Liste; ein alter Text (vor dem 21.12.2026) an seinen Kommas getrennt, wie der

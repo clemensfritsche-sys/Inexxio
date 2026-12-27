@@ -17,6 +17,7 @@ import { NOT_NEEDED } from '@/components/erp/capture/proposal-left';
 import { ProposalValues } from '@/components/erp/capture/proposal-values';
 import { filledForm, messageOf, missingOf, placeErrors, planOf, proposalOf, rowsOf, spotOf } from '@/lib/proposal';
 import { proposeMoneyForm } from '@/components/erp/order/order-form';
+import { proposeVersion } from '@/lib/version-draft';
 import { openMessage } from '@/lib/open-message';
 import type { Handgriff, Pinned as PinnedOut } from '@/types';
 import { SEP } from '@/lib/words';
@@ -85,7 +86,8 @@ export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
     else if (plan.act === 'form') {
       const spot = spotOf(h);
       const form = filledForm(h);
-      if (form) proposeMoneyForm({ order: spot.objectId, key: form, handgriff: h.id, proposal: proposalOf(h) });
+      if (form === 'version') proposeVersion({ nr: spot.objectId, handgriff: h.id, rev: h.rev ?? 0, at: h.at, proposal: proposalOf(h) });
+      else if (form) proposeMoneyForm({ order: spot.objectId, key: form, handgriff: h.id, proposal: proposalOf(h) });
       nav?.(spot.objectId, spot.part);
     }
     else if (plan.act === 'message') {

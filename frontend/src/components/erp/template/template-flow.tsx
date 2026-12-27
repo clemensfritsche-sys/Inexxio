@@ -13,8 +13,11 @@ import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { FinishChoice, StartChoice } from '@/components/erp/template/template-steps';
-import { DraftBadge, DraftBand } from '@/components/erp/version-draft-note';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { sameSentence } from '@/lib/version-draft';
+import { DraftBadge, DraftBand, StoppedRelease } from '@/components/erp/version-draft-note';
 import { contentOf, versionsText, type TemplateForm } from '@/lib/template-draft';
+import type { ReleaseDraft } from '@/lib/use-version-draft';
 import type { Template } from '@/types';
 
 /** Die Verrechnung – EINE Frage (`domain/template`, D1): Pflicht, ohne Vorbelegung. */
@@ -60,7 +63,7 @@ const billingOf = (form: TemplateForm): Billing | null =>
  * (`TemplateRelease`). Vor der ersten Fassung speichert der Name selbst (`free`).
  */
 export function TemplateFlow({ template, form, setForm, draft, free, refused }: {
-  template: Template; form: TemplateForm; setForm: (f: TemplateForm) => void; draft: Draft; free: boolean; refused: Refused;
+  template: Template; form: TemplateForm; setForm: (f: TemplateForm) => void; draft: ReleaseDraft; free: boolean; refused: Refused;
 }) {
   const may = template.may_release;
   const billing = billingOf(form);
@@ -103,9 +106,6 @@ export function TemplateFlow({ template, form, setForm, draft, free, refused }: 
   );
 }
 
-/** Was `lib/use-version-draft` vom Entwurf sagt: geändert?, auf welcher Fassung begonnen, verwerfen. */
-interface Draft { dirty: boolean; base: number; reset: () => void }
-
 /**
  * ►►► **Die nächste Fassung freigeben – eine eigene Kachel**, da, sobald es etwas freizugeben gibt ◄◄◄: nach der ersten Fassung
  * **nur bei einer Änderung** (sonst sagt der Ablauf, welche gilt). Das Band des Entwurfs (`DraftBand`, auch vor der ersten),
@@ -113,22 +113,23 @@ interface Draft { dirty: boolean; base: number; reset: () => void }
  * genau dem Satz des Servers – kein toter Knopf. Eine Abweisung steht an ihrem Feld **und** hier beim Knopf.
  */
 export function TemplateRelease({ template, form, draft, onReleased, onRefused }: {
-  template: Template; form: TemplateForm; draft: Draft;
+  template: Template; form: TemplateForm; draft: ReleaseDraft;
   onReleased: (t: Template) => void; onRefused: (e: Refused) => void;
 }) {
-  const [reason, setReason] = useState('');
+  const { reason, setReason } = draft;
   const [field, setField] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht freigegeben.');
   const billing = billingOf(form);
   const n = template.versions.length + 1;
   const first = n === 1;
-  if (!template.may_release || (!first && !draft.dirty)) return null;
   const discard = draft.dirty && (
     <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
-      onClick={() => { setReason(''); setField(null); onRefused({ field: null, msg: null }); draft.reset(); }}>
+      onClick={() => { setField(null); onRefused({ field: null, msg: null }); draft.reset(); }}>
       Verwerfen
     </button>
   );
+  const stopped = !template.may_release ? template.release_problem ?? '' : !first && !draft.dirty ? sameSentence(n - 1) : null;
+  if (stopped != null) return draft.handgriff ? <StoppedRelease n={n} sentence={stopped} onReset={draft.reset} /> : null;
   const release = async () => {
     setField(null); onRefused({ field: null, msg: null });
     const content = contentOf(template, { ...form, billing }) as Template['draft'];
@@ -138,11 +139,12 @@ export function TemplateRelease({ template, form, draft, onReleased, onRefused }
         setField(f);
         onRefused({ field: f, msg: e instanceof ApiError ? e.message : null });
       });
-    if (done) { setReason(''); onReleased(done); }
+    if (done) onReleased(done);
   };
   return (
     <Card title={`${WORDS.version} ${n} freigeben`} icon={BadgeCheck} jump="Freigeben" anchor="freigeben">
       {draft.dirty && <DraftBand base={draft.base} latest={n - 1} />}
+      <ProposalLeft items={draft.left} />
       {billing ? (
         <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000}
           placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'}
