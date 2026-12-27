@@ -8,8 +8,10 @@
  *   Bild fertig ist; kommt es nicht, bleibt das alte. Geladen wird je Frage, sobald sie dran ist.
  * - **Farbe:** eine Antwort mit `data-paint` färbt das Bild um (SVG-Filter im Konfigurator).
  * - **Preis:** `GET /api/v1/public/prices` (Artikel im ERP, Kachel «Verkauf»). Ohne Antwort bleibt der Satz stehen.
+ * - **Das ERP schaltet ihn ein:** fehlt einem Platz der Preis, führt die Seite zurück zum Angebot (`data-back`).
  */
 import { francs, isCustom, pictureOf, spanOf } from '../lib/choice.mjs';
+import { loadPrices, type Prices } from './prices';
 
 interface Option { id: string; place?: string; custom?: boolean }
 interface Setup {
@@ -19,25 +21,6 @@ interface Setup {
   sum?: boolean;
   words: { range: string; noRange: string; price: string; noRangeText: string; custom: string };
 }
-type Prices = Record<string, { low: number; high: number }>;
-
-const WAIT = 4000;
-
-async function loadPrices(): Promise<Prices> {
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), WAIT);
-  try {
-    const res = await fetch('/api/v1/public/prices', { headers: { Accept: 'application/json' }, signal: ctrl.signal });
-    if (!res.ok) return {};
-    const { prices } = (await res.json()) as { prices: Record<string, { low: string | number; high: string | number }> };
-    return Object.fromEntries(Object.entries(prices).map(([k, p]) => [k, { low: Number(p.low), high: Number(p.high) }]));
-  } catch {
-    return {};
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 export function initProducts(): void {
   document.querySelectorAll<HTMLElement>('[data-konfig]').forEach(setup);
 }
@@ -118,5 +101,9 @@ function setup(root: HTMLElement): void {
 
   // Der Browser stellt nach «Zurück» die Wahl wieder her – Bild und Preis ziehen nach.
   addEventListener('pageshow', () => { void paint(); write(); form?.dispatchEvent(new CustomEvent('inquiry:choice')); });
-  void loadPrices().then((p) => { prices = p; write(); });
+  void loadPrices().then((p) => {
+    if (p && !spanOf(questions, {}, p)) { location.replace(root.dataset.back ?? '/'); return; }
+    prices = p ?? {};
+    write();
+  });
 }

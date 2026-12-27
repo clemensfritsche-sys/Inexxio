@@ -82,7 +82,7 @@ gehört hierher, bis er behoben ist.
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
   einschalten, dazu `refund.updated` und `refund.failed`; Zahlungsarten: TWINT an, unpassende aus.
-- Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
+- Prod: Sicherung der Datenbank einmal zurückspielen (eingeschaltet: täglich, 14 Stück, 7 Tage auf die Minute; angesehen am 27.12.2026); Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
 ## Produkte: Befunde
@@ -90,11 +90,12 @@ Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-pr
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 - **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
 - **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
+- **`/produkte` ohne Teil** ist im Gebauten `index`; das Skript nimmt sie erst danach heraus. Nirgends verlinkt.
 - **Domain `inexxio.com`** läuft am 3.5.2029 ab, DNSSEC ist aus: Halterin prüfen, verlängern (Inhaber).
 - **Verkaufte Stücke eines Lieferanten im Monat**, mit Preis, an der Firma: eine Leseliste ohne Migration und ohne Prozentsatz.
   Erst bauen, wenn die Liste von Hand lästig wird (Projektakte Produkte, Runde 8, L4).
 
-- **Schild:** Vor dem ersten Metallschild die Überwachung der Adresse einschalten (`infra/README.md`, 2b; Inhaber) und ein Muster mit iPhone und Android scannen.
+- **Schild:** Die Überwachung der Adresse ist ein (27.12.2026). Vor dem ersten Metallschild ein Muster mit iPhone und Android scannen.
 - **Google Shopping:** hat der Hersteller eines Zukaufteils eine GTIN vergeben, verlangt Google sie. Beim ersten solchen Teil ein Feld «GTIN» am Artikel.
 - **Fremdes Stück später selbst gekauft:** die Belegzeile lässt sich nur beim Eingang setzen, das Stück bleibt «ohne Preis». Bauen, wenn es vorkommt.
 - **Bewusst nicht gebaut:** Teile im 3D-Bild antippen (braucht einen vollständig gepflegten Kran), Ansicht nur für den Besitzer, «Gehört jetzt mir», der

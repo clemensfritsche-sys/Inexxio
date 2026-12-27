@@ -613,6 +613,19 @@ export const ASSET_CLASSES = {
 } as const;
 export type AssetClass = keyof typeof ASSET_CLASSES;
 
+/** Konten bei Anbietern (U117, `domain/logins`): Anmeldung über, zweite Bestätigung. */
+export const LOGIN_WORDS = {
+  "via": {"password": "Passwort", "passkey": "Passkey", "google": "Google", "apple": "Apple", "swissid": "SwissID", "mail_link": "Link per E-Mail", "other": "Eigenes Verfahren"},
+  "second": {"sms": "SMS oder Anruf", "app": "Code aus App", "device": "Bestätigung am Handy", "key": "Sicherheitsschlüssel", "mail": "Code per E-Mail", "none": "Keine"},
+} as const;
+
+/** Wo Telefonnummer und zweite Bestätigung entfallen, und was am Handy hängt (`domain/logins`). */
+export const LOGIN_RULES = {
+  "elsewhere": ["google", "apple", "swissid"],
+  "without_second": ["google", "apple", "swissid", "passkey"],
+  "on_phone": ["sms", "app", "device"],
+} as const;
+
 /** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */
 export const ASSET_LIMIT = 1000;
 

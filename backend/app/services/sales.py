@@ -87,7 +87,7 @@ def public_problem(db: Session, found: Article, row: Optional[ArticleSale]) -> O
     if row.place in shelves():
         return None if picture_of(db, found, "frei") else "Es fehlt das Bild. Bis dahin steht das Teil nicht auf der Website."
     if row.price_from is None or row.price_to is None:
-        return "Es fehlt der Preis (von und bis). Bis dahin steht auf der Website kein Betrag."
+        return "Es fehlt der Preis (von und bis). Bis dahin zeigt die Website das Produkt nicht."
     return None
 
 
@@ -192,6 +192,17 @@ def spans(db: Session) -> dict[str, Span]:
         if found is not None and public_problem(db, found, row) is None:
             out[row.place] = Span(row.price_from, row.price_to)
     return out
+
+
+def waiting_for(db: Session, row: Optional[ArticleSale]) -> list[str]:
+    """Welchen Plätzen desselben Produkts noch der Preis fehlt – solange einer fehlt, zeigt die Website den Konfigurator nicht
+    (``website/src/scripts/product-card.ts``). Für ein Teil und ohne Platz: leer."""
+    for product in _site()["products"].values():
+        own = [o["place"] for q in product["questions"] for o in q["options"] if "place" in o]
+        if row is not None and row.place in own:
+            shown = spans(db)
+            return [places()[p] for p in own if p not in shown]
+    return []
 
 
 # ─── Teile ────────────────────────────────────────────────────────────────────

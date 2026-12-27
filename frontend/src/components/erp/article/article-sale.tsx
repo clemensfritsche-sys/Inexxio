@@ -68,7 +68,7 @@ function SaleForm({ articleId, sale, step }: { articleId: number; sale: ArticleS
       <div style={GRID}>
         <SelectField name="place" label="Auf der Website als" value={form.place} onChange={(place) => set({ place })} error={at('place')}
           options={[{ value: '', label: 'Nicht auf der Website' }, ...sale.places.map((p) => ({ value: p.key, label: p.label }))]}
-          info="Kran und Trommel: je Platz ein Artikel. Teile: so viele Sie wollen." />
+          info="Kran und Trommel: je Platz ein Artikel; sichtbar, sobald alle drei Plätze einen Preis haben. Teile: so viele Sie wollen." />
         <Field name="price_from" label={shelf ? 'Preis' : 'Preis von'} value={form.low} onChange={(low) => set({ low })} currency="CHF"
           error={at('price_from')} info={shelf ? 'Inkl. MWST. Leer = «Preis auf Anfrage».' : 'Inkl. MWST und Montage, so wie er auf der Website steht.'} />
         {!shelf && <Field name="price_to" label="Preis bis" value={form.high} onChange={(high) => set({ high })} currency="CHF"
@@ -99,7 +99,8 @@ function SaleForm({ articleId, sale, step }: { articleId: number; sale: ArticleS
       <p className="ix-tnum" style={{ marginTop: 12, fontSize: 13, color: 'var(--fg-2)' }}>
         {sale.problem ?? (shelf
           ? `Auf der Website steht: ${sale.price_from == null ? 'Preis auf Anfrage' : `CHF ${formatAmount(sale.price_from)}`}.`
-          : `Auf der Website steht: CHF ${formatAmount(sale.price_from)} bis ${formatAmount(sale.price_to)}.`)}
+          : sale.waiting_for.length ? `Noch nicht auf der Website. Es fehlt der Preis für: ${sale.waiting_for.join(', ')}.`
+            : `Auf der Website steht: CHF ${formatAmount(sale.price_from)} bis ${formatAmount(sale.price_to)}.`)}
       </p>
       {shelf && !sale.problem && (
         <p className="ix-tnum" style={{ marginTop: 4, fontSize: 13, color: 'var(--fg-2)' }}>

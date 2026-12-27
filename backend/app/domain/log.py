@@ -207,6 +207,7 @@ OBJECT: dict[str, str | None] = {
     "vat_entries": _own("company_object_id"),
     "vat_releases": _own("company_object_id"),
     "bank_accounts": _own("company_object_id"),
+    "logins": _own("company_object_id"),
     "bank_statements": _via("account_id", "bank_accounts", number="company_object_id"),
     "bank_lines": ("SELECT a.company_object_id FROM bank_statements s JOIN bank_accounts a ON a.id = s.account_id "
                    "WHERE s.id = ($1->>'statement_id')::bigint"),
@@ -333,6 +334,7 @@ TABLE_WORDS: dict[str, str] = {
     "pay_akontos": "AHV-Akonto",
     "vat_entries": "MWST von Hand",
     "vat_releases": "MWST-Abrechnung",
+    "logins": "Konto",
     "bank_accounts": "Bankkonto", "bank_statements": "Kontoauszug", "bank_lines": "Bankzeile",
     "bank_explanations": "Bankzeile erklärt", "takeovers": "Kauf des Betriebs",
     "ledger_moves": "Umbuchung", "ledger_closings": "Monat festgeschrieben", "ledger_posts": "Buchung",

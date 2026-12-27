@@ -21,5 +21,7 @@
   "/newsletter/abgemeldet": "/en/newsletter/unsubscribed",
   "/produkte": "/en/products",
   "/bestellung": "/en/order",
-  "/geraet": "/en/device"
+  "/geraet": "/en/device",
+  "/krantechnik/heukrananlagen/zusammenstellen": "/en/crane-technology/hay-cranes/configure",
+  "/fahrzeugtechnik/trommeltausch/zusammenstellen": "/en/vehicle-technology/drum-replacement/configure"
 }

@@ -31,6 +31,7 @@ def _view(db: Session, found: Article, row: Optional[ArticleSale]) -> ArticleSal
         direct_problem=shop.part_problem(db, found, row), free=len(shop.free(db, found.object_id)),
         pictures=pictures, translations=Wordings.model_validate(said) if said else None,
         translated=sales.translated(db, found, row), problem=sales.public_problem(db, found, row),
+        waiting_for=sales.waiting_for(db, row),
         places=[SalePlace(key=k, label=w, shelf=k in sales.shelves()) for k, w in sales.places().items()])
 
 

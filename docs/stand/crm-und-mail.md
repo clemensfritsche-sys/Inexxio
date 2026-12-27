@@ -17,6 +17,16 @@
   (`orders.listing`). Beim Telefon zählen nur die Ziffern ohne führende Nullen, ab sechs; darunter meint die Eingabe eine
   Objektnummer. Die Personenliste im Feed filtert der Browser nach derselben Regel (`lib/ident.phoneMatch`). «%» und «_» sind
   gewöhnliche Zeichen (`lookup.holds`).
+- **Konten bei Anbietern** (U117; Tabelle `logins`, `services/logins`, `components/erp/logins`): womit wir bei einer fremden Firma
+  angemeldet sind (Amazon, Google, Bank). Vier Angaben: E-Mail (leer = ohne, höchstens ein Konto je Firma und E-Mail), Anmeldung über,
+  zweite Bestätigung (leer = noch offen), hinterlegte Telefonnummer. **Nie ein Passwort**: es gibt kein Feld dafür, E-Mail und Nummer
+  werden geprüft. Die Nummer steht so da, wie sie beim Anbieter hinterlegt ist; am ERP ändert sie sich nie mit. Wo sich eine Person über
+  Google, Apple oder SwissID anmeldet, entfallen zweite Bestätigung und Nummer, beim Passkey die zweite Bestätigung (`domain/logins`,
+  generiert nach `lib/vocab.LOGIN_RULES`). Gepflegt wird **am Anbieter**; die eigene Gesellschaft zeigt alle in einer Liste, nur lesend,
+  mit Suche und «An Google», «Am Handy», «Offen». **Nur der Admin** sieht und ändert sie (`policy` «logins»), auch im Verlauf
+  (`history.ADMIN_ONLY`). Die KI kann einen Eintrag vorschlagen; ändern und entfernen geht nur von Hand, weil ihre
+  Karte nicht zeigen kann, welches Konto sie trifft. Die Liste liest sie nicht, den Verlauf eines Anbieters für den Admin schon. Eine Firma mit Konten lässt sich nicht zu einer
+  eigenen Gesellschaft machen.
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
   (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter

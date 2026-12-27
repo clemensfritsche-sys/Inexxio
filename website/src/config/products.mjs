@@ -13,7 +13,11 @@ import { t } from '../i18n/t.mjs';
  * @typedef {{ id: string, title: string, text?: string, place?: string, custom?: boolean, paint?: number[] }} Option
  * @typedef {{ id: string, short: string, ask: string, help: string, options: Option[] }} Question
  * @typedef {{ src: string, when: Record<string, string>, says: string, asks?: string, at?: string }} Picture
- * @typedef {{ id: string, name: string, title: string, lead: string, caption: string, price: string, near: string, sum?: boolean, pictures: Picture[], questions: Question[] }} Product
+ * Eingeladen wird auf der Seite des Angebots (`href`) mit einer Bildkarte (`card`, components/ProductCard), gefragt auf der eigenen
+ * Seite darunter (`<href>/zusammenstellen`). Beides steht nur da, wenn jeder Platz im ERP einen Preis hat (Akte U118).
+ *
+ * @typedef {{ title: string, text: string, photo: string, back: string, page: string, description: string }} Card
+ * @typedef {{ id: string, href: string, card: Card, name: string, title: string, lead: string, caption: string, price: string, near: string, sum?: boolean, pictures: Picture[], questions: Question[] }} Product
  */
 
 /** Die Plätze der Website im ERP: Schlüssel → Wort (nur im ERP zu lesen, darum nicht übersetzt). */
@@ -50,6 +54,11 @@ export const products = t('produkte', {
   /** @type {Product} */
   heukran: {
     id: 'heukran',
+    href: '/krantechnik/heukrananlagen',
+    card: {
+      title: 'Welcher Heukran passt zu Ihnen?', text: 'Drei Fragen, dann sehen Sie Ihren Richtpreis.', photo: 'heukran-bruecke', back: 'Alles über Heukrane',
+      page: 'Heukran zusammenstellen', description: 'Drei Fragen zu Reichweite, Greifgut und Scheune: So sehen Sie, welcher Heukran passt und was er ungefähr kostet.',
+    },
     name: 'Heukran',
     title: 'Ihr Heukran',
     lead: 'Ohne Kabine, per Funk: Sie steuern vom Boden, vom Wagen oder vom Heustock aus.',
@@ -99,6 +108,11 @@ export const products = t('produkte', {
   /** @type {Product} */
   trommel: {
     id: 'trommel',
+    href: '/fahrzeugtechnik/trommeltausch',
+    card: {
+      title: 'Was kostet Ihre neue Trommel?', text: 'Vier Fragen, dann sehen Sie Ihren Richtpreis.', photo: 'fahrmischer-werkstatt', back: 'Alles über den Trommeltausch',
+      page: 'Neue Trommel zusammenstellen', description: 'Vier Fragen zu Grösse, Farbe, Antrieb und Rinnen: So sehen Sie, was eine neue Trommel für Ihren Fahrmischer ungefähr kostet.',
+    },
     name: 'Trommeltausch',
     title: 'Ihre neue Trommel',
     lead: 'Neue Trommel, gleicher Fahrmischer: Es lohnt sich, wenn das Fahrgestell noch gut ist.',
@@ -161,5 +175,6 @@ export const products = t('produkte', {
     button: 'Besichtigung anfragen',
     buttonShort: 'Anfragen',
     form: 'Wir schauen es uns an.',
+    open: 'Zusammenstellen',
   },
 }, { keep: ['*.name', '*.questions.*.options.*.place', '*.pictures.*.when', '*.pictures.*.at', '*.pictures.*.asks', '*.questions.*.options.*.paint'] });

@@ -21,5 +21,7 @@
   "/newsletter/abgemeldet": "/fr/newsletter/desinscrit",
   "/produkte": "/fr/produits",
   "/bestellung": "/fr/commande",
-  "/geraet": "/fr/appareil"
+  "/geraet": "/fr/appareil",
+  "/krantechnik/heukrananlagen/zusammenstellen": "/fr/technique-levage/grues-a-foin/composer",
+  "/fahrzeugtechnik/trommeltausch/zusammenstellen": "/fr/technique-vehicules/remplacement-tambour/composer"
 }
