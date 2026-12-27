@@ -2091,7 +2091,7 @@ class ApiClient {
       { path: { object_id: objectId }, query: { after: after || undefined } }, req);
   }
 
-  /** Alle Konten bei Anbietern (U116) – nur der Admin. */
+  /** Alle Konten bei Anbietern (U117) – nur der Admin. */
   logins(req?: Req) {
     return this.call('get', '/api/v1/erp/logins', {}, req);
   }

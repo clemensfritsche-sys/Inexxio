@@ -1,4 +1,4 @@
-"""Konten bei Anbietern (U116, ``services/logins``) – nur der Admin; nie ein Passwort."""
+"""Konten bei Anbietern (U117, ``services/logins``) – nur der Admin; nie ein Passwort."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session

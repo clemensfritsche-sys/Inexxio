@@ -46,7 +46,7 @@ function Second({ login: l }: { login: Login }) {
 }
 
 /**
- * ►►► **Welche Konten haben wir bei dieser Firma?** (U116) ◄◄◄ – womit wir dort angemeldet sind, nie ein Passwort. Hier wird
+ * ►►► **Welche Konten haben wir bei dieser Firma?** (U117) ◄◄◄ – womit wir dort angemeldet sind, nie ein Passwort. Hier wird
  * gepflegt; dieselben Zeilen stehen als eine Liste an der eigenen Gesellschaft (`AllLogins`). Nur für den Admin.
  */
 export function CompanyLogins({ company }: { company: number }) {
@@ -140,7 +140,7 @@ function LoginForm({ company, login, onDone }: { company: number; login?: Login;
 }
 
 /**
- * ►►► **Wo haben wir überall ein Konto?** (U116) ◄◄◄ – alle Anbieter in einer Liste, an der eigenen Gesellschaft; nur lesen,
+ * ►►► **Wo haben wir überall ein Konto?** (U117) ◄◄◄ – alle Anbieter in einer Liste, an der eigenen Gesellschaft; nur lesen,
  * ein Klick öffnet den Anbieter. Gesucht wird nach Anbieter, E-Mail und Telefonnummer – auch nach einer alten.
  */
 export function AllLogins() {

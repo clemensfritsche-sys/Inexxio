@@ -17,7 +17,7 @@
   (`orders.listing`). Beim Telefon zählen nur die Ziffern ohne führende Nullen, ab sechs; darunter meint die Eingabe eine
   Objektnummer. Die Personenliste im Feed filtert der Browser nach derselben Regel (`lib/ident.phoneMatch`). «%» und «_» sind
   gewöhnliche Zeichen (`lookup.holds`).
-- **Konten bei Anbietern** (U116; Tabelle `logins`, `services/logins`, `components/erp/logins`): womit wir bei einer fremden Firma
+- **Konten bei Anbietern** (U117; Tabelle `logins`, `services/logins`, `components/erp/logins`): womit wir bei einer fremden Firma
   angemeldet sind (Amazon, Google, Bank). Vier Angaben: E-Mail (leer = ohne, höchstens ein Konto je Firma und E-Mail), Anmeldung über,
   zweite Bestätigung (leer = noch offen), hinterlegte Telefonnummer. **Nie ein Passwort**: es gibt kein Feld dafür, E-Mail und Nummer
   werden geprüft. Die Nummer steht so da, wie sie beim Anbieter hinterlegt ist; am ERP ändert sie sich nie mit. Wo sich eine Person über

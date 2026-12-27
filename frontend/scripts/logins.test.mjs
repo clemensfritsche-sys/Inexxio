@@ -1,5 +1,5 @@
 /**
- * ►►► **Konten bei Anbietern** (U116, `components/erp/logins`) ◄◄◄ – am Anbieter nur seine, an der eigenen Gesellschaft alle.
+ * ►►► **Konten bei Anbietern** (U117, `components/erp/logins`) ◄◄◄ – am Anbieter nur seine, an der eigenen Gesellschaft alle.
  *
  * Bug-Formen: der Anbieter zeigte die Konten anderer Firmen · «Google» als Anmeldung stand als «noch offen» da, obwohl die
  * zweite Bestätigung am Google-Konto gilt · ein Konto nur mit Passwort fiel nicht auf.

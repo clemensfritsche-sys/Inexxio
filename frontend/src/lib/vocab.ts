@@ -613,7 +613,7 @@ export const ASSET_CLASSES = {
 } as const;
 export type AssetClass = keyof typeof ASSET_CLASSES;
 
-/** Konten bei Anbietern (U116, `domain/logins`): Anmeldung über, zweite Bestätigung. */
+/** Konten bei Anbietern (U117, `domain/logins`): Anmeldung über, zweite Bestätigung. */
 export const LOGIN_WORDS = {
   "via": {"password": "Passwort", "passkey": "Passkey", "google": "Google", "apple": "Apple", "swissid": "SwissID", "mail_link": "Link per E-Mail", "other": "Eigenes Verfahren"},
   "second": {"sms": "SMS oder Anruf", "app": "Code aus App", "device": "Bestätigung am Handy", "key": "Sicherheitsschlüssel", "mail": "Code per E-Mail", "none": "Keine"},

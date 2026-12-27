@@ -1,4 +1,4 @@
-"""►►► **Wo haben wir überall ein Konto?** (U116) ◄◄◄
+"""►►► **Wo haben wir überall ein Konto?** (U117) ◄◄◄
 
 Gepflegt wird ein Konto am Anbieter (einer fremden Firma), gelesen an ihm und als eine Liste an der eigenen
 Gesellschaft. **Nie ein Geheimnis**: es gibt kein Feld dafür, und E-Mail und Telefonnummer werden geprüft. Nur der Admin

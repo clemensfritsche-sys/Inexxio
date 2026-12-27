@@ -1,4 +1,4 @@
-"""Konten beim Anbieter (U116): womit wir dort angemeldet sind – nie ein Passwort.
+"""Konten beim Anbieter (U117): womit wir dort angemeldet sind – nie ein Passwort.
 
 * ``logins`` – je Konto die fremde Firma, die E-Mail, der Weg hinein, die zweite Bestätigung und die Telefonnummer,
   wie sie beim Anbieter steht. Entfernt heisst ausgeblendet. Eine neue, leere Tabelle.

@@ -233,7 +233,7 @@ def build() -> str:
                   "vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV).",
                   {k: {"word": c.word, "rate": f"{c.rate.normalize():f}"} for k, c in assets.CLASSES.items()},
                   "AssetClass")
-    lines += _map("LOGIN_WORDS", "Konten bei Anbietern (U116, `domain/logins`): Anmeldung über, zweite Bestätigung.",
+    lines += _map("LOGIN_WORDS", "Konten bei Anbietern (U117, `domain/logins`): Anmeldung über, zweite Bestätigung.",
                   {"via": logins.VIA, "second": logins.SECOND})
     lines += _map("LOGIN_RULES", "Wo Telefonnummer und zweite Bestätigung entfallen, und was am Handy hängt (`domain/logins`).",
                   {"elsewhere": logins.ELSEWHERE, "without_second": logins.WITHOUT_SECOND, "on_phone": logins.ON_PHONE})

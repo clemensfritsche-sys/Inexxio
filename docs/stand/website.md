@@ -97,7 +97,8 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Angaben für Suchmaschinen (JSON-LD `openingHoursSpecification`, `hasMap`, `sameAs`, Anschrift) kommen sie **beim
   Build**, also mit der nächsten Auslieferung. `site.mjs` trägt nur die Vorgabe, wenn das ERP nicht erreichbar ist –
   für Anschrift, Telefon und Zeiten, nie für das Profil; Gemeinde, Kanton und Koordinaten stehen nur dort. Es gibt EIN Google-Profil (von HS Steiner übernommen, `alternateName` bleibt).
-- **Der Konfigurator** (`Konfigurator.astro`, Produkte Stufe 1) ist der Kopf von Heukrananlagen und Trommeltausch. Fragen,
+- **Der Konfigurator** (`Konfigurator.astro`, Produkte Stufe 1) ist **ausgeblendet** (Akte U116): keine Seite zeigt ihn, auch nicht mit einem
+  Preis im ERP; seine Texte bleiben übersetzt geprüft (geladen in `pages/produkte.astro`). Fragen,
   Antworten, Bilder und Texte stehen einmal in `config/products.mjs`; welches Bild und welche Spanne gilt, rechnet
   `lib/choice.mjs` (Test `scripts/products.test.mjs`), die Seite bedient `scripts/products.ts`.
   **Der Richtpreis kommt zur Laufzeit** aus `GET /api/v1/public/prices` (höchstens 4 s), je **Platz** eine Spanne, gepflegt am

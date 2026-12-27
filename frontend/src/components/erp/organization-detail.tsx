@@ -452,7 +452,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
         {/* ►►► **Nachweise und Betrieb** – Fähigkeiten mit Nachweis, wer die Konformitätserklärung unterschreibt, Garantiefälle; für den Admin
             Stunden und Anlagen. */}
         {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
-        {/* ►►► **Konten bei Anbietern** (U116) – am Anbieter gepflegt, an der eigenen Gesellschaft alle in einer Liste; nur der Admin. */}
+        {/* ►►► **Konten bei Anbietern** (U117) – am Anbieter gepflegt, an der eigenen Gesellschaft alle in einer Liste; nur der Admin. */}
         {isAdmin && record.object_id != null && (own ? <AllLogins /> : <CompanyLogins company={record.object_id} />)}
         {record.object_id != null && <Deadlines objectId={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
