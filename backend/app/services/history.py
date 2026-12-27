@@ -61,10 +61,11 @@ _STAMPS = ["in", "out"]
 MACHINE = frozenset({"mailboxes"})
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
-#: Die Sätze einer Gesellschaft (Lohn), ihr AHV-Akonto, die MWST-Abrechnung und die Bank sieht nur der Admin.
+#: Die Sätze einer Gesellschaft (Lohn), ihr AHV-Akonto, die MWST-Abrechnung, die Bank und die Konten bei einem Anbieter
+#: sieht nur der Admin.
 ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases", "bank_accounts",
                         "bank_statements", "bank_lines", "bank_explanations", "takeovers",
-                        "ledger_moves", "ledger_closings", "ledger_posts", "year_entries"})
+                        "ledger_moves", "ledger_closings", "ledger_posts", "year_entries", "logins"})
 #: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) und der MWST (``vat.*``) ebenso – EINE
 #: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
 ADMIN_EVENT_PREFIX = ("pay.", "vat.", "books.")

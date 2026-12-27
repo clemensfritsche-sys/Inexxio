@@ -23,7 +23,7 @@ from app.domain import communication, competences, countries, payroll, payroll_f
 from app.domain import conformity, template  # noqa: E402
 from app.domain import article, assets, audio, checks, finish, loop, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping, year  # noqa: E402
-from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
+from app.domain import cost_kinds, hs, incoterms, logins, money, vat_place  # noqa: E402
 
 from app.services.attachments import MAX_FILE_BYTES  # noqa: E402
 
@@ -233,6 +233,10 @@ def build() -> str:
                   "vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV).",
                   {k: {"word": c.word, "rate": f"{c.rate.normalize():f}"} for k, c in assets.CLASSES.items()},
                   "AssetClass")
+    lines += _map("LOGIN_WORDS", "Konten bei Anbietern (U116, `domain/logins`): Anmeldung über, zweite Bestätigung.",
+                  {"via": logins.VIA, "second": logins.SECOND})
+    lines += _map("LOGIN_RULES", "Wo Telefonnummer und zweite Bestätigung entfallen, und was am Handy hängt (`domain/logins`).",
+                  {"elsewhere": logins.ELSEWHERE, "without_second": logins.WITHOUT_SECOND, "on_phone": logins.ON_PHONE})
     lines += ["/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */",
               f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
     lines += _list("AUDIO_ENDINGS", "Eine Tondatei, die sich abschreiben lässt (`audio.ENDINGS`).", list(audio.ENDINGS), "AudioEnding")

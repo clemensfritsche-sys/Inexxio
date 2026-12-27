@@ -95,6 +95,8 @@ RULES: dict[str, Rule] = {
     "costs": Rule(ADMIN, "Kosten, Marge und Anlagen sieht nur der Admin."),
     # Buchhaltung 2a: Kontostand und jede Zeile der Bank – darunter die Löhne. Einlesen darf, wer Zahlungen erfasst.
     "bank": Rule(ADMIN, "Die Bank sieht nur der Admin."),
+    # Konten bei Anbietern (U116): die Liste nennt auch das schwächste.
+    "logins": Rule(ADMIN, "Die Konten bei Anbietern sieht und pflegt nur der Admin."),
     # Der Kern (Neubau): eine Fassung einer Vorlage freigeben (R23) – wer «Konstruieren» kann
     "version.release": Rule(STAFF, f"Eine Fassung gibt frei, wer «{RELEASE}» kann – oder der Admin.",
                             skill=RELEASE),

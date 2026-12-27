@@ -83,6 +83,8 @@ export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
 /** Ein Bankkonto mit Stand und eine Zeile seines Auszugs (Buchhaltung 2a, nur Admin). */
 export type BankAccount = components['schemas']['BankAccountOut'];
+/** Ein Konto bei einem Anbieter (U116) – womit wir angemeldet sind, nie ein Passwort. */
+export type Login = components['schemas']['LoginOut'];
 export type BankLine = components['schemas']['BankLineOut'];
 export type BankView = components['schemas']['BankOut'];
 export type BankChoices = components['schemas']['BankChoicesOut'];

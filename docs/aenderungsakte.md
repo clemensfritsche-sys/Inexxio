@@ -146,6 +146,7 @@ Stand: 09.11.2026
 | U113 | Produkte: Adresse am Schild, endgültig (26.12.2026) | «Dann gehen wir wieder zurück, wenn das wirklich die richtige professionelle Art ist, auf id.» `id.inexxio.com/<Stück>/<sechs Zeichen>` | gebaut; Domain verbunden und eingeschaltet am 26.12.2026, wirkt ab dem nächsten Release |
 | U114 | Produkte: «Gehört» am Stichtag (26.12.2026) | «Ist das jetzt fertig oder nicht? Wenn nicht, dann bitte richtig machen.» «Gehört» trägt ein «Seit»; das Inventar per 31.12. nennt den Besitzer von damals | gebaut |
 | U115 | Produkte: Marke (26.12.2026) | «Die Marke soll überall Inexio stehen. … Das ist alles quasi White Labeling.» Auch bei Zukaufteilen INEXXIO, kein Feld «Marke». Ersetzt H8 | gebaut (`services/feed`); Folgen in `docs/history/2026-12-26-gehoert-am-stichtag.md` |
+| U116 | Konten bei Anbietern (27.12.2026) | «So bauen.» Je Anbieter: angemeldet mit, Anmeldung über, zweite Bestätigung, hinterlegte Telefonnummer. Keine Passwörter, keine Notfallcodes, nur der Admin sieht es | gebaut; `docs/history/2026-12-27-konten.md` |
 
 ## 3. Vorschläge: Entscheid offen
 

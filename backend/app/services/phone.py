@@ -61,6 +61,14 @@ def display(phone: Optional[str], e164: Optional[str]) -> Optional[str]:
     return number
 
 
+def problem(phone: str) -> Optional[str]:
+    """Der Satz, wenn das keine Telefonnummer sein kann (andere Zeichen, zu kurz, zu lang) – sonst ``None``."""
+    digits = sum(c.isdigit() for c in phone)
+    if all(c.isdigit() or c in "+ ()/.-" for c in phone) and 8 <= digits <= 15:
+        return None
+    return "Hier gehört nur eine Telefonnummer hin, zum Beispiel «+41 79 000 00 00»."
+
+
 def tidy(raw: Optional[str], country: Optional[str] = None) -> Optional[str]:
     """►► **Die eine Schreibweise beim Speichern** – was jemand eintippt, wird international
     («052 378 22 47» → «+41 52 378 22 47»). Leer bleibt leer (``None``). ◄◄"""

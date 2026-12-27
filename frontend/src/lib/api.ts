@@ -2091,6 +2091,25 @@ class ApiClient {
       { path: { object_id: objectId }, query: { after: after || undefined } }, req);
   }
 
+  /** Alle Konten bei Anbietern (U116) – nur der Admin. */
+  logins(req?: Req) {
+    return this.call('get', '/api/v1/erp/logins', {}, req);
+  }
+
+  addLogin(company: number, body: In<'post', '/api/v1/erp/companies/{object_id}/logins'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/logins', { path: { object_id: company }, body });
+  }
+
+  changeLogin(company: number, login: number, body: In<'put', '/api/v1/erp/companies/{object_id}/logins/{login_id}'>) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/logins/{login_id}',
+      { path: { object_id: company, login_id: login }, body });
+  }
+
+  removeLogin(company: number, login: number) {
+    return this.call('delete', '/api/v1/erp/companies/{object_id}/logins/{login_id}',
+      { path: { object_id: company, login_id: login } });
+  }
+
   /** Die Bankkonten einer eigenen Gesellschaft mit Stand – nur der Admin. */
   companyBank(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/bank', { path: { object_id: objectId } }, req);

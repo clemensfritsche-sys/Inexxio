@@ -36,6 +36,7 @@ BELONGS = 5060          # «gehört zu» zwischen Aufträgen, ohne Kreis (``serv
 LOOP = 5061             # eine Wiederholung: je Kette ein Schreiber (``services/loops``)
 PROPOSE = 5062          # ein Vorschlag entsteht: derselbe zweimal zugleich ist einer (``services/handgriff``)
 INQUIRY = 5063          # aus einer Anfrage der Website wird ein Auftrag, genau einer (``services/wishes``)
+LOGINS = 5064           # die Konten bei einem Anbieter: jede E-Mail einmal (``services/logins``)
 AUTO_MAIL = 5069        # automatische Mails an eine Adresse: zählen, dann senden (``services/auto_mail``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen

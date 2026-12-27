@@ -17756,6 +17756,214 @@
         }
       }
     },
+    "/api/v1/erp/logins": {
+      "get": {
+        "tags": [
+          "logins"
+        ],
+        "summary": "Read Logins",
+        "description": "Wo wir überall ein Konto haben, nach Anbieter.",
+        "operationId": "read_logins_api_v1_erp_logins_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LoginOut"
+                  },
+                  "type": "array",
+                  "title": "Response Read Logins Api V1 Erp Logins Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/logins": {
+      "post": {
+        "tags": [
+          "logins"
+        ],
+        "summary": "Add Login",
+        "description": "Ein Konto eintragen, das wir bei diesem Anbieter haben (Amazon, Google, Bank) – womit wir angemeldet sind, nie ein Passwort.",
+        "operationId": "add_login_api_v1_erp_companies__object_id__logins_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/logins/{login_id}": {
+      "put": {
+        "tags": [
+          "logins"
+        ],
+        "summary": "Change Login",
+        "description": "Die Angaben eines Kontos bei diesem Anbieter ersetzen.",
+        "operationId": "change_login_api_v1_erp_companies__object_id__logins__login_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "login_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Login Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      },
+      "delete": {
+        "tags": [
+          "logins"
+        ],
+        "summary": "Remove Login",
+        "description": "Ein Konto aus der Liste nehmen – beim Anbieter löscht das nichts.",
+        "operationId": "remove_login_api_v1_erp_companies__object_id__logins__login_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "login_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Login Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/orders": {
       "get": {
         "tags": [
@@ -35095,6 +35303,77 @@
         "title": "LogRow",
         "description": "Eine Zeile des Logs: eine geänderte Tabellenzeile oder ein Ereignis."
       },
+      "LoginIn": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Angemeldet mit: die E-Mail-Adresse des Kontos; leer, wenn der Anbieter keine kennt (Bank). Nie ein Passwort."
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "password",
+              "passkey",
+              "google",
+              "apple",
+              "swissid",
+              "mail_link",
+              "other"
+            ],
+            "title": "Via",
+            "description": "Anmeldung über: 'password' (Passwort), 'passkey' (Passkey), 'google' (Google), 'apple' (Apple), 'swissid' (SwissID), 'mail_link' (Link per E-Mail), 'other' (Eigenes Verfahren)."
+          },
+          "second": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sms",
+                  "app",
+                  "device",
+                  "key",
+                  "mail",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second",
+            "description": "Zweite Bestätigung: 'sms' (SMS oder Anruf), 'app' (Code aus App), 'device' (Bestätigung am Handy), 'key' (Sicherheitsschlüssel), 'mail' (Code per E-Mail), 'none' (Keine); leer = noch offen. Bei Google, Apple, SwissID und Passkey immer leer."
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "Hinterlegte Telefonnummer: so, wie sie beim Anbieter steht. Bei Google, Apple und SwissID leer."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "via"
+        ],
+        "title": "LoginIn",
+        "description": "Womit wir bei einem Anbieter angemeldet sind – nie ein Passwort oder ein Code."
+      },
       "LoginLinkIn": {
         "properties": {
           "email": {
@@ -35137,6 +35416,68 @@
         ],
         "title": "LoginLinkResult",
         "description": "Ging der Anmeldelink im Kleid des Hauses hinaus? Sonst schickt ihn die Oberfläche über Firebase."
+      },
+      "LoginOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "company_object_id": {
+            "type": "integer",
+            "title": "Company Object Id"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company",
+            "description": "Der Name des Anbieters."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "via": {
+            "type": "string",
+            "title": "Via"
+          },
+          "second": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "company_object_id",
+          "company",
+          "via"
+        ],
+        "title": "LoginOut"
       },
       "LoopDeviceOut": {
         "properties": {

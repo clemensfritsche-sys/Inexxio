@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from ..domain import logins
 from ..models import UserProfile
 from ..schemas.assistant import HandgriffOut, MailOut, Value
 from . import handgriff as hg
@@ -47,9 +48,10 @@ WORDS = {"currency": "Währung",
     "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma",
 }
 
-#: Eine Auswahl in einer Zeile (Position, Anschrift) – ihr Wort statt des Schlüssels.
+#: Eine Auswahl (Position, Anschrift, Konto bei einem Anbieter) – ihr Wort statt des Schlüssels.
 CHOICES = {("kind", "goods"): "Ware", ("kind", "service"): "Arbeit", ("kind", "work"): "Arbeit",
-           ("account", "private"): "Privat", ("account", "business"): "Geschäft"}
+           ("account", "private"): "Privat", ("account", "business"): "Geschäft",
+           **{("via", k): w for k, w in logins.VIA.items()}, **{("second", k): w for k, w in logins.SECOND.items()}}
 
 
 def word(op: Optional[hg.Operation], key: str) -> str:
@@ -137,11 +139,11 @@ def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optiona
     out = _targets(h, op, now, names)
     for key, raw in body.items():
         value = hg.unpacked(raw)
-        after = shown(value, names)
+        after = _choice(key, value) or shown(value, names)
         if key == "sure" and h.payload.get("ask"):      # die Frage, die mit Ja beantwortet ist (``handgriff._question``)
             after = f"{h.payload['ask']} {after}"
         known = now is not None and key in now
-        before = shown(now[key], names) if known else ""
+        before = (_choice(key, now[key]) or shown(now[key], names)) if known else ""
         if known and _same(before, after):
             continue
         if not after and not changes:

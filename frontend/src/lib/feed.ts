@@ -158,6 +158,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // «Versendet» schliesst die Stücke ab, stellt Lieferschein und Rechnung und schreibt dem Kunden.
   ['erp/orders/*/shipping', ['orders', 'order', 'piece', 'article', 'company', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/shop', ['company', 'article', 'templates', ...LOGGED]],
+  // Ein Konto bei einem Anbieter (U116) steht an ihm und in der Liste der eigenen Gesellschaft (beides `company`).
+  ['erp/companies/*/logins', ['company', ...LOGGED]],
   ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
   ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
   ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],
