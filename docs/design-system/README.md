@@ -154,7 +154,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `spezial/PracticeCase` · `spezial/SeriesGap` | Ein Fall aus der Praxis · Serie gegen Einzelstück. |
 | `PhotoCard` · `Magazine` | Bildkarte · zwei Spalten versetzt (schmal zum Wischen). |
 | `PartShelf` · Seite `produkte` | Teile aus dem ERP: Bildkarten wie im Katalog mit Preis · die Seite eines Teils, aufgebaut wie der Konfigurator: links das Bild mit kleinen Ansichten darunter, rechts Name, Preis, Angaben mit Haarlinien und das Formular. |
-| `Konfigurator` | Kopf einer Produktseite: links steht das Bild, rechts drei bis vier Fragen (Farben als Farbfeld, zwei nebeneinander), Richtpreis und Anfrage; das Bild folgt der Antwort. Gewählt ist ein schwarzer Rahmen mit Haken, nie Rot. Schmal steht das Bild oben und der Preis unten fest. Solange er zu sehen ist, ist «Anfrage stellen» in der Kopfleiste weiss: ein roter Knopf je Bildschirm. |
+| `Konfigurator` | Ausgeblendet, keine Seite zeigt ihn (Akte U116). Produkt mit Wahl: links steht das Bild, rechts drei bis vier Fragen (Farben als Farbfeld, zwei nebeneinander), Richtpreis und Anfrage; das Bild folgt der Antwort. Gewählt ist ein schwarzer Rahmen mit Haken, nie Rot. Schmal steht das Bild oben und der Preis unten fest. Solange er zu sehen ist, ist «Anfrage stellen» in der Kopfleiste weiss: ein roter Knopf je Bildschirm. |
 | `FactGrid` · `ServiceTiers` · `SeasonCalendar` | Sätze an Haarlinien · drei Stufen als Treppe · Wandkalender (Jan–Dez). |
 | `FaqStage` | Höchstens fünf Fragen: links ein Bild zur offenen Frage, rechts eine Liste mit feinen Linien. |
 | `ContactSection` · `InquiryForm` · `ContactPanel` | Die Anfrage auf der Standortkarte, in zwei Schritten (erst ein Feld, dann Kontakt); darunter der direkte Kontakt. |
