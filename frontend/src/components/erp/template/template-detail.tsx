@@ -10,6 +10,7 @@ import { formatWhen } from '@/lib/when';
 import { WORDS, SEP, joined } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, RecordPane, TileRow, TodoChip } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { ErrorText } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/ui/action';
@@ -101,6 +102,7 @@ function TemplatePage({ template }: { template: Template }) {
         )} />
       <RecordPane tiles>
         <DetailBody tiles>
+          <Pinned objectId={id} />
           {count > 0
             ? <TileRow cols="5-7"><TemplateOverview template={template} dirty={draft.dirty} />{flow}</TileRow>
             : <TileRow cols="7-5">{flow}<TemplateStart name={form.name} form={form} /></TileRow>}

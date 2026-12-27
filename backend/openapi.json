@@ -13948,7 +13948,7 @@
           "planning"
         ],
         "summary": "Enter Asset",
-        "description": "Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.",
+        "description": "Eine Anschaffung oder Investition als Anlage eintragen oder berichtigen.",
         "operationId": "enter_asset_api_v1_erp_pieces__object_id__asset_post",
         "security": [
           {

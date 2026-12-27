@@ -9,6 +9,8 @@
  *    `RecordPane`, `DETAIL_PANE` oder (Kachelseite) `TILES_PANE`; keine eigene Fläche mit eigenem Hintergrund und Abstand.
  * 2. **Kein «Abbrechen» und kein «Verwerfen» im Kopf** – ein Entwurf verlässt man wie jeden
  *    Datensatz (Feed, ← am Handy); ein Blatt über der Seite schliesst sich selbst (`Sheet`, ×).
+ * 3. **Ein offener Vorschlag steht zuoberst** – `Pinned` ist das erste Kind der Seite (Inhaber 27.12.2026: am Stück lag er
+ *    zwei Bildschirme tief im Verlauf, «Übernehmen» fand niemand).
  *
  *     node --test scripts/record-page.test.mjs
  */
@@ -36,6 +38,14 @@ function cancelProblems(sf) {
     .map((n) => `${line(n)}: «${n.text.trim()}» im Kopf`));
 }
 
+/** Regel 3: eine Datensatz-Seite, deren erstes Element nicht der Vorschlag ist. */
+function pinProblems(sf) {
+  if (!jsx(sf, 'RecordPane').length) return [];
+  const bodies = find(sf, (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'DetailBody');
+  const first = (el) => el.children.find((c) => !(ts.isJsxText(c) && !c.text.trim()));
+  return bodies.some((el) => /<Pinned\b/.test(first(el)?.getText(sf) ?? '')) ? [] : ['RecordPane ohne Pinned zuoberst'];
+}
+
 const pages = files('components').filter((rel) => rel !== FRAME);
 
 test('wer einen Datensatz-Kopf zeichnet, zeichnet darunter die eine Fläche', () => {
@@ -46,6 +56,20 @@ test('wer einen Datensatz-Kopf zeichnet, zeichnet darunter die eine Fläche', ()
 test('kein «Abbrechen»/«Verwerfen» im Kopf eines Datensatzes', () => {
   const bad = pages.flatMap((rel) => cancelProblems(parse(rel)).map((p) => `${rel}:${p}`));
   assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+test('ein offener Vorschlag steht auf jeder Datensatz-Seite zuoberst', () => {
+  const seen = pages.filter((rel) => jsx(parse(rel), 'RecordPane').length);
+  assert.ok(seen.length >= 7, 'die Seiten werden gefunden');
+  const bad = seen.flatMap((rel) => pinProblems(parse(rel)).map((p) => `${rel}: ${p}`));
+  assert.deepEqual(bad, [], bad.join('\n'));
+});
+
+test('Gegenprobe: ein Vorschlag weiter unten fällt auf', () => {
+  const low = parse(`const A = () => <RecordPane tiles><DetailBody tiles><Card /><Pinned objectId={1} /></DetailBody></RecordPane>;`, { text: true });
+  assert.equal(pinProblems(low).length, 1);
+  const top = parse(`const A = () => <RecordPane tiles><DetailBody tiles><Pinned objectId={1} /><Card /></DetailBody></RecordPane>;`, { text: true });
+  assert.equal(pinProblems(top).length, 0);
 });
 
 test('Gegenprobe: die Wächter schlagen bei der Bug-Form an', () => {

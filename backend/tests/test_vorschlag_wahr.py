@@ -269,3 +269,9 @@ def test_no_past_decision_steers_the_answer():
     """Bug-Form: «früher so entschieden, richte dich danach» – ein alter Fall übersteuerte den Datensatz."""
     from app.services import memory, talk
     assert not hasattr(memory, "as_prompt") and "richte dich danach" not in talk.AUFTRAG
+
+
+def test_a_choice_is_said_in_its_word():
+    """Bug-Form (27.12.2026): die Karte einer Anlage sagte «Die Klasse: vehicle»."""
+    assert proposal_view.word(None, "asset_class") == "Klasse"
+    assert proposal_view._choice("asset_class", "vehicle") == "Motorfahrzeug"

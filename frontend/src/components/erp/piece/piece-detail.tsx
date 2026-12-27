@@ -17,6 +17,7 @@ import { IdentText } from '@/components/erp/ident-text';
 import { DocumentField } from '@/components/erp/document-field';
 import { GateLock } from '@/components/erp/gate-lock';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { TodoContext, useTodoAt } from '@/lib/todo';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
@@ -79,6 +80,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
         )} />
       <RecordPane tiles>
         <DetailBody tiles>
+          <Pinned objectId={piece.object_id} />
           {label.error && <ErrorText msg={label.error} />}
           <TileRow cols="5-7">
             <PieceOverview piece={piece} />

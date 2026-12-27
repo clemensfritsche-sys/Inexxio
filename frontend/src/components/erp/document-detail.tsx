@@ -11,6 +11,7 @@ import { TodoContext, sectionItems } from '@/lib/todo';
 import { day, when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { Dialog } from '@/components/erp/controls';
 import { DayField, Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -183,6 +184,7 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
         actions={!deleted && <HeadActions doc={doc} onDelete={() => setDeleting(true)} onTranslate={() => setTranslating(true)} />} />
       <RecordPane tiles>
         <DetailBody tiles>
+          <Pinned objectId={doc.object_id} />
           {error && !deleting && <ErrorText msg={error} />}
           {deleted ? <DocumentDeleted doc={doc} /> : <>
             <Content doc={doc} todo={todo} act={act} busy={busy} />

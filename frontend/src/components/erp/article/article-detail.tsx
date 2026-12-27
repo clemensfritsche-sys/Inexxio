@@ -16,6 +16,7 @@ import { Card, DetailBody, DetailHeader, RecordPane, TileRow, TileStack } from '
 import { IdentText } from '@/components/erp/ident-text';
 import { StatusBadge } from '@/components/erp/fields';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { ErrorText } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { TodoTiles } from '@/components/erp/overview-ui';
@@ -113,6 +114,7 @@ function ArticlePage({ article }: { article: Article }) {
         )} />
       <RecordPane tiles>
         <DetailBody tiles>
+          <Pinned objectId={id} />
           {count > 0 && <TileRow cols="5-7"><ArticleOverview article={article} /><ArticleStock article={article} /></TileRow>}
           {count > 0 && <ArticlePieces article={article} />}
           <TodoTiles items={todo} />

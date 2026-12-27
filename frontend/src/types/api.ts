@@ -4864,7 +4864,7 @@ export interface paths {
         put?: never;
         /**
          * Enter Asset
-         * @description Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.
+         * @description Eine Anschaffung oder Investition als Anlage eintragen oder berichtigen.
          */
         post: operations["enter_asset_api_v1_erp_pieces__object_id__asset_post"];
         delete?: never;

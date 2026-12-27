@@ -10,6 +10,7 @@ import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
 import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, WhenSeen } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { CompanyShop } from '@/components/erp/company-shop';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -327,6 +328,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
           tun ist (`company-overview`), dann Verlauf, Stammdaten und die Bereiche; die Sprungleiste darüber, keine Reiter. */}
       <RecordPane tiles>
         <DetailBody tiles>
+          {record.object_id != null && <Pinned objectId={record.object_id} />}
         {own && record.object_id != null && (
           <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
         )}

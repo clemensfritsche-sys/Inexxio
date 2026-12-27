@@ -12,14 +12,14 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain import logins
+from ..domain import assets, logins
 from ..models import UserProfile
 from ..schemas.assistant import HandgriffOut, MailOut, Value
 from . import handgriff as hg
 from . import record_labels
 
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
-WORDS = {"currency": "Währung", 
+WORDS = {"currency": "Währung", "asset_class": "Klasse",
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
     "bcc": "Bcc", "belongs_to": "Gehört zu", "inquiry": "Aus der Anfrage", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
@@ -51,7 +51,8 @@ WORDS = {"currency": "Währung",
 #: Eine Auswahl (Position, Anschrift, Konto bei einem Anbieter) – ihr Wort statt des Schlüssels.
 CHOICES = {("kind", "goods"): "Ware", ("kind", "service"): "Arbeit", ("kind", "work"): "Arbeit",
            ("account", "private"): "Privat", ("account", "business"): "Geschäft",
-           **{("via", k): w for k, w in logins.VIA.items()}, **{("second", k): w for k, w in logins.SECOND.items()}}
+           **{("via", k): w for k, w in logins.VIA.items()}, **{("second", k): w for k, w in logins.SECOND.items()},
+           **{("asset_class", k): c.word for k, c in assets.CLASSES.items()}}
 
 
 def word(op: Optional[hg.Operation], key: str) -> str:

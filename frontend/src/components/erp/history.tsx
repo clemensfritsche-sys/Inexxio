@@ -34,7 +34,6 @@ import { ObjId } from '@/components/erp/obj-id';
 import { IdentText } from '@/components/erp/ident-text';
 import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Entry, MessageRow, SendingRow, type Sending } from '@/components/erp/communication/timeline';
-import { Pinned } from '@/components/erp/pinned';
 import { NoteLine } from '@/components/erp/note-line';
 import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
@@ -153,7 +152,7 @@ export function HistoryCard({ objectId, children }: { objectId: number; children
   useEffect(() => { if (want?.startsWith('message:')) setKind('message'); }, [want]);
   return (
     <Card title="Verlauf" icon={HistoryIcon} jump wide todo={{ part: 'kommunikation', objectId }} right={<HistoryFilter kind={kind} onChange={setKind} />}
-      fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['kommunikation', 'handgriffe'] }}>
+      fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['kommunikation'] }}>
       {children ? children(kind) : <><NoteLine objectId={objectId} /><History objectId={objectId} kind={kind} /></>}
     </Card>
   );
@@ -221,7 +220,6 @@ export function History({ objectId, mirror = true, onReply, onDone, sending, kin
   const shown = all ? null : shownKeys(entries, !mirror);
   return (
     <div className="erp-hist">
-      <Pinned objectId={objectId} />
       {sending && <SendingRow s={sending} />}
       {!q.data ? (q.error ? <ErrorText msg={q.error.message || 'Konnte nicht geladen werden.'} /> : <Skeleton rows={3} label="Verlauf wird geladen" />) : <>
         {!entries.length && !sending && <Quiet>{FILTERS.find((f) => f.kind === kind)?.none}</Quiet>}

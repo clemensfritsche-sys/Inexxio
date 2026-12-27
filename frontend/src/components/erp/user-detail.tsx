@@ -26,6 +26,7 @@ import { sectionItems } from '@/lib/todo';
 // (Rolle, Anstellung, System).
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { AddressBook } from '@/components/erp/address-book';
 import { Competences } from '@/components/erp/competences';
 import { CompanyField } from '@/components/erp/company-field';
@@ -423,6 +424,7 @@ export function UserDetail({ record, isAdmin, me, todo }: {
       />
       <RecordPane tiles>
         <DetailBody tiles>
+          {record.object_id != null && <Pinned objectId={record.object_id} />}
           {id != null && <PersonTiles key={id} record={record} id={id} isAdmin={isAdmin} me={me} todo={todo}
             title={name} initials={initials} />}
         </DetailBody>

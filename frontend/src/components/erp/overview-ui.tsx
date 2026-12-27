@@ -45,7 +45,8 @@ const SHOWN = 8;
 export function TodoTiles({ items, calm }: { items: TodoItem[]; calm?: boolean }) {
   const [more, setMore] = useState(false);
   const byKind = new Map<string, TodoItem[]>();
-  for (const i of items) { const k = `${todoKind(i)}:${i.part}`; byKind.set(k, [...(byKind.get(k) ?? []), i]); }
+  // Ein Vorschlag steht als Karte schon zuoberst (`pinned`) – eine Kachel, die nur dorthin führt, wäre er zweimal.
+  for (const i of items.filter((x) => x.part !== 'handgriffe')) { const k = `${todoKind(i)}:${i.part}`; byKind.set(k, [...(byKind.get(k) ?? []), i]); }
   const groups = [...byKind.values()];
   if (!groups.length) return null;
   return (

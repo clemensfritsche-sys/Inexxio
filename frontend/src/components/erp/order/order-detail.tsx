@@ -18,6 +18,7 @@ import { joined, WORDS } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TileRow, TileStack } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
 import { HistoryCard } from '@/components/erp/history';
+import { Pinned } from '@/components/erp/pinned';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
@@ -126,6 +127,7 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
         </>} />
       <RecordPane tiles>
         <DetailBody tiles>
+          <Pinned objectId={id} />
           <FoldPage.Provider value={{ lead: (plan && TITLE[plan.lead]) ?? null, object: id }}>
             <OrderTiles order={order} isAdmin={isAdmin} plan={plan} sections={sections} />
           </FoldPage.Provider>
