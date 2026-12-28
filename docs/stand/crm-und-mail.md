@@ -226,10 +226,10 @@
   Papiernummer), in `outbox.deliver`, bei «Neu senden» und noch einmal in `mailbox.send` (die Adresse kann inzwischen geleert sein).
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
-  Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
-  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem
-  Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · **drei Schriftgrössen**
-  (Betreff 20 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12, `mail_layout.TEXT_SIZE`) · Inhalt und
+  Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff als Überschrift, rechts EIN Bild mit
+  INEXXIO und «ehemals HS Steiner» (weiss und deckend, in jedem Modus lesbar; ein Klick führt zur Website), keine Linie
+  darunter · **drei Schriftgrössen** (Betreff 18 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12,
+  `mail_layout.TEXT_SIZE`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
@@ -238,9 +238,10 @@
   `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
   (die Sätze der Papiermails stehen in `domain/papers`:
   Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
-  · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
-  **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
-  Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
+  · **neben der Unterschrift ein Bild** (250 × 50, gleich hoch und gleich schräg wie das Zeichen) als einzige Werbefläche
+  (heute die Nachfolge HS Steiner → INEXXIO; **der Titel steht im Bild**, je Sprache – Gmail kehrt im dunklen Modus
+  Schriftfarben um, Bilder nicht) · beide Paare rutschen am Handy von selbst untereinander (`mail_layout._pair`)
+  · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
   Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
   (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
   `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt

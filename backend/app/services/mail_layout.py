@@ -1,7 +1,7 @@
 """►►► **Ein Brief – jeder Absender** (die eine Mail-Vorlage des Hauses). ◄◄◄
 
 Jede Mail, die das ERP hinausschickt – von Hand geschrieben oder automatisch –, ist
-dieselbe Hülle: **Kopf** (Logo, Stichwort) · **Überschrift** · **Inhalt** · **Unterschrift**
+dieselbe Hülle: **Kopf** (Überschrift, Logos) · **Inhalt** · **Unterschrift**
 · **Fuss**. Nur der Inhalt wechselt. Gestaltet im Artefakt «INEXXIO E-Mail-Design».
 
 ►►► **Was im ERP steht, ist was hinausging – Wort für Wort.** ◄◄◄ ``compose`` baut aus
@@ -24,21 +24,21 @@ Die übrigen Regeln:
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
   **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild in der Schräge,
   daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
-* **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
-  Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
-  gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
+* **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links die Überschrift (= Betreff), rechts EIN Bild mit
+  INEXXIO und «ehemals HS Steiner». Keine Linie darunter.
 * **Leicht** (Richtung E): eine weisse Karte mit 4 px Radius und Haarlinie auf hellem Grau,
-  kein Kasten im Kasten; unter dem Briefkopf eine Haarlinie, so breit wie der Text.
+  kein Kasten im Kasten.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
-* **Unten ein Bild, randlos** (``letter.promo`` in ``website/src/config/inquiry.mjs``): Stichwort
-  und Titel stehen **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt im dunklen
-  Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
-  ganze Bild ist der Link; der Satz steht im ``alt`` und in der Textfassung.
+* **Neben der Unterschrift ein Bild** (``letter.promo`` in ``website/src/config/inquiry.mjs``), gleich hoch und
+  gleich schräg wie das Zeichen: der Titel steht **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt
+  im dunklen Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
+  ganze Bild ist der Link; Satz und Adresse stehen in der Textfassung.
+* **Zwei nebeneinander, am Handy untereinander** – ohne Weiche im Stil (``_pair``).
 * **Der Absendername folgt daraus**: «Lea Muster | INEXXIO» bzw. «INEXXIO».
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
   Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``); Gmail kehrt selbst um und
-  lässt Bilder stehen – darum sind Kopf und Werbefläche Bilder. Die Karte trägt eine Haarlinie,
+  lässt Bilder stehen – darum sind Logos und Übergabe Bilder. Die Karte trägt eine Haarlinie,
   damit man sie überall sieht.
 
 Das HTML ist **E-Mail-HTML** – Tabellen, Stile am Element, keine Webschrift, die man
@@ -58,17 +58,17 @@ from ..domain.tongue import say
 from ..domain.words import joined
 
 BRAND = "INEXXIO"
-#: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
-#: «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner» (``inexxio-horizontal-tagline-*``,
-#: Design System), je Sprache der Mail ein eigenes – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
-#: Modus die Farben um, Bilder nicht: so bleiben die Logos in jedem Modus lesbar, ohne helle und
-#: dunkle Fassung. ◄◄ Ältere Bilder (``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
+#: ►► **Die Logos neben dem Betreff sind EIN Bild** (Inhaber 28.12.2026): INEXXIO, ein Strich, «ehemals» und
+#: HS Steiner, je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
+#: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – dort steht es als weisses Schild, die Logos bleiben
+#: lesbar. Rundum 8 px weiss; der Rand rechts ist darum 8 px schmaler, und die Logos enden auf der Kante des Textes.
+#: ◄◄ Ältere Bilder (``briefkopf``, ``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = {"de": "/mail/briefkopf-f2c607d3.png", "fr": "/mail/briefkopf-fr-5059135c.png",
-        "en": "/mail/briefkopf-en-6687aa6e.png", "it": "/mail/briefkopf-it-b1e67334.png"}
-HEAD_W, HEAD_H = 600, 64
+HEAD = {"de": "/mail/logos-de-d7381435.png", "fr": "/mail/logos-fr-f5c095c6.png",
+        "en": "/mail/logos-en-e132ca7d.png", "it": "/mail/logos-it-c1a61ffb.png"}
+HEAD_W, HEAD_H, HEAD_EDGE = 247, 46, 8
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -82,7 +82,7 @@ DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
 #: leise = Grau-600, Haarlinie = Grau-200.
 INK, TEXT_2, TEXT_3, LINE = "#0A0A0B", "#44464A", "#5E6064", "#E3E4E7"
-#: Der Grund um die Karte – Grau-100; die Linie unter dem Briefkopf Grau-300.
+#: Der Grund um die Karte – Grau-100; der Strich der Fusszeile Grau-300.
 GROUND, RULE = "#EEEFF1", "#D0D2D6"
 
 
@@ -273,23 +273,17 @@ def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
 
 #: Abstand zwischen den Blöcken und Rand der Karte – wie im Artefakt.
 GAP, PAD = 16, 40
-#: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
-#: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
-AIR = 16
 #: ►► **Ecken wie überall** (`--r` im Token-Blatt, Inhaber 23.12.2026; fest, weil Mail keine Tokens kennt): Karte und Knopf 4 px. ◄◄
-#: Die Bilder oben und unten tragen die Ecke selbst (``_EDGE``) – Gmail schneidet mit ``overflow`` nicht
-#: überall ab, sonst stünde eine eckige Bildkante über der runden Haarlinie.
 CARD_R, BTN_R = 4, 4
-#: Die Ecke eines randlosen Bildes – innen an der Haarlinie (1 px), oben bzw. unten.
-_EDGE = {"top": f"border-radius:{CARD_R - 1}px {CARD_R - 1}px 0 0",
-         "bottom": f"border-radius:0 0 {CARD_R - 1}px {CARD_R - 1}px"}
 #: Ein Link öffnet ein neues Fenster.
 NEW = ' target="_blank" rel="noopener"'
 
 
-#: ►► Drei Grössen, wie Googles eigene Mails (Inhaber 10.12.2026): Überschrift 20, alles andere
+#: ►► Drei Grössen, wie Googles eigene Mails (Inhaber 10.12.2026): Überschrift 18 (neben den
+#: Logos, Inhaber 28.12.2026), alles andere
 #: 14 – Text, Gruss, Knopf, Unterschrift; das ist die Grösse einer gewöhnlichen Mail in Gmail –,
 #: Fusszeile 12. ◄◄
+TITLE_SIZE = 18
 TEXT_SIZE = 14
 SMALL = 12
 
@@ -359,11 +353,26 @@ def _avatar(signer: Optional[Signer]) -> str:
             f'width:{w}px;height:{w}px;border:0">')
 
 
+def _pair(left: str, left_w: int, right: str, right_w: int, *, right_first: bool = False) -> str:
+    """►► **Zwei nebeneinander, am Handy untereinander** – ohne Media Query, die nicht jedes Programm liest: zwei
+    Blöcke mit fester Höchstbreite, der zweite rutscht darunter, sobald beide nicht mehr passen. ``right_first``: dann
+    steht der rechte oben (``dir`` dreht nur die Reihenfolge). Outlook am Computer bekommt eine feste Tabelle. ◄◄"""
+    turn = ' dir="rtl"' if right_first else ""
+    cells = [(left, left_w), (right, right_w)][::-1 if right_first else 1]
+    blocks = "<!--[if mso]></td><![endif]-->".join(
+        f'<!--[if mso]><td width="{w}" valign="top"><![endif]-->'
+        f'<div dir="ltr" style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
+        f'{part}</div>' for part, w in cells)
+    return (f'<div{turn} style="font-size:0;text-align:left">'
+            f'<!--[if mso]><table role="presentation"{turn} width="{left_w + right_w}" cellpadding="0" cellspacing="0"><tr>'
+            f'<![endif]-->{blocks}<!--[if mso]></td></tr></table><![endif]--></div>')
+
+
 def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de",
                extra: Optional[Extra] = None) -> str:
     """►►► **Wie ein Brief** – der Gruss gehört zum Text (gleiche Schrift, gleiche Farbe), dann
     gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild und daneben Name,
-    E-Mail des Postfachs, Telefon. ◄◄◄"""
+    E-Mail des Postfachs, Telefon; rechts das Bild der Übergabe (Inhaber 28.12.2026). ◄◄◄"""
     link = f'class="ix-t2" style="color:{TEXT_2};text-decoration:none"'
     lines = [f'<div class="ix-ink" style="font-weight:600;'
              f'color:{INK}">{escape(signer.name if signer else firm.name)}</div>']
@@ -379,26 +388,27 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
     hello = greeting_of(firm, body, extra, lang)
     greeting = _p(escape(hello), extra="margin-bottom:12px") if hello else ""
-    return greeting + who
+    return greeting + _pair(who, INNER - PROMO_W, _promo(lang), PROMO_W)
 
 
-#: Das Bild unten – randlos, 600 × 150 (dreifach gerechnet); am Handy schmaler, gleiches Format.
-PROMO_W, PROMO_H = 600, 150
+#: Die Breite des Inhalts in der Karte (600 px, Haarlinie, Rand).
+INNER = 600 - 2 - 2 * PAD
+#: Das Bild neben der Unterschrift, dreifach gerechnet – so hoch wie das Zeichen (``SIGNET_SIZE``).
+PROMO_W, PROMO_H = 250, 50
 
 
 def _promo(lang: str = "de") -> str:
-    """►►► **Das Bild unten – randlos, die eine kleine Werbefläche der Mail.** ◄◄◄ Stichwort und
-    Titel stehen im Bild (``letter.promo.src`` mit ``{lang}``), der Satz im ``alt``; das ganze Bild
-    ist der Link. Beim Newsletter steht der Abmeldelink in der Fusszeile."""
+    """►►► **Das Bild neben der Unterschrift – die eine kleine Werbefläche der Mail.** ◄◄◄ Der Titel steht im
+    Bild (``letter.promo.src`` mit ``{lang}``), er steht auch im ``alt``; das ganze Bild ist der Link. Oben 5 px: es
+    beginnt auf der Höhe des Zeichens, das in drei Zeilen à 20 px mittig steht."""
     p = letter(lang)["promo"]
     base = get_settings().frontend_base_url.rstrip("/")
     src = base + p["src"].replace("{lang}", lang)
-    alt = f'{p["title"]} – {p["text"]}'
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["bottom"]}">'
-            f'<a href="{escape(base + p["href"])}"'
-            f'{NEW} style="display:block"><img src="{escape(src)}" width="{PROMO_W}" '
-            f'height="{PROMO_H}" alt="{escape(alt)}" style="display:block;width:100%;'
-            f'max-width:{PROMO_W}px;height:auto;border:0;{_EDGE["bottom"]}"></a></td></tr>')
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="ix-side" style="padding:5px 0;'
+            f'font-family:{FONT};font-size:{SMALL}px;line-height:16px"><a class="ix-t3" href="{escape(base + p["href"])}"{NEW} '
+            f'style="display:block;color:{TEXT_3};text-decoration:none"><img src="{escape(src)}" width="{PROMO_W}" '
+            f'height="{PROMO_H}" alt="{escape(p["title"])}" style="display:block;width:{PROMO_W}px;height:{PROMO_H}px;'
+            f'border:0;overflow:hidden"></a></td></tr></table>')
 
 
 #: Der dunkle Modus – dort, wo der Client ihn meldet (Apple Mail, Outlook, iOS). Gmail
@@ -406,8 +416,8 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}'
-         '}'
+         'padding-right:24px!important}.ix-top{padding-right:16px!important}'
+         '.ix-logos{margin:0 0 4px -8px!important}.ix-side{padding-top:16px!important}}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
          '.ix-ink{color:#EDEBE7!important}.ix-t2{color:#C4C0BA!important}'
@@ -417,28 +427,24 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
          '.ix-btn{background:#EDEBE7!important;color:#111111!important}}</style>')
 
 
-def _rule() -> str:
-    """►► **Die Linie unter dem Briefkopf** (Inhaber 07.12.2026): eine Haarlinie, so breit wie der
-    Text – nicht bis zum Rand; im hellen Modus trennt sie Kopf und Inhalt auf derselben weissen
-    Fläche. ◄◄"""
-    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-            f'<td class="ix-line" style="border-top:1px solid {RULE};font-size:0;line-height:0;'
-            f'height:{AIR}px">&nbsp;</td></tr></table>')
-
-
 def head_alt(lang: str) -> str:
-    """Was der Briefkopf sagt – wo ein Programm keine Bilder zeigt."""
+    """Was die Logos sagen – wo ein Programm keine Bilder zeigt."""
     with tongue.speaking(lang):
-        return say("INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner")
+        return say("INEXXIO – ehemals HS Steiner")
 
 
-def _letterhead(base: str, lang: str) -> str:
-    """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
-    in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["top"]}"><a href="{escape(base)}"{NEW} '
-            f'style="display:block"><img src="{base}{HEAD[tongue.of(lang)]}" '
-            f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;width:100%;'
-            f'max-width:{HEAD_W}px;height:auto;border:0;{_EDGE["top"]}"></a></td></tr>')
+def _head(subject: str, base: str, lang: str) -> str:
+    """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts leicht die Logos – am Handy die
+    Logos darüber. Ein Klick auf sie führt auf die Website (Inhaber 10.12.2026). ◄◄"""
+    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:10px 0 18px;font-family:{DISPLAY};'
+             f'font-size:{TITLE_SIZE}px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
+             f'color:{INK}">{escape(dc.title(subject))}</h1>')
+    logos = (f'<a class="ix-t3" href="{escape(base)}"{NEW} style="display:block;font-family:{FONT};font-size:{SMALL}px;'
+             f'line-height:16px;color:{TEXT_3};text-decoration:none"><img class="ix-logos" src="{base}{HEAD[tongue.of(lang)]}" '
+             f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;'
+             f'width:{HEAD_W}px;height:{HEAD_H}px;border:0"></a>')
+    return (f'<tr><td class="ix-pad ix-top" style="padding:24px {PAD - HEAD_EDGE}px 0 {PAD}px">'
+            f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True)}</td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
@@ -474,16 +480,13 @@ def language_of(html: Optional[str]) -> str:
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
           extra: Optional[Extra], unsubscribe: Optional[Unsubscribe] = None,
           lang: str = "de") -> str:
-    """Eine weisse Karte, 600 px, mittig auf hellem Grau: der Briefkopf, die Überschrift, Inhalt
-    und Gruss, der kurze Strich, die Unterschrift, das Bild randlos; darunter die Fusszeile."""
+    """Eine weisse Karte, 600 px, mittig auf hellem Grau: der Kopf (Betreff, Logos), Inhalt und Gruss,
+    die Unterschrift mit dem Bild daneben; darunter die Fusszeile."""
     base = get_settings().frontend_base_url.rstrip("/")
     pars = _paragraphs(lead)
     pre = escape((pars[0] if pars else "")[:140])
     content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 16px;font-family:{DISPLAY};'
-             f'font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
-             f'color:{INK}">{escape(dc.title(subject))}</h1>')
-    body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px {AIR}px">{_rule()}{title}'
+    body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px 28px">'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang, extra)}</td></tr>')
     return (
         f'<!doctype html><html lang="{escape(lang)}"><head><meta charset="utf-8">'
@@ -503,6 +506,6 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         '<table role="presentation" class="ix-card ix-line" width="100%" cellpadding="0" '
         f'cellspacing="0" style="background:#FFFFFF;border:1px solid {LINE};'
         f'border-radius:{CARD_R}px;border-collapse:separate;overflow:hidden">'
-        f'{_letterhead(base, lang)}{body}{_promo(lang)}'
+        f'{_head(subject, base, lang)}{body}'
         f'</table></td></tr>{_footer(firm, unsubscribe)}</table><!--[if mso]></td></tr></table><![endif]-->'
         '</td></tr></table></body></html>')

@@ -32,9 +32,9 @@ dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unveränder
 | `website/src/assets/brand/schriftzug-fuss.svg` | `inexxio-horizontal-light.svg`, Ink → `#1E1F21`, ohne Titel und Masse |
 | `backend/app/assets/logo-unterzeile.svg` (Papiere) | `inexxio-horizontal-tagline-light.svg` |
 | `backend/app/assets/logo-unterzeile-<Sprache>.svg` (Papiere) | `…-tagline-light-<Sprache>.svg`, rechtsbündig in der deutschen Breite – `make_taglines.py` |
-| `frontend/public/mail/briefkopf-[<Sprache>-]<Prüfsumme>.png` (1800 × 312, in der Mail 600 × 104) | weisses Band: `inexxio-horizontal-tagline-light` (36 px) links, untere Zeile von `inexxio-horizontal-tagline-ehemals-light` (viewBox `0 200 1040 93.4`, 21 px) rechts – `make-assets.mjs --mail` |
-| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.jpg` (1800 × 600, JPEG 90) | Foto `uebergabe-funk.jpg` mit Stichwort und Titel aus `inquiry.letter.promo` – ebenso |
-| `frontend/public/mail/kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
+| `frontend/public/mail/logos-<Sprache>-<Prüfsumme>.png` (dreifach, in der Mail 247 × 46) | weisses Schild: `inexxio-horizontal-light` (24 px), Strich, «ehemals» über HS Steiner aus `inexxio-horizontal-tagline-ehemals-light` (viewBox `329.6 211.6 702.2 80.1`, 13 px) – `make-assets.mjs --mail` |
+| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.png` (dreifach, in der Mail 250 × 50) | Foto `uebergabe-funk.jpg` in der Schräge des Zeichens, Titel aus `inquiry.letter.promo` – ebenso |
+| `frontend/public/mail/briefkopf-*` · `uebergabe-1…4-*` · `kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
 
 Ändert sich das Seitenverhältnis: nichts in `Logo.astro` (es liest den viewBox), `Footer.astro`
 (Masse und Anschnitt des Schriftzugs), `mailHead()` in `make-assets.mjs`.
