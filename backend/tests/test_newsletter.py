@@ -202,6 +202,7 @@ def test_a_newsletter_carries_the_unsubscribe_link_in_footer_and_header(world):
     assert mime["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     html = mime.get_body(("html",)).get_content()
     assert nl.WORDS["footer"] in html and url.replace("&", "&amp;") in html
+    assert url in mime.get_body(("plain",)).get_content().replace("\n", ""), "auch wer nur Text liest, kann sich abmelden"
     assert url not in first.body                    # der Abmeldelink steht im Fuss, nicht im Inhalt
     plain = _send(world, "circular", [a.object_id])
     assert "List-Unsubscribe" not in mb._mime(db, world.box, plain, None)

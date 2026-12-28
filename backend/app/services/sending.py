@@ -50,15 +50,26 @@ def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
     return list(found) if isinstance(found, (list, tuple)) else [found]
 
 
-def paper_subject(doc: Document, language: Optional[str] = None) -> str:
+def reminded(invoice: Any) -> Optional[str]:
+    """Die Nummer der Rechnung, die diese Mail mahnt – sonst ``None``."""
+    from .credits import invoices_number
+    from . import objects
+    about = invoice.reminder if invoice is not None and invoice.paper == "reminder" else None
+    return objects.obj_nr(invoices_number(about.invoice)) if about is not None else None
+
+
+def paper_subject(doc: Document, language: Optional[str] = None, reminds: Optional[str] = None) -> str:
     """►► **Der Betreff einer Mail, die ein Papier stellt** (Inhaber 20.12.2026): das Wort des Papiers
     und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. Jede Art einer
     Rechnung heisst hier «Rechnung» wie auf dem Papier (B2, ``money.paper_title``). In der Vorschau (noch
-    ohne Nummer) nur das Wort. ``language``: die des Belegs. ◄◄"""
+    ohne Nummer) nur das Wort. ``language``: die des Belegs. **Eine Mahnung nennt die Rechnung** (``reminds``,
+    Inhaber 28.12.2026): «Zahlungserinnerung zur Rechnung 100000207» – die sucht der Kunde. ◄◄"""
     from ..domain import money, tongue
     from . import objects
     with tongue.speaking(language):
         word = tongue.say(money.paper_title(doc.art))
+        if reminds:
+            return tongue.say("{word} zur Rechnung {invoice}", word=word, invoice=reminds)
     return f"{word} {objects.obj_nr(doc.object_id)}" if doc.object_id else word
 
 

@@ -1174,25 +1174,26 @@ def _mime(db: Session, mb: Mailbox, msg: Message, parent: Optional[Message]) -> 
         if addrs:
             mime[header] = ", ".join(addrs)
     mime["Subject"] = msg.subject or ""
-    if msg.newsletter:
-        _unsubscribe(mime, parties)
     if parent is not None:
         # Der ganze Faden (RFC 5322): so zeigt auch Outlook beim Kunden den Verlauf.
         mime["In-Reply-To"] = parent.rfc_id
         mime["References"] = " ".join(m.rfc_id for m in _thread(db, msg) if m.rfc_id)
     # Gebaut beim Anlegen (``outbox.build``): ``html`` geht hinaus, ``body`` ist sein Inhalt.
-    mime.set_content(layout.text(msg.subject or "", msg.body or "",
-                                 outbox.firm(db, msg.channel), signer, lang=layout.language_of(msg.html)))
+    # Der Textteil sagt dasselbe wie das HTML: Abmeldelink und der Gruss, wie der Mensch ihn liess.
+    lang = layout.language_of(msg.html)
+    off = _unsubscribe(mime, parties, lang) if msg.newsletter else None
+    mime.set_content(layout.text(msg.subject or "", msg.body or "", outbox.firm(db, msg.channel), signer, off, lang,
+                                 layout.Extra(closing=layout.closing_of(msg.html))))
     mime.add_alternative(msg.html or "", subtype="html")
     return mime
 
 
-def _unsubscribe(mime: EmailMessage, parties: list[MessageParty]):
+def _unsubscribe(mime: EmailMessage, parties: list[MessageParty], lang: str):
     """Der Abmeldelink eines Newsletters: im Fuss **und** als Kopf, damit das Mailprogramm
     selbst «Abbestellen» anbietet (RFC 2369/8058, von Gmail und Yahoo verlangt)."""
     from .newsletter import footer
     to = next(p.object_id for p in parties if p.role == "to")
-    off = footer(to)
+    off = footer(to, lang)
     mime["List-Unsubscribe"] = f"<{off.url}>"
     mime["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     return off

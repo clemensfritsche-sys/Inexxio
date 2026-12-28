@@ -1687,11 +1687,11 @@ def replace_lead(*, invoice: str, day: str, credit: bool, rest: Decimal, currenc
                amount=f"{currency} {cur.shown(rest, currency)}")
            if rest > TOLERANCE else say("Bezahlen müssen Sie nichts mehr."))
     return say(papers.REPLACE_LEAD, invoice=invoice, day=day, rest=" " + due,
-               credit=" " + say("Die Gutschrift dazu liegt bei.") if credit else "")
+               credit=" " + say("Die Gutschrift dazu können Sie online ansehen.") if credit else "")
 
 
 def storno_lead(*, credits: int, fee: bool) -> str:
-    """►► **Der Satz der Mail eines Storno** – ``papers.STORNO_LEAD``; ``{papers}`` nennt, was beiliegt: die
+    """►► **Der Satz der Mail eines Storno** – ``papers.STORNO_LEAD``; ``{papers}`` nennt, was online steht: die
     Gutschrift(en) und bzw. oder die Rechnung über die Stornogebühr. ◄◄"""
     return say(papers.STORNO_LEAD, papers=say(papers.STORNO_PAPERS[min(credits, 2), fee]))
 
