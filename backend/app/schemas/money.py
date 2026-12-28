@@ -266,7 +266,8 @@ class ReplaceIn(BaseModel):
 
 class CancelIn(BaseModel):
     """**Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung
-    «Stornogebühr»; nicht zurückzunehmen."""
+    «Stornogebühr»; nicht zurückzunehmen. Der erste Auftrag einer Wiederholung beendet mit seinem Storno die ganze
+    Wiederholung; schon angelegte Aufträge bleiben."""
 
     reason: str = Field(min_length=1, max_length=200, description="Der Grund (Pflicht, 1–200 Zeichen) – "
                         "intern; auf den Gutschriften steht «Storno».")

@@ -4,10 +4,11 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarX2, Check, Plus, Repeat, SkipForward, X } from 'lucide-react';
+import { Ban, CalendarX2, Check, Plus, Repeat, SkipForward, X } from 'lucide-react';
 import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
+import { jumpToPart } from '@/lib/jump';
 import { useAction } from '@/lib/use-action';
 import { LOOP_WORDS } from '@/lib/vocab';
 import { joined } from '@/lib/words';
@@ -19,6 +20,8 @@ import { ObjId } from '@/components/erp/obj-id';
 import { ActionButton, ACT_H } from '@/components/erp/ui/action';
 import { DayField, Field } from '@/components/form/field';
 import type { Loop, Order } from '@/types';
+import { openMoneyForm } from './order-form';
+import { ORDER_MONEY_PART, useOrderMoney } from './order-money';
 
 type Every = keyof typeof LOOP_WORDS.every;
 const ROW_WORD: Record<string, string> = {
@@ -29,7 +32,7 @@ const COLUMN = { display: 'flex', flexDirection: 'column', gap: 12 } as const;
 const SHOWN = 6;
 
 /**
- * ►►► **Wiederholen** (E15, R74–R76) – Lieferabo und Wartung; mit einer Position «Vermietung» ist der Auftrag der
+ * ►►► **Wiederholen** (E15, R74–R76) – Lieferabo, Wartung und eigene Arbeit wie die Reinigung; mit einer Position «Vermietung» ist der Auftrag der
  * Mietvertrag. An jedem Auftrag der Kette derselbe Abschnitt: Takt, wann der nächste entsteht und warum, die Termine,
  * kündigen. Was sich nicht wiederholen lässt, sagt der Satz des Servers. ◄◄◄
  */
@@ -46,7 +49,7 @@ export function OrderLoop({ order }: { order: Order }) {
   return (
     <Card title={title} icon={Repeat} jump anchor="wiederholung" extra={<TodoChip items={todo} />} fold={{ line: loopText(d), parts: ['wiederholung'] }} info={d.rent
       ? 'Der Auftrag ist der Mietvertrag. Je Zeitraum entsteht am ersten Tag ein eigener Auftrag, der nur die Rechnung trägt.'
-      : 'Aus diesem Auftrag entsteht vor jedem Termin ein neuer, mit denselben Positionen und Bedingungen.'}>
+      : 'Aus diesem Auftrag entsteht vor jedem Termin ein neuer, mit denselben Positionen und Bedingungen – auch wenn der vorige noch offen ist.'}>
       {d.root != null ? <Running order={id} d={d} />
         : !d.may_start ? <Quiet>{d.why}</Quiet>
           : open ? <Start order={id} rent={d.rent} onDone={() => setOpen(false)} />
@@ -116,7 +119,7 @@ function Start({ order, rent, onDone }: { order: number; rent: boolean; onDone: 
         {act.at.every && <ErrorText msg={act.at.every} />}
       </div>
       <div className="kt-grid2">
-        <DayField name="first_on" label={rent ? 'Miete ab' : 'Erste Lieferung am'} value={first} onChange={setFirst} required
+        <DayField name="first_on" label={rent ? 'Miete ab' : 'Erster Termin am'} value={first} onChange={setFirst} required
           error={act.at.first_on} info="Diesen Termin deckt dieser Auftrag selbst ab. Von ihm aus zählen alle weiteren." />
         <DayField name="until" label="Bis" value={until} onChange={setUntil} error={act.at.until}
           info={rent ? 'Leer = bis zur Kündigung. Sonst der letzte Tag eines Zeitraums.' : 'Leer = bis zur Kündigung.'} />
@@ -137,6 +140,9 @@ function Running({ order, d }: { order: number; d: Loop }) {
   const act = useLoopAct(order, 'Nicht angelegt.');
   const [ask, setAsk] = useState<Ask>(null);
   const own = d.root === order;
+  const money = useOrderMoney(order);
+  // Diesen Termin absagen: sein Auftrag ist schon da, also Storno – das Formular steht beim Geld.
+  const cancel = money?.may_cancel && d.rows?.some((r) => r.order === order && r.state === 'open');
   return (
     <div style={COLUMN}>
       <div className="kt-grid2">
@@ -155,10 +161,12 @@ function Running({ order, d }: { order: number; d: Loop }) {
       {!ask && (
         <Bar>
           {d.next && (!d.rent || d.next.missed) && (
-            <Worded icon={Plus} label={d.next.missed && !d.rent ? 'Nachliefern' : 'Jetzt anlegen'} main={d.next.missed}
+            <Worded icon={Plus} label={d.next.missed && !d.rent ? 'Nachholen' : 'Jetzt anlegen'} main={d.next.missed}
               disabled={act.busy} onClick={() => void act.go(() => api.nextLoop(order))} />
           )}
           {d.next && !d.rent && <Worded icon={SkipForward} label={`${day(d.next.on)} auslassen`} onClick={() => setAsk('skip')} />}
+          {cancel && <Worded icon={Ban} label="Diesen Auftrag stornieren"
+            onClick={() => { jumpToPart(ORDER_MONEY_PART); openMoneyForm('cancel'); }} />}
           {d.stop != null && <Worded icon={Check} label={d.rent ? 'Gerät bleibt' : 'Weiter liefern'} onClick={() => setAsk('keep')} />}
           {!d.ended && (d.rent ? Boolean(d.ends?.length) : d.next != null) && <Worded icon={CalendarX2}
             label={d.until && !d.rent ? 'Früher kündigen' : 'Kündigen'} onClick={() => setAsk('end')} />}
@@ -214,7 +222,7 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
             info="Der letzte Tag. Was schon angelegt ist, bleibt." />
         </div>
       ))}
-      {ask === 'skip' && <span style={{ fontSize: 13 }}>Die Lieferung vom {day(skipped)} fällt aus{d.later?.length ? `, die nächste ist am ${day(d.later[0])}` : ', eine weitere gibt es nicht'}.</span>}
+      {ask === 'skip' && <span style={{ fontSize: 13 }}>Der Termin vom {day(skipped)} fällt aus{d.later?.length ? `, der nächste ist am ${day(d.later[0])}` : ', einen weiteren gibt es nicht'}.</span>}
       {ask === 'skip' && act.at.on && <ErrorText msg={act.at.on} />}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required error={act.at.reason} />
       <Bar>

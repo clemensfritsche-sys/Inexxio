@@ -13,11 +13,12 @@ _WHY = Field(min_length=1, max_length=_dl.REASON_MAX, description="Der Grund –
 
 
 class LoopIn(BaseModel):
-    """**Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag.
+    """**Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag, auch wenn der vorige noch offen ist.
+    Geht auch ohne Rechnung und Position (Vorlage «Keine Rechnung»): Reinigung, Inventur, eigene Wartung.
     Mit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag."""
 
     every: str = Field(max_length=8, description=f"Der Takt: {_EVERY}.")
-    first_on: date = Field(description="Der erste Termin: «Erste Lieferung am» bzw. «Miete ab».")
+    first_on: date = Field(description="Der erste Termin: «Erster Termin am» bzw. «Miete ab».")
     until: Optional[date] = Field(None, description=(
         "Das vereinbarte Ende; leer = bis auf Widerruf. Eine Miete endet am letzten Tag eines Zeitraums."))
 
@@ -44,9 +45,9 @@ class LoopEndIn(BaseModel):
 
 class LoopNextOut(BaseModel):
     on: date = Field(description="Der Termin des nächsten Auftrags.")
-    create_on: date = Field(description="Wann er entsteht (gelernt, `services/leadtime`).")
+    create_on: date = Field(description="Wann er entsteht: so früh, wie es üblicherweise dauert; ohne Erfahrung höchstens 30 Tage vorher.")
     sentence: str = Field(description="Wann und warum – ein Satz.")
-    missed: bool = Field(description="Ein Mensch entscheidet: nachliefern oder auslassen.")
+    missed: bool = Field(description="Ein Mensch entscheidet: nachholen oder auslassen.")
     waiting: bool = Field(description="Heute fehlt noch Ware dafür.")
 
 
@@ -56,7 +57,7 @@ class LoopRowOut(BaseModel):
     order: Optional[int] = Field(None, description="Der Auftrag; leer = ausgelassen.")
     state: str = Field(description="'open' · 'done' · 'billed' · 'cancelled' · 'skipped'.")
     invoice: Optional[str] = Field(None, description="Die Nummer der gestellten Rechnung.")
-    reason: Optional[str] = Field(None, description="Warum ausgelassen.")
+    reason: Optional[str] = Field(None, description="Warum ausgelassen oder storniert.")
 
 
 class LoopDeviceOut(BaseModel):

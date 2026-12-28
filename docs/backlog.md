@@ -10,6 +10,8 @@ gehört hierher, bis er behoben ist.
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 
 ## Wartet auf einen Auslöser
+- «Ware fehlt» ohne gelernte Lieferzeit meldet sofort, beim Jahrestakt fast ein Jahr vorher (`services/supply._miss`): sobald eine
+  Jahreswiederholung mit Material läuft, wie beim Auftrag auf 30 Tage davor begrenzen.
 | Was | Auslöser |
 |---|---|
 | Google-Recht `userinfo.profile` weglassen (`mailbox.SCOPES`, niemand liest es mehr) – ändert den Zustimmungsdialog | die Postfächer werden ohnehin neu verbunden |
