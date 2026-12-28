@@ -2,14 +2,16 @@
 
 Auslöser (23.12.2026): eine Excel-Datei blieb als Vorschlag hängen, weil die KI sie nicht lesen konnte."""
 
+import base64
 import io
 import time
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
 from app.domain import file_text as ft
-from app.services import ai, documents
+from app.services import ai, attachments, mailbox
 from tests.test_pdf import _pdf
 
 X = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -111,12 +113,31 @@ def test_a_bomb_stops_early():
 
 def test_the_kind_comes_from_the_content_not_from_the_sender():
     """Bug-Form: über MCP kam Excel als «unbekannt» an und blieb es."""
-    assert documents.sniff(_xlsx(SHEET), "application/octet-stream") == ft.XLSX
-    assert documents.sniff(_zip(a="x"), "model/3mf") == "model/3mf"
-    assert documents.sniff(_zip(a="x"), "application/x-zip-compressed") == ft.ZIP
-    assert documents.sniff(b"Pos;Text\n1;Rohr", "application/vnd.ms-excel") == "text/plain"
-    assert documents.sniff(b"\xd0\xcf\x11\xe0", "application/vnd.ms-excel") == "application/vnd.ms-excel"
-    assert documents.sniff(b"\x00\x00\x00\x18ftypheic", "application/octet-stream") == ft.HEIC
+    assert ft.sniff(_xlsx(SHEET), "application/octet-stream") == ft.XLSX
+    assert ft.sniff(_zip(a="x"), "model/3mf") == "model/3mf"
+    assert ft.sniff(_zip(a="x"), "application/x-zip-compressed") == ft.ZIP
+    assert ft.sniff(b"Pos;Text\n1;Rohr", "application/vnd.ms-excel") == "text/plain"
+    assert ft.sniff(b"\xd0\xcf\x11\xe0", "application/vnd.ms-excel") == "application/vnd.ms-excel"
+    assert ft.sniff(b"\x00\x00\x00\x18ftypheic", "application/octet-stream") == ft.HEIC
+    assert ft.sniff(b"GIF89a....", "") == "image/gif"
+    assert ft.sniff(b"\r\n%PDF-1.7 ...", "") == "application/pdf"
+    assert ft.sniff(b"Wie %PDF-1.7 beginnt", "text/plain") == "text/plain"
+
+
+def test_a_pdf_sent_as_unknown_opens_as_a_pdf(monkeypatch):
+    """Bug-Form (28.12.2026): die Quittung einer Behörde kam als «application/octet-stream» – der Entwurf zeigte
+    statt des Papiers nur ein Symbol."""
+    body = {"data": base64.urlsafe_b64encode(b"%PDF-1.7 Quittung").decode()}
+    mail = {"payload": {"parts": [{"partId": "1", "filename": "Quittung.pdf",
+                                   "mimeType": "application/octet-stream", "body": body}]}}
+    monkeypatch.setattr(mailbox, "_get", lambda *a, **k: SimpleNamespace(json=lambda: mail))
+    assert mailbox._file("t", "g", {"name": "Quittung.pdf", "part": "1", "mime": "application/octet-stream"}) == (
+        b"%PDF-1.7 Quittung", "application/pdf")
+
+
+def test_the_basket_keeps_the_kind_of_the_content(db):
+    """Dieselbe Regel für jeden anderen Weg herein (Gespräch, MCP)."""
+    assert attachments.store_raw(db, b"%PDF-1.7 x", "x", "application/octet-stream").mime == "application/pdf"
 
 
 def test_the_ai_gets_what_it_can_read_and_a_reason_for_the_rest():

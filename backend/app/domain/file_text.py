@@ -74,6 +74,38 @@ def _zip_kind(raw: bytes) -> str:
     return ZIP
 
 
+def sniff(raw: bytes, mime: str) -> str:
+    """►►► **Die Sorte einer Datei – am Inhalt, und erst wenn der nichts sagt, an der Angabe des Absenders.** ◄◄◄
+    Jede Datei von aussen geht hier durch: abgelegt (``attachments.store_raw``) und aus einer Mail geöffnet
+    (``mailbox._file``). Behörden und Kassen schicken ein PDF oft als «unbekannte Datei»; geglaubt bliebe die Vorschau leer."""
+    if raw[:200].lstrip(b"\xef\xbb\xbf \t\r\n\x00").startswith(b"%PDF-"):       # manche setzen Leerzeichen davor
+        return "application/pdf"
+    if raw[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    if raw[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
+    found = kind(raw)
+    # Eine Tonaufnahme steckt oft in derselben Hülle wie ein Video – sagt der Absender Ton, ist es Ton.
+    if said.startswith("audio/") and found in (MP4, MOV):
+        return said
+    # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
+    if found and (found != ZIP or said in _VAGUE):
+        return found
+    if said in _VAGUE and is_text(raw):
+        return "text/plain"
+    return said
+
+
+#: Was ein Absender sagt, wenn er es nicht genau weiss – Windows meldet ein ZIP so und eine CSV als Excel.
+_VAGUE = {"application/octet-stream", "application/x-zip-compressed", "application/x-zip", "application/x-compressed",
+          "application/zip", "application/vnd.ms-excel"}
+
+
 # ─── Der Text ──────────────────────────────────────────────────────────────────────────
 
 def read(raw: bytes, mime: str) -> Optional[str]:

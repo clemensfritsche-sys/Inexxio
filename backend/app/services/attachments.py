@@ -169,9 +169,9 @@ def assert_size(raw: bytes) -> None:
 
 def store_raw(db: Session, raw: bytes, filename: str | None, mime: str) -> Attachment:
     """**Eine Datei unverändert in den Korb** – für Dokumente (PDF, Bild, Tabelle, Video …).
-    Ein Dokument ist das Original; verkleinert wird nichts."""
+    Ein Dokument ist das Original; verkleinert wird nichts. Die Sorte steht am Inhalt (``file_text.sniff``)."""
     assert_size(raw)
-    att = Attachment(token=secrets.token_urlsafe(24), mime=(mime or "application/octet-stream")[:100],
+    att = Attachment(token=secrets.token_urlsafe(24), mime=file_text.sniff(raw, mime),
                      filename=(filename or None), byte_size=len(raw))
     keep(att, raw)
     db.add(att)

@@ -21,6 +21,8 @@
   Je abgeschlossenem Tag ein verkettetes Siegel (`log_seal`, `log.seal_due` beim Start und im Takt,
   `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
   (Bauplan L5).
+- **Welche Sorte Datei es ist, sagt ihr Inhalt** (`domain/file_text.sniff`), erst danach die Angabe des Absenders – beim Ablegen
+  (`attachments.store_raw`) wie beim Öffnen eines Mail-Anhangs (`mailbox._file`). Danach richten sich Vorschau und Lesen der KI.
 - **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
   und Speichergrenze, ohne die Umgebung des Dienstes – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
   selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).

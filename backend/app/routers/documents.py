@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
-from ..domain import documents as dd, step
+from ..domain import documents as dd, file_text, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
@@ -255,7 +255,7 @@ def read_draft(
     """►►► **Einen Entwurf lesen – ohne ihn zu speichern.** ◄◄◄ Die KI schlägt Art, Name und
     Referenz vor; ohne KI kommt ein leerer Vorschlag (Absender als Referenz, wenn bekannt)."""
     raw, mime, filename = _upload(files)
-    p = reading.propose(db, raw=raw, mime=docs.sniff(raw, mime), actor=user,
+    p = reading.propose(db, raw=raw, mime=file_text.sniff(raw, mime), actor=user,
                         sender_object_id=sender, hint=hint or None)
     db.flush()
     if not p.read and not mime.startswith("image/"):        # «IMG_1234» sagt nichts, «Offerte Müller» schon

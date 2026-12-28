@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from ..core.actor import act
 from ..core import outside, signed
 from ..core.config import get_settings
-from ..domain import communication as dc
+from ..domain import communication as dc, file_text
 from ..models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
 from .people import by_email, by_object_id, ensure, has_login, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
@@ -772,7 +772,7 @@ def _where(db: Session, msg: Message) -> tuple[Optional[str], str]:
 
 
 def _file(token: str, gid: str, item: dict[str, Any]) -> tuple[bytes, str]:
-    """Die Bytes eines Anhangs und seine Sorte – ``item`` wie in ``messages.attachments``."""
+    """Die Bytes eines Anhangs und seine Sorte (am Inhalt, ``file_text.sniff``) – ``item`` wie in ``messages.attachments``."""
     name = str(item.get("name") or "Anhang")
     try:
         full = _get(token, f"messages/{gid}", format="full").json()
@@ -787,7 +787,7 @@ def _file(token: str, gid: str, item: dict[str, Any]) -> tuple[bytes, str]:
     except httpx.HTTPError:
         raise Unavailable(f"Gmail antwortet gerade nicht – «{name}» später öffnen.")
     raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-    return raw, str(part.get("mimeType") or item.get("mime") or "application/octet-stream")
+    return raw, file_text.sniff(raw, str(part.get("mimeType") or item.get("mime") or ""))
 
 
 # ---------------------------------------------------------------------------

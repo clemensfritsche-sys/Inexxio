@@ -281,11 +281,11 @@ def test_the_queries_do_not_grow_with_the_documents(db, staff):
     (b"M4A ", "audio/mp4", "audio/mp4"), (b"mp42", "audio/mp4", "audio/mp4")])
 def test_a_video_is_known_by_its_content(brand, said, kind):
     """Bug-Formen: über MCP kommt ein MP4 als «unbekannt» · eine Tonaufnahme in derselben Hülle wird zum Video."""
-    assert documents.sniff(b"\x00\x00\x00\x18ftyp" + brand + b"\x00" * 8, said) == kind
+    assert ft.sniff(b"\x00\x00\x00\x18ftyp" + brand + b"\x00" * 8, said) == kind
 
 
 def test_a_step_file_stays_a_step_file():
-    assert documents.sniff(STEP_FILE, "application/octet-stream") == ft.step.MIME
+    assert ft.sniff(STEP_FILE, "application/octet-stream") == ft.step.MIME
 
 
 def test_a_big_video_gets_its_own_sentence():
