@@ -46,7 +46,7 @@ from ..models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
 from .people import by_email, by_object_id, ensure, has_login, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
-from . import login_link, mail_place
+from . import login_link, mail_parse, mail_place
 from .mail_place import MANY as MANY
 from .mail_parse import (MAX_BODY, NEVER, Bounce, _attachments, _parts, answered_ids, auto_reply, belongs, bounce,
                          text_and_quote)
@@ -759,6 +759,16 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
         raise Conflict(f"Der Anhang «{name}» liegt in Gmail – das Postfach ist gerade nicht verbunden.")
     raw, mime = _file(token, gid, item)
     return raw, mime, name
+
+
+def proven(db: Session, msg: Message, addr: str) -> bool:
+    """Ist der Absender dieser Mail bestätigt (``mail_parse.proven``)? Ohne Mail in Gmail (Formular) nie."""
+    token, gid = _where(db, msg)
+    if token is None:
+        return False
+    got = _get(token, f"messages/{gid}", format="metadata", metadataHeaders="Authentication-Results")
+    got.raise_for_status()
+    return mail_parse.proven((got.json().get("payload") or {}).get("headers") or [], addr)
 
 
 def _where(db: Session, msg: Message) -> tuple[Optional[str], str]:

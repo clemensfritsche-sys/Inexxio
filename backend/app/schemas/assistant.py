@@ -73,7 +73,7 @@ class HandgriffOut(BaseModel):
     rev: int = 0
     #: Was er angelegt hat (bei ``done``), sonst ``None``.
     result: Optional[int] = None
-    #: Woher: «Gespräch» oder «Claude».
+    #: Woher: «Gespräch», «Claude» oder «Mail».
     source: str
     talk: Optional[int] = None
     #: Was die Handlung tut – ihr Satz aus dem ERP.
@@ -128,5 +128,5 @@ class DoneIn(BaseModel):
 
 
 class PinnedOut(BaseModel):
-    """**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."""
+    """**Die offenen Vorschläge an einem Datensatz** – die eigenen und die aus Mails, die man sieht."""
     handgriffe: list[HandgriffOut]

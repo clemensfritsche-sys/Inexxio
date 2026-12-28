@@ -230,12 +230,19 @@ def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -
     if "competences" in fields:
         from . import tasks
         tasks.set_competences(db, user, fields.pop("competences"))
+    address = fields.pop("new_address", None)
     _company_fields(db, fields, staff=staff)
     assert_employment(db, user, fields)
     if fields.get("phone"):
         fields["phone"] = tidy_phone(user, fields["phone"])
     for key, value in fields.items():
         setattr(user, key, value)
+    if address:
+        from . import address_book
+        db.flush()
+        db.expire(user, ["company"])        # die eben gewählte Firma – ein Geschäftskonto gibt es nur mit ihr
+        address_book.add(db, user, address)
+        db.expire(user, ["addresses"])
     return user
 
 

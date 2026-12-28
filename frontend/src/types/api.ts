@@ -11476,6 +11476,8 @@ export interface components {
              * @description Zugang: 'admin', 'employee' (Personal) oder 'user' (Kunde, Lieferant). Nur der Admin.
              */
             role?: ("admin" | "employee" | "user") | null;
+            /** @description Eine Anschrift, die dazukommt (vorhandene bleiben): 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land. */
+            new_address?: components["schemas"]["AddressIn"] | null;
             /**
              * Competences
              * @description Was die Person kann (nur Personal, nur der Admin): Wörter aus der Liste der Fähigkeiten.
@@ -17370,7 +17372,7 @@ export interface components {
         };
         /**
          * PinnedOut
-         * @description **Die offenen Vorschläge an einem Datensatz** – nur die eigenen.
+         * @description **Die offenen Vorschläge an einem Datensatz** – die eigenen und die aus Mails, die man sieht.
          */
         PinnedOut: {
             /** Handgriffe */

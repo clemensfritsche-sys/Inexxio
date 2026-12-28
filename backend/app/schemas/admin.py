@@ -331,6 +331,11 @@ class ErpAdminUpdate(UserProfileUpdate):
     role: Optional[Role] = Field(None, description="Zugang: 'admin', 'employee' (Personal) oder 'user' (Kunde, Lieferant). Nur der Admin.")
     #: **Was die Person kann** (Projektakte «Aufgaben») – Wörter aus ``domain/competences``;
     #: nur am Personal, nur der Admin (Angaben von Mitarbeitenden, ``person.staff``).
+    #: **Eine Anschrift dazu, im selben Schritt** – nach der Firma geschrieben: so geht auch die erste Geschäftsadresse
+    #: mit einer neuen Firma. Geändert und entfernt wird sie an ihrer eigenen Route.
+    new_address: Optional[AddressIn] = Field(None, description=(
+        "Eine Anschrift, die dazukommt (vorhandene bleiben): 'account' ('private' oder 'business', nur mit Firma), "
+        "Strasse, PLZ, Ort, Land."))
     competences: Optional[list[str]] = Field(None, description="Was die Person kann (nur Personal, nur der Admin): Wörter aus der Liste der Fähigkeiten.")
 
 

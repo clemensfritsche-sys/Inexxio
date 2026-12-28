@@ -184,7 +184,7 @@
   (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
   etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). **Welche Mail in den Verlauf kommt**, sagt eine Regel, die erste, die
   passt (`mail_parse.belongs`): Entwurf, Spam, Papierkorb nie · Abwesenheitsnotiz nein · Antwort auf eine Mail von uns ja · Absender
-  schon im ERP ja · automatische Mail mit PDF ja · Massenpost (Werbung, Soziales, Foren, `List-Unsubscribe`, «noreply») nein · alles
+  schon im ERP ja (Werbung einer «noreply»-Adresse trotzdem nein) · automatische Mail mit PDF ja · Massenpost (Werbung, Soziales, Foren, `List-Unsubscribe`, «noreply») nein · alles
   andere ja, auch was Gmail unter «Benachrichtigungen» einordnet. **Ein Link behält seine Adresse**, auch wenn die Mail nur aus HTML
   besteht («Jetzt ansehen <https://…>»). **Läuft die Verbindung ab, ist das eine Aufgabe des Admins** bzw. der Person («Postfach neu verbinden», an der
   Gesellschaft). Ein unbekannter

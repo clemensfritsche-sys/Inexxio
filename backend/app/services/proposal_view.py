@@ -45,7 +45,7 @@ WORDS = {"currency": "Währung", "asset_class": "Klasse",
     "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
     "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",
     "deposit_amount": "Anzahlung brutto", "title": "Titel", "file": "Datei", "files": "Datei", "art": "Art",
-    "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma",
+    "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma", "new_address": "Neue Adresse", "street": "Strasse",
 }
 
 #: Eine Auswahl (Position, Anschrift, Konto bei einem Anbieter) – ihr Wort statt des Schlüssels.
@@ -220,7 +220,7 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             line=str(h.payload.get("line") or ""), method=h.payload.get("method") or "",
             path=h.payload.get("path") or "", body=body, state=_state(h), rev=h.rev,
             result=(h.done or {}).get("result"), talk=h.talk,
-            source="Claude" if h.payload.get("mcp") is not None else "Gespräch",
+            source="Mail" if h.message is not None else "Claude" if h.payload.get("mcp") is not None else "Gespräch",
             summary=op.summary if op else "", opens=hg.opens(op, body),
             missing=_missing(h, op) if h.is_open else "",
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},

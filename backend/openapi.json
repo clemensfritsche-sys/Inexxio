@@ -30561,6 +30561,17 @@
             "title": "Role",
             "description": "Zugang: 'admin', 'employee' (Personal) oder 'user' (Kunde, Lieferant). Nur der Admin."
           },
+          "new_address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddressIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Eine Anschrift, die dazukommt (vorhandene bleiben): 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land."
+          },
           "competences": {
             "anyOf": [
               {
@@ -42381,7 +42392,7 @@
           "handgriffe"
         ],
         "title": "PinnedOut",
-        "description": "**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."
+        "description": "**Die offenen Vorschläge an einem Datensatz** – die eigenen und die aus Mails, die man sieht."
       },
       "PlateOut": {
         "properties": {
