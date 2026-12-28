@@ -59,7 +59,7 @@ from ..domain.words import joined
 
 BRAND = "INEXXIO"
 #: ►► **Die Logos neben dem Betreff sind EIN Bild** (Inhaber 28.12.2026): INEXXIO, ein Strich, «ehemals» und
-#: HS Steiner, darunter «Kranbau, Fahrzeugbau, Service», je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
+#: HS Steiner, darunter Kranbau, Fahrzeugbau und Service (dazwischen rote Schrägstriche), je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
 #: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – dort steht es als weisses Schild in der Schräge des
 #: Zeichens, die Logos bleiben lesbar. Links und rechts 20 px (``HEAD_EDGE``) für die Schräge; der Rand der Karte ist
 #: darum so viel schmaler, und die Logos enden auf der Kante des Textes.
@@ -67,8 +67,8 @@ BRAND = "INEXXIO"
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = {"de": "/mail/logos-de-15ec587e.png", "fr": "/mail/logos-fr-00a3e234.png",
-        "en": "/mail/logos-en-670939a8.png", "it": "/mail/logos-it-3e387c1e.png"}
+HEAD = {"de": "/mail/logos-de-fd81bab9.png", "fr": "/mail/logos-fr-71d33cb2.png",
+        "en": "/mail/logos-en-ee19ad07.png", "it": "/mail/logos-it-3aebe530.png"}
 HEAD_W, HEAD_H, HEAD_EDGE = 254, 65, 20
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,

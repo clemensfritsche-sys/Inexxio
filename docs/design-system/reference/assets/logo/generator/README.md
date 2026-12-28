@@ -33,7 +33,7 @@ dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unveränder
 | `backend/app/assets/logo-unterzeile.svg` (Papiere) | `inexxio-horizontal-tagline-light.svg` |
 | `backend/app/assets/logo-unterzeile-<Sprache>.svg` (Papiere) | `…-tagline-light-<Sprache>.svg`, rechtsbündig in der deutschen Breite – `make_taglines.py` |
 | `frontend/public/mail/logos-<Sprache>-<Prüfsumme>.png` (dreifach, in der Mail 254 × 65) | weisses Schild in der Schräge des Zeichens: `inexxio-horizontal-light` (24 px), Strich, «ehemals» über HS Steiner aus `inexxio-horizontal-tagline-ehemals-light` (viewBox `329.6 211.6 702.2 80.1`, 12 px), darunter die Tätigkeiten aus dem Titel von `inexxio-horizontal-tagline-light[-<Sprache>]` – `make-assets.mjs --mail` |
-| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.png` (dreifach, in der Mail 250 × 50) | Foto `uebergabe-funk.jpg` in der Schräge des Zeichens, Titel aus `inquiry.letter.promo` – ebenso |
+| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.png` (dreifach, in der Mail 250 × 50) | Foto `uebergabe-funk.jpg` in der Schräge des Zeichens, rotes Ende mit Doppelpfeil, Titel aus `inquiry.letter.promo` – ebenso |
 | `frontend/public/mail/briefkopf-*` · `uebergabe-1…4-*` · `kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
 
 Ändert sich das Seitenverhältnis: nichts in `Logo.astro` (es liest den viewBox), `Footer.astro`
