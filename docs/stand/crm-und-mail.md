@@ -227,7 +227,7 @@
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff als Überschrift, rechts EIN Bild mit
-  INEXXIO, «ehemals HS Steiner» und darunter Kranbau / Fahrzeugbau / Service (rote Schrägstriche; weiss und deckend, im dunklen Modus ein Schild in
+  INEXXIO, «ehemals HS Steiner» und darunter Kranbau | Fahrzeugbau | Service (feine graue Striche; weiss und deckend, im dunklen Modus ein Schild in
   der Schräge des Zeichens; ein Klick führt zur Website), keine Linie darunter · **drei Schriftgrössen** (Betreff 18 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12,
   `mail_layout.TEXT_SIZE`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**

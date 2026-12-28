@@ -179,7 +179,7 @@ function logoSvg(source, viewBox, h) {
 }
 
 /** Die Logos rechts neben dem Betreff als EIN Bild je Sprache: INEXXIO, ein Strich, «ehemals» über HS Steiner, darunter über
- *  die ganze Breite die Tätigkeiten in gewöhnlicher Schrift, getrennt mit einem roten Strich in der Schräge des Zeichens (die Wörter stehen im Titel des Logos mit Unterzeile, `generator/make_taglines.py`).
+ *  die ganze Breite die Tätigkeiten in gewöhnlicher Schrift, getrennt mit einem feinen grauen Strich (die Wörter stehen im Titel des Logos mit Unterzeile, `generator/make_taglines.py`).
  *  ►► Weiss und deckend in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder nicht – dort
  *  steht das Bild als weisses Schild in der Schräge des Zeichens (Inhaber 28.12.2026), auf Weiss sieht man es nicht. ◄◄
  *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
@@ -196,7 +196,7 @@ async function mailHead() {
       small { display: block; font-size: 11px; line-height: 11px; margin-bottom: 3px; color: #5E6064; }
       p { margin-top: 7px; font-size: 12px; line-height: 15px; font-weight: 500; color: #44464A; white-space: nowrap;
         display: flex; justify-content: space-between; align-items: center; }
-      p b { width: 1.5px; height: 11px; background: ${RED}; transform: skewX(-15deg); }
+      p b { width: 1px; height: 11px; background: #C4C7CC; }
     </style></head><body><main><svg width="${w}" height="${h}"><polygon points="${signetPoints(w, h)}" fill="#fff" stroke="#fff"
       stroke-width="${2 * SIGNET.r}" stroke-linejoin="round"/></svg>
       <div class="in"><div class="row">${logoSvg(wordmark, '0 0 624.06 166.99', 24)}<i></i>
@@ -212,7 +212,6 @@ async function mailHead() {
 
 /** Die Schräge als Fläche mit runden Ecken: um r eingezogen, mit runder Kante der Breite 2r nachgezogen.
  *  Dieselbe Form schneidet `backend/app/services/portrait.py` aus dem Foto einer Person. */
-const RED = '#E51A14';
 const SIGNET = { n: 50, slant: 13.3, r: 3 };
 function signetPoints(w = SIGNET.n, h = SIGNET.n) {
   const { n, slant, r } = SIGNET;
@@ -237,7 +236,7 @@ async function mailSignet() {
     const d = (e < 0.5 ? e * 2 : e * 2 - 2) * way;
     return `<!doctype html><html><head><style>html, body { margin: 0; background: transparent; } svg { display: block; }</style>
       </head><body><svg width="${n}" height="${n}" viewBox="0 0 ${n} ${n}"><clipPath id="c"><polygon points="${points}"/></clipPath>
-      <polygon points="${points}" fill="${RED}" stroke="${RED}" stroke-width="${2 * r}" stroke-linejoin="round"/>
+      <polygon points="${points}" fill="#E51A14" stroke="#E51A14" stroke-width="${2 * r}" stroke-linejoin="round"/>
       <g clip-path="url(#c)"><svg x="7.5" y="7.5" width="35" height="35" viewBox="0 0 100 100" overflow="visible">
       <g transform="${move}" fill="#fff"><path fill-rule="evenodd" d="${still}"/>
       <path transform="translate(${d * 0.65} ${d * -0.76})" d="${stroke}"/></g></svg></g></svg></body></html>`;
@@ -259,7 +258,7 @@ async function mailSignet() {
 }
 
 /** Das Bild neben der Unterschrift: das Foto der Übergabe in der Schräge des Zeichens, gleich hoch, in die Länge gezogen;
- *  der Titel steht darin, je Sprache; rechts ein rotes Ende mit dem Doppelpfeil aus dem X von INEXXIO: hier geht es weiter
+ *  der Titel steht darin, je Sprache; rechts ein kleines weisses Schild mit Pfeil in derselben Schräge: hier geht es weiter
  *  (Inhaber 28.12.2026). PNG mit Farbtafel: durchsichtiger Grund, klein genug. */
 async function mailPromo() {
   const { default: sharp } = await import('sharp');
@@ -275,10 +274,10 @@ async function mailPromo() {
       <linearGradient id="g"><stop offset="0" stop-color="#0A0A0B" stop-opacity=".8"/><stop offset=".42" stop-color="#0A0A0B" stop-opacity=".62"/>
         <stop offset=".72" stop-color="#0A0A0B" stop-opacity="0"/></linearGradient>
       <mask id="m"><polygon points="${points}" fill="#fff" stroke="#fff" stroke-width="${2 * SIGNET.r}" stroke-linejoin="round"/></mask></defs>
-      <g mask="url(#m)"><image href="${photo}" width="372" height="${(372 * 1610) / 2400}" x="-20" y="-150"/>
+      <g mask="url(#m)"><image href="${photo}" width="372" height="${(372 * 1610) / 2400}" x="-44" y="-150"/>
       <rect width="${w}" height="50" fill="url(#g)"/>
-      <polygon points="215.3,0 ${w},0 ${w},50 202,50" fill="${RED}"/>
-      <path d="M219 19l6 6l-6 6M227 19l6 6l-6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <g transform="translate(198 12)"><polygon points="${signetPoints(34, 26)}" fill="#fff" stroke="#fff" stroke-width="${2 * SIGNET.r}"
+        stroke-linejoin="round"/><path d="M15 8.5l4.5 4.5l-4.5 4.5" fill="none" stroke="#0A0A0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
       </g></svg><p><span>${title}</span></p></body></html>`;
     const out = inquiry.letter.promo.src.replace('{lang}', code);
     const png = await sharp(await mailShot(html, w, 50)).png({ palette: true, quality: 95, effort: 10 }).toBuffer();

@@ -280,7 +280,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026, Artefakt
 «INEXXIO E-Mail-Layout»): links der Betreff (Inter Tight 700, 18 px), rechts die Logos als EIN Bild 254 × 65 (`logos-<Sprache>-<Prüfsumme>.png`):
-INEXXIO, ein Strich, klein «ehemals» über HS Steiner, darunter Kranbau / Fahrzeugbau / Service (12 px, nie in Grossbuchstaben, dazwischen rote Striche in der Schräge des Zeichens – kein Komma, kein «|»); weiss und deckend, im
+INEXXIO, ein Strich, klein «ehemals» über HS Steiner, darunter Kranbau | Fahrzeugbau | Service (12 px, nie in Grossbuchstaben, dazwischen feine graue Striche, kein Komma); weiss und deckend, im
 dunklen Modus ein weisses Schild in der Schräge des Zeichens (links und rechts je 20 px); ein Klick
 führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · keine Linie darunter ·
@@ -288,7 +288,7 @@ Bilder bleiben liegen, gesendete Mails zeigen sie · keine Linie darunter ·
 Strich, die **Unterschrift**: **ein Bild in der Schräge** (ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben): aus der persönlichen Adresse das Foto der Person (`services/portrait`), sonst das Zeichen weiss auf Rot, einmal unter einer Sekunde bewegt (`mail_layout.SIGNET`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 rechts daneben **das Bild der Übergabe** (250 × 50, gleich hoch und gleich schräg wie das Zeichen, der Titel weiss **im Bild**, nie in
-Grossbuchstaben, je Sprache `uebergabe-<Nummer>-<Sprache>.png`; rechts ein rotes Ende mit dem Doppelpfeil aus dem X von INEXXIO; das ganze Bild ist der Link) · Betreff und Logos, Unterschrift und Bild
+Grossbuchstaben, je Sprache `uebergabe-<Nummer>-<Sprache>.png`; rechts ein kleines weisses Schild mit Pfeil in derselben Schräge, nicht rot; das ganze Bild ist der Link) · Betreff und Logos, Unterschrift und Bild
 rutschen am Handy untereinander · unter
 der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
