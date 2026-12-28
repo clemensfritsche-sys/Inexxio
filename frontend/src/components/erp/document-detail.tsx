@@ -256,7 +256,7 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
             doc.valid_until && <Quiet>Gültig bis {day(doc.valid_until)}. {doc.valid_until_problem}</Quiet>
           ) : (
             <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
-              info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
+              info={VALID_UNTIL}
               onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
           )}
         </Card>
@@ -264,6 +264,10 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
       </>} />
   );
 }
+
+/** Was «Gültig bis» heisst – im Entwurf und am Dokument derselbe Satz. */
+export const VALID_UNTIL = 'Der letzte Tag, an dem das Dokument gilt, etwa Ausweis, Zeugnis oder Vignette. '
+  + 'An einem Stück, einer Person oder einer Firma erinnert das ERP davor. Leer: ohne Ende.';
 
 /** **Vertraulich** – wer es sieht (das Schloss, `components/erp/lock`); ändern nur, wer es
  *  freigegeben hat, und der Admin (`may_lock`) – jede Änderung gilt sofort und steht im Log. */

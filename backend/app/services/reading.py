@@ -49,6 +49,7 @@ class Read(BaseModel):
     facts: list[Fact] = Field(description="Alle Angaben: Bezeichnung und Wert")
     requirement: Optional[int] = Field(description="Nummer der passenden Anforderung, sonst null")
     values: list[Fact] = Field(description="Die Felder der gewählten Anforderung, wie gedruckt")
+    valid_until: str = Field("", description="Bis wann das Papier gilt, wenn man es danach erneuern muss, sonst leer")
 
 
 SYSTEM = (
@@ -79,6 +80,7 @@ class Proposal:
     read: bool = False                 # hat die KI gelesen?
     values: dict = field(default_factory=dict)
     requirement: Optional[str] = None  # Schlüssel der gewählten Anforderung
+    valid_until: Optional[date] = None  # «gültig bis», nur ein Tag, der noch kommt
     problem: str = ""                  # warum die KI diese Datei nicht lesen kann
 
 
@@ -99,6 +101,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "dem Blatt stehen – " + "; ".join(f"«{f}»: {_bill_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
              "Veranlagungsverfügung der Einfuhr an uns als Importeurin (art «Veranlagungsverfügung Einfuhr»), "
              "nimm diese Bezeichnungen – " + "; ".join(f"«{f}»: {_help(f)}" for f in IMPORT_FIELDS) + ".",
+             "- valid_until: der letzte Tag, an dem das Papier gilt, als JJJJ-MM-TT – nur, wenn es ausdrücklich darauf steht und "
+             "man das Papier danach erneuern muss (Ausweis, Bewilligung, Zeugnis, Versicherungsnachweis, Prüfung, Vignette). Nie die "
+             "Gültigkeit einer Offerte oder eines Preises, nie eine Zahlungsfrist, nie eine Garantie. Sonst leer.",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
              "gib ihre Nummer an und lies jedes ihrer Felder ab, wie es dort beschrieben ist (label "
              "= der Name des Feldes). Sonst null und leere values."]
@@ -112,8 +117,19 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
 
 
 def _day(text: str) -> Optional[str]:
-    """Ein Datum, wie es gedruckt ist (2026-12-03 · 3.12.2026 · 03.12.26) → «03.12.2026»,
-    die Form, die das Feld der Maske nimmt. Was kein Datum ist, bleibt leer."""
+    """Ein Datum, wie es gedruckt ist → «03.12.2026», die Form, die das Feld der Maske nimmt."""
+    got = _date(text)
+    return clock.day(got) if got else None
+
+
+def _until(text: str) -> Optional[date]:
+    """«Gültig bis», wie gelesen – ein vergangener Tag ist kein Vorschlag (er wäre sofort eine Aufgabe)."""
+    got = _date(text)
+    return got if got and got >= clock.today() else None
+
+
+def _date(text: str) -> Optional[date]:
+    """Ein Datum, wie es gedruckt ist (2026-12-03 · 3.12.2026 · 03.12.26). Was keines ist, bleibt leer."""
     t = text.strip()
     m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
     found = (m.group(1), m.group(2), m.group(3)) if m else None
@@ -125,7 +141,7 @@ def _day(text: str) -> Optional[str]:
     if found is None:
         return None
     try:
-        return clock.day(date(int(found[0]), int(found[1]), int(found[2])))
+        return date(int(found[0]), int(found[1]), int(found[2]))
     except ValueError:
         return None
 
@@ -362,6 +378,7 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
         out.text = out.text or found.text[:20000]
         out.keywords = " ".join(dict.fromkeys(found.keywords_de + found.keywords_en))[:4000]
         out.facts = {f.label[:80]: f.value[:300] for f in found.facts[:80]}
+        out.valid_until = _until(found.valid_until)
     chosen = None
     if found is not None and found.requirement and 1 <= found.requirement <= len(reqs):
         chosen = reqs[found.requirement - 1]

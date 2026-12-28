@@ -183,6 +183,8 @@ class ProposalOut(BaseModel):
     #: Die Felder der gewählten Anforderung, wie abgelesen – das Modul füllt sich daraus vor.
     values: dict = {}
     requirement: Optional[str] = None
+    #: «Gültig bis», wie abgelesen – nur bei einem Papier, das man erneuern muss.
+    valid_until: Optional[date] = None
 
 
 class RequirementOut(BaseModel):

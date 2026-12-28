@@ -9105,6 +9105,11 @@ export interface components {
              * @description Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das Original.
              */
             translates?: number | null;
+            /**
+             * Valid Until
+             * @description Gültig bis: der letzte Tag, an dem es gilt (JJJJ-MM-TT), etwa bei Ausweis, Zeugnis, Versicherungsnachweis oder Vignette; an einem Stück, einer Person oder einer Firma erinnert das ERP davor. Leer = ohne Ende.
+             */
+            valid_until?: string | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -17569,6 +17574,8 @@ export interface components {
             };
             /** Requirement */
             requirement?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /** ProposedRef */
         ProposedRef: {

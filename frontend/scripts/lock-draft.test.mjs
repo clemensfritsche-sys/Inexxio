@@ -40,3 +40,10 @@ test('das Schloss eines Vorschlags: Liste und JSON-Text, nie still offen', () =>
   assert.equal(doc(undefined).viewers, null);
   assert.equal(doc('').viewers, null);
 });
+
+test('«Gültig bis» eines Vorschlags kommt im Entwurf an und fehlt nicht als «nicht übernommen»', () => {
+  const d = draftFrom({ id: 7, method: 'POST', path: '/api/v1/erp/documents',
+    body: { art: 'Vignette', name: '2027', valid_until: '2028-01-31' } });
+  assert.equal(d.values.valid_until, '2028-01-31');
+  assert.deepEqual(d.lost, []);
+});
