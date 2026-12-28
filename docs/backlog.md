@@ -82,8 +82,8 @@ gehört hierher, bis er behoben ist.
 - **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
 
 ## Ausserhalb des Codes
-- **Datenschutzerklärung, Ziffer 4:** die KI liest neue Mails, um Name, Telefon, Firma und Anschrift des Absenders vorzuschlagen (U120) –
-  ein Satz in allen vier Sprachen, freigegeben vom Inhaber, **bevor** U120 in die Produktion geht.
+- **Datenschutzerklärung vom 28.12.2026** (Ziffer 4, U120): in der Produktion gleich nach dem Release an der Gesellschaft übernehmen
+  («Aus Vorlage»); der Admin hat dafür eine Aufgabe.
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
   einschalten, dazu `refund.updated` und `refund.failed`; Zahlungsarten: TWINT an, unpassende aus.
 - Prod: Sicherung der Datenbank einmal zurückspielen (eingeschaltet: täglich, 14 Stück, 7 Tage auf die Minute; angesehen am 27.12.2026); Meldungen per Mail einrichten

@@ -17,4 +17,5 @@ die UID (sie würde einer bestehenden Firma eingetragen).
 **Dazu:** `new_address` an der Person (Firma und Geschäftsadresse in einem Schritt); eine «noreply»-Adresse, die einmal ein PDF
 schickte, bringt ihre Werbung nicht mehr herein.
 
-**Offen vor der Produktion:** ein Satz in der Datenschutzerklärung (Ziffer 4), in allen Sprachen, vom Inhaber freigegeben.
+**Datenschutzerklärung:** Fassung vom 28.12.2026, ein Absatz mehr in Ziffer 4, in vier Sprachen; den deutschen Wortlaut hat der Inhaber
+am 28.12.2026 freigegeben. Sie gilt erst, wenn ein Admin sie an der Gesellschaft übernimmt.
