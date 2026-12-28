@@ -205,8 +205,12 @@ def test_a_light_card_with_logos_that_read_in_every_mode():
         assert im.size == (3 * layout.HEAD_W, 3 * layout.HEAD_H), "dreifach: scharf am Handy"
         assert im.getpixel((0, 0))[3] == 0, f"{lang}: Ecken des Schilds"
         assert im.getpixel((im.width // 2, 3)) == (255, 255, 255, 255), f"{lang}: weiss und deckend"
-        ink = im.convert("L").point(lambda v: 255 if v < 80 else 0).crop((12, 12, im.width - 12, im.height - 12)).getbbox()
-        assert abs(12 + ink[2] - (im.width - 3 * layout.HEAD_EDGE)) <= 6, f"{lang}: endet auf der Kante des Textes"
+        assert im.getpixel((im.width - 1, im.height - 1))[3] == 0, f"{lang}: schräg wie das Zeichen"
+        flat = Image.new("RGBA", im.size, "white")
+        flat.alpha_composite(im)
+        ink = flat.convert("L").point(lambda v: 255 if v < 80 else 0).getbbox()
+        assert abs(ink[2] - (im.width - 3 * layout.HEAD_EDGE)) <= 6, f"{lang}: endet auf der Kante des Textes"
+        assert abs(ink[0] - 3 * layout.HEAD_EDGE) <= 6, f"{lang}: beginnt am Handy auf der Kante des Textes"
 
 
 def test_the_greeting_belongs_to_the_text_then_the_signature():
@@ -246,6 +250,7 @@ def test_the_head_is_one_line_subject_and_logos():
     img = re.search(r'<a [^>]*href="(http[^"]+)"[^>]*><img [^>]*>', top)
     alt = layout.head_alt("de")
     assert img and layout.HEAD["de"] in img[0] and f'alt="{alt}"' in img[0] and "ehemals HS Steiner" in alt
+    assert "Kranbau" in alt, "worum es geht, auch ohne Bilder"
     assert ">Danke für Ihre Anfrage</h1>" in top and "border-top" not in top
     assert "-dark.png" not in html and '<!--[if mso]><table role="presentation" width="600"' in html
 
@@ -258,8 +263,10 @@ def test_two_beside_each_other_stack_on_a_phone():
     widths = [int(w) for w in re.findall(r"display:inline-block;width:100%;max-width:(\d+)px", html)]
     assert widths == [layout.HEAD_W, layout.INNER + layout.HEAD_EDGE - layout.HEAD_W,
                       layout.INNER - layout.PROMO_W, layout.PROMO_W]
-    for part in re.findall(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", html):
-        assert "display:none" not in part
+    # Am schmalsten Handy (320 px: 12 px aussen, Haarlinie, Rand) ragt kein Bild über die Karte.
+    narrow = int(re.search(r"max-width:350px\)\{\.ix-pad\{padding-left:(\d+)px", html)[1])
+    inside = 320 - 24 - 2
+    assert layout.PROMO_W <= inside - 2 * narrow and layout.HEAD_W <= inside and layout.HEAD_EDGE <= narrow
     outlook = re.sub(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", r"\1", html)
     for tag in ("table", "tr", "td"):
         assert len(re.findall(rf"<{tag}[ >]", outlook)) == outlook.count(f"</{tag}>"), tag

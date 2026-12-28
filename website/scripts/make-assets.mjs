@@ -178,36 +178,42 @@ function logoSvg(source, viewBox, h) {
       .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet" width="${w}" height="${h}"`));
 }
 
-/** Die Logos rechts neben dem Betreff als EIN Bild je Sprache: INEXXIO, ein Strich, darüber klein «ehemals», HS Steiner.
- *  ►► Weiss und deckend in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder
- *  nicht – dort steht das Bild als weisses Schild mit Ecken, auf Weiss sieht man es nicht. ◄◄
+/** Die Logos rechts neben dem Betreff als EIN Bild je Sprache: INEXXIO, ein Strich, «ehemals» über HS Steiner, darunter die
+ *  Tätigkeiten in gewöhnlicher Schrift (die Wörter stehen im Titel des Logos mit Unterzeile, `generator/make_taglines.py`).
+ *  ►► Weiss und deckend in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder nicht – dort
+ *  steht das Bild als weisses Schild in der Schräge des Zeichens (Inhaber 28.12.2026), auf Weiss sieht man es nicht. ◄◄
  *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
 async function mailHead() {
   const former = readFileSync(logoFile('inexxio-horizontal-tagline-ehemals', SOURCE), 'utf8');
+  const w = 254, h = 65, edge = 20;
   for (const { code } of languages) {
     const word = plainIn(code, tFor(code, site.brand.formerly)).replace(/\s*HS Steiner\s*/, '');
+    const [, does] = /<title>INEXXIO – ([^<]+)<\/title>/.exec(readFileSync(logoFile('inexxio-horizontal-tagline', code), 'utf8'));
     const html = `<!doctype html><html><head><style>${base}
-      html, body { margin: 0; background: transparent; }
-      main { width: 247px; height: 46px; background: #FFFFFF; border-radius: 4px; display: flex; align-items: flex-end;
-        justify-content: space-between; padding: 0 8px 9px; }
-      svg { display: block; } i { width: 1px; height: 28px; background: #D0D2D6; }
-      small { display: block; font-size: 11px; line-height: 12px; margin-bottom: 3px; color: #5E6064; }
-    </style></head><body><main>${logoSvg(wordmark, '0 0 624.06 166.99', 24)}<i></i>
-      <div><small>${word}</small>${logoSvg(former, '329.6 211.6 702.2 80.1', 13)}</div></main></body></html>`;
-    const png = await mailShot(html, 247, 46);
+      html, body { margin: 0; background: transparent; } main { position: relative; width: ${w}px; height: ${h}px; }
+      svg { display: block; } main > svg { position: absolute; } div.in { position: absolute; left: ${edge}px; right: ${edge}px; top: 8px; }
+      .row { display: flex; align-items: flex-end; justify-content: space-between; } i { width: 1px; height: 26px; background: #D0D2D6; }
+      small { display: block; font-size: 11px; line-height: 11px; margin-bottom: 3px; color: #5E6064; }
+      p { margin-top: 7px; font-size: 12px; line-height: 15px; font-weight: 500; color: #44464A; white-space: nowrap; }
+    </style></head><body><main><svg width="${w}" height="${h}"><polygon points="${signetPoints(w, h)}" fill="#fff" stroke="#fff"
+      stroke-width="${2 * SIGNET.r}" stroke-linejoin="round"/></svg>
+      <div class="in"><div class="row">${logoSvg(wordmark, '0 0 624.06 166.99', 24)}<i></i>
+      <div><small>${word}</small>${logoSvg(former, '329.6 211.6 702.2 80.1', 12)}</div></div>
+      <p>${does.split(' | ').join(', ')}</p></div></main></body></html>`;
+    const png = await mailShot(html, w, h);
     const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
     const name = `logos-${code}-${hash}.png`;
     writeFileSync(resolve(MAIL, name), png);
-    console.log(`  mail/${name}, 247 × 46`);
+    console.log(`  mail/${name}, ${w} × ${h}`);
   }
 }
 
 /** Die Schräge als Fläche mit runden Ecken: um r eingezogen, mit runder Kante der Breite 2r nachgezogen.
  *  Dieselbe Form schneidet `backend/app/services/portrait.py` aus dem Foto einer Person. */
 const SIGNET = { n: 50, slant: 13.3, r: 3 };
-function signetPoints(w = SIGNET.n) {
+function signetPoints(w = SIGNET.n, h = SIGNET.n) {
   const { n, slant, r } = SIGNET;
-  const a = r, b = n - r, right = w - r, s = slant - 0.6 * r;
+  const a = r, b = h - r, right = w - r, s = (slant * h) / n - 0.6 * r;
   return [[a + s, a], [right, a], [right - s, b], [a, b]].map((p) => p.map((v) => v.toFixed(2)).join(',')).join(' ');
 }
 

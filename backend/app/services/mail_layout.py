@@ -25,7 +25,7 @@ Die übrigen Regeln:
   **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild in der Schräge,
   daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
 * **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links die Überschrift (= Betreff), rechts EIN Bild mit
-  INEXXIO und «ehemals HS Steiner». Keine Linie darunter.
+  INEXXIO, «ehemals HS Steiner» und den Tätigkeiten. Keine Linie darunter.
 * **Leicht** (Richtung E): eine weisse Karte mit 4 px Radius und Haarlinie auf hellem Grau,
   kein Kasten im Kasten.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
@@ -59,16 +59,17 @@ from ..domain.words import joined
 
 BRAND = "INEXXIO"
 #: ►► **Die Logos neben dem Betreff sind EIN Bild** (Inhaber 28.12.2026): INEXXIO, ein Strich, «ehemals» und
-#: HS Steiner, je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
-#: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – dort steht es als weisses Schild, die Logos bleiben
-#: lesbar. Rundum 8 px weiss; der Rand rechts ist darum 8 px schmaler, und die Logos enden auf der Kante des Textes.
+#: HS Steiner, darunter «Kranbau, Fahrzeugbau, Service», je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
+#: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – dort steht es als weisses Schild in der Schräge des
+#: Zeichens, die Logos bleiben lesbar. Links und rechts 20 px (``HEAD_EDGE``) für die Schräge; der Rand der Karte ist
+#: darum so viel schmaler, und die Logos enden auf der Kante des Textes.
 #: ◄◄ Ältere Bilder (``briefkopf``, ``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = {"de": "/mail/logos-de-d7381435.png", "fr": "/mail/logos-fr-f5c095c6.png",
-        "en": "/mail/logos-en-e132ca7d.png", "it": "/mail/logos-it-c1a61ffb.png"}
-HEAD_W, HEAD_H, HEAD_EDGE = 247, 46, 8
+HEAD = {"de": "/mail/logos-de-15ec587e.png", "fr": "/mail/logos-fr-00a3e234.png",
+        "en": "/mail/logos-en-670939a8.png", "it": "/mail/logos-it-3e387c1e.png"}
+HEAD_W, HEAD_H, HEAD_EDGE = 254, 65, 20
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -416,8 +417,11 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-top{padding-right:16px!important}'
-         '.ix-logos{margin:0 0 4px -8px!important}.ix-side{padding-top:16px!important}}'
+         'padding-right:24px!important}.ix-top{padding-right:0!important}'
+         f'.ix-logos{{margin:0 0 2px -{HEAD_EDGE}px!important}}.ix-side{{padding-top:16px!important}}}}'
+         # Sehr schmal (320 px): der Rand gibt nach, sonst wäre das Bild der Übergabe 4 px zu breit.
+         '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}'
+         '.ix-top{padding-right:0!important}}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
          '.ix-ink{color:#EDEBE7!important}.ix-t2{color:#C4C0BA!important}'
@@ -430,19 +434,19 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
 def head_alt(lang: str) -> str:
     """Was die Logos sagen – wo ein Programm keine Bilder zeigt."""
     with tongue.speaking(lang):
-        return say("INEXXIO – ehemals HS Steiner")
+        return say("INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner")
 
 
 def _head(subject: str, base: str, lang: str) -> str:
     """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts leicht die Logos – am Handy die
     Logos darüber. Ein Klick auf sie führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:10px 0 18px;font-family:{DISPLAY};'
+    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:8px 0 18px;font-family:{DISPLAY};'
              f'font-size:{TITLE_SIZE}px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
     logos = (f'<a class="ix-t3" href="{escape(base)}"{NEW} style="display:block;font-family:{FONT};font-size:{SMALL}px;'
              f'line-height:16px;color:{TEXT_3};text-decoration:none"><img class="ix-logos" src="{base}{HEAD[tongue.of(lang)]}" '
              f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;'
-             f'width:{HEAD_W}px;height:{HEAD_H}px;border:0"></a>')
+             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 12px;border:0"></a>')
     return (f'<tr><td class="ix-pad ix-top" style="padding:24px {PAD - HEAD_EDGE}px 0 {PAD}px">'
             f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True)}</td></tr>')
 
