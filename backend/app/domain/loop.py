@@ -30,6 +30,9 @@ LAST = 8
 #: ►► **Die Reserve in Arbeitstagen** (eine Woche; Entscheid des Inhabers 22.12.2026) – der nächste Auftrag entsteht so
 #: viel früher, als er üblicherweise dauert. Die EINE Stelle, an der sie steht. ◄◄
 RESERVE = 5
+#: ►► **Ohne Erfahrung** entsteht der nächste Auftrag so viele Tage vor dem Termin (Inhaber 28.12.2026) – nie vor dem
+#: Termin davor. Die Inventur vom Dezember steht sonst schon im Januar da. ◄◄
+EARLY = 30
 #: So weit schaut «Ware fehlt» voraus (Tage) – weiter vorn liegt keine Lieferzeit.
 AHEAD = 400
 #: Ab so vielen Tagen vor dem Ende einer Miete ist die Rückgabe zu vereinbaren.
@@ -114,18 +117,24 @@ def workdays(first: date, last: date, works: Callable[[date], bool]) -> int:
 
 # ─── Regeln ─────────────────────────────────────────────────────────────────────────────────────────
 
+def empty(content: dict[str, Any]) -> bool:
+    """Eine Vorlage ohne Schritte, Stücke und Rechnung: ihr Auftrag wäre sofort erledigt."""
+    return tpl.billing(content) == tpl.NONE and not tpl.steps(content) and tpl.start_pieces(content) == "none"
+
+
 def start_problem(content: dict[str, Any], *, lines: int, rent: bool, every: str, due_days: int,
                   first: Optional[date], until: Optional[date]) -> Optional[tuple[str, str]]:
     """►► **Warum ein Auftrag sich nicht wiederholen kann** – (Feld, Satz) oder ``None``. ◄◄"""
     how = tpl.billing(content)
-    if how == tpl.NONE:
-        return "every", ("Die Vorlage verrechnet nichts – dafür gibt es die Frist: ein Dokument mit «gültig bis» "
-                         "am Ding erinnert rechtzeitig.")
+    if empty(content):
+        return "every", "Die Vorlage hat weder Schritte noch Stücke noch eine Rechnung – es gäbe nichts zu tun."
+    if rent and how == tpl.NONE:
+        return "every", "Die Vorlage verrechnet nichts – eine Miete braucht eine Vorlage mit Rechnung."
     if how == tpl.DEPOSIT:
         return "every", "Mit Anzahlung wiederholt sich ein Auftrag nicht – eine Vorlage ohne Anzahlung wählen."
     if tpl.start_pieces(content) == "from":
         return "every", "Ein Auftrag, der mit einem Ausbau beginnt, wiederholt sich nicht."
-    if not lines:
+    if not lines and how != tpl.NONE:
         return "every", "Der Auftrag hat keine Position – zuerst sagen, was geliefert oder vermietet wird und was es kostet."
     if first is None:
         return "first_on", "«Miete ab» fehlt." if rent else "Der erste Termin fehlt."

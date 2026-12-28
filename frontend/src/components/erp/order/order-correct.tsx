@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlarmClock, Ban, Bell, BellOff, CircleCheck, Clock, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
@@ -335,6 +335,9 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht storniert.');
   const mail = useOfferPaper(order);
+  // Der erste Auftrag trägt die Kette: mit ihm endet sie (`services/loops.chains`).
+  const loop = useQuery({ queryKey: qk.orderLoop(order.object_id), meta: { what: 'Wiederholung' },
+    queryFn: ({ signal }) => api.orderLoop(order.object_id, { signal }) }).data;
   const body: CancelIn = { reason: reason.trim(),
     fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
       tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null,
@@ -361,9 +364,16 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   };
   return (
     <div style={FORM}>
+      {loop?.root === order.object_id && !loop.ended && (
+        <span role="note" style={{ fontSize: 13, color: 'var(--warning)' }}>
+          Das ist der erste Auftrag der Wiederholung: mit ihm endet sie ganz. Schon angelegte Aufträge bleiben.
+        </span>
+      )}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={200} required autoFocus
         info="Intern – auf den Gutschriften steht «Storno»." error={at('reason')} />
-      <div style={{ maxWidth: 360 }}><Segmented value={withFee} onChange={setWithFee} options={FEE} /></div>
+      {(money.billing !== 'none' || money.invoices.length > 0) && (
+        <div style={{ maxWidth: 360 }}><Segmented value={withFee} onChange={setWithFee} options={FEE} /></div>
+      )}
       {withFee === 'fee' && (
         <>
           <div style={GRID}>
@@ -396,7 +406,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
       )}
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
         <PaperButtons word={PAPER_WORDS.cancel} busy={busy} onBack={onDone} halt={withFee === 'fee' ? unpaidHalt(money) : null}
-          send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
+          send="Stornieren und senden" issue={papered ? 'Ohne Mail stornieren' : 'Stornieren'} sure="Endgültig stornieren"
           onMail={papered && mail ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
       {!reason.trim() && <div><BackButton onClick={onDone} /></div>}

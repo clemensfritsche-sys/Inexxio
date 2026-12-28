@@ -62,6 +62,13 @@ def live_of(db: Session, order: Order) -> dict[Optional[int], dfin.Done]:
     return dfin.live(_as_rows(rows_of(db, order)))
 
 
+def worked_on(db: Session, order: Order) -> list[Piece]:
+    """►► **Die Stücke, um die es in diesem Auftrag geht** – die noch darin stecken und die er abgeschlossen hat. ◄◄"""
+    held = pieces.of_order(db, order)
+    done = {i for i in live_of(db, order) if i is not None} - {p.id for p in held}
+    return held + (db.query(Piece).filter(Piece.id.in_(done)).order_by(Piece.id).all() if done else [])
+
+
 def went_out(db: Session, order: Order) -> bool:
     """Ging aus diesem Auftrag je etwas an den Kunden (nicht zurückgenommen im Sinn von «rückgängig»)? Auch, wenn das Stück
     später zurückkam."""

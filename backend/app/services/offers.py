@@ -215,7 +215,7 @@ def offer_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Opti
     if order.loop_order_id is not None:
         root = db.get(Order, order.loop_order_id)
         return (f"Der Auftrag {nr} gehört zur Wiederholung von {objects.obj_nr(root.object_id)} – eine Offerte gibt es "
-                "nur dort, hier nur die Rechnung.")
+                "nur dort.")
     if acceptance_of(db, voucher) is not None:
         return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; ein Nachtrag ist ein neuer Auftrag."
     if beleg.billed(db, voucher):

@@ -30,7 +30,7 @@ def read_loop(object_id: int, db: Session = DB, _: UserProfile = Depends(require
 
 @router.post("/orders/{object_id}/loop", response_model=LoopOut, status_code=201)
 def start_loop(object_id: int, body: LoopIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Einen Auftrag wiederholen (Lieferabo, Wartung; mit einer Position «Vermietung» ein Mietvertrag)."""
+    """Einen Auftrag wiederholen (Lieferabo, Wartung, eigene Arbeit ohne Rechnung; mit einer Position «Vermietung» ein Mietvertrag)."""
     order = orders.get(db, object_id)
     loops.start(db, actor, order, every=body.every, first=body.first_on, until=body.until)
     return _view(db, order)

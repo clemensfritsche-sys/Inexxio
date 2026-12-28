@@ -82,7 +82,7 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | 35 | **Rechnungsart** | Anzahlung · Teil · Schluss · Gutschrift (ganz oder teilweise). |
 | 36 | **Geldereignis** | Jede Geldtatsache in einer festen Form mit Steuercode, Kurs und Journalnummer. |
 | 37 | **Journal** | Lückenlose Nummer je eigener Gesellschaft auf jedem Geldereignis, mit Buchungsperiode und Periodensperre. |
-| 38 | **Wiederholung** | Ein Auftrag mit vereinbartem Geld legt seinen Nachfolger im Takt selbst an (Lieferabo, Miete, Wartungsvertrag). |
+| 38 | **Wiederholung** | Ein Auftrag legt seinen Nachfolger im Takt selbst an (Lieferabo, Miete, Wartungsvertrag, eigene Arbeit wie die Reinigung). |
 | 39 | **Mietvertrag** | Ein Stück (Artikel «Miete … (Monat)»), das das Mietgerät hält und monatlich verrechnet wird. |
 | 40 | **Tor** | Code-Wort für eine Sperre vor dem Unumkehrbaren; in der Oberfläche heisst es nie so (dort: Schloss mit Satz). |
 

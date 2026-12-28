@@ -156,7 +156,7 @@ class OrderLoop(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
     every: Mapped[str] = mapped_column(String(8), nullable=False)
-    #: Der Termin, den die Wurzel selbst abdeckt («Erste Lieferung am» bzw. «Miete ab»).
+    #: Der Termin, den die Wurzel selbst abdeckt («Erster Termin am» bzw. «Miete ab»).
     first_on: Mapped[date] = mapped_column(Date, nullable=False)
     #: Das Ende – leer: bis auf Widerruf.
     until: Mapped[Optional[date]] = mapped_column(Date)

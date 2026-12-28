@@ -114,7 +114,10 @@ test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
 const realField = ({ '@/components/form/field': _f, ...rest }) => rest;
 
 test('Abo: der Knopf nennt den Termin, den er auslässt, und was danach kommt; vor dem Ende heisst es «Früher kündigen»', async () => {
-  const { OrderLoop } = await load('components/erp/order/order-loop.tsx', realField({ ...stubs, '@/components/erp/detail-frame': `${stubs['@/components/erp/detail-frame']} export const ReadField = () => null;` }));
+  const { OrderLoop } = await load('components/erp/order/order-loop.tsx', realField({ ...stubs, '@/components/erp/detail-frame': `${stubs['@/components/erp/detail-frame']} export const ReadField = () => null;`,
+    '@/components/erp/order/order-money': `export const ORDER_MONEY_PART = 'geld'; export const useOrderMoney = () => ({ may_cancel: true });`,
+    './order-money': `export const ORDER_MONEY_PART = 'geld'; export const useOrderMoney = () => ({ may_cancel: true });`,
+    './order-form': 'export const openMoneyForm = () => {};' }));
   const loop = { root: 1, rent: false, every: 'month', first_on: '2027-01-01', until: null, ended: false, missed: 0, stop: null,
     next: { on: '2027-05-01', missed: false, waiting: false, sentence: 'Der nächste entsteht am 20.04.2027.' }, later: ['2027-06-01', '2027-07-01'], rows: [], ends: [] };
   const shown = (more) => { globalThis.answers = { orderLoop: { ...loop, ...more } }; return text(OrderLoop, { order: { object_id: 1 } }); };
@@ -124,6 +127,9 @@ test('Abo: der Knopf nennt den Termin, den er auslässt, und was danach kommt; v
   assert.match(shown({ until: '2027-12-31' }), /Früher kündigen/);
   assert.doesNotMatch(shown({ next: null, until: '2027-04-30', later: [] }), /ündigen/, 'kommt nichts mehr, gibt es nichts zu kündigen');
   assert.match(shown({ rent: true, ends: ['2027-05-31'] }), / Kündigen/);
+  const row = (state) => ({ rows: [{ on: '2027-04-01', order: 1, state }] });
+  assert.match(shown(row('open')), /Diesen Auftrag stornieren/, 'der Auftrag ist schon da – absagen heisst stornieren');
+  assert.doesNotMatch(shown(row('done')), /Diesen Auftrag stornieren/);
 });
 
 test('Weglassen: wer es verlangte, zieht es zurück; wer bestätigen dürfte, lehnt ab; zurückgenommen steht es mit Grund da', async () => {

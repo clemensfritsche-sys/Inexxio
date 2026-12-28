@@ -17,13 +17,16 @@ Stand 22.12.2026, gebaut. Grundlage: Zielbild Fassung 9 (6.5, 6.6, R73–R76), B
 - Beginnen vor der Zusage: die Offerte nennt die Wiederholung, **die Zusage der Wurzel trägt die Kette**.
 - Kündigen zum Datum (R76) mit Grund; was angelegt ist, bleibt. Auslassen eines Termins mit Grund.
 
+- Auch ohne Rechnung und Position (eigene Arbeit). Jeder Termin ist geschuldet: ein offener Auftrag hält den nächsten nicht
+  auf, abgesagt wird mit Grund (Inhaber 28.12.2026).
+
 ## 3 Wann entsteht der nächste Auftrag
 - Z = zweitlängster der letzten 8 Läufe, bei ein bis zwei Läufen der längste.
 - Lauf = Arbeitstage vom ersten «Nehmen» (sonst erstem «erledigt») bis zum letzten Schluss, beide Tage zählen.
   Nie ab dem Anlegen, sonst schaukelt es sich auf.
 - S = der (Z + Reserve)-te Arbeitstag vor dem Termin, nie vor dem Termin des Vorgängers.
 - Arbeitstag: Mo–Fr ohne Feiertag, an dem jede nötige Fähigkeit da ist.
-- Ohne Lauf: S = Termin des Vorgängers. Ohne Schritte und Stücke: S = Termin.
+- Ohne Lauf: S = 30 Tage vor dem Termin, nie vor dem Termin des Vorgängers (Inhaber 28.12.2026). Ohne Schritte und Stücke: S = Termin.
 - **Reserve = 5 Arbeitstage** (`domain/loop.RESERVE`). Herkunft: Vorschlag aus der Frage an den Inhaber, von ihm so
   bestätigt. Die Expertenrunde hatte **keine** Reserve vorgesehen.
 - Fehlt Ware, wartet der Auftrag; «Jetzt anlegen» geht immer. Nach einem Halt entsteht nichts von selbst nach: die

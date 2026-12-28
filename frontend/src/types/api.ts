@@ -5692,7 +5692,7 @@ export interface paths {
         put?: never;
         /**
          * Start Loop
-         * @description Einen Auftrag wiederholen (Lieferabo, Wartung; mit einer Position «Vermietung» ein Mietvertrag).
+         * @description Einen Auftrag wiederholen (Lieferabo, Wartung, eigene Arbeit ohne Rechnung; mit einer Position «Vermietung» ein Mietvertrag).
          */
         post: operations["start_loop_api_v1_erp_orders__object_id__loop_post"];
         delete?: never;
@@ -9256,7 +9256,8 @@ export interface components {
         /**
          * CancelIn
          * @description **Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung
-         *     «Stornogebühr»; nicht zurückzunehmen.
+         *     «Stornogebühr»; nicht zurückzunehmen. Der erste Auftrag einer Wiederholung beendet mit seinem Storno die ganze
+         *     Wiederholung; schon angelegte Aufträge bleiben.
          */
         CancelIn: {
             /**
@@ -13892,7 +13893,8 @@ export interface components {
         };
         /**
          * LoopIn
-         * @description **Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag.
+         * @description **Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag, auch wenn der vorige noch offen ist.
+         *     Geht auch ohne Rechnung und Position (Vorlage «Keine Rechnung»): Reinigung, Inventur, eigene Wartung.
          *     Mit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag.
          */
         LoopIn: {
@@ -13904,7 +13906,7 @@ export interface components {
             /**
              * First On
              * Format: date
-             * @description Der erste Termin: «Erste Lieferung am» bzw. «Miete ab».
+             * @description Der erste Termin: «Erster Termin am» bzw. «Miete ab».
              */
             first_on: string;
             /**
@@ -13924,7 +13926,7 @@ export interface components {
             /**
              * Create On
              * Format: date
-             * @description Wann er entsteht (gelernt, `services/leadtime`).
+             * @description Wann er entsteht: so früh, wie es üblicherweise dauert; ohne Erfahrung höchstens 30 Tage vorher.
              */
             create_on: string;
             /**
@@ -13934,7 +13936,7 @@ export interface components {
             sentence: string;
             /**
              * Missed
-             * @description Ein Mensch entscheidet: nachliefern oder auslassen.
+             * @description Ein Mensch entscheidet: nachholen oder auslassen.
              */
             missed: boolean;
             /**
@@ -14076,7 +14078,7 @@ export interface components {
             invoice?: string | null;
             /**
              * Reason
-             * @description Warum ausgelassen.
+             * @description Warum ausgelassen oder storniert.
              */
             reason?: string | null;
         };
