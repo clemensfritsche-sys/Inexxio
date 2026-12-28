@@ -70,6 +70,8 @@ BRAND = "INEXXIO"
 HEAD = {"de": "/mail/logos-de-a716eaec.png", "fr": "/mail/logos-fr-298b9b6e.png",
         "en": "/mail/logos-en-836ff3a9.png", "it": "/mail/logos-it-4170d4ae.png"}
 HEAD_W, HEAD_H, HEAD_EDGE = 254, 65, 20
+#: Was unter Betreff und Logos frei bleibt – bei beiden gleich, sonst stünde der Betreff nicht in der Mitte der Logos.
+HEAD_GAP = 10
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -374,15 +376,16 @@ def _avatar(signer: Optional[Signer]) -> str:
             f'width:{w}px;height:{w}px;border:0">')
 
 
-def _pair(left: str, left_w: int, right: str, right_w: int, *, right_first: bool = False) -> str:
+def _pair(left: str, left_w: int, right: str, right_w: int, *, right_first: bool = False,
+          valign: str = "top") -> str:
     """►► **Zwei nebeneinander, am Handy untereinander** – ohne Media Query, die nicht jedes Programm liest: zwei
     Blöcke mit fester Höchstbreite, der zweite rutscht darunter, sobald beide nicht mehr passen. ``right_first``: dann
-    steht der rechte oben (``dir`` dreht nur die Reihenfolge). Outlook am Computer bekommt eine feste Tabelle. ◄◄"""
+    steht der rechte oben (``dir`` dreht nur die Reihenfolge). ``valign``: wie sie nebeneinander stehen. Outlook am Computer bekommt eine feste Tabelle. ◄◄"""
     turn = ' dir="rtl"' if right_first else ""
     cells = [(left, left_w), (right, right_w)][::-1 if right_first else 1]
     blocks = "<!--[if mso]></td><![endif]-->".join(
-        f'<!--[if mso]><td width="{w}" valign="top"><![endif]-->'
-        f'<div dir="ltr" style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
+        f'<!--[if mso]><td width="{w}" valign="{valign}"><![endif]-->'
+        f'<div dir="ltr" style="display:inline-block;width:100%;max-width:{w}px;vertical-align:{valign};text-align:left">'
         f'{part}</div>' for part, w in cells)
     return (f'<div{turn} style="font-size:0;text-align:left">'
             f'<!--[if mso]><table role="presentation"{turn} width="{left_w + right_w}" cellpadding="0" cellspacing="0"><tr>'
@@ -438,7 +441,7 @@ _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
          'padding-right:24px!important}.ix-top{padding-right:0!important}'
-         f'.ix-logos{{margin:0 0 2px -{HEAD_EDGE}px!important}}.ix-side{{padding-top:16px!important}}}}'
+         f'.ix-logos{{margin:0 0 10px -{HEAD_EDGE}px!important}}.ix-h1{{padding-bottom:18px!important}}.ix-side{{padding-top:16px!important}}}}'
          # Sehr schmal (320 px): der Rand gibt nach, sonst wäre das Bild der Übergabe 4 px zu breit.
          '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}'
          '.ix-top{padding-right:0!important}}'
@@ -465,17 +468,17 @@ def head_alt(lang: str) -> str:
 
 
 def _head(subject: str, base: str, lang: str) -> str:
-    """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts leicht die Logos – am Handy die
-    Logos darüber. Ein Klick auf sie führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:8px 0 18px;font-family:{DISPLAY};'
+    """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts leicht die Logos, der Betreff
+    auf ihrer Mitte, ob eine oder zwei Zeilen – am Handy die Logos darüber. Ein Klick auf sie führt auf die Website (Inhaber 10.12.2026). ◄◄"""
+    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:0 0 {HEAD_GAP}px;font-family:{DISPLAY};'
              f'font-size:{TITLE_SIZE}px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
     logos = (f'<a class="ix-t3" href="{escape(base)}"{NEW} style="display:block;font-family:{FONT};font-size:{SMALL}px;'
              f'line-height:16px;color:{TEXT_3};text-decoration:none"><img class="ix-logos" src="{base}{HEAD[tongue.of(lang)]}" '
              f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;'
-             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 20px;border:0"></a>')
+             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 {HEAD_GAP}px;border:0"></a>')
     return (f'<tr><td class="ix-pad ix-top" style="padding:24px {PAD - HEAD_EDGE}px 0 {PAD}px">'
-            f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True)}</td></tr>')
+            f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True, valign="middle")}</td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:

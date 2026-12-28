@@ -242,6 +242,17 @@ def test_a_light_card_with_logos_that_read_in_every_mode():
         assert abs(ink[0] - 3 * layout.HEAD_EDGE) <= 6, f"{lang}: beginnt am Handy auf der Kante des Textes"
 
 
+def test_the_subject_stands_on_the_middle_of_the_logos():
+    """►► Ob eine oder zwei Zeilen: der Betreff steht auf der Mitte der Logos (Inhaber 28.12.2026). ◄◄ Bug-Form: er stand
+    oben, ein kurzer hing 54 px über der Anrede. Darunter bleibt bei beiden gleich viel frei, sonst stimmt die Mitte nicht."""
+    html = layout.compose("Offerte 100000417", "Guten Tag", FIRM, LEA).html
+    head = html.split("ix-top\"", 1)[1].split("<!--inhalt-->", 1)[0]
+    assert head.count("vertical-align:middle") == 2 and "vertical-align:top" not in head
+    assert head.count('valign="middle"') == 2, "Outlook am Computer liest die Zelle"
+    assert f"padding:0 0 {layout.HEAD_GAP}px;" in head and f"margin:0 0 {layout.HEAD_GAP}px;" in head
+    assert "vertical-align:middle" not in html.split("<!--/inhalt-->", 1)[1], "die Unterschrift bleibt oben bündig"
+
+
 def test_the_greeting_belongs_to_the_text_then_the_signature():
     """►►► **Wie ein Brief** (Inhaber 28.11.2026): der Gruss steht in der Schrift des Textes,
     gleich darunter die Unterschrift – **ohne Strich** (Inhaber 07.12.2026); daneben
