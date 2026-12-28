@@ -203,7 +203,7 @@ MEMORY_PER_RUN = 20
 def _ai(db, deadline: float) -> dict[str, int]:
     """**Die KI im Takt** (Phase 5): Gespräche nachholen, auf die sie nicht antwortete · die
     Seiten gescannter PDF abschreiben
-    (``pages``) · fehlende Bedeutungs-Zahlen (Notizen, Dokumente – «im Wissen
+    (``pages``) · was eine Mail über ihren Absender sagt, als Vorschlag (``sender_read``) · fehlende Bedeutungs-Zahlen (Notizen, Dokumente – «im Wissen
     suchen»; braucht nur Vertex). Jeder Schritt speichert für
     sich – ein Ausfall der KI nimmt das Getane nicht zurück."""
     import time as _t
@@ -221,6 +221,9 @@ def _ai_steps(db, deadline: float) -> dict[str, int]:
     if ai.available(db) and _t.monotonic() < deadline:
         from . import pages
         done["pages"] = pages.catch_up(db, deadline)
+    if ai.available(db) and _t.monotonic() < deadline:
+        from . import sender_read
+        done["senders"] = sender_read.run(db, deadline)
     if _t.monotonic() < deadline:          # Bedeutungs-Zahlen brauchen nur Vertex
         done["remembered"] = memory.catch_up(db, deadline, MEMORY_PER_RUN)
     return {k: v for k, v in done.items() if v}

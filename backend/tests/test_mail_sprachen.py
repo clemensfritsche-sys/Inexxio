@@ -39,7 +39,7 @@ def _mail(db, staff, to, **kw):
 
 @pytest.mark.parametrize("lang", tongue.LANGUAGES)
 def test_head_button_and_closing_follow_the_recipient(db, lang):
-    """Bug-Form: der Knopf «Brief ansehen» und der deutsche Briefkopf in einer französischen Mail. Vorschau = Versand,
+    """Bug-Form: der Knopf «Brief ansehen» und das deutsche «ehemals» in einer französischen Mail. Vorschau = Versand,
     und der Nur-Text-Teil trägt denselben Gruss."""
     staff = senden._staff(db)
     to = _speaking(db, lang)
@@ -51,7 +51,7 @@ def test_head_button_and_closing_follow_the_recipient(db, lang):
     msg = communication.create(db, data, staff)
     head, button, closing, _ = SAYS[lang]
     for html in (shown, msg.html):
-        assert f'<html lang="{lang}"' in html and mail_layout.HEAD[lang] in html
+        assert f'<html lang="{lang}"' in html and mail_layout.FORMER[lang] in html
         assert head in html and button in html and closing in html
         for other in set(SAYS) - {lang}:
             assert SAYS[other][1] not in html and SAYS[other][2] not in html
@@ -126,10 +126,10 @@ def test_every_sentence_of_the_confirmation_stands_in_every_language():
     assert money.REFUND in payments.CONFIRMABLE
 
 
-def test_every_language_has_its_own_head_image():
+def test_every_language_has_its_own_logo_image():
     folder = Path(__file__).resolve().parents[2] / "frontend/public"
-    assert set(mail_layout.HEAD) == set(tongue.LANGUAGES) and len(set(mail_layout.HEAD.values())) == 4
-    assert all((folder / path.lstrip("/")).is_file() for path in mail_layout.HEAD.values())
+    assert set(mail_layout.FORMER) == set(tongue.LANGUAGES) and len(set(mail_layout.FORMER.values())) == 4
+    assert all((folder / path.lstrip("/")).is_file() for path in mail_layout.FORMER.values())
 
 
 @pytest.mark.parametrize("closing", ["Beste Grüsse", "Meilleures salutations de Rorbas", "Cordiali saluti", "Kind regards", "Salutations"])

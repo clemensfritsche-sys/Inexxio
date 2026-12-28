@@ -39,7 +39,7 @@ from ..core import locks, outside
 from ..core.actor import act
 from ..core.database import AMBIENT, SessionLocal
 from ..models import StaffFact, UserProfile
-from . import log, objects
+from . import log, objects, viewers as lock
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import communication as dc
 from ..domain import policy
@@ -639,7 +639,7 @@ def dumps(body: Any) -> str:
 # Der vorbereitete Handgriff – Ereignisse im Log
 # ---------------------------------------------------------------------------
 #
-# ``handgriff``          am Datensatz, den er betrifft: {talk · oder mcp, method, path, body,
+# ``handgriff``          am Datensatz, den er betrifft: {talk · mcp · oder message, method, path, body,
 #                        line} – vorbereitet, der Probelauf gelang (oder es fehlen Werte)
 # ``handgriff.changed``  {handgriff, body, line, …}: neu gefasst – dieselbe Nummer, die jüngste Fassung gilt
 # ``handgriff.done``     {handgriff, result?}: ausgeführt – eindeutig je Handgriff
@@ -660,6 +660,15 @@ class Handgriff:
     withdrawn: bool = False
     #: Welche Fassung gilt (die Log-Id der jüngsten Änderung, 0 = die erste) – übernommen wird nur, was jemand sah.
     rev: int = 0
+    #: Aus einer Mail (``sender_read``): ihre Personen und ihr Schloss (``None``, ``None`` = alle) – ``gone``, wenn es sie nicht mehr gibt.
+    personal: Optional[list[int]] = None
+    viewers: Optional[list[int]] = None
+    gone: bool = False
+
+    @property
+    def message(self) -> Optional[int]:
+        """Die Mail, aus der er kam. (Der erste Anlauf schrieb ``mail``: jene Vorschläge bleiben verborgen.)"""
+        return self.payload.get("message")
 
     @property
     def talk(self) -> Optional[int]:
@@ -683,14 +692,18 @@ OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event = 'handgriff.done'
                      AND (x.payload ->> 'handgriff')::bigint = h.id)
          AND NOT EXISTS (SELECT 1 FROM log y WHERE y.event = 'handgriff.dropped'
                      AND (y.payload ->> 'handgriff')::bigint = h.id)"""
+#: Aus einer Mail: ihn sieht, wer sie sieht (``viewers.sql`` für ``m``).
+_FROM_MAIL_SQL = """EXISTS (SELECT 1 FROM messages m WHERE m.id = (h.payload ->> 'message')::bigint AND m.is_active AND {sees})"""
 PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
 #: Die jüngste Fassung eines Vorschlags liegt über der ersten (``ix_log_handgriff_changed``).
 _LOAD = text("""
 SELECT h.id, h.at, coalesce(c.object_id, h.object_id) AS object_id, h.actor_id, h.payload || coalesce(c.payload - 'handgriff', '{}'::jsonb) AS payload,
        d.payload AS done, coalesce(c.id, 0) AS rev,
        (SELECT x.payload ->> 'by' FROM log x WHERE x.event = 'handgriff.dropped'
-         AND (x.payload ->> 'handgriff')::bigint = h.id LIMIT 1) AS dropped_by
+         AND (x.payload ->> 'handgriff')::bigint = h.id LIMIT 1) AS dropped_by,
+       m.personal, m.viewers, m.is_active IS NOT TRUE AS gone
   FROM log h
+  LEFT JOIN messages m ON m.id = (h.payload ->> 'message')::bigint
   LEFT JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
   LEFT JOIN LATERAL (SELECT x.id, x.object_id, x.payload FROM log x WHERE x.event = 'handgriff.changed'
                         AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1) c ON true
@@ -702,7 +715,7 @@ def load(db: Session, ids: list[int]) -> list[Handgriff]:
     if not ids:
         return []
     return [Handgriff(r.id, r.at, r.object_id, r.actor_id, r.payload or {}, r.done,
-                      r.dropped_by is not None, r.dropped_by == "ai", r.rev)
+                      r.dropped_by is not None, r.dropped_by == "ai", r.rev, r.personal, r.viewers, r.gone)
             for r in db.execute(_LOAD, {"ids": list(ids)})]
 
 
@@ -715,8 +728,10 @@ def get(db: Session, hid: int) -> Handgriff:
 
 def may(h: Handgriff, viewer: UserProfile) -> bool:
     """►►► **Wer einen Handgriff sieht und entscheidet**: aus einem Gespräch nur, wer es führt
-    (und der Admin) – ein Gespräch ist privat, ebenso was ihr Claude vorbereitet (MCP). Einen
-    anderen Vorschlag gibt es nicht. ◄◄◄"""
+    (und der Admin) – ein Gespräch ist privat, ebenso was ihr Claude vorbereitet (MCP); aus einer
+    Mail genau, wer die Mail sieht. Einen anderen Vorschlag gibt es nicht. ◄◄◄"""
+    if h.message is not None:
+        return not h.gone and policy.is_staff(viewer) and lock.sees_message(viewer, h)
     return h.private and policy.may(viewer, "private", h.actor_id)
 
 
@@ -848,7 +863,7 @@ def _tried(db: Session, person: UserProfile, method: str, path: str, body: Any, 
 
 
 def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: Any, line: str,
-            home: int, talk: Optional[int] = None, mcp: Optional[int] = None) -> tuple[Optional[int], Outcome]:
+            home: int, talk: Optional[int] = None, mcp: Optional[int] = None, message: Optional[int] = None) -> tuple[Optional[int], Outcome]:
     """►►► **Einen Vorschlag vorbereiten** – erst der Probelauf (als ``person``, ``_tried``), dann das Ereignis
     ``handgriff``. Geht er nicht, entsteht nichts, und das ``Outcome`` sagt warum (die KI korrigiert). ◄◄◄ **Derselbe
     noch einmal** (die Antwort kam nicht an, die KI wiederholt) ist derselbe: seine Nummer, keine zweite Karte."""
@@ -857,7 +872,7 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
         return None, out
     # Je Herkunft eine Sperre: das Gespräch im «+» hält seine Sitzung lange offen, Claude soll nicht darauf warten.
     locks.xact(db, locks.PROPOSE, talk or person.object_id)
-    twin = next((h for h in open_of(db, person) if h.talk == talk and h.payload.get("method") == method
+    twin = next((h for h in open_of(db, person) if message is None and h.talk == talk and h.payload.get("method") == method
                  and h.payload.get("path") == path and dumps(h.payload.get("body")) == dumps(body)), None)
     if twin is not None:
         # Was er sah und was ihm fehlte, kann inzwischen anders sein – sonst wiese «Übernehmen» ihn ewig als veraltet ab.
@@ -872,6 +887,8 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
         payload["talk"] = talk
     if mcp is not None:
         payload["mcp"] = mcp
+    if message is not None:
+        payload["message"] = message
     return log.event(db, "handgriff", target_of(db, path, body, home), payload, kind="ai", actor=person.object_id), out
 
 
@@ -1037,22 +1054,24 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
 #: Wo er steht: am Datensatz der jüngsten Fassung.
 PLACE_SQL = """coalesce((SELECT x.object_id FROM log x WHERE x.event = 'handgriff.changed'
                      AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1), h.object_id)"""
-_OPEN_AT = text(f"""
+_OPEN_AT = f"""
 SELECT h.id FROM log h
  WHERE h.event = 'handgriff' AND {PLACE_SQL} = :o
    AND h.id IN (SELECT y.id FROM log y WHERE y.event = 'handgriff' AND y.object_id = :o
                 UNION SELECT (y.payload ->> 'handgriff')::bigint FROM log y
                        WHERE y.event = 'handgriff.changed' AND y.object_id = :o)
-   AND {PRIVATE_SQL} AND h.actor_id = :me
+   AND ({PRIVATE_SQL} AND h.actor_id = :me OR {_FROM_MAIL_SQL})
    AND {OPEN_SQL}
- ORDER BY h.id""")
+ ORDER BY h.id"""
 
 
 def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     """►►► **Die offenen Handgriffe an einem Datensatz** – nur die
-    eigenen (ein Gespräch ist privat). ◄◄◄"""
+    eigenen (ein Gespräch ist privat), dazu die aus Mails, die ``viewer`` sieht. ◄◄◄"""
     from .proposal_view import view
-    ids = [r.id for r in db.execute(_OPEN_AT, {"o": object_id, "me": viewer.object_id or 0})]
+    sees, more = lock.sql(viewer, "m")
+    ids = [r.id for r in db.execute(text(_OPEN_AT.replace("{sees}", sees)),
+                                         {"o": object_id, "me": viewer.object_id or 0, **more})]
     return view(db, load(db, ids), viewer)
 
 

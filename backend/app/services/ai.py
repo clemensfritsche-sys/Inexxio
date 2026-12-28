@@ -162,6 +162,8 @@ TASKS: dict[str, Task] = {
     # Eine Seite eines Scans abschreiben (``services/pages``) – im Takt oder wenn die KI eine
     # Seite nachliest: das schnelle Modell, eine Seite je Aufruf.
     "page": Task(model="claude-haiku-5-5", max_tokens=4000, timeout=40.0, retries=0),
+    # Wer schrieb diese Mail (``services/sender_read``)? Im Takt, ohne Werkzeuge, eine kurze Antwort.
+    "sender": Task(model="claude-haiku-5-5", max_tokens=1000, timeout=20.0, retries=0),
     "screen": Task(model="claude-haiku-5-5", max_tokens=1000, timeout=12.0, retries=1),
 }
 

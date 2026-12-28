@@ -637,5 +637,7 @@ def test_every_message_list_goes_through_the_one_rule():
         "services/outbox.py",             # baut die Mail, die hinausgeht
         "services/mail_link.py",          # der Link der Kundschaft
         "services/wishes.py",             # readable (sees_message); sonst nur, welcher Auftrag aus einer Anfrage wurde
+        "services/handgriff.py",          # der Vorschlag aus einer Mail: viewers.sql in open_at, sees_message in may
+        "services/sender_read.py",        # liest im Takt für die KI, nie Vertrauliches; den Vorschlag zeigt handgriff.may
     }, "eine neue Lesestelle: gilt dort viewers.sql bzw. sees_message?"
     assert "sees_message" in inspect.getsource(comm.readable)

@@ -147,13 +147,13 @@ function ico(pngs) {
 }
 
 // ►►► **Die Bilder der Mail-Vorlage** (``backend/app/services/mail_layout.py``). ◄◄◄
-// Die Logos neben dem Betreff (INEXXIO, «ehemals HS Steiner»), das Zeichen und das Bild neben der Unterschrift
+// Die grauen Logos der Fusszeile (INEXXIO, «ehemals HS Steiner»), das Zeichen und das Bild neben der Unterschrift
 // mit dem Titel in jeder Sprache. ►► **Schrift im Bild, nicht darüber**: Gmail dreht im
 // dunklen Modus die Textfarben um, Bilder nicht – weisser Text auf dem Foto würde schwarz; Outlook
-// am Computer zeigt kein Hintergrundbild. ◄◄ Darum sind auch die Logos ein weisses Bild (Inhaber 07.12.2026).
-// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): der Kopf trägt die
+// am Computer zeigt kein Hintergrundbild. ◄◄ Darum sind die Logos grau und ohne Grund.
+// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): die Logos tragen die
 // Prüfsumme im Namen; das Bild der Übergabe die Nummer aus ``inquiry.letter.promo.src`` – erhöhen, wenn es
-// sich ändert. Die Namen des Kopfs danach in ``mail_layout.HEAD`` eintragen.
+// sich ändert. Die Namen der Logos danach in ``mail_layout.MARK`` und ``FORMER`` eintragen.
 const MAIL = resolve(root, '../frontend/public/mail');
 const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
 
@@ -178,35 +178,25 @@ function logoSvg(source, viewBox, h) {
       .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet" width="${w}" height="${h}"`));
 }
 
-/** Die Logos rechts neben dem Betreff als EIN Bild je Sprache: INEXXIO, ein Strich, «ehemals» über HS Steiner, darunter über
- *  die ganze Breite die Tätigkeiten in gewöhnlicher Schrift, getrennt mit einem feinen grauen Strich (die Wörter stehen im Titel des Logos mit Unterzeile, `generator/make_taglines.py`).
- *  ►► Weiss und deckend in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder nicht – dort
- *  steht das Bild als weisses Schild in der Schräge des Zeichens (Inhaber 28.12.2026), auf Weiss sieht man es nicht. ◄◄
- *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
-async function mailHead() {
+/** Die Logos der Fusszeile (Inhaber 28.12.2026): links INEXXIO, rechts «ehemals» über HS Steiner, je Sprache. Klein und
+ *  **einfarbig grau auf durchsichtigem Grund**: Gmail kehrt im dunklen Modus Farben um, Bilder nicht – das mittlere Grau liest
+ *  sich auf beidem und braucht kein weisses Schild. Der Name trägt die Prüfsumme (`mail_layout.MARK` · `FORMER`). */
+async function mailLogos() {
   const former = readFileSync(logoFile('inexxio-horizontal-tagline-ehemals', SOURCE), 'utf8');
-  const w = 254, h = 65, edge = 20;
+  const tone = '#7C7F84', grey = (/** @type {string} */ svg) => svg.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, tone);
+  const save = async (/** @type {string} */ name, /** @type {number} */ w, /** @type {number} */ h, /** @type {string} */ inner) => {
+    const png = await mailShot(`<!doctype html><html><head><meta charset="utf-8"><style>${base}
+      html, body { margin: 0; background: transparent; } main { width: ${w}px; height: ${h}px; display: flex; flex-direction: column;
+        justify-content: space-between; } svg { display: block; } small { font-size: 11px; line-height: 11px; color: ${tone}; }
+    </style></head><body><main>${inner}</main></body></html>`, w, h);
+    const file = `${name}-${createHash('sha256').update(png).digest('hex').slice(0, 8)}.png`;
+    writeFileSync(resolve(MAIL, file), png);
+    console.log(`  mail/${file}, ${w} × ${h}`);
+  };
+  await save('fuss-inexxio', 67, 18, grey(logoSvg(wordmark, '0 0 624.06 166.99', 18)));
   for (const { code } of languages) {
     const word = plainIn(code, tFor(code, site.brand.formerly)).replace(/\s*HS Steiner\s*/, '');
-    const [, does] = /<title>INEXXIO – ([^<]+)<\/title>/.exec(readFileSync(logoFile('inexxio-horizontal-tagline', code), 'utf8'));
-    const html = `<!doctype html><html><head><style>${base}
-      html, body { margin: 0; background: transparent; } main { position: relative; width: ${w}px; height: ${h}px; }
-      svg { display: block; } main > svg { position: absolute; } div.in { position: absolute; left: ${edge}px; right: ${edge}px; top: 8px; }
-      .row { display: flex; align-items: flex-end; justify-content: space-between; } i { width: 1px; height: 26px; background: #D0D2D6; }
-      small { display: block; font-size: 11px; line-height: 11px; margin-bottom: 3px; color: #5E6064; }
-      p { margin-top: 7px; font-size: 12px; line-height: 15px; font-weight: 500; color: #44464A; white-space: nowrap;
-        display: flex; justify-content: space-between; align-items: center; }
-      p b { width: 1px; height: 11px; background: #C4C7CC; }
-    </style></head><body><main><svg width="${w}" height="${h}"><polygon points="${signetPoints(w, h)}" fill="#fff" stroke="#fff"
-      stroke-width="${2 * SIGNET.r}" stroke-linejoin="round"/></svg>
-      <div class="in"><div class="row">${logoSvg(wordmark, '0 0 624.06 166.99', 24)}<i></i>
-      <div><small>${word}</small>${logoSvg(former, '329.6 211.6 702.2 80.1', 12)}</div></div>
-      <p>${does.split(' | ').join('<b></b>')}</p></div></main></body></html>`;
-    const png = await mailShot(html, w, h);
-    const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
-    const name = `logos-${code}-${hash}.png`;
-    writeFileSync(resolve(MAIL, name), png);
-    console.log(`  mail/${name}, ${w} × ${h}`);
+    await save(`fuss-ehemals-${code}`, 88, 28, `<small>${word}</small>${grey(logoSvg(former, '329.6 211.6 702.2 80.1', 10))}`);
   }
 }
 
@@ -287,7 +277,7 @@ async function mailPromo() {
 }
 
 if (process.argv.includes('--mail')) {
-  await mailHead();
+  await mailLogos();
   await mailSignet();
   await mailPromo();
   await browser.close();

@@ -41,12 +41,12 @@ from sqlalchemy.orm import Session
 from ..core.actor import act
 from ..core import outside, signed
 from ..core.config import get_settings
-from ..domain import communication as dc
+from ..domain import communication as dc, file_text
 from ..models import Mailbox, Message, MessageCopy, MessageParty, UserProfile
 from .people import by_email, by_object_id, ensure, has_login, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
-from . import login_link, mail_place
+from . import login_link, mail_parse, mail_place
 from .mail_place import MANY as MANY
 from .mail_parse import (MAX_BODY, NEVER, Bounce, _attachments, _parts, answered_ids, auto_reply, belongs, bounce,
                          text_and_quote)
@@ -761,6 +761,16 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
     return raw, mime, name
 
 
+def proven(db: Session, msg: Message, addr: str) -> bool:
+    """Ist der Absender dieser Mail bestätigt (``mail_parse.proven``)? Ohne Mail in Gmail (Formular) nie."""
+    token, gid = _where(db, msg)
+    if token is None:
+        return False
+    got = _get(token, f"messages/{gid}", format="metadata", metadataHeaders="Authentication-Results")
+    got.raise_for_status()
+    return mail_parse.proven((got.json().get("payload") or {}).get("headers") or [], addr)
+
+
 def _where(db: Session, msg: Message) -> tuple[Optional[str], str]:
     """Ein Ort, an dem die Mail gerade zu lesen ist: ``(Zugang, Gmail-Nummer)`` – zuerst das Postfach ihres Kanals."""
     for c in sorted(mail_place.copies(db, [msg.id]).get(msg.id, []), key=lambda c: c.channel != msg.channel):
@@ -772,7 +782,7 @@ def _where(db: Session, msg: Message) -> tuple[Optional[str], str]:
 
 
 def _file(token: str, gid: str, item: dict[str, Any]) -> tuple[bytes, str]:
-    """Die Bytes eines Anhangs und seine Sorte – ``item`` wie in ``messages.attachments``."""
+    """Die Bytes eines Anhangs und seine Sorte (am Inhalt, ``file_text.sniff``) – ``item`` wie in ``messages.attachments``."""
     name = str(item.get("name") or "Anhang")
     try:
         full = _get(token, f"messages/{gid}", format="full").json()
@@ -787,7 +797,7 @@ def _file(token: str, gid: str, item: dict[str, Any]) -> tuple[bytes, str]:
     except httpx.HTTPError:
         raise Unavailable(f"Gmail antwortet gerade nicht – «{name}» später öffnen.")
     raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-    return raw, str(part.get("mimeType") or item.get("mime") or "application/octet-stream")
+    return raw, file_text.sniff(raw, str(part.get("mimeType") or item.get("mime") or ""))
 
 
 # ---------------------------------------------------------------------------

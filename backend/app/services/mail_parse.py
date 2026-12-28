@@ -52,6 +52,24 @@ def auto_reply(head: dict[str, str]) -> bool:
             or head.get("precedence", "").lower() == "auto_reply")
 
 
+def proven(headers: list[dict[str, str]], addr: str) -> bool:
+    """►►► **Kommt die Mail wirklich von dieser Domain?** ◄◄◄ Gelesen wird nur Googles eigener Befund: der oberste Kopf
+    ``Authentication-Results`` von ``mx.google.com`` – einen gleichnamigen darunter kann der Absender mitschicken. Was in
+    Anführungszeichen oder Klammern steht, schrieb ebenfalls er."""
+    said = next((h["value"] for h in headers if h["name"].lower() == "authentication-results"), "")
+    domain = addr.rpartition("@")[2].lower()
+    if not domain or not said.strip().lower().startswith("mx.google.com;"):
+        return False
+    parts = re.sub(r'"[^"]*"|\([^()]*\)', "", said.lower()).split(";")[1:]
+    for part in (" ".join(p.split()) for p in parts):
+        if part.startswith("dmarc=pass") and f"header.from={domain}" in part.split():
+            return True
+        signed = re.match(r"dkim=pass .*?header\.[di]=\S*?@?([a-z0-9.-]+\.[a-z]{2,})(?: |$)", part)
+        if signed and (domain == signed[1] or domain.endswith(f".{signed[1]}")):
+            return True
+    return False
+
+
 def _has_pdf(payload: dict[str, Any]) -> bool:
     return any(p.get("filename") and (p.get("mimeType") == "application/pdf"
                                       or p["filename"].lower().endswith(".pdf")) for p in _parts(payload))
@@ -62,10 +80,12 @@ def belongs(labels: set[str], head: dict[str, str], addr: str, payload: dict[str
     """►►► **Gehört eine Mail von aussen in den Verlauf?** – die EINE Regel, die erste, die passt, gilt. ◄◄◄
 
     Selbsttätige Antwort: nein · Antwort auf eine Mail von uns (``answer``): ja · Absender schon im ERP (``known``):
-    ja · automatische Mail mit PDF (eine Rechnung): ja · Massenpost: nein · alles andere: ja."""
+    ja, ausser es ist Werbung einer Adresse, die niemand liest (eine Quittung macht «noreply» nicht zum Bekannten) ·
+    automatische Mail mit PDF (eine Rechnung): ja · Massenpost: nein · alles andere: ja."""
     if auto_reply(head):
         return False
-    return answer or known or not _bulk(labels, head, addr) or _has_pdf(payload)
+    advert = bool(labels & BULK_LABELS or "list-unsubscribe" in head) and _ROBOT.search(addr.split("@")[0]) is not None
+    return answer or known and not advert or not _bulk(labels, head, addr) or _has_pdf(payload)
 
 
 #: ►►► **Wo ein Mailprogramm das Zitat markiert** – im HTML-Teil, dasselbe Zeichen, nach dem

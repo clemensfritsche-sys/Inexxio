@@ -24,11 +24,11 @@ Die übrigen Regeln:
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
   **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild in der Schräge,
   daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
-* **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links die Überschrift (= Betreff), rechts EIN Bild mit
-  INEXXIO, «ehemals HS Steiner» und den Tätigkeiten. Keine Linie darunter.
+* **Oben steht nur die Überschrift** (= Betreff, Inhaber 28.12.2026), kein Logo, keine Linie.
 * **Leicht** (Richtung E): eine weisse Karte mit 4 px Radius und Haarlinie auf hellem Grau,
   kein Kasten im Kasten.
-* **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
+* **Fusszeile unter der Karte**, grau: links INEXXIO, rechts «ehemals HS Steiner», dazwischen die Tätigkeiten,
+  Gesellschaft, Anschrift, Website.
 * **Neben der Unterschrift ein Bild** (``letter.promo`` in ``website/src/config/inquiry.mjs``), gleich hoch und
   gleich schräg wie das Zeichen: der Titel steht **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt
   im dunklen Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
@@ -58,18 +58,18 @@ from ..domain.tongue import say
 from ..domain.words import joined
 
 BRAND = "INEXXIO"
-#: ►► **Die Logos neben dem Betreff sind EIN Bild** (Inhaber 28.12.2026): INEXXIO, ein Strich, «ehemals» und
-#: HS Steiner, darunter Kranbau | Fahrzeugbau | Service, je Sprache der Mail – erzeugt von ``website/scripts/make-assets.mjs --mail``. **Weiss und deckend**:
-#: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – dort steht es als weisses Schild in der Schräge des
-#: Zeichens, die Logos bleiben lesbar. Links und rechts 20 px (``HEAD_EDGE``) für die Schräge; der Rand der Karte ist
-#: darum so viel schmaler, und die Logos enden auf der Kante des Textes.
-#: ◄◄ Ältere Bilder (``briefkopf``, ``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
+#: ►► **Die Logos stehen klein und grau in der Fusszeile** (Inhaber 28.12.2026): links INEXXIO, rechts «ehemals» über
+#: HS Steiner in der Sprache der Mail, dazwischen Text – erzeugt von ``website/scripts/make-assets.mjs --mail``.
+#: **Ein mittleres Grau auf durchsichtigem Grund**: Gmail kehrt im dunklen Modus die Farben um, Bilder nicht – das Grau
+#: liest sich auf hellem und auf dunklem Grund und braucht kein weisses Schild. ◄◄
+#: Ältere Bilder (``briefkopf``, ``logo``, ``logos``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = {"de": "/mail/logos-de-a716eaec.png", "fr": "/mail/logos-fr-298b9b6e.png",
-        "en": "/mail/logos-en-836ff3a9.png", "it": "/mail/logos-it-4170d4ae.png"}
-HEAD_W, HEAD_H, HEAD_EDGE = 254, 65, 20
+MARK = "/mail/fuss-inexxio-a4183483.png"
+FORMER = {"de": "/mail/fuss-ehemals-de-4e67c239.png", "fr": "/mail/fuss-ehemals-fr-0fb39df8.png",
+          "en": "/mail/fuss-ehemals-en-039677b1.png", "it": "/mail/fuss-ehemals-it-d7cbd13e.png"}
+MARK_W, MARK_H, FORMER_W, FORMER_H = 67, 18, 88, 28
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -289,8 +289,8 @@ CARD_R, BTN_R = 4, 4
 NEW = ' target="_blank" rel="noopener"'
 
 
-#: ►► Drei Grössen, wie Googles eigene Mails (Inhaber 10.12.2026): Überschrift 18 (neben den
-#: Logos, Inhaber 28.12.2026), alles andere
+#: ►► Drei Grössen, wie Googles eigene Mails (Inhaber 10.12.2026): Überschrift 18
+#: (Inhaber 28.12.2026), alles andere
 #: 14 – Text, Gruss, Knopf, Unterschrift; das ist die Grösse einer gewöhnlichen Mail in Gmail –,
 #: Fusszeile 12. ◄◄
 TITLE_SIZE = 18
@@ -374,18 +374,16 @@ def _avatar(signer: Optional[Signer]) -> str:
             f'width:{w}px;height:{w}px;border:0">')
 
 
-def _pair(left: str, left_w: int, right: str, right_w: int, *, right_first: bool = False) -> str:
+def _pair(left: str, left_w: int, right: str, right_w: int) -> str:
     """►► **Zwei nebeneinander, am Handy untereinander** – ohne Media Query, die nicht jedes Programm liest: zwei
-    Blöcke mit fester Höchstbreite, der zweite rutscht darunter, sobald beide nicht mehr passen. ``right_first``: dann
-    steht der rechte oben (``dir`` dreht nur die Reihenfolge). Outlook am Computer bekommt eine feste Tabelle. ◄◄"""
-    turn = ' dir="rtl"' if right_first else ""
-    cells = [(left, left_w), (right, right_w)][::-1 if right_first else 1]
+    Blöcke mit fester Höchstbreite, der zweite rutscht darunter, sobald beide nicht mehr passen. Outlook am Computer
+    bekommt eine feste Tabelle. ◄◄"""
     blocks = "<!--[if mso]></td><![endif]-->".join(
         f'<!--[if mso]><td width="{w}" valign="top"><![endif]-->'
-        f'<div dir="ltr" style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
-        f'{part}</div>' for part, w in cells)
-    return (f'<div{turn} style="font-size:0;text-align:left">'
-            f'<!--[if mso]><table role="presentation"{turn} width="{left_w + right_w}" cellpadding="0" cellspacing="0"><tr>'
+        f'<div style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
+        f'{part}</div>' for part, w in ((left, left_w), (right, right_w)))
+    return ('<div style="font-size:0;text-align:left">'
+            f'<!--[if mso]><table role="presentation" width="{left_w + right_w}" cellpadding="0" cellspacing="0"><tr>'
             f'<![endif]-->{blocks}<!--[if mso]></td></tr></table><![endif]--></div>')
 
 
@@ -437,13 +435,12 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-top{padding-right:0!important}'
-         f'.ix-logos{{margin:0 0 2px -{HEAD_EDGE}px!important}}.ix-side{{padding-top:16px!important}}}}'
+         'padding-right:24px!important}.ix-side{padding-top:16px!important}}'
          # Sehr schmal (320 px): der Rand gibt nach, sonst wäre das Bild der Übergabe 4 px zu breit.
-         '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}'
-         '.ix-top{padding-right:0!important}}'
-         # Die Fusszeile bricht vor der Website um: kein loser Strich am Ende der Zeile.
-         '@media (max-width:480px){.ix-wide{display:none!important}.ix-host{display:block!important}}'
+         '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}}'
+         # Die Fusszeile am Handy: die Logos nebeneinander, der Text darunter; sie bricht vor der Website um.
+         '@media (max-width:480px){.ix-wide{display:none!important}.ix-host{display:block!important}'
+         '.ix-foot{width:auto!important}.ix-former{padding-left:28px!important}.ix-low{display:block!important}}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
          '.ix-ink{color:#EDEBE7!important}.ix-t2{color:#C4C0BA!important}'
@@ -458,30 +455,27 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
 _MSO = ('<!--[if mso]><style>table,td,div,p,a,h1,span{font-family:Arial,sans-serif!important}</style><![endif]-->')
 
 
-def head_alt(lang: str) -> str:
-    """Was die Logos sagen – wo ein Programm keine Bilder zeigt."""
-    with tongue.speaking(lang):
-        return say("INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner")
+def _head(subject: str) -> str:
+    """►► **Oben steht nur der Betreff** (Inhaber 28.12.2026): die Logos daneben drängten sich vor. ◄◄"""
+    return (f'<tr><td class="ix-pad" style="padding:32px {PAD}px 0">'
+            f'<h1 class="ix-ink" style="margin:0;padding:0 0 {GAP}px;font-family:{DISPLAY};'
+            f'font-size:{TITLE_SIZE}px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
+            f'color:{INK}">{escape(dc.title(subject))}</h1></td></tr>')
 
 
-def _head(subject: str, base: str, lang: str) -> str:
-    """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts leicht die Logos – am Handy die
-    Logos darüber. Ein Klick auf sie führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0;padding:8px 0 18px;font-family:{DISPLAY};'
-             f'font-size:{TITLE_SIZE}px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
-             f'color:{INK}">{escape(dc.title(subject))}</h1>')
-    logos = (f'<a class="ix-t3" href="{escape(base)}"{NEW} style="display:block;font-family:{FONT};font-size:{SMALL}px;'
-             f'line-height:16px;color:{TEXT_3};text-decoration:none"><img class="ix-logos" src="{base}{HEAD[tongue.of(lang)]}" '
-             f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;'
-             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 20px;border:0"></a>')
-    return (f'<tr><td class="ix-pad ix-top" style="padding:24px {PAD - HEAD_EDGE}px 0 {PAD}px">'
-            f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True)}</td></tr>')
+def _logo(src: str, w: int, h: int, alt: str) -> str:
+    """Ein graues Logo der Fusszeile – ein Klick führt auf die Website (Inhaber 10.12.2026)."""
+    base = escape(get_settings().frontend_base_url.rstrip("/"))
+    return (f'<a class="ix-t3" href="{base}"{NEW} style="display:block;width:{w}px;font-family:{FONT};font-size:{SMALL}px;'
+            f'line-height:14px;color:{TEXT_3};text-align:left;text-decoration:none"><img src="{base}{src}" width="{w}" '
+            f'height="{h}" alt="{escape(alt)}" style="display:block;width:{w}px;height:{h}px;border:0"></a>')
 
 
-def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
-    """Die leise Zeile unter der Karte, mittig – Gesellschaft, Anschrift, Website (am Handy auf eigener Zeile); beim
-    Newsletter darunter der Abmeldelink. Selbst verlinkt und grau, damit kein Mailprogramm die
-    Anschrift zum blauen Link macht."""
+def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None, lang: str = "de") -> str:
+    """►► **Eine ruhige Zeile unter der Karte** (Inhaber 28.12.2026): an ihrem Rand links INEXXIO, rechts «ehemals HS
+    Steiner», dazwischen die Tätigkeiten und darunter Gesellschaft, Anschrift, Website; beim Newsletter der
+    Abmeldelink. ◄◄ Am Handy steht der Text unter den Logos: dieselben Wörter, ein zweites Mal da und nur dort sichtbar
+    (Outlook am Computer lässt sie weg). Selbst verlinkt und grau, damit kein Mailprogramm die Anschrift blau macht."""
     link = f'class="ix-t3" style="color:{TEXT_3};text-decoration:none"'
     base = get_settings().frontend_base_url.rstrip("/")
     where = ", ".join(firm.address)
@@ -493,9 +487,17 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
     off = (f'<br>{escape(unsubscribe.text)} <a class="ix-t3" href="{escape(unsubscribe.url)}"{NEW} '
            f'style="color:{TEXT_3};text-decoration:underline">{escape(unsubscribe.label)}</a>'
            if unsubscribe else "")
-    return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
-            f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
-            f'{FOOT_SEP.join(parts)}{host}{off}</td></tr>')
+    with tongue.speaking(lang):
+        does, former = say("Kranbau | Fahrzeugbau | Service"), say("ehemals HS Steiner")
+    words = f'{escape(does).replace(" | ", FOOT_SEP)}<br>{FOOT_SEP.join(parts)}{host}{off}'
+    style = f'font-family:{FONT};font-size:{SMALL}px;line-height:18px;color:{TEXT_3};text-align:center'
+    cell = f'width="{FORMER_W}" valign="middle" style="width:{FORMER_W}px'
+    return ('<tr><td align="center" style="padding:12px 0 0">'
+            '<table role="presentation" class="ix-foot" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td class="ix-mark" {cell}">{_logo(MARK, MARK_W, MARK_H, BRAND)}</td>'
+            f'<td class="ix-wide ix-t3" align="center" valign="middle" style="{style}">{words}</td>'
+            f'<td class="ix-former" {cell}">{_logo(FORMER[tongue.of(lang)], FORMER_W, FORMER_H, former)}</td></tr></table>'
+            f'<div class="ix-low ix-t3" style="display:none;mso-hide:all;padding:8px 0 0;{style}">{words}</div></td></tr>')
 
 
 _LANG = re.compile(r'<html lang="(\w+)"')
@@ -519,9 +521,8 @@ def closing_of(html: Optional[str]) -> Optional[str]:
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
           extra: Optional[Extra], unsubscribe: Optional[Unsubscribe] = None,
           lang: str = "de") -> str:
-    """Eine weisse Karte, 600 px, mittig auf hellem Grau: der Kopf (Betreff, Logos), Inhalt und Gruss,
-    die Unterschrift mit dem Bild daneben; darunter die Fusszeile."""
-    base = get_settings().frontend_base_url.rstrip("/")
+    """Eine weisse Karte, 600 px, mittig auf hellem Grau: der Betreff, Inhalt und Gruss,
+    die Unterschrift mit dem Bild daneben; darunter die Fusszeile mit den Logos."""
     pars = _paragraphs(lead)
     pre = escape(preheader(lead))
     content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
@@ -545,6 +546,6 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         '<table role="presentation" class="ix-card ix-line" width="100%" cellpadding="0" '
         f'cellspacing="0" style="background:#FFFFFF;border:1px solid {LINE};'
         f'border-radius:{CARD_R}px;border-collapse:separate;overflow:hidden">'
-        f'{_head(subject, base, lang)}{body}'
-        f'</table></td></tr>{_footer(firm, unsubscribe)}</table><!--[if mso]></td></tr></table><![endif]-->'
+        f'{_head(subject)}{body}'
+        f'</table></td></tr>{_footer(firm, unsubscribe, lang)}</table><!--[if mso]></td></tr></table><![endif]-->'
         '</td></tr></table></body></html>')

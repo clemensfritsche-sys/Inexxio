@@ -44,7 +44,8 @@ schreibt, konnte so einen Vorschlag für fremde Datensätze auslösen, und wer i
 
 **Zurück nur so:** eine feste Liste – nur Telefon, Name, Sprache, Firma und Anschrift des Absenders selbst und eine Notiz ohne
 Empfänger –, geprobt mit den Rechten, die jedes Personal hat, die Mail als Quelle an der Karte. Die Ereignisse `mail.followed` ·
-`mail.follow_failed` · `follow.start` bleiben im Log und stehen nicht im Verlauf. Mit weg ist `memory.as_prompt` («richte dich
+`mail.follow_failed` · `follow.start` bleiben im Log und stehen nicht im Verlauf. **Teilweise zurück seit 28.12.2026**
+(`services/sender_read`, U120): nur die Angaben des Absenders, ohne Werkzeuge, ohne Notiz und Sprache. Mit weg ist `memory.as_prompt` («richte dich
 nach früheren Entscheiden»): ein alter Fall übersteuerte, was der Datensatz heute sagt.
 
 ## Die Handels-Module «Beschaffen» und «Verkauf» (September 2026)

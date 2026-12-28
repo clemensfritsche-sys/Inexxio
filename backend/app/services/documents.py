@@ -294,34 +294,6 @@ def snippet(doc: Document, q: str) -> Optional[str]:
 # Schreiben
 # ---------------------------------------------------------------------------
 
-def sniff(raw: bytes, mime: str) -> str:
-    """Die Sorte an den ersten Bytes – nicht am Dateinamen."""
-    if raw[:5] == b"%PDF-":
-        return "application/pdf"
-    if raw[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if raw[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
-    found = file_text.kind(raw)
-    # Eine Tonaufnahme steckt oft in derselben Hülle wie ein Video – sagt der Absender Ton, ist es Ton.
-    if said.startswith("audio/") and found in (file_text.MP4, file_text.MOV):
-        return said
-    # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
-    if found and (found != file_text.ZIP or said in _VAGUE):
-        return found
-    if said in _VAGUE and file_text.is_text(raw):
-        return "text/plain"
-    return said
-
-
-#: Was ein Absender sagt, wenn er es nicht genau weiss – Windows meldet ein ZIP so und eine CSV als Excel.
-_VAGUE = {"application/octet-stream", "application/x-zip-compressed", "application/x-zip", "application/x-compressed",
-          "application/zip", "application/vnd.ms-excel"}
-
-
 def name_of(filename: Optional[str]) -> str:
     """Ein Name aus dem Dateinamen – der Vorschlag, wenn niemand die Datei lesen konnte."""
     return " ".join(PurePath(filename or "").stem.replace("_", " ").split())[:dd.NAME_MAX]
@@ -387,7 +359,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                                       Document.object_id == object_id).first() is not None):
         raise Invalid(f"Die Nummer {objects.obj_nr(object_id)} ist keine freie Dokumentnummer.")
     refs = check_refs(db, refs)
-    mime = sniff(raw, mime)
+    mime = file_text.sniff(raw, mime)
     if blocks := _blocks_on(raw, mime):
         facts = {**(facts or {}), SIGNERS_FACT: blocks}
     by = actor.id if actor is not None else None

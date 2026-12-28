@@ -136,11 +136,18 @@
   eindeutiger Index); der Client lädt mit einem Befehl hoch (`PUT /api/v1/mcp/upload/{link}`, ≤ 30 MB), die
   Datei liegt im Korb wie aus dem «+», mit ihrem Schlüssel bereitet Claude das Dokument vor. Claude.ai im
   Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
-- **Aus Mails bereitet die KI nichts vor** (aus seit 22.12.2026, `docs/attic.md`): der Vorschlag lief mit den Rechten dessen,
-  dem das Postfach gehört, aus dem Text eines Fremden. Einen Vorschlag sieht immer nur die Person, die ihn vorbereiten
-  liess – auch seine Aufgabe (`tasks._proposals`, `personal`), nicht der Admin.
+- **Aus einer Mail entsteht nur eines: die Angaben ihres Absenders** (`services/sender_read`, im Takt, U120). Fehlt einer Person
+  von aussen Nachname, Telefon oder Anschrift, liest die KI ihre neue Mail einmal, **ohne Werkzeuge**, und schreibt Name, Telefon,
+  Firma und Anschrift ab; der Code prüft, dass jeder Wert wörtlich dasteht (ohne Zitat), und baut EINEN Vorschlag
+  (`PATCH /erp/records/{nr}`, Anschrift als `new_address`). **Nur Leeres wird gefüllt**; ein Name dazu, wenn der Abgleich
+  den der Firma zerlegte und ihn kein Mensch schrieb. Eine Person, die es schon gab, braucht einen bestätigten Absender (`mailbox.proven`, Googles
+  Befund). Eine Firma, die es schon gibt, nur mit derselben Mail-Domain (nie Gratis-Anbieter), sonst sagt es die Karte. Nie UID, E-Mail,
+  Bank, Rolle. **Ihn sieht, wer die Mail sieht** (`handgriff.may`; persönlich = nur ihre Personen, Vertrauliches wird nie gelesen);
+  er ist keine eigene Aufgabe. Höchstens dreimal je Absender und Tag, nie bei einem offenen; Weggelegtes kommt nicht wieder.
+- Jeden anderen Vorschlag sieht nur die Person, die ihn vorbereiten liess – auch seine Aufgabe (`tasks._proposals`, `personal`),
+  nicht der Admin.
 - **Vorschläge am Datensatz** (`components/erp/pinned.tsx`, `GET …/assistant/pins/{nr}`) zuoberst auf jeder Datensatz-Seite, mit
-  «Übernehmen»: nur meine offenen; ohne einen steht nichts da, und solange er lädt, ist sein Platz frei.
+  «Übernehmen»: meine offenen und die aus Mails, die ich sehe; ohne einen steht nichts da, und solange er lädt, ist sein Platz frei.
   Mehrere stehen offen untereinander, der älteste zuerst. Führt «Öffnen» an keine bekannte Stelle (`proposal.planOf`, `hand`), steht statt des Knopfs ein
   Satz und «Von Hand erledigt». Eine Zusammenfassung des Wissens durch die KI gibt es nicht (`docs/attic.md`); gesucht wird in den Notizen selbst.
 - **«Entwurf» in der Mail** (`services/mail_write`, `POST /erp/messages/write`): die KI schreibt den Text aus

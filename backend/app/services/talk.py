@@ -31,7 +31,7 @@ from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
 from . import ai, documents, handgriff, log, people, proposal_view, record_labels
 from ..domain.errors import Invalid, NotFound, Rejected
-from ..domain import communication as dc
+from ..domain import communication as dc, file_text
 from ..domain import policy
 from ..core import report
 
@@ -236,7 +236,7 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
             if not raw or len(raw) > READ_LIMIT:
                 blocks.append({"type": "text", "text": f"[Datei {f.name}: nicht lesbar]"})
             else:
-                mime = documents.sniff(raw, f.mime)
+                mime = file_text.sniff(raw, f.mime)
                 block, why = ai.readable(raw, mime)
                 blocks.append({"type": "text", "text": f"[Datei {f.name}: {why}]"} if why else block)
             blocks.append({"type": "text", "text": f"[Datei «{f.name}» – Schlüssel {f.token}]"})
