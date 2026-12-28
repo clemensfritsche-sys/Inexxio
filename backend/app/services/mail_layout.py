@@ -47,7 +47,7 @@ braucht, Bilder als PNG. Daneben steht immer derselbe Inhalt als Text.
 
 import re
 from dataclasses import dataclass, field
-from html import escape
+from html import escape, unescape
 from typing import Any, Optional
 from urllib.parse import quote, urlparse
 
@@ -180,6 +180,15 @@ def _paragraphs(body: str) -> list[str]:
     return [p.strip() for p in re.split(r"\n\s*\n", body or "") if p.strip()]
 
 
+def preheader(lead: str) -> str:
+    """►► **Die Vorschau im Posteingang ist der erste richtige Satz** (Inhaber 28.12.2026), nicht die Anrede: eine kurze
+    erste Zeile ohne Satzende zählt nicht, wenn danach etwas kommt. ◄◄"""
+    pars = [p.split("\n") for p in _paragraphs(lead)]
+    if pars and len(pars[0][0].strip()) <= 60 and pars[0][0].strip()[-1] not in ".?:":
+        pars = [p for p in (pars[0][1:], *pars[1:]) if p] or pars
+    return " ".join(" ".join(pars[0]).split())[:140] if pars else ""
+
+
 def greeted(body: str) -> bool:
     """Steht am Schluss schon ein Gruss? Dann setzt die Vorlage keinen zweiten."""
     lines = [ln.strip() for ln in (body or "").split("\n") if ln.strip()]
@@ -226,9 +235,9 @@ def _content_text(lead: str, extra: Optional[Extra], firm: Firm) -> str:
 
 
 def signature_lines(firm: Firm, signer: Optional[Signer]) -> list[str]:
-    """Wer unterschreibt: Name, E-Mail des Postfachs, Telefon – so steht es unter dem Gruss
+    """Wer unterschreibt: Name, Telefon, E-Mail des Postfachs – so steht es unter dem Gruss
     (auch im Entwurf der Eingabe, ``communication.channels``)."""
-    return [signer.name if signer else firm.name, *(x for x in (firm.email, firm.phone) if x)]
+    return [signer.name if signer else firm.name, *(x for x in (firm.phone, firm.email) if x)]
 
 
 def _signature_lines(firm: Firm, signer: Optional[Signer], body: str,
@@ -240,12 +249,12 @@ def _signature_lines(firm: Firm, signer: Optional[Signer], body: str,
 
 #: Der Trenner der Fusszeile – ein feiner senkrechter Strich wie auf dem Papier (``a4.SEP``), kein
 #: Punkt (Inhaber 20.12.2026); als Zeichen, weil Mailprogramme Rahmen an Inline-Elementen verwerfen.
-FOOT_SEP = f'&nbsp;<span style="color:{RULE}">|</span>&nbsp;'
+FOOT_SEP = f'&nbsp;<span class="ix-sep" style="color:{RULE}">|</span>&nbsp;'
 
 
 def _footer_parts(firm: Firm) -> list[str]:
-    """Die Fusszeile unter der Karte: Gesellschaft, Anschrift, E-Mail, Website."""
-    return [x for x in (firm.name, ", ".join(firm.address), firm.email, _host()) if x]
+    """Die Fusszeile unter der Karte: Gesellschaft, Anschrift, Website (die E-Mail steht in der Unterschrift)."""
+    return [x for x in (firm.name, ", ".join(firm.address), _host()) if x]
 
 
 def _host() -> str:
@@ -298,9 +307,19 @@ def _p(content: str, size: int = TEXT_SIZE, color: str = INK, extra: str = "",
 def _rich(par: str) -> str:
     """Ein Absatz: maskiert, Zeilenumbrüche bleiben, Adressen werden Links."""
     out = escape(par).replace("\n", "<br>")
-    return re.sub(r"(https?://[^\s<]+)",
-                  lambda m: f'<a class="ix-ink" href="{m.group(1)}"{NEW} style="color:{INK}">'
-                            f'{m.group(1)}</a>', out)
+    return re.sub(r"https?://[^\s<]+", _linked, out)
+
+
+#: Was am Ende einer Adresse zum Satz gehört, nicht zu ihr – maskiert, wie ``escape`` es schreibt.
+_AFTER_URL = re.compile(r"(?:[.,:!?»“”’]|(?<!&amp);|&(?:quot|#x27|gt|lt);)$")
+
+
+def _linked(m: "re.Match[str]") -> str:
+    """Eine Adresse als Link – ohne das Satzzeichen dahinter («… inexxio.com/agb).»)."""
+    url = m.group(0)
+    while (end := _AFTER_URL.search(url)) or (url.endswith(")") and url.count(")") > url.count("(")):
+        url = url[:end.start()] if end else url[:-1]
+    return f'<a class="ix-ink" href="{url}"{NEW} style="color:{INK}">{url}</a>{m.group(0)[len(url):]}'
 
 
 def _label(t: str) -> str:
@@ -322,8 +341,9 @@ def _action(a: Optional[Action]) -> str:
     if a is None:
         return ""
     text = _p(escape(a.text), size=14, extra="margin:0 0 16px") if a.text else ""
-    button = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
-              f'<td class="ix-btn" style="border-radius:{BTN_R}px;background:{INK}">'
+    # Outlook am Computer kennt den Innenabstand eines Links nicht: dort trägt ihn die Zelle (``mso-padding-alt``).
+    button = (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr>'
+              f'<td class="ix-btn" style="mso-padding-alt:10px 20px;border-radius:{BTN_R}px;background:{INK}">'
               f'<a class="ix-btn" href="{escape(a.url)}"{NEW} style="display:inline-block;'
               f'padding:10px 20px;font-family:{FONT};font-size:{TEXT_SIZE}px;font-weight:600;'
               f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
@@ -335,7 +355,7 @@ def _action(a: Optional[Action]) -> str:
     note = (f'<p class="ix-t3" style="{small}">'
             f'{escape(a.note)}</p>' if a.note else "")
     # Kein Kasten darum (Richtung E «Leicht»): der Knopf ist laut genug.
-    return _label(a.title) + f'<div style="margin:0 0 {GAP}px">{text}{button}{note}</div>'
+    return _label(a.title) + f'<div style="margin:0 0 {GAP + 10}px">{text}{button}{note}</div>'
 
 
 def _extra(x: Optional[Extra], firm: Firm) -> str:
@@ -373,15 +393,15 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
                extra: Optional[Extra] = None) -> str:
     """►►► **Wie ein Brief** – der Gruss gehört zum Text (gleiche Schrift, gleiche Farbe), dann
     gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild und daneben Name,
-    E-Mail des Postfachs, Telefon; rechts das Bild der Übergabe (Inhaber 28.12.2026). ◄◄◄"""
+    Telefon, E-Mail des Postfachs; rechts das Bild der Übergabe (Inhaber 28.12.2026). ◄◄◄"""
     link = f'class="ix-t2" style="color:{TEXT_2};text-decoration:none"'
     lines = [f'<div class="ix-ink" style="font-weight:600;'
              f'color:{INK}">{escape(signer.name if signer else firm.name)}</div>']
-    if firm.email:
-        lines.append(f'<div><a {link} href="mailto:{escape(firm.email)}">{escape(firm.email)}</a></div>')
     if firm.phone:
         lines.append(f'<div><a {link} href="tel:{escape(firm.tel or firm.phone)}">'
                      f'{escape(firm.phone)}</a></div>')
+    if firm.email:
+        lines.append(f'<div><a {link} href="mailto:{escape(firm.email)}">{escape(firm.email)}</a></div>')
     pic = (f'<td width="{SIGNET_SIZE}" valign="middle" style="width:{SIGNET_SIZE}px;'
            f'padding:0 14px 0 0">{_avatar(signer)}</td>')
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
@@ -422,13 +442,20 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
          # Sehr schmal (320 px): der Rand gibt nach, sonst wäre das Bild der Übergabe 4 px zu breit.
          '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}'
          '.ix-top{padding-right:0!important}}'
+         # Die Fusszeile bricht vor der Website um: kein loser Strich am Ende der Zeile.
+         '@media (max-width:480px){.ix-wide{display:none!important}.ix-host{display:block!important}}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
          '.ix-ink{color:#EDEBE7!important}.ix-t2{color:#C4C0BA!important}'
          '.ix-t3{color:#9C978F!important}'
+         f'.ix-sep{{color:{_DARK_LINE}!important}}'
          f'.ix-line{{border-color:{_DARK_LINE}!important}}.ix-fill{{background:{_DARK_LINE}!important}}'
          '.ix-ok{background:#46B176!important}.ix-ring{border-color:#EDEBE7!important}'
          '.ix-btn{background:#EDEBE7!important;color:#111111!important}}</style>')
+
+
+#: Outlook am Computer fiele ohne Inter auf Times zurück.
+_MSO = ('<!--[if mso]><style>table,td,div,p,a,h1,span{font-family:Arial,sans-serif!important}</style><![endif]-->')
 
 
 def head_alt(lang: str) -> str:
@@ -446,13 +473,13 @@ def _head(subject: str, base: str, lang: str) -> str:
     logos = (f'<a class="ix-t3" href="{escape(base)}"{NEW} style="display:block;font-family:{FONT};font-size:{SMALL}px;'
              f'line-height:16px;color:{TEXT_3};text-decoration:none"><img class="ix-logos" src="{base}{HEAD[tongue.of(lang)]}" '
              f'width="{HEAD_W}" height="{HEAD_H}" alt="{escape(head_alt(lang))}" style="display:block;'
-             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 12px;border:0"></a>')
+             f'width:{HEAD_W}px;height:{HEAD_H}px;margin:0 0 20px;border:0"></a>')
     return (f'<tr><td class="ix-pad ix-top" style="padding:24px {PAD - HEAD_EDGE}px 0 {PAD}px">'
             f'{_pair(title, INNER + HEAD_EDGE - HEAD_W, logos, HEAD_W, right_first=True)}</td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
-    """Die leise Zeile unter der Karte, mittig – Gesellschaft, Anschrift, E-Mail, Website; beim
+    """Die leise Zeile unter der Karte, mittig – Gesellschaft, Anschrift, Website (am Handy auf eigener Zeile); beim
     Newsletter darunter der Abmeldelink. Selbst verlinkt und grau, damit kein Mailprogramm die
     Anschrift zum blauen Link macht."""
     link = f'class="ix-t3" style="color:{TEXT_3};text-decoration:none"'
@@ -460,16 +487,15 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
     where = ", ".join(firm.address)
     maps = "https://www.google.com/maps/search/?api=1&query=" + quote(f"{firm.name}, {where}")
     parts = [escape(firm.name),
-             *([f'<a {link} href="{escape(maps)}"{NEW}>{escape(where)}</a>'] if where else []),
-             *([f'<a {link} href="mailto:{escape(firm.email)}">{escape(firm.email)}</a>']
-               if firm.email else []),
-             f'<a {link} href="{escape(base)}"{NEW}>{escape(_host())}</a>']
+             *([f'<a {link} href="{escape(maps)}"{NEW}>{escape(where)}</a>'] if where else [])]
+    host = (f'<span class="ix-wide">{FOOT_SEP}</span>'
+            f'<a {link.replace("ix-t3", "ix-t3 ix-host")} href="{escape(base)}"{NEW}>{escape(_host())}</a>')
     off = (f'<br>{escape(unsubscribe.text)} <a class="ix-t3" href="{escape(unsubscribe.url)}"{NEW} '
            f'style="color:{TEXT_3};text-decoration:underline">{escape(unsubscribe.label)}</a>'
            if unsubscribe else "")
     return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
             f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
-            f'{FOOT_SEP.join(parts)}{off}</td></tr>')
+            f'{FOOT_SEP.join(parts)}{host}{off}</td></tr>')
 
 
 _LANG = re.compile(r'<html lang="(\w+)"')
@@ -481,6 +507,15 @@ def language_of(html: Optional[str]) -> str:
     return tongue.of(found.group(1) if found else None)
 
 
+_CLOSING = re.compile(r"<!--/inhalt-->(?:<p [^>]*>(.*?)</p>)?", re.S)
+
+
+def closing_of(html: Optional[str]) -> Optional[str]:
+    """Der Gruss einer gebauten Mail, wie er in ihr steht – ``""``: keiner; ``None``: keine gebaute Mail."""
+    found = _CLOSING.search(html or "")
+    return unescape(found.group(1) or "") if found else None
+
+
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
           extra: Optional[Extra], unsubscribe: Optional[Unsubscribe] = None,
           lang: str = "de") -> str:
@@ -488,7 +523,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     die Unterschrift mit dem Bild daneben; darunter die Fusszeile."""
     base = get_settings().frontend_base_url.rstrip("/")
     pars = _paragraphs(lead)
-    pre = escape((pars[0] if pars else "")[:140])
+    pre = escape(preheader(lead))
     content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
     body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px 28px">'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang, extra)}</td></tr>')
@@ -497,7 +532,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="color-scheme" content="light dark">'
         '<meta name="supported-color-schemes" content="light dark">'
-        f'<title>{escape(dc.title(subject))}</title>{_DARK}</head>'
+        f'<title>{escape(dc.title(subject))}</title>{_DARK}{_MSO}</head>'
         f'<body class="ix-bg" style="margin:0;padding:0;background:{GROUND}">'
         f'<span style="display:none;max-height:0;overflow:hidden;opacity:0">{pre}</span>'
         '<table role="presentation" class="ix-bg" width="100%" cellpadding="0" cellspacing="0" '

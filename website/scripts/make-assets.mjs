@@ -271,7 +271,7 @@ async function mailPromo() {
       svg { display: block; } p { position: absolute; left: 24px; top: 0; height: 50px; width: 140px; display: flex; align-items: center;
         color: #FFFFFF; font-size: 13px; line-height: 17px; font-weight: 600; letter-spacing: -0.005em; text-wrap: balance; }
     </style></head><body><svg width="${w}" height="50" viewBox="0 0 ${w} 50"><defs>
-      <linearGradient id="g"><stop offset="0" stop-color="#0A0A0B" stop-opacity=".8"/><stop offset=".42" stop-color="#0A0A0B" stop-opacity=".62"/>
+      <linearGradient id="g"><stop offset="0" stop-color="#4A4D52" stop-opacity=".95"/><stop offset=".42" stop-color="#2E3034" stop-opacity=".72"/>
         <stop offset=".72" stop-color="#0A0A0B" stop-opacity="0"/></linearGradient>
       <mask id="m"><polygon points="${points}" fill="#fff" stroke="#fff" stroke-width="${2 * SIGNET.r}" stroke-linejoin="round"/></mask></defs>
       <g mask="url(#m)"><image href="${photo}" width="372" height="${(372 * 1610) / 2400}" x="-44" y="-150"/>

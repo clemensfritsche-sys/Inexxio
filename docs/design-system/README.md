@@ -286,11 +286,11 @@ führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prü
 Bilder bleiben liegen, gesendete Mails zeigen sie · keine Linie darunter ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 18 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
 Strich, die **Unterschrift**: **ein Bild in der Schräge** (ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben): aus der persönlichen Adresse das Foto der Person (`services/portrait`), sonst das Zeichen weiss auf Rot, einmal unter einer Sekunde bewegt (`mail_layout.SIGNET`),
-daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
+daneben Name, Telefon, E-Mail des Postfachs · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 rechts daneben **das Bild der Übergabe** (250 × 50, gleich hoch und gleich schräg wie das Zeichen, der Titel weiss **im Bild**, nie in
 Grossbuchstaben, je Sprache `uebergabe-<Nummer>-<Sprache>.png`; rechts ein kleines weisses Schild mit Pfeil in derselben Schräge, nicht rot; das ganze Bild ist der Link) · Betreff und Logos, Unterschrift und Bild
 rutschen am Handy untereinander · unter
-der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
+der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, Website, am Handy die Website auf eigener Zeile; 12 px, Grau-600). Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
 Logo. Knöpfe in Ink; Links öffnen ein neues Fenster.
 **Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail

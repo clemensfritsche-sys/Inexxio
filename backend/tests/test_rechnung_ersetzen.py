@@ -103,7 +103,7 @@ def test_the_preview_shows_both_addresses_and_writes_nothing(db, staff):
     seen = replacing.preview(db, staff, order.object_id, ReplaceIn(invoice=_nr(old)))
     assert "Feldstrasse 8" in seen["old_to"] and "Neugasse 99" in seen["new_to"] and seen["old_to"][0] == seen["new_to"][0]
     assert [p["word"] for p in seen["papers"]] == ["Rechnung", "Gutschrift"]
-    assert "1'081.00" in seen["lead"] and "Gutschrift dazu liegt bei" in seen["lead"]
+    assert "1'081.00" in seen["lead"] and "Gutschrift dazu können Sie online ansehen" in seen["lead"]
     assert db.query(MoneyEvent).count() == before
 
 

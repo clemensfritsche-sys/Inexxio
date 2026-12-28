@@ -229,10 +229,11 @@
   Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff als Überschrift, rechts EIN Bild mit
   INEXXIO, «ehemals HS Steiner» und darunter Kranbau | Fahrzeugbau | Service (feine graue Striche; weiss und deckend, im dunklen Modus ein Schild in
   der Schräge des Zeichens; ein Klick führt zur Website), keine Linie darunter · **drei Schriftgrössen** (Betreff 18 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12,
-  `mail_layout.TEXT_SIZE`) · Inhalt und
+  `mail_layout.TEXT_SIZE`) · **die Vorschau im Posteingang ist der erste
+  richtige Satz**, nicht die Anrede (`mail_layout.preheader`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
-  (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
-  Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
+  (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter das Telefon der
+  Gesellschaft und die E-Mail des Postfachs; eine automatische Mail unterschreibt die Gesellschaft)
   · **ein Knopf** («… ansehen» aus `mail_link.button`, «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
   (Inhaber 10.12.2026): was zählt, steht im Satz, Daten ausgeschrieben («9. Januar 2027»,
   `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
@@ -242,8 +243,9 @@
   (heute die Nachfolge HS Steiner → INEXXIO; **der Titel steht im Bild**, je Sprache – Gmail kehrt im dunklen Modus
   Schriftfarben um, Bilder nicht) · beide Paare rutschen am Handy von selbst untereinander (`mail_layout._pair`)
   · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
-  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
-  (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
+  Anschrift, Website, grau; die E-Mail steht nur in der Unterschrift; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  (`<!--[if mso]>`), Arial und einen Knopf mit Rand. **Der Textteil sagt dasselbe wie das HTML**: Gruss, wie der Mensch ihn liess
+  (`closing_of`), und beim Newsletter der Abmeldelink. Gruss und Bild stehen EINMAL in
   `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
   `website/scripts/make-assets.mjs --mail` nach
   `frontend/public/mail/`; Links öffnen ein neues Fenster, Radius 4 px. Was

@@ -45,7 +45,8 @@ Nummer oder Titel zuerst: ein Referenzfeld zeigt nur acht Aufträge.
 - **AGB hängen an keinem Papier** – nur die Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält
   das Dokument fest; stammen die AGB aus der Vorlage, sagt der Satz auch «Unsere Haftung ist begrenzt (AGB Ziffer 13).»
   (`a4.Agb.liability`; `offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers
-  «<Wort> <Nr> <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
+  «<Wort> <Nr> <Name>», Betreff seiner Mail «<Wort> <Nr>», bei einer Mahnung
+  «<Wort> zur Rechnung <Nr>» (`sending.paper_subject`; das Papier selbst behält seine Nummer; die Eingabe zeigt keinen Betreff).
 
 ### In der Sprache der Partei
 **Jeder Beleg trägt eine Sprache** (`vouchers.language`: de, fr, en, it; Migration 272), vorbelegt mit der Sprache der Person des

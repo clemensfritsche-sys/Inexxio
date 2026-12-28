@@ -44,6 +44,35 @@ def signets(html: str) -> list[str]:
     return re.findall(r'<img src="([^"]*' + re.escape(layout.SIGNET) + ')"', html)
 
 
+def test_the_preview_line_says_what_it_is_about():
+    """►► Im Posteingang steht der erste richtige Satz, nie «Guten Tag …» (Inhaber 28.12.2026). ◄◄"""
+    def seen(lead: str) -> str:
+        return re.search(r'opacity:0">([^<]*)<', layout.compose("x", lead, FIRM, LEA).html).group(1)
+    assert seen("Guten Tag Herr Muster\n\nIhre Rechnung ist da.") == "Ihre Rechnung ist da."
+    assert seen("Sehr geehrte Frau Muster,\nIhre Rechnung ist da.") == "Ihre Rechnung ist da."
+    assert seen("Der Kran läuft.\n\nGerne mehr dazu.").startswith("Der Kran läuft."), "ein Satz ist keine Anrede"
+    assert seen("Guten Tag") == "Guten Tag" and seen("") == ""
+
+
+def test_a_link_ends_before_the_punctuation():
+    """Bug-Form: «… inexxio.com/agb).» verlinkte Klammer und Punkt mit – der Link ging ins Leere."""
+    def href(par: str) -> str:
+        return re.search(r'href="([^"]+)"', layout._rich(par)).group(1)
+    assert href("Unsere AGB (https://inexxio.com/agb).") == "https://inexxio.com/agb"
+    assert href('Siehe "https://inexxio.com/kranbau".') == "https://inexxio.com/kranbau"
+    assert href("https://x.ch/a_(b)?c=1&d=2") == "https://x.ch/a_(b)?c=1&amp;d=2"
+    assert words(layout._rich("Unsere AGB (https://inexxio.com/agb).")) == words("Unsere AGB (https://inexxio.com/agb).")
+
+
+def test_the_greeting_of_a_built_mail_is_read_back():
+    """Der Textteil grüsst wie das HTML (``mailbox._mime``) – auch, wenn der Mensch den Gruss änderte oder strich."""
+    for hello in ("Bis Freitag & danke", ""):
+        mail = layout.compose("x", "Guten Tag", FIRM, LEA, extra=layout.Extra(closing=hello))
+        assert layout.closing_of(mail.html) == hello
+    assert layout.closing_of(layout.compose("x", "y", FIRM, LEA).html) == layout.closing(FIRM)
+    assert layout.closing_of(None) is None
+
+
 def test_the_headline_is_the_subject_without_re():
     mail = layout.compose("Re: Traglast Hallenkran", "Guten Tag", FIRM, LEA)
     assert ">Traglast Hallenkran</h1>" in mail.html
@@ -91,7 +120,7 @@ def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
     Gesellschaft – ohne Funktion – und das Bild daneben (``SIGNET``)."""
     text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Rita Beispiel"))
     sign = text.split("Beste Grüsse aus Tuttwil\n\n", 1)[1].split("\n")[:3]
-    assert sign == ["Rita Beispiel", "info@inexxio.com", "+41 52 378 22 47"]
+    assert sign == ["Rita Beispiel", "+41 52 378 22 47", "info@inexxio.com"]
     assert layout.sender_name(layout.Signer("Rita Beispiel")) == "Rita Beispiel | INEXXIO"
     assert layout.sender_name(None) == "INEXXIO"
     plain = layout.compose("x", "y", FIRM, layout.Signer("Rita Beispiel")).html
@@ -225,10 +254,11 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     assert 'class="ix-ink"' in greet[-300:] and f"font-size:{layout.TEXT_SIZE}px" in greet[-300:]
     assert "border-top" not in rest.split("Rita Beispiel", 1)[0], "kein Strich vor der Unterschrift"
     sign = rest
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-5-de.png")
+    assert sign.index("+41 52 378 22 47") < sign.index("info@inexxio.com") < sign.index("/mail/uebergabe-5-de.png")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO"' in sign
     foot = sign.split("/mail/uebergabe-5-de.png", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
+    assert "info@inexxio.com" not in foot, "die E-Mail steht nur in der Unterschrift"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
     assert "/mail/uebergabe-5-fr.png" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html

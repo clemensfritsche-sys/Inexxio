@@ -616,7 +616,7 @@ def test_a_paid_invoice_ends_the_reminders(db, staff, monkeypatch):
 
 
 def test_reminder_mail_subject_and_the_delivery_hint(db, staff, monkeypatch):
-    """Abnahme 3: die Mail heisst «Zahlungserinnerung <Nr>» (Nummer des Papiers); ab der 2. Mahnung sagt ein
+    """Abnahme 3: die Mail heisst «Zahlungserinnerung zur Rechnung <Nr>»; ab der 2. Mahnung sagt ein
     anderer Auftrag der Partei «2. Mahnung offen: Rechnung … – vor einer Lieferung klären». Gegenprobe: nach
     der 1. Mahnung kein Hinweis."""
     order, v, doc = _invoiced(db, staff, due_days=0)
@@ -630,7 +630,7 @@ def test_reminder_mail_subject_and_the_delivery_hint(db, staff, monkeypatch):
         invoice={"order": order.object_id, "paper": "reminder", "reminder": {"invoice": str(doc.object_id)}}),
         staff)
     [row] = db.query(Reminder).filter(Reminder.money_event_id == beleg.issued(db, v)[0].id).all()
-    assert msg.subject == f"Zahlungserinnerung {db.get(Document, row.document_id).object_id:09d}"
+    assert msg.subject == f"Zahlungserinnerung zur Rechnung {doc.object_id:09d}"
     assert beleg.view(db, other.object_id, staff)["delivery_hint"] is None
     monkeypatch.setattr(clock, "today", lambda: row.pay_until + timedelta(days=1))
     _remind(db, staff, order, doc)
@@ -934,17 +934,17 @@ def test_the_state_of_an_invoice_comes_from_the_server(db, staff):
 
 
 def test_the_storno_mail_says_what_lies_in_it(db, staff):
-    """Befund 11: der Satz der Storno-Mail nennt, was beiliegt; ohne Papier bietet der Abschnitt das Senden
+    """Befund 11: der Satz der Storno-Mail nennt, was online steht; ohne Papier bietet der Abschnitt das Senden
     nicht an (``cancel_credits`` = 0, ohne Gebühr)."""
     assert money.storno_lead(credits=1, fee=False).startswith(
-        "Wie besprochen haben wir den Auftrag storniert. Die Gutschrift liegt bei.\n\n")
-    assert "Die Gutschriften und die Rechnung über die Stornogebühr liegen bei." in money.storno_lead(credits=2,
+        "Wie besprochen haben wir den Auftrag storniert. Die Gutschrift können Sie online ansehen.\n\n")
+    assert "Die Gutschriften und die Rechnung über die Stornogebühr können Sie online ansehen." in money.storno_lead(credits=2,
                                                                                                     fee=True)
-    assert "Die Rechnung über die Stornogebühr liegt bei." in money.storno_lead(credits=0, fee=True)
+    assert "Die Rechnung über die Stornogebühr können Sie online ansehen." in money.storno_lead(credits=0, fee=True)
     order, v = _deposit_paid(db, staff)
     assert beleg.view(db, order.object_id, staff)["cancel_credits"] == 1
     seen = credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00", kind="remuneration", tax_code="normal")))
-    assert "Die Gutschrift und die Rechnung über die Stornogebühr liegen bei." in seen["lead"]
+    assert "Die Gutschrift und die Rechnung über die Stornogebühr können Sie online ansehen." in seen["lead"]
     bare = _order(db, staff)
     assert beleg.view(db, bare.object_id, staff)["cancel_credits"] == 0
 
