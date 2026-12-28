@@ -18,8 +18,8 @@ from app.domain import loop as dl
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Holiday, Order, TaskTake
-from app.schemas.money import AcceptIn, ReminderIn, ServiceIn
-from app.services import finish, invoices, leadtime, loops, offers, pieces, reminders, steps, supply, tasks
+from app.schemas.money import AcceptIn, CancelIn, ReminderIn, ServiceIn
+from app.services import credits, finish, invoices, leadtime, loops, offers, pieces, reminders, steps, supply, tasks
 from app.services import money as beleg
 from tests.factories import party
 from tests.test_e12_womit import PART, _article, db, staff  # noqa: F401
@@ -131,12 +131,79 @@ def test_the_next_order_comes_as_early_as_it_usually_takes(db, staff, today, fre
     assert (new.ownership, new.due_days, new.currency) == (old.ownership, old.due_days, old.currency)
 
 
-def test_without_experience_the_next_order_comes_at_once(db, staff):  # noqa: F811
+def test_without_experience_the_next_order_comes_thirty_days_before(db, staff, today):  # noqa: F811
     c = _chain(db, staff)
     n = loops.next_of(db, c)
-    assert (n.start, n.run) == (FIRST, None) and "Noch keine Erfahrung" in loops.sentence(db, c, n)
+    assert (n.start, n.run) == (date(2027, 5, 2), None) and "darum 30 Tage vorher" in loops.sentence(db, c, n)
+    today.day = date(2027, 5, 1)                                                 # Bug-Form: er kam schon am 1.3.
+    assert _tick(db)["orders"] == 0
+    today.day = date(2027, 5, 2)
     assert _tick(db)["orders"] == 1
-    assert loops.next_of(db, c).start == T                                       # der übernächste erst nach diesem
+    assert loops.next_of(db, c).start == date(2027, 8, 2)
+
+
+def test_a_weekly_order_never_comes_before_the_date_before_it(db, staff):  # noqa: F811
+    c = _chain(db, staff, every="week")
+    n = loops.next_of(db, c)
+    assert (n.on, n.start) == (date(2027, 3, 8), FIRST)
+    assert "gleich nach dem Termin davor" in loops.sentence(db, c, n)
+
+
+# ── Eigene Arbeit: «Keine Rechnung» wiederholt sich wie alles andere (Inhaber 28.12.2026) ───────────
+
+def _own_work(db, staff, *, every="week", content=None):  # noqa: F811
+    order = make_order(db, staff, content=content or _content(billing="none"))
+    return loops.start(db, staff, order, every=every, first=FIRST, until=None)
+
+
+def test_work_without_an_invoice_repeats_without_any_price(db, staff):  # noqa: F811
+    c = _own_work(db, staff)
+    assert beleg.voucher_of(db, c.root) is None and _tick(db) == {"orders": 1, "failed": 0}
+    [o] = loops.successors(db, c.root)
+    assert (o.loop_on, o.due) == (date(2027, 3, 8), date(2027, 3, 8)) and beleg.voucher_of(db, o) is None
+    assert [r["state"] for r in loops.view(db, o)["rows"]] == ["open", "open"]
+
+
+def test_every_date_is_owed_and_is_called_off_with_a_reason(db, staff, today):  # noqa: F811
+    """Der offene Auftrag hält den nächsten nicht auf; einer lässt sich stornieren, ohne dass die Kette endet."""
+    c = _own_work(db, staff)
+    assert _tick(db)["orders"] == 1
+    [a] = loops.successors(db, c.root)
+    _born(db, a, FIRST)
+    today.day = date(2027, 3, 8)
+    assert _tick(db)["orders"] == 1                                              # der erste und zweite sind noch offen
+    credits.cancel(db, staff, a.object_id, CancelIn(reason="Betriebsferien"))
+    assert [r["state"] for r in loops.view(db, c.root)["rows"]] == ["open", "cancelled", "open"]
+    assert loops.view(db, a)["rows"][1]["reason"] == "Betriebsferien"
+    assert loops.next_of(db, c).on == date(2027, 3, 22)
+    credits.cancel(db, staff, c.root.object_id, CancelIn(reason="Reinigung macht neu eine Firma"))
+    today.day = date(2027, 3, 20)
+    assert loops.view(db, a)["ended"] and _tick(db)["orders"] == 0               # der erste trägt die Kette
+
+
+def test_a_rent_needs_an_invoice():
+    got = dl.start_problem(_content(billing="none"), lines=1, rent=True, every="month", due_days=30, first=FIRST, until=None)
+    assert got[0] == "every" and "braucht eine Vorlage mit Rechnung" in got[1]
+
+
+def test_a_template_that_asks_for_nothing_does_not_repeat(db, staff):  # noqa: F811
+    empty = tpl.clean({"billing": "none", "start": {"pieces": "none"}, "steps": []})
+    with pytest.raises(Invalid, match="es gäbe nichts zu tun"):
+        _own_work(db, staff, content=empty)
+
+
+@pytest.mark.parametrize("good,want", [("stock", False), ("customer", True)])
+def test_a_piece_that_stays_here_is_not_missing_for_the_next_date(db, staff, oil, good, want):  # noqa: F811
+    """Unser Fahrzeug zur Prüfung kommt zurück – es fehlt danach keines. Ging es zum Kunden, fehlt es."""
+    order = make_order(db, staff, content={**_content(billing="none", start="existing"), "finish": {"good": good}})
+    [p] = _stock(db, staff, oil, 1)
+    pieces.grip(db, staff, order, p)
+    loops.start(db, staff, order, every="year", first=FIRST, until=None)
+    assert (_miss(db, oil) is not None) is want
+    # Bug-Form: nach dem Schluss des ersten Auftrags vergass die Kette, was er geliefert hatte.
+    steps.done(db, staff, order, 1, p.object_id, scanned=True)
+    finish.finish(db, staff, order, p.object_id, good, scanned=True)
+    assert (_miss(db, oil) is not None) is want
 
 
 def test_longer_than_the_interval_says_so(db, staff, monkeypatch):  # noqa: F811
@@ -172,6 +239,7 @@ def test_the_acceptance_of_the_first_order_carries_the_chain(db, staff, today): 
     assert "Wartet auf die Zusage." in loops.sentence(db, c, loops.next_of(db, c))
     offers.release(db, staff, c.root.object_id, FIRST + timedelta(days=30))
     offers.accept_by_hand(db, staff, c.root.object_id, AcceptIn(name="Hans Keller", via="phone"))
+    today.day = date(2027, 5, 2)
     assert _tick(db)["orders"] == 1
     [o] = loops.successors(db, c.root)
     assert offers.order_lock(db, o) is None and offers.acceptance_of(db, beleg.voucher_of(db, o)) is None
@@ -195,7 +263,7 @@ def test_an_offer_changes_when_the_repetition_is_added(db, staff):  # noqa: F811
 
 
 @pytest.mark.parametrize("content,word", [
-    ({"billing": "none"}, "verrechnet nichts"), ({"billing": "deposit", "deposit_percent": 30}, "Anzahlung"),
+    ({"billing": "none"}, "nichts zu tun"), ({"billing": "deposit", "deposit_percent": 30}, "Anzahlung"),
     ({"billing": "at_end", "start": {"pieces": "from"}}, "Ausbau")])
 def test_what_cannot_repeat(content, word):
     got = dl.start_problem(content, lines=1, rent=False, every="month", due_days=30, first=FIRST, until=None)
@@ -265,8 +333,9 @@ def test_r76_ending_keeps_what_exists_and_needs_a_reason(db, staff, today):  # n
     assert _tick(db)["orders"] == 0 and loops.view(db, c.root)["ended"]
 
 
-def test_a_failing_order_does_not_stop_the_others_and_becomes_a_task(db, staff, monkeypatch):  # noqa: F811
+def test_a_failing_order_does_not_stop_the_others_and_becomes_a_task(db, staff, today, monkeypatch):  # noqa: F811
     a, b = _chain(db, staff), _chain(db, staff)
+    today.day = date(2027, 5, 2)
     make = loops.create
     monkeypatch.setattr(loops, "create", lambda s, who, c, on: make(s, who, c, on) if c.root.id == b.root.id else 1 / 0)
     assert _tick(db) == {"orders": 1, "failed": 1}
@@ -403,6 +472,7 @@ def test_r75_the_second_reminder_asks_and_never_stops_by_itself(db, staff, today
         today.day = day
         reminders.release(db, staff, c.root.object_id, ReminderIn(invoice=str(doc.object_id)))
     assert f"loop-stop:{c.root.object_id}" in _keys(db, "loop-stop")
+    today.day = date(2027, 5, 2)
     assert loops.view(db, c.root)["stop"] == 2 and _tick(db)["orders"] == 1       # geliefert wird trotzdem
     loops.keep(db, staff, c.root, "Zahlt nächste Woche")
     assert _keys(db, "loop-stop") == {}

@@ -29,7 +29,7 @@ from ..domain import policy
 from ..domain import template as tpl
 from ..domain.task_order import Timing
 from ..models import Holiday, Log, Order, OrderPiece, Piece, StepDate, UserProfile, Version
-from . import finish, order_status, pieces, steps, time_book
+from . import finish, order_status, steps, time_book
 from . import money as beleg
 
 #: Das Ereignis «Bestellt» am Artikel (Menge) – die Lieferzeit lernt daraus.
@@ -103,7 +103,7 @@ def usual(db: Session, order: Order, version: Version) -> Optional[int]:
     Läufen der Vorlage, bei neuen Stücken nur jenen mit demselben Artikel. Ohne Lauf ``None``. ◄◄"""
     article = None
     if tpl.start_pieces(dict(version.content or {})) == "new":
-        article = next((p.article_object_id for p in pieces.of_order(db, order) if p.origin == dp.MADE), None)
+        article = next((p.article_object_id for p in finish.worked_on(db, order) if p.origin == dp.MADE), None)
     return dl.usual(runs(db, template=version.thing_object_id, article=article))
 
 

@@ -135,7 +135,8 @@ def version_for(db: Session, c: Chain) -> Version:
     if now is None or c.plan.rent:
         return own
     a, b = dict(own.content or {}), dict(now.content or {})
-    return now if tpl.billing(a) == tpl.billing(b) and tpl.start_pieces(a) == tpl.start_pieces(b) else own
+    same = tpl.billing(a) == tpl.billing(b) and tpl.start_pieces(a) == tpl.start_pieces(b)
+    return now if same and not dl.empty(b) else own
 
 
 def _start_day(db: Session, c: Chain, on: date, version: Version) -> tuple[date, Optional[int], bool]:
@@ -147,7 +148,7 @@ def _start_day(db: Session, c: Chain, on: date, version: Version) -> tuple[date,
     floor = max((d for d in (c.plan.first, *dl.slots(c.plan, on)) if d < on), default=c.plan.first)
     run = leadtime.usual(db, c.root, version)
     if run is None:
-        return floor, None, False
+        return max(floor, on - timedelta(days=dl.EARLY)), None, False
     cal, who = leadtime.calendar(db, c.root.company_object_id), leadtime.needs(rows)
     start = dl.before(on, run + dl.RESERVE, lambda d: cal.works(d, who), floor - timedelta(days=1))
     return max(start, floor), run, start < floor
@@ -199,7 +200,7 @@ def sentence(db: Session, c: Chain, n: Next) -> str:
     if lock:
         return f"{word} ({clock.day(n.on)}) entsteht noch nicht. {lock}"
     if _missed(db, c, n):
-        return (f"Der Termin {clock.day(n.on)} ist vorbei – nachliefern oder auslassen."
+        return (f"Der Termin {clock.day(n.on)} ist vorbei – nachholen oder auslassen."
                 if n.on < clock.today() and not c.plan.rent else
                 f"Der Auftrag für den {clock.day(n.on)} liess sich nicht anlegen – «Jetzt anlegen» sagt, warum.")
     if n.lacking and n.start <= clock.today():
@@ -208,7 +209,8 @@ def sentence(db: Session, c: Chain, n: Next) -> str:
     if c.plan.rent or n.run == 0:
         return f"{head}."
     if n.run is None:
-        return f"{head} für den Termin {clock.day(n.on)}. Noch keine Erfahrung, darum so früh wie möglich."
+        why = f"{dl.EARLY} Tage vorher" if n.start == n.on - timedelta(days=dl.EARLY) else "gleich nach dem Termin davor"
+        return f"{head} für den Termin {clock.day(n.on)}. Noch keine Erfahrung, darum {why}."
     took = f"{n.run} Arbeitstag{'' if n.run == 1 else 'e'}"
     if n.capped:
         return f"{head} für den Termin {clock.day(n.on)}. Er dauert üblicherweise {took} – mit der Reserve länger als der Takt."
@@ -227,8 +229,9 @@ def create(db: Session, actor: UserProfile | orders.System, c: Chain, on: date) 
     order = orders.successor(db, actor, c.root, version_for(db, c), on=on,
                              to=dl.period(c.plan, on)[1] if c.plan.rent else None)
     old = beleg.voucher_of(db, c.root)
-    new = beleg.voucher_of(db, order, create=True)
-    beleg.repeat(db, old, new, _lines(db, c, old))
+    new = beleg.voucher_of(db, order, create=old is not None)
+    if old is not None and new is not None:             # «Keine Rechnung»: die Wurzel hat vielleicht keinen Beleg
+        beleg.repeat(db, old, new, _lines(db, c, old))
     return order
 
 
@@ -517,10 +520,12 @@ def _rows(db: Session, c: Chain) -> list[dict[str, Any]]:
     rows = []
     for r in out:
         o = r["order"]
-        bills = beleg.issued(db, beleg.voucher_of(db, o))
-        state = ("cancelled" if cancelled(db, o) else "billed" if bills
+        voucher = beleg.voucher_of(db, o)
+        bills, gone = beleg.issued(db, voucher), beleg.cancellation_of(db, voucher)
+        state = ("cancelled" if gone is not None else "billed" if bills
                  else "done" if planning.closed(db, o) else "open")
-        rows.append({"on": r["on"], "to": r["to"], "order": o.object_id, "state": state, "reason": None,
+        rows.append({"on": r["on"], "to": r["to"], "order": o.object_id, "state": state,
+                     "reason": gone.reason if gone is not None else None,
                      "invoice": invoices.issued_out(db, bills[-1])["number"] if bills else None})
     rows += [{"on": d, "to": None, "order": None, "state": "skipped", "reason": why, "invoice": None}
              for d, why in _skipped(db, c.root).items()]

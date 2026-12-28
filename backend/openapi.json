@@ -16690,7 +16690,7 @@
           "loops"
         ],
         "summary": "Start Loop",
-        "description": "Einen Auftrag wiederholen (Lieferabo, Wartung; mit einer Position «Vermietung» ein Mietvertrag).",
+        "description": "Einen Auftrag wiederholen (Lieferabo, Wartung, eigene Arbeit ohne Rechnung; mit einer Position «Vermietung» ein Mietvertrag).",
         "operationId": "start_loop_api_v1_erp_orders__object_id__loop_post",
         "security": [
           {
@@ -25790,7 +25790,7 @@
           "reason"
         ],
         "title": "CancelIn",
-        "description": "**Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung\n«Stornogebühr»; nicht zurückzunehmen."
+        "description": "**Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung\n«Stornogebühr»; nicht zurückzunehmen. Der erste Auftrag einer Wiederholung beendet mit seinem Storno die ganze\nWiederholung; schon angelegte Aufträge bleiben."
       },
       "CancelOut": {
         "properties": {
@@ -35638,7 +35638,7 @@
             "type": "string",
             "format": "date",
             "title": "First On",
-            "description": "Der erste Termin: «Erste Lieferung am» bzw. «Miete ab»."
+            "description": "Der erste Termin: «Erster Termin am» bzw. «Miete ab»."
           },
           "until": {
             "anyOf": [
@@ -35660,7 +35660,7 @@
           "first_on"
         ],
         "title": "LoopIn",
-        "description": "**Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag.\nMit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag."
+        "description": "**Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag, auch wenn der vorige noch offen ist.\nGeht auch ohne Rechnung und Position (Vorlage «Keine Rechnung»): Reinigung, Inventur, eigene Wartung.\nMit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag."
       },
       "LoopNextOut": {
         "properties": {
@@ -35674,7 +35674,7 @@
             "type": "string",
             "format": "date",
             "title": "Create On",
-            "description": "Wann er entsteht (gelernt, `services/leadtime`)."
+            "description": "Wann er entsteht: so früh, wie es üblicherweise dauert; ohne Erfahrung höchstens 30 Tage vorher."
           },
           "sentence": {
             "type": "string",
@@ -35684,7 +35684,7 @@
           "missed": {
             "type": "boolean",
             "title": "Missed",
-            "description": "Ein Mensch entscheidet: nachliefern oder auslassen."
+            "description": "Ein Mensch entscheidet: nachholen oder auslassen."
           },
           "waiting": {
             "type": "boolean",
@@ -35949,7 +35949,7 @@
               }
             ],
             "title": "Reason",
-            "description": "Warum ausgelassen."
+            "description": "Warum ausgelassen oder storniert."
           }
         },
         "type": "object",

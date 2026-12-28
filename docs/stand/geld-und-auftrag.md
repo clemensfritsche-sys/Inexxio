@@ -313,8 +313,13 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 
 - **ein Auftrag wiederholt sich** (Takt, erster Termin, bis; `order_loops` append-only, je Termin genau ein Auftrag,
   die Zusage des ersten trägt die Kette);
+- **mit und ohne Rechnung derselbe Weg**: auch eigene Arbeit (Reinigung, Inventur) mit einer Vorlage «Keine Rechnung»,
+  ohne Position; nur eine Vorlage ohne Schritte, Stücke und Rechnung nicht (`domain/loop.empty`), und eine Miete braucht eine Rechnung;
+- **jeder Termin ist geschuldet**: ein offener Auftrag hält den nächsten nicht auf. Abgesagt wird mit Grund: «Auslassen»,
+  solange es den Auftrag noch nicht gibt, sonst «Auftrag stornieren». Den ersten stornieren beendet die ganze Wiederholung –
+  das Formular sagt es;
 - der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche
-  (`domain/loop.RESERVE`), nie ein gepflegtes Feld;
+  (`domain/loop.RESERVE`), nie ein gepflegtes Feld; ohne Erfahrung 30 Tage vorher (`EARLY`), nie vor dem Termin davor;
 - fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge –
   daraus lernt das ERP die Lieferzeit;
 - **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit

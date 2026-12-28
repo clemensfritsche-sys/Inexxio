@@ -27,7 +27,7 @@ from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain.errors import Invalid
 from ..models import Order, OrderPiece, Piece, Version
-from . import articles, leadtime, log, objects, pieces, planning, steps, tasks, uses
+from . import articles, finish, leadtime, log, objects, pieces, planning, steps, tasks, uses
 
 ZERO = Decimal(0)
 KEY = "article-supply:{article}"
@@ -80,16 +80,16 @@ def _material(db: Session, content: dict[str, Any], units: int) -> dict[int, Dec
 
 def of_chain(db: Session, root: Order, version: Version) -> dict[int, Decimal]:
     """►► **Was jeder Termin dieser Kette braucht** – das «Womit» ihrer Schritte, dazu, was die Wurzel selbst aus dem
-    Bestand lieferte (vorhandene Stücke von uns, keine Betriebsmittel). ◄◄"""
+    Bestand lieferte (vorhandene Stücke von uns, keine Betriebsmittel; bleibt das Stück bei uns, fehlt nichts). ◄◄"""
     content = dict(version.content or {})
-    held = pieces.of_order(db, root)
+    held = finish.worked_on(db, root)
     made = [p for p in held if p.origin == dp.MADE]
     out: dict[int, Decimal] = defaultdict(lambda: ZERO)
     how = tpl.start_pieces(content)
     units = len(made) if how == "new" else len(held) if how == "existing" else 1
     for article, q in _material(db, content, max(1, units)).items():
         out[article] += q
-    if how == "existing":
+    if how == "existing" and tpl.fallback_good(content, False) == "customer":
         for article, q in _delivered(db, held).items():
             out[article] += q
     return dict(out)
