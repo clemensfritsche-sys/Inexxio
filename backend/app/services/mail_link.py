@@ -39,7 +39,7 @@ def url(token: str, lang: Optional[str] = None) -> str:
 
 
 def language_of(db: Session, people: Iterable[int]) -> str:
-    """►►► **Die Sprache einer Mail – die EINE Stelle.** ◄◄◄ Briefkopf, Knopf, Gruss, Fuss und der Link sprechen sie; die
+    """►►► **Die Sprache einer Mail – die EINE Stelle.** ◄◄◄ Logos, Knopf, Gruss, Fuss und der Link sprechen sie; die
     Vorschau fragt dasselbe. ``people`` sind die Personen im «An»: sprechen alle dieselbe (``user_profiles.language``), ist
     es diese; sprechen sie verschiedene, oder ist niemand da, Deutsch. Wer in Cc oder Bcc steht, zählt nicht. Ein
     Rundschreiben hat EINEN Text, also auch eine Sprache: gefragt wird mit allen seinen Empfängern."""

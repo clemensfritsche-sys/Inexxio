@@ -72,8 +72,8 @@
   der Sprache der Seite bzw. der Person, die Zahlungsbestätigung in der der Person).
 - **Eine Mail spricht genau eine Sprache** (`sending.mail_language`, für Entwurf, Vorschau und Versand dieselbe): die des Papiers,
   das sie stellt; sonst die unserer Papiere, die sie trägt; sonst die der Personen (`mail_link.language_of`): sprechen alle im
-  «An» dieselbe, ist es diese; sprechen sie verschiedene, Deutsch. Cc und Bcc zählen nicht. Ihr folgen Briefkopf
-  (`mail_layout.HEAD`, je Sprache ein Bild), Knopf (`mail_link.BUTTONS`; eine frei gewählte Art heisst fremdsprachig «Dokument
+  «An» dieselbe, ist es diese; sprechen sie verschiedene, Deutsch. Cc und Bcc zählen nicht. Ihr folgen die Fusszeile
+  (`mail_layout.FORMER`, je Sprache ein Bild), Knopf (`mail_link.BUTTONS`; eine frei gewählte Art heisst fremdsprachig «Dokument
   ansehen»), Gruss, Fuss, Link und der Nur-Text-Teil. Ein Rundschreiben hat EINEN Text, also eine Sprache, auch für Anrede und
   Abmeldefuss. Der Entwurf zeigt Anrede und Gruss in dieser Sprache (`GET /erp/messages/letter`). Was ein Mensch schreibt,
   bleibt, wie er es schrieb. Wörterbuch: `backend/app/assets/papiere/<sprache>/mail.json`.
@@ -227,9 +227,8 @@
   Papiernummer), in `outbox.deliver`, bei «Neu senden» und noch einmal in `mailbox.send` (die Adresse kann inzwischen geleert sein).
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
-  Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff als Überschrift, immer auf der Mitte der Logos, rechts EIN Bild mit
-  INEXXIO, «ehemals HS Steiner» und darunter Kranbau | Fahrzeugbau | Service (feine graue Striche; weiss und deckend, im dunklen Modus ein Schild in
-  der Schräge des Zeichens; ein Klick führt zur Website), keine Linie darunter · **drei Schriftgrössen** (Betreff 18 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12,
+  Kasten im Kasten · **oben steht nur der Betreff** (Inhaber 28.12.2026), kein Logo, keine
+  Linie · **drei Schriftgrössen** (Betreff 18 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12,
   `mail_layout.TEXT_SIZE`) · **die Vorschau im Posteingang ist der erste
   richtige Satz**, nicht die Anrede (`mail_layout.preheader`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
@@ -242,9 +241,10 @@
   Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
   · **neben der Unterschrift ein Bild** (250 × 50, gleich hoch und gleich schräg wie das Zeichen) als einzige Werbefläche
   (heute die Nachfolge HS Steiner → INEXXIO; **der Titel steht im Bild**, je Sprache – Gmail kehrt im dunklen Modus
-  Schriftfarben um, Bilder nicht) · beide Paare rutschen am Handy von selbst untereinander (`mail_layout._pair`)
-  · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
-  Anschrift, Website, grau; die E-Mail steht nur in der Unterschrift; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  Schriftfarben um, Bilder nicht) · beide rutschen am Handy von selbst untereinander (`mail_layout._pair`)
+  · unter der Karte **eine ruhige Zeile**, alles grau: am Rand links INEXXIO, rechts «ehemals HS Steiner»
+  (`mail_layout.MARK` · `FORMER`; ein mittleres Grau, lesbar auf hell und dunkel, ein Klick führt zur Website), dazwischen Kranbau | Fahrzeugbau |
+  Service und darunter Gesellschaft, Anschrift, Website (am Handy unter den Logos; die E-Mail steht nur in der Unterschrift; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
   (`<!--[if mso]>`), Arial und einen Knopf mit Rand. **Der Textteil sagt dasselbe wie das HTML**: Gruss, wie der Mensch ihn liess
   (`closing_of`), und beim Newsletter der Abmeldelink. Gruss und Bild stehen EINMAL in
   `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt

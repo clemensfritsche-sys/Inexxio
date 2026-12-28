@@ -220,37 +220,35 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
 
 def test_a_light_card_with_logos_that_read_in_every_mode():
     """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 4 px Radius auf hellem Grau und **einer
-    Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. **Die Logos sind EIN weisses, deckendes Bild**:
-    Gmail kehrt im dunklen Modus Farben um, Bilder nicht (Bug-Form: schwarze Logos auf dunkel). Sie enden auf der
-    Kante des Textes. ◄◄"""
+    Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. **Die Logos sind ein mittleres Grau auf
+    durchsichtigem Grund** (Inhaber 28.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder nicht (Bug-Form: schwarze
+    Logos auf dunkel, oder ein weisses Schild). ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
     assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
     assert layout.CARD_R == layout.BTN_R == 4, "Ecken wie der Kopf der Website"
     card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
-    for lang, path in layout.HEAD.items():
+
+    def light(rgb):
+        lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in rgb)]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    dark = re.search(r"\.ix-bg\{background:#([0-9A-Fa-f]{6})", layout._DARK)[1]
+    grounds = [light(bytes.fromhex(x)) for x in (layout.GROUND.lstrip("#"), dark)]
+    logos = [(layout.MARK, layout.MARK_W, layout.MARK_H),
+             *((p, layout.FORMER_W, layout.FORMER_H) for p in layout.FORMER.values())]
+    for path, wide, high in logos:
         im = Image.open(PUBLIC / path.lstrip("/")).convert("RGBA")
-        assert im.size == (3 * layout.HEAD_W, 3 * layout.HEAD_H), "dreifach: scharf am Handy"
-        assert im.getpixel((0, 0))[3] == 0, f"{lang}: Ecken des Schilds"
-        assert im.getpixel((im.width // 2, 3)) == (255, 255, 255, 255), f"{lang}: weiss und deckend"
-        assert im.getpixel((im.width - 1, im.height - 1))[3] == 0, f"{lang}: schräg wie das Zeichen"
-        flat = Image.new("RGBA", im.size, "white")
-        flat.alpha_composite(im)
-        ink = flat.convert("L").point(lambda v: 255 if v < 80 else 0).getbbox()
-        assert abs(ink[2] - (im.width - 3 * layout.HEAD_EDGE)) <= 6, f"{lang}: endet auf der Kante des Textes"
-        assert abs(ink[0] - 3 * layout.HEAD_EDGE) <= 6, f"{lang}: beginnt am Handy auf der Kante des Textes"
-
-
-def test_the_subject_stands_on_the_middle_of_the_logos():
-    """►► Ob eine oder zwei Zeilen: der Betreff steht auf der Mitte der Logos (Inhaber 28.12.2026). ◄◄ Bug-Form: er stand
-    oben, ein kurzer hing 54 px über der Anrede. Darunter bleibt bei beiden gleich viel frei, sonst stimmt die Mitte nicht."""
-    html = layout.compose("Offerte 100000417", "Guten Tag", FIRM, LEA).html
-    head = html.split("ix-top\"", 1)[1].split("<!--inhalt-->", 1)[0]
-    assert head.count("vertical-align:middle") == 2 and "vertical-align:top" not in head
-    assert head.count('valign="middle"') == 2, "Outlook am Computer liest die Zelle"
-    assert f"padding:0 0 {layout.HEAD_GAP}px;" in head and f"margin:0 0 {layout.HEAD_GAP}px;" in head
-    assert "vertical-align:middle" not in html.split("<!--/inhalt-->", 1)[1], "die Unterschrift bleibt oben bündig"
+        assert im.size == (3 * wide, 3 * high), f"{path}: dreifach, scharf am Handy"
+        px = list(im.getdata())
+        assert sum(p[3] == 0 for p in px) > len(px) / 4, f"{path}: durchsichtiger Grund"
+        ink = {p[:3] for p in px if p[3] == 255}
+        assert ink and all(max(c) - min(c) <= 12 for c in ink), f"{path}: grau"
+        for c in ink:
+            for g in grounds:
+                hi, lo = max(light(c), g), min(light(c), g)
+                assert (hi + 0.05) / (lo + 0.05) >= 3, f"{path}: lesbar auf hell und dunkel"
 
 
 def test_the_greeting_belongs_to_the_text_then_the_signature():
@@ -268,13 +266,13 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     assert sign.index("+41 52 378 22 47") < sign.index("info@inexxio.com") < sign.index("/mail/uebergabe-5-de.png")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO"' in sign
     foot = sign.split("/mail/uebergabe-5-de.png", 1)[1]
-    assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
+    assert html.count("Waldweg 1") == foot.count("Waldweg 1, 9546 Tuttwil") > 0, "Anschrift nur unten"
     assert "info@inexxio.com" not in foot, "die E-Mail steht nur in der Unterschrift"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
     assert "/mail/uebergabe-5-fr.png" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
     from PIL import Image
-    for lang in layout.HEAD:
+    for lang in layout.FORMER:
         im = Image.open(PUBLIC / "mail" / f"uebergabe-5-{lang}.png")
         assert im.size == (3 * layout.PROMO_W, 3 * layout.PROMO_H), f"Bild für {lang}"
         assert im.convert("RGBA").getpixel((0, 0))[3] == 0, "die Schräge steckt im Bild, der Grund ist durchsichtig"
@@ -283,31 +281,43 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
 
-def test_the_head_is_one_line_subject_and_logos():
-    """►► **Der Kopf ist eine Zeile** (Inhaber 28.12.2026): links der Betreff, rechts EIN Bild mit INEXXIO und
-    «ehemals HS Steiner»; ein Klick führt zur Website, keine Linie darunter. ◄◄"""
+def test_the_head_is_the_subject_alone():
+    """►► **Oben steht nur der Betreff** (Inhaber 28.12.2026): die Logos daneben drängten sich vor. ◄◄"""
     html = layout.compose("Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split('class="ix-card', 1)[1].split("<!--inhalt-->", 1)[0]
-    img = re.search(r'<a [^>]*href="(http[^"]+)"[^>]*><img [^>]*>', top)
-    alt = layout.head_alt("de")
-    assert img and layout.HEAD["de"] in img[0] and f'alt="{alt}"' in img[0] and "ehemals HS Steiner" in alt
-    assert "Kranbau" in alt, "worum es geht, auch ohne Bilder"
     assert ">Danke für Ihre Anfrage</h1>" in top and "border-top" not in top
-    assert "-dark.png" not in html and '<!--[if mso]><table role="presentation" width="600"' in html
+    assert "<img" not in top and "<a " not in top
+    assert '<!--[if mso]><table role="presentation" width="600"' in html
+
+
+def test_the_footer_is_one_quiet_line():
+    """►► **Eine ruhige Zeile unter der Karte** (Inhaber 28.12.2026): links INEXXIO, rechts «ehemals HS Steiner», ein Klick
+    führt zur Website; dazwischen Tätigkeiten und Anschrift. ◄◄ Am Handy steht derselbe Text unter den Logos – sichtbar
+    ist er immer genau einmal, auch in Outlook am Computer (Bug-Form: die Anschrift zweimal oder nie)."""
+    off = layout.Unsubscribe("https://inexxio.com/x", "Weil Sie angemeldet sind.", "Abmelden")
+    foot = layout.compose("x", "y", FIRM, LEA, unsubscribe=off).html.split("/mail/uebergabe-5-de.png", 1)[1]
+    logos = re.findall(r'<a [^>]*href="(http[^"]+)"[^>]*><img [^>]*src="([^"]+)"[^>]*alt="([^"]+)"', foot)
+    assert [alt for *_, alt in logos] == ["INEXXIO", "ehemals HS Steiner"]
+    assert logos[0][1].endswith(layout.MARK) and logos[1][1].endswith(layout.FORMER["de"])
+    wide = re.search(r'<td class="ix-wide ix-t3"[^>]*>(.*?)</td>', foot)[1]
+    low, words = re.search(r'<div class="ix-low ix-t3" style="([^"]*)">(.*?)</div>', foot).groups()
+    assert wide == words and "Waldweg 1, 9546 Tuttwil" in words and "Abmelden" in words
+    assert re.sub(r"<[^>]+>|&nbsp;", " ", words).split()[:5] == ["Kranbau", "|", "Fahrzeugbau", "|", "Service"]
+    assert "display:none" in low and "mso-hide:all" in low
+    assert ".ix-wide{display:none!important}" in foot + layout._DARK and ".ix-low{display:block!important}" in layout._DARK
 
 
 def test_two_beside_each_other_stack_on_a_phone():
-    """►► **Betreff und Logos, Unterschrift und Bild** stehen nebeneinander und rutschen am Handy von selbst
+    """►► **Unterschrift und Bild** stehen nebeneinander und rutschen am Handy von selbst
     untereinander: Höchstbreite statt fester Breite, ohne Media Query. Zusammen füllen sie den Inhalt genau (Bug-Form:
     1 px zu breit – am Computer untereinander). Outlook bekommt eine Tabelle, die aufgeht. ◄◄"""
     html = layout.compose("x", "y", FIRM, LEA).html
     widths = [int(w) for w in re.findall(r"display:inline-block;width:100%;max-width:(\d+)px", html)]
-    assert widths == [layout.HEAD_W, layout.INNER + layout.HEAD_EDGE - layout.HEAD_W,
-                      layout.INNER - layout.PROMO_W, layout.PROMO_W]
+    assert widths == [layout.INNER - layout.PROMO_W, layout.PROMO_W]
     # Am schmalsten Handy (320 px: 12 px aussen, Haarlinie, Rand) ragt kein Bild über die Karte.
     narrow = int(re.search(r"max-width:350px\)\{\.ix-pad\{padding-left:(\d+)px", html)[1])
     inside = 320 - 24 - 2
-    assert layout.PROMO_W <= inside - 2 * narrow and layout.HEAD_W <= inside and layout.HEAD_EDGE <= narrow
+    assert layout.PROMO_W <= inside - 2 * narrow and layout.MARK_W + 28 + layout.FORMER_W <= inside
     outlook = re.sub(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", r"\1", html)
     for tag in ("table", "tr", "td"):
         assert len(re.findall(rf"<{tag}[ >]", outlook)) == outlook.count(f"</{tag}>"), tag

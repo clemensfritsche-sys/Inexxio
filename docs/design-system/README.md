@@ -278,24 +278,23 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
-Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026, Artefakt
-«INEXXIO E-Mail-Layout»): links der Betreff (Inter Tight 700, 18 px), auf der Mitte der Logos, ob eine oder zwei Zeilen, rechts die Logos als EIN Bild 254 × 65 (`logos-<Sprache>-<Prüfsumme>.png`):
-INEXXIO, ein Strich, klein «ehemals» über HS Steiner, darunter Kranbau | Fahrzeugbau | Service (12 px, nie in Grossbuchstaben, dazwischen feine graue Striche, kein Komma); weiss und deckend, im
-dunklen Modus ein weisses Schild in der Schräge des Zeichens (links und rechts je 20 px); ein Klick
-führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
-Bilder bleiben liegen, gesendete Mails zeigen sie · keine Linie darunter ·
+Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **oben steht nur der Betreff** (Inter Tight 700, 18 px;
+Inhaber 28.12.2026, Artefakt «INEXXIO E-Mail-Layout»), kein Logo, keine Linie ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 18 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
 Strich, die **Unterschrift**: **ein Bild in der Schräge** (ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben): aus der persönlichen Adresse das Foto der Person (`services/portrait`), sonst das Zeichen weiss auf Rot, einmal unter einer Sekunde bewegt (`mail_layout.SIGNET`),
 daneben Name, Telefon, E-Mail des Postfachs · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 rechts daneben **das Bild der Übergabe** (250 × 50, gleich hoch und gleich schräg wie das Zeichen, der Titel weiss **im Bild**, nie in
-Grossbuchstaben, je Sprache `uebergabe-<Nummer>-<Sprache>.png`; rechts ein kleines weisses Schild mit Pfeil in derselben Schräge, nicht rot; das ganze Bild ist der Link) · Betreff und Logos, Unterschrift und Bild
-rutschen am Handy untereinander · unter
-der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, Website, am Handy die Website auf eigener Zeile; 12 px, Grau-600). Farben
+Grossbuchstaben, je Sprache `uebergabe-<Nummer>-<Sprache>.png`; rechts ein kleines weisses Schild mit Pfeil in derselben Schräge, nicht rot; das ganze Bild ist der Link) · Unterschrift und Bild
+rutschen am Handy untereinander · unter der Karte **eine ruhige Zeile**: am Rand links INEXXIO (67 × 18), rechts klein «ehemals» über
+HS Steiner (88 × 28, je Sprache), **beide grau auf durchsichtigem Grund**, lesbar auf hell und dunkel; dazwischen, mittig, Kranbau |
+Fahrzeugbau | Service und darunter Gesellschaft, Anschrift, Website (12 px, Grau-600). Am Handy stehen die Logos nebeneinander, der Text
+darunter, die Website auf eigener Zeile. Bilder aus `make-assets.mjs --mail`: neue Fassung = neuer Name (Prüfsumme), frühere bleiben
+liegen, gesendete Mails zeigen sie. Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
-Logo. Knöpfe in Ink; Links öffnen ein neues Fenster.
+Zeichen der Unterschrift. Knöpfe in Ink; Links öffnen ein neues Fenster.
 **Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail
-ihre dunkle Fassung; Gmail kehrt selbst um und lässt Bilder stehen – darum sind die Logos (weisses
-Schild) und die Schrift der Übergabe Bilder. **Outlook am PC**: feste 600 px, kein verstecktes Bild. Gruss und Bild stehen
+ihre dunkle Fassung; Gmail kehrt selbst um und lässt Bilder stehen – darum sind die Logos grau
+und die Schrift der Übergabe ist Teil des Bildes. **Outlook am PC**: feste 600 px, kein verstecktes Bild. Gruss und Bild stehen
 in `website/src/config/inquiry.mjs` (`letter`, je Sprache). Alle Szenarien: Artefakt «Mail in jedem
 Postfach».
 
@@ -332,8 +331,8 @@ Rechteck. **Nie umfärben, verzerren, nachbauen** – eine Änderung geht über 
 | Datei | Wo |
 |---|---|
 | `inexxio-horizontal-light` · `-dark` | **Wortmarke allein:** Website-Kopf und Mobil-Menü (30 px, auch über dem Bild in Weiss; `Logo.astro`, Kopie `website/public/logo/inexxio-horizontal-*.svg`), Anmeldung (28 px, Kopie `frontend/public/brand/`), Suchmaschinen (`inexxio-horizontal-light.png`, JSON-LD), Laufkatze der Kran-Szenen, Schriftzug im Fuss (`schriftzug-fuss.svg`). |
-| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). `-light` auch auf Französisch, Englisch und Italienisch (`generator/make_taglines.py`). |
-| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). `-light` in allen vier Sprachen. |
+| `inexxio-horizontal-tagline-*` | Mit «Kranbau \| Fahrzeugbau \| Service»: Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). `-light` auch auf Französisch, Englisch und Italienisch (`generator/make_taglines.py`). |
+| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur HS Steiner, grau in der Fusszeile (88 px, PNG). `-light` in allen vier Sprachen. |
 | `inexxio-symbol-red` | **Favicon** (Website `favicon.svg`, ERP `app/icon.svg`, PNG-Abzüge `make-assets.mjs`). |
 | `inexxio-*-mono` | Einfarbig Ink: Gravur, Typenschild, Stempel. |
 | `inexxio-*-red`, `inexxio-symbol-on-red` | Auf Logo-Rot. |

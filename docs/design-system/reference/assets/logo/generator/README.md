@@ -18,7 +18,7 @@ dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unveränder
 - `make_taglines.py` – dieselben Logos **je Sprache** (`…-light-fr` · `-en` · `-it`): liest das deutsche SVG und setzt die
   Unterzeile und «ehemals» neu (Inter aus dem Repo, Grösse, Laufweite und Lage am Original gemessen); schreibt auch die Kopien
   für Website und Papiere. Braucht `pip install fonttools brotli`, danach `make-assets.mjs` (Vorschaubilder) und `--mail`
-  (Briefkopf), die neuen Dateinamen stehen in `mail_layout.HEAD`.
+  (Fusszeile der Mail), die neuen Dateinamen stehen in `mail_layout.FORMER`.
 
 **Kopien** (nach einer Änderung nachziehen, dann `website/`: `node scripts/export-erp.mjs` und
 `node scripts/make-assets.mjs` für die PNG):
@@ -32,9 +32,9 @@ dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unveränder
 | `website/src/assets/brand/schriftzug-fuss.svg` | `inexxio-horizontal-light.svg`, Ink → `#1E1F21`, ohne Titel und Masse |
 | `backend/app/assets/logo-unterzeile.svg` (Papiere) | `inexxio-horizontal-tagline-light.svg` |
 | `backend/app/assets/logo-unterzeile-<Sprache>.svg` (Papiere) | `…-tagline-light-<Sprache>.svg`, rechtsbündig in der deutschen Breite – `make_taglines.py` |
-| `frontend/public/mail/logos-<Sprache>-<Prüfsumme>.png` (dreifach, in der Mail 254 × 65) | weisses Schild in der Schräge des Zeichens: `inexxio-horizontal-light` (24 px), Strich, «ehemals» über HS Steiner aus `inexxio-horizontal-tagline-ehemals-light` (viewBox `329.6 211.6 702.2 80.1`, 12 px), darunter die Tätigkeiten aus dem Titel von `inexxio-horizontal-tagline-light[-<Sprache>]` – `make-assets.mjs --mail` |
+| `frontend/public/mail/fuss-inexxio-<Prüfsumme>.png` · `fuss-ehemals-<Sprache>-<Prüfsumme>.png` (dreifach, in der Mail 67 × 18 und 88 × 28) | einfarbig Grau `#7C7F84`, durchsichtiger Grund: `inexxio-horizontal-light` (18 px) · «ehemals» über HS Steiner aus `inexxio-horizontal-tagline-ehemals-light` (viewBox `329.6 211.6 702.2 80.1`, 10 px) – `make-assets.mjs --mail` |
 | `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.png` (dreifach, in der Mail 250 × 50) | Foto `uebergabe-funk.jpg` in der Schräge des Zeichens, weisses Schild mit Pfeil, Titel aus `inquiry.letter.promo` – ebenso |
-| `frontend/public/mail/briefkopf-*` · `uebergabe-1…4-*` · `kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
+| `frontend/public/mail/briefkopf-*` · `logos-*` · `uebergabe-1…4-*` · `kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
 
 Ändert sich das Seitenverhältnis: nichts in `Logo.astro` (es liest den viewBox), `Footer.astro`
-(Masse und Anschnitt des Schriftzugs), `mailHead()` in `make-assets.mjs`.
+(Masse und Anschnitt des Schriftzugs), `mailLogos()` in `make-assets.mjs`.
