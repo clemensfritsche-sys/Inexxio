@@ -38,7 +38,9 @@ def w(monkeypatch):
     w.asked = []
     yield w
     db.rollback()
-    w.box.is_active = False
+    # Festgeschrieben heisst: wegräumen – sonst zählen diese Mails anderswo als offen.
+    db.query(Message).filter(Message.sender_object_id == w.sender.object_id).update({"is_active": False})
+    w.box.is_active = w.own.is_active = False
     db.commit()
     db.close()
 
