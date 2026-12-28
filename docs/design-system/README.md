@@ -279,7 +279,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **der Kopf ist eine Zeile** (Inhaber 28.12.2026, Artefakt
-«INEXXIO E-Mail-Layout»): links der Betreff (Inter Tight 700, 18 px), rechts die Logos als EIN Bild 254 × 65 (`logos-<Sprache>-<Prüfsumme>.png`):
+«INEXXIO E-Mail-Layout»): links der Betreff (Inter Tight 700, 18 px), auf der Mitte der Logos, ob eine oder zwei Zeilen, rechts die Logos als EIN Bild 254 × 65 (`logos-<Sprache>-<Prüfsumme>.png`):
 INEXXIO, ein Strich, klein «ehemals» über HS Steiner, darunter Kranbau | Fahrzeugbau | Service (12 px, nie in Grossbuchstaben, dazwischen feine graue Striche, kein Komma); weiss und deckend, im
 dunklen Modus ein weisses Schild in der Schräge des Zeichens (links und rechts je 20 px); ein Klick
 führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
