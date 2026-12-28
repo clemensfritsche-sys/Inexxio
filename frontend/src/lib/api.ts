@@ -2273,6 +2273,8 @@ class ApiClient {
     replaces?: number | null;
     /** Übersetzt dieses Dokument: es hängt danach an ihm und erbt dessen Schloss, wenn keines gesagt ist. */
     translates?: number | null;
+    /** Der letzte Tag, an dem es gilt – leer: ohne Ende. */
+    valid_until?: string;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -2288,6 +2290,7 @@ class ApiClient {
     if (data.viewers !== undefined) form.append('viewers', JSON.stringify(data.viewers));
     if (data.replaces) form.append('replaces', String(data.replaces));
     if (data.translates) form.append('translates', String(data.translates));
+    if (data.valid_until) form.append('valid_until', data.valid_until);
     return this.upload('/api/v1/erp/documents', form);
   }
 

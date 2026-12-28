@@ -13,7 +13,7 @@ import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { IdentText } from '@/components/erp/ident-text';
 import { Card, DETAIL_HOST, DetailBody, DetailClose, DetailHeader, HeaderAction, TILES_PANE, TileIcon, TileRow } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import type { ScanPage } from '@/lib/scan-page';
@@ -23,7 +23,7 @@ import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople, OpenForAll, withCreator } from '@/components/erp/lock';
 import { DraftOrigin, ProposalLeft } from '@/components/erp/capture/proposal-left';
 import type { Person } from '@/components/erp/communication/shared';
-import { DocGrid, DocumentPaper, LockCard, RefEditor } from '@/components/erp/document-detail';
+import { DocGrid, DocumentPaper, LockCard, RefEditor, VALID_UNTIL } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { isStep } from '@/lib/model';
 import { formatObjectId } from '@/lib/utils';
@@ -53,6 +53,8 @@ export interface DraftSeed {
   target?: DocumentTarget & { label?: string; lock?: string };
   art?: string;
   name?: string;
+  /** «Gültig bis» als `JJJJ-MM-TT`. */
+  validUntil?: string;
   /** Datensätze, die schon als Referenz dastehen (Foto/Datei aus «+»: der offene Datensatz) –
    *  gewöhnliche Referenzen, wegnehmbar. */
   refs?: { object_id: number; label: string }[];
@@ -94,6 +96,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
     : seed?.files?.length ? (seed.source ?? 'file') : null);
   const [art, setArt] = useState(seed?.art ?? '');
   const [name, setName] = useState(seed?.name ?? '');
+  const [until, setUntil] = useState(seed?.validUntil ?? '');
   /** Was die Person selbst getippt hat, behält sie – das Papier der KI schreibt nur hinein, was sie nicht schrieb. */
   const [typed, setTyped] = useState({ art: false, name: false });
   const [refs, setRefs] = useState<DraftRef[]>(seed?.target
@@ -134,6 +137,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
         setProposal(p);
         setArt((a) => a || p.art);
         setName((n) => n || p.name);
+        setUntil((u) => u || (p.valid_until ?? ''));
         setRefs((have) => {
           if (have.some((r) => r.target)) return have;
           const fresh = (p.refs ?? []).map((r): DraftRef => ({
@@ -174,6 +178,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
         // Ohne Schloss sagt der Entwurf nichts – ausser es war eines vorbelegt und jemand hat es geöffnet.
         viewers: viewers ? viewers.map((p) => p.object_id) : seed?.origin && seed.viewers ? null : undefined,
         replaces: seed?.replaces ?? null, translates: seed?.compose?.translate ?? null,
+        valid_until: until,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.
@@ -214,6 +219,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
       <Field name="name" label="Name" required value={name} maxLength={200}
         placeholder="was es von anderen derselben Art unterscheidet"
         onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
+      <DayField name="valid_until" label="Gültig bis" value={until} info={VALID_UNTIL} onChange={setUntil} />
       {compose && !seed?.compose?.translate && <Signers signers={signers} onChange={setSigners} />}
     </Card>
   );

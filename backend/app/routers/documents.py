@@ -6,6 +6,7 @@ Referenzen. Davor gibt es nichts: der Entwurf lebt im Browser.
 
 import json
 from dataclasses import replace
+from datetime import date
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
@@ -198,6 +199,9 @@ def file_document(
     translates: Optional[int] = Form(None, description=(
         "Objektnummer des Originals, das dieses Dokument übersetzt: es hängt danach an ihm und ist nie offener als das "
         "Original.")),
+    valid_until: Optional[date] = Form(None, description=(
+        "Gültig bis: der letzte Tag, an dem es gilt (JJJJ-MM-TT), etwa bei Ausweis, Zeugnis, Versicherungsnachweis oder Vignette; "
+        "an einem Stück, einer Person oder einer Firma erinnert das ERP davor. Leer = ohne Ende.")),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
@@ -239,6 +243,9 @@ def file_document(
                      field=aim.field, extra=aim.extra)
     if came is not None:
         communication.note_origin(db, doc.object_id, *came)
+    # Gab es die Datei schon, behält sie ihr Datum – gefüllt wird nur, was fehlte.
+    if valid_until is not None and (not existed or doc.valid_until is None):
+        docs.set_valid_until(db, doc, valid_until)
     if replaces is not None:
         docs.replace(db, doc, replaces, user)
     db.flush()
@@ -263,7 +270,7 @@ def read_draft(
     return ProposalOut(art=p.art, name=p.name, text=p.text, keywords=p.keywords, facts=p.facts,
                        refs=[ProposedRef(**r.__dict__) for r in p.refs], why=p.why, read=p.read,
                        ai=ai.ready(), ai_problem="" if p.read else p.problem or ai.problem(),
-                       values=p.values, requirement=p.requirement)
+                       values=p.values, requirement=p.requirement, valid_until=p.valid_until)
 
 
 def _model(raw: bytes) -> ModelOut:
@@ -408,12 +415,7 @@ def set_valid_until(object_id: int, data: ValidUntilIn, db: Session = DB,
                     user: UserProfile = Depends(require_employee)):
     """**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende."""
     doc = docs.readable(db, object_id, user)
-    if doc.deleted_at is not None:
-        raise Conflict("Das Dokument ist gelöscht.", code="deleted")
-    if (why := docs.validity_problem(doc)) is not None:
-        raise Conflict(why, field="valid_until")
-    doc.valid_until = data.valid_until
-    db.flush()
+    docs.set_valid_until(db, doc, data.valid_until)
     return detail(db, doc, user)
 
 

@@ -255,7 +255,7 @@ export default function ErpPage() {
     const gone = compose ? undefined : d.values.file ? 'Die Datei ist nicht mehr da. Bitte neu wählen.'
       : 'Zu diesem Vorschlag fehlt die Datei. Bitte wählen.';
     startCreate('document', { handgriff: d.handgriff, draft: {
-      ...(named ? { files: [named], source: 'file' as const } : { noFile: gone }), art: d.values.art, name: d.values.name, refs, lost: d.lost,
+      ...(named ? { files: [named], source: 'file' as const } : { noFile: gone }), art: d.values.art, name: d.values.name, validUntil: d.values.valid_until, refs, lost: d.lost,
       ...(viewers ? { viewers } : {}),
       ...(compose ? { compose } : {}),
     } });

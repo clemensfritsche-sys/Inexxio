@@ -20,6 +20,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import PurePath
+from datetime import date
 from typing import Callable, Iterable, Optional
 
 from sqlalchemy import func, or_
@@ -477,6 +478,16 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
         new.valid_until = old.valid_until
     add_refs(db, old, [RefIn(object_id=new.object_id)])
     return new
+
+
+def set_valid_until(db: Session, doc: Document, until: Optional[date]) -> None:
+    """►► **«Gültig bis» setzen – die eine Stelle**, beim Ablegen und danach. ◄◄ Leer = ohne Ende."""
+    if doc.deleted_at is not None:
+        raise Conflict("Das Dokument ist gelöscht.", code="deleted")
+    if (why := validity_problem(doc)) is not None:
+        raise Conflict(why, field="valid_until")
+    doc.valid_until = until
+    db.flush()
 
 
 def _field_refs(db: Session, object_id: int, field: str, part: Optional[str]):

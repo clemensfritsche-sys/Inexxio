@@ -82,7 +82,7 @@ function turnsOf(body: Record<string, unknown>): ComposeSeed['turns'] {
 }
 
 /** Was der Dokument-Entwurf zeigt – mit Datei bzw. verfasst. (`source` ist nur, woher die Datei kommt.) */
-const FILED = ['file', 'art', 'name', 'refs', 'viewers', 'source'];
+const FILED = ['file', 'art', 'name', 'refs', 'viewers', 'source', 'valid_until'];
 const COMPOSED = [...FILED, 'turns', 'current', 'signers', 'language', 'translate'];
 
 function listed(raw: unknown): number {

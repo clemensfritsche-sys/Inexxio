@@ -7,6 +7,7 @@ Jeder Wächter steht neben dem Fall, der ihn brechen würde.
 import io
 import json
 import random
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +16,7 @@ from fastapi import FastAPI
 from app.domain.errors import Rejected
 from fastapi.testclient import TestClient
 
+from app.core import clock
 from app.core.auth import require_employee
 from app.core.database import get_db
 from app.domain import documents as dd
@@ -344,6 +346,30 @@ def test_the_gate_logs_every_call_and_respects_the_cap(world, monkeypatch):
     assert rows and rows[-1].actor_kind == "ai" and rows[-1].payload["task"]
     monkeypatch.setattr(ai, "spent_today", lambda db: 10_000.0)
     assert not reading.propose(world.db, raw=PDF, mime="application/pdf", actor=world.staff).read
+
+
+@pytest.mark.parametrize("said, days", [("{d}", 400), ("{d}", 0), ("", None), ("unbefristet", None), ("2020-01-31", None)])
+def test_the_date_a_paper_ends_is_proposed(world, monkeypatch, said, days):
+    """Nur ein Tag, der noch kommt: ein vergangener wäre sofort eine Aufgabe."""
+    day = clock.today() + timedelta(days=days) if days is not None else None
+    monkeypatch.setattr(ai, "ready", lambda: True)
+    monkeypatch.setattr(ai, "spent_today", lambda db: 0.0)
+    monkeypatch.setattr(ai, "_client", lambda *a: _FakeClient(_reading(valid_until=said.format(d=day))))
+    assert reading.propose(world.db, raw=PDF, mime="application/pdf", actor=world.staff).valid_until == day
+
+
+def test_the_date_is_filed_with_the_document(world):
+    """Bug-Form: das Datum ging beim Ablegen verloren, und niemand wurde je erinnert."""
+    def post(raw, **data):
+        r = world.client.post("/api/v1/erp/documents", data={"art": "Vignette", "name": "2027", "refs": "[]", **data},
+                              files=[("files", ("v.pdf", raw, "application/pdf"))])
+        return r.status_code, r.json()
+    code, out = post(PDF + b"until", valid_until="2028-01-31")
+    assert code == 201 and out["document"]["valid_until"] == "2028-01-31"
+    assert post(PDF + b"until", valid_until="2029-01-31")[1]["document"]["valid_until"] == "2028-01-31", "das vorhandene behält seines"
+    assert post(PDF + b"open")[1]["document"]["valid_until"] is None
+    assert post(PDF + b"open", valid_until="2028-01-31")[1]["document"]["valid_until"] == "2028-01-31", "gefüllt wird, was fehlte"
+    assert post(PDF + b"bad", valid_until="bald")[0] == 422
 
 
 def test_a_refusal_or_broken_answer_is_no_proposal(world, monkeypatch):
