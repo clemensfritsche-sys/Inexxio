@@ -21,8 +21,8 @@ from tests.factories import new_person
 
 db = senden.db
 #: Je Sprache: ein Wort des Briefkopfs, der Knopf eines freien Dokuments, der Anfang des Grusses, die Anrede.
-SAYS = {"de": ("Kranbau", "Brief ansehen", "Beste Grüsse", "Guten Tag"), "fr": ("Grues", "Voir le document", "Meilleures salutations", "Bonjour"),
-        "en": ("Cranes", "View document", "Best regards", "Hello"), "it": ("Gru |", "Vedi il documento", "Cordiali saluti", "Buongiorno")}
+SAYS = {"de": ("ehemals HS Steiner", "Brief ansehen", "Beste Grüsse", "Guten Tag"), "fr": ("anciennement HS Steiner", "Voir le document", "Meilleures salutations", "Bonjour"),
+        "en": ("formerly HS Steiner", "View document", "Best regards", "Hello"), "it": ("già HS Steiner", "Vedi il documento", "Cordiali saluti", "Buongiorno")}
 
 
 def _speaking(db, lang):

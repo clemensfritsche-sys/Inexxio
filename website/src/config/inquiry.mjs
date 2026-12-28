@@ -120,7 +120,7 @@ export const inquiry = t('inquiry', {
       label: 'Zur Übergabe',
       alt: 'Der Funksender wechselt die Hand',
       href: '/ueber-uns#uebergabe',
-      src: '/mail/uebergabe-4-{lang}.jpg',
+      src: '/mail/uebergabe-5-{lang}.png',
     },
   },
   /** Höchstlängen je Feld – im Formular (maxlength) und im Backend dieselben. */
