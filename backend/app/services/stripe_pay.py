@@ -246,9 +246,10 @@ def offer(db: Session, doc: Document) -> Optional[dict[str, str]]:
     return {"open": cur.money(b.open, voucher.currency), "currency": voucher.currency}
 
 
-#: **Das Zahlfeld steht auf unserer Seite** (Stripe Embedded Checkout; der Name des Modus ab der API-Fassung
-#: 2026-09-30, vorher ``embedded``). Es gibt nur diese eine Art – keine gehostete Bezahlseite daneben.
-UI_MODE = "embedded_page"
+#: **Das Zahlfeld steht auf unserer Seite** (Namen ab der API-Fassung 2026-09-30): an einer Rechnung als einzelne Bausteine
+#: im Zahlblatt (``elements``), beim Bestellen als Ganzes mit Adresse und Versand (``embedded_page``). Keine gehostete Bezahlseite.
+INVOICE_MODE = "elements"
+SHOP_MODE = "embedded_page"
 #: So lange ist ein Zahlfeld offen: 30 Minuten, das Kürzeste, was der Dienst annimmt – mit einer Minute Luft, weil er ab
 #: seiner eigenen Uhr zählt und ein kürzeres abweist.
 OPEN_SECONDS = 31 * 60
@@ -260,9 +261,9 @@ _SESSION_ID = re.compile(r"cs_(test|live)_[A-Za-z0-9]{1,200}")
 
 
 def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict[str, str]:
-    """►►► **Die Bezahlung anlegen** (Stripe Embedded Checkout) – über den offenen Betrag in der Währung
+    """►►► **Die Bezahlung anlegen** (Stripe Checkout, Zahlfeld auf unserer Seite) – über den offenen Betrag in der Währung
     der Rechnung, eine Zeile «Rechnung <Nr>», Metadaten Gesellschaft, Beleg, Rechnung (auch an der Zahlung
-    selbst). Zurück auf ``back`` (die Seite des Links) mit ``bezahlt`` und der Kennung der Bezahlung.
+    selbst). Wer dafür die Seite verlässt (TWINT, Bank), kommt zurück auf ``back`` (die Seite des Links) mit ``bezahlt`` und der Kennung der Bezahlung.
     Gebucht wird erst, was bezahlt ist: durch den Webhook oder die Rückkehr (``_book``). ◄◄◄
 
     **Das ERP nennt Betrag und Währung**: ``adaptive_pricing`` aus (sonst rechnete Stripe in eine andere
@@ -281,13 +282,13 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
     before = _last_session(db, place := payments.place_of(db, voucher), nr)
     with _speaking("Bezahlung mit Karte vorbereiten"):
         session = stripe.checkout.Session.create(
-            mode="payment", ui_mode=UI_MODE, client_reference_id=nr, metadata=meta,
+            mode="payment", ui_mode=INVOICE_MODE, client_reference_id=nr, metadata=meta,
             line_items=[{"quantity": 1, "price_data": {
                 "currency": voucher.currency.lower(), "unit_amount": _minor(b.open, voucher.currency),
                 "product_data": {"name": f"Rechnung {nr}"}}}],
             payment_intent_data={"metadata": meta, "description": f"Rechnung {nr}"},
             adaptive_pricing={"enabled": False}, locale=lang if lang in LOCALES else "de",
-            redirect_on_completion="always", expires_at=int(clock.utcnow().timestamp()) + OPEN_SECONDS,
+            expires_at=int(clock.utcnow().timestamp()) + OPEN_SECONDS,
             return_url=f"{back}&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}", **extra)
     made = _plain(session)
     secret = str(made.get("client_secret") or "")
@@ -348,7 +349,7 @@ def shop_checkout(note: Any, *, name: str, back: str) -> tuple[str, dict[str, st
     extra = {} if note.pickup else {"shipping_address_collection": {"allowed_countries": list(SHIP_TO)}}
     with _speaking("Bestellung vorbereiten"):
         made = _plain(stripe.checkout.Session.create(
-            mode="payment", ui_mode=UI_MODE, client_reference_id=f"web-{note.id}", metadata=meta, line_items=rows,
+            mode="payment", ui_mode=SHOP_MODE, client_reference_id=f"web-{note.id}", metadata=meta, line_items=rows,
             payment_intent_data={"metadata": meta, "description": name}, billing_address_collection="required",
             phone_number_collection={"enabled": True}, custom_fields=fields, custom_text={"submit": {"message": terms}},
             payment_method_options={"card": {"request_three_d_secure": "any"}},

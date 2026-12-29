@@ -16654,7 +16654,7 @@ export interface components {
         PayOut: {
             /**
              * Client Secret
-             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.
+             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `elements`) – nur für das Zahlfeld im Browser.
              */
             client_secret: string;
             /**

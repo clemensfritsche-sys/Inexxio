@@ -314,8 +314,6 @@
   "Die Zahlung ist nicht abgeschlossen.": "The payment has not been completed.",
   "Der Stand der Zahlung lässt sich gerade nicht lesen. Bitte laden Sie die Seite in einem Moment neu.": "The payment status cannot be read right now. Please reload the page in a moment.",
   "Das Zahlfeld lässt sich gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.": "The payment form cannot be loaded right now. Please try again in a moment.",
-  "Zahlfeld": "Payment form",
-  "Mit Karte bezahlen: {betrag}": "Pay by card: {betrag}",
   "Diese Offerte ist ersetzt durch die Offerte {neu}.": "This quote has been replaced by quote {neu}.",
   "Diese Offerte ist durch eine neuere ersetzt.": "This quote has been replaced by a newer one.",
   "Diese Offerte ist am {tag} abgelaufen.": "This quote expired on {tag}.",
@@ -357,5 +355,11 @@
   "Alle {total} Seiten zeigen": "Show all {total} pages",
   "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "The PDF cannot be loaded right now. Please reload the page.",
   "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "The PDF may not be shown in full here. Please open it with the button.",
-  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "Page {n} cannot be shown here. Please open the PDF with the button."
+  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "Page {n} cannot be shown here. Please open the PDF with the button.",
+  "Mit der Banking-App bezahlen: PDF speichern und dort hochladen oder teilen.": "Pay with your banking app: save the PDF, then upload or share it there.",
+  "Mit Karte bezahlen": "Pay by card",
+  "{betrag} bezahlen": "Pay {betrag}",
+  "Wird bezahlt …": "Processing payment…",
+  "Sicher bezahlt über Stripe. INEXXIO sieht Ihre Kartennummer nie.": "Secure payment by Stripe. INEXXIO never sees your card number.",
+  "oder": "or"
 }

@@ -175,6 +175,15 @@
         ]
       },
       {
+        "source": "/fonts/**",
+        "headers": [
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
+          }
+        ]
+      },
+      {
         "source": "**/*.@(js|css|woff2|woff|ttf|otf|eot)",
         "headers": [
           {

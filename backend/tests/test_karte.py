@@ -161,8 +161,8 @@ def test_the_page_offers_pay_for_an_open_invoice_only(db, staff, ready, http):
     assert doc["pay"] is None
 
 
-def test_pay_opens_an_embedded_checkout_over_the_open_amount(db, staff, ready, http):
-    """Das Zahlfeld auf unserer Seite (``embedded_page``): CHF, offener Betrag in Rappen, eine Zeile
+def test_pay_opens_the_field_on_our_page_over_the_open_amount(db, staff, ready, http):
+    """Das Zahlfeld auf unserer Seite (``elements``): CHF, offener Betrag in Rappen, eine Zeile
     «Rechnung <Nr>», Metadaten, keine Umrechnung durch den Dienst, Sprache der Seite, E-Mail der Partei,
     zurück auf die Seite des Links mit der Kennung; nichts gebucht. Gegenprobe: bezahlt → 409 mit Satz,
     kein Aufruf."""
@@ -174,11 +174,12 @@ def test_pay_opens_an_embedded_checkout_over_the_open_amount(db, staff, ready, h
     [kw] = ready
     item = kw["line_items"][0]["price_data"]
     assert (kw["mode"], kw["ui_mode"], item["currency"], item["unit_amount"]) == (
-        "payment", "embedded_page", "chf", 103776)
+        "payment", "elements", "chf", 103776)
     assert item["product_data"]["name"] == f"Rechnung {nr}"
     assert kw["metadata"] == {"company": str(voucher.company_object_id), "voucher": str(voucher.id),
                               "invoice": nr}
     assert kw["adaptive_pricing"] == {"enabled": False} and kw["locale"] == "fr"
+    assert "redirect_on_completion" not in kw        # gilt nur für ``embedded_page``
     assert "success_url" not in kw and "cancel_url" not in kw
     assert kw["return_url"].endswith(f"/dokument?t={token}&lang=fr&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}")
     party = db.query(UserProfile).filter(UserProfile.object_id == voucher.party_object_id).one()
