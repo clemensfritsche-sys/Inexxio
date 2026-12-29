@@ -57,10 +57,11 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
+USERINFO = "https://www.googleapis.com/oauth2/v2/userinfo"
 #: ``gmail.modify`` statt ``readonly``: erledigt im ERP heisst gelesen im Postfach
 #: (``_mark_read``) – dafür muss das ERP das Label «UNREAD» entfernen dürfen.
-#: ``userinfo.profile`` braucht heute nichts (das Foto der Unterschrift kommt aus der Anmeldung, ``services/portrait``);
-#: bestehende Verbindungen tragen es.
+#: ``userinfo.profile``: welches Profilbild gerade gilt (``picture_url`` für ``services/portrait``) – nur lesen, setzen
+#: lässt Google es von aussen nicht.
 SCOPES = ("https://www.googleapis.com/auth/gmail.modify "
           "https://www.googleapis.com/auth/gmail.send "
           "https://www.googleapis.com/auth/userinfo.profile")
@@ -325,6 +326,21 @@ def _access(mb: Mailbox) -> Optional[str]:
     if r.status_code in (400, 401) and "invalid_grant" in r.text:
         mb.problem = EXPIRED
     return None
+
+
+def picture_url(mb: Mailbox) -> Optional[str]:
+    """Die Adresse des Profilbilds, das dieses Google-Konto gerade trägt; ``None``: keine Antwort."""
+    token = _access(mb)
+    if token is None:
+        return None         # der Grund steht am Postfach, der Abgleich meldet ihn
+    try:
+        r = httpx.get(USERINFO, timeout=20, headers={"Authorization": f"Bearer {token}"})
+        if r.status_code != 200:
+            report.info(f"Profilbild von {mb.channel}: Google antwortet {r.status_code}")
+            return None
+        return r.json().get("picture") or None
+    except (httpx.HTTPError, ValueError):
+        return None
 
 
 def _get(token: str, path: str, **params: Any) -> httpx.Response:

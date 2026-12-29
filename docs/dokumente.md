@@ -196,7 +196,7 @@ vor dem Papier.
 **Ein 3D-Modell (STEP)** geht nie roh an die KI: sie liest, was `domain/step` aus ihm zieht
 (Teil, Stückliste mit Anzahl, Masse mit Toleranz, Angaben wie Schweisssymbol; nie die Form – die wäre geraten) – ein paar Zeilen statt Tausender
 Koordinaten, genauer und unter einem Rappen.
-**«Gültig bis» steht im Entwurf** (U121, neben Art und Name, freiwillig): die KI schlägt es vor, wenn es auf einem Papier steht,
+**«Gültig bis» steht im Entwurf** (U122, neben Art und Name, freiwillig): die KI schlägt es vor, wenn es auf einem Papier steht,
 das man erneuern muss (`reading._until`; nie die Gültigkeit einer Offerte, eine Zahlungsfrist oder ein vergangener Tag), sonst tippt
 es der Mensch. Gesetzt wird es mit der Freigabe (`documents.set_valid_until`, dieselbe Stelle wie später am Dokument); gibt es die
 Datei schon, füllt es nur ein leeres Datum. Die Frist daraus: `docs/stand/stueck-und-artikel.md`.

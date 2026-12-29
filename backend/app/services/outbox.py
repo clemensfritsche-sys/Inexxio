@@ -40,7 +40,7 @@ def firm(db: Session, channel: str) -> layout.Firm:
 
 def signer(db: Session, msg: Message) -> Optional[layout.Signer]:
     """Wer unterschreibt: der Mensch, der die Mail **geschrieben** hat (``created_by``),
-    sofort erkennbar als Mitarbeiter – aus seinem eigenen Postfach mit Foto (``portrait``). Eine
+    sofort erkennbar als Mitarbeiter – mit seinem Foto, aus welchem Postfach auch immer (``portrait``). Eine
     automatische Mail unterschreibt das Unternehmen (``None``)."""
     from . import portrait
     if msg.created_by is None:
@@ -48,8 +48,7 @@ def signer(db: Session, msg: Message) -> Optional[layout.Signer]:
     person = people.by_object_id(db, msg.sender_object_id)
     if not policy.is_staff(person):
         return None
-    own = dc.person_of(msg.channel or "") == person.object_id
-    return layout.as_signer(person, portrait.address(db, person) if own else "")
+    return layout.as_signer(person, portrait.address(db, person))
 
 
 def build(db: Session, msg: Message, *, extra: Optional[layout.Extra] = None,

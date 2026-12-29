@@ -1,8 +1,10 @@
-"""►►► **Das Foto in der Unterschrift – eine eigene Kopie, in der Schräge des Hauses.** ◄◄◄ (U98)
+"""►►► **Das Foto in der Unterschrift – eine eigene Kopie, in der Schräge des Hauses.** ◄◄◄ (U98, U123)
 
-**Das Bild gehört zur Adresse, nicht zum Namen**: eine Mail aus dem persönlichen Postfach (``u<Nummer>``) trägt das Foto
-der Person, jede andere das Zeichen von INEXXIO (``mail_layout.SIGNET``); ohne Foto auch sie das Zeichen.
+►► **Das Bild gehört zum Namen** (Inhaber 29.12.2026): unterschreibt ein Mensch, steht sein Foto da, auch in einer Mail von
+info@; ohne eigenes Foto und wenn die Firma unterschreibt das Zeichen von INEXXIO (``mail_layout.SIGNET``). ◄◄
 
+* **Das Foto pflegt die Person bei Google**, sonst nirgends: setzen kann es das ERP dort nicht. Wer sein Postfach verbunden
+  hat, dessen Konto fragt der Takt nach dem Bild (``_follow``) – die Anmeldung liefert ein geändertes nicht verlässlich.
 * **Nie beim Senden bei Google holen**: der Takt (``refresh``) legt die Kopie an, das Senden liest sie nur (``address``).
   Bis sie da ist, steht das Zeichen.
 * **Ein neues Foto ist eine neue Adresse** (der Name trägt eine Prüfsumme der Quelle) – alte Mails behalten ihr Bild.
@@ -15,16 +17,19 @@ from __future__ import annotations
 
 import io
 import re
+import time
 from typing import Optional
 from urllib.parse import urlsplit
 
 import httpx
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, signed
 from ..core.config import get_settings
+from ..domain import communication as dc
 from ..domain import policy
-from ..models import Attachment, Mailbox, UserProfile
+from ..models import Attachment, UserProfile
 from . import attachments, log, tick
 
 PATH = "/api/v1/mail/portrait/"
@@ -35,6 +40,8 @@ _SLANT, _CORNER = 13.3 / 50, 3 / 50
 _HOST = "googleusercontent.com"
 _MAX_BYTES = 5_000_000
 _NAME = re.compile(r"p[0-9a-f]{16}-[0-9a-f]{32}")
+#: So lang sind der Teil der Person und der ganze Name.
+_PREFIX, _LENGTH = 18, 50
 #: Im Log: hinter dieser Adresse steht kein Foto – sie wird nicht noch einmal geholt.
 NONE = "portrait.none"
 
@@ -69,25 +76,33 @@ def picture(db: Session, name: str) -> Optional[bytes]:
 # ---------------------------------------------------------------------------
 
 def refresh(db: Session, deadline: float) -> dict[str, int]:
-    """Fehlende Kopien holen (wer ein persönliches Postfach verbunden hat), die von Ausgetretenen löschen."""
-    everyone = _with_mailbox(db)
-    gone = sum(_forget(db, p) for p, _ in everyone if not policy.is_staff(p))
+    """Das Bild bei Google nachlesen, fehlende Kopien des Personals holen, die aller anderen löschen."""
+    staff = db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES)).all()
+    gone = _forget_others(db, staff)
     db.commit()
-    todo = [p.object_id for p, active in everyone if active and policy.is_staff(p) and _missing(db, p)]
+    changed = sum(_follow(db, p) for p in staff if time.monotonic() < deadline)
+    db.commit()
+    todo = [p.object_id for p in staff if _missing(db, p)]
     ran = tick.each(db, todo, _fetch_one, deadline, what="portrait", failed=_failed)
-    return {"fetched": sum(ran.done), "forgotten": gone, "failed": ran.failed}
+    return {"changed": changed, "fetched": sum(ran.done), "forgotten": gone, "failed": ran.failed}
 
 
-def _with_mailbox(db: Session) -> list[tuple[UserProfile, bool]]:
-    """Wer je ein persönliches Postfach verbunden hat, und ob es noch verbunden ist."""
-    from ..domain import communication as dc
-    boxes: dict[int, bool] = {}
-    for channel, active in db.query(Mailbox.channel, Mailbox.is_active):
-        nr = dc.person_of(channel)
-        if nr is not None:
-            boxes[nr] = boxes.get(nr, False) or active
-    found = db.query(UserProfile).filter(UserProfile.object_id.in_(boxes)).all() if boxes else []
-    return [(p, boxes[p.object_id]) for p in found]
+def follows_mailbox(db: Session, person: UserProfile) -> bool:
+    """Sagt das verbundene persönliche Postfach, welches Bild gilt? Dann schreibt die Anmeldung es nicht
+    (``core/auth``) – sonst wechselten zwei Quellen es hin und her."""
+    from . import mailbox
+    return mailbox.active(db, dc.person(person.object_id)) is not None
+
+
+def _follow(db: Session, person: UserProfile) -> bool:
+    """Das Bild des Google-Kontos hinter dem persönlichen Postfach übernehmen; keine Antwort ändert nichts."""
+    from . import mailbox
+    mb = mailbox.active(db, dc.person(person.object_id))
+    url = mailbox.picture_url(mb) if mb is not None else None
+    if not url or url == person.photo_url:
+        return False
+    person.photo_url = url
+    return True
 
 
 def _missing(db: Session, person: UserProfile) -> bool:
@@ -121,11 +136,14 @@ def _fetch_one(db: Session, object_id: int) -> bool:
     return True
 
 
-def _forget(db: Session, person: UserProfile) -> int:
-    mine = db.query(Attachment).filter(Attachment.token.startswith(_prefix(person.object_id), autoescape=True)).all()
-    for att in mine:
+def _forget_others(db: Session, staff: list[UserProfile]) -> int:
+    """Die Kopien, die niemandem vom heutigen Personal gehören – auch die von jemandem ohne eigenes Postfach."""
+    keep = {_prefix(p.object_id) for p in staff}
+    found = db.query(Attachment).filter(Attachment.token.startswith("p"), func.length(Attachment.token) == _LENGTH).all()
+    gone = [a for a in found if _NAME.fullmatch(a.token) and a.token[:_PREFIX] not in keep]
+    for att in gone:
         attachments.discard(db, att)
-    return len(mine)
+    return len(gone)
 
 
 def _ours(url: str) -> bool:
