@@ -54,7 +54,8 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   «ehemals HS Steiner» in der Sprache der Seite, ebenso im Konto). Die Vorschaubilder (og:image) stehen je Sprache:
   deutsch `og/<name>.png`, sonst `og/<sprache>/<name>.jpg` (`seo.mjs` `ogPath`, `make-assets.mjs`). Das der Startseite
   (`default`, auch für Seiten ohne eigenes) heisst `drei-bereiche.jpg`: Fahrmischer, Heukran, Zange und das Logo mit Unterzeile, ohne Text; im
-  mittleren Quadrat (x 285–915) stehen Logo, Trommel und Heukran ganz. Ein neues Bild braucht einen neuen Namen (Messenger behalten das alte). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  mittleren Quadrat (x 285–915) stehen Logo, Trommel und Heukran ganz. Heukrane und Kranservice haben je eines im gleichen Stil
+  (`heukrane.jpg` · `kranservice.jpg`, `STAGES` in `make-assets.mjs`). Ein neues Bild braucht einen neuen Namen (Messenger behalten das alte). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,

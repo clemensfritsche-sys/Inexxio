@@ -57,6 +57,15 @@ const base = `
   body { font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
 `;
 
+/** ►► **Vorschaubilder ohne Text** (Inhaber 29.12.2026): das Logo und die Titelbilder der Website, von hinten nach vorne
+ *  (Bild, links, oben, Breite in px, Klasse). Was zählt, steht ganz im mittleren Quadrat (x 285–915), das manche Apps
+ *  allein zeigen; auf der Startseite liegt nur die Zange daneben. Dateinamen: `STAGE_FILES` in lib/seo.mjs. ◄◄ */
+const STAGES = {
+  default: [['heukran', 383, 186, 780], ['fahrzeug', 107, 249, 610], ['zange', 524, 153, 640]],
+  heukrananlagen: [['heukran', 80, 158, 1040]],
+  kranservice: [['kranservice', 174, 138, 860, 'fade']],
+};
+
 /** Je Bereich ein Bild – der Dateiname ist die Bereichs-ID (`OgImage` in content/types.ts). «Über uns»
  *  zeigt die Übergabe: rechts Heiri und Clemens, freigestellt (Inhaber 13.12.2026); der Titel ist
  *  derselbe wie im Streifen der Mail. */
@@ -64,7 +73,7 @@ const ogImages = languages.flatMap(({ code }) => {
   const { brand, areas } = tFor(code, { brand: site.brand, areas: site.areas });
   const eyebrow = plainIn(code, brand.ogEyebrow);
   return [
-    { name: 'default', stage: true },
+    ...Object.keys(STAGES).map((name) => ({ name, stage: STAGES[name] })),
     ...areas.map((a) => ({ name: a.id, eyebrow: a.label, title: a.ogTitle })),
     { name: 'uebergabe', eyebrow, title: plainIn(code, tFor(code, inquiry.letter.promo.title)), photo: 'src/assets/photos/uebergabe-heiri-clemens.webp' },
   ].map((og) => ({ ...og, lang: code, file: ogPath(og.name, code) }));
@@ -96,17 +105,14 @@ async function grab() {
   return `data:image/png;base64,${(await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer()).toString('base64')}`;
 }
 
-/** ►► **Das Vorschaubild der Startseite** (Inhaber 29.12.2026): die drei Bereiche und das Logo, kein Text dazu. Heukran,
- *  Trommel und Logo stehen ganz im mittleren Quadrat (x 285–915), das manche Apps allein zeigen. Masse in px. ◄◄ */
-function stageHtml(lang, grabUrl) {
-  const img = (src, left, top, width) => `<img src="${src}" alt="" style="left:${left}px;top:${top}px;width:${width}px">`;
+function stageHtml({ stage, lang }, grabUrl) {
+  const img = (src, left, top, width, cls = '') => `<img class="${cls}" src="${src}" alt="" style="left:${left}px;top:${top}px;width:${width}px">`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${base}
     body { width: 1200px; height: 630px; background: linear-gradient(180deg, #FFFFFF, #F1F2F4); position: relative; overflow: hidden; }
     img { position: absolute; height: auto; }
+    .fade { -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%); }
   </style></head><body>
-    ${img(pathToFileURL(titleImage('heukran')).href, 383, 186, 780)}
-    ${img(pathToFileURL(titleImage('fahrzeug')).href, 107, 249, 610)}
-    ${img(grabUrl, 524, 153, 640)}
+    ${stage.map(([name, ...at]) => img(name === 'zange' ? grabUrl : pathToFileURL(titleImage(name)).href, ...at)).join('')}
     ${img(pathToFileURL(logoFile('inexxio-horizontal-tagline', lang)).href, 348, 54, 504)}
   </body></html>`;
 }
@@ -156,7 +162,7 @@ const logoHtml = `<!doctype html><html><head><style>${base}
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const tmp = mkdtempSync(resolve(tmpdir(), 'ix-assets-'));
-async function shot(html, w, h, out, needsFont = false) {
+async function shot(html, w, h, out, needsFont = false, quality = 80) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   // Über eine Datei statt setContent: nur so darf die Seite die lokale Schrift laden.
   const file = resolve(tmp, `${out.replace(/[/.]/g, '_')}.html`);
@@ -166,7 +172,7 @@ async function shot(html, w, h, out, needsFont = false) {
   const inter = await page.evaluate(() => document.fonts.check('700 40px Inter'));
   if (needsFont && !inter) throw new Error(`Inter wurde für ${out} nicht geladen`);
   mkdirSync(dirname(pub(out)), { recursive: true });
-  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: out.includes('drei-bereiche') ? 92 : 80 } : {}) });
+  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality } : {}) });
   await page.close();
   console.log(`  ${out}`);
 }
@@ -319,7 +325,7 @@ async function mailPromo() {
 
 async function ogShots() {
   const grabUrl = await grab();
-  for (const og of ogImages) await shot(og.stage ? stageHtml(og.lang, grabUrl) : ogHtml(og), 1200, 630, og.file, !og.stage);
+  for (const og of ogImages) await shot(og.stage ? stageHtml(og, grabUrl) : ogHtml(og), 1200, 630, og.file, !og.stage, og.stage ? 92 : 80);
 }
 
 if (process.argv.includes('--mail')) {

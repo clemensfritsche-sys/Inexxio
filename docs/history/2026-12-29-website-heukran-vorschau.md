@@ -7,5 +7,5 @@
 - **Vorschaubild** `og/drei-bereiche.jpg` (je Sprache mit ihrem Logo) statt `og/default.*`, gebaut von `make-assets.mjs --og` aus den
   Titelbildern. Die Lastwagen-Zeichnung hinter der Zange fällt über die Deckkraft weg, die Spitze des Kranarms über feste Grenzen.
 - **Gemerkt:** `sharp` meint mit `dilate` und `erode` das Dunkle; für eine helle Maske sind die beiden vertauscht.
-- Heukrane und Kranservice zeigen beim Teilen weiter das Bild ihres Bereichs (`og/krantechnik.png`).
+- **Heukrane und Kranservice** bekamen danach je ein eigenes Bild im gleichen Stil. Die übrigen Seiten behalten ihr Bild mit Titel.
 - `seo.contentUpdated` blieb stehen: es gilt für fast alle Seiten zugleich und hätte alle als geändert gemeldet.

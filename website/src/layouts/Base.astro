@@ -38,6 +38,8 @@ interface Props {
       der Kopf führt zurück, wie auf heutigen Marken-Websites üblich. */
   crumbs?: Crumb[];
   og?: OgImage;
+  /** Was auf dem Vorschaubild zu sehen ist; ohne Angabe Name und Claim. */
+  ogAlt?: string;
   /** Zusätzliche JSON-LD-Knoten dieser Seite (null = entfällt, z. B. FAQ ohne Antworten). */
   jsonLd?: (object | null)[];
   /** Ratgeber-Artikel: Open Graph als «article» mit Datum. */
@@ -52,7 +54,7 @@ interface Props {
   stage?: boolean;
 }
 
-const { title, titleFull, description, crumbs = [], og = 'default', jsonLd = [], article, noindex = false, filled = false, pay = false, stage = false } = Astro.props;
+const { title, titleFull, description, crumbs = [], og = 'default', ogAlt = og === 'default' ? site.brand.ogAlt : `${site.brand.name} – ${site.brand.claim}`, jsonLd = [], article, noindex = false, filled = false, pay = false, stage = false } = Astro.props;
 const mode = siteMode();
 const siteUrl = (Astro.site?.href ?? '').replace(/\/$/, '');
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/$/, '') || '/';
@@ -144,7 +146,7 @@ const csp = [
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={plain(og === 'default' ? site.brand.ogAlt : `${site.brand.name} – ${site.brand.claim}`)} />
+    <meta property="og:image:alt" content={plain(ogAlt)} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={desc} />
