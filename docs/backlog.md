@@ -92,6 +92,8 @@ gehört hierher, bis er behoben ist.
 ## Produkte: Befunde
 Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
 Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
+- **Unverbindliches Papier vor der Offerte** im ERP: vom Inhaber zurückgestellt (29.12.2026, U126). Der Weg steht in
+  `docs/history/2026-12-29-stuecke-nach-der-zusage.md`.
 - **Bereitgelegt, nie abgeholt:** keine Erinnerung an den Kunden; bauen, wenn es vorkommt.
 - **Sperrgut** rechnet mit höchstens 200 cm; ob die Post 250 cm nimmt, ist unbestätigt (`domain/parcel`).
 - **`/produkte` ohne Teil** ist im Gebauten `index`; das Skript nimmt sie erst danach heraus. Nirgends verlinkt.

@@ -8,8 +8,8 @@ Ablauf (Schritte, Prüfung, Schluss, Material …) kennt jeder Teil selbst; hier
   Rechnung stellen · nach einem Widerruf der Kundschaft nur noch: stornieren. Die Stufe sagt ``offers.stage`` – dieselbe Funktion wie der Hauptknopf. Die Rechnung ist dran, sobald
   die Arbeit fertig und jedes Stück abgeschlossen ist; ohne Arbeit nach «Fertig bis» (sonst sofort), bei einer
   Wiederholung an ihrem Tag. «Wartet auf die Zusage» und «wartet auf die Zahlung» sind Warten, keine Aufgabe.
-* ``pieces:<Auftrag>`` (Lager, Abschnitt «Stücke») – ein Auftrag ohne Schritte, der mit Stücken beginnt, hat noch
-  keines; oder ein stornierter hält noch welche fest.
+* ``pieces:<Auftrag>`` (Lager, Abschnitt «Stücke») – ein Auftrag, der mit Stücken beginnt, hat noch keines (und das Geld vorher ist
+  da): anlegen oder greifen, davor ist kein Schritt dran; oder ein stornierter hält noch welche fest.
 
 Nichts wird gespeichert. ``standing`` ist die Auskunft über einen Auftrag; ihr Wächter ist
 ``tests/test_kein_auftrag_verstummt.py``.
@@ -104,7 +104,7 @@ def standing(db: Session, order: Order, got: Optional[steps.Loaded] = None) -> S
         yes = offers.acceptance_of(db, voucher)
         return Standing(stage=stage, since=yes.at if yes is not None else order.created_at)
     lock = offers.order_lock(db, order)
-    empty = workless(got) and finish.applies(finish.content_of(got))
+    empty = got.begin is not None
     # Ohne Arbeit, «Fertig bis» vorbei, Anzahlung gestellt und nicht bezahlt: die Schlussrechnung ist trotzdem dran (D2).
     late = workless(got) and not empty and stage == "invoice" and order.due is not None and order.due < clock.today()
     if lock and not late:

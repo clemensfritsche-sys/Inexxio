@@ -78,8 +78,11 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - **Der Entwurf einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen»
   (`lib/version-draft`); kam inzwischen eine Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026
   gilt mit dem alten Fingerabdruck weiter (`offers.same`).
+- **Die Lieferbedingung steht auf der Offerte** (U126), mit Ort, wie auf der Rechnung, und in ihrem Fingerabdruck: wer sie danach
+  setzt oder ändert, stellt eine neue. Eine Offerte ohne sie (bis 29.12.2026) gilt weiter, bis sich ändert, was auf ihr steht.
 - **Geld und Auftrag, Einzelheiten:** Der Auftrag trägt seinen Zustand aus EINER Ableitung (`services/order_status`,
-  `domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen.
+  `domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen, dazu **«Angefragt»**, solange die Zusage zu seiner Offerte
+  fehlt. «Angefragt» ist kein Ende (`order_states.ended`; Browser `orderEnded`).
 - **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`, `services/withdrawal`, Migration 247): Privatpersonen mit
   Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
   bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene

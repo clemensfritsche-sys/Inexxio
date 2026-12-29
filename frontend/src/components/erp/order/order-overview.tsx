@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Boxes, CalendarDays, LayoutDashboard, LockKeyhole, PiggyBank, Repeat } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { orderEnded } from '@/lib/record-status';
 import { jumpToPart } from '@/lib/jump';
 import { daysLeft } from '@/lib/money-weeks';
 import { qk } from '@/lib/queries';
@@ -113,7 +114,7 @@ function Fields({ order, isAdmin }: { order: Order; isAdmin: boolean }) {
   }).data;
   const left = costs?.left != null && !costs.gaps.length && Number(costs.price) > 0 ? Number(costs.left) : null;
   const fields = [
-    (order.due || !order.state) && <Jump key="due" icon={CalendarDays} to="termine" value={order.due ? dayShort(order.due) : 'Kein'} word={dueWord(order)} />,
+    (order.due || !orderEnded(order)) && <Jump key="due" icon={CalendarDays} to="termine" value={order.due ? dayShort(order.due) : 'Kein'} word={dueWord(order)} />,
     pieces > 0 && <Jump key="pieces" icon={Boxes} to="stuecke" value={String(pieces)} word={pieces === 1 ? 'Stück' : 'Stücke'} />,
     loop?.next && <Jump key="loop" icon={Repeat} to="wiederholung" value={dayShort(loop.next.on)} word={`${loop.rent ? 'nächste Miete' : 'nächster Termin'}${yearOf(loop.next.on)}`} />,
     left != null && <Jump key="left" icon={PiggyBank} to="kosten" value={left < 0 ? `−${whole(left)}` : whole(left)} word={costs?.final ? 'CHF bleiben' : 'CHF bleiben bisher'} />,
@@ -128,6 +129,7 @@ const yearOf = (iso: string) => (iso.slice(0, 4) === today().slice(0, 4) ? '' : 
 function dueWord(order: Order): string {
   if (!order.due) return 'Termin';
   const n = daysLeft(today(), order.due);
-  if (order.state || Math.abs(n) <= 1) return n < 0 && !order.state ? 'Termin vorbei' : 'fertig bis';
+  const ended = orderEnded(order);
+  if (ended || Math.abs(n) <= 1) return n < 0 && !ended ? 'Termin vorbei' : 'fertig bis';
   return n < 0 ? `Termin seit ${-n} Tagen vorbei` : `fertig bis, in ${n} Tagen`;
 }

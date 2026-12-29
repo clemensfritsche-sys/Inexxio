@@ -1358,6 +1358,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId }, body });
   }
 
+  /** **Stücke anlegen** – die neuen Stücke eines Auftrags, der mit ihnen beginnt, nach Zusage bzw. Anzahlung. */
+  makePieces(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/pieces/new'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/new', { path: { object_id: objectId }, body });
+  }
+
   /** **Loslassen** – das Stück ist wieder frei für andere Aufträge. */
   releasePiece(objectId: number, piece: number) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release', { path: { object_id: objectId, piece } });

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core import reading
 from ..domain import money, order_states
 from ..domain import template as tpl
-from ..models import Cancellation, MoneyEvent, Order, Voucher
+from ..models import Acceptance, Cancellation, MoneyEvent, Order, Voucher
 from . import finish, steps
 
 
@@ -34,6 +34,7 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
     ended = finish.complete_many(db, loaded)
     owing = ({r["voucher"]: Decimal(r["open"]) for r in payments._open_rows(
         db, voucher=vids[0] if len(vids) == 1 else None)} if final else {})
+    yes = _agreed(db, orders)
     out: dict[int, Optional[str]] = {}
     for o in orders:
         v, got = mine[o.id], loaded[o.id]
@@ -43,12 +44,23 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
             done = billed or (tpl.billing(_content(got)) == tpl.NONE and not finish.applies(finish.content_of(got)))
         else:
             # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre leer wahr.
-            done = bool(got.prog.units) and got.prog.finished and ended[o.id]
+            done = got.begin is None and got.prog.finished and ended[o.id]
         out[o.id] = order_states.state(
             cancelled=v is not None and v.id in gone, done=done,
+            agreed=o.id in yes or tpl.money_before(_content(got)) == "nothing",
             to_bill=done and not billed and _to_bill(db, got, v),
             open_amount=owing.get(v.id, Decimal(0)) if v is not None else Decimal(0), tolerance=money.TOLERANCE)
     return out
+
+
+def _agreed(db: Session, orders: list[Order]) -> set[int]:
+    """Die Aufträge (``orders.id``) mit einer Zusage – der eigenen oder der ihrer Wiederholung (``offers.agreed``)."""
+    ids = {i for o in orders for i in (o.id, o.loop_order_id) if i is not None}
+    if not ids:
+        return set()
+    got = {i for (i,) in db.query(Voucher.order_id).join(Acceptance, Acceptance.voucher_id == Voucher.id).filter(
+        Voucher.order_id.in_(ids), Voucher.direction == money.IN)}
+    return {o.id for o in orders if o.id in got or o.loop_order_id in got}
 
 
 def _to_bill(db: Session, got: steps.Loaded, voucher: Optional[Voucher]) -> bool:

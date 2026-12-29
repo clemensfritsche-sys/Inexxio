@@ -14,7 +14,7 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
+from ..schemas.piece import GripIn, MakeIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
 from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, sites, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -335,6 +335,14 @@ def grip_piece(object_id: int, body: GripIn, db: Session = DB, actor: UserProfil
     """Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17)."""
     order = orders.get(db, object_id)
     pieces.grip(db, actor, order, pieces.get(db, body.piece), body.reason)
+    return rows_of(db, pieces.of_order(db, order))
+
+
+@router.post("/orders/{object_id}/pieces/new", response_model=list[PieceRow], status_code=201)
+def make_pieces(object_id: int, body: MakeIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die neuen Stücke eines Auftrags anlegen, dessen Vorlage mit «Neue Stücke» beginnt und Geld vorher verlangt – einmal, erst nach Zusage bzw. Anzahlung (T2)."""
+    order = orders.get(db, object_id)
+    orders.make(db, actor, order, body.article, body.count)
     return rows_of(db, pieces.of_order(db, order))
 
 

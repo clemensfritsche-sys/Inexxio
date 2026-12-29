@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Boxes, Hand, Undo2 } from 'lucide-react';
+import { Boxes, Hand, Plus, Undo2 } from 'lucide-react';
 import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
+import { findArticles, type Choice } from '@/lib/find';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
@@ -13,6 +14,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
+import { useOrderSteps } from '@/components/erp/order/order-steps';
 import { findPiece, PieceLine } from './piece-ui';
 
 /**
@@ -26,6 +28,7 @@ export function OrderPieces({ order }: { order: number }) {
     meta: { what: 'Stücke im Auftrag' },
   });
   const todo = useTodoAt('stuecke', order);
+  const make = !!useOrderSteps(order).data?.may_make;
   const [piece, setPiece] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [needsReason, setNeedsReason] = useState(false);
@@ -48,13 +51,14 @@ export function OrderPieces({ order }: { order: number }) {
               </Steady>
             )} />
           )) : <Quiet>Noch kein Stück im Auftrag.</Quiet>}
+        {make && <MakePieces order={order} />}
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <ObjectSelect label="Stück greifen" value={piece} onChange={(id) => { setPiece(id); grip.setError(null); }}
               find={findPiece} kind="object" placeholder="Nummer, Bezeichnung, Artikel oder scannen" scanLabel="Stück" />
           </div>
           <Steady>
-            <ActionButton icon={Hand} label="Greifen" tone="primary" height={ACT_H.main}
+            <ActionButton icon={Hand} label="Greifen" tone={make ? undefined : 'primary'} worded={make} height={ACT_H.main}
               disabled={grip.busy || piece == null} onClick={take} />
           </Steady>
         </div>
@@ -66,5 +70,32 @@ export function OrderPieces({ order }: { order: number }) {
         {loose.error && <ErrorText msg={loose.error} />}
       </div>
     </Card>
+  );
+}
+
+/** **Stücke anlegen** – die neuen Stücke, mit denen die Vorlage beginnt; einmal, sobald die Zusage bzw. Anzahlung da ist. */
+function MakePieces({ order }: { order: number }) {
+  const [article, setArticle] = useState<number | null>(null);
+  const [count, setCount] = useState('1');
+  const make = useAction('Nicht angelegt.');
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <ObjectSelect<Choice> label="Artikel" value={article} find={findArticles} required
+            placeholder="Nummer oder Name" onChange={(id) => { setArticle(id); make.setError(null); }} />
+        </div>
+        <div style={{ flex: '0 1 110px' }}>
+          <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
+            info="So viele Stücke entstehen am Artikel (1–500) und stecken gleich in diesem Auftrag." />
+        </div>
+        <Steady>
+          <ActionButton icon={Plus} label="Stücke anlegen" worded tone="primary" height={ACT_H.main}
+            disabled={make.busy || article == null || !(Number(count) >= 1)}
+            onClick={() => void make.run(() => api.makePieces(order, { article: article as number, count: Number(count) }))} />
+        </Steady>
+      </div>
+      {make.error && <ErrorText msg={make.error} />}
+    </>
   );
 }

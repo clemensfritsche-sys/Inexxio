@@ -25,7 +25,7 @@ from typing import Optional
 from sqlalchemy import func
 
 from ..core import clock
-from ..domain import money
+from ..domain import money, order_states
 from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain.costing import cents
@@ -296,7 +296,7 @@ class Inventory:
             StepFact.order_id.in_(self.orders)).group_by(StepFact.order_id).tuples())
         ends = dict(self.db.query(OrderFinish.order_id, func.max(OrderFinish.day)).filter(
             OrderFinish.order_id.in_(self.orders), OrderFinish.outcome != "returned").group_by(OrderFinish.order_id).tuples())
-        return {i for i, state in states.items() if state is not None
+        return {i for i, state in states.items() if order_states.ended(state)
                 and (ends[i] <= self.end if i in ends else i in steps and steps[i] < self.cut)}
 
     @cached_property

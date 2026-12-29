@@ -86,6 +86,11 @@
 - **die Vorlage mit Start** – ohne Stück · neue Stücke (am Auftrag Artikel und Anzahl, `pieces.receive` mit Herkunft
   «gemacht») · vorhandene Stücke – **und Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal,
   `domain/template`);
+- **neue Stücke erst, wenn das Geld vorher da ist** (T2, U126): verlangt die Vorlage Zusage oder Anzahlung, legt der Auftrag
+  keine an und nimmt weder Artikel noch Anzahl; danach «Stücke anlegen» im Abschnitt «Stücke» (`orders.make`,
+  `POST …/orders/{nr}/pieces/new`), genau einmal. Ein Folgeauftrag ohne Vorbild hat dieselbe Aufgabe;
+- **ohne Stück kein Schritt** (`steps.Loaded.begin`): beginnt die Vorlage mit Stücken und steckt keines darin, ist kein Schritt
+  dran, kein Auftrag «fertig», und das Lager hat die Aufgabe `pieces:<Auftrag>`;
 - am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund (bei Rückverfolgung),
   «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (60 s ohne Grund, sonst mit), alles als Tatsache in `step_facts`
   (append-only), «fertig» abgeleitet (`domain/steps` – nicht `domain/step`, der STEP-Leser);

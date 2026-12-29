@@ -31,7 +31,7 @@ from ..domain.money import HOME_CURRENCY
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from ..schemas.money import LineIn
-from . import access, lookup, objects, people, sites, templates, versions, wishes
+from . import access, lookup, objects, offers, people, sites, templates, versions, wishes
 from . import money as beleg
 
 
@@ -249,7 +249,10 @@ def successor(db: Session, actor: UserProfile | System, root: Order, version: Ve
     db.add(order)
     db.flush()
     if to is None:
-        _start(db, actor, order, version, _same_start(db, root, version))
+        same = _same_start(db, root, version)
+        # Ohne Zusage oder ohne Vorbild an der Wurzel legt sie der Mensch an («Stücke anlegen», ``make``).
+        if same and not offers.order_lock(db, order):
+            make(db, actor, order, **same)
     return order
 
 
@@ -278,11 +281,10 @@ NEW_MAX = 500
 
 def _start(db: Session, actor: UserProfile | System, order: Order, version: Version, data: dict[str, Any]) -> None:
     """►► **Der Start der Vorlage** (E10a, R25): «Neue Stücke» – sie entstehen mit dem Auftrag am Artikel
-    (Herkunft «Im Auftrag entstanden», ``pieces.receive(made=True)``) und stecken gleich darin; sonst nimmt der
-    Auftrag weder Artikel noch Anzahl. ◄◄"""
-    from ..domain import piece as dp
+    (Herkunft «Im Auftrag entstanden», ``pieces.receive(made=True)``) und stecken gleich darin, bei «Geld vorher» erst
+    nach der Zusage (``make``); sonst nimmt der Auftrag weder Artikel noch Anzahl. ◄◄"""
     from ..domain import template as tpl
-    from . import articles, pieces, removals
+    from . import pieces, removals
     article, count = data.get("article"), data.get("count")
     begin = tpl.start_pieces(dict(version.content or {}))
     if begin == "from":
@@ -300,6 +302,37 @@ def _start(db: Session, actor: UserProfile | System, order: Order, version: Vers
             raise Invalid("Diese Vorlage beginnt nicht mit neuen Stücken – Artikel und Anzahl gibt es hier nicht.",
                           field="article" if article is not None else "count")
         return
+    if tpl.money_before(dict(version.content or {})) != "nothing":
+        if article is not None or count is not None:
+            raise Invalid("Die Stücke entstehen hier erst nach der Zusage: am Auftrag mit «Stücke anlegen». Bis dahin "
+                          "braucht es weder Artikel noch Anzahl.", field="article" if article is not None else "count")
+        return
+    make(db, actor, order, article, count)
+
+
+def make_problem(db: Session, order: Order, got: Any) -> Optional[Rejected]:
+    """Warum sich in diesem Auftrag (noch) keine neuen Stücke anlegen lassen – ``None``: jetzt."""
+    from ..domain import template as tpl
+    if got.bare or got.version is None or tpl.start_pieces(dict(got.version.content or {})) != "new":
+        return Invalid("Dieser Auftrag beginnt nicht mit neuen Stücken.", field="article")
+    lock = offers.order_lock(db, order)
+    if lock:
+        return Conflict(lock, code="gate_T2")
+    # Losgelassen ist nicht «nie angelegt» – und wer eines aus dem Bestand griff, braucht kein neues.
+    if db.query(OrderPiece.id).filter(OrderPiece.order_id == order.id).first() is not None:
+        return Conflict("Dieser Auftrag hat seine Stücke schon.", code="pieces", field="article")
+    return None
+
+
+def make(db: Session, actor: UserProfile | System, order: Order, article: Optional[int], count: Optional[int]) -> list[Piece]:
+    """►►► **«Stücke anlegen»** – die neuen Stücke eines Auftrags, der mit ihnen beginnt. ◄◄◄ Gleich mit dem Auftrag,
+    oder bei «Geld vorher» erst danach (T2): so gibt es nie einen Kran, den niemand bestellt hat. Einmal je Auftrag."""
+    from ..domain import piece as dp
+    from . import articles, pieces, steps
+    locks.xact(db, locks.STEP, order.object_id)
+    why = make_problem(db, order, steps.load(db, order))
+    if why:
+        raise why
     if article is None:
         raise Invalid("Welcher Artikel? Die Vorlage beginnt mit neuen Stücken.", field="article")
     if count is None or not 1 <= int(count) <= NEW_MAX:
@@ -309,6 +342,7 @@ def _start(db: Session, actor: UserProfile | System, order: Order, version: Vers
                                                             company=order.company_object_id), made=True)
     for p in made:
         pieces.grip(db, actor, order, p)
+    return made
 
 
 #: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht; «gehört zu» jederzeit;

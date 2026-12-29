@@ -132,6 +132,16 @@ class Loaded:
     #: Eine Mietperiode (E15): weder Schritte noch Stücke noch Schluss, was auch die Vorlage sagt.
     bare: bool = False
 
+    @property
+    def begin(self) -> Optional[str]:
+        """►► **Was fehlt, bis der Ablauf beginnt** – die Vorlage beginnt mit Stücken, und noch steckt keines darin: dann
+        ist kein Schritt dran und keiner erledigt. ``None``: er läuft. ◄◄ Wer früher ohne Stück erledigte, dessen
+        Auftrag läuft weiter."""
+        start = "none" if self.bare or self.version is None else tpl.start_pieces(dict(self.version.content or {}))
+        if start == "none" or self.prog.units != [None] or any(u is None for u, _ in self.prog.done):
+            return None
+        return "Zuerst die Stücke anlegen oder greifen." if start == "new" else "Zuerst ein Stück greifen."
+
 
 def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
               devs: list[OrderDeviation], ends: tuple[set[int], set[int]]) -> ds.Progress:
@@ -224,7 +234,8 @@ def state(db: Session, order: Order) -> tuple[list[dict[str, Any]], ds.Progress,
 
 def finished(db: Session, order: Order) -> bool:
     """R44: jeder Schritt jedes Stücks erledigt (und geprüft) oder «nicht nötig» – oder gesperrt."""
-    return load(db, order).prog.finished
+    got = load(db, order)
+    return got.begin is None and got.prog.finished
 
 
 # ─── Das Tor T2 und die Rückverfolgung ──────────────────────────────────────────────────────────────
@@ -235,6 +246,12 @@ def _work(db: Session, order: Order) -> None:
     lock = offers.order_lock(db, order)
     if lock:
         raise Conflict(lock, code="gate_T2")
+
+
+def _begun(got: Loaded) -> None:
+    """Beginnt der Auftrag mit Stücken, ist ohne eines kein Schritt dran."""
+    if got.begin is not None:
+        raise Conflict(got.begin, code="pieces")
 
 
 def _trace(db: Session, piece: Piece) -> Optional[str]:
@@ -273,6 +290,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
     got = load(db, order)
+    _begun(got)
     found = _piece(db, piece)
     unit = found.id if found else None
     why = ds.done_problem(got.steps, got.prog, n, unit, objects.obj_nr(found.object_id) if found else "")
@@ -320,6 +338,7 @@ def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> 
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
     got = load(db, order)
+    _begun(got)
     text = _reason(reason)
     why = ds.skip_problem(got.steps, got.prog, n, text)
     if why:
@@ -430,7 +449,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
             continue
         if offers.order_lock(db, order):
             continue
-        if got.steps and not got.prog.finished:
+        if got.steps and got.begin is None and not got.prog.finished:
             out += _step_tasks(db, order, got, who, staff, dates[order.id])
         out += _deviation_tasks(db, order, got, who)
         found = checking.proposal(db, order, got)
@@ -712,13 +731,13 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import offers, step_documents, uses
+    from . import offers, orders, step_documents, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
     rows = piece_rows(db, unit_ids + [f.piece_id for f in got.facts if f.piece_id]
                       + [d.piece_id for d in got.devs if d.piece_id])
-    lock = offers.order_lock(db, order)
+    lock = offers.order_lock(db, order) or (got.begin if got.steps else None)
     crew = Crew(db, order)
     papers, models = step_documents.shown(db, got.steps, [rows[i] for i in unit_ids])
     out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, crew, papers)
@@ -726,12 +745,13 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
     return StepsOut(
-        start=tpl.start_pieces(content), steps=out_steps, models=models,
+        start=tpl.start_pieces(content), may_make=orders.make_problem(db, order, got) is None,
+        steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i),
                              **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
         facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
-        finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
+        finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
         deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
