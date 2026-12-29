@@ -1,6 +1,6 @@
 {
   "{{brand.name}}: Fahrmischer, Krane, Spezialmaschinen": "{{brand.name}}: camions malaxeurs, grues, machines spéciales",
-  "Krane nach Mass und INEXXIO 365, Trommeltausch für Fahrmischer, Spezialmaschinen für den Bau – mit Funktionsgarantie. Aus {{address.home}}.": "Grues sur mesure, INEXXIO 365, nouveaux tambours pour camions malaxeurs, machines spéciales – avec garantie de bon fonctionnement. Depuis {{address.home}}.",
+  "Neue Trommeln für Fahrmischer. Heukrane und Krane nach Mass, auch für schwierige Gebäude.": "Nouveaux tambours pour camions malaxeurs. Grues à foin et grues sur mesure, même pour les bâtiments difficiles.",
   "Seit {{history.founded}} | {{address.town}}": "Depuis {{history.founded}} | {{address.town}}",
   "Fahrmischer, Krane und Spezialmaschinen.": "Camions malaxeurs, grues et machines spéciales.",
   "Mit Funktionsgarantie.": "Avec garantie de bon fonctionnement.",
@@ -35,5 +35,6 @@
   "Ich bin Kunde von HS Steiner – was ändert sich?": "Je suis client de HS Steiner – qu'est-ce qui change?",
   "Das Bewährte bleibt: derselbe Standort und dieselbe Telefonnummer. Ihre HS-Krananlage betreuen wir ohne Unterbruch weiter – ergänzt um Ingenieurwissen, wo es Ihnen nützt.": "Ce qui a fait ses preuves reste: le même site et le même numéro de téléphone. Nous continuons à prendre en charge votre installation de grue HS sans interruption – avec en plus des connaissances d'ingénieur là où cela vous est utile.",
   "Sie haben eine Anlage von HS Steiner? Wir betreuen sie weiter – Service, Prüfung und Ersatzteile.": "Vous avez une installation HS Steiner? Nous continuons à l'entretenir – service, contrôle et pièces de rechange.",
-  "So geht es weiter": "La suite"
+  "So geht es weiter": "La suite",
+  "Ihre Aufgabe. Unsere Lösung.": "Votre tâche. Notre solution."
 }

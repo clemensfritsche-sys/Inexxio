@@ -32,12 +32,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/krantechnik/heukrananlagen');
+const titelAlt = t('seiten', 'Roter Heukran mit vollem Greifer an der Laufschiene, Dachstuhl und Schiene als Zeichnung');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og={page.area} jsonLd={nodes}>
+<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og="heukrananlagen" ogAlt={titelAlt} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Heukrane')}
     image={titel}
-    alt={t('seiten', 'Roter Heukran mit vollem Greifer an der Laufschiene, Dachstuhl und Schiene als Zeichnung')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

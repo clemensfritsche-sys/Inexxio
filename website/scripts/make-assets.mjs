@@ -1,10 +1,10 @@
 // Erzeugt die statischen Bild-Dateien der Website: Favicons (PNG), Logo-PNG für JSON-LD und
-// die Open-Graph-Bilder (1200 × 630, je Sprache: Startseite, je Bereich und «Über uns», `og` in Base.astro). Einmalig bzw. nach einem Namens- oder
+// die Open-Graph-Bilder (1200 × 630, je Sprache und Seite mit Titelbild, `og` in Base.astro). Einmalig bzw. nach einem Namens- oder
 // Logowechsel laufen lassen; die Ergebnisse liegen versioniert in public/.
 //
 //   node scripts/make-assets.mjs            alles
 //   node scripts/make-assets.mjs --icons    nur die Favicons
-//   node scripts/make-assets.mjs --og       nur die Vorschaubilder (public/og/)
+//   node scripts/make-assets.mjs --og       nur die Vorschaubilder (public/vorschau/)
 //   node scripts/make-assets.mjs --mail     nur die Bilder der Mail-Vorlage (frontend/public/mail/)
 //
 // Braucht Playwright mit Chromium (nicht als Abhängigkeit der Website – der Build braucht
@@ -57,48 +57,62 @@ const base = `
   body { font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
 `;
 
-/** Je Bereich ein Bild – der Dateiname ist die Bereichs-ID (`OgImage` in content/types.ts). «Über uns»
- *  zeigt die Übergabe: rechts Heiri und Clemens, freigestellt (Inhaber 13.12.2026); der Titel ist
- *  derselbe wie im Streifen der Mail. */
-const ogImages = languages.flatMap(({ code }) => {
-  const { brand, areas } = tFor(code, { brand: site.brand, areas: site.areas });
-  const eyebrow = plainIn(code, brand.ogEyebrow);
-  return [
-    { name: 'default', eyebrow, title: plainIn(code, brand.ogTitle) },
-    ...areas.map((a) => ({ name: a.id, eyebrow: a.label, title: a.ogTitle })),
-    { name: 'uebergabe', eyebrow, title: plainIn(code, tFor(code, inquiry.letter.promo.title)), photo: 'src/assets/photos/uebergabe-heiri-clemens.webp' },
-  ].map((og) => ({ ...og, lang: code, file: ogPath(og.name, code) }));
-});
+/** ►► **Die Vorschaubilder** (og:image, Inhaber 29.12.2026): das Logo und das Titelbild der Seite, kein Text. Von hinten nach vorne
+ *  Bild, links, oben, Breite (px) und Klasse. Was zählt, steht ganz im mittleren Quadrat (x 285–915), das manche Apps
+ *  allein zeigen; auf der Startseite liegt nur die Zange daneben. Schlüssel: `OgImage` in content/types.ts. ◄◄ */
+const STAGES = {
+  default: [['heukran', 383, 186, 780], ['fahrzeug', 107, 249, 610], ['zange', 524, 153, 640]],
+  fahrzeugtechnik: [['fahrzeug', 7, 150, 1040]],
+  trommeltausch: [['trommel', 62, 148, 887, 'fade']],
+  verschleissteile: [['teile', 235, 175, 715]],
+  krantechnik: [['kran', 215, 150, 770, 'fade']],
+  heukrananlagen: [['heukran', 80, 158, 1040]],
+  nachmass: [['nachmass', 214, 180, 740, 'fade']],
+  kranservice: [['kranservice', 174, 138, 860, 'fade']],
+  spezialloesungen: [['spezial', 130, 140, 820]],
+  service: [['service', 198, 190, 770]],
+  ratgeber: [['ratgeber', 246, 165, 735, 'fade']],
+  karriere: [['karriere', 116, 148, 880, 'fade']],
+  kontakt: [['kontakt', 0, 85, 1200, 'fade']],
+  uebergabe: [['uebergabe', 360, 155, 480, 'sides']],
+};
 
-function ogHtml({ eyebrow, title, photo, lang }) {
-  const figure = photo ? `<img class="fig" src="${pathToFileURL(resolve(root, photo)).href}" alt="">` : '';
+const titleImage = (/** @type {string} */ name) => resolve(root, name === 'uebergabe' ? 'src/assets/photos/uebergabe-heiri-clemens.webp' : `src/assets/illustrations/${name}-titel.webp`);
+
+/** Die Zange mit Schläuchen und Schatten allein, ohne die Lastwagen-Zeichnung dahinter: die Zeichnung ist überall
+ *  durchscheinend (Deckkraft bis 110), die Zange fast überall deckend – Lücken darin schliesst erst wachsen, dann schrumpfen. */
+async function grab() {
+  const { default: sharp } = await import('sharp');
+  const { data, info } = await sharp(titleImage('spezial')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const LEFT = 1040, GROUND = 925; // links davon und bis zum Boden steht nur Zeichnung, darunter nur der Schatten
+  const solid = Buffer.alloc(width * height);
+  const armTip = (x, y) => y < 252 || (x < 1421 && y < 318); // die Spitze des Kranarms, sie ist stellenweise deckend
+  for (let i = 0; i < solid.length; i += 1) {
+    const x = i % width;
+    solid[i] = x >= LEFT && !armTip(x, Math.floor(i / width)) && data[i * 4 + 3] > 110 ? 255 : 0;
+  }
+  // sharp meint mit beiden Wörtern das Dunkle: erode macht die helle Maske grösser, dilate kleiner.
+  const raw = { raw: { width, height, channels: 1 } };
+  const wide = await sharp(solid, raw).erode(6).toColourspace('b-w').raw().toBuffer();
+  const mask = await sharp(wide, raw).dilate(5).toColourspace('b-w').raw().toBuffer();
+  for (let i = 0; i < mask.length; i += 1) {
+    const shadow = i % width >= LEFT && i / width >= GROUND;
+    if (!mask[i] && !shadow) data[i * 4 + 3] = 0;
+  }
+  return `data:image/png;base64,${(await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer()).toString('base64')}`;
+}
+
+function ogHtml(stage, lang, grabUrl) {
+  const img = (src, left, top, width, cls = '') => `<img class="${cls}" src="${src}" alt="" style="left:${left}px;top:${top}px;width:${width}px">`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${base}
-    body { width: 1200px; height: 630px; background: #F5F6F7; color: #0A0A0B; position: relative; overflow: hidden; }
-    .pad { position: absolute; inset: 64px 72px; display: flex; flex-direction: column; }
-    .eyebrow { font-size: 20px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #C8140F; }
-    h1 { margin-top: 28px; font-size: 68px; line-height: 1.04; letter-spacing: -0.03em; font-weight: 700; max-width: 960px; }
-    /* Signatur des Design-Systems v3: Punktraster, zum Rand hin ausgeblendet; Haarlinie über dem Fuss. */
-    .dots { position: absolute; inset: 0; background-image: radial-gradient(circle at 1px 1px, #D0D2D6 1.5px, transparent 0); background-size: 28px 28px;
-      -webkit-mask-image: radial-gradient(ellipse at 85% 30%, #000 0%, transparent 65%); }
-    .rail { position: absolute; left: 72px; right: 72px; bottom: 170px; height: 1px; background: #D0D2D6; }
-    .foot { position: absolute; left: 72px; right: 72px; bottom: 64px; display: flex; align-items: center; justify-content: space-between; }
-    .lock svg { display: block; height: 60px; width: auto; }
-    .tel { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
-    /* Mit Bild: die Figur rechts, unten und seitlich auslaufend wie auf der Website (.fade-out), der Titel schmaler. */
-    .fig { position: absolute; right: 40px; top: 24px; height: 520px; width: auto;
-      -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent 82%), linear-gradient(90deg, transparent 2%, #000 28%, #000 72%, transparent 98%);
-      -webkit-mask-composite: source-in; }
-    .fig ~ .pad h1 { max-width: 600px; }
-    .fig ~ .rail { right: 460px; }
+    body { width: 1200px; height: 630px; background: linear-gradient(180deg, #FFFFFF, #F1F2F4); position: relative; overflow: hidden; }
+    img { position: absolute; height: auto; }
+    .fade { -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%); }
+    .sides { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 88%, transparent); }
   </style></head><body>
-    <div class="dots"></div>
-    ${figure}
-    <div class="pad"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>
-    <div class="rail"></div>
-    <div class="foot">
-      <div class="lock">${tagline(lang)}</div>
-      <span class="tel">${site.phone.display}</span>
-    </div>
+    ${stage.map(([name, ...at]) => img(name === 'zange' ? grabUrl : pathToFileURL(titleImage(name)).href, ...at)).join('')}
+    ${img(pathToFileURL(logoFile('inexxio-horizontal-tagline', lang)).href, 348, 54, 504)}
   </body></html>`;
 }
 
@@ -115,7 +129,7 @@ const logoHtml = `<!doctype html><html><head><style>${base}
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const tmp = mkdtempSync(resolve(tmpdir(), 'ix-assets-'));
-async function shot(html, w, h, out, needsFont = false) {
+async function shot(html, w, h, out, needsFont = false, quality = 80) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   // Über eine Datei statt setContent: nur so darf die Seite die lokale Schrift laden.
   const file = resolve(tmp, `${out.replace(/[/.]/g, '_')}.html`);
@@ -125,7 +139,7 @@ async function shot(html, w, h, out, needsFont = false) {
   const inter = await page.evaluate(() => document.fonts.check('700 40px Inter'));
   if (needsFont && !inter) throw new Error(`Inter wurde für ${out} nicht geladen`);
   mkdirSync(dirname(pub(out)), { recursive: true });
-  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 80 } : {}) });
+  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality } : {}) });
   await page.close();
   console.log(`  ${out}`);
 }
@@ -276,6 +290,13 @@ async function mailPromo() {
   }
 }
 
+async function ogShots() {
+  const grabUrl = await grab();
+  for (const { code } of languages) {
+    for (const [name, stage] of Object.entries(STAGES)) await shot(ogHtml(stage, code, grabUrl), 1200, 630, ogPath(name, code), false, 88);
+  }
+}
+
 if (process.argv.includes('--mail')) {
   await mailLogos();
   await mailSignet();
@@ -285,13 +306,13 @@ if (process.argv.includes('--mail')) {
 }
 
 if (process.argv.includes('--og')) {
-  for (const og of ogImages) await shot(ogHtml(og), 1200, 630, og.file, true);
+  await ogShots();
   await browser.close();
   process.exit(0);
 }
 
 if (!process.argv.includes('--icons')) {
-  for (const og of ogImages) await shot(ogHtml(og), 1200, 630, og.file, true);
+  await ogShots();
   await shot(logoHtml, 1200, 600, 'logo/inexxio-horizontal-light.png');
 }
 await shot(iconHtml(32, 0, 'transparent'), 32, 32, 'favicon-32.png');

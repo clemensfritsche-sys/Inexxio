@@ -1,4 +1,4 @@
-"""►►► **Online mit Karte (E3)** – die Bezahlseite auf ``/dokument`` und die Buchung durch den Webhook
+"""►►► **Online mit Karte (E3)** – die Bezahlseite auf ``/dokument`` und die Buchung durch Webhook oder Rückkehr
 (Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Online mit Karte»; ``services/stripe_pay``). ◄◄◄
 
 Nie ins Netz: die Bezahlung ist ersetzt (``stripe.checkout.Session.create`` · ``retrieve``), der Webhook trägt eine
@@ -9,11 +9,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import threading
 import time
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.core import clock
 from app.core.actor import act
@@ -22,13 +24,14 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.domain.errors import Conflict, Invalid
 from app.main import app
-from app.models import Document, MailLink, MoneyEvent, UserProfile
+from app.models import Document, Mailbox, MailLink, Message, MessageParty, MoneyEvent, UserProfile
 from app.schemas.communication import MessageIn
 from app.services import communication, payments, stripe_pay
 from app.services import money as beleg
 from tests.factories import document, house, new_person
 from tests.runner import session
 from tests.test_geld import _channel, line, make_order
+from tests.test_offerte_schluss import _purge
 
 D = Decimal
 SECRET = "whsec_test_karte"
@@ -143,8 +146,8 @@ def _hook(db, payload: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def test_the_page_offers_pay_for_an_open_invoice_only(db, staff, ready, http):
-    """``pay`` steht an einer offenen Rechnung (offen, CHF); Gegenproben: ohne Zahlungsdienst,
-    bezahlt, und an einem Dokument, das keine Rechnung ist, steht es nicht."""
+    """``pay`` steht an einer offenen Rechnung (offen, CHF); Gegenproben: bezahlt und an einem
+    Dokument, das keine Rechnung ist, steht es nicht."""
     paper, voucher, token = _sent_invoice(db, staff)
     page = http.get(f"/api/v1/public/document/{token}").json()
     [doc] = [d for d in page["documents"] if d["object_id"] == paper.object_id]
@@ -152,9 +155,6 @@ def test_the_page_offers_pay_for_an_open_invoice_only(db, staff, ready, http):
     other = document(db, raw=b"kein Rechnungspapier", name="Plan")
     assert stripe_pay.offer(db, other) is None
     assert "keine Rechnung" in stripe_pay.pay_problem(db, other)
-    get_settings().stripe_secret_key = ""
-    assert stripe_pay.offer(db, paper) is None and "nicht eingerichtet" in stripe_pay.pay_problem(db, paper)
-    get_settings().stripe_secret_key = "sk_test_x"
     payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
     page = http.get(f"/api/v1/public/document/{token}").json()
     [doc] = [d for d in page["documents"] if d["object_id"] == paper.object_id]
@@ -220,39 +220,160 @@ def test_without_language_it_speaks_german(db, staff, ready, http):
     assert r.status_code == 422 and len(ready) == 1
 
 
-def test_the_return_reads_the_state_and_books_nothing(db, staff, ready, http):
-    """Nach der Rückkehr: der Stand beim Dienst – offen, abgeschlossen und bezahlt, abgeschlossen und
-    unterwegs; **nichts gebucht** (das tut nur der Webhook). Gegenproben: eine fremde Kennung → 404, eine
-    Kennung einer anderen Rechnung → 404, beide ohne Buchung."""
+def _paid(ready, voucher, paper, sid="cs_test_1", **more) -> dict:
+    """Der Dienst führt die Bezahlung als bezahlt – so, wie er sie auf Nachfrage herausgibt."""
+    ready.sessions[sid] = {**_completed(voucher, paper)["data"]["object"], "id": sid, "status": "complete",
+                           "client_reference_id": f"{paper.object_id:09d}", **more}
+    return ready.sessions[sid]
+
+
+def _booked(db, voucher) -> list[MoneyEvent]:
+    return db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id, MoneyEvent.kind == "payment").all()
+
+
+def _mails(db, paper) -> int:
+    return db.query(Message).filter(Message.subject == f"Zahlung erhalten – Rechnung {paper.object_id:09d}").count()
+
+
+def test_the_return_books_a_paid_session_once(db, staff, ready, http):
+    """►► Der Webhook blieb aus: die Rückkehr bucht – eine Zahlung, die Rechnung beglichen, eine Bestätigung. ◄◄ Die Seite
+    noch einmal geladen und der Webhook danach (``known``) buchen und schreiben nichts mehr."""
     paper, voucher, token = _sent_invoice(db, staff)
-    http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay")
-    sessions = ready.sessions
+    _paid(ready, voucher, paper)
     url = f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_1"
+    for _ in range(2):
+        r = http.post(url)
+        assert r.status_code == 200 and r.json() == {"state": "paid"}
+        [ev] = _booked(db, voucher)
+        assert (ev.method, ev.reference, ev.created_by, ev.doc_date) == ("online", "pi_test_1", None, clock.today())
+        assert payments.balance_of(db, voucher).state == "settled" and _mails(db, paper) == 1
+    assert _hook(db, _completed(voucher, paper)) == "known"
+    assert len(_booked(db, voucher)) == 1 and _mails(db, paper) == 1
+    assert http.get(url).status_code == 405                       # sie schreibt – ein GET gibt es nicht
+
+
+def test_the_return_after_the_webhook_books_nothing(db, staff, ready, http):
+    """Umgekehrt: der Webhook hat gebucht, die Rückkehr sagt ``paid`` und bucht nichts."""
+    paper, voucher, token = _sent_invoice(db, staff)
+    assert _hook(db, _completed(voucher, paper)) == "booked"
+    _paid(ready, voucher, paper)
+    r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_1")
+    assert r.json() == {"state": "paid"}
+    assert len(_booked(db, voucher)) == 1 and _mails(db, paper) == 1
+
+
+def test_the_return_books_only_what_is_paid_for_this_invoice(db, staff, ready, http):
+    """Offen, abgelaufen, unterwegs, nichts zu bezahlen, eine erfundene Kennung und die (bezahlte) Kennung einer anderen
+    Rechnung: nichts gebucht."""
+    paper, voucher, token = _sent_invoice(db, staff)
+    other, other_voucher, _ = _sent_invoice(db, staff)
+    base = f"/api/v1/public/document/{token}/{paper.object_id}/pay"
     before = db.query(MoneyEvent).count()
-    assert http.get(url).json() == {"state": "open"}
-    sessions["cs_test_1"].update(status="complete", payment_status="paid")
-    assert http.get(url).json() == {"state": "paid"}
-    sessions["cs_test_1"].update(payment_status="unpaid")
-    assert http.get(url).json() == {"state": "pending"}
-    assert db.query(MoneyEvent).count() == before
-    assert payments.balance_of(db, voucher).state == "open"
+    for status, payment, said in (("open", "unpaid", "open"), ("expired", "unpaid", "open"),
+                                  ("complete", "unpaid", "pending"), ("complete", "no_payment_required", "paid")):
+        _paid(ready, voucher, paper, status=status, payment_status=payment)
+        assert http.post(f"{base}/cs_test_1").json() == {"state": said}
     asked = len(ready)
-    r = http.get(f"/api/v1/public/document/{token}/{paper.object_id}/pay/pi_evil")
-    assert r.status_code == 404 and len(ready) == asked
-    sessions["cs_test_2"] = {"id": "cs_test_2", "client_reference_id": "999999999", "status": "complete",
-                             "payment_status": "paid"}
-    r = http.get(f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_2")
-    assert r.status_code == 404
+    assert http.post(f"{base}/pi_evil").status_code == 404 and len(ready) == asked
+    _paid(ready, other_voucher, other, sid="cs_test_2")
+    assert http.post(f"{base}/cs_test_2").status_code == 404
     assert db.query(MoneyEvent).count() == before
+    assert payments.balance_of(db, voucher).state == "open" == payments.balance_of(db, other_voucher).state
 
 
-def test_pay_is_refused_without_service_and_for_a_foreign_document(db, staff, ready, http):
-    """Ohne Zahlungsdienst kein Bezahlen; ein Dokument, das der Link nicht nennt: 404."""
+def test_the_customer_hears_paid_even_when_booking_fails(db, staff, ready, http, monkeypatch):
+    """Das Geld ist da, nur unsere Buchung scheitert: die Seite sagt ``paid``, der Fehler geht an uns, nichts gebucht."""
+    from app.core import report
+    said: list[str] = []
+    monkeypatch.setattr(report, "error", lambda message, **_: said.append(message))
+    paper, voucher, token = _sent_invoice(db, staff)
+    url = f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_1"
+    _paid(ready, voucher, paper)
+    with monkeypatch.context() as broken:
+        broken.setattr(payments, "record", lambda *a, **k: (_ for _ in ()).throw(Invalid("Bücher zu.")))
+        assert http.post(url).json() == {"state": "paid"}
+    _paid(ready, voucher, paper, metadata={})
+    assert http.post(url).json() == {"state": "paid"}
+    assert len(said) == 2 and _booked(db, voucher) == [] and _mails(db, paper) == 0
+
+
+def _forget(order_nr: int, staff_id: int, paper_nr: int) -> None:
+    """Was der Test wirklich speicherte, wieder weg: seine Mails, ihr Postfach und der Auftrag (``_purge``)."""
+    s = session()
+    s.execute(text("SET LOCAL session_replication_role = replica"))
+    ids = [i for (i,) in s.query(Message.id).join(MessageParty, MessageParty.message_id == Message.id)
+           .filter(MessageParty.object_id.in_([order_nr, paper_nr]))]
+    for table, column in (("message_parties", "message_id"), ("message_copies", "message_id"), ("mail_links", "message_id"),
+                          ("messages", "id")):
+        s.execute(text(f"DELETE FROM {table} WHERE {column} = ANY(:ids)"), {"ids": ids})
+    s.query(Mailbox).filter(Mailbox.token == "x", Mailbox.owner_object_id.in_(
+        s.query(UserProfile.object_id).filter(UserProfile.id == staff_id))).delete(synchronize_session=False)
+    s.commit()
+    s.close()
+    _purge(order_nr, staff_id)
+
+
+def test_webhook_and_return_at_once_book_one_payment(ready, monkeypatch):
+    """►► Webhook und Rückkehr im selben Moment, je in eigener Verbindung über ihre Route: beide sehen die Zahlung noch nicht
+    (sie treffen sich nach dieser Prüfung) – eine bucht, die andere findet sie; eine Mail, kein 500. ◄◄"""
+    s = session()
+    house(s)
+    who = new_person(s, "admin", first_name="Gina", last_name="Gleichzeitig")
+    act(s, "person", who.object_id, "test")
+    paper, voucher, token = _sent_invoice(s, who)
+    order_nr, staff_id, paper_nr = payments.place_of(s, voucher), who.id, paper.object_id
+    s.commit()
+    _paid(ready, voucher, paper)
+    raw, sig = _signed(_completed(voucher, paper))
+    url = f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_1"
+    met, real, answers = threading.Barrier(2), payments.record, {}
+
+    def together(*a, **k):
+        met.wait(20)
+        return real(*a, **k)
+    monkeypatch.setattr(payments, "record", together)
+    client = TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides[maybe_user] = lambda: None
+    calls = {"webhook": lambda: client.post("/api/v1/payments/webhook", content=raw, headers={"Stripe-Signature": sig}),
+             "return": lambda: client.post(url)}
+    try:
+        threads = [threading.Thread(target=lambda n=n, f=f: answers.update({n: f()})) for n, f in calls.items()]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(60)
+        assert {n: r.status_code for n, r in answers.items()} == {"webhook": 200, "return": 200}
+        assert answers["return"].json() == {"state": "paid"}
+        assert answers["webhook"].json()["status"] in ("booked", "known") and not met.broken
+        s.expire_all()
+        assert len(_booked(s, voucher)) == 1 and _mails(s, paper) == 1
+        assert payments.balance_of(s, voucher).state == "settled"
+    finally:
+        app.dependency_overrides.pop(maybe_user, None)
+        s.close()
+        _forget(order_nr, staff_id, paper_nr)
+
+
+@pytest.mark.parametrize("key", ["stripe_secret_key", "stripe_publishable_key", "stripe_webhook_secret"])
+def test_without_one_of_the_three_keys_nobody_pays(db, staff, ready, http, monkeypatch, key):
+    """Fehlt einer der drei Schlüssel: kein Knopf, Bezahlen abgewiesen, der Dienst nie gefragt. Gegenprobe: mit allen
+    steht der Knopf da."""
     paper, _voucher, token = _sent_invoice(db, staff)
-    get_settings().stripe_publishable_key = ""
-    with pytest.raises(Conflict) as e:
-        stripe_pay.checkout(db, paper, back="https://x/dokument?t=1")
-    assert "nicht eingerichtet" in e.value.detail
+    page = f"/api/v1/public/document/{token}"
+
+    def button():
+        return next(d for d in http.get(page).json()["documents"] if d["object_id"] == paper.object_id)["pay"]
+    assert button()
+    monkeypatch.setattr(get_settings(), key, "")
+    assert button() is None and "nicht eingerichtet" in stripe_pay.pay_problem(db, paper)
+    r = http.post(f"{page}/{paper.object_id}/pay")
+    assert r.status_code == 409 and "nicht eingerichtet" in r.json()["detail"]
+    assert ready == []
+
+
+def test_pay_is_refused_for_a_foreign_document(db, staff, ready, http):
+    """Ein Dokument, das der Link nicht nennt: 404."""
+    _paper, _voucher, token = _sent_invoice(db, staff)
     other = document(db, raw=b"fremd", name="Fremd")
     r = http.post(f"/api/v1/public/document/{token}/{other.object_id}/pay")
     assert r.status_code == 404

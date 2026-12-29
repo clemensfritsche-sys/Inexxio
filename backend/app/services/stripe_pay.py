@@ -5,11 +5,12 @@
   ein Rechnungspapier, Zahlungsdienst bereit, mehr als die Toleranz offen; ``offer`` ist dieselbe Regel
   als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlung an (Stripe Embedded
   Checkout: das Zahlfeld steht **auf unserer Seite**, über den offenen Betrag in der Währung der Rechnung;
-  Metadaten Gesellschaft, Beleg, Rechnung; offen eine halbe Stunde, ein neues Zahlfeld schliesst das frühere), ``returned`` liest nach der Rückkehr nur ihren Stand.
+  Metadaten Gesellschaft, Beleg, Rechnung; offen eine halbe Stunde, ein neues Zahlfeld schliesst das frühere), ``returned`` liest nach der Rückkehr ihren Stand beim Dienst und bucht,
+  was dort bezahlt ist.
 * ``handle_webhook`` – die **Signatur** prüfen; ``checkout.session.completed`` mit ``paid`` bucht
   über ``payments.record`` (Weg ``online``, Referenz = Kennung der Zahlung, ohne Person, Quelle
-  ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr (``returned`` liest nur). Eine zweite
-  Zustellung bucht nichts; jede andere Meldung wird quittiert.
+  ``payments.STRIPE``). **Webhook und Rückkehr buchen über dieselbe Funktion** (``_book``): wer zuerst kommt, bucht,
+  der andere findet sie schon (``known``). Erstattungen bucht nur der Webhook; jede andere Meldung wird quittiert.
 * Die eine Naht zum Dienst (``_speaking`` – jeder Rohfehler wird ein deutscher Satz, im Probelauf geht
   nichts hinaus), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔ ``_amount_of``), der
   Schlüssel (``_api``).
@@ -168,7 +169,7 @@ def _api():
     """Das SDK mit gesetztem Schlüssel – oder ein klarer Fehler, kein Absturz."""
     if not payment_service_ready():
         raise NotFound("Es ist kein Zahlungsdienst eingerichtet "
-                    "(STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY fehlen).")
+                    "(STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY / STRIPE_WEBHOOK_SECRET fehlen).")
     import stripe
     stripe.api_key = get_settings().stripe_secret_key
     stripe.max_network_retries = AGAIN
@@ -211,7 +212,7 @@ def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Vouche
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem, None, None
-    # E5b-1 (W10): in Fremdwährung nur mit dem Kurs des laufenden Monats – sonst bucht der Webhook ohne Kurs.
+    # E5b-1 (W10): in Fremdwährung nur mit dem Kurs des laufenden Monats – sonst fehlt er beim Buchen.
     problem = fx.rate_problem(db, voucher.currency, clock.today())
     if problem:
         return problem, None, None
@@ -262,7 +263,7 @@ def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict
     """►►► **Die Bezahlung anlegen** (Stripe Embedded Checkout) – über den offenen Betrag in der Währung
     der Rechnung, eine Zeile «Rechnung <Nr>», Metadaten Gesellschaft, Beleg, Rechnung (auch an der Zahlung
     selbst). Zurück auf ``back`` (die Seite des Links) mit ``bezahlt`` und der Kennung der Bezahlung.
-    Gebucht wird erst durch den Webhook. ◄◄◄
+    Gebucht wird erst, was bezahlt ist: durch den Webhook oder die Rückkehr (``_book``). ◄◄◄
 
     **Das ERP nennt Betrag und Währung**: ``adaptive_pricing`` aus (sonst rechnete Stripe in eine andere
     Währung um, mit seinem Kurs). Gefragt wird nur, was die Zahlung braucht: keine Adresse, kein Telefon,
@@ -377,11 +378,12 @@ def _email_of(db: Session, voucher: Voucher) -> Optional[str]:
     return email if people.is_email(email) else None
 
 
-def returned(doc: Document, session_id: str) -> str:
-    """►► **Wie steht die Bezahlung nach der Rückkehr?** – liest beim Dienst, **schreibt nichts** (gebucht
-    hat, wenn überhaupt, der Webhook). ``paid`` (abgeschlossen und bezahlt) · ``pending`` (abgeschlossen,
-    das Geld noch unterwegs) · ``open`` (nicht abgeschlossen, auch abgelaufen). Eine Kennung, die nicht zu
-    dieser Rechnung gehört: 404. ◄◄"""
+def returned(db: Session, doc: Document, session_id: str) -> str:
+    """►► **Wie steht die Bezahlung nach der Rückkehr?** – gelesen beim Dienst, nie aus Angaben des Browsers; was dort
+    bezahlt ist, bucht dieselbe Funktion wie der Webhook (``_book``, genau einmal). ``paid`` (abgeschlossen und bezahlt –
+    auch wenn das Buchen scheitert: das Geld ist da, der Fehler geht an uns) · ``pending`` (abgeschlossen, das Geld noch
+    unterwegs) · ``open`` (nicht abgeschlossen, auch abgelaufen). Eine Kennung, die nicht zu dieser Rechnung gehört:
+    404. ◄◄"""
     nr = objects.obj_nr(doc.object_id)
     if not _SESSION_ID.fullmatch(session_id or ""):
         raise NotFound("Diese Bezahlung gibt es nicht.")
@@ -392,7 +394,10 @@ def returned(doc: Document, session_id: str) -> str:
         raise NotFound("Diese Bezahlung gehört nicht zu dieser Rechnung.")
     if session.get("status") != "complete":
         return "open"
-    return "paid" if session.get("payment_status") in ("paid", "no_payment_required") else "pending"
+    if session.get("payment_status") == "paid":
+        _book(db, session)
+        return "paid"
+    return "paid" if session.get("payment_status") == "no_payment_required" else "pending"
 
 
 # ---------------------------------------------------------------------------
@@ -532,7 +537,7 @@ def _ask(db: Session, voucher: Voucher, paid: MoneyEvent, amount: Decimal, key: 
 
 
 # ---------------------------------------------------------------------------
-# Die Rückmeldung – hier, und nur hier, wird online bezahltes Geld gebucht
+# Die Rückmeldung – und das Buchen (``_book``, auch für die Rückkehr)
 # ---------------------------------------------------------------------------
 
 #: ►► **Unser Geld, noch nicht gebucht** – der Webhook antwortet mit 500, der Dienst stellt die Meldung später noch

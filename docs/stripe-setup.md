@@ -2,15 +2,15 @@
 
 > **Stand E4k (20.12.2026, Entscheid Inhaber «Variante B»): online mit Karte über Stripe Embedded
 > Checkout – das Zahlfeld steht auf unserer Seite.** Auf `/dokument` einer offenen Rechnung (offen > 0.05,
-> beide Schlüssel gesetzt) steht «Mit Karte bezahlen · CHF …». Ein Klick holt
+> alle drei Schlüssel gesetzt) steht «Mit Karte bezahlen · CHF …». Ein Klick holt
 > `POST /api/v1/public/document/{token}/{nr}/pay` (`{lang}` = Sprache der Seite) →
 > `{client_secret, publishable_key}`; **erst dann** lädt der Browser Stripe.js (`@stripe/stripe-js`,
 > `loadStripe` → `createEmbeddedCheckoutPage`) und setzt das Zahlfeld unter den Knopf. Der Kunde verlässt
 > INEXXIO nicht. Nach dem Bezahlen kommt er auf `/dokument?t=…&bezahlt=<Rechnung>&sitzung=<Kennung>` zurück;
-> die Seite fragt `GET …/{nr}/pay/{sitzung}` (liest den Stand bei Stripe – `paid` · `pending` · `open` –,
-> **schreibt nichts**) und sagt ihn in einem Satz. **Gebucht wird nur durch den Webhook**
-> (`checkout.session.completed` mit `payment_status = paid` → `payments.record`, Weg `online`, Referenz =
-> `payment_intent`; eine zweite Zustellung bucht nichts). Die gehostete Bezahlseite (E3) gibt es nicht mehr.
+> die Seite ruft `POST …/{nr}/pay/{sitzung}` (der Server liest den Stand bei Stripe – `paid` · `pending` · `open`) und
+> sagt ihn in einem Satz. **Gebucht wird durch den Webhook oder bei der Rückkehr**, je nachdem, was zuerst kommt, beide über
+> `stripe_pay._book` (`checkout.session.completed` bzw. gelesene Sitzung mit `payment_status = paid` → `payments.record`, Weg `online`, Referenz =
+> `payment_intent`; ein zweites Mal bucht nichts). Die gehostete Bezahlseite (E3) gibt es nicht mehr.
 > **Seit E5 Runde 2 (20.12.2026):** ein **eingeschränkter Schlüssel** `rk_…` statt `sk_…` (§1), **«Mit Karte
 > erstatten» im ERP** (§3 «Erstatten») und eine **eigene Zahlungsbestätigung** nach einer Kartenzahlung – die
 > Quittungen von Stripe sind darum aus (§2).
@@ -241,10 +241,9 @@ brächte Stripe nur dazu, es endlos erneut zuzustellen.
 **Eine Ausnahme:** unser Geld, das sich (noch) nicht buchen liess (`unbooked`, z. B. die Erstattung vor ihrer Zahlung),
 antwortet `500` – Stripe stellt dieselbe Meldung später noch einmal zu.
 
-> **Bis der Endpoint steht, ist die Zahlung eine Einbahnstrasse**: die Karte kassiert, aber
-> die Buchung entsteht erst mit der Rückmeldung — der Vorgang bliebe auf «offen» stehen.
-> Der Rückweg läuft bewusst über den Webhook und nicht über den Browser: wer ihn nach der
-> Zahlung schliesst, darf keine Buchung verschlucken.
+> **Ohne Webhook-Geheimnis kein Bezahlknopf** (`payment_service_ready()`). Der Endpoint selbst muss trotzdem stehen: die
+> Rückkehr bucht nur mit, wenn der Kunde auf die Seite zurückkommt. Wer den Browser nach der Zahlung schliesst, dessen
+> Zahlung bucht allein der Webhook. Erstattungen bucht immer nur er.
 
 > **Das neue Signing Secret muss danach nach Secret Manager** (§4) — und der Dienst
 > **neu starten**, sonst prüft er gegen das alte. Ein Secret aus einer früheren
@@ -320,8 +319,8 @@ nicht (`stripe_pay.offer` gibt `None`).
    Partei eine hat. Für 3-D Secure `4000 0027 6000 3184`.
 4. Nach dem Bezahlen leitet Stripe auf `/dokument?…&bezahlt=…&sitzung=cs_test_…` zurück: «Danke – die
    Zahlung ist eingegangen und wird verbucht.»; der Knopf ist weg.
-5. Der **Webhook** bucht – nicht der Browser: am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz.
-   Bleibt sie aus, im Dashboard unter Webhooks nachsehen (§3).
+5. Am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz, genau einmal – gebucht vom Webhook oder von der Rückkehr.
+   Ob der Webhook ankommt, zeigt das Dashboard unter Webhooks (§3): `booked` oder `known`.
 6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da. Ein Zahlfeld gilt 30 Minuten;
    ein neues schliesst das vorige derselben Rechnung.
 7. Mit `?lang=fr` geöffnet spricht das Zahlfeld Französisch, und die Rückkehr bleibt französisch.

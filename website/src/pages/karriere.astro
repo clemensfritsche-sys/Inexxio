@@ -16,14 +16,15 @@ import { karriere as c } from '../content/karriere';
 import { t } from '../i18n/t.mjs';
 
 const titel = pageTitle('/karriere');
+const titelAlt = t('seiten', 'Drei Menschen als Zeichnung führen einen roten Stahlträger, der am Kran hängt – gemeinsam bauen sie einen Kran');
 const mail = `mailto:${contactEmail()}?subject=${encodeURIComponent(c.apply.subject)}`;
 const profiles = c.profiles.items.map((p) => ({ ...p, href: `mailto:${contactEmail()}?subject=${encodeURIComponent(`${c.apply.subject}: ${p.title}`)}` }));
 ---
-<Base title={c.title} description={c.description} crumbs={[{ name: t('seiten', 'Karriere'), path: '/karriere' }]}>
+<Base title={c.title} description={c.description} og="karriere" ogAlt={titelAlt} crumbs={[{ name: t('seiten', 'Karriere'), path: '/karriere' }]}>
   <StageHero
     word={t('seiten', 'Karriere')}
     image={titel}
-    alt={t('seiten', 'Drei Menschen als Zeichnung führen einen roten Stahlträger, der am Kran hängt – gemeinsam bauen sie einen Kran')}
+    alt={titelAlt}
     title={c.hero.h1}
     lead={c.hero.lead}
     primary={{ label: t('seiten', 'Jetzt bewerben'), href: '#bewerbung' }}

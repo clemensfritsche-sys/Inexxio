@@ -14,13 +14,14 @@ import { ratgeberUebersicht as r } from '../content/ratgeber-uebersicht';
 import { t } from '../i18n/t.mjs';
 
 const titel = pageTitle('/ratgeber');
+const titelAlt = t('seiten', 'Rotes Klemmbrett mit offenem Kranbuch und Messschieber, dahinter eine Unterflasche mit Haken als Zeichnung');
 const cards = articles().map((a) => ({ id: a.slug, illo: a.illo, alt: t('ui', 'Zeichnung zum Artikel «{title}»').replace('{title}', a.seoTitle), title: a.seoTitle, text: a.description, href: a.path }));
 ---
-<Base title={r.title} description={r.description} crumbs={[{ name: t('seiten', 'Ratgeber'), path: '/ratgeber' }]}>
+<Base title={r.title} description={r.description} og="ratgeber" ogAlt={titelAlt} crumbs={[{ name: t('seiten', 'Ratgeber'), path: '/ratgeber' }]}>
   <StageHero
     word={t('seiten', 'Ratgeber')}
     image={titel}
-    alt={t('seiten', 'Rotes Klemmbrett mit offenem Kranbuch und Messschieber, dahinter eine Unterflasche mit Haken als Zeichnung')}
+    alt={titelAlt}
     title={r.h1}
     lead={r.summary}
     primary={{ label: t('seiten', 'Frage stellen'), href: '#anfrage' }}

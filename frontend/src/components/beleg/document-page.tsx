@@ -44,8 +44,8 @@ export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
-  // Zurück vom Zahlfeld (`?bezahlt=<Rechnung>&sitzung=<Kennung>`): der Stand, gelesen – gebucht wird nur
-  // über die Meldung des Dienstes.
+  // Zurück vom Zahlfeld (`?bezahlt=<Rechnung>&sitzung=<Kennung>`): der Stand. Ist sie bezahlt, bucht der
+  // Server sie dabei, falls die Meldung des Dienstes noch nicht da war.
   const [back, setBack] = useState<Back | null>(null);
 
   const load = useCallback(async (t: string) => {
@@ -185,8 +185,8 @@ function Signing({ token, view, person, name, onMail }: {
 type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
 type Back = { nr: number; state: 'paid' | 'pending' | 'open' | 'unknown' };
 
-/** ►► **Nach dem Bezahlen** – der Stand beim Zahlungsdienst, in einem Satz. Gebucht hat hier nichts: das
- *  tut nur seine Meldung an den Server (Webhook); darum heisst es «wird verbucht». ◄◄ */
+/** ►► **Nach dem Bezahlen** – der Stand beim Zahlungsdienst, in einem Satz. Gebucht hat der Server: durch die
+ *  Meldung des Dienstes (Webhook) oder eben bei dieser Rückkehr, genau einmal. ◄◄ */
 function Returned({ back }: { back: Back }) {
   const t = useT();
   const said = {
@@ -213,7 +213,7 @@ let openField: { close: () => void } | null = null;
  * ►► **Mit Karte bezahlen** (E3, eingebettet) – ein Klick holt die Bezahlung vom Server (offener Betrag,
  * Währung der Rechnung), lädt erst dann Stripe.js und setzt das Zahlfeld **unter den Knopf**: der Kunde
  * bleibt auf unserer Seite. Nach dem Bezahlen kommt er mit `?bezahlt=…&sitzung=…` zurück (`Returned`);
- * gebucht wird nur über die Meldung des Dienstes. Ohne `pay` (beglichen, kein Zahlungsdienst) nichts. ◄◄
+ * gebucht wird am Server, was beim Dienst bezahlt ist. Ohne `pay` (beglichen, kein Zahlungsdienst) nichts. ◄◄
  */
 function PayByCard({ token, view }: { token: string; view: View }) {
   const t = useT();

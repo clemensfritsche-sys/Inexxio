@@ -19,6 +19,7 @@ import FaqStage from '../components/FaqStage.astro';
 import ContactSection from '../components/ContactSection.astro';
 import Icon from '../components/Icon.astro';
 import Rich from '../components/Rich.astro';
+import { photo } from '../config/photos.mjs';
 import { site } from '../config/site.mjs';
 import { ueberUns as u } from '../content/ueber-uns';
 import { handover as h } from '../content/uebergabe';
@@ -34,7 +35,7 @@ const ART = { ratgeber: await picture('menu/ratgeber', 'Über uns', 640), karrie
 const history = u.history.items.map((s) => ({ ...s, no: plain(s.no), title: plain(s.title) }));
 const titel = pageTitle('/ueber-uns');
 ---
-<Base title={u.title} description={u.description} og="uebergabe" crumbs={[{ name: t('seiten', 'Über uns'), path: '/ueber-uns' }]} jsonLd={[owner(siteUrl), faqPage(faq)]}>
+<Base title={u.title} description={u.description} og="uebergabe" ogAlt={photo('uebergabe-heiri-clemens').alt} crumbs={[{ name: t('seiten', 'Über uns'), path: '/ueber-uns' }]} jsonLd={[owner(siteUrl), faqPage(faq)]}>
   <StageHero
     word={t('seiten', 'Über uns')}
     image={titel}

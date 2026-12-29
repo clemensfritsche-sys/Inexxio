@@ -29,7 +29,7 @@ Angemeldet wird mit persönlichem Konto (Link per Mail, Google oder Passkey). Je
 
 Die KI bereitet Eingaben vor und liest Papiere vor. **Sie bucht nie**: jeder Eintrag entsteht erst, wenn eine Person
 ihn bestätigt. Ausnahme ohne Person: Zahlungen und Erstattungen mit Karte bucht die gesicherte Meldung des
-Zahlungsdienstes (Stripe).
+Zahlungsdienstes (Stripe); eine Zahlung auch die Rückkehr des Kunden, nachdem der Server ihren Stand beim Dienst gelesen hat.
 
 ## 3 Was ein Eintrag im Journal ist
 

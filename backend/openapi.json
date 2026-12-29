@@ -3500,7 +3500,7 @@
           "public"
         ],
         "summary": "Pay",
-        "description": "**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen\nBetrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
+        "description": "**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen\nBetrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, was beim Dienst bezahlt ist.",
         "operationId": "pay_api_v1_public_document__token___nr__pay_post",
         "security": [
           {
@@ -3569,13 +3569,13 @@
       }
     },
     "/api/v1/public/document/{token}/{nr}/pay/{session}": {
-      "get": {
+      "post": {
         "tags": [
           "public"
         ],
         "summary": "Paid",
-        "description": "**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts\n(``stripe_pay.returned``).",
-        "operationId": "paid_api_v1_public_document__token___nr__pay__session__get",
+        "description": "**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; ist sie bezahlt\nund noch nicht gebucht, wird sie gebucht (``stripe_pay.returned``).",
+        "operationId": "paid_api_v1_public_document__token___nr__pay__session__post",
         "security": [
           {
             "HTTPBearer": []

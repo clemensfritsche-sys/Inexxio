@@ -146,7 +146,7 @@ die Minute vor dem Schaden zurück, nicht auf die Sicherung der Nacht. Dann, in 
    Postfächer), und den Zähler darüber setzen: `SELECT setval('object_id_seq', <höchste Nummer aussen + 100>)`. Lücken sind erlaubt, eine doppelte Nummer nicht.
 3. **Papiere der Zwischenzeit nacherfassen.** Eine Rechnung, die beim Kunden liegt, im ERP aber fehlt: neu stellen (sie bekommt eine neue
    Nummer), dem Kunden sagen, dass sie die alte ersetzt, und die alte Mail als Dokument an den Auftrag legen.
-4. **Kartenzahlungen nachholen.** Gebucht wird nur durch die Meldung von Stripe. Im Stripe-Dashboard unter Entwickler, Webhooks, die
+4. **Kartenzahlungen nachholen.** Was der Kunde längst bezahlt hat, bucht nur noch die Meldung von Stripe. Im Stripe-Dashboard unter Entwickler, Webhooks, die
    Ereignisse der Zwischenzeit (`checkout.session.completed`, `charge.refunded`) erneut senden; schon Gebuchtes bucht das ERP nicht doppelt.
 5. **Bankdateien neu einlesen.** Alle Auszüge ab dem Stand der Datenbank noch einmal: was schon da ist, wird erkannt.
 6. **Prüfen.** An der Gesellschaft unter «Bank» und «Bücher»: Kontostand gleich Auszug, kein Hinweis auf eine Prüfsumme. Fehlt eine Datei im

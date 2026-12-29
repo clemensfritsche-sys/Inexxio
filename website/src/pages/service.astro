@@ -19,6 +19,7 @@ import { service as s } from '../content/service';
 import { t } from '../i18n/t.mjs';
 
 const titel = pageTitle(s.path);
+const titelAlt = t('seiten', 'Roter Service-Transporter mit offener Schiebetür, darin Regale mit Werkzeug und Ersatzteilen; dahinter eine Halle als Zeichnung');
 const siteUrl = (Astro.site?.href ?? '').replace(/\/$/, '');
 const nodes = [
   serviceNode(siteUrl, { name: t('seiten', 'Service und Notfall'), serviceType: t('seiten', 'Prüfung, Wartung, Reparatur und Notfall-Service bei Stillstand'), path: s.path, description: plain(s.summary) }),
@@ -26,11 +27,11 @@ const nodes = [
 ];
 const e = s.emergency;
 ---
-<Base title={s.title} description={s.description} crumbs={[{ name: t('seiten', 'Service'), path: s.path }]} jsonLd={nodes}>
+<Base title={s.title} description={s.description} og="service" ogAlt={titelAlt} crumbs={[{ name: t('seiten', 'Service'), path: s.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Service')}
     image={titel}
-    alt={t('seiten', 'Roter Service-Transporter mit offener Schiebetür, darin Regale mit Werkzeug und Ersatzteilen; dahinter eine Halle als Zeichnung')}
+    alt={titelAlt}
     title={s.hero.h1}
     lead={s.hero.lead}
     primary={{ label: t('seiten', 'Anfrage stellen'), href: '#anfrage' }}
