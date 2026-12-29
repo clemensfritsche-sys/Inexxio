@@ -196,7 +196,7 @@ export function DocumentDetail({ objectId }: { objectId: number }) {
             {/* Was an diesem Dokument hängt – eine abgelöste Fassung, eine Anlage (Regel 4). */}
             <DocumentTiles objectId={doc.object_id} />
           </>}
-          <HistoryCard objectId={doc.object_id} />
+          <HistoryCard objectId={doc.object_id} name={doc.name} />
         </DetailBody>
       </RecordPane>
       {translating && <Translate doc={doc} onClose={() => setTranslating(false)} />}

@@ -1088,13 +1088,14 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
                 due_days: Optional[int] = None, to: Iterable[str] = (),
                 codes: Iterable[dict[str, Any]] = (),
                 deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None,
-                loop: Optional[str] = None) -> str:
+                loop: Optional[str] = None, delivery: Optional[str] = None) -> str:
     """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
     Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
     Anschrift der Partei, wie sie auf dem Papier steht (``to``), der Steuercodes mit ihrem Satz
     (``codes`` = ``split``) und der Anzahlung, die die Offerte nennt (``deposit`` = Prozent, Betrag –
     D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich); dazu die Wiederholung, wie sie
-    auf dem Papier steht (``loop``, E15). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
+    auf dem Papier steht (``loop``, E15), und die Lieferbedingung (``delivery``: «DAP Wels», leer = keine genannt;
+    ``None`` nur für die Form bis zum 29.12.2026, der sie fehlte). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
     rows = [[str(ln["kind"]), str(ln["text"]), qty_text(ln['quantity']),
@@ -1105,7 +1106,8 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
                        "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes],
                        **({"deposit": [deposit[0], None if deposit[1] is None else f"{D(deposit[1]):.2f}"]}
                           if deposit is not None and deposit != (None, None) else {}),
-                       **({"loop": loop} if loop else {})},
+                       **({"loop": loop} if loop else {}),
+                       **({"delivery": delivery} if delivery is not None else {})},
                       ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 

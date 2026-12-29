@@ -10,8 +10,8 @@
  * **Änderungen** aus dem Log – je Handlung eine Zeile, technisch: wer, Tabelle, darunter
  * `feld: alt → neu` in Festbreite. Übersetzt sind nur die Tabellennamen (vom Server).
  *
- * **Darüber steht die Eingabe**: an der Person die volle (`communication.tsx`), an jedem anderen
- * Datensatz EINE Zeile für eine Notiz (`note-line.tsx`), dann meine offenen Vorschläge (`pinned.tsx`).
+ * **Darüber steht die eine Eingabe** (`communication/composer.tsx`): an der Person mit Mail und Anruf
+ * (`communication.tsx`), an jedem anderen Datensatz nur intern (`communication/record-composer.tsx`).
  *
  * **Gefiltert wird am Server** (`HistoryFilter`: Alles, Nachrichten, Dokumente, Änderungen) – geblättert
  * wird nur durch, was gezeigt wird. Der Abgleich des Postfachs (alle fünf Minuten eine Zeile) steht nie da.
@@ -34,7 +34,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { IdentText } from '@/components/erp/ident-text';
 import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Entry, MessageRow, SendingRow, type Sending } from '@/components/erp/communication/timeline';
-import { NoteLine } from '@/components/erp/note-line';
+import { RecordComposer } from '@/components/erp/communication/record-composer';
 import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
@@ -142,10 +142,11 @@ export function lastLine(entries: HistoryEntry[]): string {
   return `${what}${SEP}${formatWhen(e.at).text}`;
 }
 
-/** ►►► **Der Abschnitt «Verlauf»** – an jedem Datensatz derselbe: Titel und Filter, die Zeile für eine Notiz, der Verlauf.
+/** ►►► **Der Abschnitt «Verlauf»** – an jedem Datensatz derselbe: Titel und Filter, die Eingabe, der Verlauf.
  *  Person und Firma setzen ihre Kommunikation ein (`children`). ◄◄◄ */
-export function HistoryCard({ objectId, children }: { objectId: number; children?: (kind: HistoryKind | null) => ReactNode }) {
+export function HistoryCard({ objectId, name = '', children }: { objectId: number; name?: string; children?: (kind: HistoryKind | null) => ReactNode }) {
   const [kind, setKind] = useState<HistoryKind | null>('message');
+  const [sending, setSending] = useState<Sending | null>(null);
   const { data } = useHistory(objectId);
   // Eine Nachricht aus der Suche: zwischen vielen Änderungen läge sie Seiten tief.
   const want = useSyncExternalStore(onSought, sought, () => null);
@@ -153,7 +154,10 @@ export function HistoryCard({ objectId, children }: { objectId: number; children
   return (
     <Card title="Verlauf" icon={HistoryIcon} jump wide todo={{ part: 'kommunikation', objectId }} right={<HistoryFilter kind={kind} onChange={setKind} />}
       fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['kommunikation'] }}>
-      {children ? children(kind) : <><NoteLine objectId={objectId} /><History objectId={objectId} kind={kind} /></>}
+      {children ? children(kind) : <>
+        <RecordComposer objectId={objectId} name={name || String(objectId)} onSending={setSending} />
+        <History objectId={objectId} kind={kind} sending={sending} />
+      </>}
     </Card>
   );
 }

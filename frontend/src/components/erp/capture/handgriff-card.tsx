@@ -31,8 +31,8 @@ import { SEP } from '@/lib/words';
  * - **Im Gespräch** nur **Öffnen** und **Nicht mehr nötig**. Öffnen führt hin: zum Entwurf (überall, wo es «Neu
  *   anlegen» gibt: ausgefüllt, angelegt erst mit «Freigeben»), in die Eingabe (jede Nachricht) oder zum Datensatz.
  * - **Am Datensatz** entscheidet `planOf`: **Übernehmen** – genau einmal, durch die echte Route, mit meinen Rechten –,
- *   «Entwurf öffnen», oder «Öffnen» an der Stelle mit dem Formular und seiner Vorschau. **Eine E-Mail wird nie an der
- *   Karte übernommen**: sie geht nur aus der Eingabe hinaus.
+ *   «Entwurf öffnen», oder «Öffnen» an der Stelle mit dem Formular und seiner Vorschau. **Eine Nachricht (Mail, Anruf, Notiz) wird nie
+ *   an der Karte übernommen**: sie öffnet in der Eingabe, dort ändern und speichern (U125).
  *
  * **Öffnen führt zum Vorschlag, nicht nur zum Datensatz** (Testlauf B33): ohne Entwurf öffnet es
  * den Datensatz, und die Karte dort scrollt sich ins Bild und leuchtet kurz (`want` ↔ `useWanted`).
@@ -71,14 +71,14 @@ export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
   };
   // **Übernommen ist es, sobald der Server es sagt** – nicht erst, wenn die Seite nachgeladen hat: das geschieht dahinter,
   // einmal (`DATA_CHANGED`), und die Ansicht beginnt neu, sobald sie die neuen Werte hat (`lib/detail-fresh`). Getipptes geht
-  // vorher hinaus. Eine Notiz ändert nur den Verlauf: er bleibt offen, und sie steht darin.
+  // vorher hinaus.
   const take = () => act(() => whileOpen(async () => {
     await flushOpen();
     const done = await taken(h);
     // Bis das Nachladen sie wegnimmt, sagt die Karte «Übernommen».
     qc.setQueriesData<PinnedOut>({ queryKey: areaKey('pins') },
       (old) => old && { ...old, handgriffe: old.handgriffe.map((x) => (x.id === h.id ? done : x)) });
-    if (!messageOf(h)) window.dispatchEvent(new CustomEvent(HANDGRIFF_TAKEN, { detail: { objectId: record ?? h.object_id } }));
+    window.dispatchEvent(new CustomEvent(HANDGRIFF_TAKEN, { detail: { objectId: record ?? h.object_id } }));
   }));
   const toCard = () => { want(h.id); nav?.(h.object_id); };
   const open = () => run(async () => {
@@ -92,10 +92,8 @@ export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
     }
     else if (plan.act === 'message') {
       const person = await openMessage(messageOf(h)!);
-      // Kein Datensatz mit Eingabe dabei (die Notiz an einem Artikel): sie wird an ihrer Karte abgelegt.
-      if (person != null) nav?.(person);
-      else if (at === 'talk') toCard();
-      else throw new Error('Hier gibt es keine Eingabe. Im Gespräch ergänzen lassen oder weglegen.');
+      if (person == null) throw new Error('Es fehlt, mit wem. Im Gespräch ergänzen lassen oder weglegen.');
+      nav?.(person);
     } else toCard();
     onLeave?.();
   });
@@ -141,7 +139,7 @@ export function HandgriffCard({ h, at = 'talk', record, onChanged, onLeave }: {
                 className="erp-actbtn erp-actbtn-primary erp-hg-btn">
                 {busy ? <Loader2 size={14} className="animate-spin" />
                   : plan.act === 'take' ? <Check size={14} /> : <SquareArrowOutUpRight size={14} />}
-                {plan.act === 'take' ? (messageOf(h)?.note ? 'Ablegen' : 'Übernehmen')
+                {plan.act === 'take' ? 'Übernehmen'
                   : at === 'record' && plan.act !== 'form' ? 'Entwurf öffnen' : 'Öffnen'}
               </button>
             </span>

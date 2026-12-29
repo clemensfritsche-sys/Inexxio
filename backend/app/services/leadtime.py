@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, reading
 from ..domain import loop as dl
 from ..domain import piece as dp
-from ..domain import policy
+from ..domain import order_states, policy
 from ..domain import template as tpl
 from ..domain.task_order import Timing
 from ..models import Holiday, Log, Order, OrderPiece, Piece, StepDate, UserProfile, Version
@@ -132,7 +132,7 @@ def _runs(db: Session, template: Optional[int], article: Optional[int]) -> list[
     beleg.expect(past)
     states = order_status.of(db, past)
     for o in past:
-        if beleg.cancellation_of(db, beleg.voucher_of(db, o)) is not None or states[o.id] is None:
+        if beleg.cancellation_of(db, beleg.voucher_of(db, o)) is not None or not order_states.ended(states[o.id]):
             continue
         got = steps.load(db, o)
         span = _span(db, o, got) if got.steps else None

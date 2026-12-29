@@ -332,7 +332,7 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
         {own && record.object_id != null && (
           <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
         )}
-        {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
+        {record.object_id != null && <CompanyHistory company={record.object_id} name={organizationName(base) ?? ""} own={own} />}
         {/* Es bestellt immer eine Person: bei genau einer ist «Für» vorbelegt, sonst wählt man sie im Entwurf. */}
         {!own && record.object_id != null && (
           <PartyOrders objectId={record.object_id} firm
@@ -474,12 +474,12 @@ export function OrganizationDetail({ record, isAdmin, todo }: {
 
 /** Der Verlauf einer Firma – der ihrer Personen, nur lesend.
  *  An einer eigenen Gesellschaft darüber, getrennt: was die KI als Spam aussortiert hat. */
-function CompanyHistory({ company, own }: { company: number; own: boolean }) {
+function CompanyHistory({ company, name, own }: { company: number; name: string; own: boolean }) {
   return (
     <>
       {own && <HeldInquiries company={company} />}
       <HistoryCard objectId={company}>
-        {(kind) => <Communication company={company} ownCompany={own} kind={kind} />}
+        {(kind) => <Communication company={company} companyName={name} ownCompany={own} kind={kind} />}
       </HistoryCard>
       {own && <RestMails of={{ company }} />}
     </>

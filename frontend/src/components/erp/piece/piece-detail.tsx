@@ -113,7 +113,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
             {piece.state !== 'scrapped' && <Plates piece={piece} />}
             {isAdmin && <PieceAssetCard piece={piece.object_id} />}
           </div>
-          <HistoryCard objectId={piece.object_id} />
+          <HistoryCard objectId={piece.object_id} name={piece.name} />
         </DetailBody>
       </RecordPane>
     </div>

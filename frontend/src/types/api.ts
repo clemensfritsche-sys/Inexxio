@@ -4344,6 +4344,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/pieces/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pieces
+         * @description Die neuen Stücke eines Auftrags anlegen, dessen Vorlage mit «Neue Stücke» beginnt und Geld vorher verlangt – einmal, erst nach Zusage bzw. Anzahlung (T2).
+         */
+        post: operations["make_pieces_api_v1_erp_orders__object_id__pieces_new_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/pieces/{piece}/release": {
         parameters: {
             query?: never;
@@ -14271,6 +14291,23 @@ export interface components {
             may_read: boolean;
         };
         /**
+         * MakeIn
+         * @description Die neuen Stücke eines Auftrags anlegen, der mit ihnen beginnt.
+         */
+        MakeIn: {
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke entstehen – er braucht eine freigegebene Fassung.
+             */
+            article: number;
+            /**
+             * Count
+             * @description Wie viele neue Stücke (1–500).
+             * @default 1
+             */
+            count: number;
+        };
+        /**
          * Mark
          * @description Was an einer Zeile vermerkt ist: «geändert», «nachgetragen», «durch …» – Einzelheiten
          *     im Hover.
@@ -15860,12 +15897,12 @@ export interface components {
             business?: boolean | null;
             /**
              * Article
-             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht).
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht); verlangt sie Geld vorher (Zusage oder Anzahlung), leer: dann entstehen sie erst danach.
              */
             article?: number | null;
             /**
              * Count
-             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht).
+             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht, ausser sie verlangt Geld vorher).
              */
             count?: number | null;
             /**
@@ -15998,7 +16035,7 @@ export interface components {
             rent_to?: string | null;
             /**
              * State
-             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             * @description Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft.
              */
             state?: string | null;
             /**
@@ -19987,6 +20024,11 @@ export interface components {
         StepsOut: {
             /** Start */
             start: string;
+            /**
+             * May Make
+             * @default false
+             */
+            may_make: boolean;
             /** Steps */
             steps: components["schemas"]["OrderStepOut"][];
             /** Pieces */
@@ -20114,7 +20156,7 @@ export interface components {
             total: number;
             /**
              * State
-             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             * @description Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft.
              */
             state?: string | null;
             /**
@@ -25881,7 +25923,10 @@ export interface operations {
     };
     create_api_v1_erp_messages_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal. */
+                proposal?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -30115,6 +30160,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pieces_api_v1_erp_orders__object_id__pieces_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeIn"];
             };
         };
         responses: {

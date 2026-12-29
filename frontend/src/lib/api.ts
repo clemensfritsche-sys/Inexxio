@@ -613,8 +613,9 @@ class ApiClient {
       { path: { object_id: objectId }, query: { before: before || undefined, kind: kind ?? undefined } }, req);
   }
 
-  createMessage(body: In<'post', '/api/v1/erp/messages'>) {
-    return this.call('post', '/api/v1/erp/messages', { body });
+  /** Eine Nachricht anlegen. `proposal`: der Vorschlag, aus dem sie kommt – im selben Schritt erledigt, nie doppelt. */
+  createMessage(body: In<'post', '/api/v1/erp/messages'>, proposal?: number) {
+    return this.call('post', '/api/v1/erp/messages', { body, query: { proposal } });
   }
 
   /** Den Text einer Mail entwerfen lassen (KI) – nichts gespeichert, nichts gesendet. */
@@ -1356,6 +1357,11 @@ class ApiClient {
   /** **Ein Stück greifen** für den Auftrag (R8: nie in zwei laufenden; gesperrt nur mit Grund, R17). */
   gripPiece(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/pieces'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId }, body });
+  }
+
+  /** **Stücke anlegen** – die neuen Stücke eines Auftrags, der mit ihnen beginnt, nach Zusage bzw. Anzahlung. */
+  makePieces(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/pieces/new'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/new', { path: { object_id: objectId }, body });
   }
 
   /** **Loslassen** – das Stück ist wieder frei für andere Aufträge. */

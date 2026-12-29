@@ -98,7 +98,7 @@ def _targets(h: hg.Handgriff, op: Optional[hg.Operation], now: Optional[dict[str
     if op is None:
         return []
     out = []
-    if op.method in ("POST", "DELETE") and path != "/api/v1/erp/messages" and hg.opens(op, None) == "take":
+    if op.method in ("POST", "DELETE") and hg.opens(op, None) == "take":
         # Was wirklich geschieht, sagt die Handlung selbst – die Zeile darüber schrieb die KI.
         out.append(Value(field="path.what", word="Was geschieht", after=re.sub(r"\s*\([A-Z]\d+[^)]*\)", "", op.summary)))
     for name, said in hg.path_values(op, path):

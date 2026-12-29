@@ -77,9 +77,11 @@ class OrderIn(BaseModel):
         "leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat."))
     article: Optional[int] = Field(None, description=(
         f"{_NR} des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit "
-        "«Neue Stücke» beginnt (dort Pflicht)."))
+        "«Neue Stücke» beginnt (dort Pflicht); verlangt sie Geld vorher (Zusage oder Anzahlung), leer: dann entstehen "
+        "sie erst danach."))
     count: Optional[int] = Field(None, ge=1, le=500, description=(
-        "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."))
+        "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht, ausser sie "
+        "verlangt Geld vorher)."))
     piece: Optional[int] = Field(None, description=(
         f"{_NR} eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene "
         "Stücke» beginnt; leer = später am Auftrag greifen."))
@@ -192,7 +194,7 @@ class TemplateOut(BaseModel):
 
 #: Der Zustand in Worten – aus dem Katalog, den auch die Oberfläche liest.
 ORDER_STATE = ("Der Zustand: " + ", ".join(f"'{s.value}' = {s.label}" for s in order_states.CATALOG)
-               + "; leer = er läuft noch.")
+               + "; leer = er läuft.")
 
 
 class SubOrderOut(BaseModel):

@@ -29,9 +29,10 @@ export const DOCUMENT_STATE_CATALOG: readonly DocumentStateEntry[] = [
 ];
 
 /** Jeder Zustand eines Auftrags (abgeleitet; läuft er noch, hat er keinen). */
-export type OrderState = "rechnung_offen" | "zahlung_offen" | "abgeschlossen" | "storniert";
+export type OrderState = "angefragt" | "rechnung_offen" | "zahlung_offen" | "abgeschlossen" | "storniert";
 
 export const ORDER_STATE_CATALOG: readonly { value: OrderState; label: string; tone: StatusTone }[] = [
+  { value: "angefragt", label: "Angefragt", tone: "pending" },
   { value: "rechnung_offen", label: "Fertig, Rechnung offen", tone: "pending" },
   { value: "zahlung_offen", label: "Fertig, Zahlung offen", tone: "pending" },
   { value: "abgeschlossen", label: "Abgeschlossen", tone: "closed" },

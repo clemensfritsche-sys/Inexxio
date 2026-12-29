@@ -75,11 +75,10 @@ def test_an_empty_value_and_the_target_are_said(db, house):  # noqa: F811
 
 
 def test_what_goes_out_opens_the_composer(db, house):  # noqa: F811
-    """Bug-Form: die Karte sagte «Übernehmen», und die Mail ging ungelesen hinaus. Eine Notiz bleibt mit einem
-    Klick; ein Kanal, den es nicht gibt, führt nie zum blinden Senden."""
+    """Bug-Form: die Karte sagte «Übernehmen», und die Mail ging ungelesen hinaus. Auch eine Notiz
+    öffnet dort, zum Ändern (U125); ein Kanal, den es nicht gibt, führt nie zum blinden Senden."""
     op = handgriff.operation(f"POST {MESSAGES}")
-    assert handgriff.opens(op, {"channel": "note"}) == "take"
-    assert handgriff.opens(op, {"channel": "c100000001"}) == handgriff.opens(op, {}) == "draft"
+    assert {handgriff.opens(op, {"channel": c}) for c in ("note", "phone", "intern", "c100000001", "")} == {"draft"}
     boss, _staff, firm = house
     from app.services import log
     hid = log.event(db, "handgriff", firm.object_id, {
@@ -176,7 +175,28 @@ def test_the_card_shows_every_value_in_words(db, house):  # noqa: F811
     seen = {v.word: v.after for v in card.values}
     assert str(firm.object_id) in seen["Betrifft"] and staff.display_name in seen["Betrifft"]
     assert seen["Text"] == "Quietscht" and seen["Nur sichtbar für"] == "nur ich"
-    assert card.mail and card.mail.subject == "Kran 3" and card.opens == "take"
+    assert card.mail and card.mail.subject == "Kran 3" and card.opens == "draft"
+
+
+def test_a_message_settles_its_proposal_exactly_once(db, house):  # noqa: F811
+    """Bug-Form: speichern und «erledigt» waren zwei Aufrufe – riss die Verbindung dazwischen ab, stand die Notiz da und
+    der Vorschlag war offen: beim zweiten Mal gab es sie doppelt."""
+    from app.models import Message
+    from app.routers.communication import create
+    from app.schemas.communication import MessageIn
+    boss, _staff, firm = house
+    hid, out = handgriff.prepare(db, boss, method="POST", path=MESSAGES, line="Probe", home=firm.object_id, mcp=1,
+                                 body={"channel": "note", "about": [firm.object_id], "body": "Quietscht"})
+    assert hid, out.detail
+
+    def save(text):
+        return create(MessageIn(channel="intern", about=[firm.object_id], body=text), proposal=hid, db=db, user=boss)
+    made = save("Quietscht laut")
+    assert made.body == "Quietscht laut" and handgriff.get(db, hid).done is not None
+    count = db.query(Message).filter(Message.body.like("Quietscht%")).count()
+    with pytest.raises(Conflict):
+        save("Quietscht nochmals")
+    assert db.query(Message).filter(Message.body.like("Quietscht%")).count() == count
 
 
 def test_what_is_missing_is_said(db, house):  # noqa: F811

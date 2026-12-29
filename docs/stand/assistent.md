@@ -10,7 +10,7 @@
   sagt die Person, was ist (Text, Sprache, Foto, Datei, Stecknadel); die KI findet alles, was die Person sehen darf, redet
   mit und bereitet **Vorschläge** vor (im Code: Handgriff). **Die KI führt nie aus, und sie schlägt nur vor, was der Mensch
   ganz sieht.** Wo entschieden wird, sagt EINE Regel (`handgriff.opens`): `take` – die Karte am Datensatz mit
-  «Übernehmen» · `draft` – die Maske bzw. die Mail-Eingabe öffnet ausgefüllt (jede E-Mail, jedes «Neu anlegen») · `form` –
+  «Übernehmen» · `draft` – die Maske bzw. die Mail-Eingabe öffnet ausgefüllt (jede Nachricht: Mail, Anruf, Intern, Notiz (U125), und jedes «Neu anlegen») · `form` –
   das Formular mit Vorschau (Offerte, Rechnung, Gutschrift, Fassung, alles mit Prüfsumme – und alles, was die
   Karte nicht ganz zeigen kann: eine Handlung ohne Wert, ein Papier, eine Zeile, die nur ihre Kennung nennt,
   `_shows_all`); `run` weist `draft` bei Mail und
@@ -94,7 +94,10 @@
   nehmen». **Was die KI nicht lesen kann** (HEIC, PDF mit Passwort, Video …), überspringt sie im Gespräch mit einem Satz
   (`ai.unreadable`), statt dass die Antwort scheitert. **Eine Notiz** aus dem Gespräch öffnet in
   der Eingabe ihres Datensatzes
-  (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag.
+  (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag. Gleich an
+  der Karte am Datensatz (U125). **Speichern und «erledigt» sind ein Schritt** (`POST /erp/messages?proposal=`,
+  `handgriff.settle` zuerst): ein zweites Mal wird abgewiesen, nie doppelt. Ein zweiter Vorschlag überschreibt keinen
+  angefangenen Text; ist der erste gespeichert, öffnet der nächste sofort.
   Die Zahl am «+» = meine offenen Gespräche (`lib/assistant.useUnfinished`) – im Rot der Aufgaben. Die letzten fünf der
   vergangenen sieben Tage stehen darunter («Zuletzt», `talk.mine`), auch wenn nichts offen ist: man kann weiterreden.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
