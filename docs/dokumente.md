@@ -106,6 +106,9 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   («Übersetzung. Massgebend ist Dokument Nr. …»), hängt an ihm (Regel 4), trägt keine Unterschriftsblöcke und ist nie offener als
   das Original (`lock_of`). Der Code zählt nach: jede Ziffernfolge so oft wie im Original, gleich viele Abschnitte, Absätze und
   Punkte; was abweicht, steht vor der Freigabe da (`differences`).
+- **Ein Papier unserer Vorlage als HTML-Datei** (U127, aus einem Vorschlag): der Entwurf zeigt es ganz, wie nach der Freigabe
+  (`document-draft.tsx`). Wo die Nummer hinkommt, steht bis dahin «Nr. folgt mit «Freigeben»» (`lib/draft-paper`, auch beim
+  Verfassen) – nur in der Anzeige, die Datei behält ihre Marke.
 - **Ein Pflichtfeld** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).

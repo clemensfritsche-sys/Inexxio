@@ -25,6 +25,7 @@ import { DraftOrigin, ProposalLeft } from '@/components/erp/capture/proposal-lef
 import type { Person } from '@/components/erp/communication/shared';
 import { DocGrid, DocumentPaper, LockCard, RefEditor, VALID_UNTIL } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
+import { draftPaper } from '@/lib/draft-paper';
 import { isStep } from '@/lib/model';
 import { formatObjectId } from '@/lib/utils';
 import { NOTHING } from '@/lib/when';
@@ -155,6 +156,18 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
 
   const first = useMemo(() => files.slice(0, 1), [files]);
   const preview = useObjectUrls(first)[0] ?? null;
+  /** Ein Papier als HTML-Datei (aus einem Vorschlag): im Entwurf steht es ganz da, wie nach der Freigabe. */
+  const [sheet, setSheet] = useState<string | null>(null);
+  useEffect(() => {
+    setSheet(null);
+    if (source === 'compose' || first[0]?.type.split(';')[0] !== 'text/html') return;
+    let gone = false;
+    first[0].text().then((t) => { if (!gone) setSheet(t); })
+      .catch(() => { if (!gone) notify('Die Vorschau des Papiers lässt sich nicht laden. Bitte den Entwurf neu öffnen.'); });
+    return () => { gone = true; };
+  }, [first, source]);
+  const written = source === 'compose' ? composed : sheet;
+  const shown = useMemo(() => written && draftPaper(written), [written]);
 
   function choose(list: FileList | null, how: DraftSource) {
     if (!list?.length) return;
@@ -203,7 +216,7 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
     <Card title="Dokument" icon={FileText}
       right={scanned.length > 0 && !existing && <HeaderAction label="Seiten bearbeiten" disabled={busy} onClick={() => setScanning(true)} />}>
       <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
-        {compose ? <DocumentPaper url={null} mime="text/html" html={composed} wide />
+        {shown ? <DocumentPaper url={null} mime="text/html" html={shown} wide />
           : files.length > 1 && files.every((f) => f.type.startsWith('image/')) ? <Pages files={files} />
             : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File | undefined)?.name} file={files[0]} wide />}
       </div>
