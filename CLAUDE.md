@@ -44,8 +44,8 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
-           einer offenen Rechnung setzt das Zahlfeld auf unsere Seite (Stripe.js erst beim Klick); gebucht wird durch den Webhook (checkout.session.completed,
+Zahlung:   Stripe Checkout mit Elements (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
+           einer offenen Rechnung öffnet das Zahlblatt über der Rechnung (Stripe.js erst beim Klick); gebucht wird durch den Webhook (checkout.session.completed,
            signaturgeprüft) oder bei der Rückkehr (Stand bei Stripe gelesen), beide über stripe_pay._book, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
            über payments.confirm (dieselbe Stelle wie «Bestätigung senden» im ERP); docs/stripe-setup.md). Schlüssel eingeschränkt (rk_…).
            «Mit Karte erstatten» im ERP (stripe_pay.card_refund: Refund API, Idempotency-Key je

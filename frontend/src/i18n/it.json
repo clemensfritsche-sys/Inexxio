@@ -314,8 +314,6 @@
   "Die Zahlung ist nicht abgeschlossen.": "Il pagamento non è concluso.",
   "Der Stand der Zahlung lässt sich gerade nicht lesen. Bitte laden Sie die Seite in einem Moment neu.": "Lo stato del pagamento non può essere letto in questo momento. Ricarichi la pagina tra un attimo.",
   "Das Zahlfeld lässt sich gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.": "Il modulo di pagamento non può essere caricato in questo momento. Riprovi tra un attimo.",
-  "Zahlfeld": "Modulo di pagamento",
-  "Mit Karte bezahlen: {betrag}": "Paga con carta: {betrag}",
   "Diese Offerte ist ersetzt durch die Offerte {neu}.": "Questa offerta è stata sostituita dall’offerta {neu}.",
   "Diese Offerte ist durch eine neuere ersetzt.": "Questa offerta è stata sostituita da una più recente.",
   "Diese Offerte ist am {tag} abgelaufen.": "Questa offerta è scaduta il {tag}.",
@@ -358,5 +356,10 @@
   "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "Al momento il PDF non può essere caricato. Ricarichi la pagina.",
   "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "Il PDF potrebbe non essere visualizzato per intero qui. Lo apra con il pulsante.",
   "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "La pagina {n} non può essere visualizzata qui. Apra il PDF con il pulsante.",
-  "Mit der Banking-App bezahlen: PDF speichern und dort hochladen oder teilen.": "Pagare con l’app bancaria: salvi il PDF e lo carichi o lo condivida nell’app."
+  "Mit der Banking-App bezahlen: PDF speichern und dort hochladen oder teilen.": "Pagare con l’app bancaria: salvi il PDF e lo carichi o lo condivida nell’app.",
+  "Mit Karte bezahlen": "Pagare con carta",
+  "{betrag} bezahlen": "Pagare {betrag}",
+  "Wird bezahlt …": "Pagamento in corso…",
+  "Sicher bezahlt über Stripe. INEXXIO sieht Ihre Kartennummer nie.": "Pagamento sicuro con Stripe. INEXXIO non vede mai il numero della sua carta.",
+  "oder": "oppure"
 }
