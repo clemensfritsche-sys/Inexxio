@@ -24,12 +24,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/krantechnik');
+const titelAlt = t('seiten', 'Halle als Konstruktionszeichnung, darin ein roter Zweiträger-Brückenkran mit Katze und Haken');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: page.hero.eyebrow, path: page.path }]} og={page.id} jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="krantechnik" ogAlt={titelAlt} crumbs={[{ name: page.hero.eyebrow, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Krantechnik')}
     image={titel}
-    alt={t('seiten', 'Halle als Konstruktionszeichnung, darin ein roter Zweiträger-Brückenkran mit Katze und Haken')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

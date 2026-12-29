@@ -38,14 +38,15 @@ const looks: { visual?: FaqVisual; illo?: string }[] = [
 const faq = page.faq.map((f, i) => ({ ...f, ...looks[i] }));
 const cta = { label: page.hero.primary.label, href: '#anfrage' };
 const titel = pageTitle('/spezialloesungen');
+const titelAlt = t('seiten', 'Lastwagen mit Ladekran als Konstruktionszeichnung, nur der Sondergreifer ist echt und rot');
 import PracticeCase from '../components/spezial/PracticeCase.astro';
 import { t } from '../i18n/t.mjs';
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: page.crumb, path: page.path }]} og="spezialloesungen" jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="spezialloesungen" ogAlt={titelAlt} crumbs={[{ name: page.crumb, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Speziallösungen')}
     image={titel}
-    alt={t('seiten', 'Lastwagen mit Ladekran als Konstruktionszeichnung, nur der Sondergreifer ist echt und rot')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={cta}

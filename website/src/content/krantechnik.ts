@@ -212,14 +212,14 @@ export const kranservice: SubPage = t('krantechnik', {
   area: 'krantechnik',
   path: '/krantechnik/kranservice',
   crumb: 'Kranservice',
-  title: 'Kranservice und INEXXIO 365',
+  title: 'Kranservice: Wartung, Prüfung, Reparatur',
   description:
-    'Kranservice in drei Stufen: erste Inspektion gratis, Service-Vertrag mit Prüfung und Wartung, INEXXIO 365. Dazu Modernisierung. Verbindliche Offerte vorab.',
+    'Wartung, Prüfung und Reparatur für Ihren Kran, von {{brand.name}} aus {{address.city}} im Thurgau. Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen.',
   hero: {
     eyebrow: 'Krantechnik | Kranservice',
     h1: 'Ihr Kran bleibt einsatzbereit. Darum ==kümmern wir uns==.',
     lead:
-      'Lernen Sie uns kennen: Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen – bis zu INEXXIO 365: Service zur festen Monatsrate, auf Offerte.',
+      'Wartung, Prüfung und Reparatur für Ihren Kran. Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen – bis zu INEXXIO 365: Service zur festen Monatsrate, auf Offerte.',
     photo: 'pruefung-hallenkran',
     primary: anfrage('Kranservice anfragen'),
   },
@@ -290,7 +290,7 @@ export const serviceWork = t('krantechnik', {
     },
     {
       id: 'modernisierung', photo: 'reparatur-vor-ort', label: 'Modernisieren', title: 'Neue Technik, bewährter Stahl',
-      text: 'Ist der Stahlbau gut, bringen Funkfernsteuerung, Frequenzumrichter, Überlastsicherung und neue Steuerung den Kran auf den Stand der Technik.',
+      text: 'Ist der Stahlbau gut, bringen Funkfernsteuerung, Frequenzumrichter, Überlastsicherung und neue Steuerung Ihren Brückenkran oder Hallenkran auf den Stand der Technik.',
       cta: anfrage('Modernisierung anfragen'),
     },
   ],
@@ -317,14 +317,14 @@ export const heukrananlagen: SubPage = t('krantechnik', {
   area: 'krantechnik',
   path: '/krantechnik/heukrananlagen',
   crumb: 'Heukrananlagen',
-  title: 'Heukrananlagen planen, bauen, betreuen',
+  title: 'Heukran ohne Kabine, per Funk bedient',
   description:
-    'Heukrananlagen ohne Kabine, bedient per Funk: betreuen, umbauen, neu planen. Saison-Check, Reparatur, Ersatzteile – die erste Inspektion ist gratis.',
+    'Heukrane nach Mass für Ihre Scheune, auch um Ecken und über Steigungen. Gebaut in {{address.city}} im Thurgau, montiert bei Ihnen vor Ort.',
   hero: {
     eyebrow: 'Krantechnik | Heukrananlagen',
     h1: 'Heukrane, gebaut für ==Ihre Scheune==.',
     lead:
-      'Seit {{history.cranesSince}} bauen wir Heukrane nach Mass für Ihre Scheune – ohne Kabine, bedient per Funk. Bestehende Anlagen betreuen wir weiter; die erste Inspektion ist gratis.',
+      'Seit {{history.cranesSince}} bauen wir Heukrane nach Mass für Ihre Scheune – ohne Kabine, bedient per Funk. Gebaut in {{address.city}}, montiert bei Ihnen vor Ort. Bestehende Anlagen betreuen wir weiter; die erste Inspektion ist gratis.',
     photo: 'heukran-einsatz',
     primary: anfrage('Anfrage stellen'),
   },
@@ -359,6 +359,10 @@ export const heukrananlagen: SubPage = t('krantechnik', {
       q: 'Was kostet eine neue Heukrananlage?',
       a: 'Das hängt von Bauform, Spannweite, Hubhöhe und Gebäude ab. Nach der Besichtigung erhalten Sie eine verbindliche Offerte.',
     },
+    {
+      q: 'Montieren Sie auch ausserhalb der Schweiz?',
+      a: 'Ja. Wir bauen alle Heukrane in {{address.city}} und montieren sie bei Ihnen vor Ort, zum Beispiel auch im Tirol und im Südtirol.',
+    },
   ],
   related: [
     { href: '/krantechnik/kranservice', label: 'Kranservice', text: 'Die erste Inspektion ist gratis.' },
@@ -392,7 +396,7 @@ export const heukranModules = t('krantechnik', {
       { label: 'Einschiene', title: 'Einschienenkran', photo: 'heukran-einsatz', text: 'Der Kran fährt auf einer Laufschiene unter dem Dach. Für lange, schmale Scheunen mit einem Heustock entlang der Fahrbahn.' },
       { label: 'Brücke', title: 'Brückenkran', photo: 'heukran-angepasst', text: 'Eine Kranbrücke fährt über die ganze Breite, die Katze quer dazu. Für breite Scheunen mit mehreren Stöcken oder Abladeplätzen.' },
       { label: 'Drehkran', title: 'Drehkran, hydraulisch', photo: 'heukran-drehkran', text: 'Ein Drehturm mit Ausleger fährt längs und quer und dreht sich – der Greifer erreicht auch Ecken und Nischen.' },
-      { label: 'Angepasst', title: 'An das Gebäude angepasst', photo: 'heukran-bruecke', text: 'Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).' },
+      { label: 'Angepasst', title: 'Für Altbau und enge Scheunen', photo: 'heukran-bruecke', text: 'Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).' },
     ],
     missing: { title: 'Welche Anlage passt zu Ihrem Betrieb?', text: 'Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.', cta: { label: 'Neuanlage anfragen', href: '#anfrage' } },
   },

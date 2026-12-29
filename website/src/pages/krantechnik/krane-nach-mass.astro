@@ -32,13 +32,14 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/krantechnik/krane-nach-mass');
+const titelAlt = t('seiten', 'Scheune als Konstruktionszeichnung, darunter eine rote Kranfahrbahn, die dem Dachstuhl in einem weichen Bogen folgt, mit Kettenzug und Greifer');
 import { t } from '../../i18n/t.mjs';
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og={page.area} jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="nachmass" ogAlt={titelAlt} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={page.crumb}
     image={titel}
-    alt={t('seiten', 'Scheune als Konstruktionszeichnung, darunter eine rote Kranfahrbahn, die dem Dachstuhl in einem weichen Bogen folgt, mit Kettenzug und Greifer')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

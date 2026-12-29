@@ -54,14 +54,14 @@ test('Organization: Einsatzgebiet als Ländercodes, dieselben wie im Kontakt', (
 });
 
 test('WebPage: verknüpft Website, Firma und Brotkrumen über @id – Brotkrumen nur, wenn es sie gibt', () => {
-  const p = webPage(BASE, { path: '/service', name: 'Service | INEXXIO', description: 'Text', updated: '2026-10-08', breadcrumb: true, image: `${BASE}/og/default.png` });
+  const p = webPage(BASE, { path: '/service', name: 'Service | INEXXIO', description: 'Text', updated: '2026-10-08', breadcrumb: true, image: `${BASE}/vorschau/de/drei-bereiche.jpg` });
   assert.equal(p['@type'], 'WebPage');
   assert.equal(p['@id'], `${BASE}/service#webpage`);
   assert.equal(p.isPartOf['@id'], `${BASE}/#website`);
   assert.equal(p.publisher['@id'], organization(BASE)['@id']);
   assert.equal(p.breadcrumb['@id'], breadcrumbs(BASE, [{ name: 'Service', path: '/service' }])['@id']);
   assert.equal(p.dateModified, '2026-10-08');
-  const bare = webPage(BASE, { path: '/', name: 'INEXXIO', description: 'Text', breadcrumb: false, image: `${BASE}/og/default.png`, type: 'AboutPage' });
+  const bare = webPage(BASE, { path: '/', name: 'INEXXIO', description: 'Text', breadcrumb: false, image: `${BASE}/vorschau/de/drei-bereiche.jpg`, type: 'AboutPage' });
   assert.equal(bare.breadcrumb, undefined);
   assert.equal(bare.dateModified, undefined, 'ohne Datum kein leeres dateModified');
   assert.equal(bare['@type'], 'AboutPage');
@@ -73,7 +73,7 @@ test('Article: gehört zu seiner Seite, mit Bild und Sprache', () => {
   // Der Autor ist dieselbe Person wie auf «Über uns» (gleiche Kennung), mit seiner Funktion.
   assert.deepEqual(a.author, { '@type': 'Person', name: 'Clemens Fritsche', jobTitle: 'Geschäftsführer', '@id': owner(BASE)['@id'] });
   assert.equal(personId(BASE, 'Zoë Müller-Brändli'), `${BASE}/#zoe-muller-brandli`);
-  assert.deepEqual(a.image, [`${BASE}/_astro/x.webp`, `${BASE}/og/default.png`]);
+  assert.deepEqual(a.image, [`${BASE}/_astro/x.webp`, `${BASE}/vorschau/de/drei-bereiche.jpg`]);
   assert.equal(a.inLanguage, 'de-CH');
 });
 

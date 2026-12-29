@@ -27,12 +27,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/fahrzeugtechnik/verschleissteile');
+const titelAlt = t('seiten', 'Fahrmischer als Konstruktionszeichnung, davor ein Einfülltrichter und zwei Rinnen echt und rot');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og={page.area} jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="verschleissteile" ogAlt={titelAlt} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Verschleissteile')}
     image={titel}
-    alt={t('seiten', 'Fahrmischer als Konstruktionszeichnung, davor ein Einfülltrichter und zwei Rinnen echt und rot')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}
