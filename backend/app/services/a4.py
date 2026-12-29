@@ -224,8 +224,8 @@ class Doc:
     total: str = ""
     #: Das Wort vor dem Total, schon in der Sprache des Papiers – leer: «Total».
     total_label: str = ""
-    #: Die Köpfe der Spalten Preis und Betrag – die Proforma-Rechnung zeigt Werte für den Zoll (E5b-2, A4).
-    #: Schon in der Sprache des Papiers – leer: «Preis» und «Betrag».
+    #: Eigene Köpfe der zwei Preisspalten – die Proforma-Rechnung zeigt Werte für den Zoll (E5b-2, A4).
+    #: Schon in der Sprache des Papiers – leer: «Einzelpreis» und «Gesamtpreis» (die Währung steht beim Total).
     columns: Optional[tuple[str, str]] = None
     #: Unter dem Total: was schon bezahlt ist (Vorauszahlung, R65) – Zeilen (Text, Betrag) …
     received: list[tuple[str, str]] = field(default_factory=list)
@@ -487,10 +487,11 @@ def _letter(doc: Doc) -> str:
 
 
 def _positions(doc: Doc) -> str:
-    price, amount = doc.columns or (say("Preis"), say("Betrag"))
+    price, amount = ([f"{x} {doc.currency}" for x in doc.columns] if doc.columns
+                     else [say("Einzelpreis"), say("Gesamtpreis")])
     th = (f'<th class="lbl">{escape(say("Pos."))}</th><th class="lbl">{escape(say("Menge"))}</th>'
-          f'<th class="lbl">{escape(say("Bezeichnung"))}</th><th class="lbl r">{escape(price)} {escape(doc.currency)}</th>'
-          f'<th class="lbl r">{escape(amount)} {escape(doc.currency)}</th>')
+          f'<th class="lbl">{escape(say("Bezeichnung"))}</th><th class="lbl r">{escape(price)}</th>'
+          f'<th class="lbl r">{escape(amount)}</th>')
     rows = "".join(
         f'<tr><td class="num" style="color:var(--fg-3)">{i + 1}</td>'
         f'<td class="num">{escape(ln.qty)}</td>'

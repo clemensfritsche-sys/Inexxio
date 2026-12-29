@@ -20,3 +20,6 @@ Auftrag, ohne Annehmen, ohne «gültig bis», nie Grundlage von Zusage oder Anza
 Offerte liest, müsste es kennen.
 
 **Soll:** `backend/tests/test_stuecke_nach_der_zusage.py`.
+
+**Danach am selben Tag:** Auf jedem Papier mit Positionen heissen die Spalten «Einzelpreis» und «Gesamtpreis» statt «Preis EUR» und
+«Betrag EUR» (Inhaber: das verstand niemand). Die Währung steht beim Total.

@@ -57,3 +57,15 @@ def test_no_paper_writes_in_capitals():
         assert "uppercase" not in style, name
         lbl = style.split(".lbl{", 1)[1].split("}", 1)[0]
         assert "letter-spacing" not in lbl, name
+
+
+def test_the_price_columns_say_what_they_mean():
+    """Inhaber 29.12.2026: «Preis EUR» und «Betrag EUR» verstand niemand – die Köpfe heissen «Einzelpreis» und «Gesamtpreis»,
+    die Währung steht beim Total. Eigene Köpfe (Proforma) tragen die Währung weiter."""
+    def heads(**kw):
+        html = a4.render(a4.Doc(word="Offerte", number="1", to=["Muster AG"], facts=[], currency="EUR", total="4'625.00",
+                                lines=[a4.Line(qty="25 m", name="Laufschiene", price="185.00", amount="4'625.00")], **kw))
+        return re.findall(r'<th class="lbl r">([^<]*)</th>', html), html
+    own, html = heads()
+    assert own == ["Einzelpreis", "Gesamtpreis"] and "Total EUR" in html
+    assert heads(columns=("Wert je Einheit", "Wert"))[0] == ["Wert je Einheit EUR", "Wert EUR"]

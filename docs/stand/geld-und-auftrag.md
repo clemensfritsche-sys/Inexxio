@@ -38,7 +38,8 @@ Nummer oder Titel zuerst: ein Referenzfeld zeigt nur acht Aufträge.
 - **Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
   Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
   <Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
-  dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>».
+  dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>». Die Preisspalten heissen
+  «Einzelpreis» und «Gesamtpreis», die Währung steht beim Total (nur die Proforma trägt eigene Köpfe mit Währung).
 - **Jede Rechnung heisst gross «Rechnung»** (auch Anzahlungs-, Teil- und Schlussrechnung), ihre Art steht als fette
   erste Zeile (`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt wird mit
   einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»;
