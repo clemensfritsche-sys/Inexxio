@@ -474,7 +474,10 @@ function RejectOffer({ token, view, name, onMail }: {
 /** Das Papier: A4-HTML, wie es hinausging; ein PDF Seite für Seite, ein Bild, wie es ist; sonst ein Knopf. */
 function Body({ view }: { view: View }) {
   const t = useT();
-  if (view.html) return <Paper html={view.html} label={titleOf(view)} pdf={view.pdf_url} payable={!view.replaced} />;
+  if (view.html) {
+    return <Paper html={view.html} label={titleOf(view)} pdf={view.pdf_url} payable={!view.replaced}
+      bank={!!view.pay && view.html.includes('class="slip"')} />;
+  }
   if (!view.url) return null;
   if (view.mime === 'application/pdf') {
     return (
