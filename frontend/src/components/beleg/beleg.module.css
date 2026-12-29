@@ -82,7 +82,8 @@
 /* ── Das Papier: das Dokument des Servers in einem iframe, der Knopf an seiner Ecke ──── */
 .paperZone { display: flex; justify-content: center; width: 100%; padding-top: 24px; }
 .paper { position: relative; width: min(100%, 880px); }
-.frame { display: block; width: 100%; border: 0; background: transparent; }
+.fit { overflow: hidden; }
+.frame { display: block; border: 0; background: transparent; transform-origin: 0 0; }
 .dl {
   /* An der oberen rechten Ecke des ersten Blatts (210 mm, oben 32 px im iframe). */
   position: absolute; z-index: 2; top: 10px; right: max(4px, calc((100% - 210mm) / 2 - 22px));
@@ -91,11 +92,19 @@
   box-shadow: var(--shadow-xl); cursor: pointer;
 }
 .dl:disabled { cursor: progress; }
+.dlWord, .bank { display: none; }
 
 .loading { min-height: 60vh; }
 
 @media (max-width: 860px) {
-  .dl { width: 44px; height: 44px; top: -14px; }
+  /* Am Handy ein Knopf mit Wort über dem Blatt: das PDF ist der Weg in die Banking-App. */
+  .dl {
+    position: static; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; box-shadow: none;
+    width: calc(100% - 32px); height: 48px; margin: 0 auto; border-radius: var(--r); background: var(--bg-3);
+  }
+  .dlWord { display: inline; font: 600 0.9375rem/1 var(--font-body); }
+  .bank { display: block; margin: 10px auto 0; padding: 0 16px; max-width: 420px; text-align: center; text-wrap: balance;
+    font: 400 14px/1.45 var(--font-body); color: var(--fg-2); }
 }
 
 /* Schmal: weniger Rand, die Knöpfe nehmen die Breite. */

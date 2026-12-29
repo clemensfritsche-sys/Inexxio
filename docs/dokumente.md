@@ -188,6 +188,10 @@ auf jedem Gerät dasselbe, für jedes Papier aus unserer Vorlage: Geldpapiere, V
 - **Dieselbe Adresse wie die Datei, dazu `pdf=1`** (`pdf_url` neben `html`): dasselbe Schloss, dieselbe Frist. Die
   Rechtstexte der Website: `GET /public/legal/{kind}/pdf`.
 - **Name**: aus dem ERP wie oben, nach aussen der Titel des Papiers in seiner Sprache («Rechnung 100000149.pdf»).
+- **Am Handy steht dasselbe Blatt, als Ganzes verkleinert** (`beleg/paper.Paper`, `lib/paper-fit`): der Rahmen ist nie schmaler als
+  826 px, was nicht passt, verkleinert `transform`. Nie `zoom` oder kleinere Schrift: Safari hält dabei 9 px Schrift, aber nicht den
+  Zeilenabstand. Es gilt auch für längst eingefrorene Papiere; das PDF berührt es nicht. Bis 860 px ist «Als PDF speichern» ein
+  Knopf mit Wort über dem Blatt, bei einer offenen Rechnung mit Zahlteil steht der Weg über die Banking-App darunter.
 - Chromium (Debian-Paket `chromium-headless-shell` im Image) als eigener Prozess: einer zur Zeit, höchstens vier warten, 20 s
   Zeitgrenze, ohne Netz, ohne Skripte, ohne die Umgebung des Dienstes. Scheitert es, sagt es ein Satz am Papier, und die
   Meldung geht an den Betrieb.

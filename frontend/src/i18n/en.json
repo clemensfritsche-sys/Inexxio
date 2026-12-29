@@ -357,5 +357,6 @@
   "Alle {total} Seiten zeigen": "Show all {total} pages",
   "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "The PDF cannot be loaded right now. Please reload the page.",
   "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "The PDF may not be shown in full here. Please open it with the button.",
-  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "Page {n} cannot be shown here. Please open the PDF with the button."
+  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "Page {n} cannot be shown here. Please open the PDF with the button.",
+  "Mit der Banking-App bezahlen: PDF speichern und dort hochladen oder teilen.": "Pay with your banking app: save the PDF, then upload or share it there."
 }
