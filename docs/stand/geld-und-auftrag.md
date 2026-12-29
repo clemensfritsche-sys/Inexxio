@@ -133,7 +133,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   gutgeschriebene Anzahlung oder Teilrechnung, je samt ihren Gutschriften. Nach dem Ersetzen lässt sich ein Zuviel darum behalten wie vorher,
   und Geld nach der gutgeschriebenen Anzahlung ist wieder eine Vorauszahlung mit Quittung. War die Anzahlung bezahlt oder ist der Auftrag
   storniert, zählt sie weiter: das Geld gehört dann der Partei.
-- **Das Zahlfeld** gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
+- **Das Zahlblatt** liegt über der Rechnung (`beleg/pay-sheet`, Stripe Elements): Apple Pay, Google Pay, Karte, TWINT mit den Zeichen der
+  Anbieter. Karte und Apple Pay bleiben auf der Seite, TWINT wechselt in die App und kommt zurück. Es gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
   derselben Rechnung.
 - **Bezahlt wird gebucht, sobald wir es wissen**: durch den Webhook oder bei der Rückkehr des Kunden
   (`POST …/pay/{session}`, `stripe_pay.returned`, gelesen bei Stripe, nie aus dem Browser), beide über `_book`; wer als Zweiter

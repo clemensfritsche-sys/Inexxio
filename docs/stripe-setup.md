@@ -1,13 +1,14 @@
 # Zahlungsdienst (Stripe) — Setup
 
-> **Stand E4k (20.12.2026, Entscheid Inhaber «Variante B»): online mit Karte über Stripe Embedded
-> Checkout – das Zahlfeld steht auf unserer Seite.** Auf `/dokument` einer offenen Rechnung (offen > 0.05,
-> alle drei Schlüssel gesetzt) steht «Mit Karte bezahlen · CHF …». Ein Klick holt
+> **Stand 29.12.2026: online mit Karte über Stripe Checkout mit Elements – das Zahlblatt steht auf unserer Seite**
+> (am Handy ein Blatt von unten, am Computer ein Fenster in der Mitte). Auf `/dokument` einer offenen Rechnung (offen > 0.05,
+> alle drei Schlüssel gesetzt) steht der Knopf «Mit Karte bezahlen» mit dem Betrag. Ein Klick öffnet das Blatt und holt
 > `POST /api/v1/public/document/{token}/{nr}/pay` (`{lang}` = Sprache der Seite) →
 > `{client_secret, publishable_key}`; **erst dann** lädt der Browser Stripe.js (`@stripe/stripe-js`,
-> `loadStripe` → `createEmbeddedCheckoutPage`) und setzt das Zahlfeld unter den Knopf. Der Kunde verlässt
-> INEXXIO nicht. Nach dem Bezahlen kommt er auf `/dokument?t=…&bezahlt=<Rechnung>&sitzung=<Kennung>` zurück;
-> die Seite ruft `POST …/{nr}/pay/{sitzung}` (der Server liest den Stand bei Stripe – `paid` · `pending` · `open`) und
+> `loadStripe` → `initCheckoutElementsSdk`, `lib/pay-field`) und setzt die Bausteine ein: oben Apple Pay und Google Pay, wo das
+> Gerät sie kennt, darunter Karte und TWINT, mit den echten Zeichen der Anbieter und in unseren Farben. Mit Karte und Apple Pay
+> bleibt der Kunde auf der Seite. TWINT und manche Bank wechseln in ihre App; danach kommt er auf `/dokument?t=…&bezahlt=<Rechnung>&sitzung=<Kennung>` zurück;
+> in beiden Fällen ruft die Seite `POST …/{nr}/pay/{sitzung}` (der Server liest den Stand bei Stripe – `paid` · `pending` · `open`) und
 > sagt ihn in einem Satz. **Gebucht wird durch den Webhook oder bei der Rückkehr**, je nachdem, was zuerst kommt, beide über
 > `stripe_pay._book` (`checkout.session.completed` bzw. gelesene Sitzung mit `payment_status = paid` → `payments.record`, Weg `online`, Referenz =
 > `payment_intent`; ein zweites Mal bucht nichts). Die gehostete Bezahlseite (E3) gibt es nicht mehr.
@@ -19,12 +20,12 @@
 
 | Parameter | Wert | warum |
 |---|---|---|
-| `ui_mode` | `embedded_page` | das Zahlfeld auf unserer Seite (bis zur API-Fassung 2026-09 hiess der Wert `embedded`) |
+| `ui_mode` | `elements` | einzelne Bausteine im eigenen Zahlblatt; der Direktkauf der Website bleibt bei `embedded_page` (Adresse und Versand fragt dort der Dienst) |
 | `line_items` | eine Zeile «Rechnung <Nr>», offener Betrag in der kleinsten Einheit der **Währung der Rechnung** | das ERP nennt Betrag und Währung |
 | `adaptive_pricing` | `{"enabled": false}` | **ausdrücklich aus** – Stripe rechnete sonst in die Währung des Kunden um, mit seinem Kurs |
 | `locale` | `de` · `fr` · `en` · `it` (Sprache der Seite) | das Zahlfeld spricht wie `/dokument` |
-| `customer_email` | E-Mail der Partei der Rechnung, wenn sie eine gültige hat | die einzige Angabe, die Checkout immer fragt, steht schon da |
-| `return_url` | `/dokument?t=…[&lang=…]&bezahlt=<Nr>&sitzung={CHECKOUT_SESSION_ID}` | `redirect_on_completion = always`: nach dem Bezahlen (auch nach TWINT oder 3-D Secure) kommt man hierher |
+| `customer_email` | E-Mail der Partei der Rechnung, wenn sie eine gültige hat | ohne E-Mail nimmt der Dienst keine Zahlung an; fehlt sie, fragt das Blatt danach |
+| `return_url` | `/dokument?t=…[&lang=…]&bezahlt=<Nr>&sitzung={CHECKOUT_SESSION_ID}` | nur wer die Seite zum Bezahlen verlässt (TWINT, manche Bank), kommt hierher zurück (`confirm` mit `redirect: if_required`) |
 | `metadata` (auch am PaymentIntent) | `company` · `voucher` · `invoice` | der Webhook findet den Beleg (unverändert seit E3) |
 | nicht gesetzt | `billing_address_collection` (Standard `auto`: nur, wenn eine Zahlart sie verlangt), `phone_number_collection`, `allow_promotion_codes`, `payment_method_types` | minimale Eingaben; welche Zahlarten, entscheidet das Dashboard (dynamische Zahlarten) |
 
@@ -87,7 +88,7 @@ belastet € 11.82.
 
 ### Domains registrieren (Apple Pay, Google Pay, Link)
 
-**Beim eingebetteten Zahlfeld Pflicht** (anders als bei der gehosteten Seite, die auf `checkout.stripe.com`
+**Beim Zahlfeld auf unserer Seite Pflicht** (anders als bei der gehosteten Seite, die auf `checkout.stripe.com`
 lief): jede Domain, auf der das Zahlfeld steht, muss unter **Settings → Payment method domains**
 (`dashboard.stripe.com/settings/payment_method_domains`) eingetragen sein – sonst fehlen Apple Pay (Pflicht),
 Google Pay und Link im Feld still, die Karte geht trotzdem. Einzutragen:
@@ -102,7 +103,7 @@ Rahmen von Stripe (`Permissions-Policy: payment=(self "https://js.stripe.com" "h
 
 ### Browser-Schutzregel (CSP)
 
-Was das eingebettete Zahlfeld braucht, steht in `firebase.json` (laut Stripe «Integration security guide»,
+Was das Zahlfeld auf unserer Seite braucht, steht in `firebase.json` (laut Stripe «Integration security guide»,
 Abschnitte Stripe.js und Checkout, gelesen am 20.12.2026):
 
 | Direktive | Stripe |
@@ -111,6 +112,8 @@ Abschnitte Stripe.js und Checkout, gelesen am 20.12.2026):
 | `frame-src` | `https://js.stripe.com` `https://*.js.stripe.com` `https://hooks.stripe.com` `https://checkout.stripe.com` |
 | `connect-src` | `https://api.stripe.com` `https://checkout.stripe.com` |
 | `img-src` | `https://*.stripe.com` |
+
+Unsere Schrift lädt der Rahmen von Stripe von uns: `/fonts/**` trägt darum `Access-Control-Allow-Origin: *`.
 
 Link (`*.link.com`) läuft im Rahmen von Stripe und steht darum nicht in unserer Regel. Fehlt dort etwas, zeigt
 die Konsole des Browsers «Refused to …» – dann genau diese Adresse ergänzen, nicht breiter.
@@ -313,15 +316,15 @@ nicht (`stripe_pay.offer` gibt `None`).
 
 1. Einen Auftrag mit Positionen anlegen und die Rechnung **per Mail** stellen (`order-money`, «Rechnung
    stellen»); die Mail trägt den Link auf `/dokument`.
-2. Den Link öffnen: unter dem Papier steht **«Mit Karte bezahlen · CHF …»**.
-3. Klicken → das Zahlfeld erscheint **auf der Seite** (die Adresse bleibt `/dokument?t=…`): Testkarte
+2. Den Link öffnen: über dem Papier steht der Knopf **«Mit Karte bezahlen»** mit dem Betrag.
+3. Klicken → das Zahlblatt erscheint **über der Rechnung** (die Adresse bleibt `/dokument?t=…`): Testkarte
    `4242 4242 4242 4242`, beliebiges künftiges Datum, beliebige CVC. Die E-Mail steht schon da, wenn die
    Partei eine hat. Für 3-D Secure `4000 0027 6000 3184`.
-4. Nach dem Bezahlen leitet Stripe auf `/dokument?…&bezahlt=…&sitzung=cs_test_…` zurück: «Danke – die
-   Zahlung ist eingegangen und wird verbucht.»; der Knopf ist weg.
+4. Nach dem Bezahlen schliesst sich das Blatt, und an der Stelle des Knopfs steht grün «Danke – die Zahlung ist eingegangen und
+   wird verbucht.», ohne Neuladen. Nach TWINT kommt man auf `/dokument?…&bezahlt=…&sitzung=cs_test_…` zurück und sieht dasselbe.
 5. Am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz, genau einmal – gebucht vom Webhook oder von der Rückkehr.
    Ob der Webhook ankommt, zeigt das Dashboard unter Webhooks (§3): `booked` oder `known`.
-6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da. Ein Zahlfeld gilt 30 Minuten;
+6. Gegenprobe: das Zahlblatt öffnen und schliessen (Handy: nach unten ziehen, Griff oder daneben tippen; Computer: ✕, Esc oder daneben) – nichts gebucht, der Knopf steht wieder da. Ein Zahlfeld gilt 30 Minuten;
    ein neues schliesst das vorige derselben Rechnung.
 7. Mit `?lang=fr` geöffnet spricht das Zahlfeld Französisch, und die Rückkehr bleibt französisch.
 
