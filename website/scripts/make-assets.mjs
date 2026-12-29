@@ -64,11 +64,52 @@ const ogImages = languages.flatMap(({ code }) => {
   const { brand, areas } = tFor(code, { brand: site.brand, areas: site.areas });
   const eyebrow = plainIn(code, brand.ogEyebrow);
   return [
-    { name: 'default', eyebrow, title: plainIn(code, brand.ogTitle) },
+    { name: 'default', stage: true },
     ...areas.map((a) => ({ name: a.id, eyebrow: a.label, title: a.ogTitle })),
     { name: 'uebergabe', eyebrow, title: plainIn(code, tFor(code, inquiry.letter.promo.title)), photo: 'src/assets/photos/uebergabe-heiri-clemens.webp' },
   ].map((og) => ({ ...og, lang: code, file: ogPath(og.name, code) }));
 });
+
+const titleImage = (/** @type {string} */ name) => resolve(root, `src/assets/illustrations/${name}-titel.webp`);
+
+/** Die Zange mit Schläuchen und Schatten allein, ohne die Lastwagen-Zeichnung dahinter: die Zeichnung ist überall
+ *  durchscheinend (Deckkraft bis 110), die Zange fast überall deckend – Lücken darin schliesst erst wachsen, dann schrumpfen. */
+async function grab() {
+  const { default: sharp } = await import('sharp');
+  const { data, info } = await sharp(titleImage('spezial')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const LEFT = 1040, GROUND = 925; // links davon und bis zum Boden steht nur Zeichnung, darunter nur der Schatten
+  const solid = Buffer.alloc(width * height);
+  const armTip = (x, y) => y < 252 || (x < 1421 && y < 318); // die Spitze des Kranarms, sie ist stellenweise deckend
+  for (let i = 0; i < solid.length; i += 1) {
+    const x = i % width;
+    solid[i] = x >= LEFT && !armTip(x, Math.floor(i / width)) && data[i * 4 + 3] > 110 ? 255 : 0;
+  }
+  // sharp meint mit beiden Wörtern das Dunkle: erode macht die helle Maske grösser, dilate kleiner.
+  const raw = { raw: { width, height, channels: 1 } };
+  const wide = await sharp(solid, raw).erode(6).toColourspace('b-w').raw().toBuffer();
+  const mask = await sharp(wide, raw).dilate(5).toColourspace('b-w').raw().toBuffer();
+  for (let i = 0; i < mask.length; i += 1) {
+    const shadow = i % width >= LEFT && i / width >= GROUND;
+    if (!mask[i] && !shadow) data[i * 4 + 3] = 0;
+  }
+  return `data:image/png;base64,${(await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer()).toString('base64')}`;
+}
+
+/** ►► **Das Vorschaubild der Startseite** (Inhaber 29.12.2026): die drei Bereiche und das Logo, kein Text dazu. Heukran,
+ *  Trommel und Logo stehen ganz im mittleren Quadrat (x 285–915), das manche Apps allein zeigen. Masse in px. ◄◄ */
+function stageHtml(lang, grabUrl) {
+  const img = (src, left, top, width) => `<img src="${src}" alt="" style="left:${left}px;top:${top}px;width:${width}px">`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${base}
+    body { width: 1200px; height: 630px; background: linear-gradient(180deg, #FFFFFF, #F1F2F4); position: relative; overflow: hidden; }
+    img { position: absolute; height: auto; }
+  </style></head><body>
+    ${img(pathToFileURL(titleImage('heukran')).href, 383, 186, 780)}
+    ${img(pathToFileURL(titleImage('fahrzeug')).href, 107, 249, 610)}
+    ${img(grabUrl, 524, 153, 640)}
+    ${img(pathToFileURL(logoFile('inexxio-horizontal-tagline', lang)).href, 348, 54, 504)}
+  </body></html>`;
+}
 
 function ogHtml({ eyebrow, title, photo, lang }) {
   const figure = photo ? `<img class="fig" src="${pathToFileURL(resolve(root, photo)).href}" alt="">` : '';
@@ -125,7 +166,7 @@ async function shot(html, w, h, out, needsFont = false) {
   const inter = await page.evaluate(() => document.fonts.check('700 40px Inter'));
   if (needsFont && !inter) throw new Error(`Inter wurde für ${out} nicht geladen`);
   mkdirSync(dirname(pub(out)), { recursive: true });
-  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 80 } : {}) });
+  await page.screenshot({ path: pub(out), omitBackground: false, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: out.includes('drei-bereiche') ? 92 : 80 } : {}) });
   await page.close();
   console.log(`  ${out}`);
 }
@@ -276,6 +317,11 @@ async function mailPromo() {
   }
 }
 
+async function ogShots() {
+  const grabUrl = await grab();
+  for (const og of ogImages) await shot(og.stage ? stageHtml(og.lang, grabUrl) : ogHtml(og), 1200, 630, og.file, !og.stage);
+}
+
 if (process.argv.includes('--mail')) {
   await mailLogos();
   await mailSignet();
@@ -285,13 +331,13 @@ if (process.argv.includes('--mail')) {
 }
 
 if (process.argv.includes('--og')) {
-  for (const og of ogImages) await shot(ogHtml(og), 1200, 630, og.file, true);
+  await ogShots();
   await browser.close();
   process.exit(0);
 }
 
 if (!process.argv.includes('--icons')) {
-  for (const og of ogImages) await shot(ogHtml(og), 1200, 630, og.file, true);
+  await ogShots();
   await shot(logoHtml, 1200, 600, 'logo/inexxio-horizontal-light.png');
 }
 await shot(iconHtml(32, 0, 'transparent'), 32, 32, 'favicon-32.png');

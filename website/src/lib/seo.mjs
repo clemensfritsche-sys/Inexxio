@@ -78,11 +78,16 @@ const openingHours = () => site.hours.map((/** @type {{ days: number[], opens: s
 
 /**
  * ►► **Das Vorschaubild einer Seite beim Teilen** – je Sprache ein eigenes, mit übersetztem Titel und Logo
- * (scripts/make-assets.mjs schreibt genau diese Dateien). Die deutschen liegen, wo sie immer lagen. ◄◄
+ * (scripts/make-assets.mjs schreibt genau diese Dateien). Die deutschen liegen, wo sie immer lagen. «default» heisst
+ * als Datei `drei-bereiche.jpg`: WhatsApp und Co. behalten ein Bild unter seiner Adresse, ein neues Bild braucht eine neue. ◄◄
  * @param {string} name `OgImage` in content/types.ts
  * @param {string} [lang]
  */
-export const ogPath = (name, lang = currentLang().code) => (lang === SOURCE ? `og/${name}.png` : `og/${lang}/${name}.jpg`);
+export const ogPath = (name, lang = currentLang().code) => {
+  const dir = lang === SOURCE ? 'og' : `og/${lang}`;
+  if (name === 'default') return `${dir}/drei-bereiche.jpg`;
+  return lang === SOURCE ? `${dir}/${name}.png` : `${dir}/${name}.jpg`;
+};
 
 /** @param {string} siteUrl */
 export function organization(siteUrl) {
