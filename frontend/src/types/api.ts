@@ -1360,7 +1360,7 @@ export interface paths {
         /**
          * Pay
          * @description **Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen
-         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
+         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, was beim Dienst bezahlt ist.
          */
         post: operations["pay_api_v1_public_document__token___nr__pay_post"];
         delete?: never;
@@ -1376,14 +1376,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Paid
-         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts
-         *     (``stripe_pay.returned``).
+         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; ist sie bezahlt
+         *     und noch nicht gebucht, wird sie gebucht (``stripe_pay.returned``).
          */
-        get: operations["paid_api_v1_public_document__token___nr__pay__session__get"];
-        put?: never;
-        post?: never;
+        post: operations["paid_api_v1_public_document__token___nr__pay__session__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25039,7 +25039,7 @@ export interface operations {
             };
         };
     };
-    paid_api_v1_public_document__token___nr__pay__session__get: {
+    paid_api_v1_public_document__token___nr__pay__session__post: {
         parameters: {
             query?: never;
             header?: never;

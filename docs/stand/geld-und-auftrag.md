@@ -135,6 +135,9 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   storniert, zählt sie weiter: das Geld gehört dann der Partei.
 - **Das Zahlfeld** gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
   derselben Rechnung.
+- **Bezahlt wird gebucht, sobald wir es wissen**: durch den Webhook oder bei der Rückkehr des Kunden
+  (`POST …/pay/{session}`, `stripe_pay.returned`, gelesen bei Stripe, nie aus dem Browser), beide über `_book`; wer als Zweiter
+  kommt, findet die Zahlung (`known`). Der Bezahlknopf braucht alle drei Schlüssel, auch den des Webhooks.
 - **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
   Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
   das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.
