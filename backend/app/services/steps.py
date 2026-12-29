@@ -721,7 +721,8 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
         where=step.get("where"), sometimes=step.get("sometimes"), documents=[papers[d] for d in step.get("documents") or []],
-        units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units], task=task, check_task=check_task,
+        units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units if got.begin is None],
+        task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
         checks=_points_out(step, n, got),
         uses=uses.plans(db, order, step, 0 if lock else len(got.prog.todo(n))))

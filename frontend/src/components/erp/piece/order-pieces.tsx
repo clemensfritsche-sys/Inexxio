@@ -86,7 +86,7 @@ function MakePieces({ order }: { order: number }) {
             placeholder="Nummer oder Name" onChange={(id) => { setArticle(id); make.setError(null); }} />
         </div>
         <div style={{ flex: '0 1 110px' }}>
-          <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
+          <Field name="count" label="Anzahl" value={count} onChange={setCount} decimals={0} required
             info="So viele Stücke entstehen am Artikel (1–500) und stecken gleich in diesem Auftrag." />
         </div>
         <Steady>

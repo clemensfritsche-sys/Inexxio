@@ -139,7 +139,8 @@ def fingerprint_of(db: Session, voucher: Voucher,
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
         to=[*(_CODES.get(x, x) for x in to), bill.get("uid") or ""],
         codes=payments.positions(db, voucher, clock.today()), deposit=deposit, loop=loop,
-        delivery=(incoterms.sentence(voucher.incoterm, voucher.incoterm_place) or "") if delivery else None)
+        delivery=(incoterms.sentence(voucher.incoterm, voucher.incoterm_place) or "")
+        if delivery and not before else None)
 
 
 #: Die Marke der neuen Form im Fingerabdruck: so ist ein neuer nie gleich einem alten.
@@ -154,7 +155,7 @@ def same(db: Session, offer: Offer, voucher: Voucher) -> bool:
     änderte. ◄◄"""
     pair = deposit_pair(offer)
     return any(offer.fingerprint == fingerprint_of(db, voucher, pair, **form)
-               for form in ({}, {"delivery": False}, {"before": True, "delivery": False}))
+               for form in ({}, {"delivery": False}, {"before": True}))
 
 
 def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:

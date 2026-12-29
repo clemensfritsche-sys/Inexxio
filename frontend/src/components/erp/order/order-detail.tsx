@@ -215,11 +215,13 @@ const MAIN_WORD = {
   cancel: 'Auftrag stornieren',
 } as const;
 
-/** Die Stufe des Geldes, die jetzt geht – ohne sie steht kein Hauptknopf da, und die erste Aufgabe trägt den roten. */
+/** Die Stufe des Geldes, die jetzt geht – ohne sie steht kein Hauptknopf da, und die erste Aufgabe trägt den roten.
+ *  Sind zuerst die Stücke anzulegen, ist die Rechnung nicht das Nächste (im Abschnitt «Geld» geht sie). */
 function useMainStep(order: Order): keyof typeof MAIN_WORD | null {
   const money = useOrderMoney(order.object_id);
+  const making = !!useOrderSteps(order.object_id).data?.may_make;
   const next = money?.next;
-  if (!money || !next || !(next in MAIN_WORD) || (next === 'invoice' && order.billing === 'none')) return null;
+  if (!money || !next || !(next in MAIN_WORD) || (next === 'invoice' && (order.billing === 'none' || making))) return null;
   const key = next as keyof typeof MAIN_WORD;
   const may = { invoice: money.may_issue, offer: money.may_offer, deposit: money.may_deposit, cancel: money.may_cancel, accept: money.may_accept };
   return may[key] ? key : null;

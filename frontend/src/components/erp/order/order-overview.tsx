@@ -95,7 +95,7 @@ function Progress({ steps }: { steps: OrderSteps }) {
     <div>
       <div className="erp-ticks" aria-hidden>{Array.from({ length: n }, (_, i) => <i key={i} className={i < on ? 'is-on' : undefined} />)}</div>
       <span className="erp-lab">{steps.finished ? 'Jeder Schritt ist fertig'
-        : now ? `Jetzt: ${now.n}. ${now.what}` : 'Kein Schritt ist dran'}</span>
+        : now ? `Jetzt: ${now.n}. ${now.what}` : steps.pieces.length || steps.start === 'none' ? 'Kein Schritt ist dran' : 'Noch kein Stück im Auftrag'}</span>
     </div>
   );
 }

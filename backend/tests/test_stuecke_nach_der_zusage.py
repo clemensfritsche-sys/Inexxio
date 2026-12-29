@@ -115,7 +115,7 @@ def test_no_step_without_a_piece(db, staff):  # noqa: F811
             act()
         assert e.value.code == "pieces"
     seen = steps.view(db, staff, order)
-    assert seen.lock == got.begin and not seen.finished
+    assert seen.lock == got.begin and not seen.finished and seen.steps[0].units == []
     assert _keys(db, order) == {"pieces"} and _state(db, order) is None
     assert order_next.standing(db, order).stage == "pieces" and voice(db, order)
 
