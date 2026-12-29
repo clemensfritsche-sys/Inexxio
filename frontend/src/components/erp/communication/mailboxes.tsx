@@ -26,15 +26,23 @@ export function Mailboxes({ boxes }: { boxes: Mailbox[] }) {
       color: 'var(--fg-3)' }}>
       <span style={{ color: 'var(--fg-2)', fontWeight: 600 }}>Postfach</span>
       {shown.map((b) => (
-        <span key={b.channel} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}
+        <span key={b.channel} style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px', minWidth: 0 }}
           data-tip={b.problem ?? (b.connected ? 'Verbunden – Mails gehen hinaus und kommen herein'
             : 'Nicht verbunden')}>
           <StatusDot color={b.problem ? 'var(--danger)' : b.connected ? 'var(--success)' : 'var(--fg-4)'} />
           <span className="truncate">{b.address || 'Kein Postfach'}</span>
+          {b.may_connect && b.connected && (
+            <a style={link} target="_blank" rel="noopener noreferrer"
+              href={`https://myaccount.google.com/personal-info?authuser=${encodeURIComponent(b.address)}`}
+              data-tip={b.channel.startsWith('u')
+                ? 'Öffnet Google. Dein Bild steht in Gmail neben deinen Mails und in deiner Unterschrift, auch bei Mails im Namen der Firma. Ein neues übernimmt das ERP von selbst.'
+                : 'Öffnet Google. Dieses Bild steht in Gmail neben den Mails dieser Adresse. In der Unterschrift steht das Foto der Person, die schreibt, sonst das Zeichen von INEXXIO.'}>
+              Profilbild bei Google</a>
+          )}
           {b.may_connect && (b.connected
             ? <button type="button" style={link} onClick={() => void drop(b)}>Trennen</button>
             : <button type="button" style={link} onClick={() => void connect(b)}
-                data-tip={b.channel.startsWith('u') ? 'Dein Google-Profilbild steht danach in der Unterschrift deiner Mails' : undefined}>
+                data-tip={b.channel.startsWith('u') ? 'Danach folgt die Unterschrift von selbst deinem Google-Profilbild' : undefined}>
                 {b.problem ? 'Neu verbinden' : 'Verbinden'}</button>)}
         </span>
       ))}

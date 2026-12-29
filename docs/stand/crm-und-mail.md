@@ -263,13 +263,15 @@
   `sender_name`). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
   Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift
-  gehört zur Adresse** (U98, 50 px in der Schräge, Ecken 3 px, durchsichtiger Grund; die Form steckt im Bild, also überall gleich):
-  - **Aus dem persönlichen Postfach** (`u<Nummer>`, geschrieben von der Person selbst) ihr Foto: eine eigene Kopie ihres
+  gehört zum Namen** (U123, 50 px in der Schräge, Ecken 3 px, durchsichtiger Grund; die Form steckt im Bild, also überall gleich):
+  - **Unterschreibt ein Mensch**, sein Foto, aus dem persönlichen Postfach wie aus dem der Gesellschaft: eine eigene Kopie seines
     Google-Profilbilds (`services/portrait`), ausgeliefert unter `/api/v1/mail/portrait/<Name>.png`. Der Takt holt sie (`portrait`), das
-    Senden nie; bis sie da ist, steht das Zeichen. Ein neues Foto (es kommt mit der nächsten Google-Anmeldung) ist eine neue Adresse,
-    alte Mails behalten ihres. Googles Buchstabenkachel gilt nicht als Foto. Wer nicht mehr zum Personal gehört, dessen Fotos löscht
-    der Takt, die alten Mails zeigen danach das Zeichen (Zwischenspeicher bis zu einem Tag).
-  - **Alles andere** (Haus, automatisch, ohne Foto) das Zeichen von INEXXIO weiss auf Rot (`mail_layout.SIGNET`), ein GIF: einmal
+    Senden nie; bis sie da ist, steht das Zeichen. Googles Buchstabenkachel gilt nicht als Foto, ein Firmenlogo schon.
+  - **Das Foto pflegt die Person bei Google**; setzen kann es das ERP dort nicht, am Postfach steht der Link «Profilbild bei Google».
+    Wer sein Postfach verbunden hat, dessen Konto fragt der Takt nach dem Bild (`mailbox.picture_url`), sonst gilt das der Anmeldung.
+    Ein neues Foto ist eine neue Adresse, alte Mails behalten ihres. Wer nicht mehr zum Personal gehört, dessen Fotos löscht der Takt, die
+    alten Mails zeigen danach das Zeichen (Zwischenspeicher bis zu einem Tag).
+  - **Unterschreibt die Firma** (automatisch) oder fehlt ein Foto: das Zeichen von INEXXIO weiss auf Rot (`mail_layout.SIGNET`), ein GIF: einmal
     bewegt, unter einer Sekunde, erstes Bild = fertiges Bild (mehr zeigt das klassische Outlook nicht); `make-assets.mjs --mail`.
   - Das Bild **neben dem Absender** in Gmail setzt Google, nie die Mail (`docs/gmail-setup.md`).
 - **Drei Versandarten einer E-Mail** (`domain/communication.DELIVERIES`): **Mail** (An/Cc
