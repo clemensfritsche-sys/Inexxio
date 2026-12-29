@@ -141,7 +141,7 @@ function ArticlePage({ article }: { article: Article }) {
             <ArticleBooks article={article} onChanged={put} />
           </div>
           <ArticleSaleCard articleId={id} step={valid?.step?.object_id ?? null} />
-          <HistoryCard objectId={id} />
+          <HistoryCard objectId={id} name={article.name ?? undefined} />
         </DetailBody>
       </RecordPane>
     </div>

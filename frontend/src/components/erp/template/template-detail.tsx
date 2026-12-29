@@ -117,7 +117,7 @@ function TemplatePage({ template }: { template: Template }) {
               </Card>
             )}
           </TileRow>
-          <HistoryCard objectId={id} />
+          <HistoryCard objectId={id} name={shown || undefined} />
         </DetailBody>
       </RecordPane>
     </div>

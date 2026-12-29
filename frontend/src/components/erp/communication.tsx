@@ -36,7 +36,7 @@
  * (`communication/sign`), bis jemand es öffnet. Gmail ist der Speicher, abgeglichen wird im Hintergrund (`erp/page`).
  *
  * An einer **Firma** ist der Verlauf ein Spiegel: dieselbe Liste, kein offen/überfällig –
- * geschrieben wird immer von Person zu Person; eine Notiz geht auch hier (`note-line.tsx`).
+ * geschrieben wird immer von Person zu Person; intern geht auch hier (`communication/record-composer.tsx`).
  *
  * ►►► **Die Liste IST der Verlauf des Datensatzes** (`components/erp/history.tsx`): Nachrichten,
  * Dokumente und Änderungen in Seiten. Hier kommen nur die Eingabe, das Postfach und die
@@ -63,18 +63,19 @@ import { Sending } from '@/components/erp/communication/timeline';
 import { Composer, Target } from '@/components/erp/communication/composer';
 import { Mailboxes } from '@/components/erp/communication/mailboxes';
 import { errorText } from '@/lib/use-action';
-import { NoteLine } from '@/components/erp/note-line';
+import { RecordComposer } from '@/components/erp/communication/record-composer';
 import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
 
-export function Communication({ person, company, ownCompany, me, kind = null }: {
+export function Communication({ person, company, companyName, ownCompany, me, kind = null }: {
   /** Was der Verlauf zeigt (`history.HistoryCard`) – die Eingabe liest immer die Nachrichten. */
   kind?: HistoryKind | null;
   /** Person: Verlauf mit Eingabe. */
   person?: Person;
   /** Firma: der Verlauf ihrer Personen, nur lesend. */
   company?: number;
+  companyName?: string;
   /** Eine eigene Gesellschaft – dann steht hier ihr Postfach (nur sie hat eines). */
   ownCompany?: boolean;
   me?: Person | null;
@@ -128,7 +129,7 @@ export function Communication({ person, company, ownCompany, me, kind = null }: 
     <div>
       {error && <ErrorText msg={error} />}
       <Mailboxes boxes={mailboxes} />
-      {company && <NoteLine objectId={company} />}
+      {company && <RecordComposer objectId={company} name={companyName || String(company)} onSending={setSending} />}
       {writable && person && me && messages && (
         <Composer person={person} me={me} channels={channels}
           target={target} topics={topics} onSent={changed} onSending={setSending} />

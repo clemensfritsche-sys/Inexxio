@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Phone, Reply, Send, Sparkles, UserRoundPlus, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Mail, MessagesSquare, Phone, Reply, Send, Sparkles, StickyNote, UserRoundPlus, X } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
@@ -15,7 +15,6 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import { MailSign } from '@/components/erp/communication/sign';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
-import { settleProposal } from '@/lib/assistant';
 import { errorText, useAction } from '@/lib/use-action';
 import { MAIL_OFFERED, PAPER_WORDS, paperBody, staysHome, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
@@ -384,9 +383,17 @@ function blank(person: Person, mode: Mode = firstMode(person)): Draft {
 const REPLY = new RegExp(REPLY_PREFIX, 'i');
 export const bare = (subject: string) => subject.replace(REPLY, '').replace(/\s+/g, ' ').trim();
 
-export function Composer({ person, me, channels, target, topics, onSent, onSending }: {
-  person: Person; me: Person; channels: MessageChannel[]; target: Target | null;
-  topics: string[]; onSent: () => void;
+/** **Was an einem Datensatz getippt, aber noch nicht gespeichert ist** (ohne Person), solange das ERP offen ist: wer kurz
+ *  woanders nachsieht, findet seinen Text wieder. Nie der Entwurf eines Vorschlags – der bleibt an seiner Karte. */
+const typed = new Map<number, string>();
+
+export function Composer({ person, record = false, me, channels, target = null, topics = [], onSent, onSending }: {
+  /** An wem oder woran geschrieben wird. */
+  person: Person;
+  /** Kein Mensch, ein Datensatz (Artikel, Auftrag, Firma …): dieselbe Eingabe, nur intern – Notiz, Frage, Erinnerung (U125). */
+  record?: boolean;
+  me: Person; channels: MessageChannel[]; target?: Target | null;
+  topics?: string[]; onSent: () => void;
   /** Die Mail, die gerade drei Sekunden wartet – sie steht im Verlauf, nicht hier. */
   onSending: (s: Sending | null) => void;
 }) {
@@ -396,7 +403,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // «Antwort auf»); `incoming`: beim Anruf «wurde angerufen» – dann ist der Kontakt der
   // Absender (der Server tauscht); `delivery`: Mail · Rundschreiben · Newsletter, nur bei
   // einer neuen E-Mail. ◄◄◄
-  const [draft, setDraft] = useState<Draft>(() => blank(person));
+  const [draft, setDraft] = useState<Draft>(() => (record
+    ? { ...blank(person, 'internal'), body: typed.get(person.object_id) ?? '' } : blank(person)));
+  useEffect(() => {
+    if (!record) return;
+    if (draft.body.trim() && !draft.handgriff) typed.set(person.object_id, draft.body); else typed.delete(person.object_id);
+  }, [record, person.object_id, draft.body, draft.handgriff]);
   /** Die wievielte Nachricht in dieser Eingabe – gesendet, geleert oder ein neuer Entwurf zählt weiter. */
   const round = useRef(0);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
@@ -476,12 +488,26 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // ►►► **Ein fertiger Entwurf** (`lib/mail-draft`) – «Senden» an einem Dokument, ein Papier vom Auftrag oder die
   // Nachricht eines Vorschlags (Mail, Anruf, Intern, Notiz): alles steht hier zum Ändern, geschrieben wird erst mit
   // dem gewöhnlichen Knopf, und erst dann ist der Vorschlag erledigt. ◄◄◄
+  /** Wie der letzte Entwurf hier ankam – weicht der Text davon ab, hat ihn ein Mensch geändert. */
+  const arrived = useRef({ subject: '', body: '' });
   useEffect(() => {
     const take = () => {
       const m = takeMail(person.object_id);
       // «Schreiben» aus der Liste: die Eingabe geht auf, wie sie ist.
       if (!m && takeAsk(person.object_id)) { setOpen(true); setTimeout(() => jumpTo(textRef.current, 'nearest'), 0); }
       if (!m) return;
+      const show = () => { setOpen(true); setTimeout(() => jumpTo(textRef.current, 'nearest'), 0); };
+      if (m.handgriff && pending.current?.handgriff === m.handgriff) { flushRef.current(); return; }   // er wird eben gespeichert
+      const d = now.current;
+      if (m.handgriff && d.handgriff === m.handgriff) { show(); return; }       // er ist schon offen: Getipptes bleibt
+      // **Getipptes überschreibt kein zweiter Entwurf**: zuerst das Angefangene, dann der nächste.
+      const own = d.to.length === 1 ? withoutGreeting(d.body, d.to[0].name, greeted.current.hello) : d.body;
+      if (own.trim() && (d.body !== arrived.current.body || d.subject !== arrived.current.subject)) {
+        show();
+        setError('Hier steht noch ein angefangener Text. Zuerst speichern oder leeren, dann das Nächste öffnen.');
+        return;
+      }
+      arrived.current = { subject: m.subject, body: m.body };
       flushRef.current();           // was noch wartet, geht jetzt – «Rückgängig» überschriebe sonst diesen Entwurf
       setEdit(false); setError(null); setOpen(true);
       round.current += 1;
@@ -569,7 +595,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const orphan = !about.length && !others.some((p) => p.object_id !== me.object_id);
   const home = away && (!homeOff || orphan);
   const homeChip = home ? { ref: { object_id: person.object_id, name: person.name },
-    onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
+    onDrop: !record && others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
   /** Intern an niemanden: Wissen, keine Bitte – sie braucht keinen Betreff (`domain.is_note`). Mit einer Zeit ist es
    *  eine Erinnerung an mich. */
   const isNote = mode === 'internal' && !to.length && !later;
@@ -629,8 +655,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
 
   const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
-      await api.createMessage(payload);
-      if (handgriff) settleProposal(handgriff);
+      await api.createMessage(payload, handgriff);
       sent.current();
       return true;
     }, (e) => {
@@ -662,10 +687,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!p) return;
     clearTimeout(p.timer);
     // Die Ansicht ist weg – scheitert es, bleibt die Meldung stehen, samt Text.
-    void api.createMessage(p.payload).then(() => {
-      if (p.handgriff) settleProposal(p.handgriff);
-      sent.current();
-    }).catch((e: unknown) => {
+    void api.createMessage(p.payload, p.handgriff).then(() => sent.current()).catch((e: unknown) => {
       const why = errorText(e, 'Unbekannter Fehler');
       notify(`Nachricht «${p.payload.subject ?? ''}» wurde NICHT gespeichert (${why}). `
         + `Text: ${p.payload.body}`, Date.now(), { sticky: true });
@@ -768,13 +790,14 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (to.length === 1 && !withoutGreeting(body, to[0].name, hello).trim()) patch({ body: '' });
   };
   if (!open && (narrow || !body)) {
-    const hint = held ? (held.row.verb === 'wird gesendet' ? 'Wird gesendet …' : 'Wird gespeichert …') : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
+    const hint = held ? (held.row.verb === 'wird gesendet' ? 'Wird gesendet …' : 'Wird gespeichert …') : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : record ? 'Notiz, nur intern …' : `Nachricht an ${person.name} …`;
     return (
       <button type="button" data-compose="" disabled={!!held} onClick={() => setOpen(true)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
           padding: '0 10px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--field-line-empty)',
           borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
+          : record ? <StickyNote size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : person.email === null ? <Phone size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
         {reply && <MailSign m={reply} />}
@@ -790,12 +813,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
 
   const form = (
     <form className="erp-mail-form" onSubmit={(e) => { e.preventDefault(); void send(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape' && !body) setOpen(false); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !body) setOpen(false);
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
+      }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
         padding: '12px 16px 14px' }}>
       <ProposalLeft items={draft.lost} />
-      <KindBar value={mode} onPick={pick}
-        noMail={person.email === null ? `${person.name} hat keine E-Mail. Trag sie unter «Person» ein, dann geht auch eine Mail.` : null} />
+      {!record && <KindBar value={mode} onPick={pick}
+        noMail={person.email === null ? `${person.name} hat keine E-Mail. Trag sie unter «Person» ein, dann geht auch eine Mail.` : null} />}
 
       {reply && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10,
@@ -904,7 +930,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   );
   return (
     <>
-    {narrow ? <ComposeFrame title={reply ? `Antwort an ${reply.sender.name}` : `Nachricht an ${person.name}`} onClose={close}>{form}</ComposeFrame> : form}
+    {narrow ? <ComposeFrame title={reply ? `Antwort an ${reply.sender.name}` : record ? `Notiz zu ${person.name}` : `Nachricht an ${person.name}`} onClose={close}>{form}</ComposeFrame> : form}
     {preview !== null && <MailPreview html={preview.html} papers={preview.papers} onClose={() => setPreview(null)} />}
     </>
   );
