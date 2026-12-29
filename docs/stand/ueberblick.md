@@ -25,7 +25,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Adresse) speichert der Server sie so (`services/phone.tidy`, EINE Stelle), überall wird sie so gezeigt
   (Website, Mails, Papiere, ERP); bestehende Nummern zog Migration 190 nach.
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
-  Seiten); eine Zeile «Notiz» an jedem Datensatz.
+  Seiten); dieselbe Eingabe (Notiz, Frage, Erinnerung) an jedem Datensatz.
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente · Vorlagen · Aufträge · Artikel · Stücke; Objektnummer und Kamera-Scan an
   jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf

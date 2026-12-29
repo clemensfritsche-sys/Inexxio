@@ -36,11 +36,13 @@ test('eine Nachricht nennt An, Cc, Bcc, Betreff, Text, Dokumente – und den Res
     'Betreff: S', 'Text: T', 'Dokumente: D', 'Nur sichtbar für: nur ich']);
 });
 
-test('eine E-Mail wird nie an der Karte übernommen – auch nicht, wenn der Server es sagt', () => {
+test('eine Nachricht wird nie an der Karte übernommen – Mail, Notiz, Intern und Anruf öffnen in der Eingabe (U125)', () => {
   for (const opens of ['take', 'draft', 'form']) for (const at of ['talk', 'record']) {
-    assert.equal(P.planOf(mail({}, { opens }), at, false).act, 'message');
+    for (const m of [mail({}, { opens }), ...['note', 'intern', 'phone'].map((channel) => msg({ channel }, { opens }))]) {
+      assert.equal(P.planOf(m, at, false).act, 'message');
+    }
   }
-  assert.equal(P.planOf(msg({ channel: 'note' }), 'record', false).act, 'take');   // Gegenprobe: die Notiz schon
+  assert.equal(P.planOf(h({ opens: 'take', method: 'PATCH' }), 'record', false).act, 'take');   // Gegenprobe: eine Änderung schon
 });
 
 test('im Gespräch wird nie übernommen', () => {
@@ -106,14 +108,16 @@ test('die Mail kommt ganz an; was die Eingabe nicht zeigt, ist genannt', () => {
   assert.match(P.messageOf(msg({ channel: 'phone', to: [PERSON], documents: [100000400] })).lost.join(), /documents/);
 });
 
-test('die Eingabe öffnet an einer beteiligten Person – ein Artikel hat keine', async () => {
+test('Mail und Anruf öffnen an einer beteiligten Person, Intern und Notiz am Datensatz des Vorschlags', async () => {
   const isPerson = async (id) => id === PERSON || id === OTHER;
   const host = (x) => M.hostOf(P.messageOf(x), isPerson);
   assert.equal(await host(mail({ to: [OTHER] })), OTHER);
   assert.equal(await host(mail({ to: [OTHER], cc: [PERSON] })), PERSON);
   assert.equal(await host(msg({ channel: 'note' })), PERSON);
-  assert.equal(await host(msg({ channel: 'note' }, { object_id: ARTICLE })), null);
-  assert.equal(await host(msg({ channel: 'note', about: [OTHER] }, { object_id: ARTICLE })), OTHER);
+  assert.equal(await host(msg({ channel: 'note' }, { object_id: ARTICLE })), ARTICLE);
+  assert.equal(await host(msg({ channel: 'note', about: [OTHER] }, { object_id: ARTICLE })), ARTICLE);
+  assert.equal(await host(msg({ channel: 'intern', to: [OTHER] }, { object_id: ARTICLE })), ARTICLE);
+  assert.equal(await host(msg({ channel: 'phone' }, { object_id: ARTICLE })), null);     // ein Anruf braucht eine Person
 });
 
 test('die Person, an der sie geschrieben wird, steht nur unter «Betrifft», wenn der Vorschlag sie nennt', () => {

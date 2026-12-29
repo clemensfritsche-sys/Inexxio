@@ -613,8 +613,9 @@ class ApiClient {
       { path: { object_id: objectId }, query: { before: before || undefined, kind: kind ?? undefined } }, req);
   }
 
-  createMessage(body: In<'post', '/api/v1/erp/messages'>) {
-    return this.call('post', '/api/v1/erp/messages', { body });
+  /** Eine Nachricht anlegen. `proposal`: der Vorschlag, aus dem sie kommt – im selben Schritt erledigt, nie doppelt. */
+  createMessage(body: In<'post', '/api/v1/erp/messages'>, proposal?: number) {
+    return this.call('post', '/api/v1/erp/messages', { body, query: { proposal } });
   }
 
   /** Den Text einer Mail entwerfen lassen (KI) – nichts gespeichert, nichts gesendet. */

@@ -114,8 +114,8 @@
   entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern
   («Erledigt ohne Antwort» schliesst das Anliegen), und **mit einem Zeitpunkt in der Zukunft ist sie eine Erinnerung an
   die Person, die sie setzt** (`communication.create` setzt sie ins «An»; mit Betreff). **Ein Betreff ist
-  freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
-  (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
+  freiwillig** (`dc.is_note`). An jedem Datensatz steht dieselbe Eingabe; ausser an der Person
+  nur intern: Notiz, Frage, Erinnerung (`communication/record-composer`, U125). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
   `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Nachricht steht, welche
   anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
   alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
@@ -137,7 +137,7 @@
   Log-Zeilen von Nachrichten und die Nummernvergabe (`history.HIDDEN`, EINE Liste); die
   Zeiterfassung einer Person nur ihr selbst und dem Admin. An Person und Firma ist er die Liste
   der Kommunikation; **von Anfang an stehen fünf Einträge da, dazu Geplantes und alles, was auf eine Antwort wartet, egal wie alt**
-  (`lib/history-shown`, U97), der Rest hinter «Ältere zeigen»; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
+  (`lib/history-shown`, U97), der Rest hinter «Ältere zeigen»; die Eingabe ist überall dieselbe, Mail und Anruf nur an der Person. Am Handy sagt die zugeklappte
   Zeile, was zuletzt kam.
 - **Eine Testumgebung schreibt keinen echten Kunden** (`mailbox.may_reach`): sie trägt den Inhalt der Produktion. Ausserhalb der
   Produktion (`APP_ENV`) geht eine Mail nur hinaus, wenn sich jede Person darin dort schon einmal angemeldet hat; sonst steht sie als

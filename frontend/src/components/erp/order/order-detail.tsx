@@ -113,7 +113,7 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
         </div>
       </Card>
     ),
-    history: <HistoryCard objectId={id} />,
+    history: <HistoryCard objectId={id} name={orderName({ title: form.title, party: order.party }) ?? undefined} />,
   };
   return (
     <div className="flex-1 flex flex-col min-h-0">

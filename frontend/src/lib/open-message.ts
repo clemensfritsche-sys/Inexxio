@@ -23,19 +23,19 @@ export const namedRecords = (ids: readonly number[]): Promise<Ref[]> => Promise.
     (e: unknown) => { tell(`Datensatz ${id}`, 'Nicht geladen')(e); return { object_id: id, name: String(id) }; })));
 
 /**
- * **An welcher Person die Eingabe öffnet** – nur eine Person hat eine. Zuerst der Datensatz, an dem der Vorschlag steht,
- * wenn die Nachricht ihn nennt; `null` = keine Person dabei (die Notiz an einem Artikel).
+ * **An welchem Datensatz die Eingabe öffnet.** Intern und Notiz dort, wo der Vorschlag steht – jeder Datensatz hat dafür
+ * eine (U125). Mail und Anruf an einer beteiligten Person, zuerst der, an der er steht; `null` = keine dabei.
  */
 export async function hostOf(m: ProposedMessage, isPerson: (id: number) => Promise<boolean>): Promise<number | null> {
-  const people = m.mode === 'internal' ? [] : [...m.to, ...m.cc, ...m.bcc];
+  if (m.mode === 'internal') return m.place;
+  const people = [...m.to, ...m.cc, ...m.bcc];
   if (people.length) return people.includes(m.place) ? m.place : people[0];
   const near = [m.place, ...m.about, ...m.to].filter((id, i, all) => all.indexOf(id) === i);
   for (const id of near) if (await isPerson(id)) return id;
   return null;
 }
 
-/** Legt die Nachricht in die Eingabe und gibt die Person zurück, an der sie steht – oder `null`: dann hat dieser
- *  Datensatz keine Eingabe, und die Notiz wird an ihrer Karte abgelegt. */
+/** Legt die Nachricht in die Eingabe und gibt den Datensatz zurück, an dem sie steht – `null`: ein Anruf ohne Person. */
 export async function openMessage(m: ProposedMessage): Promise<number | null> {
   const found = await hostOf(m, (id) => api.resolveObject(id).then((r) => r.object_type === 'user', absentOn404));
   // Eine Mail ohne jede Person öffnet bei mir – der Empfänger fehlt, und die Eingabe fragt danach.

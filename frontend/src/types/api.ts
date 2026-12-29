@@ -25923,7 +25923,10 @@ export interface operations {
     };
     create_api_v1_erp_messages_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal. */
+                proposal?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
