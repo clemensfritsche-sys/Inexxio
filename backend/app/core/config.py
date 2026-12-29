@@ -80,14 +80,15 @@ class Settings(BaseSettings):
 
     # ── Zahlungsdienst (``services/stripe_pay``) ─────────────────────────────────
     #: **Leer heisst: es gibt keinen.** Kein Schalter daneben, der ohne Schlüssel auf «an»
-    #: stünde – ``stripe_pay.available()`` ist eine Ableitung aus genau diesen Zeilen. Ohne
+    #: stünde – ``payment_service_ready()`` ist eine Ableitung aus genau diesen Zeilen. Ohne
     #: sie erscheint der Bezahlen-Knopf gar nicht erst, und alles andere läuft unverändert:
     #: eine Überweisung ist kein Fallback, sondern der B2B-Normalfall.
     #:
-    #: ►►► **Bezahlen braucht ZWEI Schlüssel, und beide sind Pflicht.** ◄◄◄ Der geheime
+    #: ►►► **Bezahlen braucht DREI Schlüssel, und alle sind Pflicht.** ◄◄◄ Der geheime
     #: erzeugt die Zahlungsabsicht auf dem Server, der **öffentliche** rendert das Formular
-    #: im Browser. Einer allein ist eine halbe Strasse: der Knopf erschiene, und der Dialog
-    #: bliebe leer. ``available()`` fragt darum nach beiden.
+    #: im Browser, das **Webhook-Geheimnis** prüft die Meldung, die bucht. Fehlt einer, bliebe
+    #: der Dialog leer, oder es würde kassiert und nicht zuverlässig gebucht.
+    #: ``payment_service_ready()`` fragt darum nach allen dreien.
     #:
     #: Der **öffentliche** Schlüssel ist kein Geheimnis (er steht in jeder Bezahlseite der
     #: Welt im Quelltext) – er kommt trotzdem denselben Weg wie die anderen, weil ein
@@ -172,9 +173,10 @@ def payment_service_ready() -> bool:
     den Anbieter zu kennen (um einen Bezahlen-Knopf anzubieten), und der Adapter sie fragt,
     bevor er das SDK anfasst.
 
-    **Beide Schlüssel**: der geheime erzeugt die Zahlungsabsicht, der öffentliche rendert
-    das Formular. Mit nur einem erschiene ein Knopf, der garantiert in einem leeren Dialog
-    endet – und «ein Knopf, der nie etwas tun kann, ist kein Angebot».
+    **Alle drei Schlüssel**: der geheime erzeugt die Zahlungsabsicht, der öffentliche rendert
+    das Formular, das Webhook-Geheimnis prüft die Meldung des Dienstes. Ohne die ersten zwei
+    endete der Knopf in einem leeren Dialog, ohne das dritte würde kassiert, aber nicht
+    zuverlässig gebucht.
     """
     s = get_settings()
-    return bool(s.stripe_secret_key and s.stripe_publishable_key)
+    return bool(s.stripe_secret_key and s.stripe_publishable_key and s.stripe_webhook_secret)

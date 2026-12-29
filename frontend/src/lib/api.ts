@@ -2189,9 +2189,9 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr }, body: { lang } });
   }
 
-  /** **Wie steht die Bezahlung?** (öffentlich, `/dokument`) – nach der Rückkehr; gelesen, nichts gebucht. */
+  /** **Wie steht die Bezahlung?** (öffentlich, `/dokument`) – nach der Rückkehr; ist sie beim Dienst bezahlt, bucht der Server sie gleich. */
   payState(token: string, nr: number, session: string) {
-    return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
   }
 
   /** **«Zahlungspflichtig annehmen»** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */

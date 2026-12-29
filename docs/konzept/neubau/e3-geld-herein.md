@@ -24,7 +24,7 @@ Neue Spalten an `money_events` (eine Migration): `method` (`bank` · `cash` · `
 (Bank-Referenz der Gutschrift bzw. Stripe-Kennung; **eindeutig je Gesellschaft**, wo gesetzt), `reverses_id`
 (→ `money_events.id`, **eindeutig**), `reason` (Text ≤ 200). `payer_object_id` gibt es schon (R67).
 
-- **`online` nur über den Webhook** – die Route «Zahlung erfassen» weist `online` ab («Was niemand verifiziert,
+- **`online` nur über den Zahlungsdienst** (Webhook oder Rückkehr) – die Route «Zahlung erfassen» weist `online` ab («Was niemand verifiziert,
   steht nicht als von Hand»). Eine Online-Zahlung wird nicht von Hand gegengebucht (Erstatten kommt mit E5).
 - Jede Art geht durch dieselbe Stelle wie die Rechnung: Journalnummer unter Sperre (`journal.next_number`),
   Periode nach Datum, gesperrte Periode → nächste offene (R66), Tor T13.
@@ -76,9 +76,10 @@ der Quittung ab und zieht sie an der Rechnung ab. **Punkt für den Treuhänder**
 - Auf `/dokument` einer Rechnung (offen > 0.05, Zahlungsdienst bereit): Knopf **«Mit Karte bezahlen»** →
   das Zahlfeld von Stripe auf unserer Seite (Embedded Checkout, Entscheid Inhaber 20.12.2026, «Variante B»;
   bis dahin die gehostete Bezahlseite) über den offenen Betrag, Metadaten: Gesellschaft, Beleg, Rechnung.
-- Gebucht wird **nur durch den Webhook** (`checkout.session.completed`, bezahlt): `payment` / `online`,
-  Referenz = Kennung der Zahlung bei Stripe → ein zweiter Webhook bucht nichts doppelt.
-- Ohne Schlüssel kein Knopf (wie heute: der Webhook antwortet 404).
+- Gebucht wird durch den Webhook (`checkout.session.completed`, bezahlt) **oder bei der Rückkehr** (seit 29.12.2026: der Server
+  liest die Sitzung bei Stripe), beide über dieselbe Funktion (`stripe_pay._book`): `payment` / `online`,
+  Referenz = Kennung der Zahlung bei Stripe → wer als Zweiter kommt, bucht nichts doppelt.
+- Fehlt einer der drei Schlüssel (geheim, öffentlich, Webhook): kein Knopf, der Webhook antwortet 404.
 
 ## Was man sieht
 
