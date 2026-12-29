@@ -351,5 +351,11 @@
   "Der Text lässt sich gerade nicht laden.": "The text cannot be loaded right now.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Please reload the page in a moment.",
   "Als PDF speichern": "Save as PDF",
-  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "The PDF cannot be created right now. Please reload the page and try again."
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "The PDF cannot be created right now. Please reload the page and try again.",
+  "{name} öffnen": "Open {name}",
+  "Seite {n} von {total}": "Page {n} of {total}",
+  "Alle {total} Seiten zeigen": "Show all {total} pages",
+  "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "The PDF cannot be loaded right now. Please reload the page.",
+  "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "The PDF may not be shown in full here. Please open it with the button.",
+  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "Page {n} cannot be shown here. Please open the PDF with the button."
 }

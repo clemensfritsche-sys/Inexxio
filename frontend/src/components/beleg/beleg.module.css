@@ -106,3 +106,17 @@
   .acts { margin-top: 32px; }
   .btn { flex: 1 1 auto; }
 }
+
+/* ── Ein fremdes PDF: alle Seiten untereinander, darüber der Knopf zur Datei ─────────── */
+.pdf { width: 100%; min-width: 0; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+/* Der Name einer Datei ist lang: er bricht um, statt die Seite breit zu machen. */
+.pdfOpen { flex: none; max-width: 100%; height: auto; min-height: 52px; padding: 10px 24px; line-height: 1.3; }
+.pdfOpen span { min-width: 0; overflow-wrap: anywhere; }
+.pdfOpen svg { flex: none; }
+.pdfPage {
+  width: 100%; display: grid; place-items: center; overflow: hidden;
+  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r);
+}
+.pdfPage > div { width: 100%; height: 100%; }
+.pdfPage canvas { display: block; width: 100%; height: 100%; }
+.pdfFrame { width: 100%; aspect-ratio: 210 / 297; border: 1px solid var(--border-1); background: var(--bg-1); }

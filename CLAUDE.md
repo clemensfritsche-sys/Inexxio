@@ -67,6 +67,8 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
            ausgeliefert, geladen erst beim Scannen)
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
+PDF:       PDF.js (Paket pdfjs-dist, Apache-2.0, als /vendor/pdfjs-<Version>/ ausgeliefert): ein fremdes
+           PDF mit allen Seiten, geladen erst beim Öffnen
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
            Manager). services/onshape liest ein Teil (GET /erp/onshape) und holt seine
            STEP-Datei (POST /erp/articles/{nr}/step); am Artikel (E8): Teil wählen, «STEP holen»
@@ -133,7 +135,7 @@ Das eine Log für alles, die eine Ablage für jede Datei, die Vertraulichkeit.
   Schreiben. Geschwärzt wird nur über `log.redact`.
 - **Dieselbe Datei ist dasselbe Dokument**; angelegt wird es erst mit «Freigeben»; ein Pflichtfeld ist änderbar, nie leer.
 - **Das Schloss gilt überall** (`services/viewers`): ERP, Link, Verlauf, Suche, Aufgabe, KI.
-- Ein PDF öffnet nur `services/pdf`.
+- Am Server öffnet ein PDF nur `services/pdf`; im Browser zeichnet es `components/beleg/pdf-pages`.
 
 ### CRM, Kommunikation, Mail, Newsletter → `docs/stand/crm-und-mail.md`
 Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft und Person, Rundschreiben und Newsletter.

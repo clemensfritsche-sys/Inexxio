@@ -351,5 +351,11 @@
   "Der Text lässt sich gerade nicht laden.": "Al momento il testo non può essere caricato.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Ricarichi la pagina tra un momento.",
   "Als PDF speichern": "Salvare come PDF",
-  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Al momento il PDF non può essere creato. Ricarichi la pagina e riprovi."
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Al momento il PDF non può essere creato. Ricarichi la pagina e riprovi.",
+  "{name} öffnen": "Apri {name}",
+  "Seite {n} von {total}": "Pagina {n} di {total}",
+  "Alle {total} Seiten zeigen": "Mostra tutte le {total} pagine",
+  "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "Al momento il PDF non può essere caricato. Ricarichi la pagina.",
+  "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "Il PDF potrebbe non essere visualizzato per intero qui. Lo apra con il pulsante.",
+  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "La pagina {n} non può essere visualizzata qui. Apra il PDF con il pulsante."
 }

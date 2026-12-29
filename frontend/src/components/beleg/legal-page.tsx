@@ -5,6 +5,7 @@ import { api, assetUrl } from '@/lib/api';
 import { currentLang, useT } from '@/lib/lang';
 import meta from '@/lib/site-meta.json';
 import { Paper, StageWord } from './paper';
+import { PdfPages } from './pdf-pages';
 import css from './beleg.module.css';
 
 type LegalKind = 'agb' | 'datenschutz' | 'impressum';
@@ -66,8 +67,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
       {/* Ein Rechtstext, der kein Text aus der Vorlage ist (ein PDF), steht, wie er ist. */}
       {!html && url && (
         <div className={css.wrap}>
-          <iframe title={label} src={assetUrl(url)}
-            style={{ width: '100%', aspectRatio: '210 / 297', border: '1px solid var(--border-1)', background: '#fff' }} />
+          <PdfPages url={assetUrl(url)} name={label} label={label} />
         </div>
       )}
       {failed && (

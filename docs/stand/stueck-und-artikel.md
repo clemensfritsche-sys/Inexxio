@@ -130,7 +130,7 @@
   (`documents.hold`);
 - **am Auftrag** (`order/order-documents`) je Unterlage ein grosser Knopf unter der Anleitung, nach der Fassung, nach der der Auftrag läuft, auch bei
   verschlossenem Auftrag; ein Tipp öffnet sie gleich dort, geholt wird erst dann (über `GET /erp/documents/{nr}`: Recht, Schloss, `document.read`).
-  Beim PDF dazu «Ganzes PDF öffnen». Ist eine Unterlage nachträglich vertraulich (privater Teil), steht nur ihre Nummer da;
+  Beim PDF dazu der Knopf, der die Datei selbst öffnet. Ist eine Unterlage nachträglich vertraulich (privater Teil), steht nur ihre Nummer da;
 - daneben das **3D-Modell der Artikelfassung, die gebaut wird** (`content.step` je Stück, mit Fassungsnummer), abgeleitet;
 - **nur Unterlagen anders** (`template.only_documents_differ`, der ganze Inhalt beider Fassungen in heutiger Form): die Frage bleibt am Auftrag stehen,
   still übernommen wird nichts, aber sie sperrt weder das Übernehmen (`checking.adopt_problem`) noch den Schluss (`checking.proposal_holds`).

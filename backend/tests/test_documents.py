@@ -284,17 +284,22 @@ def _saved_as(world, url: str) -> str:
     ("Rechnung", "Rechnung 12", "ohne Endung", "Rechnung 12.pdf"),
     ("Notiz", "Wort " * 39, "x.pdf", "Notiz" + " Wort" * 22 + ".pdf")])
 def test_a_filed_file_is_downloaded_under_its_number(world, art, name, came, said):
-    """Im ERP heisst die Datei nach dem Dokument, über den Link nach aussen wie zuvor; die Bytes bleiben. Bug-Formen: der
-    Name bleibt «scan0001.pdf»; ein Schrägstrich im Namen; unsere Nummer in der Mail an die Kundschaft."""
+    """Im ERP heisst die Datei nach dem Dokument, über den Link einer Mail ebenso, ohne unsere Nummer; die Bytes bleiben.
+    Bug-Formen: der Name bleibt «scan0001.pdf»; ein Schrägstrich im Namen; unsere Nummer in der Mail an die Kundschaft;
+    wer nur den Schlüssel hat, erfährt oder setzt den Namen."""
     raw = PDF + str(random.random()).encode()
     doc, _ = docs.file(world.db, raw=raw, filename=came, mime="application/pdf", art=art, name=name,
                        source="scan", refs=[], actor=world.staff)
     shown = world.client.get(f"/api/v1/erp/documents/{doc.object_id}").json()
     assert _saved_as(world, shown["file_url"]) == f"{doc.object_id} {said}"
     assert world.client.get(shown["file_url"]).content == raw and shown["filename"] == came
-    outside = signing.view(world.db, doc, None)["url"]
-    assert "nr=" not in outside and _saved_as(world, outside) == came
-    assert _saved_as(world, f"{outside}?nr=100000001") == came, "die Nummer eines anderen Dokuments ändert nichts"
+    outside = signing.view(world.db, doc, None)
+    assert "nr=" not in outside["url"] and "Rechnung" not in outside["url"] and _saved_as(world, outside["url"]) == outside["filename"] == said
+    assert world.client.get(outside["url"]).content == raw
+    bare = docs.file_url(world.db, doc)
+    assert _saved_as(world, bare) == came
+    assert _saved_as(world, f"{bare}?n=1") == came, "die Marke gibt nur die Seite einer Mail aus"
+    assert _saved_as(world, f"{bare}?nr=100000001") == came, "die Nummer eines anderen Dokuments ändert nichts"
 
 
 def test_part_and_field_vocabulary_is_closed():

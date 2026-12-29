@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs",
+    "predev": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs && node scripts/vendor-pdfjs.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs",
+    "prebuild": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs && node scripts/vendor-pdfjs.mjs",
     "build": "next build",
     "prelint": "node scripts/site-shell.mjs",
     "lint": "eslint .",
@@ -26,6 +26,7 @@
     "lucide-react": "^0.460.0",
     "next": "^16.4.6",
     "occt-import-js": "0.0.23",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "three": "^0.170.0"

@@ -160,6 +160,9 @@ def test_a_confidential_file_is_named_after_its_number_only(w):
         assert got.status_code == 200
         said = got.headers["content-disposition"].split("''", 1)[1]
         assert said.split(".")[0] == str(doc.object_id), said
+        got = w.client.get(docs.outside_file(w.db, doc)["url"])
+        assert got.status_code == 200
+        assert got.headers["content-disposition"].split("''", 1)[1].split(".")[0] == "Dokument"
 
 
 def test_the_file_of_a_confidential_document_is_no_basket_file(w):

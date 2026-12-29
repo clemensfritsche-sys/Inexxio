@@ -28,6 +28,8 @@ import { ModelView } from '@/components/erp/model-view';
 import { VideoView } from '@/components/erp/video-view';
 import { isStep } from '@/lib/model';
 import { Paper } from '@/components/beleg/paper';
+import { PdfPages } from '@/components/beleg/pdf-pages';
+import { useTouch } from '@/lib/use-touch';
 import { offerMail } from '@/lib/mail-draft';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
@@ -50,7 +52,8 @@ const SHOWN_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'ima
 /**
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
  * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
- * `/dokument`, «Als PDF speichern» nur gespeichert), ein PDF im Betrachter des Browsers, ein
+ * `/dokument`, «Als PDF speichern» nur gespeichert), ein PDF im Betrachter des Browsers
+ * (suchen, zoomen, kopieren), am Handy und Tablet Seite für Seite (`beleg/pdf-pages`: jener zeigt dort nur die erste), ein
  * Bild als Bild, ein Video in `VideoView`; alles andere als Kachel zum Herunterladen.
  */
 export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, wide }: {
@@ -64,12 +67,14 @@ export function DocumentPaper({ url, mime, html, pdf, filename, objectId, file, 
   /** Auf der Seite des Dokuments: grosszügig breit statt neben den Angaben. */
   wide?: boolean;
 }) {
+  const touch = useTouch();
   const box: React.CSSProperties = {
     width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
     background: 'var(--bg-1)',
   };
   if (html) return <Paper html={html} label="Dokument" pdf={pdf} />;
   if (url && mime === 'application/pdf') {
+    if (touch) return <PdfPages url={url} file={file} name="PDF" label="Dokument" maxWidth={wide ? 760 : 440} />;
     return <iframe title="Dokument" src={url} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
   }
   if (url && SHOWN_IMAGES.includes(mime)) {

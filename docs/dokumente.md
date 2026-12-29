@@ -162,8 +162,19 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
 
 **Beim Herunterladen aus dem ERP heisst die Datei nach dem Dokument**: «100000149 Rechnung Hydro AG.pdf» (Nummer, Art, Name;
 `documents.download_name`, gesetzt vom Server über `?nr=` in der Adresse, `documents.erp_url`). Ein vertrauliches heisst nur
-nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
+nach seiner Nummer. **Auf der Seite einer Mail** (`/dokument`) heisst sie nach dem Dokument ohne unsere Nummer: «Rechnung Hydro
+AG.pdf», ein vertrauliches nur «Dokument.pdf» (`documents.outside_file`; in der Adresse steht nur eine Marke `?n=`, nie der Name,
+und wer nur den Schlüssel der Datei hat, erfährt ihn nicht). Auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
 sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
+
+## Ein fremdes PDF ansehen
+
+**Alle Seiten stehen untereinander, auf jedem Gerät** (U124, `components/beleg/pdf-pages`, gezeichnet von PDF.js, `lib/pdf-view`):
+auf `/dokument`, bei den Rechtstexten und im ERP am Handy und Tablet (`lib/use-touch`), weil der Browser des iPhones ein
+eingebettetes PDF nur mit der ersten Seite zeigt. Am Computer bleibt im ERP der Betrachter des Browsers (Zoom, Suchen, Kopieren).
+Der Knopf darüber öffnet immer die Datei selbst. Zuerst zehn Seiten, der Rest auf einen Tipp; im Speicher ist nur, was in der Nähe
+steht. Kommt die Datei nicht, steht ein Satz da; lässt sie sich nicht lesen (kaputt, Kennwort, Safari vor 16.4), ein Satz und der
+Rahmen des Browsers; eine einzelne kaputte Seite nimmt die übrigen nicht mit.
 
 ## Ein Papier als PDF
 
