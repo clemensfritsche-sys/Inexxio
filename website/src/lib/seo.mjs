@@ -8,7 +8,7 @@
 import { site, contactEmail } from '../config/site.mjs';
 import { plain } from './text.mjs';
 import { t } from '../i18n/t.mjs';
-import { SOURCE, currentLang, publishedLanguages } from '../config/languages.mjs';
+import { currentLang, publishedLanguages } from '../config/languages.mjs';
 
 const T = t('ui', { offers: 'Leistungen', home: 'Startseite' });
 
@@ -77,20 +77,13 @@ const openingHours = () => site.hours.map((/** @type {{ days: number[], opens: s
 }));
 
 /**
- * ►► **Das Vorschaubild einer Seite beim Teilen** – je Sprache ein eigenes, mit übersetztem Titel und Logo
- * (scripts/make-assets.mjs schreibt genau diese Dateien). Die deutschen liegen, wo sie immer lagen. ◄◄
+ * ►► **Das Vorschaubild einer Seite beim Teilen** – je Sprache mit ihrem Logo (scripts/make-assets.mjs schreibt genau diese
+ * Dateien). WhatsApp und Co. behalten ein Bild unter seiner Adresse: ein neues Bild braucht einen neuen Namen. ◄◄
  * @param {string} name `OgImage` in content/types.ts
  * @param {string} [lang]
  */
-export const ogPath = (name, lang = currentLang().code) => {
-  const dir = lang === SOURCE ? 'og' : `og/${lang}`;
-  if (STAGE_FILES[name]) return `${dir}/${STAGE_FILES[name]}.jpg`;
-  return lang === SOURCE ? `${dir}/${name}.png` : `${dir}/${name}.jpg`;
-};
-
-/** Die Vorschaubilder ohne Text: WhatsApp und Co. behalten ein Bild unter seiner Adresse, ein neues Bild braucht einen neuen Namen.
- *  @type {Record<string, string>} */
-const STAGE_FILES = { default: 'drei-bereiche', heukrananlagen: 'heukrane', kranservice: 'kranservice' };
+export const ogPath = (name, lang = currentLang().code) =>
+  `vorschau/${lang}/${name === 'default' ? 'drei-bereiche' : name}.jpg`;
 
 /** @param {string} siteUrl */
 export function organization(siteUrl) {

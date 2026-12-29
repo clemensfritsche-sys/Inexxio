@@ -4,8 +4,10 @@
 
 - **Heukrane, Kranservice:** Titel, Beschreibung, Einleitung und je eine Karte tragen die Wörter, nach denen gesucht wird. Neue Frage
   «Montieren Sie auch ausserhalb der Schweiz?». H1, Bilder, Aufbau und Adressen unverändert. Startseite: neue Beschreibung.
-- **Vorschaubild** `og/drei-bereiche.jpg` (je Sprache mit ihrem Logo) statt `og/default.*`, gebaut von `make-assets.mjs --og` aus den
-  Titelbildern. Die Lastwagen-Zeichnung hinter der Zange fällt über die Deckkraft weg, die Spitze des Kranarms über feste Grenzen.
+- **Vorschaubilder:** jede Seite mit Titelbild hat ihr eigenes, alle im gleichen Stil (Logo und Bild, kein Text, keine Telefonnummer), je
+  Sprache unter `public/vorschau/`. Die alte Vorlage mit Titel und die Bildtitel (`ogTitle`, `ogEyebrow`) sind weg. Neuer Ordner statt `og/`, weil
+  Messenger ein Bild unter seiner Adresse behalten.
+- Die Lastwagen-Zeichnung hinter der Zange (Startseite) fällt über die Deckkraft weg, die Spitze des Kranarms über feste Grenzen.
 - **Gemerkt:** `sharp` meint mit `dilate` und `erode` das Dunkle; für eine helle Maske sind die beiden vertauscht.
-- **Heukrane und Kranservice** bekamen danach je ein eigenes Bild im gleichen Stil. Die übrigen Seiten behalten ihr Bild mit Titel.
-- `seo.contentUpdated` blieb stehen: es gilt für fast alle Seiten zugleich und hätte alle als geändert gemeldet.
+- `check-site` verlangt genau ein `og:image` und dasselbe als `twitter:image`.
+- `seo.contentUpdated` auf 29.12.2026: beim nächsten Release erfahren die Suchmaschinen, dass sich die Seiten geändert haben.

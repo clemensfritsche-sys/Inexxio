@@ -60,7 +60,6 @@ const ownerCareer = [
  *   id: 'krantechnik' | 'fahrzeugtechnik' | 'spezialloesungen',
  *   label: string, href: string, overview: string, text: string, photo: string,
  *   dd: string, illo: string,
- *   ogTitle: string,
  *   industries: string,
  *   children: SubPage[],
  * }} Area
@@ -87,7 +86,6 @@ const areas = [
     photo: 'fahrmischer-werkstatt',
     dd: 'Trommeltausch und Verschleissteile für Fahrmischer.',
     illo: 'menu/trommeltausch',
-    ogTitle: 'Neue Trommel statt neuer Fahrmischer.',
     industries: 'Betonwerke, Bau- und Transportunternehmen mit eigenen Fahrmischern.',
     children: [
       { label: 'Trommeltausch', href: '/fahrzeugtechnik/trommeltausch', text: 'Neue Trommel auf das bestehende Fahrgestell', photo: 'fahrmischer-werkstatt', dd: 'Neue Trommel statt neuer Fahrmischer.', illo: 'menu/trommeltausch' },
@@ -103,7 +101,6 @@ const areas = [
     photo: 'heukran-einsatz',
     dd: 'Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.',
     illo: 'menu/krane-nach-mass',
-    ogTitle: 'Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.',
     industries: 'Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.',
     children: [
       { label: 'Heukrananlagen', href: '/krantechnik/heukrananlagen', text: 'Bestehende Anlagen betreuen, neue planen', photo: 'heukran-einsatz', dd: 'Ohne Kabine, bedient per Funk – passend zu Gebäude und Arbeit.', illo: 'menu/heukrananlagen' },
@@ -120,7 +117,6 @@ const areas = [
     photo: 'arbeit-werkstatt',
     dd: 'Was kein Hersteller liefert, bauen wir – für Krane, Fahrzeuge und Baumaschinen.',
     illo: 'spezial-baumaschinen',
-    ogTitle: 'Ihre Aufgabe. Unsere Lösung.',
     industries: 'Bauunternehmen und Spezialtiefbau mit eigener Geräteflotte, Vermieter und Händler von Baugeräten – und alle, deren Aufgabe kein Hersteller löst.',
     children: [],
   },
@@ -150,8 +146,6 @@ export const site = t('site', {
     claim: 'Fahrmischer, Krane und Spezialmaschinen mit Funktionsgarantie. Ihr Problem. Unsere Lösung.',
     /** Das Vorschaubild beim Teilen der Startseite (scripts/make-assets.mjs), beschrieben für Menschen, die es nicht sehen. */
     ogAlt: '{{brand.name}}, Kranbau, Fahrzeugbau, Service: Fahrmischer, Heukran und Greiferzange',
-    /** Die Zeile über dem Titel auf dem Vorschaubild von «Über uns». */
-    ogEyebrow: '{{address.home}} | seit {{history.founded}}',
   },
 
   history: {
@@ -387,7 +381,7 @@ export const site = t('site', {
      * eigenes Datum. Ratgeber und Rechtstexte tragen ihr eigenes (`updated`). Wer eine Seite
      * inhaltlich überarbeitet, zieht dieses Datum nach.
      */
-    contentUpdated: '2026-10-08',
+    contentUpdated: '2026-12-29',
     sameAs: [],
     /**
      * Wo wir im Einsatz sind – als Ländercodes (ISO 3166-1) für JSON-LD `areaServed`; dieselbe

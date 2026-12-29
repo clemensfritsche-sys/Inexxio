@@ -6,8 +6,9 @@
 import type { IconName } from '../components/Icon.astro';
 import { t } from '../i18n/t.mjs';
 export type AreaId = 'krantechnik' | 'fahrzeugtechnik' | 'spezialloesungen';
-/** OG-Bild: Standard, das des Bereichs, das der Seite (Heukrane, Kranservice) oder die Übergabe («Über uns») (public/og/, scripts/make-assets.mjs). */
-export type OgImage = 'default' | AreaId | 'heukrananlagen' | 'kranservice' | 'uebergabe';
+/** Vorschaubild beim Teilen (public/vorschau/, `STAGES` in scripts/make-assets.mjs): das der Seite, sonst das der Startseite. */
+export type OgImage = 'default' | AreaId | 'trommeltausch' | 'verschleissteile' | 'heukrananlagen' | 'nachmass' | 'kranservice'
+  | 'service' | 'ratgeber' | 'karriere' | 'kontakt' | 'uebergabe';
 export interface Faq { q: string; a: string }
 export interface LinkItem { href: string; label: string; text?: string; kind?: 'leistung' | 'ratgeber' }
 export interface Action { label: string; href: string }

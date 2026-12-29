@@ -38,7 +38,7 @@ interface Props {
       der Kopf führt zurück, wie auf heutigen Marken-Websites üblich. */
   crumbs?: Crumb[];
   og?: OgImage;
-  /** Was auf dem Vorschaubild zu sehen ist; ohne Angabe Name und Claim. */
+  /** Was auf dem Vorschaubild zu sehen ist – Pflicht, wo `og` gesetzt ist. */
   ogAlt?: string;
   /** Zusätzliche JSON-LD-Knoten dieser Seite (null = entfällt, z. B. FAQ ohne Antworten). */
   jsonLd?: (object | null)[];
@@ -54,7 +54,8 @@ interface Props {
   stage?: boolean;
 }
 
-const { title, titleFull, description, crumbs = [], og = 'default', ogAlt = og === 'default' ? site.brand.ogAlt : `${site.brand.name} – ${site.brand.claim}`, jsonLd = [], article, noindex = false, filled = false, pay = false, stage = false } = Astro.props;
+const { title, titleFull, description, crumbs = [], og = 'default', ogAlt = site.brand.ogAlt, jsonLd = [], article, noindex = false, filled = false, pay = false, stage = false } = Astro.props;
+if (og !== 'default' && !Astro.props.ogAlt) throw new Error(`Vorschaubild «${og}» ohne ogAlt – beschreiben, was darauf zu sehen ist.`);
 const mode = siteMode();
 const siteUrl = (Astro.site?.href ?? '').replace(/\/$/, '');
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/$/, '') || '/';

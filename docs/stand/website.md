@@ -51,11 +51,10 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
   Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
   `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
-  «ehemals HS Steiner» in der Sprache der Seite, ebenso im Konto). Die Vorschaubilder (og:image) stehen je Sprache:
-  deutsch `og/<name>.png`, sonst `og/<sprache>/<name>.jpg` (`seo.mjs` `ogPath`, `make-assets.mjs`). Das der Startseite
-  (`default`, auch für Seiten ohne eigenes) heisst `drei-bereiche.jpg`: Fahrmischer, Heukran, Zange und das Logo mit Unterzeile, ohne Text; im
-  mittleren Quadrat (x 285–915) stehen Logo, Trommel und Heukran ganz. Heukrane und Kranservice haben je eines im gleichen Stil
-  (`heukrane.jpg` · `kranservice.jpg`, `STAGES` in `make-assets.mjs`). Ein neues Bild braucht einen neuen Namen (Messenger behalten das alte). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  «ehemals HS Steiner» in der Sprache der Seite, ebenso im Konto). **Vorschaubilder** (og:image) haben alle denselben Stil: Logo mit
+  Unterzeile und das Titelbild der Seite, kein Text (`public/vorschau/<sprache>/<name>.jpg`, `STAGES` in `make-assets.mjs --og`); Ratgeber-Artikel tragen das
+  des Ratgebers, Seiten ohne eigenes das der Startseite (`drei-bereiche.jpg`). Was zählt, steht im mittleren Quadrat (x 285–915). Ein neues Bild
+  braucht einen neuen Namen (Messenger behalten das alte). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,

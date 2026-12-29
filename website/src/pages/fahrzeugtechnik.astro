@@ -26,12 +26,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/fahrzeugtechnik');
+const titelAlt = t('seiten', 'Fahrmischer als Konstruktionszeichnung, nur Trommel und Rinne sind echt und rot');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: page.hero.eyebrow, path: page.path }]} og={page.id} jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="fahrzeugtechnik" ogAlt={titelAlt} crumbs={[{ name: page.hero.eyebrow, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Fahrzeugtechnik')}
     image={titel}
-    alt={t('seiten', 'Fahrmischer als Konstruktionszeichnung, nur Trommel und Rinne sind echt und rot')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

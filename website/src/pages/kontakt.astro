@@ -9,6 +9,6 @@ import ContactSection from '../components/ContactSection.astro';
 import { kontakt as k } from '../content/kontakt';
 import { t } from '../i18n/t.mjs';
 ---
-<Base title={k.title} description={k.description} crumbs={[{ name: t('seiten', 'Kontakt'), path: '/kontakt' }]}>
+<Base title={k.title} description={k.description} og="kontakt" ogAlt={t('seiten', 'Handschlag vor einer Halle als Zeichnung: ein Arm im roten Arbeitshemd ist echt, der andere gezeichnet')} crumbs={[{ name: t('seiten', 'Kontakt'), path: '/kontakt' }]}>
   <ContactSection level="h1" />
 </Base>

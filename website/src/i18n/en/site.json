@@ -4,7 +4,6 @@
   "Fahrzeugtechnik, Krantechnik und Speziallösungen aus Tuttwil-Wängi TG: Krane nach Mass, Kranservice mit INEXXIO 365 und Heukrananlagen, Trommeltausch und Verschleissteile für Fahrmischer, Spezialmaschinen nach Mass für die Baustelle. Seit {{history.founded}}.": "Vehicle technology, crane technology and special solutions from Tuttwil-Wängi TG: custom cranes, crane service with INEXXIO 365 and hay crane systems, drum replacement and wear parts for truck mixers, custom special machines for the construction site. Since {{history.founded}}.",
   "Fahrmischer, Krane und Spezialmaschinen mit Funktionsgarantie. Ihr Problem. Unsere Lösung.": "Truck mixers, cranes and special machines with a performance guarantee. Your problem. Our solution.",
   "{{brand.name}}, Kranbau, Fahrzeugbau, Service: Fahrmischer, Heukran und Greiferzange": "{{brand.name}}, crane construction, vehicle construction, service: truck mixer, hay crane and grab",
-  "{{address.home}} | seit {{history.founded}}": "{{address.home}} | since {{history.founded}}",
   "Heiri Steiner gründet seinen Reparaturbetrieb in Tuttwil-Wängi und macht sich selbstständig.": "Heiri Steiner founds his repair business in Tuttwil-Wängi and sets up on his own.",
   "Die erste eigene Krananlage entsteht – für Landwirtschaft und Industrie, vorwiegend Sonderanfertigungen.": "The first crane system of our own is built – for agriculture and industry, mostly custom designs.",
   "über 40 Jahren": "over 40 years",
@@ -24,7 +23,6 @@
   "Fahrzeugtechnik": "Vehicles",
   "Alle Leistungen Fahrzeugtechnik": "All vehicle services",
   "Trommeltausch und Verschleissteile für Fahrmischer.": "Drum replacement and wear parts for truck mixers.",
-  "Neue Trommel statt neuer Fahrmischer.": "A new drum instead of a new truck mixer.",
   "Betonwerke, Bau- und Transportunternehmen mit eigenen Fahrmischern.": "Concrete plants, construction and transport companies with their own truck mixers.",
   "Trommeltausch": "Drum replacement",
   "Neue Trommel auf das bestehende Fahrgestell": "A new drum on the existing chassis",
@@ -34,7 +32,6 @@
   "Krantechnik": "Cranes",
   "Alle Leistungen Krantechnik": "All crane services",
   "Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.": "Custom cranes, even around corners and up inclines. Crane service and hay crane systems.",
-  "Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.": "Your crane stays ready for use. We take care of it.",
   "Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.": "Recycling and waste disposal, sawmills and timber trade, steel trade and metalworking, concrete plants, harbours and clubs.",
   "Auch um Ecken, über Steigungen und Versätze": "Even around corners, up inclines and across offsets",
   "Auch für schwierige Gebäude – selbst gebaut seit {{history.cranesSince}}.": "Also for difficult buildings – built by us since {{history.cranesSince}}.",
@@ -47,7 +44,6 @@
   "Speziallösungen": "Special solutions",
   "Spezialmaschinen, Anbauten und Vorrichtungen nach Mass – für Krane, Fahrzeuge und Baumaschinen.": "Custom special machines, add-ons and fixtures – for cranes, vehicles and construction machinery.",
   "Was kein Hersteller liefert, bauen wir – für Krane, Fahrzeuge und Baumaschinen.": "What no manufacturer supplies, we build – for cranes, vehicles and construction machinery.",
-  "Ihre Aufgabe. Unsere Lösung.": "Your task. Our solution.",
   "Bauunternehmen und Spezialtiefbau mit eigener Geräteflotte, Vermieter und Händler von Baugeräten – und alle, deren Aufgabe kein Hersteller löst.": "Construction companies and specialist civil engineering firms with their own equipment fleet, rental companies and dealers of construction equipment – and anyone whose task no manufacturer solves.",
   "Service": "Service",
   "Einstieg nach Anliegen – wenn etwas still steht, geprüft oder repariert werden muss.": "Start with your concern – when something is at a standstill, needs inspecting or repairing.",
@@ -88,5 +84,6 @@
   "Spezialmaschinenbau": "special machine building",
   "Anbaugeräte für Baumaschinen": "attachments for construction machinery",
   "Baumaschinen": "construction machinery",
-  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Season check: have your hay crane inspected now so that it runs for the first cut."
+  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Season check: have your hay crane inspected now so that it runs for the first cut.",
+  "Neue Trommel statt neuer Fahrmischer.": "A new drum instead of a new truck mixer."
 }
