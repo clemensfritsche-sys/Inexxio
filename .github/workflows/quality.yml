@@ -2,9 +2,9 @@ name: Quality gates
 
 # ►►► EIN Gate. ◄◄◄ Es läuft auf jedem Push eines Feature-Branches, und deploy-dev.yml/
 # deploy-prod.yml rufen es auf, bevor etwas ausgerollt wird. Frontend, Backend (Prüfungen,
-# Tests in zwei Teilen) und Website laufen parallel. **Nicht auf Pull Requests**: der einzige PR
-# ist der Release develop → main, dessen Stand schon auf Dev geprüft wurde und den deploy-prod.yml
-# vor dem Ausrollen noch einmal prüft – ein dritter Lauf desselben Codes wäre nur Lärm in Actions.
+# Tests in vier Teilen) und Website laufen parallel. **Nicht auf Pull Requests**: der einzige PR
+# ist der Release develop → main, dessen Stand schon geprüft ist. Auch der Deploy lässt es
+# aus, wenn genau dieser Inhalt eben bestand (deploy.yml, Job «Schon geprüft?»).
 #
 # ``build: false`` (nur aus dem Deploy): Frontend und Website baut dann der Deploy selbst
 # (.github/workflows/deploy.yml, Job «Build»), mit den Werten seiner Umgebung, und rollt
@@ -99,7 +99,7 @@ jobs:
           git diff --exit-code backend/openapi.json frontend/src/types/api.ts frontend/src/lib/pay-schema.ts frontend/src/lib/status-catalog.ts frontend/src/lib/vocab.ts frontend/src/lib/words.ts || \
             (echo "::error::Generierte Dateien sind veraltet — 'python -m scripts.dump_openapi', 'python -m scripts.dump_statuses', 'python -m scripts.dump_vocab', 'python -m scripts.dump_words' und 'npm run generate:types' ausführen und committen" && exit 1)
 
-  # **Zwei Teile gleichzeitig, je mit eigener Datenbank** – der Testlauf bestimmt sonst die ganze
+  # **Vier Teile gleichzeitig, je mit eigener Datenbank** – der Testlauf bestimmt sonst die ganze
   # Wartezeit. Welche Datei in welchem Teil läuft, rechnet ``tests/parts.py`` aus der Dateiliste;
   # ``tests/test_ci.py`` prüft, dass die Teile zusammen alle Dateien ergeben.
   backend-tests:
@@ -107,9 +107,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false      # beide Teile zeigen, was rot ist
+      fail-fast: false      # jeder Teil zeigt, was rot ist
       matrix:
-        part: ['1/2', '2/2']
+        part: ['1/4', '2/4', '3/4', '4/4']
     # Die Tests brauchen echtes PostgreSQL; das Schema baut ``tests/runner.session`` selbst
     # aus den Migrationen (``alembic upgrade head``) – der einzige Weg zum Schema.
     services:

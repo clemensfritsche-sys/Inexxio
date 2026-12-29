@@ -91,6 +91,7 @@ inexxio/
 ├── .github/workflows ← quality.yml (das Gate), deploy.yml (der eine Ablauf), deploy-dev.yml (develop), deploy-prod.yml (main)
 ├── infra/README.md   ← Infrastruktur, wie sie eingerichtet ist (Umgebungen, Kosten, Rollback)
 ├── scripts/          ← check-schema.sh (nach jedem Deploy) · dump-db.sh · reset-dev-db.sql ·
+│                       tested-before.sh (gleicher Stand schon geprüft?) ·
 │                       same-code.mjs (hat sich nur Text geändert, nie Code? – Prüfung für
 │                       Arbeiten an Kommentaren)
 └── docs/             ← stand/ (Ist-Stand je Modul) · adr/ (gültige, mit Kopfstatus; historische in history/adr/) · attic.md · backlog.md (offen, auch die Befunde)
@@ -347,16 +348,17 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 
 ## Tests und CI
 - Das Gate steht **einmal** in `.github/workflows/quality.yml`: auf jedem Push eines
-  Feature-Branches und vor Dev- **und** Prod-Deploy (nicht auf Pull Requests – der Release-PR
+  Feature-Branches und vor Dev- **und** Prod-Deploy, ausser derselbe Inhalt ist eben geprüft (nicht auf Pull Requests – der Release-PR
   wäre ein dritter Lauf desselben Codes); die Jobs laufen parallel
-  (mit pip-/npm-Cache), die Backend-Tests in zwei Teilen mit je eigener Datenbank – welche Datei wo läuft,
+  (mit pip-/npm-Cache), die Backend-Tests in vier Teilen mit je eigener Datenbank – welche Datei wo läuft,
   rechnet `tests/parts.py` aus der Dateiliste. Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
   nur über `lib/when`, Rollen nur über `isStaff`, kein `disabled={busy}` an Feldern) ·
   `npm test` · Build; Backend `ruff check` (nur F-Regeln, `backend/ruff.toml`), `pytest
   tests/ -rs` mit `INEXXIO_REQUIRE_DB=1` (ohne DB ein Fehler, kein stiller Skip; das Schema
   baut der Testlauf aus den Migrationen), generierte Dateien (`openapi.json`, `api.ts`,
   `status-catalog.ts`) aktuell; Website `npm test`, `astro check`, `export-erp.mjs
-  --check`, Build mit `check-site`. Aus dem Deploy baut das Gate nicht (`build: false`).
+  --check`, Build mit `check-site`. Aus dem Deploy baut das Gate nicht (`build: false`)
+  und läuft nicht noch einmal, wenn genau dieser Inhalt in den letzten 24 Stunden bestand (`scripts/tested-before.sh`).
 - **Tests prüfen Verhalten, nicht Quelltext** – Regeln der Oberfläche prüft die Oberfläche selbst
   (`frontend/scripts/*.test.mjs`, auf dem Syntaxbaum, `scripts/lib/source.mjs`); kein Backend-Test liest
   ihren Quelltext (Wächter `test_tests_read_behaviour`); Personen und Firmen kommen aus
