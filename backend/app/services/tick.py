@@ -191,7 +191,7 @@ def _mail(db, deadline: float) -> dict[str, int]:
 
 
 def _portrait(db, deadline: float) -> dict[str, int]:
-    """Das Foto der Unterschrift holen, das von Ausgetretenen löschen (``portrait.refresh``)."""
+    """Das Foto der Unterschrift bei Google nachlesen und holen, das von Ausgetretenen löschen (``portrait.refresh``)."""
     from . import portrait
     return portrait.refresh(db, deadline)
 

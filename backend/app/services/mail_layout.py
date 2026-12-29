@@ -17,7 +17,7 @@ Die übrigen Regeln:
 * **Die Überschrift ist der Betreff** – ohne «Re:» (``dc.title``).
 * **Unterschrieben wird mit dem Menschen, im Namen des Unternehmens** – EIN Unterzeichner
   (``as_signer``) für jede Mail; eine automatische Mail unterschreibt das Unternehmen. Das
-  **Bild gehört zur Adresse** (U98): aus dem persönlichen Postfach das Foto der Person
+  **Bild gehört zum Namen** (U123): das Foto der Person, die unterschreibt
   (``services/portrait``), sonst das Zeichen des Hauses (``SIGNET``). Telefon
   und E-Mail sind die der Gesellschaft – keine Funktion, keine Direktnummer, nie «Ihr Team».
 * **Wie ein Brief** (Inhaber 28.11.2026, Artefakt «Mail-Layout INEXXIO»): der Gruss («Beste
@@ -109,8 +109,8 @@ class Signer:
 def as_signer(person: Any, photo: str = "") -> Signer:
     """►►► **Der Unterzeichner – EINE Stelle** für jede Mail (Postfach, Beleg, Dokument):
     der Name der Person. Wer überhaupt unterschreibt (Mensch oder Unternehmen),
-    entscheidet der Absender; wie er unterschreibt, steht nur hier. ``photo`` nur, wenn sie aus ihrem
-    eigenen Postfach schreibt (``outbox.signer``)."""
+    entscheidet der Absender; wie er unterschreibt, steht nur hier. ``photo``: die Kopie ihres Fotos
+    (``outbox.signer``)."""
     return Signer(name=getattr(person, "display_name", None) or "", photo=photo)
 
 

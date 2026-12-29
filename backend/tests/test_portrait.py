@@ -1,6 +1,6 @@
 """►►► **Das Foto der Unterschrift** (``services/portrait``, U98). ◄◄◄
 
-Das Bild gehört zur Adresse: aus dem persönlichen Postfach das Foto, sonst das Zeichen. Geholt wird im Takt, nie beim
+Das Bild gehört zum Namen: unterschreibt ein Mensch, sein Foto, sonst das Zeichen (U123). Geholt wird im Takt, nie beim
 Senden; in der Mail steht nie eine Adresse von Google; wer nicht mehr zum Personal gehört, dessen Foto ist weg."""
 
 import io
@@ -13,10 +13,11 @@ from PIL import Image, ImageDraw, ImageFont
 from app.core import clock
 from app.models import Attachment, Log, Mailbox, Message
 from app.services import mail_layout as layout
-from app.services import outbox, portrait
+from app.services import mailbox, outbox, portrait
 from tests.factories import new_person
 from tests.test_mailbox import CH
 
+_REAL = mailbox.picture_url
 PHOTO = "https://lh3.googleusercontent.com/a/abc=s96-c"
 
 
@@ -42,6 +43,11 @@ def _tile(letter: str, colour=(123, 31, 162)) -> bytes:
 
 
 @pytest.fixture()
+def real_picture_url():
+    return _REAL
+
+
+@pytest.fixture()
 def w(db, monkeypatch):
     """Eine Mitarbeiterin mit eigenem Postfach; ``asked`` sind die Abrufe bei Google."""
     monkeypatch.setattr(db, "commit", db.flush)
@@ -61,6 +67,8 @@ def w(db, monkeypatch):
         out.asked.append(url)
         return out.answer()
     monkeypatch.setattr(portrait, "_fetch", fetch)
+    out.google = {}
+    monkeypatch.setattr(mailbox, "picture_url", lambda mb: out.google.get(mb.channel))
     return out
 
 
@@ -82,13 +90,13 @@ def _picture(html: str) -> str:
     return "Foto" if portrait.PATH in html else "Zeichen" if layout.SIGNET in html else "nichts"
 
 
-def test_the_picture_belongs_to_the_address(w):
+def test_the_picture_belongs_to_the_name(w):
     own = f"u{w.me.object_id}"
     assert _picture(_mail(w, own)) == "Zeichen" and w.asked == []        # noch keine Kopie: gewartet wird nicht
     assert _run(w)["fetched"] == 1
     assert _picture(_mail(w, own)) == "Foto"
-    assert _picture(_mail(w, CH)) == "Zeichen"                           # vom Haus, auch wenn sie es schrieb
-    assert _picture(_mail(w, own, by=False)) == "Zeichen"
+    assert _picture(_mail(w, CH)) == "Foto", "auch im Namen der Gesellschaft: sie unterschreibt"
+    assert _picture(_mail(w, own, by=False)) == _picture(_mail(w, CH, by=False)) == "Zeichen", "die Firma unterschreibt"
     assert len(w.asked) == 1 and _run(w)["fetched"] == 0 and len(w.asked) == 1
 
 
@@ -115,7 +123,45 @@ def test_who_left_leaves_no_photo(w):
     assert _run(w)["forgotten"] == 1
     w.db.flush()
     assert portrait.picture(w.db, mine) is None and portrait.picture(w.db, theirs)
-    assert _run(w) == {"fetched": 0, "forgotten": 0, "failed": 0}
+    assert _run(w) == {"fetched": 0, "forgotten": 0, "failed": 0, "changed": 0}
+
+
+def test_without_an_own_mailbox_the_photo_comes_and_goes_too(w):
+    """Bug-Form: nur Personen mit persönlichem Postfach – wer nur über info@ schreibt, hatte nie ein Foto, und nach dem
+    Austritt bliebe es liegen."""
+    other = new_person(w.db, "employee")
+    other.photo_url = PHOTO
+    w.db.flush()
+    assert _run(w)["fetched"] == 2
+    name = portrait.address(w.db, other).rsplit("/", 1)[1][:-4]
+    other.role = "user"
+    w.db.flush()
+    assert _run(w)["forgotten"] == 1 and portrait.picture(w.db, name) is None and portrait.address(w.db, w.me)
+
+
+def test_a_new_picture_at_google_arrives_by_itself(w):
+    """Das verbundene Postfach sagt, welches Bild gilt; die Anmeldung mit dem alten schreibt es nicht zurück."""
+    from app.core.auth import _sync_user_profile
+    _run(w)
+    old = portrait.address(w.db, w.me)
+    new = w.google[f"u{w.me.object_id}"] = PHOTO.replace("abc", "neu")
+    assert _run(w)["changed"] == 1 and w.me.photo_url == new and portrait.address(w.db, w.me) not in ("", old)
+    _sync_user_profile(w.db, w.me, w.me.email, {"picture": PHOTO, "email_verified": True})
+    assert w.me.photo_url == new and _run(w)["changed"] == 0
+    w.google.clear()
+    assert _run(w)["changed"] == 0 and w.me.photo_url == new, "keine Antwort ändert nichts"
+    alone = new_person(w.db, "employee")
+    _sync_user_profile(w.db, alone, alone.email, {"picture": PHOTO, "email_verified": True})
+    assert alone.photo_url == PHOTO, "ohne Postfach gilt das Bild der Anmeldung"
+
+
+def test_google_names_the_picture_or_nothing(w, monkeypatch, real_picture_url):
+    box = mailbox.active(w.db, f"u{w.me.object_id}")
+    monkeypatch.setattr(mailbox, "_access", lambda mb: "t")
+    for answer, want in ((httpx.Response(200, json={"picture": PHOTO}), PHOTO), (httpx.Response(200, json={}), None),
+                         (httpx.Response(200, text="kein json"), None), (httpx.Response(403), None)):
+        monkeypatch.setattr(mailbox.httpx, "get", lambda *a, _r=answer, **k: _r)
+        assert real_picture_url(box) == want
 
 
 def test_a_letter_tile_is_no_photo(w):

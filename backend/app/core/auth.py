@@ -134,6 +134,7 @@ def assert_login(user: UserProfile, decoded: dict) -> None:
 def _sync_user_profile(db: Session, user: UserProfile, email: str, decoded: dict) -> None:
     """Rolle, E-Mail, Bild, Anmeldeweg und letzte Anmeldung wie im Token – geschrieben nur bei
     einer Änderung. Befördert und umgestellt wird nur mit bestätigter Adresse."""
+    from ..services import portrait
     changed = False
     verified = _verified(decoded)
     if not policy.is_admin(user) and verified and _founds(db, email):
@@ -148,7 +149,7 @@ def _sync_user_profile(db: Session, user: UserProfile, email: str, decoded: dict
         user.email = email
         changed = True
     new_photo = decoded.get("picture")
-    if new_photo and user.photo_url != new_photo:
+    if new_photo and user.photo_url != new_photo and not portrait.follows_mailbox(db, user):
         user.photo_url = new_photo
         changed = True
     # Die jüngste Anmeldung zählt, nur vorwärts: zwei Browser mit je eigener Anmeldung
