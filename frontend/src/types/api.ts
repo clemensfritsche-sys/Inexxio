@@ -851,7 +851,7 @@ export interface paths {
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
          *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
-         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``n`` setzt die Seite einer Mail (``documents.outside_file``). ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -24147,6 +24147,8 @@ export interface operations {
                 s?: string;
                 /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
                 nr?: number | null;
+                /** @description Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer. */
+                n?: string;
                 /** @description Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments). */
                 pdf?: boolean;
             };

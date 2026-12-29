@@ -196,9 +196,19 @@ def file_urls(db: Session, docs: Iterable[Document]) -> dict[int, str]:
 
 def erp_url(db: Session, doc: Document) -> Optional[str]:
     """Der Link der Datei **im ERP**: er nennt die Nummer des Dokuments, und die Datei heisst beim Herunterladen
-    danach (``download_name``). Hinaus (Link, Website, Konto) geht ``file_url`` – dort behält sie ihren Namen."""
+    danach (``download_name``). Website und Konto bekommen ``file_url`` – dort behält sie ihren Namen."""
     url = file_url(db, doc)
     return attachments.numbered(url, doc.object_id) if url else None
+
+
+def outside_file(db: Session, doc: Document) -> dict[str, Optional[str]]:
+    """**Die Datei auf der Seite einer Mail** – ihre Adresse und wie sie dort heisst: nach dem Dokument, ohne unsere
+    Nummer (``outside_name``)."""
+    url = file_url(db, doc)
+    if url is None:
+        return {"url": None, "filename": None}
+    token = db.query(Attachment.token).filter(Attachment.id == doc.file_id).scalar()
+    return {"url": attachments.named(url, token), "filename": outside_name(doc, closed=bool(access.closed(db, [doc])))}
 
 
 #: Was in einem Dateinamen nicht stehen kann (Windows, macOS, Linux).
@@ -211,14 +221,25 @@ def download_name(doc: Document, *, closed: bool) -> str:
     """►► **Wie eine abgelegte Datei heisst, die man aus dem ERP herunterlädt** ◄◄ – «100000149 Rechnung Hydro AG.pdf»: so
     findet man vom Papier in einem Ordner zurück zum Dokument. Ein vertrauliches nennt nur seine Nummer. Gerechnet beim
     Ausliefern; die Datei und ihr ursprünglicher Name (``filename``) bleiben, wie sie sind."""
-    words = "" if closed else (doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}")
+    return f"{doc.object_id} {'' if closed else _title(doc)}".rstrip(" .") + _ending(doc)
+
+
+def outside_name(doc: Document, *, closed: bool) -> str:
+    """**Wie sie bei der Kundschaft heisst** – «Rechnung Hydro AG.pdf» statt «scan.pdf», ohne unsere Nummer. Ein
+    vertrauliches heisst nur «Dokument»."""
+    return (not closed and _title(doc).rstrip(" .") or "Dokument") + _ending(doc)
+
+
+def _title(doc: Document) -> str:
+    """Art und Name, so wie sie in einem Dateinamen stehen können."""
+    words = doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}"
     clean = " ".join(_DROPPED.sub(" ", _NOT_IN_NAMES.sub("-", words)).split())
-    if len(clean) > 120:
-        clean = clean[:120].rsplit(" ", 1)[0]
+    return clean[:120].rsplit(" ", 1)[0] if len(clean) > 120 else clean
+
+
+def _ending(doc: Document) -> str:
     ending = os.path.splitext(doc.filename or "")[1]
-    if not _ENDING.fullmatch(ending):
-        ending = mimetypes.guess_extension(doc.mime) or ""
-    return f"{doc.object_id} {clean}".rstrip(" .") + ending.lower()
+    return (ending if _ENDING.fullmatch(ending) else mimetypes.guess_extension(doc.mime) or "").lower()
 
 
 def of_file(db: Session, attachment_id: int) -> Optional[Document]:

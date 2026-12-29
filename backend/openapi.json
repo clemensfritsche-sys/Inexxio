@@ -2107,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``n`` setzt die Seite einer Mail (``documents.outside_file``). ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2149,6 +2149,19 @@
               "title": "Nr"
             },
             "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer.",
+              "default": "",
+              "title": "N"
+            },
+            "description": "Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer."
           },
           {
             "name": "pdf",

@@ -8,6 +8,7 @@ import { qk } from '@/lib/queries';
 import { isStep } from '@/lib/model';
 import { mimeIcon } from '@/components/erp/documents';
 import { DocumentPaper } from '@/components/erp/document-detail';
+import { useTouch } from '@/lib/use-touch';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { IdentText } from '@/components/erp/ident-text';
 import { ObjId } from '@/components/erp/obj-id';
@@ -52,12 +53,13 @@ function Opened({ id }: { id: number }) {
   // Einmal geholt genügt: jedes Holen steht als «geöffnet» im Log.
   const q = useQuery({ queryKey: qk.document(id), queryFn: ({ signal }) => api.getDocument(id, { signal }), staleTime: Infinity,
     meta: { what: 'Dokument' } });
+  const touch = useTouch();   // am Handy trägt die Ansicht selbst den Knopf
   const doc = q.data;
   if (!doc) return <div style={{ gridColumn: '1 / -1' }}>{q.error ? <ErrorText msg={q.error.message} /> : <Quiet>Wird geladen</Quiet>}</div>;
   const url = doc.file_url ? assetUrl(doc.file_url) : null;
   return (
     <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, justifyItems: 'start' }}>
-      {url && doc.mime === 'application/pdf' && (
+      {url && !touch && doc.mime === 'application/pdf' && (
         <a href={url} target="_blank" rel="noreferrer" className="erp-actbtn erp-actbtn-neutral">
           <ExternalLink size={16} aria-hidden /> Ganzes PDF öffnen
         </a>

@@ -412,7 +412,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
   PDF speichern» = das PDF vom Server (`pdf_url`, `api.readyPdf`: erst holen, dann öffnet der Browser die Adresse); derselbe im
   ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau, speichern nur
-  gespeichert –, PDF, Bild),
+  gespeichert –, fremdes PDF (`pdf-pages.PdfPages`: alle Seiten; im ERP nur mit `useTouch`, am Computer der Betrachter des Browsers), Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)

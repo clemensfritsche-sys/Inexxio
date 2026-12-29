@@ -10,6 +10,7 @@ import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
 import { onAuthChange } from '@/lib/firebase';
 import { tell } from '@/lib/notice';
 import { Paper, StageWord } from './paper';
+import { PdfPages } from './pdf-pages';
 import { Consent, NoteBlock } from './consent';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
@@ -470,22 +471,26 @@ function RejectOffer({ token, view, name, onMail }: {
   );
 }
 
-/** Das Papier: A4-HTML, wie es hinausging; ein PDF oder Bild steht, wie es ist; sonst ein Knopf. */
+/** Das Papier: A4-HTML, wie es hinausging; ein PDF Seite für Seite, ein Bild, wie es ist; sonst ein Knopf. */
 function Body({ view }: { view: View }) {
+  const t = useT();
   if (view.html) return <Paper html={view.html} label={titleOf(view)} pdf={view.pdf_url} payable={!view.replaced} />;
   if (!view.url) return null;
+  if (view.mime === 'application/pdf') {
+    return (
+      <div className={css.wrap} style={{ marginTop: 32 }}>
+        <PdfPages url={assetUrl(view.url)} name={view.filename ?? view.art} label={titleOf(view)} />
+      </div>
+    );
+  }
   return (
     <div className={css.wrap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginTop: 32 }}>
-      {view.mime === 'application/pdf' && (
-        <iframe title={view.name} src={assetUrl(view.url)}
-          style={{ width: '100%', maxWidth: 880, aspectRatio: '210 / 297', border: '1px solid var(--border-1)', background: '#fff' }} />
-      )}
       {/^image\/(jpeg|png|webp|gif|svg\+xml|avif)$/.test(view.mime) && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={assetUrl(view.url)} alt={view.name} style={{ maxWidth: '100%', border: '1px solid var(--border-1)' }} />
       )}
-      <a className={`${css.btn} ${css.quiet}`} href={assetUrl(view.url)} target="_blank" rel="noreferrer">
-        {view.filename ?? 'Dokument'} öffnen
+      <a className={`${css.btn} ${css.quiet} ${css.pdfOpen}`} href={assetUrl(view.url)} target="_blank" rel="noreferrer">
+        <span>{t('{name} öffnen', { name: view.filename ?? view.art })}</span>
       </a>
     </div>
   );

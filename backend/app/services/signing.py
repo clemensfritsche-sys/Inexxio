@@ -116,7 +116,8 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
            and not _closed(db, doc, sigs, at) else [])
     return {"object_id": doc.object_id, "art": doc.art, "name": legal.name_of(doc) or doc.name,
             "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
-            "url": None if html else url, "pdf_url": paper_pdf.link(url, html), "filename": doc.filename,
+            **({"url": None, "filename": None} if html else documents.outside_file(db, doc)),
+            "pdf_url": paper_pdf.link(url, html),
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
             "actions": can, "hangs_at": at}
