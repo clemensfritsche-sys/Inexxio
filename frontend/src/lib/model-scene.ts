@@ -32,7 +32,8 @@ export async function mount(el: HTMLElement, colors: Colors,
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1e6);
   camera.up.set(0, 0, 1);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 2.2));
+  const sky = new THREE.HemisphereLight(0xffffff, 0x8a8f98, 2.2);
+  scene.add(sky);
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   scene.add(sun);
   const world = new THREE.Group();
@@ -103,15 +104,24 @@ export async function mount(el: HTMLElement, colors: Colors,
 
   return {
     body(b) {
-      const mat = new THREE.MeshStandardMaterial({ color: colors.body, metalness: 0.15, roughness: 0.75,
-        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      // Mit Farben mehr Licht von überall, sonst ist Weiss grau
+      if (b.some((m) => m.color)) { sky.groundColor.set(0xe0e3e8); sky.intensity = 2.6; }
+      // Je Farbe aus dem CAD EIN Material; ein Teil ohne Farbe bekommt die des Hauses
+      const mats = new Map<string, InstanceType<typeof THREE.MeshStandardMaterial>>();
+      const look = (c: Body[number]['color']) => {
+        const key = c?.join() ?? '';
+        const mat = mats.get(key) ?? new THREE.MeshStandardMaterial({ color: c ? new THREE.Color(...c) : colors.body,
+          metalness: 0.15, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+        mats.set(key, mat);
+        return mat;
+      };
       for (const m of b) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
         if (m.normal) g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3));
         g.setIndex(new THREE.BufferAttribute(m.index, 1));
         if (!m.normal) g.computeVertexNormals();
-        world.add(new THREE.Mesh(g, mat));
+        world.add(new THREE.Mesh(g, look(m.color)));
         world.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30),
           new THREE.LineBasicMaterial({ color: colors.edge })));
       }

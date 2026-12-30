@@ -75,7 +75,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   wird erst beim Senden; gezeichnet oder mit der **hinterlegten Unterschrift** der
   angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
-  ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
+  ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser, in den Farben aus dem CAD (ohne Farbe grau)
   (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:
   feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
   `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
