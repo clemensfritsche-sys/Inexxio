@@ -851,7 +851,7 @@ export interface paths {
          * Serve Attachment
          * @description Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
          *     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
-         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
+         *     Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``n`` setzt die Seite einer Mail (``documents.outside_file``). ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
         put?: never;
@@ -1360,7 +1360,7 @@ export interface paths {
         /**
          * Pay
          * @description **Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen
-         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
+         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, was beim Dienst bezahlt ist.
          */
         post: operations["pay_api_v1_public_document__token___nr__pay_post"];
         delete?: never;
@@ -1376,14 +1376,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Paid
-         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts
-         *     (``stripe_pay.returned``).
+         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; ist sie bezahlt
+         *     und noch nicht gebucht, wird sie gebucht (``stripe_pay.returned``).
          */
-        get: operations["paid_api_v1_public_document__token___nr__pay__session__get"];
-        put?: never;
-        post?: never;
+        post: operations["paid_api_v1_public_document__token___nr__pay__session__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4338,6 +4338,26 @@ export interface paths {
          * @description Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17).
          */
         post: operations["grip_piece_api_v1_erp_orders__object_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/pieces/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pieces
+         * @description Die neuen Stücke eines Auftrags anlegen, dessen Vorlage mit «Neue Stücke» beginnt und Geld vorher verlangt – einmal, erst nach Zusage bzw. Anzahlung (T2).
+         */
+        post: operations["make_pieces_api_v1_erp_orders__object_id__pieces_new_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14271,6 +14291,23 @@ export interface components {
             may_read: boolean;
         };
         /**
+         * MakeIn
+         * @description Die neuen Stücke eines Auftrags anlegen, der mit ihnen beginnt.
+         */
+        MakeIn: {
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke entstehen – er braucht eine freigegebene Fassung.
+             */
+            article: number;
+            /**
+             * Count
+             * @description Wie viele neue Stücke (1–500).
+             * @default 1
+             */
+            count: number;
+        };
+        /**
          * Mark
          * @description Was an einer Zeile vermerkt ist: «geändert», «nachgetragen», «durch …» – Einzelheiten
          *     im Hover.
@@ -15860,12 +15897,12 @@ export interface components {
             business?: boolean | null;
             /**
              * Article
-             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht).
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht); verlangt sie Geld vorher (Zusage oder Anzahlung), leer: dann entstehen sie erst danach.
              */
             article?: number | null;
             /**
              * Count
-             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht).
+             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht, ausser sie verlangt Geld vorher).
              */
             count?: number | null;
             /**
@@ -15998,7 +16035,7 @@ export interface components {
             rent_to?: string | null;
             /**
              * State
-             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             * @description Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft.
              */
             state?: string | null;
             /**
@@ -16617,7 +16654,7 @@ export interface components {
         PayOut: {
             /**
              * Client Secret
-             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.
+             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `elements`) – nur für das Zahlfeld im Browser.
              */
             client_secret: string;
             /**
@@ -19987,6 +20024,11 @@ export interface components {
         StepsOut: {
             /** Start */
             start: string;
+            /**
+             * May Make
+             * @default false
+             */
+            may_make: boolean;
             /** Steps */
             steps: components["schemas"]["OrderStepOut"][];
             /** Pieces */
@@ -20114,7 +20156,7 @@ export interface components {
             total: number;
             /**
              * State
-             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             * @description Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft.
              */
             state?: string | null;
             /**
@@ -24147,6 +24189,8 @@ export interface operations {
                 s?: string;
                 /** @description Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen. */
                 nr?: number | null;
+                /** @description Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer. */
+                n?: string;
                 /** @description Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments). */
                 pdf?: boolean;
             };
@@ -24995,7 +25039,7 @@ export interface operations {
             };
         };
     };
-    paid_api_v1_public_document__token___nr__pay__session__get: {
+    paid_api_v1_public_document__token___nr__pay__session__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -25879,7 +25923,10 @@ export interface operations {
     };
     create_api_v1_erp_messages_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal. */
+                proposal?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -30113,6 +30160,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pieces_api_v1_erp_orders__object_id__pieces_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeIn"];
             };
         };
         responses: {

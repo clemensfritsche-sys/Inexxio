@@ -91,7 +91,10 @@ export function NewOrder({ initial, proposal, onSaved }: {
     queryFn: ({ signal }) => api.inquiryDraft(inquiry!, { signal }), meta: { what: 'Anfrage' },
   });
   const start = chosen.data?.draft?.start as { pieces?: string } | undefined;
-  const makes = start?.pieces === 'new';
+  /** Verlangt die Vorlage Geld vorher (Zusage oder Anzahlung), entstehen neue Stücke erst danach, am Auftrag. */
+  const billing = String(chosen.data?.draft?.billing ?? '');
+  const later = start?.pieces === 'new' && (billing === 'offer' || billing === 'deposit');
+  const makes = start?.pieces === 'new' && !later;
   const takes = start?.pieces === 'existing';
   const from = start?.pieces === 'from';
   const removals = removalsOut(out);
@@ -181,6 +184,7 @@ export function NewOrder({ initial, proposal, onSaved }: {
                       onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
                   )}
                 </div>
+                {later && <Quiet>Die neuen Stücke entstehen erst nach der {billing === 'deposit' ? 'Anzahlung' : 'Zusage'}, am Auftrag mit «Stücke anlegen».</Quiet>}
                 {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}
               </Card>
               {lines.length > 0 && (

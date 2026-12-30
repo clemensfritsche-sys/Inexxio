@@ -16,6 +16,7 @@ und ``assert_seal`` prüft sie bei jedem Abruf.
 """
 
 import hashlib
+import hmac
 import io
 import secrets
 import threading
@@ -199,6 +200,21 @@ def public_url_of(token: str) -> str:
 def numbered(url: str, number: int) -> str:
     """Dieselbe Adresse, im Namen eines Dokuments (``routers/attachments``: ``nr``) – für den Dateinamen."""
     return f"{url}{'&' if '?' in url else '?'}nr={number}"
+
+
+def _name_mark(token: str) -> str:
+    return signed.fingerprint(f"name:{token}")[:16]
+
+
+def named(url: str, token: str) -> str:
+    """Dieselbe Adresse mit der Marke, dass die Datei draussen nach dem Dokument heisst (``routers/attachments``: ``n``).
+    Der Name selbst steht nicht darin: Adressen landen im Verlauf des Browsers und in Protokollen."""
+    return f"{url}{'&' if '?' in url else '?'}n={_name_mark(token)}"
+
+
+def may_name(mark: str, token: str) -> bool:
+    """Haben wir diese Marke ausgegeben? Wer nur den Schlüssel hat, erfährt den Namen des Dokuments nicht."""
+    return hmac.compare_digest(mark.encode(), _name_mark(token).encode())
 
 
 #: ►► **Die Adresse einer vertraulichen Datei** gilt zwei Abschnitte weit: 8 bis 16 Stunden – ein Arbeitstag mit

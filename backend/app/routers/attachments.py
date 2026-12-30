@@ -55,12 +55,13 @@ def serve_attachment(
     token: str,
     s: str = Query("", max_length=400, description="Die Signatur der Adresse – nur bei der Datei eines vertraulichen Dokuments."),
     nr: int | None = Query(None, description="Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."),
+    n: str = Query("", max_length=40, description="Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer."),
     pdf: bool = Query(False, description="Ein Papier aus unserer Vorlage (Rechnung, Offerte, AGB …) als PDF herunterladen (`pdf_url` des Dokuments)."),
     db: Session = DB,
 ):
     """Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur
     über die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die
-    Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``)."""
+    Datei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``n`` setzt die Seite einer Mail (``documents.outside_file``). ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``)."""
     att = attachments_svc.get_by_token(db, token)
     doc = docs_svc.of_file(db, att.id)
     closed = doc is not None and bool(access.closed(db, [doc]))
@@ -68,8 +69,12 @@ def serve_attachment(
         attachments_svc.assert_seal(s, att, doc.viewers)
     if pdf:
         return _as_pdf(db, doc, own_name=nr is not None and doc is not None and doc.object_id == nr, closed=closed)
-    name = docs_svc.download_name(doc, closed=closed) if doc is not None and doc.object_id == nr else None
+    said = None
+    if doc is not None and doc.object_id == nr:
+        said = docs_svc.download_name(doc, closed=closed)
+    elif doc is not None and attachments_svc.may_name(n, token):
+        said = docs_svc.outside_name(doc, closed=closed)
     return Response(content=attachments_svc.bytes_of(att), media_type=att.mime,
                     headers=attachments_svc.serve_headers(
                         att, public=not closed and docs_svc.is_public_file(db, att.id), closed=closed,
-                        filename=name))
+                        filename=said))

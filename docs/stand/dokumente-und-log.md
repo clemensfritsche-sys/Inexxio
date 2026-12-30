@@ -23,7 +23,7 @@
   (Bauplan L5).
 - **Welche Sorte Datei es ist, sagt ihr Inhalt** (`domain/file_text.sniff`), erst danach die Angabe des Absenders – beim Ablegen
   (`attachments.store_raw`) wie beim Öffnen eines Mail-Anhangs (`mailbox._file`). Danach richten sich Vorschau und Lesen der KI.
-- **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
+- **Am Server öffnet ein PDF nur `services/pdf`** (Ansehen im Browser: `docs/dokumente.md` «Ein fremdes PDF ansehen»; Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
   und Speichergrenze, ohne die Umgebung des Dienstes – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
   selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).
 - **Ein Papier als PDF macht nur `services/paper_pdf`** (Chromium als eigener Prozess, einer zur Zeit, ohne Netz und Skripte;

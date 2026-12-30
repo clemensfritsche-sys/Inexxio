@@ -10,7 +10,7 @@ import { t } from '../i18n/t.mjs';
 export const start = t('start', {
   title: '{{brand.name}}: Fahrmischer, Krane, Spezialmaschinen',
   description:
-    'Krane nach Mass und INEXXIO 365, Trommeltausch für Fahrmischer, Spezialmaschinen für den Bau – mit Funktionsgarantie. Aus {{address.home}}.',
+    'Neue Trommeln für Fahrmischer. Heukrane und Krane nach Mass, auch für schwierige Gebäude.',
 
   /** Bühne: Video (oder Foto), wenig Text. */
   hero: {

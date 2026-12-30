@@ -106,6 +106,9 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
   («Übersetzung. Massgebend ist Dokument Nr. …»), hängt an ihm (Regel 4), trägt keine Unterschriftsblöcke und ist nie offener als
   das Original (`lock_of`). Der Code zählt nach: jede Ziffernfolge so oft wie im Original, gleich viele Abschnitte, Absätze und
   Punkte; was abweicht, steht vor der Freigabe da (`differences`).
+- **Ein Papier unserer Vorlage als HTML-Datei** (U127, aus einem Vorschlag): der Entwurf zeigt es ganz, wie nach der Freigabe
+  (`document-draft.tsx`). Wo die Nummer hinkommt, steht bis dahin «Nr. folgt mit «Freigeben»» (`lib/draft-paper`, auch beim
+  Verfassen) – nur in der Anzeige, die Datei behält ihre Marke.
 - **Ein Pflichtfeld** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
@@ -162,8 +165,19 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
 
 **Beim Herunterladen aus dem ERP heisst die Datei nach dem Dokument**: «100000149 Rechnung Hydro AG.pdf» (Nummer, Art, Name;
 `documents.download_name`, gesetzt vom Server über `?nr=` in der Adresse, `documents.erp_url`). Ein vertrauliches heisst nur
-nach seiner Nummer. Über den Link nach aussen, auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
+nach seiner Nummer. **Auf der Seite einer Mail** (`/dokument`) heisst sie nach dem Dokument ohne unsere Nummer: «Rechnung Hydro
+AG.pdf», ein vertrauliches nur «Dokument.pdf» (`documents.outside_file`; in der Adresse steht nur eine Marke `?n=`, nie der Name,
+und wer nur den Schlüssel der Datei hat, erfährt ihn nicht). Auf der Website und im Konto behält sie ihren Namen. Die Datei selbst ändert
 sich nie (Prüfsumme); auf das Papier wird nichts gestempelt.
+
+## Ein fremdes PDF ansehen
+
+**Alle Seiten stehen untereinander, auf jedem Gerät** (U124, `components/beleg/pdf-pages`, gezeichnet von PDF.js, `lib/pdf-view`):
+auf `/dokument`, bei den Rechtstexten und im ERP am Handy und Tablet (`lib/use-touch`), weil der Browser des iPhones ein
+eingebettetes PDF nur mit der ersten Seite zeigt. Am Computer bleibt im ERP der Betrachter des Browsers (Zoom, Suchen, Kopieren).
+Der Knopf darüber öffnet immer die Datei selbst. Zuerst zehn Seiten, der Rest auf einen Tipp; im Speicher ist nur, was in der Nähe
+steht. Kommt die Datei nicht, steht ein Satz da; lässt sie sich nicht lesen (kaputt, Kennwort, Safari vor 16.4), ein Satz und der
+Rahmen des Browsers; eine einzelne kaputte Seite nimmt die übrigen nicht mit.
 
 ## Ein Papier als PDF
 
@@ -174,6 +188,10 @@ auf jedem Gerät dasselbe, für jedes Papier aus unserer Vorlage: Geldpapiere, V
 - **Dieselbe Adresse wie die Datei, dazu `pdf=1`** (`pdf_url` neben `html`): dasselbe Schloss, dieselbe Frist. Die
   Rechtstexte der Website: `GET /public/legal/{kind}/pdf`.
 - **Name**: aus dem ERP wie oben, nach aussen der Titel des Papiers in seiner Sprache («Rechnung 100000149.pdf»).
+- **Am Handy steht dasselbe Blatt, als Ganzes verkleinert** (`beleg/paper.Paper`, `lib/paper-fit`): der Rahmen ist nie schmaler als
+  826 px, was nicht passt, verkleinert `transform`. Nie `zoom` oder kleinere Schrift: Safari hält dabei 9 px Schrift, aber nicht den
+  Zeilenabstand. Es gilt auch für längst eingefrorene Papiere; das PDF berührt es nicht. Bis 860 px ist «Als PDF speichern» ein
+  Knopf mit Wort über dem Blatt, bei einer offenen Rechnung mit Zahlteil steht der Weg über die Banking-App darunter.
 - Chromium (Debian-Paket `chromium-headless-shell` im Image) als eigener Prozess: einer zur Zeit, höchstens vier warten, 20 s
   Zeitgrenze, ohne Netz, ohne Skripte, ohne die Umgebung des Dienstes. Scheitert es, sagt es ein Satz am Papier, und die
   Meldung geht an den Betrieb.

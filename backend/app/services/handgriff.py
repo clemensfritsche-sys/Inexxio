@@ -256,16 +256,19 @@ def _shows_all(op: Operation) -> bool:
     return not inner or op.method in ("PATCH", "PUT")
 
 
+def _goes_out(op: Operation, body: Any) -> bool:
+    """Eine E-Mail – sie geht nur aus der Eingabe hinaus; ein Kanal, den es nicht gibt, gilt als solche."""
+    channel = str(body.get("channel") or "") if isinstance(body, dict) else ""
+    return op.key == _MESSAGES and channel not in dc.CHANNELS
+
+
 def opens(op: Optional[Operation], body: Any) -> str:
     """►►► **Wo ein Vorschlag entschieden wird** – EINE Regel für Karte und «Übernehmen». ◄◄◄
     ``take``: die Karte zeigt alles (``_shows_all``), «Übernehmen» führt aus. ``draft``: die Maske bzw. die Eingabe
     öffnet ausgefüllt. ``form``: das Formular mit Vorschau am Datensatz."""
     if op is None:
         return "take"
-    if op.key == _MESSAGES:             # was hinausgeht, liest der Mensch in der Eingabe
-        channel = str(body.get("channel") or "") if isinstance(body, dict) else ""
-        return "take" if channel in dc.CHANNELS else "draft"
-    if op.key in _MASKS:
+    if op.key == _MESSAGES or op.key in _MASKS:     # jede Nachricht, auch Notiz und Anruf (U125): lesen, ändern, speichern
         return "draft"
     return "form" if op.form or not _shows_all(op) else "take"
 
@@ -999,7 +1002,7 @@ def run(db: Session, viewer: UserProfile, hid: int, rev: Optional[int] = None) -
         raise Conflict("Dieser Vorschlag wurde eben geändert. Bitte die Karte neu ansehen.", code="stale")
     op = operation_for(h.payload["method"], h.payload["path"])
     where = opens(op, h.payload.get("body"))
-    if op is not None and (op.in_draft or where == "form" or op.key == _MESSAGES and where == "draft"):
+    if op is not None and (op.in_draft or where == "form" or _goes_out(op, h.payload.get("body"))):
         # Befund 06.12.2026: ein verfasster Vertrag «übernommen» – die Route speichert nichts, es
         # entstand nichts und niemand sagte es. Er entsteht im Entwurf, mit «Freigeben».
         # Ebenso, was hinausgeht oder ein Papier stellt: der Mensch sieht es, bevor es geschieht.

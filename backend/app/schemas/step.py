@@ -390,6 +390,8 @@ class StepsOut(BaseModel):
     """►►► **Der Ablauf eines Auftrags** – je Schritt der Stand je Stück, die Aufgabe, das Protokoll, die Stunden. ◄◄◄"""
     #: Womit die Vorlage beginnt: ``none`` · ``new`` · ``existing``.
     start: str
+    #: Lassen sich jetzt neue Stücke anlegen (Start ``new``, das Geld vorher ist da, noch nie eines angelegt)?
+    may_make: bool = False
     steps: list[OrderStepOut]
     pieces: list[PieceUnitOut]
     #: Das 3D-Modell je Artikelfassung der Stücke – abgeleitet aus dem STEP-Abzug der Fassung.

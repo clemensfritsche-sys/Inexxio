@@ -45,6 +45,8 @@ const drawing = await picture(a.illo, 'Ratgeber', 1400);
   title={a.seoTitle}
   description={a.description}
   crumbs={[{ name: t('seiten', 'Ratgeber'), path: '/ratgeber' }, { name: a.seoTitle, path: a.path }]}
+  og="ratgeber"
+  ogAlt={t('seiten', 'Rotes Klemmbrett mit offenem Kranbuch und Messschieber, dahinter eine Unterflasche mit Haken als Zeichnung')}
   article={{ published: a.published, updated: a.updated }}
   jsonLd={[articleNode(siteUrl, { title: a.title, description: a.description, path: a.path, published: a.published, updated: a.updated, author: a.author, image: `${siteUrl}${drawing}` })]}
 >

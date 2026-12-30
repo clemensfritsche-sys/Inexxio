@@ -44,9 +44,9 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
-           einer offenen Rechnung setzt das Zahlfeld auf unsere Seite (Stripe.js erst beim Klick); gebucht wird nur durch den Webhook (checkout.session.completed,
-           signaturgeprüft, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
+Zahlung:   Stripe Checkout mit Elements (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
+           einer offenen Rechnung öffnet das Zahlblatt über der Rechnung (Stripe.js erst beim Klick); gebucht wird durch den Webhook (checkout.session.completed,
+           signaturgeprüft) oder bei der Rückkehr (Stand bei Stripe gelesen), beide über stripe_pay._book, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
            über payments.confirm (dieselbe Stelle wie «Bestätigung senden» im ERP); docs/stripe-setup.md). Schlüssel eingeschränkt (rk_…).
            «Mit Karte erstatten» im ERP (stripe_pay.card_refund: Refund API, Idempotency-Key je
            Dialog; money.refund_requested VOR dem Aufruf in eigener, sofort gespeicherter Sitzung, danach
@@ -67,6 +67,8 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
            ausgeliefert, geladen erst beim Scannen)
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
+PDF:       PDF.js (Paket pdfjs-dist, Apache-2.0, als /vendor/pdfjs-<Version>/ ausgeliefert): ein fremdes
+           PDF mit allen Seiten, geladen erst beim Öffnen
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
            Manager). services/onshape liest ein Teil (GET /erp/onshape) und holt seine
            STEP-Datei (POST /erp/articles/{nr}/step); am Artikel (E8): Teil wählen, «STEP holen»
@@ -112,7 +114,8 @@ MWST-Codes.
 - **Gebuchtes ändert sich nie**: korrigiert wird mit Gutschrift, Storno oder Gegenbuchung; ein ausgestelltes Papier ist
   eingefroren.
 - **Eine Schreibstelle**: jede Zahlung über `services/payments.record`, ein Geldereignis ohne Geldzeilen nur über
-  `journal.event`. Kartenzahlung und Kartenerstattung bucht nur der Webhook.
+  `journal.event`. Eine Kartenzahlung buchen Webhook und Rückkehr über dieselbe Funktion
+  (`stripe_pay._book`), eine Kartenerstattung nur der Webhook.
 - **Kein Papier entsteht von selbst**: jede Rechnung gibt ein Mensch frei; Papiere, die Geld fordern oder mindern, stellt nur
   «Büro» oder der Admin (`policy` `money.issue`).
 - **Der Steuercode folgt dem Ort der Leistung** (`domain/vat_place.decide`); was unklar ist, hält an. Soll:
@@ -134,7 +137,7 @@ Das eine Log für alles, die eine Ablage für jede Datei, die Vertraulichkeit.
   Schreiben. Geschwärzt wird nur über `log.redact`.
 - **Dieselbe Datei ist dasselbe Dokument**; angelegt wird es erst mit «Freigeben»; ein Pflichtfeld ist änderbar, nie leer.
 - **Das Schloss gilt überall** (`services/viewers`): ERP, Link, Verlauf, Suche, Aufgabe, KI.
-- Ein PDF öffnet nur `services/pdf`.
+- Am Server öffnet ein PDF nur `services/pdf`; im Browser zeichnet es `components/beleg/pdf-pages`.
 
 ### CRM, Kommunikation, Mail, Newsletter → `docs/stand/crm-und-mail.md`
 Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft und Person, Rundschreiben und Newsletter.

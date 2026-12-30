@@ -244,6 +244,10 @@ function checkHead(p) {
   for (const name of ['twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) {
     if (!new RegExp(`<meta name="${name}" content="[^"]+"`).test(p.html)) fail(p.path, `${name} fehlt`);
   }
+  // Genau ein Vorschaubild, für alle dasselbe – mit zweien wählt jede App selbst.
+  const og = [...p.html.matchAll(/<meta property="og:image" content="([^"]+)"/g)].map((m) => m[1]);
+  if (og.length > 1) fail(p.path, `${og.length} og:image statt genau einem`);
+  if (og[0] !== attr(/<meta name="twitter:image"[^>]*>/.exec(p.html)?.[0] ?? '', 'content')) fail(p.path, 'twitter:image ≠ og:image');
   // Sprachfassungen im Kopf: nur auf indexierten Seiten einer freigegebenen Sprache – und dann
   // nach denselben Regeln wie in der Sitemap (sich selbst, x-default, nur indexierte Adressen).
   const alt = [...p.html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"[^>]*>/g)].map((m) => [m[1], decode(m[2])]);

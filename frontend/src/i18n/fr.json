@@ -314,8 +314,6 @@
   "Die Zahlung ist nicht abgeschlossen.": "Le paiement n’est pas terminé.",
   "Der Stand der Zahlung lässt sich gerade nicht lesen. Bitte laden Sie die Seite in einem Moment neu.": "L’état du paiement ne peut pas être lu pour le moment. Veuillez recharger la page dans un instant.",
   "Das Zahlfeld lässt sich gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.": "Le formulaire de paiement ne peut pas être chargé pour le moment. Veuillez réessayer dans un instant.",
-  "Zahlfeld": "Formulaire de paiement",
-  "Mit Karte bezahlen: {betrag}": "Payer par carte : {betrag}",
   "Diese Offerte ist ersetzt durch die Offerte {neu}.": "Cette offre a été remplacée par l’offre {neu}.",
   "Diese Offerte ist durch eine neuere ersetzt.": "Cette offre a été remplacée par une plus récente.",
   "Diese Offerte ist am {tag} abgelaufen.": "Cette offre a expiré le {tag}.",
@@ -351,5 +349,17 @@
   "Der Text lässt sich gerade nicht laden.": "Le texte ne peut pas être chargé pour le moment.",
   "Bitte laden Sie die Seite in einem Moment neu.": "Veuillez recharger la page dans un instant.",
   "Als PDF speichern": "Enregistrer en PDF",
-  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Le PDF ne peut pas être créé pour le moment. Veuillez recharger la page et réessayer."
+  "Das PDF lässt sich gerade nicht erstellen. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.": "Le PDF ne peut pas être créé pour le moment. Veuillez recharger la page et réessayer.",
+  "{name} öffnen": "Ouvrir {name}",
+  "Seite {n} von {total}": "Page {n} sur {total}",
+  "Alle {total} Seiten zeigen": "Afficher les {total} pages",
+  "Das PDF lässt sich gerade nicht laden. Bitte laden Sie die Seite neu.": "Le PDF ne peut pas être chargé pour le moment. Veuillez recharger la page.",
+  "Das PDF lässt sich hier vielleicht nicht ganz anzeigen. Bitte öffnen Sie es mit dem Knopf.": "Le PDF ne s’affiche peut-être pas en entier ici. Veuillez l’ouvrir avec le bouton.",
+  "Seite {n} lässt sich hier nicht zeigen. Bitte öffnen Sie das PDF mit dem Knopf.": "La page {n} ne peut pas être affichée ici. Veuillez ouvrir le PDF avec le bouton.",
+  "Mit der Banking-App bezahlen: PDF speichern und dort hochladen oder teilen.": "Payer avec l’app bancaire : enregistrez le PDF, puis importez-le ou partagez-le dans l’app.",
+  "Mit Karte bezahlen": "Payer par carte",
+  "{betrag} bezahlen": "Payer {betrag}",
+  "Wird bezahlt …": "Paiement en cours…",
+  "Sicher bezahlt über Stripe. INEXXIO sieht Ihre Kartennummer nie.": "Paiement sécurisé par Stripe. INEXXIO ne voit jamais votre numéro de carte.",
+  "oder": "ou"
 }

@@ -121,7 +121,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
   // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
-  ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
+  ['erp/messages', ['people', 'todo', 'talks', 'order', 'documents', 'documentsOf', ...LOGGED]],
   ['erp/time', ['todo', 'time', 'pay', 'order', 'now', ...LOGGED]],
   // E10a: Nehmen und Loslassen ändern «Jetzt», wer am Schritt dran ist und die Stunden am Auftrag.
   ['erp/tasks', ['todo', 'now', 'order', 'time']],

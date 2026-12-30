@@ -76,10 +76,15 @@ export function documentStatus(d: { status: string }): StatusCfg {
 }
 
 /** **Ein Auftrag zeigt nur, was vom Laufen abweicht**: fertig (Rechnung oder Zahlung offen), abgeschlossen,
- *  storniert – der Server leitet es ab (`services/order_status`), das Wort steht im Katalog. */
+ *  storniert, oder erst angefragt (ohne Zusage) – der Server leitet es ab (`services/order_status`), das Wort steht im Katalog. */
 export function orderStatus(o: Pick<Order, 'state'>): StatusCfg | null {
   const s = ORDER_STATE_CATALOG.find((x) => x.value === o.state);
   return s ? { label: s.label, ...TONE[s.tone] } : null;
+}
+
+/** Ist der Auftrag zu Ende – fertig oder storniert? «Angefragt» wartet erst auf die Zusage. */
+export function orderEnded(o: Pick<Order, 'state'>): boolean {
+  return !!o.state && o.state !== 'angefragt';
 }
 
 const NO_VERSION: StatusCfg = { label: `Ohne ${WORDS.version}`, ...TONE.pending, icon: Clock };

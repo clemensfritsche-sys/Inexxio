@@ -29,12 +29,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/fahrzeugtechnik/trommeltausch');
+const titelAlt = t('seiten', 'Fahrgestell als Konstruktionszeichnung, eine neue rote Trommel schwebt am Kranhaken darüber');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og={page.area} jsonLd={nodes}>
+<Base title={page.title} description={page.description} og="trommeltausch" ogAlt={titelAlt} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Trommeltausch')}
     image={titel}
-    alt={t('seiten', 'Fahrgestell als Konstruktionszeichnung, eine neue rote Trommel schwebt am Kranhaken darüber')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

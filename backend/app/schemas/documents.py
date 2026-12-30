@@ -369,7 +369,7 @@ class PayIn(BaseModel):
 class PayOut(BaseModel):
     """Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein."""
     client_secret: str = Field(description="Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, "
-                                           "`ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.")
+                                           "`ui_mode` `elements`) – nur für das Zahlfeld im Browser.")
     publishable_key: str = Field(description="Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, "
                                              "steht im Browser jeder Bezahlseite).")
 

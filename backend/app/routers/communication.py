@@ -16,7 +16,7 @@ from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MailLetterOut, MailPreview, MessageHit, MessageIn, MessageOut,
                                      DismissIn, LatestOut, MailWriteIn, MailWriteOut, OpenIn, ViewersIn)
 from ..services import communication as svc
-from ..services import mail_layout, mail_write, mailbox, message_search, portrait
+from ..services import handgriff, mail_layout, mail_write, mailbox, message_search, portrait
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -182,10 +182,13 @@ def attachment(message_id: int, index: int, db: Session = DB,
 @router.post("", response_model=MessageOut)
 def create(
     data: MessageIn,
+    proposal: Optional[int] = Query(None, description="Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal."),
     db: Session = DB,
     user: UserProfile = Depends(require_employee),
 ):
     """Eine Nachricht anlegen – Mail, Rundschreiben, Newsletter, Anruf, intern, Notiz oder Erinnerung; eine Mail geht nach dem Speichern hinaus."""
+    if proposal is not None:        # zuerst: ist er schon erledigt, entsteht keine zweite Nachricht
+        handgriff.settle(db, user, proposal, None)
     msg = svc.create(db, data, user)
     db.flush()
     return next(m for m in svc.load(db, [msg.id], user))

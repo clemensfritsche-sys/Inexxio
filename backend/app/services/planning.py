@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import planning as dp
-from ..domain import policy
+from ..domain import order_states, policy
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
 from ..models import Order, StepDate, UserProfile
@@ -192,7 +192,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     from . import order_status
     states = order_status.of(db, late)
     for o in late:
-        if states[o.id] is None:
+        if not order_states.ended(states[o.id]):
             out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
                                   competence=competences.BUERO, since=tasks.start_of(o.due),
                                   timing=Timing(due=o.due, start=o.due)))
@@ -200,10 +200,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 
 def closed(db: Session, order: Order) -> bool:
-    """►► **Ist der Auftrag zu Ende?** – er hat einen Zustand (``order_status.of``): storniert, oder die Arbeit ist fertig
+    """►► **Ist der Auftrag zu Ende?** – sein Zustand (``order_status.of``) ist ein Ende: storniert, oder die Arbeit ist fertig
     (R41) – auch wenn Rechnung oder Zahlung noch offen sind. ◄◄"""
     from . import order_status
-    return order_status.of(db, [order])[order.id] is not None
+    return order_states.ended(order_status.of(db, [order])[order.id])
 
 
 tasks.source(lambda db, staff, now: _tasks(db))

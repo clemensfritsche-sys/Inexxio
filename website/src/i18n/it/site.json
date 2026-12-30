@@ -3,8 +3,7 @@
   "Nicht zu verwechseln mit inexio (Telekommunikation, Deutschland).": "Da non confondere con inexio (telecomunicazioni, Germania).",
   "Fahrzeugtechnik, Krantechnik und Speziallösungen aus Tuttwil-Wängi TG: Krane nach Mass, Kranservice mit INEXXIO 365 und Heukrananlagen, Trommeltausch und Verschleissteile für Fahrmischer, Spezialmaschinen nach Mass für die Baustelle. Seit {{history.founded}}.": "Tecnica veicoli, tecnica di sollevamento e soluzioni speciali da Tuttwil-Wängi TG: gru su misura, servizio gru con INEXXIO 365 e impianti gru per fieno, sostituzione del tamburo e parti di usura per autobetoniere, macchine speciali su misura per il cantiere. Dal {{history.founded}}.",
   "Fahrmischer, Krane und Spezialmaschinen mit Funktionsgarantie. Ihr Problem. Unsere Lösung.": "Autobetoniere, gru e macchine speciali con garanzia di buon funzionamento. Il Suo problema. La nostra soluzione.",
-  "Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität": "Gru, autobetoniere e macchine speciali. La nostra parola vale.",
-  "{{address.home}} | seit {{history.founded}}": "{{address.home}} | dal {{history.founded}}",
+  "{{brand.name}}, Kranbau, Fahrzeugbau, Service: Fahrmischer, Heukran und Greiferzange": "{{brand.name}}, costruzione di gru, costruzione di veicoli, assistenza: autobetoniera, gru per fieno e benna",
   "Heiri Steiner gründet seinen Reparaturbetrieb in Tuttwil-Wängi und macht sich selbstständig.": "Heiri Steiner fonda la sua azienda di riparazioni a Tuttwil-Wängi e si mette in proprio.",
   "Die erste eigene Krananlage entsteht – für Landwirtschaft und Industrie, vorwiegend Sonderanfertigungen.": "Nasce la prima gru di nostra costruzione – per l'agricoltura e l'industria, soprattutto realizzazioni su misura.",
   "über 40 Jahren": "oltre 40 anni",
@@ -24,7 +23,6 @@
   "Fahrzeugtechnik": "Veicoli",
   "Alle Leistungen Fahrzeugtechnik": "Tutte le prestazioni veicoli",
   "Trommeltausch und Verschleissteile für Fahrmischer.": "Sostituzione del tamburo e parti di usura per autobetoniere.",
-  "Neue Trommel statt neuer Fahrmischer.": "Un tamburo nuovo invece di una nuova autobetoniera.",
   "Betonwerke, Bau- und Transportunternehmen mit eigenen Fahrmischern.": "Centrali di betonaggio, imprese edili e di trasporto con autobetoniere proprie.",
   "Trommeltausch": "Sostituzione del tamburo",
   "Neue Trommel auf das bestehende Fahrgestell": "Tamburo nuovo sul telaio esistente",
@@ -34,7 +32,6 @@
   "Krantechnik": "Gru",
   "Alle Leistungen Krantechnik": "Tutte le prestazioni gru",
   "Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.": "Gru su misura, anche attorno agli angoli e su pendenze. Servizio gru e impianti gru per fieno.",
-  "Ihr Kran bleibt einsatzbereit. Darum kümmern wir uns.": "La Sua gru resta pronta all'uso. Ce ne occupiamo noi.",
   "Recycling und Entsorgung, Sägewerke und Holzhandel, Stahlhandel und Metallbau, Betonwerke, Häfen und Clubs.": "Riciclaggio e smaltimento, segherie e commercio di legname, commercio di acciaio e costruzioni metalliche, centrali di betonaggio, porti e club.",
   "Auch um Ecken, über Steigungen und Versätze": "Anche attorno agli angoli, su pendenze e dislivelli",
   "Auch für schwierige Gebäude – selbst gebaut seit {{history.cranesSince}}.": "Anche per edifici difficili – costruite da noi dal {{history.cranesSince}}.",
@@ -47,7 +44,6 @@
   "Speziallösungen": "Soluzioni speciali",
   "Spezialmaschinen, Anbauten und Vorrichtungen nach Mass – für Krane, Fahrzeuge und Baumaschinen.": "Macchine speciali, attrezzature e dispositivi su misura – per gru, veicoli e macchine edili.",
   "Was kein Hersteller liefert, bauen wir – für Krane, Fahrzeuge und Baumaschinen.": "Ciò che nessun produttore fornisce, lo costruiamo noi – per gru, veicoli e macchine edili.",
-  "Ihre Aufgabe. Unsere Lösung.": "Il Suo compito. La nostra soluzione.",
   "Bauunternehmen und Spezialtiefbau mit eigener Geräteflotte, Vermieter und Händler von Baugeräten – und alle, deren Aufgabe kein Hersteller löst.": "Imprese edili e di fondazioni speciali con un proprio parco macchine, noleggiatori e rivenditori di macchine edili – e tutti coloro il cui compito nessun produttore risolve.",
   "Service": "Servizio",
   "Einstieg nach Anliegen – wenn etwas still steht, geprüft oder repariert werden muss.": "Accesso secondo la Sua esigenza – quando qualcosa è fermo, va controllato o riparato.",
@@ -88,5 +84,6 @@
   "Spezialmaschinenbau": "costruzione di macchine speciali",
   "Anbaugeräte für Baumaschinen": "attrezzature per macchine edili",
   "Baumaschinen": "macchine edili",
-  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Controllo stagionale: faccia controllare ora la Sua gru per fieno, così funziona già al primo taglio."
+  "Saison-Check: Lassen Sie Ihren Heukran jetzt prüfen, damit er beim ersten Schnitt läuft.": "Controllo stagionale: faccia controllare ora la Sua gru per fieno, così funziona già al primo taglio.",
+  "Neue Trommel statt neuer Fahrmischer.": "Un tamburo nuovo invece di una nuova autobetoniera."
 }

@@ -93,6 +93,12 @@ class GripIn(BaseModel):
         "Pflicht, wenn das Stück gesperrt ist – wer es greift, hebt die Sperre damit auf (R17)."))
 
 
+class MakeIn(BaseModel):
+    """Die neuen Stücke eines Auftrags anlegen, der mit ihnen beginnt."""
+    article: int = Field(description=f"{_NR} des Artikels, dessen Stücke entstehen – er braucht eine freigegebene Fassung.")
+    count: int = Field(1, ge=1, le=500, description="Wie viele neue Stücke (1–500).")
+
+
 # ─── Heraus ────────────────────────────────────────────────────────────────────────────────────────
 
 class PieceRow(BaseModel):

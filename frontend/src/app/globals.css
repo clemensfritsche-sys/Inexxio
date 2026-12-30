@@ -1242,14 +1242,6 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 @media (hover: none) { .erp-hg-btn { height: 44px; } }
 /* Im Entwurf: woher er kommt, und der Ausweg daneben. */
 .erp-hg-origin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--fg-3); }
-/* Die Zeile für eine Notiz unter dem Verlauf (`note-line`): ein Feld, das mit dem Text wächst, der Knopf erst mit Text. */
-.erp-note { margin: 0; }
-.erp-note-field { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 14px 16px; border-radius: var(--r); background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--field-line-empty); }
-.erp-note-field:not(:has(textarea:placeholder-shown)) { box-shadow: inset 0 0 0 1px var(--field-line); }
-.erp-note-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--fg-1) !important; }
-.erp-note-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 240px; padding: 0; border: 0; outline: 0; resize: none; background: transparent; font: 400 14px/24px var(--font-body); color: var(--fg-1); field-sizing: content; }
-.erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
-@media (hover: none) { .erp-note-field button { min-height: 44px; margin: -10px 0; padding: 0 8px; } .erp-note-field textarea { font-size: 16px; } }
 /* Fundstellen in Nachrichten und Notizen (`feed-panel.MessageHits`). */
 .erp-hit { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1); text-align: left; cursor: pointer; }
 .erp-hit:hover { background: var(--bg-2); }

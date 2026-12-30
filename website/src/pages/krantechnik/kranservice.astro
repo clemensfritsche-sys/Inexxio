@@ -30,12 +30,13 @@ const nodes = [
   faqPage(page.faq),
 ];
 const titel = pageTitle('/krantechnik/kranservice');
+const titelAlt = t('seiten', 'Halle mit Brückenkran als Konstruktionszeichnung, davor ein rotes Hubwerk mit Haken und ein offener roter Werkzeugkoffer');
 ---
-<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og={page.area} jsonLd={nodes}>
+<Base title={page.title} description={page.description} crumbs={[{ name: area.label, path: area.href }, { name: page.crumb, path: page.path }]} og="kranservice" ogAlt={titelAlt} jsonLd={nodes}>
   <StageHero
     word={t('seiten', 'Kranservice')}
     image={titel}
-    alt={t('seiten', 'Halle mit Brückenkran als Konstruktionszeichnung, davor ein rotes Hubwerk mit Haken und ein offener roter Werkzeugkoffer')}
+    alt={titelAlt}
     title={page.hero.h1}
     lead={page.hero.lead}
     primary={page.hero.primary}

@@ -2107,7 +2107,7 @@
           "attachments"
         ],
         "summary": "Serve Attachment",
-        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).",
+        "description": "Eine abgelegte Datei ausliefern – über ihren unerratbaren Schlüssel, die eines vertraulichen Dokuments nur\nüber die befristete Adresse, die das Dokument ausgibt. ``nr`` setzt das ERP (``documents.erp_url``): gehört die\nDatei zu diesem Dokument, trägt sie seinen Namen; jede andere Nummer ändert nichts. ``n`` setzt die Seite einer Mail (``documents.outside_file``). ``pdf``: dasselbe Papier mit seinen Unterschriften als PDF (``services/paper_pdf``).",
         "operationId": "serve_attachment_api_v1_attachments__token__get",
         "parameters": [
           {
@@ -2149,6 +2149,19 @@
               "title": "Nr"
             },
             "description": "Objektnummer des Dokuments, zu dem die Datei gehört – danach heisst sie beim Herunterladen."
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer.",
+              "default": "",
+              "title": "N"
+            },
+            "description": "Die Marke der Seite einer Mail: die Datei heisst nach dem Dokument, ohne unsere Nummer."
           },
           {
             "name": "pdf",
@@ -3487,7 +3500,7 @@
           "public"
         ],
         "summary": "Pay",
-        "description": "**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen\nBetrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
+        "description": "**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen\nBetrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, was beim Dienst bezahlt ist.",
         "operationId": "pay_api_v1_public_document__token___nr__pay_post",
         "security": [
           {
@@ -3556,13 +3569,13 @@
       }
     },
     "/api/v1/public/document/{token}/{nr}/pay/{session}": {
-      "get": {
+      "post": {
         "tags": [
           "public"
         ],
         "summary": "Paid",
-        "description": "**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts\n(``stripe_pay.returned``).",
-        "operationId": "paid_api_v1_public_document__token___nr__pay__session__get",
+        "description": "**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; ist sie bezahlt\nund noch nicht gebucht, wird sie gebucht (``stripe_pay.returned``).",
+        "operationId": "paid_api_v1_public_document__token___nr__pay__session__post",
         "security": [
           {
             "HTTPBearer": []
@@ -5175,15 +5188,40 @@
         "summary": "Create",
         "description": "Eine Nachricht anlegen – Mail, Rundschreiben, Newsletter, Anruf, intern, Notiz oder Erinnerung; eine Mail geht nach dem Speichern hinaus.",
         "operationId": "create_api_v1_erp_messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal.",
+              "title": "Proposal"
+            },
+            "description": "Der Vorschlag, aus dem sie kommt – mit ihr erledigt, genau einmal."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MessageIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -5206,12 +5244,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/erp/messages/write": {
@@ -12327,6 +12360,68 @@
                     "$ref": "#/components/schemas/PieceRow"
                   },
                   "title": "Response Grip Piece Api V1 Erp Orders  Object Id  Pieces Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/pieces/new": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Make Pieces",
+        "description": "Die neuen Stücke eines Auftrags anlegen, dessen Vorlage mit «Neue Stücke» beginnt und Geld vorher verlangt – einmal, erst nach Zusage bzw. Anzahlung (T2).",
+        "operationId": "make_pieces_api_v1_erp_orders__object_id__pieces_new_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceRow"
+                  },
+                  "title": "Response Make Pieces Api V1 Erp Orders  Object Id  Pieces New Post"
                 }
               }
             }
@@ -36257,6 +36352,29 @@
         "title": "MailboxOut",
         "description": "Ein Postfach – das einer eigenen Gesellschaft oder das eigene des Betrachters."
       },
+      "MakeIn": {
+        "properties": {
+          "article": {
+            "type": "integer",
+            "title": "Article",
+            "description": "Objektnummer (9-stellig) des Artikels, dessen Stücke entstehen – er braucht eine freigegebene Fassung."
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "description": "Wie viele neue Stücke (1–500).",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "article"
+        ],
+        "title": "MakeIn",
+        "description": "Die neuen Stücke eines Auftrags anlegen, der mit ihnen beginnt."
+      },
       "Mark": {
         "properties": {
           "kind": {
@@ -39365,7 +39483,7 @@
               }
             ],
             "title": "Article",
-            "description": "Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht)."
+            "description": "Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht); verlangt sie Geld vorher (Zusage oder Anzahlung), leer: dann entstehen sie erst danach."
           },
           "count": {
             "anyOf": [
@@ -39379,7 +39497,7 @@
               }
             ],
             "title": "Count",
-            "description": "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."
+            "description": "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht, ausser sie verlangt Geld vorher)."
           },
           "piece": {
             "anyOf": [
@@ -39694,7 +39812,7 @@
               }
             ],
             "title": "State",
-            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
+            "description": "Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft."
           },
           "created_at": {
             "type": "string",
@@ -40872,7 +40990,7 @@
           "client_secret": {
             "type": "string",
             "title": "Client Secret",
-            "description": "Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser."
+            "description": "Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `elements`) – nur für das Zahlfeld im Browser."
           },
           "publishable_key": {
             "type": "string",
@@ -48177,6 +48295,11 @@
             "type": "string",
             "title": "Start"
           },
+          "may_make": {
+            "type": "boolean",
+            "title": "May Make",
+            "default": false
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/OrderStepOut"
@@ -48433,7 +48556,7 @@
               }
             ],
             "title": "State",
-            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
+            "description": "Der Zustand: 'angefragt' = Angefragt, 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft."
           },
           "due": {
             "anyOf": [

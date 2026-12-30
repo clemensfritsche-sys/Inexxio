@@ -4,7 +4,7 @@ jede Mail mit Dokumenten: wer den Link hat, sieht ihre offenen Dokumente – ein
 um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail_link.acting``):
 unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; eine offene Rechnung **online mit
 Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → das Zahlfeld auf der Seite, ``…/pay/{session}``
-der Stand nach der Rückkehr; gebucht wird erst durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht;
+der Stand nach der Rückkehr; gebucht wird durch den Webhook oder die Rückkehr, je nachdem, was zuerst kommt); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht;
 angemeldetes Personal nie für die Kundschaft, ``offers.link_problem``) und den Vertrag **widerrufen**, wo das Gesetz es
 verlangt (``services/withdrawal``). Ist keins mehr
 da: 410 mit einem Satz."""
@@ -108,7 +108,7 @@ def decline(token: str, nr: int, data: DeclineIn, db: Session = DB,
 def pay(token: str, nr: int, data: Optional[PayIn] = None, db: Session = DB,
         login: Optional[UserProfile] = LOGIN):
     """**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen
-    Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet."""
+    Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, was beim Dienst bezahlt ist."""
     seen = _Seen(db, token, login)
     lang = (data.lang if data else None) or "de"
     out = stripe_pay.checkout(db, seen.doc(nr), back=mail_link.url(token, lang), lang=lang)
@@ -116,12 +116,12 @@ def pay(token: str, nr: int, data: Optional[PayIn] = None, db: Session = DB,
     return out
 
 
-@router.get("/{token}/{nr}/pay/{session}", response_model=PayStateOut, dependencies=[public("link")])
+@router.post("/{token}/{nr}/pay/{session}", response_model=PayStateOut, dependencies=[public("link")])
 def paid(token: str, nr: int, session: str, db: Session = DB, login: Optional[UserProfile] = LOGIN):
-    """**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts
-    (``stripe_pay.returned``)."""
+    """**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; ist sie bezahlt
+    und noch nicht gebucht, wird sie gebucht (``stripe_pay.returned``)."""
     seen = _Seen(db, token, login)
-    return {"state": stripe_pay.returned(seen.doc(nr), session)}
+    return {"state": stripe_pay.returned(db, seen.doc(nr), session)}
 
 
 @router.post("/{token}/{nr}/accept", response_model=PublicMail, dependencies=[public("link")])

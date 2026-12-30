@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import currency as cur
-from ..domain import countries, gates, money, policy, tongue
+from ..domain import countries, gates, incoterms, money, policy, tongue
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Forbidden, Invalid
 from ..domain.tongue import say
@@ -118,11 +118,14 @@ def deposit_pair(offer: Offer) -> tuple[Optional[int], Optional[Decimal]]:
 
 
 def fingerprint_of(db: Session, voucher: Voucher,
-                   deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None, *, before: bool = False) -> str:
+                   deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None, *, before: bool = False,
+                   delivery: bool = True) -> str:
     """Der Fingerabdruck des Belegs, wie er jetzt ist: Positionen, Eigentumswahl, Zahlungsfrist, die
     Anschrift der Partei, wie sie aufs Papier kommt (``money.addressee``), und die Steuercodes mit ihrem
     Satz von heute – dazu die Anzahlung der Offerte (``deposit``, D4) und die Wiederholung (E15). ``before`` ist
-    die Form bis zum 22.12.2026: ihr fehlte wie dem Papier die erste Zeile der Anschrift (``same``)."""
+    die Form bis zum 22.12.2026: ihr fehlte wie dem Papier die erste Zeile der Anschrift; ohne ``delivery`` die bis zum
+    29.12.2026: ihr fehlte wie dem Papier die Lieferbedingung (``same``). In der neuen Form steht sie immer, auch leer –
+    sonst liesse sich nach der Offerte still eine setzen."""
     from . import loops, payments
     rows = beleg.lines_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
@@ -135,7 +138,9 @@ def fingerprint_of(db: Session, voucher: Voucher,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
         to=[*(_CODES.get(x, x) for x in to), bill.get("uid") or ""],
-        codes=payments.positions(db, voucher, clock.today()), deposit=deposit, loop=loop)
+        codes=payments.positions(db, voucher, clock.today()), deposit=deposit, loop=loop,
+        delivery=(incoterms.sentence(voucher.incoterm, voucher.incoterm_place) or "")
+        if delivery and not before else None)
 
 
 #: Die Marke der neuen Form im Fingerabdruck: so ist ein neuer nie gleich einem alten.
@@ -146,10 +151,11 @@ _CODES = {name: code for code, name in countries.NAMES.items()}
 
 def same(db: Session, offer: Offer, voucher: Voucher) -> bool:
     """►► **Ist der Beleg noch, wie ihn die Offerte zeigt?** – auch für eine Offerte, die vor der Korrektur der
-    Anschrift hinausging: sie gilt weiter, solange sich an dem, was auf ihr steht, nichts änderte. ◄◄"""
+    Anschrift oder ohne die Lieferbedingung hinausging: sie gilt weiter, solange sich an dem, was auf ihr steht, nichts
+    änderte. ◄◄"""
     pair = deposit_pair(offer)
-    return offer.fingerprint == fingerprint_of(db, voucher, pair) \
-        or offer.fingerprint == fingerprint_of(db, voucher, pair, before=True)
+    return any(offer.fingerprint == fingerprint_of(db, voucher, pair, **form)
+               for form in ({}, {"delivery": False}, {"before": True}))
 
 
 def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:
@@ -306,6 +312,9 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
     facts = [(say("Gültig bis"), clock.day(d.valid_until)), (say("Zahlungsbedingung"), _terms(d))]
+    term = incoterms.sentence(d.voucher.incoterm, d.voucher.incoterm_place)
+    if term:
+        facts.append((say(incoterms.LABEL), term))
     again = loops.words(db, d.order)
     if again:
         facts.append((say("Wiederholung"), again))

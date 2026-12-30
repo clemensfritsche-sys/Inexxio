@@ -38,7 +38,8 @@ Nummer oder Titel zuerst: ein Referenzfeld zeigt nur acht Aufträge.
 - **Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
   Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
   <Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
-  dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>».
+  dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>». Die Preisspalten heissen
+  «Einzelpreis» und «Gesamtpreis», die Währung steht beim Total (nur die Proforma trägt eigene Köpfe mit Währung).
 - **Jede Rechnung heisst gross «Rechnung»** (auch Anzahlungs-, Teil- und Schlussrechnung), ihre Art steht als fette
   erste Zeile (`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt wird mit
   einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»;
@@ -78,8 +79,11 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - **Der Entwurf einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen»
   (`lib/version-draft`); kam inzwischen eine Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026
   gilt mit dem alten Fingerabdruck weiter (`offers.same`).
+- **Die Lieferbedingung steht auf der Offerte** (U126), mit Ort, wie auf der Rechnung, und in ihrem Fingerabdruck: wer sie danach
+  setzt oder ändert, stellt eine neue. Eine Offerte ohne sie (bis 29.12.2026) gilt weiter, bis sich ändert, was auf ihr steht.
 - **Geld und Auftrag, Einzelheiten:** Der Auftrag trägt seinen Zustand aus EINER Ableitung (`services/order_status`,
-  `domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen.
+  `domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen, dazu **«Angefragt»**, solange die Zusage zu seiner Offerte
+  fehlt. «Angefragt» ist kein Ende (`order_states.ended`; Browser `orderEnded`).
 - **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`, `services/withdrawal`, Migration 247): Privatpersonen mit
   Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
   bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene
@@ -129,8 +133,12 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   gutgeschriebene Anzahlung oder Teilrechnung, je samt ihren Gutschriften. Nach dem Ersetzen lässt sich ein Zuviel darum behalten wie vorher,
   und Geld nach der gutgeschriebenen Anzahlung ist wieder eine Vorauszahlung mit Quittung. War die Anzahlung bezahlt oder ist der Auftrag
   storniert, zählt sie weiter: das Geld gehört dann der Partei.
-- **Das Zahlfeld** gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
+- **Das Zahlblatt** liegt über der Rechnung (`beleg/pay-sheet`, Stripe Elements): Apple Pay, Google Pay, Karte, TWINT mit den Zeichen der
+  Anbieter. Karte und Apple Pay bleiben auf der Seite, TWINT wechselt in die App und kommt zurück. Es gilt 30 Minuten (`stripe_pay.OPEN_SECONDS`, eine Minute Luft); ein neues schliesst das zuletzt geöffnete
   derselben Rechnung.
+- **Bezahlt wird gebucht, sobald wir es wissen**: durch den Webhook oder bei der Rückkehr des Kunden
+  (`POST …/pay/{session}`, `stripe_pay.returned`, gelesen bei Stripe, nie aus dem Browser), beide über `_book`; wer als Zweiter
+  kommt, findet die Zahlung (`known`). Der Bezahlknopf braucht alle drei Schlüssel, auch den des Webhooks.
 - **Karte ohne Antwort**: bricht die Verbindung beim Erstatten ab, bleibt die Erstattung ausgelöst; derselbe Dialog fragt mit demselben
   Schlüssel noch einmal, ein neuer sieht zuerst beim Dienst nach (`stripe_pay._settle_unsure`). Der Webhook antwortet 500 nur für unser Geld,
   das sich (noch) nicht buchen liess (`UNBOOKED`) – dann stellt der Dienst noch einmal zu.

@@ -156,7 +156,7 @@ def undone_ids(events: Iterable[MoneyEvent]) -> set[int]:
 
 def _may(actor: Optional[UserProfile], source: str) -> None:
     """Wer bucht: eine Person mit «Büro» oder der Admin (``money.payment``); ohne Person nur der
-    Zahlungsdienst (Webhook)."""
+    Zahlungsdienst (``stripe_pay``)."""
     if source not in SOURCES:
         raise Invalid(f"«{source}» ist keine Quelle einer Zahlung. Möglich: {', '.join(SOURCES)}.")
     if actor is None:

@@ -71,9 +71,9 @@ export function missingOf(h: Handgriff): string {
 }
 
 /** ►► **Wo er entschieden wird**: `take` an der Karte · `draft` im Entwurf bzw. in der Eingabe · `form` im Formular am
- *  Datensatz. **Eine E-Mail nie an der Karte**. ◄◄ */
+ *  Datensatz. **Eine Nachricht nie an der Karte** – Mail, Anruf, Intern und Notiz öffnen in der Eingabe (U125). ◄◄ */
 export function opensOf(h: Handgriff): 'take' | 'draft' | 'form' {
-  if (messageOf(h)?.mode === 'email') return 'draft';
+  if (messageOf(h)) return 'draft';
   return h.opens;
 }
 
@@ -92,9 +92,8 @@ export interface Plan {
 export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): Plan {
   const where = opensOf(h);
   const missing = missingOf(h);
-  const message = messageOf(h);
   const open = h.state === 'open';
-  if (message && (message.mode === 'email' || at === 'talk' || missing)) {
+  if (messageOf(h)) {
     return { act: 'message', locked: '', byHand: open && at === 'record' && !!missing };
   }
   if (where === 'draft' && hasDraft) return { act: 'draft', locked: '', byHand: false };
