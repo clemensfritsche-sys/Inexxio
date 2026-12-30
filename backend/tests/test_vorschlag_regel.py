@@ -178,6 +178,13 @@ def test_role_and_account_of_an_existing_record_are_changed_by_a_person_only(db,
     assert handgriff.by_person(db, op, person, {"x": [{"iban": IBAN}]}) == "iban", "(b)"
     assert handgriff.by_person(db, op, person, {"x": '{"role": "admin"}'}) == "role", "(b)"
     assert handgriff.by_person(db, op, person, {"phone": "1"}) is None
+    # (f) 30.12.2026: die Rolle einer Datei (Zeichnung an der Fassung) galt als Rolle einer Person – die einer Person bleibt zu
+    files = lambda *f: {"content": {"files": list(f)}}  # noqa: E731
+    for role in ("drawing", "cut", "other"):
+        assert handgriff.by_person(db, op, person, files({"doc": 100000423, "role": role, "note": "x"})) is None, "(f)"
+    for smuggled in ({"doc": 1, "role": "admin"}, {"role": "drawing"}, {"doc": 1, "role": ["admin"]}):
+        assert handgriff.by_person(db, op, person, files(smuggled)) == "role", "(f)"
+    assert handgriff.by_person(db, op, person, files({"doc": 1, "role": "cut", "iban": IBAN})) == "iban", "(f)"
     confirm = handgriff.operation_for("POST", f"{person}/staff-facts/{sex.id}/confirm")
     assert handgriff.by_person(db, confirm, f"{person}/staff-facts/{sex.id}/confirm", {}) is None
 
