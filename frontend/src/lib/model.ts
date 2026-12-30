@@ -40,7 +40,9 @@ function loadOcct(): Promise<Occt> {
   return occt;
 }
 
-export type Body = { position: Float32Array; normal: Float32Array | null; index: Uint32Array }[];
+/** `color`: die Farbe des Teils aus dem CAD, linear (so gibt sie OpenCascade, so will sie Three.js); `null` = keine gesetzt. */
+export type Body = { position: Float32Array; normal: Float32Array | null; index: Uint32Array;
+  color: [number, number, number] | null }[];
 
 /** **Der Körper** – je Fläche des Modells ein Netz aus Dreiecken, in mm. */
 export async function readBody(bytes: ArrayBuffer, linearDeflection = 0.001, angularDeflection = 0.5): Promise<Body> {
@@ -54,6 +56,7 @@ export async function readBody(bytes: ArrayBuffer, linearDeflection = 0.001, ang
     position: new Float32Array(m.attributes.position.array),
     normal: m.attributes.normal ? new Float32Array(m.attributes.normal.array) : null,
     index: new Uint32Array(m.index.array),
+    color: m.color ?? null,
   }));
 }
 
@@ -66,7 +69,8 @@ const GLB_MAX = 1_500_000;
  */
 export async function toWebModel(bytes: ArrayBuffer): Promise<{ file: Blob; body: Body }> {
   for (const [linear, angular] of [[0.003, 0.5], [0.008, 0.8], [0.02, 1.1], [0.05, 1.5]]) {
-    const body = await readBody(bytes, linear, angular);
+    // Ohne Farben: die Ansicht vor dem Freigeben zeigt, was hinausgeht (`toGlb` schreibt nur die Form)
+    const body = (await readBody(bytes, linear, angular)).map((m) => ({ ...m, color: null }));
     const file = await toGlb(body);
     if (file.size <= GLB_MAX) return { file, body };
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Box, Scan } from 'lucide-react';
+import { Box, Ruler, Scan } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -15,7 +15,7 @@ import { SEP, joined } from '@/lib/words';
  *
  * Der Körper kommt aus der Datei (OpenCascade im Browser), die Masse vom Server (`domain/step`):
  * gespeichert über die Nummer, im Entwurf aus der Datei selbst. Ein Klick auf ein Mass (im Modell
- * oder in der Liste) hebt es hervor. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
+ * oder in der Liste) hebt es hervor; das Lineal blendet die Masse aus und wieder ein. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
  * schieben, zoomen zum Zeiger; «Einpassen» oder Doppelklick holt das ganze Modell mittig zurück.
  * Die Höhe folgt der Breite (am Handy kleiner), höchstens 340 px; auf der Dokumentseite (`wide`) dem Fenster.
  */
@@ -32,9 +32,13 @@ export function ModelView({ url, file, objectId, wide }: {
   const [hull, setHull] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | string>('loading');
   const [chosen, setChosen] = useState<string | null>(null);
+  const [shown, setShown] = useState(true);
   const pick = useRef<(id: string) => void>(() => {});
   pick.current = (id) => {
-    if (model?.dims.some((x) => x.id === id)) setChosen((c) => (c === id ? null : id));
+    if (!model?.dims.some((x) => x.id === id)) return;
+    // Aus der Liste gewählt, während die Masse ausgeblendet sind: dann will man es sehen
+    setChosen((c) => (c === id && shown ? null : id));
+    setShown(true);
   };
 
   // Datei und Masse: gelesen über useQuery; der Effekt baut nur die Szene daraus.
@@ -81,6 +85,8 @@ export function ModelView({ url, file, objectId, wide }: {
   }, [q.error]);
 
   useEffect(() => { scene.current?.mark(chosen); }, [chosen, model]);
+  useEffect(() => { scene.current?.showDims(shown); }, [shown, model]);
+  const drawn = !!model && [...model.dims, ...model.marks].some((d) => d.lines?.length || d.tris?.length);
 
   return (
     <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: wide ? undefined : 640 }}>
@@ -94,14 +100,22 @@ export function ModelView({ url, file, objectId, wide }: {
             <Box size={14} />{state === 'loading' ? 'lädt Modell …' : state}
           </span>
         )}
-        {state === 'ready' && (
-          <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Einpassen"
-            data-tip={`Einpassen (Doppelklick)${SEP}drehen: ziehen${SEP}schieben: rechte Taste, Shift oder zwei Finger${SEP}zoomen: Rad`}
-            data-tip-pos="left" onClick={() => scene.current?.fit()}
-            style={{ position: 'absolute', right: 8, top: 8, background: 'var(--bg-1)' }}>
-            <Scan size={15} />
-          </button>
-        )}
+        <div style={{ position: 'absolute', right: 8, top: 8, display: 'grid', gap: 8 }}>
+          {state === 'ready' && (
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Einpassen"
+              data-tip={`Einpassen (Doppelklick)${SEP}drehen: ziehen${SEP}schieben: rechte Taste, Shift oder zwei Finger${SEP}zoomen: Rad`}
+              data-tip-pos="left" onClick={() => scene.current?.fit()} style={{ background: 'var(--bg-1)' }}>
+              <Scan size={15} />
+            </button>
+          )}
+          {drawn && (
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Masse zeigen" aria-pressed={shown}
+              data-tip={shown ? 'Masse ausblenden' : 'Masse einblenden'} data-tip-pos="left" onClick={() => setShown(!shown)}
+              style={{ background: 'var(--bg-1)', color: shown ? 'var(--accent)' : 'var(--fg-3)' }}>
+              <Ruler size={15} />
+            </button>
+          )}
+        </div>
       </div>
       {(hull || model?.product) && (
         <span style={{ font: '400 12.5px var(--font-body)', color: 'var(--fg-3)' }}>
