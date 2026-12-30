@@ -30,7 +30,13 @@ CONTENT = (
     f"{art.TAGS_MAX}, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), "
     "hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), "
     "onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), "
-    "step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). "
+    f"step (das 3D-Modell: Objektnummer eines Dokuments, eine STEP-Datei – Pflicht bei {', '.join(sorted(art.BODY_UNITS))} "
+    "und sobald onshape steht; die Masse gehören in diese Datei; «STEP holen» legt sie aus Onshape an), "
+    "files (weitere Unterlagen, freiwillig: Liste von {doc, role, note} – doc = Objektnummer des Dokuments, "
+    f"role = {_words(art.ROLES)} (drawing nur PDF, cut nur DXF, other jede Datei, z. B. ein Fräsprogramm oder die "
+    f"CAD-Quelldatei), note = Bezeichnung bis {art.NOTE_MAX} Zeichen, z. B. «S355, 8 mm, 2 Stk» – Pflicht bei other und "
+    "ab zwei cut), "
+    "conformity (Richtlinien und Normen als Liste, je eine Zeile, z. B. «EN ISO 12100:2010»). "
     'Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", '
     '"spec": ["S355", "verzinkt"]}.')
 
@@ -74,6 +80,9 @@ class ChangeIn(BaseModel):
         "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist "
         "(jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, "
         "was zuerst kommt."))
+    kept: list[int] = Field([], max_length=art.FILES_MAX, description=(
+        "«Gilt weiter»: die Objektnummern der Unterlagen aus `files`, die auch zum neuen 3D-Modell passen. Pflicht für jede "
+        "Datei der Vorfassung, sobald `step` ein anderes Modell nennt – nur nennen, was ein Mensch geprüft hat."))
 
 
 class ArticleVersionIn(ChangeIn):
@@ -101,6 +110,13 @@ class StepIn(BaseModel):
 
 # ─── Heraus ────────────────────────────────────────────────────────────────────────────────────────
 
+class ArticleFileOut(BaseModel):
+    """Eine weitere Unterlage einer Fassung – geöffnet über ``GET /erp/documents/{nr}``."""
+    document: NamedRef
+    role: str = Field(description=_words(art.ROLES))
+    note: Optional[str] = Field(None, description="Die Bezeichnung, z. B. «S355, 8 mm, 2 Stk».")
+
+
 class ArticleVersionOut(BaseModel):
     n: int = Field(description="Die Fassung n (1, 2, …).")
     version_nr: str = Field(description="Nummer mit Fassung, z. B. «100000245-2» (R4).")
@@ -120,7 +136,9 @@ class ArticleVersionOut(BaseModel):
     confirmed_by: Optional[NamedRef] = Field(None, description="Die zweite Person, die bestätigte (T9).")
     may_confirm: bool = Field(False, description="Kann ich diese Fassung als zweite Person bestätigen?")
     confirm_problem: Optional[str] = Field(None, description="Warum nicht – nur an einer wartenden Fassung.")
-    step: Optional[NamedRef] = Field(None, description="Der STEP-Abzug dieser Fassung (Dokument).")
+    step: Optional[NamedRef] = Field(None, description="Das 3D-Modell dieser Fassung (Dokument, STEP).")
+    files: list[ArticleFileOut] = Field([], description="Die weiteren Unterlagen dieser Fassung.")
+    may_package: bool = Field(False, description="Gibt es das Paket für den Lieferanten (ZIP)?")
 
 
 class ArticleOut(BaseModel):
@@ -164,6 +182,8 @@ class ArticleCheckOut(BaseModel):
     asks_change: bool = Field(description="Wird «austauschbar?» gefragt (ab der zweiten Fassung)?")
     new_number: bool = Field(description="Ergibt der Entwurf einen neuen Artikel (Nein/Unsicher)?")
     needs_second: bool = Field(description="Gilt die Fassung erst nach einer zweiten Person (T9)?")
+    stale: list[int] = Field([], description=(
+        "Das 3D-Modell ist neu: diese Unterlagen der Vorfassung brauchen «gilt weiter» (`kept`) oder eine neue Datei."))
     problem: Optional[str] = Field(None, description="Der erste Satz, der die Freigabe anhält; leer = frei.")
     problem_field: Optional[str] = Field(None, description="Das Feld dieses Satzes.")
 

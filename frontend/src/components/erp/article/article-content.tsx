@@ -9,7 +9,8 @@ import { SEP, WORDS } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { SearchSelect } from '@/components/erp/search-select';
-import { ObjId, useErpNav } from '@/components/erp/obj-id';
+import { ObjId } from '@/components/erp/obj-id';
+import { ArticleFiles } from './article-files';
 import { ArticleTags } from './article-tags';
 import { Field } from '@/components/form/field';
 import type { ArticleForm, OnshapeLink } from '@/lib/article-draft';
@@ -49,7 +50,7 @@ const yn = (v: boolean | null): 'yes' | 'no' | null => (v == null ? null : v ? '
 
 /**
  * ►►► **Der Inhalt der nächsten Fassung** (R9) – Einheit, die drei Pflichtwahlen ohne Vorbelegung (Rückverfolgung,
- * sicherheitsrelevant, Reifegrad), Betriebsmittel, Spezifikation, Zoll und das Teil in Onshape. Eine Abweisung des
+ * sicherheitsrelevant, Reifegrad), Betriebsmittel, Spezifikation, Zoll, die Unterlagen und das Teil in Onshape. Eine Abweisung des
  * Servers steht an ihrem Feld (`content.<teil>`). ◄◄◄
  */
 export function ArticleContent({ articleId, form, set, at, readOnly }: {
@@ -87,6 +88,7 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
       <Field name="conformity" label={W.conformity} value={form.conformity} onChange={(conformity) => set({ conformity })}
         rows={3} readOnly={readOnly} placeholder="EN ISO 12100:2010" error={at('content.conformity')}
         info="Die Normen, nach denen dieser Artikel gebaut ist, je Zeile eine mit Ausgabe. Sie stehen als Vorschlag in der Mappe zur Konformität am Stück." />
+      <ArticleFiles form={form} set={set} at={at} readOnly={readOnly} />
       <OnshapePart articleId={articleId} form={form} set={set} at={at} readOnly={readOnly} />
     </div>
   );
@@ -104,7 +106,6 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
 }) {
   const [url, setUrl] = useState(form.onshape?.url ?? '');
   const [look, setLook] = useState<Awaited<ReturnType<typeof api.onshapeLook>> | null>(null);
-  const nav = useErpNav();
   const reading = useAction('Onshape nicht gelesen.');
   const fetching = useAction('STEP nicht geholt.');
   const link = form.onshape;
@@ -145,15 +146,13 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
       {link && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
           <OnshapeLinkText link={link} />
-          {form.step != null
-            ? <StepOpen step={form.step} onOpen={nav} />
-            : !readOnly && (
+          {form.step == null && !readOnly && (
               <button type="button" className="erp-actbtn erp-actbtn-main" disabled={fetching.busy} onClick={step}>
                 <Download size={14} aria-hidden /> STEP holen
               </button>
             )}
           {!readOnly && (
-            <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => { set({ onshape: null, step: null }); setLook(null); setUrl(''); }}>
+            <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => { set({ onshape: null }); setLook(null); setUrl(''); }}>
               Ohne Onshape
             </button>
           )}
@@ -162,7 +161,6 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
       {link && !readOnly && <Quiet>Teil und STEP gelten erst mit der nächsten {WORDS.version} – dann schreibt das ERP
         die Nummer ins Teil in Onshape.</Quiet>}
       {fetching.error && <ErrorText msg={fetching.error} />}
-      {at('content.step') && <ErrorText msg={at('content.step')!} />}
       {!link && !look && <Quiet>Ohne Teil in Onshape – das ist erlaubt.</Quiet>}
     </div>
   );
@@ -179,7 +177,7 @@ export function OnshapeLinkText({ link }: { link: OnshapeLink }) {
   );
 }
 
-/** **Der STEP-Abzug** – seine Nummer und «3D ansehen» (öffnet das Dokument mit dem Betrachter). */
+/** **Das 3D-Modell** – seine Nummer und «3D ansehen» (öffnet das Dokument mit dem Betrachter). */
 export function StepOpen({ step, onOpen }: { step: number; onOpen: ((id: number) => void) | null }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

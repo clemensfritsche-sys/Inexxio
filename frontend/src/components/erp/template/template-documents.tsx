@@ -15,7 +15,7 @@ import { ActionButton, Steady } from '@/components/erp/ui/action';
 const DraftSheet = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DraftSheet), { ssr: false });
 
 /** Der Name kommt aus der Suche, nicht aus dem Dokument: ein Dokument zu lesen steht als «geöffnet» im Log. */
-function DocumentLine({ nr, may, onRemove }: { nr: number; may: boolean; onRemove: () => void }) {
+export function DocumentLine({ nr, may, onRemove }: { nr: number; may: boolean; onRemove: () => void }) {
   const name = useQuery({
     queryKey: qk.catalog('object-name', 'document', nr), staleTime: Infinity, meta: { what: 'Name des Datensatzes' },
     queryFn: () => findDocuments(String(nr)).then((rows) => rows.find((d) => d.object_id === nr)?.name ?? null),

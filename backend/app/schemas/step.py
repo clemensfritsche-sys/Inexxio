@@ -296,13 +296,13 @@ class FactUseOut(BaseModel):
 
 
 class StepDocumentOut(BaseModel):
-    """Eine Unterlage am Schritt, oder das 3D-Modell der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``."""
+    """Eine Unterlage am Schritt, oder eine der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``."""
     object_id: int
     #: «Art | Name» – leer, solange ``problem`` steht.
     name: Optional[str] = None
     mime: Optional[str] = None
     problem: Optional[str] = Field(None, description="Warum sie sich nicht öffnet: vertraulich, gelöscht oder gibt es nicht.")
-    version_nr: Optional[str] = Field(None, description="Nur am 3D-Modell: die Fassung des Artikels («Nr-n»), die gebaut wird.")
+    version_nr: Optional[str] = Field(None, description="Nur an einer Unterlage des Artikels (3D-Modell, Zeichnung, Zuschnitt): die Fassung («Nr-n»), die gebaut wird.")
 
 
 class OrderStepOut(BaseModel):

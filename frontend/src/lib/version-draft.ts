@@ -89,11 +89,13 @@ export function takeProposedVersion(nr: number, versions: readonly string[], nam
   const b = proposal.body;
   const text = (v: unknown) => (typeof v === 'string' ? v : '');
   // Vor der ersten Fassung speichert der Name selbst: ein anderer Name im Vorschlag steht als nicht übernommen da.
-  const used = ['content', 'reason', 'interchangeable', 'previous', 'use_up_until', 'use_up_order', ...(versions.length || text(b.name).trim() === name.trim() ? ['name'] : [])];
+  const used = ['content', 'reason', 'interchangeable', 'previous', 'use_up_until', 'use_up_order', 'kept', ...(versions.length || text(b.name).trim() === name.trim() ? ['name'] : [])];
   return {
     base: versions.filter((v) => Date.parse(v) <= Date.parse(at)).length, name: text(b.name), reason: text(b.reason), handgriff, rev, left: leftOver(proposal, used),
     content: b.content && typeof b.content === 'object' ? b.content as Record<string, unknown> : {},
     change: { interchangeable: b.interchangeable ?? null, previous: b.previous ?? null,
-      until: text(b.use_up_until), order: typeof b.use_up_order === 'number' ? b.use_up_order : null },
+      until: text(b.use_up_until), order: typeof b.use_up_order === 'number' ? b.use_up_order : null,
+      // «Gilt weiter» bestätigt ein Mensch: ein Vorschlag nennt es, angekreuzt wird es hier
+      kept: [] },
   };
 }

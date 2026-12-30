@@ -36,7 +36,9 @@ export const ARTICLE_WORDS = {
   "interchange": {"yes": "Ja", "no": "Nein"},
   "previous": {"use_up": "Aufbrauchen", "blocked": "Gesperrt"},
   "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"},
-  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug", "conformity": "Konformität"},
+  "role": {"drawing": "Zeichnung", "cut": "Zuschnitt", "other": "Weitere Datei"},
+  "body": {"Stk": "Stück"},
+  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "3D-Modell", "files": "Weitere Unterlagen", "conformity": "Konformität"},
 } as const;
 
 /** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
