@@ -15,8 +15,8 @@ import { ObjId } from '@/components/erp/obj-id';
 import type { StepDocument } from '@/types';
 
 /**
- * ►►► **Die Unterlagen eines Schritts in der Halle** ◄◄◄ – je Unterlage ein grosser Knopf, dahinter das 3D-Modell der
- * Artikelfassung, die gebaut wird. Ein Tipp öffnet sie gleich hier, ein zweiter schliesst sie; geholt wird erst beim Tippen.
+ * ►►► **Die Unterlagen eines Schritts in der Halle** ◄◄◄ – je Unterlage ein grosser Knopf, dahinter 3D-Modell, Zeichnungen und
+ * Zuschnitte der Artikelfassung, die gebaut wird. Ein Tipp öffnet sie gleich hier, ein zweiter schliesst sie; geholt wird erst beim Tippen.
  * Lesen ist keine Arbeit: sie stehen auch bei verschlossenem Auftrag da.
  */
 export function StepDocuments({ documents, models }: { documents: StepDocument[]; models: StepDocument[] }) {
@@ -34,7 +34,7 @@ export function StepDocuments({ documents, models }: { documents: StepDocument[]
               <button type="button" className="erp-choice-tile" aria-pressed={open === d.object_id}
                 onClick={() => setOpen(open === d.object_id ? null : d.object_id)}>
                 <Icon size={20} aria-hidden />
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><IdentText text={d.version_nr ? `3D-Modell ${d.version_nr}` : d.name ?? ''} /></span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><IdentText text={!d.version_nr ? d.name ?? '' : isStep(d.mime ?? '') ? `3D-Modell ${d.version_nr}` : `${d.name} ${d.version_nr}`} /></span>
               </button>
               {open === d.object_id && <Opened id={d.object_id} />}
             </Fragment>

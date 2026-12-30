@@ -2,11 +2,12 @@
 
 import { useContext, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CheckCircle2, Clock, Layers, PencilRuler, Printer, RefreshCw } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Layers, Package, PencilRuler, Printer, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { articleStatus } from '@/lib/record-status';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { saveFile } from '@/lib/save-file';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen, day } from '@/lib/when';
@@ -18,7 +19,7 @@ import { StatusBadge } from '@/components/erp/fields';
 import { HistoryCard } from '@/components/erp/history';
 import { Pinned } from '@/components/erp/pinned';
 import { ErrorText } from '@/components/erp/hints';
-import { useErpNav } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
@@ -166,22 +167,25 @@ async function printLabel(article: number, n: number): Promise<void> {
 
 /**
  * **Die Fassungen** – die jüngste zuoberst: «Nr-n», Name, Grund, Zustand (gültig · wartet · aufbrauchen bis … ·
- * gesperrt), wer, wann, der STEP-Abzug. Eine wartende bestätigt eine zweite Person (T9) – nie, wer freigab; der
+ * gesperrt), wer, wann, die Unterlagen und das Paket für den Lieferanten. Eine wartende bestätigt eine zweite Person (T9) – nie, wer freigab; der
  * Grund steht im Hover. Eingefroren (R19).
  */
 function Versions({ article, onChanged }: { article: Article; onChanged: (a: Article) => void }) {
   const { busy, error, run } = useAction('Nicht bestätigt.');
   const label = useAction('Etikett nicht gedruckt.');
+  const pack = useAction('Paket nicht erstellt.');
   const again = useAction('Nicht nach Onshape geschrieben.');
   const nav = useErpNav();
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {error && <ErrorText msg={error} />}
       {label.error && <ErrorText msg={label.error} />}
+      {pack.error && <ErrorText msg={pack.error} />}
       {again.error && <ErrorText msg={again.error} />}
       {[...article.versions].reverse().map((v) => (
-        <VersionRow key={v.n} v={v} busy={busy || label.busy || again.busy} onOpen={nav}
+        <VersionRow key={v.n} v={v} busy={busy || label.busy || again.busy || pack.busy} onOpen={nav}
           onConfirm={() => void run(async () => onChanged(await api.confirmArticleVersion(article.object_id, v.n)))}
+          onPackage={() => void pack.run(async () => saveFile(await api.articlePackage(article.object_id, v.n), `${v.version_nr}.zip`))}
           onLabel={() => void label.run(() => printLabel(article.object_id, v.n))}
           onRewrite={() => void again.run(async () => onChanged(await api.rewriteArticleOnshape(article.object_id, v.n)))} />
       ))}
@@ -189,9 +193,9 @@ function Versions({ article, onChanged }: { article: Article; onChanged: (a: Art
   );
 }
 
-function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
+function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite, onPackage }: {
   v: ArticleVersion; busy: boolean; onOpen: ((id: number) => void) | null;
-  onConfirm: () => void; onLabel: () => void; onRewrite: () => void;
+  onConfirm: () => void; onLabel: () => void; onRewrite: () => void; onPackage: () => void;
 }) {
   const w = formatWhen(v.released_at);
   const cfg = lookup(STATE_CFG, v.state);
@@ -216,6 +220,11 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--fg-3)' }}>
         {link && <OnshapeLinkText link={link} />}
         {v.step && <StepOpen step={v.step.object_id} onOpen={onOpen} />}
+        {(v.files ?? []).map((f) => (
+          <span key={f.document.object_id}>
+            {lookup(ARTICLE_WORDS.role, f.role)} <ObjId value={f.document.object_id} />{f.note ? ` ${f.note}` : ''}
+          </span>
+        ))}
         {v.onshape_note && (
           <span style={{ color: v.onshape === 'failed' ? 'var(--danger)' : 'var(--fg-3)' }}>{v.onshape_note}</span>
         )}
@@ -233,6 +242,12 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onLabel}
             data-tip="Etikett 62 × 29 mm mit QR – Druck des Browsers.">
             <Printer size={14} aria-hidden /> Etikett
+          </button>
+        )}
+        {v.may_package && (
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onPackage}
+            data-tip="3D-Modell, Zeichnungen und Zuschnitte dieser Fassung als ZIP. Es wird nichts gesendet.">
+            <Package size={14} aria-hidden /> Paket für Lieferant
           </button>
         )}
       </div>

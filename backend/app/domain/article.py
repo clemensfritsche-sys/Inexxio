@@ -16,7 +16,10 @@ Der Inhalt einer Fassung – genau diese Teile:
   je Merkmal eines – nie ein Satz, der mit Kommas trennt (``tags``).
 - ``hs_code`` · ``origin`` – Zolltarifnummer (``domain/hs``) und Ursprung (ISO-2), beide frei.
 - ``onshape`` – woher die Geometrie kommt: Link, Version und Teil in Onshape (frei).
-- ``step`` – die Objektnummer des STEP-Abzugs (ein Dokument; Pflicht, sobald ``onshape`` steht).
+- ``step`` – **das 3D-Modell**: die Objektnummer einer STEP-Datei. Pflicht für alles in Stück (``BODY_UNITS``) und sobald
+  ``onshape`` steht; die Masse stehen in ihm (PMI). Eine Stunde oder ein Liter hat keinen Körper.
+- ``files`` – **die weiteren Unterlagen** dieser Fassung, alle freiwillig: je Datei Objektnummer, Rolle (``ROLES``) und
+  Bezeichnung. Ein neues Modell macht sie fraglich, bis jede mit «gilt weiter» bestätigt oder ersetzt ist (``stale``).
 - ``conformity`` – die **Konformität** (E13, R48): Richtlinien und Normen als Liste, je eine Zeile; leer = keine
   Konformitätserklärung möglich.
 
@@ -51,11 +54,18 @@ PREVIOUS = {"use_up": "Aufbrauchen", "blocked": "Gesperrt"}
 STATES = {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen",
           "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"}
 
+#: Einheiten mit einem Körper – hier ist das 3D-Modell Pflicht (Inhaber 30.12.2026).
+BODY_UNITS: frozenset[str] = frozenset({"Stk"})
+#: ►► Die Rollen der weiteren Unterlagen. Das 3D-Modell ist keine davon: es steht für sich in ``step``. ◄◄
+#: ``other`` ist alles Übrige (Fräsprogramm, CAD-Quelldatei) – nur im Büro, nie in der Halle, nie im Paket nach aussen.
+ROLES = {"drawing": "Zeichnung", "cut": "Zuschnitt", "other": "Weitere Datei"}
+FILES_MAX, NOTE_MAX = 30, 120
+
 #: Die Teile des Inhalts in der Reihenfolge der Oberfläche – mit ihrem Wort (Vergleich, Lücken).
 FIELDS: dict[str, str] = {
     "unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel",
     "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung",
-    "onshape": "Onshape", "step": "STEP-Abzug", "conformity": "Konformität",
+    "onshape": "Onshape", "step": "3D-Modell", "files": "Weitere Unterlagen", "conformity": "Konformität",
 }
 #: Höchstens so viele Merkmale, je höchstens so lang – länger wird abgewiesen, nie gekürzt.
 TAGS_MAX = 40
@@ -69,7 +79,7 @@ def empty() -> dict[str, Any]:
     """Der Inhalt eines neuen Artikels – die Pflichtwahlen offen (R9)."""
     return {"unit": money.DEFAULT_UNIT, "trace": None, "safety": None, "asset": False, "maturity": None,
             "spec": [], "hs_code": None, "origin": None, "onshape": None, "step": None,
-            "conformity": []}
+            "files": [], "conformity": []}
 
 
 def _pick(value: Any, allowed: Iterable[str], field: str) -> Optional[str]:
@@ -103,6 +113,39 @@ def _onshape(raw: Any) -> Optional[dict[str, str]]:
     return out
 
 
+def _files(raw: Any, step: Optional[int]) -> list[dict[str, Any]]:
+    """Die weiteren Unterlagen aus einer Eingabe – unbekannte Rolle, doppeltes Dokument oder zu lange Bezeichnung wird am
+    Eintrag abgewiesen (``content.files.<i>``)."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > FILES_MAX:
+        raise Invalid(f"Die weiteren Unterlagen sind eine Liste, höchstens {FILES_MAX}.", field="content.files")
+    out: list[dict[str, Any]] = []
+    seen = {step}
+    for i, item in enumerate(raw):
+        at = f"content.files.{i}"
+        if not isinstance(item, dict) or set(item) - {"doc", "role", "note"}:
+            raise Invalid("Eine Unterlage ist ein Objekt mit doc, role und note.", field=at)
+        doc = item.get("doc")
+        if isinstance(doc, bool) or not isinstance(doc, int):
+            raise Invalid("Zu einer Unterlage gehört die Objektnummer eines Dokuments.", field=f"{at}.doc")
+        if doc in seen:
+            raise Invalid(f"Das Dokument {doc} steht schon da.", field=f"{at}.doc")
+        seen.add(doc)
+        if item.get("role") not in ROLES:
+            raise Invalid(f"Was ist diese Datei? Möglich: {either(ROLES)}.", field=f"{at}.role")
+        note = " ".join(str(item.get("note") or "").split())
+        if len(note) > NOTE_MAX:
+            raise Invalid(f"Die Bezeichnung ist zu lang (höchstens {NOTE_MAX} Zeichen).", field=f"{at}.note")
+        out.append({"doc": doc, "role": item["role"], "note": note or None})
+    return out
+
+
+def files(content: Optional[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Die weiteren Unterlagen einer Fassung – eine von früher hat keine."""
+    return list((content or {}).get("files") or [])
+
+
 def clean(raw: Any) -> dict[str, Any]:
     """►► Der Inhalt aus einer Eingabe – genau die bekannten Teile, sonst abgewiesen (nie still). ◄◄"""
     if not isinstance(raw, dict):
@@ -123,7 +166,7 @@ def clean(raw: Any) -> dict[str, Any]:
         raise Invalid(f"«{origin}» ist kein Land – das Ursprungsland als ISO-2, z. B. CH, DE.", field="content.origin")
     step = raw.get("step")
     if step is not None and (isinstance(step, bool) or not isinstance(step, int)):
-        raise Invalid("Der STEP-Abzug ist die Objektnummer eines Dokuments.", field="content.step")
+        raise Invalid("Das 3D-Modell ist die Objektnummer eines Dokuments (STEP).", field="content.step")
     return {
         "unit": unit,
         "trace": _pick(raw.get("trace"), TRACE, "content.trace"),
@@ -132,6 +175,7 @@ def clean(raw: Any) -> dict[str, Any]:
         "maturity": _pick(raw.get("maturity"), MATURITY, "content.maturity"),
         "spec": spec, "hs_code": hs.tidy(code), "origin": origin,
         "onshape": _onshape(raw.get("onshape")), "step": step,
+        "files": _files(raw.get("files"), step),
         "conformity": clean_lines(raw.get("conformity"), "content.conformity", "Konformität", CONFORMITY_MAX,
                                   CONFORMITY_LINE_MAX),
     }
@@ -189,7 +233,15 @@ def gaps(content: dict[str, Any]) -> list[tuple[str, str]]:
     if content.get("maturity") not in MATURITY:
         out.append(("content.maturity", "Der Reifegrad fehlt: " + either(MATURITY.values()) + "."))
     if content.get("onshape") and not content.get("step"):
-        out.append(("content.step", "Zum Teil aus Onshape fehlt der STEP-Abzug – «STEP holen»."))
+        out.append(("content.step", "Zum Teil aus Onshape fehlt das 3D-Modell – «STEP holen»."))
+    elif content.get("unit") in BODY_UNITS and not content.get("step"):
+        out.append(("content.step", "Das 3D-Modell fehlt: eine STEP-Datei, am besten mit den Massen darin."))
+    cuts = sum(f["role"] == "cut" for f in files(content))
+    for i, f in enumerate(files(content)):
+        if not f.get("note") and (f["role"] == "other" or (f["role"] == "cut" and cuts > 1)):
+            out.append((f"content.files.{i}.note", "Die Bezeichnung fehlt: " + (
+                "welches Teil ist das, z. B. «S355, 8 mm, 2 Stk»?" if f["role"] == "cut"
+                else "was ist das, z. B. «Fräsprogramm Seite 1»?")))
     return out
 
 
@@ -204,6 +256,27 @@ class Change:
     use_up_until: Optional[date] = None
     #: «Bis Auftrag … fertig ist» (E10b, U27): die Objektnummer eines laufenden Auftrags.
     use_up_order: Optional[int] = None
+    #: «Gilt weiter»: die Unterlagen (Objektnummern), die auch zum neuen 3D-Modell passen (``stale``).
+    kept: tuple[int, ...] = ()
+
+
+def stale(content: dict[str, Any], last: Optional[dict[str, Any]]) -> list[int]:
+    """►►► **Welche Unterlagen sind durch das neue Modell fraglich?** ◄◄◄ Das 3D-Modell ist ein anderes, die Datei noch die
+    der jüngsten Fassung: eine alte Zeichnung oder ein altes Fräsprogramm zum neuen Teil ist der teuerste Fehler, den eine
+    Ablage zulassen kann. Jede verlangt «gilt weiter» (``Change.kept``) oder eine neue Datei."""
+    if last is None or not last.get("step") or content.get("step") == last.get("step"):
+        return []
+    before = {f["doc"] for f in files(last)}
+    return [f["doc"] for f in files(content) if f["doc"] in before]
+
+
+def stale_gaps(content: dict[str, Any], last: Optional[dict[str, Any]], change: Change) -> list[tuple[str, str]]:
+    """Was von ``stale`` noch niemand bestätigt hat – auch bei «Nein», der neue Artikel erbt die Dateien ja."""
+    open_ = [nr for nr in stale(content, last) if nr not in change.kept]
+    if not open_:
+        return []
+    return [("kept", "Das 3D-Modell ist neu. Gilt die Unterlage " + ", ".join(str(n) for n in open_)
+             + " weiter? Bestätigen oder ersetzen.")]
 
 
 def change_gaps(change: Change, today: date) -> list[tuple[str, str]]:
@@ -236,9 +309,10 @@ def needs_second(change: Change, safety_before: Optional[bool], safety_now: Opti
 
 def frozen_change(change: Change, second: bool) -> dict[str, Any]:
     """Der Wechsel, wie er in der Fassung steht (``content['change']``)."""
-    return {"interchangeable": change.interchangeable, "previous": change.previous,
-            "use_up_until": change.use_up_until.isoformat() if change.use_up_until else None,
-            "use_up_order": change.use_up_order, "second": second}
+    out = {"interchangeable": change.interchangeable, "previous": change.previous,
+           "use_up_until": change.use_up_until.isoformat() if change.use_up_until else None,
+           "use_up_order": change.use_up_order, "second": second}
+    return {**out, "kept": list(change.kept)} if change.kept else out
 
 
 def spec_of(content: dict[str, Any]) -> dict[str, Any]:
@@ -246,6 +320,7 @@ def spec_of(content: dict[str, Any]) -> dict[str, Any]:
     out = {k: content.get(k) for k in FIELDS}
     out["spec"] = tags(out.get("spec"))
     out["conformity"] = list(out.get("conformity") or [])
+    out["files"] = files(content)
     return out
 
 
@@ -265,6 +340,9 @@ def _shown(key: str, value: Any) -> Optional[str]:
                                      value.get("part_name") or value.get("part")) if x)
     if key == "spec":
         return " | ".join(tags(value))
+    if key == "files":
+        return " | ".join(f"{ROLES.get(f['role'], f['role'])} {f['doc']}" + (f" ({f['note']})" if f.get("note") else "")
+                          for f in value)
     if key == "conformity":
         return " | ".join(str(x) for x in value)
     return str(value)
@@ -370,11 +448,12 @@ from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``g
 NO_REASON = "Eine Freigabe braucht einen Grund."
 
 
-def release_problem(content: dict[str, Any], reason: Any, change: Optional[Change],
-                    today: date) -> Optional[gates.Problem]:
+def release_problem(content: dict[str, Any], reason: Any, change: Optional[Change], today: date,
+                    last: Optional[dict[str, Any]] = None) -> Optional[gates.Problem]:
     """►► **Warum diese Artikel-Fassung nicht freigegeben werden kann** – die erste Lücke des Inhalts, dann des
     Wechsels, sonst der fehlende Grund; ``None`` = frei. Dasselbe Tor T1 wie bei der Vorlage. ◄◄"""
-    missing = gaps(content) + (change_gaps(change, today) if change is not None else [])
+    missing = gaps(content) + (stale_gaps(content, last, change) + change_gaps(change, today)
+                               if change is not None else [])
     if missing:
         return gates.Problem(missing[0][1], field=missing[0][0])
     if not str(reason or "").strip():
@@ -382,12 +461,13 @@ def release_problem(content: dict[str, Any], reason: Any, change: Optional[Chang
     return None
 
 
-def assert_release(content: dict[str, Any], reason: Any, change: Optional[Change], today: date) -> None:
+def assert_release(content: dict[str, Any], reason: Any, change: Optional[Change], today: date,
+                   last: Optional[dict[str, Any]] = None) -> None:
     """Tor T1 für den Artikel – abgewiesen mit Code ``gate_T1`` (die Satz-Funktion der Vorlage ist das Tor; hier
     läuft dieselbe Abweisung, damit die Oberfläche dasselbe Schloss erkennt)."""
     if "T1" in gates.OFF:
         return
-    why = release_problem(content, reason, change, today)
+    why = release_problem(content, reason, change, today, last)
     if why is not None:
         raise Invalid(str(why), code="gate_T1", field=why.field)
 

@@ -103,7 +103,9 @@ def build() -> str:
                   "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("ARTICLE_WORDS", "Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort.",
                   {"trace": article.TRACE, "maturity": article.MATURITY, "interchange": article.INTERCHANGE,
-                   "previous": article.PREVIOUS, "state": article.STATES, "fields": article.FIELDS})
+                   "previous": article.PREVIOUS, "state": article.STATES, "role": article.ROLES,
+                   "body": {u: money.UNITS[u].word for u in sorted(article.BODY_UNITS)},
+                   "fields": article.FIELDS})
     lines += _map("PIECE_WORDS", "Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort.",
                   {"origin": piece.ORIGINS, "origin_all": piece.ORIGIN_WORDS, "state": piece.STATES, "mark": piece.MARKS})
     lines += _map("LOOP_WORDS", "Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort.",

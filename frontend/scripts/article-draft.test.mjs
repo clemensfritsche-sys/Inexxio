@@ -10,9 +10,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { formOf, contentOf, dirtyOf, changeOf, NO_CHANGE, addTags, tagsOf } = await load('lib/article-draft.ts', {});
+const { formOf, contentOf, dirtyOf, changeOf, NO_CHANGE, addTags, tagsOf, roleOf, onlyPapers } = await load('lib/article-draft.ts', {});
 const EMPTY = { draft: { unit: 'Stk', trace: null, safety: null, asset: false, maturity: null, spec: [],
-  hs_code: null, origin: null, onshape: null, step: null } };
+  hs_code: null, origin: null, onshape: null, step: null, files: [] } };
 const V1 = { draft: { ...EMPTY.draft, trace: 'single', safety: true, maturity: 'series', spec: ['S355'] } };
 
 test('ohne Fassung ist keine Pflichtwahl vorbelegt', () => {
@@ -37,14 +37,14 @@ test('leere Texte gehen als nichts, das Land gross', () => {
 });
 
 test('«Vorfassung» und «bis» gehen nur mit «Ja» mit', () => {
-  assert.deepEqual(changeOf({ interchangeable: 'no', previous: 'use_up', until: '2027-03-01', order: 100000123 }),
-    { interchangeable: 'no', previous: null, use_up_until: null, use_up_order: null });
-  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'use_up', until: '2027-03-01', order: 100000123 }),
-    { interchangeable: 'yes', previous: 'use_up', use_up_until: '2027-03-01', use_up_order: 100000123 });
-  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'blocked', until: '2027-03-01', order: 100000123 }),
-    { interchangeable: 'yes', previous: 'blocked', use_up_until: null, use_up_order: null });
+  assert.deepEqual(changeOf({ interchangeable: 'no', previous: 'use_up', until: '2027-03-01', order: 100000123, kept: [] }),
+    { interchangeable: 'no', previous: null, use_up_until: null, use_up_order: null, kept: [] });
+  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'use_up', until: '2027-03-01', order: 100000123, kept: [] }),
+    { interchangeable: 'yes', previous: 'use_up', use_up_until: '2027-03-01', use_up_order: 100000123, kept: [] });
+  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'blocked', until: '2027-03-01', order: 100000123, kept: [] }),
+    { interchangeable: 'yes', previous: 'blocked', use_up_until: null, use_up_order: null, kept: [] });
   assert.deepEqual(changeOf(NO_CHANGE), { interchangeable: null, previous: null, use_up_until: null,
-    use_up_order: null });
+    use_up_order: null, kept: [] });
 });
 
 test('Merkmale: Enter oder Komma macht Chips, nichts doppelt, ein alter Text wird Merkmale', () => {
@@ -53,4 +53,24 @@ test('Merkmale: Enter oder Komma macht Chips, nichts doppelt, ein alter Text wir
   assert.deepEqual(addTags(['S355'], '  '), ['S355']);
   assert.deepEqual(tagsOf('S355, Blech 5 mm'), ['S355', 'Blech 5 mm']);
   assert.deepEqual(contentOf(formOf(V1)).spec, ['S355']);
+});
+
+test('Unterlagen: eine alte Fassung hat keine, eine neue Datei oder Bezeichnung zählt als geändert', () => {
+  const old = { draft: { ...V1.draft, files: undefined } };
+  assert.deepEqual(contentOf(formOf(old)).files, []);
+  assert.equal(dirtyOf(old, formOf(old)), false);
+  const file = { doc: 100000200, role: 'cut', note: ' 8 mm ' };
+  assert.equal(dirtyOf(old, { ...formOf(old), files: [file] }), true);
+  assert.deepEqual(contentOf({ ...formOf(old), files: [file] }).files, [{ doc: 100000200, role: 'cut', note: '8 mm' }]);
+});
+
+test('die Sorte schlägt die Rolle vor; «nur Unterlagen» nur, wenn sonst nichts anders ist', () => {
+  assert.deepEqual(['application/pdf', 'image/vnd.dxf', 'text/plain', null].map(roleOf), ['drawing', 'cut', 'other', 'other']);
+  assert.equal(onlyPapers([{ field: 'files' }, { field: 'step' }]), true);
+  assert.equal(onlyPapers([{ field: 'files' }, { field: 'spec' }]), false);
+  assert.equal(onlyPapers([]), false);
+});
+
+test('«gilt weiter» geht auch bei «Nein» mit – der neue Artikel erbt die Dateien', () => {
+  assert.deepEqual(changeOf({ ...NO_CHANGE, interchangeable: 'no', kept: [100000200] }).kept, [100000200]);
 });

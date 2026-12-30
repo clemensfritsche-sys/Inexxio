@@ -9970,6 +9970,56 @@
         }
       }
     },
+    "/api/v1/erp/articles/{object_id}/versions/{n}/package": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Package",
+        "description": "Die Unterlagen einer Fassung für den Lieferanten als ZIP: 3D-Modell, Zeichnungen, Zuschnitte – nur wenn nach ihr noch\ngebaut wird; ohne die weiteren Dateien (CAD-Quelle, Fräsprogramm).",
+        "operationId": "package_api_v1_erp_articles__object_id__versions__n__package_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/articles/{object_id}/label": {
       "get": {
         "tags": [
@@ -22574,11 +22624,21 @@
             "title": "Use Up Order",
             "description": "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt."
           },
+          "kept": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Kept",
+            "description": "«Gilt weiter»: die Objektnummern der Unterlagen aus `files`, die auch zum neuen 3D-Modell passen. Pflicht für jede Datei der Vorfassung, sobald `step` ein anderes Modell nennt – nur nennen, was ein Mensch geprüft hat.",
+            "default": []
+          },
           "content": {
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (das 3D-Modell: Objektnummer eines Dokuments, eine STEP-Datei – Pflicht bei Stk und sobald onshape steht; die Masse gehören in diese Datei; «STEP holen» legt sie aus Onshape an), files (weitere Unterlagen, freiwillig: Liste von {doc, role, note} – doc = Objektnummer des Dokuments, role = drawing = Zeichnung, cut = Zuschnitt, other = Weitere Datei (drawing nur PDF, cut nur DXF, other jede Datei, z. B. ein Fräsprogramm oder die CAD-Quelldatei), note = Bezeichnung bis 120 Zeichen, z. B. «S355, 8 mm, 2 Stk» – Pflicht bei other und ab zwei cut), conformity (Richtlinien und Normen als Liste, je eine Zeile, z. B. «EN ISO 12100:2010»). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
           },
           "name": {
             "anyOf": [
@@ -22641,6 +22701,15 @@
             "title": "Needs Second",
             "description": "Gilt die Fassung erst nach einer zweiten Person (T9)?"
           },
+          "stale": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Stale",
+            "description": "Das 3D-Modell ist neu: diese Unterlagen der Vorfassung brauchen «gilt weiter» (`kept`) oder eine neue Datei.",
+            "default": []
+          },
           "problem": {
             "anyOf": [
               {
@@ -22676,6 +22745,37 @@
         ],
         "title": "ArticleCheckOut",
         "description": "Was «Fassung freigeben» mit diesem Entwurf täte – nichts gespeichert."
+      },
+      "ArticleFileOut": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "drawing = Zeichnung, cut = Zuschnitt, other = Weitere Datei"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Die Bezeichnung, z. B. «S355, 8 mm, 2 Stk»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "role"
+        ],
+        "title": "ArticleFileOut",
+        "description": "Eine weitere Unterlage einer Fassung – geöffnet über ``GET /erp/documents/{nr}``."
       },
       "ArticleIn": {
         "properties": {
@@ -23462,11 +23562,21 @@
             "title": "Use Up Order",
             "description": "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt."
           },
+          "kept": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Kept",
+            "description": "«Gilt weiter»: die Objektnummern der Unterlagen aus `files`, die auch zum neuen 3D-Modell passen. Pflicht für jede Datei der Vorfassung, sobald `step` ein anderes Modell nennt – nur nennen, was ein Mensch geprüft hat.",
+            "default": []
+          },
           "content": {
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (das 3D-Modell: Objektnummer eines Dokuments, eine STEP-Datei – Pflicht bei Stk und sobald onshape steht; die Masse gehören in diese Datei; «STEP holen» legt sie aus Onshape an), files (weitere Unterlagen, freiwillig: Liste von {doc, role, note} – doc = Objektnummer des Dokuments, role = drawing = Zeichnung, cut = Zuschnitt, other = Weitere Datei (drawing nur PDF, cut nur DXF, other jede Datei, z. B. ein Fräsprogramm oder die CAD-Quelldatei), note = Bezeichnung bis 120 Zeichen, z. B. «S355, 8 mm, 2 Stk» – Pflicht bei other und ab zwei cut), conformity (Richtlinien und Normen als Liste, je eine Zeile, z. B. «EN ISO 12100:2010»). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
           },
           "name": {
             "anyOf": [
@@ -23639,7 +23749,22 @@
                 "type": "null"
               }
             ],
-            "description": "Der STEP-Abzug dieser Fassung (Dokument)."
+            "description": "Das 3D-Modell dieser Fassung (Dokument, STEP)."
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleFileOut"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Die weiteren Unterlagen dieser Fassung.",
+            "default": []
+          },
+          "may_package": {
+            "type": "boolean",
+            "title": "May Package",
+            "description": "Gibt es das Paket für den Lieferanten (ZIP)?",
+            "default": false
           }
         },
         "type": "object",
@@ -48167,7 +48292,7 @@
               }
             ],
             "title": "Version Nr",
-            "description": "Nur am 3D-Modell: die Fassung des Artikels («Nr-n»), die gebaut wird."
+            "description": "Nur an einer Unterlage des Artikels (3D-Modell, Zeichnung, Zuschnitt): die Fassung («Nr-n»), die gebaut wird."
           }
         },
         "type": "object",
@@ -48175,7 +48300,7 @@
           "object_id"
         ],
         "title": "StepDocumentOut",
-        "description": "Eine Unterlage am Schritt, oder das 3D-Modell der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``."
+        "description": "Eine Unterlage am Schritt, oder eine der Artikelfassung – geöffnet über ``GET /erp/documents/{nr}``."
       },
       "StepIn": {
         "properties": {

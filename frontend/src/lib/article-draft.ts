@@ -14,6 +14,26 @@ export interface OnshapeLink {
   document?: string; version_name?: string; part_name?: string;
 }
 
+/** Eine weitere Unterlage der Fassung (`domain/article.ROLES`) – das 3D-Modell steht für sich in `step`. */
+export interface ArticleFile { doc: number; role: 'drawing' | 'cut' | 'other'; note: string }
+
+const ROLES = ['drawing', 'cut', 'other'] as const;
+
+function filesOf(v: unknown): ArticleFile[] {
+  return (Array.isArray(v) ? v as Record<string, unknown>[] : []).flatMap((f) => {
+    const role = ROLES.find((r) => r === f?.role);
+    return role && typeof f.doc === 'number' ? [{ doc: f.doc, role, note: text(f.note) }] : [];
+  });
+}
+
+/** Was diese Datei wohl ist – an ihrer Sorte; wählen kann man es immer anders. */
+export const roleOf = (mime?: string | null): ArticleFile['role'] =>
+  (mime === 'application/pdf' ? 'drawing' : mime === 'image/vnd.dxf' ? 'cut' : 'other');
+
+/** ►► **Nur die Unterlagen geändert?** – dann ist das Teil dasselbe, und die Frage nach dem Passen beantwortet ein Knopf. ◄◄ */
+export const onlyPapers = (diff: { field: string }[]): boolean =>
+  diff.length > 0 && diff.every((d) => d.field === 'step' || d.field === 'files');
+
 /** Die Eingabe: Text als Text, Wahlen als Schlüssel oder `null`. */
 export interface ArticleForm {
   unit: string;
@@ -28,7 +48,10 @@ export interface ArticleForm {
   /** Die Konformität (E13, R48): Richtlinien und Normen – je Zeile eine. */
   conformity: string;
   onshape: OnshapeLink | null;
+  /** Das 3D-Modell (STEP). */
   step: number | null;
+  /** Zeichnung, Zuschnitt, weitere Dateien. */
+  files: ArticleFile[];
 }
 
 /** Was der Artikel dazu braucht – nur die gelesenen Teile der Antwort (`Article`). */
@@ -79,6 +102,7 @@ export function formOf(a: ArticleLike): ArticleForm {
     conformity: Array.isArray(d.conformity) ? d.conformity.map(String).join('\n') : '',
     onshape: linkOf(d.onshape),
     step: typeof d.step === 'number' ? d.step : null,
+    files: filesOf(d.files),
   };
 }
 
@@ -89,6 +113,7 @@ export function contentOf(f: ArticleForm): Record<string, unknown> {
     spec: f.spec, hs_code: f.hs_code.trim() || null, origin: f.origin.trim().toUpperCase() || null,
     conformity: f.conformity.split('\n').map((l) => l.trim()).filter(Boolean),
     onshape: f.onshape, step: f.step,
+    files: f.files.map((x) => ({ doc: x.doc, role: x.role, note: x.note.trim() || null })),
   };
 }
 
@@ -105,14 +130,16 @@ export interface ChangeForm {
   until: string;
   /** «Bis Auftrag … fertig ist» (E10b): die Objektnummer eines laufenden Auftrags. */
   order: number | null;
+  /** «Gilt weiter»: Unterlagen, die auch zum neuen 3D-Modell passen. */
+  kept: number[];
 }
 
-export const NO_CHANGE: ChangeForm = { interchangeable: null, previous: null, until: '', order: null };
+export const NO_CHANGE: ChangeForm = { interchangeable: null, previous: null, until: '', order: null, kept: [] };
 
 /** Der Wechsel, wie ihn der Server liest: «Vorfassung», «spätestens bis» und «bis Auftrag» nur bei Ja. */
 export function changeOf(c: ChangeForm): {
   interchangeable: ChangeForm['interchangeable']; previous: ChangeForm['previous']; use_up_until: string | null;
-  use_up_order: number | null;
+  use_up_order: number | null; kept: number[];
 } {
   const yes = c.interchangeable === 'yes';
   const useUp = yes && c.previous === 'use_up';
@@ -121,5 +148,6 @@ export function changeOf(c: ChangeForm): {
     previous: yes ? c.previous : null,
     use_up_until: useUp && c.until ? c.until : null,
     use_up_order: useUp ? c.order : null,
+    kept: c.kept,
   };
 }

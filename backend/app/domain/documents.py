@@ -83,9 +83,12 @@ FIELDS: dict[str, str] = {
     # E6-2: die Veranlagungsverfügung der Einfuhr – gesetzt nur durch das Buchen der Einfuhr (Teil
     # ``money:import-<Journalnr>``), danach eingefroren
     "money.import": "Veranlagungsverfügung Einfuhr",
-    # E8: der STEP-Abzug aus Onshape je Artikel-Fassung (Teil ``article:<n>``, gesetzt nur durch die Freigabe, danach
+    # E8: das 3D-Modell (STEP) je Artikel-Fassung (Teil ``article:<n>``, gesetzt nur durch die Freigabe, danach
     # eingefroren)
-    "article.step": "STEP-Abzug einer Fassung",
+    "article.step": "3D-Modell einer Fassung",
+    # Die weiteren Unterlagen einer Artikel-Fassung (Teil ``article:<n>-<Objektnummer>``) – ebenso gesetzt nur durch die
+    # Freigabe und danach eingefroren
+    "article.file": "Unterlage einer Fassung",
     # Produkte, Stufe 1: die Bilder eines Teils auf der Website (Teil ``article:frei`` · ``article:masse`` · ``article:eingebaut``)
     "article.picture": "Bild auf der Website",
     # Produkte, Stufe 3: die Anleitung, die der QR am Schild offen zeigt – am Artikel oder am Stück (``services/device``)

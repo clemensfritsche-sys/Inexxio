@@ -1268,6 +1268,12 @@ class ApiClient {
     return blob.text();
   }
 
+  /** Das Paket einer Fassung für den Lieferanten (ZIP): 3D-Modell, Zeichnungen, Zuschnitte. */
+  articlePackage(objectId: number, n: number) {
+    const route: Route<'get'> = '/api/v1/erp/articles/{object_id}/versions/{n}/package';
+    return this.request<Blob>(fill(route, { path: { object_id: objectId, n } }), {}, 'blob');
+  }
+
   /** **Der Bestand am Artikel** (E9): «frei bei uns», die Stücke, ob unter dem Mindestbestand. */
   articleStock(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId } }, req);
