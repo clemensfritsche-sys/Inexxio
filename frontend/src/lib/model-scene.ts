@@ -14,6 +14,8 @@ export type Scene = {
   body: (b: Body) => { x: number; y: number; z: number };
   dims: (list: ModelDim[], marks: ModelDim[]) => void;
   mark: (chosen: string | null) => void;
+  /** Masse und Hinweise ein- oder ausblenden – ausgeblendet sind sie auch nicht anklickbar. */
+  showDims: (on: boolean) => void;
   /** Das ganze Modell wieder mittig ins Bild (auch Doppelklick). */
   fit: () => void;
   dispose: () => void;
@@ -79,7 +81,7 @@ export async function mount(el: HTMLElement, colors: Colors,
     return { x: s.x, y: s.y, z: s.z };
   };
 
-  const click = clicker(THREE, renderer.domElement, camera, hits, onPick);
+  const click = clicker(THREE, renderer.domElement, camera, hits, (id) => { if (annotations.visible) onPick(id); });
   // Drehen um den angefassten Punkt: der Strahl trifft den Körper (nur Flächen, keine Kanten)
   const ray = new THREE.Raycaster();
   const hit = (x: number, y: number) => {
@@ -150,6 +152,7 @@ export async function mount(el: HTMLElement, colors: Colors,
         mats.forEach((m) => m.color.set(c));
       });
     },
+    showDims(on) { annotations.visible = on; },
     fit: refit,
     dispose() {
       cancelAnimationFrame(frame);
