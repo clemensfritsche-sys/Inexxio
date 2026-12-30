@@ -24,7 +24,7 @@ from ..schemas.documents import (
 from ..schemas.communication import ViewersIn
 from ..schemas.finish import ValidUntilIn
 from ..services import log
-from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal, paper_pdf,
+from ..services import (access, ai, articles, communication, composing, a4, documents as docs, fields, legal, paper_pdf,
                         people, reading, record_labels, signing, sites)
 from ..services import conformity, pages, pieces, requirements as reqs, step_documents, translating, unsent
 from ..services import viewers as lock
@@ -394,7 +394,8 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.hold(db, [doc.object_id])
     if data.viewers is not None and (
-            why := conformity.lock_problem(db, doc) or step_documents.lock_problem(db, doc)) is not None:
+            why := conformity.lock_problem(db, doc) or step_documents.lock_problem(db, doc)
+            or articles.lock_problem(db, doc)) is not None:
         raise Invalid(why, field="viewers")
     lock.change(db, doc, data.viewers, user)
     db.flush()

@@ -221,23 +221,27 @@ def download_name(doc: Document, *, closed: bool) -> str:
     """►► **Wie eine abgelegte Datei heisst, die man aus dem ERP herunterlädt** ◄◄ – «100000149 Rechnung Hydro AG.pdf»: so
     findet man vom Papier in einem Ordner zurück zum Dokument. Ein vertrauliches nennt nur seine Nummer. Gerechnet beim
     Ausliefern; die Datei und ihr ursprünglicher Name (``filename``) bleiben, wie sie sind."""
-    return f"{doc.object_id} {'' if closed else _title(doc)}".rstrip(" .") + _ending(doc)
+    return f"{doc.object_id} {'' if closed else _title(doc)}".rstrip(" .") + ending(doc)
 
 
 def outside_name(doc: Document, *, closed: bool) -> str:
     """**Wie sie bei der Kundschaft heisst** – «Rechnung Hydro AG.pdf» statt «scan.pdf», ohne unsere Nummer. Ein
     vertrauliches heisst nur «Dokument»."""
-    return (not closed and _title(doc).rstrip(" .") or "Dokument") + _ending(doc)
+    return (not closed and _title(doc).rstrip(" .") or "Dokument") + ending(doc)
 
 
 def _title(doc: Document) -> str:
     """Art und Name, so wie sie in einem Dateinamen stehen können."""
-    words = doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}"
+    return file_title(doc.name if doc.name.casefold().startswith(doc.art.casefold()) else f"{doc.art} {doc.name}")
+
+
+def file_title(words: str) -> str:
+    """Ein Text, so wie er in einem Dateinamen stehen kann."""
     clean = " ".join(_DROPPED.sub(" ", _NOT_IN_NAMES.sub("-", words)).split())
     return clean[:120].rsplit(" ", 1)[0] if len(clean) > 120 else clean
 
 
-def _ending(doc: Document) -> str:
+def ending(doc: Document) -> str:
     ending = os.path.splitext(doc.filename or "")[1]
     return (ending if _ENDING.fullmatch(ending) else mimetypes.guess_extension(doc.mime) or "").lower()
 

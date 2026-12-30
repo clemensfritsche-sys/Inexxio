@@ -1,9 +1,10 @@
 """Artikel und ihre Fassungen (Neubau E8, ``services/articles`` · ``versions``)."""
 
 from typing import Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from ..core import reading
@@ -12,10 +13,10 @@ from ..core.database import DB
 from ..domain import article as art
 from ..domain import policy
 from ..models import Article, Document, DocumentRef, UserProfile
-from ..schemas.article import (ArticleCheckIn, ArticleCheckOut, ArticleIn, ArticleOut, ArticlePatch,
+from ..schemas.article import (ArticleCheckIn, ArticleCheckOut, ArticleFileOut, ArticleIn, ArticleOut, ArticlePatch,
                                ArticleVersionIn, ArticleVersionOut, DiffOut, GapOut, StepIn, StepOut)
 from ..schemas.common import NamedRef
-from ..services import articles, people, record_labels, versions
+from ..services import article_package, articles, people, record_labels, vat_package, versions
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
@@ -52,6 +53,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
     ids = {v.released_by for v in rows} | {c.confirmed_by for c in done.values()}
     who = {i: NamedRef(object_id=u.object_id, name=u.display_name or "") for i, u in people.by_ids(db, ids).items()}
     steps = _in_field(db, found, articles.STEP_FIELD)
+    papers = _in_field(db, found, articles.FILE_FIELD)
     may = policy.may(viewer, "version.release")
     sent = articles.onshape_states(db, found)
     out = []
@@ -67,6 +69,9 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
             confirmed_by=who.get(conf.confirmed_by) if conf else None,
             may_confirm=waiting and why is None, confirm_problem=why,
             step=steps.get(articles.step_part(v.n)),
+            files=[ArticleFileOut(document=ref, role=f["role"], note=f.get("note")) for f in art.files(v.content)
+                   if (ref := papers.get(articles.file_part(v.n, f["doc"]))) is not None],
+            may_package=article_package.problem(st[v.n].state, v.content) is None,
             onshape=sent.get(v.n, (None, None))[0], onshape_note=sent.get(v.n, (None, None))[1],
             may_rewrite=may and v.content.get("onshape") is not None
             and articles.rewrite_problem(db, found, v.n, version=v, state=st[v.n].state,
@@ -87,7 +92,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
 
 
 def _change(body: ArticleVersionIn) -> art.Change:
-    return art.Change(body.interchangeable, body.previous, body.use_up_until, body.use_up_order)
+    return art.Change(body.interchangeable, body.previous, body.use_up_until, body.use_up_order, tuple(body.kept))
 
 
 @router.get("/articles", response_model=list[ArticleOut])
@@ -137,7 +142,7 @@ def check_version(object_id: int, body: ArticleCheckIn, db: Session = DB,
     c = articles.check(db, viewer, articles.get(db, object_id), body.content, body.reason, _change(body))
     return ArticleCheckOut(gaps=[GapOut(field=f, sentence=s) for f, s in c.gaps],
                            diff=[DiffOut(**d) for d in c.diff], asks_change=c.asks_change, new_number=c.new_number,
-                           needs_second=c.needs_second, problem=c.problem, problem_field=c.problem_field)
+                           needs_second=c.needs_second, stale=c.stale, problem=c.problem, problem_field=c.problem_field)
 
 
 @router.post("/articles/{object_id}/versions", response_model=ArticleOut, status_code=201)
@@ -173,6 +178,16 @@ def fetch_step(object_id: int, body: StepIn, db: Session = DB, actor: UserProfil
     in den Entwurf (`step`)."""
     doc = articles.fetch_step(db, actor, articles.get(db, object_id), body.url, body.version, body.part, body.name)
     return StepOut(document=NamedRef(object_id=doc.object_id, name=doc.name or ""))
+
+
+@router.get("/articles/{object_id}/versions/{n}/package", response_class=StreamingResponse)
+def package(object_id: int, n: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Die Unterlagen einer Fassung für den Lieferanten als ZIP: 3D-Modell, Zeichnungen, Zuschnitte – nur wenn nach ihr noch
+    gebaut wird; ohne die weiteren Dateien (CAD-Quelle, Fräsprogramm)."""
+    p = article_package.package(db, articles.get(db, object_id), n)
+    return StreamingResponse(vat_package.stream(p), media_type="application/zip", headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(vat_package.file_name(p))}"})
 
 
 @router.get("/articles/{object_id}/label", response_class=HTMLResponse)

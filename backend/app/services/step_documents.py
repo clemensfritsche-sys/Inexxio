@@ -5,7 +5,8 @@ stehen sie am Schritt, nach der Fassung, nach der er läuft. **Ein Entwurf binde
 (``assert_release``), hängt jedes Dokument an der Vorlage (``bind``), und was in einer freigegebenen Fassung steht, auch in
 einer alten, wird nie gelöscht, abgelöst oder vertraulich. Eine neue Zeichnung ist also immer eine neue Fassung.
 
-Dazu das 3D-Modell der Artikelfassung, die gebaut wird (``content.step`` der Fassung) – abgeleitet, nichts zu pflegen.
+Dazu das 3D-Modell, die Zeichnungen und Zuschnitte der Artikelfassung, die gebaut wird (``content.step`` · ``files``) –
+abgeleitet, nichts zu pflegen. Eine «weitere Datei» (CAD-Quelle, Fräsprogramm) kommt nie in die Halle.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import tuple_
 from sqlalchemy.orm import Session
 
+from ..domain import article as art
 from ..domain import file_text
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
@@ -109,14 +111,20 @@ documents.ON_REPLACE.append(_replacing)
 
 # ─── Am Auftrag ─────────────────────────────────────────────────────────────────────────────────────
 
-def _models(db: Session, pieces: list[Piece]) -> dict[str, int]:
-    """Je Artikelfassung der Stücke («Nr-n») die Nummer ihres STEP-Abzugs – ohne STEP nichts."""
+def _models(db: Session, pieces: list[Piece]) -> list[tuple[str, int]]:
+    """Je Artikelfassung der Stücke («Nr-n») die Nummern ihrer Unterlagen: zuerst das 3D-Modell, dann Zeichnung und
+    Zuschnitt."""
     keys = list(dict.fromkeys((p.article_object_id, p.version_n) for p in pieces))
     if not keys:
-        return {}
-    step = {(v.thing_object_id, v.n): (v.content or {}).get("step") for v in db.query(Version).filter(
+        return []
+    content = {(v.thing_object_id, v.n): v.content or {} for v in db.query(Version).filter(
         tuple_(Version.thing_object_id, Version.n).in_(keys))}
-    return {objects.version_nr(*k): step[k] for k in keys if step.get(k)}
+    out = []
+    for k in keys:
+        c = content.get(k, {})
+        nrs = [c.get("step"), *(f["doc"] for f in art.files(c) if f["role"] != "other")]
+        out += [(objects.version_nr(*k), nr) for nr in nrs if nr]
+    return out
 
 
 def _out(nr: int, doc: Optional[Document], closed: set[int]) -> StepDocumentOut:
@@ -129,12 +137,12 @@ def _out(nr: int, doc: Optional[Document], closed: set[int]) -> StepDocumentOut:
 
 def shown(db: Session, steps: list[dict[str, Any]], pieces: list[Piece]
           ) -> tuple[dict[int, StepDocumentOut], list[StepDocumentOut]]:
-    """►► **Was am Auftrag zu öffnen ist** ◄◄ – je Nummer die Unterlage aller Schritte, dazu die 3D-Modelle der Stücke. EINE
+    """►► **Was am Auftrag zu öffnen ist** ◄◄ – je Nummer die Unterlage aller Schritte, dazu, was zu den Fassungen der Stücke gehört. EINE
     Abfrage für alle Dokumente; ein vertrauliches (nachträglich privat geworden) nie mit Namen. Lesen ist kein Öffnen:
     ins Log schreibt erst ``GET /documents/{nr}``."""
     models = _models(db, pieces)
     wanted = {d for s in steps for d in s.get("documents") or []}
-    found = _rows(db, wanted | set(models.values()))
+    found = _rows(db, wanted | {nr for _, nr in models})
     closed = access.closed(db, found.values())
     return ({nr: _out(nr, found.get(nr), closed) for nr in wanted},
-            [_out(nr, found.get(nr), closed).model_copy(update={"version_nr": word}) for word, nr in models.items()])
+            [_out(nr, found.get(nr), closed).model_copy(update={"version_nr": word}) for word, nr in models])

@@ -50,6 +50,19 @@ def pytest_sessionstart(session):
 
 
 @pytest.fixture(autouse=True)
+def _without_model(request):
+    """Ein Artikel in Stück braucht ein 3D-Modell (``art.BODY_UNITS``). Die meisten Fälle handeln von etwas anderem und legen
+    ihre Artikel ohne an; wer die Pflicht selbst prüft, trägt ``@pytest.mark.model_required``."""
+    if request.node.get_closest_marker("model_required"):
+        yield
+        return
+    from app.domain import article
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(article, "BODY_UNITS", frozenset())
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _liable(request):
     """Die meisten Fälle spielen vor dem 1.1.2027 (der wirkliche Tag, feste Daten im November 2026) und tragen MWST: für sie
     beginnt die MWST-Pflicht früher. Wer den Beginn selbst prüft, trägt ``@pytest.mark.real_vat_start``.
@@ -76,6 +89,7 @@ def _ai_calls_in_the_test_session(monkeypatch):
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "model_required: ein Artikel in Stück braucht ein 3D-Modell")
     config.addinivalue_line("markers", "real_vat_start: der wirkliche Beginn der MWST-Pflicht, 1.1.2027")
 
 
