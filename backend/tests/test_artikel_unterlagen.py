@@ -210,3 +210,16 @@ def test_the_package_for_the_supplier(db, builder, konsole, monkeypatch):
         article_package.package(db, konsole, 1)
     assert "gesperrt" in e.value.detail
     assert [v.may_package for v in routes.view(db, konsole, builder).versions] == [False, True]
+
+
+@pytest.mark.model_required
+def test_a_proposal_carries_a_drawing(db, konsole, make_person):
+    """Bug-Form (30.12.2026): die «Rolle» der Datei galt als Rolle einer Person – ein Vorschlag mit Zeichnung, Zuschnitt oder
+    Fräsprogramm wurde abgewiesen, die Person musste jede Datei von Hand wählen."""
+    from app.services import handgriff
+    admin = make_person("admin")
+    _, content = _full(db)
+    db.commit()
+    hid, out = handgriff.prepare(db, admin, method="POST", path=f"/api/v1/erp/articles/{konsole.object_id}/versions",
+                                 body={"reason": "Erste Fassung", "content": content}, line="x", home=konsole.object_id, mcp=1)
+    assert hid is not None and out.status < 400, (out.status, out.detail)

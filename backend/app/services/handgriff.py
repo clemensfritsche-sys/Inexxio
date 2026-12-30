@@ -41,6 +41,7 @@ from ..core.database import AMBIENT, SessionLocal
 from ..models import StaffFact, UserProfile
 from . import log, objects, viewers as lock
 from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain import article as art
 from ..domain import communication as dc
 from ..domain import policy
 
@@ -428,7 +429,10 @@ def _by_person_in(value: Any) -> Optional[str]:
         return None
     if value.get("kind") in _BY_PERSON:
         return "kind"
-    return next((hit for k, v in value.items() if (hit := k if k in _BY_PERSON else _by_person_in(v))), None)
+    # Die Rolle einer DATEI (Zeichnung, Zuschnitt …) ist keine Rolle einer Person – nur mit Dokument und bekanntem Wort.
+    of_file = "doc" in value and value.get("role") in tuple(art.ROLES)
+    return next((hit for k, v in value.items() if not (of_file and k == "role")
+                 if (hit := k if k in _BY_PERSON else _by_person_in(v))), None)
 
 
 def _request(method: str, path: str, body: Any, params: Optional[dict[str, Any]] = None,

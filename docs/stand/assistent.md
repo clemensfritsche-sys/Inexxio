@@ -45,7 +45,8 @@
   mit 409 `ask` zurückfragt, steht die Frage auf der Karte; lautet sie beim Übernehmen anders, wird er abgewiesen (`stale`).
 - **Rolle und Kontonummer ändert ein Mensch direkt am Datensatz** (`handgriff.by_person`): an einer bestehenden Person oder
   Firma ändert kein Vorschlag `role`, `iban` oder das Lohnkonto (auch nicht das Bestätigen eines gemeldeten) – im «+», in
-  Claude und beim Übernehmen eines älteren. Beim Anlegen darf beides dabei sein.
+  Claude und beim Übernehmen eines älteren. Beim Anlegen darf beides dabei sein. Die Rolle einer **Datei** (Zeichnung,
+  Zuschnitt, weitere) ist damit nicht gemeint: ein Vorschlag für eine Fassung nennt sie.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
   Route. Auch eine Handlung mit Datei wird geprobt, mit der Datei aus dem Korb (`handgriff._file_of`).
