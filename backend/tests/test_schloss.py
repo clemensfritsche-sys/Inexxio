@@ -208,7 +208,7 @@ def test_a_document_at_a_private_part_is_named_only_to_those_who_see_it(w):
 
 
 def test_a_confidential_number_is_not_taken_from_someone_who_may_not_see_it(w):
-    """Bug-Form: Zeugnis, STEP-Datei, Antwort beim Prüfen und Frist nahmen jede Nummer, die es gibt. Was schon gesetzt
+    """Bug-Form: Zeugnis, Unterlage eines Artikels, Antwort beim Prüfen und Frist nahmen jede Nummer, die es gibt. Was schon gesetzt
     war, bleibt gültig."""
     from app.domain import article as art
     from app.models import StepFact
@@ -239,7 +239,6 @@ def test_a_confidential_number_is_not_taken_from_someone_who_may_not_see_it(w):
         return checking.prepare(db, who, order, step, None, {0: AnswerIn(point=0, document=nr)}, remote_ok=False)
 
     takes = {"certificate": certificate,
-             "step": lambda who: articles.release(db, who, found, {**lot, "step": nr}, "Zweite", None, use_up),
              "answer": answer,
              "deadline": lambda who: orders._deadline(db, who, nr),
              "bill": lambda who: expenses.assert_document(db, nr, who)}
@@ -249,8 +248,12 @@ def test_a_confidential_number_is_not_taken_from_someone_who_may_not_see_it(w):
         assert "Arbeitsvertrag" not in str(no.value.detail) and "Vertrag Lea" not in str(no.value.detail), name
         if name != "bill":                           # die Art stimmt nicht – das erfährt erst, wer es sehen darf
             assert take(w.me), name
-    # Schon an der jüngsten Fassung und an diesem Auftrag: es bleibt gültig.
-    articles.release(db, w.colleague, found, {**lot, "step": nr, "spec": ["Blech, verzinkt"]}, "Dritte", None, use_up)
+    # Eine Unterlage des Artikels ist nie vertraulich (U128). Warum, erfährt nur, wer das Dokument sehen darf.
+    for who, word in ((w.colleague, "gibt es nicht"), (w.me, "vertraulich")):
+        with pytest.raises(Rejected) as no:
+            articles.release(db, who, found, {**lot, "step": nr}, "Zweite", None, use_up)
+        assert word in str(no.value.detail) and "Lea" not in str(no.value.detail)
+    # Schon an diesem Auftrag: es bleibt gültig.
     fact = StepFact(order_id=order.id, step=1, kind="done", created_by=w.me.id)
     db.add(fact)
     db.flush()

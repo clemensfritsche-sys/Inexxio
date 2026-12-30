@@ -12,6 +12,10 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
 - **Die zweite Person** (R22, T9; Inhaber 21.12.2026): ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt
   die Fassung erst, wenn eine **andere** Person mit der Fähigkeit zum Freigeben sie bestätigt (``confirm``); bis dahin
   gilt die alte. Immer Pflicht, nicht abschaltbar; extern per Link kommt mit E11.
+- **Die Unterlagen** (Inhaber 30.12.2026): das 3D-Modell (``step``) ist Pflicht, Zeichnung, Zuschnitt (DXF) und weitere
+  Dateien sind freiwillig (``files``). Beim Freigeben wird jede **neu gewählte** geprüft (``_papers``: gibt es sie, die
+  richtige Sorte, offen für jedes Personal); danach stehen alle im Feld ihrer Fassung und bleiben – nie gelöscht,
+  abgelöst oder vertraulich. Ein neues Modell verlangt je alte Unterlage «gilt weiter» (``art.stale``).
 - **Onshape** (Inhaber 21.12.2026): der STEP-Abzug eines Teils wird ein Dokument am Artikel (``fetch_step``); mit der
   Freigabe steht er im Feld ``article.step`` (Teil ``article:<n>``) und ist eingefroren. Nach dem Speichern schreibt das
   ERP die Artikelnummer ans Teil (``onshape.write_number``); was geschah, steht an der Fassung (``onshape_states``:
@@ -25,7 +29,7 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
 from __future__ import annotations
 
 import html
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Optional
 
@@ -41,6 +45,7 @@ from . import access, documents, log, lookup, objects, onshape, versions
 
 NAME_MAX = 200
 STEP_FIELD = "article.step"
+FILE_FIELD = "article.file"
 STEP_ART = "3D-Modell"
 
 #: ►►► **Der Name eines Artikels, als SQL** – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs. ◄◄◄
@@ -53,6 +58,11 @@ NAME = func.coalesce(
 def step_part(n: int) -> str:
     """Der Teil, unter dem der STEP-Abzug der Fassung ``n`` am Artikel steht."""
     return f"article:{n}"
+
+
+def file_part(n: int, doc: int) -> str:
+    """Der Teil, unter dem eine weitere Unterlage der Fassung ``n`` am Artikel steht."""
+    return f"article:{n}-{doc}"
 
 
 def _name(raw: Any) -> str:
@@ -258,6 +268,7 @@ class Check:
     asks_change: bool              # ab der zweiten Fassung: die Frage R20
     new_number: bool               # «Nein»/«Unsicher» → neuer Artikel
     needs_second: bool             # T9
+    stale: list[int]               # Unterlagen, die beim neuen 3D-Modell «gilt weiter» brauchen
     problem: Optional[str]
     problem_field: Optional[str]
 
@@ -280,33 +291,73 @@ def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason
     last = versions.latest(db, found.object_id)
     asks = last is not None
     ch = change if asks else None
-    gaps = art.gaps(clean) + (art.change_gaps(change, clock.today()) if asks else [])
+    before = dict(last.content) if last else None
+    gaps = art.gaps(clean) + (art.stale_gaps(clean, before, change) + art.change_gaps(change, clock.today())
+                              if asks else [])
     second = asks and not art.needs_new_number(change) and art.needs_second(
         change, (last.content or {}).get("safety") if last else None, clean.get("safety"))
     why = (policy.problem(viewer, "version.release") or replaced_problem(db, found))
     field = None
     if why is None:
-        found_why = art.release_problem(clean, reason, ch, clock.today())
+        field, why = _papers_problem(db, viewer, clean, last) or (None, None)
+    if why is None:
+        found_why = art.release_problem(clean, reason, ch, clock.today(), before)
         why, field = (str(found_why), found_why.field) if found_why else (None, None)
     if why is None and ch is not None and not art.needs_new_number(change):
         field, why = use_up_order_problem(db, change) or (None, None)
-    return Check(gaps=gaps, diff=art.diff(art.spec_of(dict(last.content)) if last else None, clean),
+    return Check(gaps=gaps, diff=art.diff(art.spec_of(before) if before else None, clean),
                  asks_change=asks, new_number=asks and art.needs_new_number(change),
-                 needs_second=bool(second), problem=why, problem_field=field)
+                 needs_second=bool(second), stale=art.stale(clean, before), problem=why, problem_field=field)
 
 
-def _step_document(db: Session, actor: UserProfile, content: dict[str, Any], last: Optional[Version]) -> Optional[Document]:
-    """Die STEP-Datei des Entwurfs – neu gewählt nur eine, die ``actor`` sehen darf; die der jüngsten Fassung bleibt."""
-    nr = content.get("step")
-    if nr is None:
-        return None
-    query = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None))
-    if last is None or (last.content or {}).get("step") != nr:
-        query = access.visible(query, actor)
-    doc = query.one_or_none()
-    if doc is None:
-        raise Invalid(f"Ein Dokument {objects.obj_nr(nr)} gibt es nicht.", field="content.step")
-    return doc
+def _wrong_kind(role: str, doc: Document) -> Optional[str]:
+    """Passt die Sorte der Datei zu ihrer Rolle? – am Inhalt erkannt (``file_text.sniff``), nicht am Namen."""
+    from ..domain import file_text
+    if role == "step" and doc.mime != file_text.step.MIME:
+        return "ist keine STEP-Datei. Das 3D-Modell als STEP (AP242, mit Massen) ausgeben."
+    if role == "drawing" and doc.mime != "application/pdf":
+        return "ist kein PDF. Eine Zeichnung als PDF ablegen."
+    if role == "cut" and doc.mime != file_text.DXF:
+        return "ist kein DXF. Einen Zuschnitt als DXF ablegen."
+    return None
+
+
+def _papers_problem(db: Session, actor: UserProfile, content: dict[str, Any], last: Optional[Version]
+                    ) -> Optional[tuple[str, str]]:
+    """►► **Taugt jede Unterlage dieses Entwurfs?** (Feld, Satz) – sonst ``None``. ↔ ``_assert_papers``. ◄◄ Was schon in
+    derselben Rolle an der jüngsten Fassung steht, bleibt gültig: sonst käme an einem alten Artikel niemand mehr weiter."""
+    before = dict(last.content) if last is not None else {}
+    known = {("step", before.get("step"))} | {(f["role"], f["doc"]) for f in art.files(before)}
+    wanted = [("content.step", "step", content["step"])] if content.get("step") is not None else []
+    wanted += [(f"content.files.{i}.doc", f["role"], f["doc"]) for i, f in enumerate(art.files(content))]
+    found = {d.object_id: d for d in documents.hold(db, (nr for _, _, nr in wanted))} if wanted else {}
+    refs = documents.refs_of(db, (d.id for d in found.values()))
+    closed = access.closed(db, found.values())
+    for field, role, nr in wanted:
+        doc, word = found.get(nr), f"Das Dokument {objects.obj_nr(nr)}"
+        old = (role, nr) in known
+        if doc is None or not (old or access.may(actor, refs[doc.id], viewers=doc.viewers)):
+            return field, f"{word} gibt es nicht."
+        if doc.deleted_at is not None:
+            return field, f"{word} ist gelöscht."
+        if old:
+            continue
+        if doc.id in closed:
+            return field, f"{word} ist vertraulich. Die Unterlagen eines Artikels muss jedes Personal öffnen können."
+        if (why := _wrong_kind(role, doc)) is not None:
+            return field, f"{word} {why}"
+    return None
+
+
+def _assert_papers(db: Session, actor: UserProfile, content: dict[str, Any], last: Optional[Version]) -> None:
+    if (why := _papers_problem(db, actor, content, last)) is not None:
+        raise Invalid(why[1], field=why[0])
+
+
+def _kept(change: art.Change, content: dict[str, Any], last: Optional[Version]) -> art.Change:
+    """«Gilt weiter» hält nur fest, was wirklich gefragt war."""
+    asked = art.stale(content, dict(last.content) if last is not None else None)
+    return replace(change, kept=tuple(nr for nr in asked if nr in change.kept))
 
 
 def release(db: Session, actor: UserProfile, found: Article, content: Any, reason: Any, name: Any,
@@ -320,28 +371,28 @@ def release(db: Session, actor: UserProfile, found: Article, content: Any, reaso
     given = _name(str(name or "").strip() or name_of(db, found))
     today = clock.today()
     last = versions.latest(db, found.object_id)
-    step = _step_document(db, actor, clean, last)
+    _assert_papers(db, actor, clean, last)
     if last is not None and art.needs_new_number(change):
-        art.assert_release(clean, reason, change, today)
-        return _replace(db, actor, found, clean, reason, given, change, step)
+        art.assert_release(clean, reason, change, today, dict(last.content))
+        return _replace(db, actor, found, clean, reason, given, change)
 
     def build(top: Optional[Version]) -> dict[str, Any]:
         ch = change if top is not None else None
-        art.assert_release(clean, reason, ch, today)
+        art.assert_release(clean, reason, ch, today, dict(top.content) if top is not None else None)
         if top is None:
             return clean
         assert_use_up_order(db, change)
         art.assert_changed(clean, given, dict(top.content), top.name, top.n)
         second = art.needs_second(change, (top.content or {}).get("safety"), clean.get("safety"))
-        return {**clean, "change": art.frozen_change(change, second)}
+        return {**clean, "change": art.frozen_change(_kept(change, clean, top), second)}
     version = versions.append(db, actor, found.object_id, given, reason, build)
     found.name = None
-    _after_release(db, found, version, step)
+    _after_release(db, found, version)
     return found, version
 
 
 def _replace(db: Session, actor: UserProfile, old: Article, clean: dict[str, Any], reason: Any, name: str,
-             change: art.Change, step: Optional[Document]) -> tuple[Article, Version]:
+             change: art.Change) -> tuple[Article, Version]:
     """«Nicht austauschbar» → ein neuer Artikel, der den alten ersetzt (R20); seine Fassung -1 trägt den Grund."""
     new = Article(object_id=objects.next_object_id(db, "article"), name=None, created_by=actor.id,
                   replaces_object_id=old.object_id, min_stock=old.min_stock, check_months=old.check_months,
@@ -350,17 +401,20 @@ def _replace(db: Session, actor: UserProfile, old: Article, clean: dict[str, Any
                   warranty_months=old.warranty_months)
     db.add(new)
     db.flush()
-    frozen = {**clean, "change": art.frozen_change(change, False)}
+    frozen = {**clean, "change": art.frozen_change(_kept(change, clean, versions.latest(db, old.object_id)), False)}
     version = versions.append(db, actor, new.object_id, name, reason, lambda top: frozen)
-    _after_release(db, new, version, step)
+    _after_release(db, new, version)
     return new, version
 
 
-def _after_release(db: Session, found: Article, version: Version, step: Optional[Document]) -> None:
-    """Der STEP-Abzug ins Feld der Fassung (eingefroren); die Nummer nach dem Speichern ans Teil in Onshape."""
-    if step is not None:
-        documents.set_field(db, document_object_id=step.object_id, object_id=found.object_id,
+def _after_release(db: Session, found: Article, version: Version) -> None:
+    """Jede Unterlage ins Feld der Fassung (eingefroren); die Nummer nach dem Speichern ans Teil in Onshape."""
+    if (step := version.content.get("step")) is not None:
+        documents.set_field(db, document_object_id=step, object_id=found.object_id,
                             part=step_part(version.n), field=STEP_FIELD)
+    for f in art.files(version.content):
+        documents.set_field(db, document_object_id=f["doc"], object_id=found.object_id,
+                            part=file_part(version.n, f["doc"]), field=FILE_FIELD)
     link = version.content.get("onshape")
     if not link:
         return
@@ -494,17 +548,40 @@ def fetch_step(db: Session, actor: UserProfile, found: Article, url: str, versio
     return doc
 
 
-def frozen(db: Session, doc: Document) -> Optional[str]:
-    """Ein STEP-Abzug einer freigegebenen Fassung lässt sich nie ablösen und nie löschen (§5.5)."""
-    hit = db.query(DocumentRef.object_id, DocumentRef.part).filter(
-        DocumentRef.document_id == doc.id, DocumentRef.field == STEP_FIELD, DocumentRef.is_active.is_(True)).first()
+def _where(db: Session, doc: Document) -> Optional[str]:
+    """Die jüngste Artikel-Fassung, zu der das Dokument gehört – «das 3D-Modell der Fassung 100000245-2»."""
+    hit = db.query(DocumentRef.object_id, DocumentRef.part, DocumentRef.field).filter(
+        DocumentRef.document_id == doc.id, DocumentRef.field.in_((STEP_FIELD, FILE_FIELD)),
+        DocumentRef.is_active.is_(True)).order_by(DocumentRef.id.desc()).first()
     if hit is None:
         return None
-    n = (hit.part or "").split(":")[-1]
-    return f"Das ist der STEP-Abzug der Fassung {objects.obj_nr(hit.object_id)}-{n} – er bleibt, wie er ist."
+    n = int((hit.part or "").split(":")[-1].split("-")[0])
+    return ("das 3D-Modell" if hit.field == STEP_FIELD else "eine Unterlage") + (
+        f" der Fassung {objects.version_nr(hit.object_id, n)}")
+
+
+def frozen(db: Session, doc: Document) -> Optional[str]:
+    """Eine Unterlage einer freigegebenen Fassung lässt sich nie ablösen und nie löschen (§5.5)."""
+    at = _where(db, doc)
+    return at and f"Das ist {at}. Es bleibt, wie es ist. Etwas Neues kommt mit einer neuen Fassung."
 
 
 documents.FROZEN.append(frozen)
+
+
+def lock_problem(db: Session, doc: Document) -> Optional[str]:
+    """Warum ``doc`` nicht vertraulich werden kann – in der Halle muss es jedes Personal öffnen können."""
+    at = _where(db, doc)
+    return at and f"Das ist {at}. Jedes Personal muss es öffnen können."
+
+
+def _replacing(db: Session, old: Document, new: Document, actor: UserProfile) -> None:
+    """Wer ein vertrauliches Dokument ablöst, erbt sein Schloss – eine Unterlage einer Fassung nie."""
+    if access.closed(db, [old]) and (why := lock_problem(db, new)) is not None:
+        raise Conflict(why, field="replaces")
+
+
+documents.ON_REPLACE.append(_replacing)
 
 
 # ─── Das Etikett (§5.5): QR, gross «Nr-n», Name – 62 × 29 mm ──────────────────────────────────────

@@ -9,13 +9,14 @@ import { WORDS } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId } from '@/components/erp/obj-id';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { sameSentence } from '@/lib/version-draft';
 import { DraftBand, StoppedRelease } from '@/components/erp/version-draft-note';
 import { DayField, Field } from '@/components/form/field';
-import { changeOf, contentOf, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
+import { changeOf, contentOf, onlyPapers, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
 import type { ReleaseDraft } from '@/lib/use-version-draft';
 import type { Article, ArticleCheck } from '@/types';
 
@@ -39,11 +40,20 @@ function findOrder(q: string) {
 /** ►► **Die Frage R20** – ab der zweiten Fassung: «Passt das neue Teil überall, wo das alte hinging?» ohne
  *  Vorbelegung (im Zweifel Nein); bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen, auf Wunsch spätestens
  *  bis … · gesperrt). ◄◄ */
-function ChangeQuestion({ change, set, at }: {
+function ChangeQuestion({ change, set, at, papers }: {
   change: ChangeForm; set: (c: ChangeForm) => void; at: (field: string) => string | null;
+  /** Nur die Unterlagen sind anders – das Teil bleibt dasselbe. */
+  papers: boolean;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {papers && !change.interchangeable && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ alignSelf: 'flex-start' }}
+          data-tip="Beantwortet beide Fragen: Das Teil passt überall, und die bisherige Fassung wird aufgebraucht."
+          onClick={() => set({ ...change, interchangeable: 'yes', previous: 'use_up' })}>
+          Nur Unterlagen, Teil unverändert
+        </button>
+      )}
       <div>
         <Label missing={!change.interchangeable}>Passt das neue Teil überall, wo das alte hinging?</Label>
         <Segmented value={change.interchangeable ?? ''} onChange={(v) => set({ ...change, interchangeable: v as ChangeForm['interchangeable'] })}
@@ -77,6 +87,33 @@ function ChangeQuestion({ change, set, at }: {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** ►► **«Gilt weiter»** – das 3D-Modell ist neu: je alte Unterlage ein Haken, dass sie auch zum neuen Teil passt. Sonst
+ *  ersetzt oder entfernt man sie im Inhalt. ◄◄ */
+function StillValid({ stale, files, change, set, error }: {
+  stale: number[]; files: ArticleForm['files']; change: ChangeForm; set: (c: ChangeForm) => void; error: string | null;
+}) {
+  if (!stale.length) return null;
+  return (
+    <div data-field="kept" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Label missing={stale.some((nr) => !change.kept.includes(nr))}>Das 3D-Modell ist neu – was gilt weiter?</Label>
+      {stale.map((nr) => {
+        const f = files.find((x) => x.doc === nr);
+        return (
+          <label key={nr} style={{ display: 'flex', gap: 8, alignItems: 'baseline', cursor: 'pointer', fontSize: 14 }}>
+            <input type="checkbox" checked={change.kept.includes(nr)}
+              onChange={(e) => set({ ...change, kept: e.target.checked ? [...change.kept, nr] : change.kept.filter((k) => k !== nr) })} />
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              {f ? ARTICLE_WORDS.role[f.role] : 'Unterlage'} <ObjId value={nr} /> {f?.note}
+            </span>
+          </label>
+        );
+      })}
+      <Quiet>Passt eine nicht mehr, im Inhalt ersetzen oder entfernen.</Quiet>
+      {error && <ErrorText msg={error} />}
     </div>
   );
 }
@@ -132,7 +169,7 @@ export function ArticleRelease({ article, form, name, change, draft, at, onChang
   const n = article.versions.length + 1;
   const first = n === 1;
   const asks = !first && dirty;
-  const body = { content: contentOf(form), reason, ...(first ? {} : changeOf(change)) };
+  const body = { content: contentOf(form), reason, ...(first ? { kept: [] } : changeOf(change)) };
   const check = useDebouncedQuery({
     name: `article-${article.object_id}`, input: !article.may_release || (!first && !dirty) ? null : body,
     ask: (b, req) => api.checkArticle(article.object_id, b, req), what: 'Prüfung',
@@ -151,7 +188,8 @@ export function ArticleRelease({ article, form, name, change, draft, at, onChang
       {dirty && <DraftBand base={base} latest={n - 1} />}
       <ProposalLeft items={draft.left} />
       {c && <Diff check={c} />}
-      {asks && <ChangeQuestion change={change} set={onChange} at={at} />}
+      {asks && c && <StillValid stale={c.stale ?? []} files={form.files} change={change} set={onChange} error={at('kept')} />}
+      {asks && <ChangeQuestion change={change} set={onChange} at={at} papers={!!c && onlyPapers(c.diff)} />}
       {c && <Consequence check={c} />}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000} required
         placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'} />

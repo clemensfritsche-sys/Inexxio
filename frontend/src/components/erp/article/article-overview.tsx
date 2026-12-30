@@ -87,12 +87,13 @@ const W = ARTICLE_WORDS.fields;
 
 /**
  * ►► **Vor der ersten Fassung** – die schwarze Kachel sagt, was noch fehlt, statt leerer Zahlen: der Name, die drei
- * Pflichtwahlen (R9), dann die Freigabe. Dieselbe Kachel im Entwurf (`form` fehlt: es gibt den Artikel noch nicht). ◄◄
+ * Pflichtwahlen (R9), bei Stück das 3D-Modell, dann die Freigabe. Dieselbe Kachel im Entwurf (`form` fehlt: es gibt den Artikel noch nicht). ◄◄
  */
 export function ArticleStart({ article, name, form }: { article?: Article; name: string; form?: ArticleForm }) {
   const steps: [string, boolean][] = [
     [form ? 'Name' : 'Name und Anlegen', !!form && !!name.trim()],
     [W.trace, form?.trace != null], [W.safety, form?.safety != null], [W.maturity, form?.maturity != null],
+    ...(!form || form.unit in ARTICLE_WORDS.body ? [[W.step, form?.step != null] as [string, boolean]] : []),
     [`${WORDS.version} 1 freigeben`, false],
   ];
   const now = steps.findIndex(([, done]) => !done);
