@@ -82,7 +82,8 @@ def problem(db: Session, found: Piece) -> Optional[str]:
     from . import pieces
     if found.origin == "customer" or not pieces.ours(db, [found])[found.id]:
         return "Das Stück gehört schon einem Kunden."
-    if pieces._root(db, found).voucher_line_id is not None:
+    line = pieces._root(db, found).voucher_line_id
+    if line is not None and pieces.bill_live(db, pieces.line_place(db, line)[0]):
         return "Das Stück ist über eine Lieferantenrechnung gekauft: Es gehört uns."
     return None
 

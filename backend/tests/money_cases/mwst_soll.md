@@ -228,6 +228,10 @@ Einfuhr mit Minus gibt es nicht. Ist sie schon bezahlt oder ausgebucht, zuerst d
 sie), sonst stünde Bezahltes ohne Rechnung da. Eine Berichtigung des BAZG mit neuer Verfügung: die alte gegenbuchen,
 die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
 
+**Eine falsch gebuchte Lieferantenrechnung ebenso** (31.12.2026): Vorsteuer und Bezugsteuer gehen in der Periode der
+Gegenbuchung zurück, die neue Buchung zählt in ihrer. Ist das Papier selbst falsch, kommt eine Gutschrift des Lieferanten.
+Gefahren am Dienst in `tests/test_lieferantenrechnung_gegenbuchen.py`.
+
 | Fall | Eingabe | Erwartet |
 |---|---|---|
 | `einfuhr_hubwerk` | Verfügung 82.42; Spediteur Fracht 120.00 Bezugskosten zu 8.1 %, gedruckt 9.72 | Einfuhr `import` 0.00 / 82.42; Spediteur offen **212.14**; Vorsteuer 92.14 |

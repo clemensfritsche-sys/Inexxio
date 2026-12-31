@@ -190,7 +190,7 @@ type Open = 'pay' | 'off' | null;
 function VoucherBody({ v, place }: { v: ExpenseVoucher; place: BillPlace }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
-  // Eine gegengebuchte Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
+  // Eine gegengebuchte Rechnung oder Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
   const moves = v.events.filter((e) => e.reverses == null
     && (e.reversed_by != null || !['supplier_invoice', 'import'].includes(e.kind)));
   return (
@@ -225,13 +225,13 @@ function VoucherBody({ v, place }: { v: ExpenseVoucher; place: BillPlace }) {
   );
 }
 
-/** Eine Rechnung oder Einfuhr des Lieferanten – an einer Einfuhr (`e`) mit «Gegenbuchen», solange es geht. */
+/** Eine Rechnung oder Einfuhr des Lieferanten – mit «Gegenbuchen» (`e`), solange nichts davon bezahlt ist. */
 function BillRow({ v, place, e, lines = [], ...row }: { v: ExpenseVoucher; place: BillPlace; e?: MoneyEvent; lines?: Position[] } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
   const [undo, setUndo] = useState(false);
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <LedgerRow {...row} actions={e && !undo ? (
-        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dieselbe Verfügung neu buchen"
+        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dasselbe Papier neu buchen"
           onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined} />
       {e && undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
       {lines.map((l) => <PositionRow key={l.line} v={v} place={place} line={l} />)}

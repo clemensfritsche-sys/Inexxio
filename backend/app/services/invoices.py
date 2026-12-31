@@ -776,11 +776,12 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     if kind == money.REFUND:
         return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
                 f"ihr Papier wird nie abgelöst und nie gelöscht.")
+    undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
     if kind == money.SUPPLIER_INVOICE:
-        return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie "
-                f"abgelöst und nie gelöscht; falsch Gebuchtes korrigiert eine Gutschrift des Lieferanten.")
+        return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
+                f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht. Ist das "
+                f"Papier selbst falsch, braucht es eine Gutschrift des Lieferanten.")
     if kind == money.IMPORT:
-        undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
         return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
                 f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht, zu "
                 f"einer Berichtigung des BAZG wird die neue Verfügung abgelegt und gebucht.")

@@ -15,7 +15,6 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
-import { BackButton } from '@/components/erp/order/order-offer';
 import { Field } from '@/components/form/field';
 import { findHolder, findParty, LinePick, PieceLine } from './piece-ui';
 import type { Article, Stock, Supply } from '@/types';
@@ -166,7 +165,7 @@ function Coming({ article, c, unit }: { article: number; c: NonNullable<Supply['
           </div>
           <Steady>
             <ActionButton icon={Check} label="Kommt nicht mehr" tone="primary" height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={drop} />
-            <BackButton onClick={() => { setReason(null); act.setError(null); }} />
+            <button type="button" className="erp-actbtn" onClick={() => { setReason(null); act.setError(null); }}>Zurück</button>
           </Steady>
         </div>
       )}

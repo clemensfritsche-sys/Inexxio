@@ -664,6 +664,27 @@ def set_line(db: Session, actor: UserProfile, found: Piece, line: int) -> Piece:
     return found
 
 
+def follow_lines(db: Session, old: list[VoucherLine], new: list[VoucherLine]) -> None:
+    """►► **Eine Rechnung ist neu gebucht** – die Stücke ihrer alten Ware-Zeilen hängen an der neuen Zeile mit gleichem Text und
+    gleicher Einheit, wenn es genau eine ist und sie so viel zählt. ◄◄ Was nicht aufgeht, bleibt ohne Preis: dort wird die
+    Zeile am Stück gewählt (``set_line``)."""
+    def same(a: VoucherLine, b: VoucherLine) -> bool:
+        return (a.text.strip().casefold(), a.unit) == (b.text.strip().casefold(), b.unit)
+    used = {ln.id: Decimal(0) for ln in new}
+    for was in old:
+        held = db.query(Piece).filter(Piece.voucher_line_id == was.id).all()
+        fits = [ln for ln in new if same(was, ln)]
+        if not held or len(fits) != 1:
+            continue
+        taken = sum((p.content if _unit(db, p) == was.unit else Decimal(1) for p in held), Decimal(0))
+        if used[fits[0].id] + taken > fits[0].quantity:
+            continue
+        used[fits[0].id] += taken
+        for p in held:
+            p.voucher_line_id = fits[0].id
+    db.flush()
+
+
 def tag_url(found: Piece) -> str:
     """►► **Was der QR auf Schild und Etikett öffnet** – Nummer und Code, eine Adresse für immer (U113): in der Produktion
     ``id.inexxio.com``, in der Testumgebung ihre eigene (ein Testschild öffnet nie ein echtes Gerät). Sie steht auf Metall: infra/README.md."""
