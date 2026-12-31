@@ -149,6 +149,23 @@ test('die Bahn sagt, was fehlt – und nichts, wenn der Server es annimmt', asyn
 
   assert.deepEqual(w.missingUses({ uses: [{ j: 0, name: 'Rohr' }, { j: 1, name: 'Presse' }] }, { 0: { pieces: [1] } }), ['Presse scannen']);
   assert.equal(w.lockText([]), null);
+});
+
+test('Nacharbeit: das Material steckt schon darin – gefragt wird nur, was dazukam', () => {
+  const rohr = { j: 0, name: 'Rohr', asset: false, quantity: '6', suggest: [{ object_id: 7, rest: '4' }] };
+  const step = { uses: [rohr, { j: 1, name: 'Presse', asset: true, suggest: [] }] };
+  assert.deepEqual(w.missingUses(step, {}, true), ['Presse scannen'], 'ein Betriebsmittel wird wieder belegt');
+  assert.equal(w.needsMore(rohr, { pieces: [], scanned: false }, true), false);
+  const extra = { pieces: [], scanned: false, quantity: '1,5' };
+  assert.deepEqual(w.missingUses(step, { 0: extra, 1: { pieces: [9] } }, true), ['Rohr scannen']);
+  assert.equal(w.needsMore(rohr, extra, true), true);
+  assert.equal(w.needsMore(rohr, { ...extra, pieces: [7] }, true), false, '4 decken 1.5');
+  const used = { 0: { pieces: [7], scanned: true, quantity: '1,5' } };
+  assert.equal(w.usesOut(used, null, true)[0].quantity, '1,5');
+  assert.equal('quantity' in w.usesOut(used, null)[0], false, 'beim ersten Mal steht die Menge in der Vorlage');
+});
+
+test('die Bahn sagt, was zuerst kommt', () => {
   assert.equal(w.lockText(['«Spaltmass»']), 'Noch: «Spaltmass»');
   assert.equal(w.lockText(['Rohr scannen', '«Spaltmass»']), 'Zuerst: Rohr scannen');
 });

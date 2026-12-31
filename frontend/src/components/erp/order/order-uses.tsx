@@ -41,33 +41,34 @@ export function UsePlans({ step }: { step: OrderStep }) {
 }
 
 /** ►► **Die Quellen beim Erledigen**: je Eintrag scannen (Material immer) – ohne Scan mit dem einen Grund
- *  der Eingabe. ◄◄ */
-export function UseInputs({ step, drafts, onChange }: {
-  step: OrderStep; drafts: Record<number, UseDraft>; onChange: (d: Record<number, UseDraft>) => void;
+ *  der Eingabe. Bei Nacharbeit steckt das Material schon darin: gefragt wird nur, was zusätzlich dazukam. ◄◄ */
+export function UseInputs({ step, drafts, rework = false, onChange }: {
+  step: OrderStep; rework?: boolean; drafts: Record<number, UseDraft>; onChange: (d: Record<number, UseDraft>) => void;
 }) {
   if (!step.uses.length) return null;
   const set = (j: number, d: UseDraft) => onChange({ ...drafts, [j]: d });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {step.uses.map((u) => (
-        <UseInput key={u.j} plan={u} draft={drafts[u.j] ?? { pieces: [], scanned: false }}
+        <UseInput key={u.j} plan={u} rework={rework && !u.asset} draft={drafts[u.j] ?? { pieces: [], scanned: false }}
           onChange={(d) => set(u.j, d)} />
       ))}
     </div>
   );
 }
 
-function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onChange: (d: UseDraft) => void }) {
+function UseInput({ plan, draft, rework, onChange }: { plan: Plan; draft: UseDraft; rework: boolean; onChange: (d: UseDraft) => void }) {
   const scan = useScan();
-  const label = plan.asset ? plan.name : `${num(plan.quantity)} ${plan.unit} ${plan.name}`;
+  const label = plan.asset || rework ? plan.name : `${num(plan.quantity)} ${plan.unit} ${plan.name}`;
   const source = (s: Source) => joined([s.rest != null && !plan.asset ? `Rest ${num(s.rest)} ${plan.unit}` : null,
     s.lot ? `Los ${s.lot}` : null, s.where]);
   const add = (id: number, scanned: boolean) => onChange({
+    ...draft,
     pieces: plan.asset ? [id] : draft.pieces.includes(id) ? draft.pieces : [...draft.pieces, id],
     scanned: plan.asset ? scanned : (draft.pieces.length ? draft.scanned : true) && scanned,
   });
   // Antippen, was der Server vorschlägt (die ältesten, R40) – solange noch etwas fehlt; reicht es, fragt nichts mehr.
-  const more = needsMore(plan, draft);
+  const more = needsMore(plan, draft, rework);
   const offers = plan.suggest.filter((s) => !draft.pieces.includes(s.object_id));
   const viaScan = () => scan({
     steps: [{
@@ -80,6 +81,13 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <strong style={{ fontWeight: 600, fontSize: 13 }}>{label}</strong>
+      {rework && (
+        <div style={{ maxWidth: 220 }}>
+          <Field name={`extra-${plan.j}`} label={`Zusätzlich (${plan.unit})`} value={draft.quantity ?? ''} maxLength={20}
+            onChange={(quantity) => onChange(quantity.trim() ? { ...draft, quantity } : { pieces: [], scanned: false })}
+            info="Das Material vom ersten Mal ist schon verbaut. Nur angeben, was bei der Nacharbeit dazukam; sonst leer lassen." />
+        </div>
+      )}
       {draft.pieces.map((p) => {
         const s = plan.suggest.find((x) => x.object_id === p);
         return (

@@ -4,10 +4,10 @@
   Belegzeile für den Einstand, sonst «ohne Preis»), vom Kunden, gefunden (mit Grund, etwa «Anfangsbestand»). Dieselbe
   Stelle ruft später der Start einer Vorlage (E10, Inhaber 21.12.2026: «am Artikel jetzt, über den Auftrag später»).
 * **Ort** (``move``): ein Halter – Stück (Lagerfach), Person, Firma; ohne Zyklus, unter ``locks.PIECE``.
-* **Sperre** (``block`` · ``unblock``) und **Verschrotten** (``scrap``, endgültig – auch der Trigger der Migration 234);
-  ab CHF 500 oder ohne Preis zu zweit (T12) – mit derselben zweiten Person wie für Zahlungsdateien
+* **Sperre** (``block`` · ``unblock``) und **Verschrotten** (``scrap``: danach geschieht nichts mehr – auch der Trigger der
+  Migration 298; ein Vertipper wird mit ``restore`` zurückgenommen); ab CHF 500 oder ohne Preis zu zweit (T12) – mit derselben zweiten Person wie für Zahlungsdateien
   (``pay_journal.checker_of``) und einem Papier, das sie unterschreibt (``scrap_paper``).
-* **Im Auftrag** (``grip`` · ``let_go``): höchstens ein laufender (R8); ein gesperrtes greifen verlangt einen Grund
+* **Im Auftrag** (``grip`` · ``let_go``, von Hand ``let_go_by_hand``): höchstens ein laufender (R8); ein gesperrtes greifen verlangt einen Grund
   und hebt die Sperre auf (R17).
 * **Lesen** – eine Lesestelle (``facts_of``): die Ketten der Halter in wenigen Abfragen für alle Stücke (nie je Stück),
   daraus Zustand und «frei bei uns» (``domain/piece``).
@@ -17,11 +17,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import text
+from sqlalchemy import text, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -35,7 +35,7 @@ from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
 from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
-                      UserProfile, Version, Voucher, VoucherLine)
+                      PieceRemoval, UserProfile, Version, Voucher, VoucherLine)
 from . import articles, documents, lookup, objects, piece_owner, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
@@ -68,20 +68,32 @@ def _latest_holders(db: Session, piece_ids: Iterable[int]) -> dict[int, int]:
     return {p: h for p, h in rows}
 
 
+#: ►► **Die Marken, die gelten** – ohne ein Verschrotten (oder «gab es nie»), das zurückgenommen ist; so gilt danach wieder,
+#: was davor war, etwa eine Sperre. ◄◄ Jede Abfrage über Marken liest hier, auch die auf einen früheren Tag: ein Vertipper war nie.
+MARKED = ("(SELECT * FROM piece_marks x WHERE x.kind <> 'restored' AND NOT (x.kind IN ('scrapped', 'void') AND EXISTS ("
+          "SELECT 1 FROM piece_marks r WHERE r.piece_id = x.piece_id AND r.kind = 'restored' AND r.id > x.id)))")
+
+
 def _latest_marks(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) -> dict[int, str]:
-    """Je Stück die jüngste Marke – mit ``at`` die, die in jenem Augenblick galt."""
+    """Je Stück die Marke, die gilt – mit ``at`` die, die in jenem Augenblick galt."""
     ids = list(set(piece_ids))
     if not ids:
         return {}
-    rows = db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, kind FROM piece_marks "
+    rows = db.execute(text(f"SELECT DISTINCT ON (piece_id) piece_id, kind FROM {MARKED} m "
                            "WHERE piece_id = ANY(:ids) AND created_at < :at ORDER BY piece_id, id DESC"),
                       {"ids": ids, "at": at or FOREVER}).all()
     return {p: k for p, k in rows}
 
 
+def mark_of(db: Session, found: Piece) -> Optional[PieceMark]:
+    """Die Marke, die gilt, mit Grund und Namen."""
+    row = db.execute(text(f"SELECT id FROM {MARKED} m WHERE piece_id = :id ORDER BY id DESC LIMIT 1"), {"id": found.id}).scalar()
+    return db.get(PieceMark, row) if row is not None else None
+
+
 def mark_reason(db: Session, found: Piece) -> Optional[str]:
-    """Warum das Stück gesperrt ist – der Grund der jüngsten Marke, solange sie «gesperrt» heisst."""
-    last = db.query(PieceMark).filter(PieceMark.piece_id == found.id).order_by(PieceMark.id.desc()).first()
+    """Warum das Stück gesperrt ist – der Grund der Marke, solange sie «gesperrt» heisst."""
+    last = mark_of(db, found)
     return last.reason if last is not None and last.kind == "blocked" else None
 
 
@@ -105,6 +117,22 @@ def _assets(db: Session, pieces: Iterable[Piece]) -> dict[int, bool]:
     return {p.id: asset.get((p.article_object_id, p.version_n), False) for p in pieces}
 
 
+#: Die abgeteilten Stücke – ohne eines, das es nie gab: dessen Menge ist wieder im Ganzen.
+PARTS = (f"(SELECT p.* FROM pieces p WHERE p.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {MARKED} v "
+         "WHERE v.piece_id = p.id AND v.kind = 'void'))")
+
+
+def left_whole(db: Session, rows: Iterable[Piece]) -> dict[int, Decimal]:
+    """►► **Wie viel ein Stück als Ganzes noch zählt** (``pieces.id``) – sein Inhalt ohne das, was abgeteilt wurde; was in Schritten
+    verbraucht ist, zählt weiter mit. ◄◄ So wird geliefert, verrechnet und nachgerechnet: die 97 von 100."""
+    found = {p.id: Decimal(p.content) for p in rows}
+    if found:
+        for pid, q in db.execute(text(f"SELECT parent_id, sum(content) FROM {PARTS} c WHERE parent_id = ANY(:ids) GROUP BY 1"),
+                                 {"ids": list(found)}):
+            found[pid] -= q
+    return found
+
+
 def taken(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) -> dict[int, Decimal]:
     """►► **Was aus einem Stück entnommen ist** (E12, R11) – Σ der Entnahmen an «erledigt», die gelten (nicht
     zurückgenommen); eine Abfrage für alle. ◄◄ Mit ``at``: so wie es in jenem Augenblick stand (Inventar)."""
@@ -116,7 +144,7 @@ def taken(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) 
         "SELECT u.piece_id, u.quantity AS q FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
         "AND u.created_at < :at AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id AND f.created_at < :at) "
         # E13: was abgeteilt wurde (Verkauf ab Lager), ist ebenso weg.
-        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids) AND c.created_at < :at "
+        f"UNION ALL SELECT c.parent_id, c.content FROM {PARTS} c WHERE c.parent_id = ANY(:ids) AND c.created_at < :at "
         # E14: ein ganz verbautes Stück, das wieder ausgebaut ist, ist mit seiner Nummer zurück.
         "UNION ALL SELECT r.piece_id, -r.quantity FROM piece_removals r WHERE r.piece_id = ANY(:ids) AND r.returned AND r.created_at < :at"
         ") t GROUP BY piece_id"),
@@ -278,7 +306,7 @@ def search(db: Session, q: str, purpose: str) -> list[Seen]:
     if not q:
         return []
     rows = record_labels.pieces_query(db, q).order_by(Piece.id.desc()).limit(SEARCH_READ).all()
-    hits = [s for s in facts_of(db, rows).values() if s.state != "scrapped"]
+    hits = [s for s in facts_of(db, rows).values() if s.facts.mark not in dp.GONE]
     nr = lookup.plain(q)
     first = (lambda s: s.free) if purpose == "grip" else (lambda s: s.facts.asset)
     hits.sort(key=lambda s: (str(s.piece.object_id) != nr, not first(s)))
@@ -398,6 +426,25 @@ def _root(db: Session, p: Piece) -> Piece:
             break
         p = db.get(Piece, parent)
     return p
+
+
+def units(db: Session, rows: Iterable[Piece]) -> dict[int, str]:
+    """Dasselbe wie ``_unit`` für viele (``pieces.id``), in einer Abfrage."""
+    rows = list(rows)
+    keys = {(p.article_object_id, p.version_n) for p in rows}
+    found = {(v.thing_object_id, v.n): str((v.content or {}).get("unit") or "") for v in db.query(Version).filter(
+        tuple_(Version.thing_object_id, Version.n).in_(keys))} if keys else {}
+    return {p.id: found.get((p.article_object_id, p.version_n), "") for p in rows}
+
+
+def scrapped_in(db: Session, order_ids: Iterable[int]) -> list[tuple[int, int]]:
+    """Was in diesen Aufträgen verschrottet wurde (``orders.id``, ``pieces.id``) – es verliess sie im selben Augenblick
+    (``_leave``); ein Zurückgenommenes zählt nicht."""
+    ids = list(order_ids)
+    return list(db.execute(text(
+        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
+        "WHERE o.order_id = ANY(:ids) AND abs(extract(epoch FROM o.released_at - m.created_at)) < :near"),
+        {"ids": ids, "near": TOGETHER.total_seconds()}).tuples()) if ids else []
 
 
 def _unit(db: Session, p: Piece) -> str:
@@ -692,16 +739,39 @@ def tag_url(found: Piece) -> str:
     return f"{host}/{objects.obj_nr(found.object_id)}/{found.tag_code}"
 
 
+def _part_problem(s: Seen, order: Any) -> Optional[str]:
+    """Warum sich von diesem Stück nichts abteilen lässt – geteilt wird ein freies, oder eines in seinem laufenden Auftrag
+    (auch gesperrt oder mit Nacharbeit: 97 gut, 3 nicht)."""
+    nr = objects.obj_nr(s.piece.object_id)
+    if s.facts.asset:
+        return f"Das Stück {nr} ist ein Betriebsmittel – es wird nicht geteilt."
+    if s.free or order is not None and s.state != "used":
+        return None
+    return (f"Das Stück {nr} ist {dp.STATES[s.state]}. Abteilen lässt sich, was frei bei uns ist oder "
+            "in einem laufenden Auftrag steckt.")
+
+
+def may_split(s: Seen) -> bool:
+    """Bietet die Seite «Abteilen» an?"""
+    return s.rest > 0 and s.facts.mark not in dp.GONE and _part_problem(s, s.order) is None
+
+
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
     """►► **Abteilen** (E13, R11) – ein Teil des Rests wird ein eigenes Stück (Herkunft «Abgeteilt», ``parent_id``)
-    am selben Ort, mit derselben Fassung und demselben Los; der Rest bleibt im Stück (``taken`` zählt den Teil). So
-    geht ein Teil einer Stange in einen Auftrag, etwa zum Verkauf ab Lager. Nur ein freies Stück bei uns. ◄◄"""
+    am selben Ort, mit derselben Fassung, demselben Los und demselben Zeugnis; der Rest bleibt im Stück (``taken`` zählt den
+    Teil). Steckt es in einem laufenden Auftrag, steckt auch der Teil darin, und was dort am Ganzen geschah, steht auch an ihm
+    (``steps.split``): so gehen 97 gute weiter, und 3 bleiben gesperrt. ◄◄"""
+    from . import steps
+    running = _running(db, [found.id]).get(found.id)
+    order = db.get(Order, running.order_id) if running is not None else None
+    if order is not None:
+        locks.xact(db, locks.STEP, order.object_id)
     locks.xact(db, locks.PIECE, found.article_object_id)
     _scrapped(db, found)
     s = seen(db, found)
-    if not s.free:
-        raise Conflict(f"Das Stück {objects.obj_nr(found.object_id)} ist nicht frei bei uns – abgeteilt wird nur "
-                       "ein freies.", code="split", field="piece")
+    why = _part_problem(s, order)
+    if why is not None or (s.order.order_id if s.order else None) != (order.id if order is not None else None):
+        raise Conflict(why or "Das Stück ist eben in einen anderen Auftrag gekommen. Bitte neu laden.", code="split", field="piece")
     try:
         amount = _content(quantity if quantity not in (None, "") else "0")
     except Invalid as e:
@@ -709,16 +779,34 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     if amount >= s.rest:
         raise Invalid(f"Abgeteilt wird weniger als der Rest ({s.rest.normalize():f} {_unit(db, found)}).",
                       field="quantity")
-    child = Piece(object_id=objects.next_object_id(db, "piece"), article_object_id=found.article_object_id,
-                  version_n=found.version_n, content=amount, lot=found.lot, origin=dp.SPLIT,
-                  company_object_id=found.company_object_id, party_object_id=found.party_object_id,
-                  parent_id=found.id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
-    db.add(child)
-    db.flush()
+    child = _part(db, actor, found, amount, order)
     db.add(PieceMove(piece_id=child.id, holder_object_id=s.holder, scanned=False, created_by=actor.id))
     theirs = piece_owner.at(db, [found.id]).get(found.id)
     if theirs is not None:                                 # ab heute hat der Teil seine eigene Geschichte
         piece_owner.write(db, actor, child, theirs)
+    paper = documents.field_document(db, found.object_id, CERTIFICATE_FIELD)
+    if paper is not None:
+        documents.set_field(db, document_object_id=paper.object_id, object_id=child.object_id, part=None,
+                            field=CERTIFICATE_FIELD)
+    if order is not None:
+        held = mark_of(db, found)
+        steps.split(db, order, found, child)
+        grip(db, actor, order, child, check_version=False)
+        if held is not None and held.kind == "blocked":    # dieselbe Sperre, mit dem Namen dessen, der sie setzte
+            db.add(PieceMark(piece_id=child.id, kind="blocked", reason=held.reason, created_by=held.created_by))
+    db.flush()
+    return child
+
+
+def _part(db: Session, actor: UserProfile, found: Piece, amount: Decimal, order: Optional[Order]) -> Piece:
+    """Das neue Stück – wem das Ganze gehört, dem gehört auch der Teil: von einem Kunden bleibt er seins."""
+    mine = ours(db, [found], sale=True)[found.id]
+    party = found.party_object_id if mine or found.party_object_id or order is None else order.party_object_id
+    child = Piece(object_id=objects.next_object_id(db, "piece"), article_object_id=found.article_object_id,
+                  version_n=found.version_n, content=amount, lot=found.lot, origin=dp.SPLIT if mine else "customer",
+                  company_object_id=found.company_object_id, party_object_id=party,
+                  parent_id=found.id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
+    db.add(child)
     db.flush()
     return child
 
@@ -734,15 +822,16 @@ def _target(db: Session, object_id: int) -> dp.Holder:
     node = _nodes(db, {object_id})[object_id]
     if kind == "piece":
         held = get(db, object_id)
-        if _latest_marks(db, [held.id]).get(held.id) == "scrapped":
+        if _latest_marks(db, [held.id]).get(held.id) in dp.GONE:
             raise Invalid(f"Das Stück {objects.obj_nr(object_id)} ist verschrottet – darin liegt nichts mehr.",
                           field="holder")
     return node.holder
 
 
 def _scrapped(db: Session, found: Piece) -> None:
-    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
-        raise Conflict("Das Stück ist verschrottet – an ihm geschieht nichts mehr.", code="scrapped")
+    mark = _latest_marks(db, [found.id]).get(found.id)
+    if mark in dp.GONE:
+        raise Conflict(dp.gone_text(mark), code="scrapped")
 
 
 def outside(db: Session, holder: int) -> bool:
@@ -846,7 +935,10 @@ def paper_state(db: Session, found: Piece, checker: Optional[int]) -> dp.Paper:
     if not papers:
         return dp.Paper("none")
     doc, _ = papers[-1]
-    if doc.deleted_at is not None:
+    back = db.query(PieceMark.created_at).filter(PieceMark.piece_id == found.id, PieceMark.kind == "restored").order_by(
+        PieceMark.id.desc()).limit(1).scalar()
+    # Ein zurückgenommenes Verschrotten verbraucht seinen Auftrag: das nächste braucht einen neuen.
+    if doc.deleted_at is not None or back is not None and doc.created_at < back:
         return dp.Paper("none")
     mine = next((s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == checker), None)
     if mine is not None and mine.declined_at is not None:
@@ -864,8 +956,9 @@ def checker_of(db: Session, found: Piece) -> Optional[UserProfile]:
 
 def scrap_problem(db: Session, actor: UserProfile, found: Piece) -> Optional[str]:
     """►► **Warum dieses Stück (noch) nicht verschrottet wird** – Tor T12 (Auskunft für das Schloss). ◄◄"""
-    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
-        return "Das Stück ist verschrottet."
+    mark = _latest_marks(db, [found.id]).get(found.id)
+    if mark in dp.GONE:
+        return f"Das Stück {'gab es nie' if mark == 'void' else 'ist verschrottet'}."
     checker = checker_of(db, found)
     value = costs(db, [found])[found.id]
     paper = paper_state(db, found, checker.object_id if checker else None)
@@ -874,7 +967,7 @@ def scrap_problem(db: Session, actor: UserProfile, found: Piece) -> Optional[str
 
 
 def scrap(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
-    """►►► **Verschrotten** – endgültig (R7); ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der
+    """►►► **Verschrotten** (R7) – danach geschieht an ihm nichts mehr, ausser es war ein Versehen (``restore``); ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der
     zweiten Person (T12). ◄◄◄"""
     why = _reason(reason)
     locks.xact(db, locks.PIECE, found.article_object_id)
@@ -885,10 +978,62 @@ def scrap(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
                   bool(checker and checker.object_id == actor.object_id), paper)
     if paper.state == "signed":
         why = f"{why} (Auftrag {objects.obj_nr(paper.number)})"
+    return _leave(db, actor, found, "scrapped", why)
+
+
+def _leave(db: Session, actor: UserProfile, found: Piece, kind: str, why: str) -> Piece:
+    """Verschrottet oder «gab es nie»: das Stück verlässt seinen Auftrag im selben Augenblick – daran erkennt ``restore``, wohin
+    es zurückgehört."""
+    _mark(db, actor, found, kind, why)
     running = _running(db, [found.id]).get(found.id)
     if running is not None:
-        running.released_at, running.released_by = clock.utcnow(), actor.id
-    return _mark(db, actor, found, "scrapped", why)
+        mark = mark_of(db, found)
+        assert mark is not None
+        running.released_at, running.released_by = mark.created_at, actor.id
+        db.flush()
+    return found
+
+
+def _signed_for_two(db: Session, found: Piece) -> bool:
+    """Ging dieses Verschrotten nur zu zweit – mit einem Auftrag, den jemand unterschrieb?"""
+    papers = [d for d, _ in _papers(db, found)][-1:]
+    return bool(papers) and paper_state(db, found, None).state != "none" and any(
+        s.signed_at is not None and s.sha256 == papers[0].sha256 for s in documents.signatures_of(db, [papers[0].id])[papers[0].id])
+
+
+#: So nah beieinander stehen «verschrottet» und «aus dem Auftrag» bei derselben Handlung (vor 2027 nicht aufs Haar gleich).
+TOGETHER = timedelta(seconds=5)
+
+
+def restore_problem(db: Session, actor: UserProfile, found: Piece) -> Optional[str]:
+    """Warum ``actor`` das Verschrotten (oder «gab es nie») nicht zurücknimmt – Auskunft für den Knopf."""
+    mark = mark_of(db, found)
+    checker = checker_of(db, found)
+    if mark is not None and checker is not None and checker.id == mark.created_by:
+        checker = None                                     # wer verschrottet hat, ist nie die zweite Person
+    return dp.restore_problem(mark.kind if mark is not None else None, mark is not None and mark.created_by == actor.id,
+                              _signed_for_two(db, found), checker.display_name if checker else None,
+                              bool(checker and checker.object_id == actor.object_id), part=found.parent_id is not None)
+
+
+def restore(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
+    """►►► **Zurücknehmen** – das Stück war aus Versehen Ausschuss (oder «gab es nie»): mit Grund, als neue Zeile, die alte
+    bleibt im Verlauf. ◄◄◄ Danach gilt wieder, was davor war – auch eine Sperre –, und steckte es in einem Auftrag, steckt es
+    wieder darin: sonst wäre ein angefangenes frei. Eine schon festgeschriebene Abschreibung gleicht der nächste Monat aus."""
+    from . import finish
+    why = _reason(reason)
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    dp.assert_restore(restore_problem(db, actor, found))
+    was = mark_of(db, found)
+    assert was is not None
+    _mark(db, actor, found, "restored", why)
+    last = (db.query(OrderPiece).filter(OrderPiece.piece_id == found.id).order_by(OrderPiece.id.desc()).first())
+    if last is not None and last.released_at is not None and last.released_by == was.created_by \
+            and abs(last.released_at - was.created_at) < TOGETHER:
+        order = db.get(Order, last.order_id)
+        if order is not None and found.id not in finish.live_of(db, order):    # abgeschlossen war es schon draussen
+            grip(db, actor, order, found, check_version=False)
+    return found
 
 
 def scrap_paper(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Document:
@@ -981,6 +1126,64 @@ def let_go(db: Session, actor: UserProfile, order: Order, found: Piece) -> None:
     db.flush()
 
 
+@dataclass(frozen=True)
+class Hand:
+    """Wie ein Stück für «Loslassen» dasteht: angefangen (und nicht frei zu geben) · hier entstanden und nie begonnen ·
+    hier ausgebaut."""
+
+    begun: bool
+    made: bool
+    removed: bool
+
+    def problem(self, reason: Optional[str]) -> Optional[tuple[str, str]]:
+        return dp.let_go_problem(self.begun, self.made, self.removed, reason)
+
+
+def by_hand(db: Session, order: Order, rows: list[Piece]) -> dict[int, Hand]:
+    """►► **Was «Loslassen» an diesen Stücken hiesse** (``pieces.id``), für alle zusammen. ◄◄ Im stornierten Auftrag darf ein
+    fertiges, gutes Stück frei werden: ein Ziel hat es dort nicht mehr."""
+    from . import finish, steps
+    from . import money as beleg
+    if not rows:
+        return {}
+    got = steps.load(db, order)
+    worked = {unit for unit, _ in got.prog.done}
+    roots = {p.id: _root(db, p) for p in rows}
+    first = dict(db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, order_id FROM order_pieces WHERE piece_id = ANY(:ids) "
+                                 "ORDER BY piece_id, id"), {"ids": [r.id for r in roots.values()]}).tuples().all())
+    out_of = {i for (i,) in db.query(PieceRemoval.piece_id).filter(PieceRemoval.order_id == order.id)}
+    ended = beleg.cancellation_of(db, beleg.voucher_of(db, order)) is not None
+    seen_ = facts_of(db, rows) if ended else {}
+
+    def one(p: Piece) -> Hand:
+        begun = p.id in worked
+        if begun and ended and finish.good_problem(db, order, got, seen_[p.id], "stock") is None \
+                and not finish.is_blocked(got, seen_[p.id]):
+            return Hand(False, False, False)
+        root = roots[p.id]
+        return Hand(begun, not begun and root.origin == dp.MADE and first.get(root.id) == order.id, p.id in out_of)
+    return {p.id: one(p) for p in rows}
+
+
+def let_go_by_hand(db: Session, actor: UserProfile, order: Order, rows: list[Piece], reason: Any = None) -> None:
+    """►►► **«Loslassen»** ◄◄◄ – nur, was falsch gegriffen ist: es ist wieder, was es war. Angefangenes bleibt im Auftrag. Was
+    hier angelegt und nie begonnen wurde (20 statt 2 getippt), «gab es nie» – mit Grund, sichtbar im Verlauf, ohne Kosten.
+    Mehrere zusammen: alle oder keines."""
+    locks.xact(db, locks.STEP, order.object_id)
+    why = _reason(reason) if str(reason or "").strip() else None
+    inside = {p.id for p in of_order(db, order)}
+    for found in rows:
+        if found.id not in inside:
+            raise NotFound(f"Das Stück {objects.obj_nr(found.object_id)} steckt nicht in diesem Auftrag.", field="piece")
+    hands = by_hand(db, order, rows)
+    for found in rows:
+        dp.assert_let_go(hands[found.id].problem(why))
+        if hands[found.id].made:
+            _leave(db, actor, found, "void", why)
+        else:
+            let_go(db, actor, order, found)
+
+
 def of_order(db: Session, order: Order) -> list[Piece]:
     ids = [op.piece_id for op in db.query(OrderPiece).filter(OrderPiece.order_id == order.id,
                                                               OrderPiece.released_at.is_(None))]
@@ -998,16 +1201,16 @@ def running_order(db: Session, object_id: int) -> Optional[int]:
 # ─── Angemeldet bei anderen Stellen ─────────────────────────────────────────────────────────────────
 
 def _holds(db: Session, person: int) -> bool:
-    """Liegt ein Stück bei dieser Person (sie hält es direkt, es ist nicht verschrottet)? – für «Rückgabe»."""
+    """Liegt ein Stück bei dieser Person (sie hält es direkt, es ist nicht weg)? – für «Rückgabe»."""
     return bool(db.execute(text(
         "SELECT 1 FROM (SELECT DISTINCT ON (piece_id) piece_id, holder_object_id FROM piece_moves "
-        "ORDER BY piece_id, id DESC) m WHERE m.holder_object_id = :p AND NOT EXISTS (SELECT 1 FROM piece_marks k "
-        "WHERE k.piece_id = m.piece_id AND k.kind = 'scrapped') LIMIT 1"), {"p": person}).first())
+        "ORDER BY piece_id, id DESC) m WHERE m.holder_object_id = :p AND NOT EXISTS (SELECT 1 "
+        f"FROM {MARKED} k WHERE k.piece_id = m.piece_id AND k.kind IN ('scrapped', 'void')) LIMIT 1"), {"p": person}).first())
 
 
 #: Was den Bestand seit dem letzten Eingang minderte (gegriffen · verbraucht · gesperrt oder verschrottet), das Jüngste
 #: zuerst, dazu als ``floor`` der letzte Eingang bzw. die letzte Änderung des Mindestbestands.
-_SHRANK = text("""
+_SHRANK = text(f"""
 WITH floor AS (
   SELECT a.object_id AS article, greatest(a.created_at,
          (SELECT max(p.created_at) FROM pieces p WHERE p.article_object_id = a.object_id AND p.origin <> 'customer'),
@@ -1022,7 +1225,7 @@ SELECT f.article, f.at AS floor, e.at, e.q FROM floor f LEFT JOIN LATERAL (
    WHERE p.article_object_id = f.article AND u.quantity IS NOT NULL AND u.created_at > f.at
      AND NOT EXISTS (SELECT 1 FROM step_facts x WHERE x.undoes_id = u.fact_id)
   UNION ALL
-  SELECT m.created_at, p.content FROM piece_marks m JOIN pieces p ON p.id = m.piece_id
+  SELECT m.created_at, p.content FROM {MARKED} m JOIN pieces p ON p.id = m.piece_id
    WHERE p.article_object_id = f.article AND m.kind IN ('blocked', 'scrapped') AND m.created_at > f.at
 ) e ON true ORDER BY f.article, e.at DESC
 """)

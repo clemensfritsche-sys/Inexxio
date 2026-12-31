@@ -55,6 +55,9 @@ export function PieceDetail({ objectId, isAdmin, me }: { objectId: number; isAdm
   return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} />;
 }
 
+/** Verschrottet oder «gab es nie»: an ihm geschieht nichts mehr. */
+const isGone = (piece: Piece) => piece.state === 'scrapped' || piece.state === 'void';
+
 /** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
 const startOf = (piece: Piece, me: number | null): Record<string, string> =>
   ({ piece: String(piece.object_id), ...(me && piece.owner?.object_id === piece.company?.object_id ? { party: String(me) } : {}) });
@@ -90,8 +93,8 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Place piece={piece} onChanged={put} />
               </Card>
               <Deadlines objectId={piece.object_id} piece called={piece.designation} start={startOf(piece, me)} />
-              {piece.state === 'free' && Number(piece.rest) > 1 && (
-                <Card title="Abteilen" icon={Scissors} jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
+              {piece.may_split && Number(piece.rest) > 1 && (
+                <Card title="Abteilen" icon={Scissors} jump info="Einen Teil als eigenes Stück abteilen – etwa für den Verkauf ab Lager, oder im Auftrag 3 von 100, die nicht gut sind. Der Rest bleibt in diesem Stück. Das neue liegt am selben Ort, mit demselben Zeugnis und allem, was am Ganzen schon gemacht und geprüft ist.">
                   <Split piece={piece} onChanged={put} />
                 </Card>
               )}
@@ -110,7 +113,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Links piece={piece} />
               </Card>
             )}
-            {piece.state !== 'scrapped' && <Plates piece={piece} />}
+            {!isGone(piece) && <Plates piece={piece} />}
             {isAdmin && <PieceAssetCard piece={piece.object_id} />}
           </div>
           <HistoryCard objectId={piece.object_id} name={piece.name} />
@@ -128,7 +131,7 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
   }, piece.object_id);
   return (
     <Card title="Stück" icon={Tag} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
-      {piece.state === 'scrapped' ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
+      {isGone(piece) ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
         <div style={{ maxWidth: 520 }}>
           <Field name="designation" label="Bezeichnung" value={name} onChange={setName} maxLength={120}
             info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
@@ -340,7 +343,7 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
     onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false, reason: reason.trim() || null }));
     setTo(null); close();
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') { setAsk(e.message); setError(null); } });
-  const final = piece.state === 'scrapped';
+  const final = isGone(piece);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {piece.chain.length ? (
@@ -382,7 +385,8 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 }
 
 /**
- * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Verschrotten ist endgültig (R7); ab einem Verlust über der
+ * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Nach dem Verschrotten geschieht am Stück nichts mehr
+ * (R7); ein Versehen wird zurückgenommen, mit Grund. Ab einem Verlust über der
  * Grenze braucht es die zweite Person (T12, wie beim Lohn): der Auftrag zum Verschrotten als Papier, das sie
  * unterschreibt – bis dahin steht der Satz des Servers statt des Knopfs.
  */
@@ -395,10 +399,10 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
     await api.scrapPaper(piece.object_id, reason.trim());
     onChanged(await api.piece(piece.object_id));
   });
-  const final = piece.state === 'scrapped';
+  const final = isGone(piece);
   const todo = useTodoAt('sperre', piece.object_id);
   return (
-    <Card title={final ? 'Verschrottet' : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
+    <Card title={final ? (piece.state === 'void' ? 'Gab es nie' : 'Verschrottet') : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
       extra={todo.length > 0 && <> <TodoChip items={todo} /></>}>
       {piece.mark_reason && (
         <div style={{ fontSize: 14, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
@@ -426,13 +430,24 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
               {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen" worded
                 height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={paper} />}
               {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" worded tone="danger" height={ACT_H.inline}
-                tip="Endgültig – danach ändert sich am Stück nichts mehr."
+                tip="Danach geschieht am Stück nichts mehr. Ein Versehen lässt sich mit Grund zurücknehmen."
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.scrapPiece(piece.object_id, r))} />}
             </div>
           </Steady>
           {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
         </>
       )}
+      {piece.may_restore && (
+        <>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} placeholder="Falsches Stück angetippt"
+            info="Pflicht. Beides bleibt im Verlauf, und das Stück ist wieder, wo es davor war." />
+          <Steady>
+            <ActionButton icon={Undo2} label="Zurücknehmen" worded height={ACT_H.inline} disabled={act.busy || !reason.trim()}
+              onClick={() => go((r) => api.restorePiece(piece.object_id, r))} />
+          </Steady>
+        </>
+      )}
+      {piece.restore_problem && <GateLock sentence={piece.restore_problem} />}
       {act.error && <ErrorText msg={act.error} />}
     </Card>
   );

@@ -45,8 +45,8 @@ export const ARTICLE_WORDS = {
 export const PIECE_WORDS = {
   "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
   "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt", "removed": "Ausgebaut"},
-  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "rented": "vermietet", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
-  "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
+  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "rented": "vermietet", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht", "void": "gab es nie"},
+  "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet", "void": "Gab es nie", "restored": "Zurückgenommen"},
 } as const;
 
 /** Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort. */

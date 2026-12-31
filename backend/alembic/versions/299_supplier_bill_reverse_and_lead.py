@@ -6,13 +6,13 @@
   sonst 30). Eine neue, leere Spalte.
 
 Revision ID: 299
-Revises: 297
+Revises: 298
 """
 
 from alembic import op
 
 revision = "299"
-down_revision = "297"
+down_revision = "298"
 branch_labels = None
 depends_on = None
 

@@ -1113,7 +1113,8 @@ export interface paths {
         put?: never;
         /**
          * Set Valid Until
-         * @description **«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende.
+         * @description **«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende. Dazu, wie viele Tage
+         *     vorher daran erinnert wird (``lead_days``); was nicht genannt ist, bleibt.
          */
         post: operations["set_valid_until_api_v1_erp_documents__object_id__valid_until_post"];
         delete?: never;
@@ -4085,8 +4086,9 @@ export interface paths {
         head?: never;
         /**
          * Name Piece
-         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört
-         *     und seit wann, wenn es bei uns liegt und nicht uns gehört.
+         * @description Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), sagen, wem es gehört
+         *     und seit wann, wenn es bei uns liegt und nicht uns gehört, und die Belegzeile nachtragen, wenn die Lieferantenrechnung
+         *     nach der Ware kam.
          */
         patch: operations["name_piece_api_v1_erp_pieces__object_id__patch"];
         trace?: never;
@@ -4189,7 +4191,8 @@ export interface paths {
         put?: never;
         /**
          * Split Piece
-         * @description Einen Teil eines freien Stücks abteilen – ein neues Stück am selben Ort; der Rest bleibt im Stück.
+         * @description Einen Teil eines Stücks abteilen – ein neues Stück am selben Ort mit demselben Zeugnis; der Rest bleibt im Stück. Frei bei
+         *     uns oder in seinem laufenden Auftrag: dort steht, was am Ganzen gemacht und geprüft ist, auch am Teil.
          */
         post: operations["split_piece_api_v1_erp_pieces__object_id__split_post"];
         delete?: never;
@@ -4250,10 +4253,31 @@ export interface paths {
         put?: never;
         /**
          * Scrap Piece
-         * @description Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
+         * @description Ein Stück verschrotten – danach geschieht an ihm nichts mehr; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
          *     Person (T12).
          */
         post: operations["scrap_piece_api_v1_erp_pieces__object_id__scrap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/scrap/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Piece
+         * @description Ein Verschrotten aus Versehen (oder «gab es nie») zurücknehmen – mit Grund, beides bleibt im Verlauf; danach ist das Stück,
+         *     wo es davor war, auch im Auftrag. Wurde es zu zweit verschrottet, nimmt es nur die zweite Person zurück (T12).
+         */
+        post: operations["restore_piece_api_v1_erp_pieces__object_id__scrap_undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4396,7 +4420,8 @@ export interface paths {
         put?: never;
         /**
          * Let Go
-         * @description Ein Stück aus dem Auftrag nehmen.
+         * @description Ein Stück aus dem Auftrag nehmen: falsch gegriffen, es ist wieder frei. Hier angelegt und nie begonnen (zu viel getippt):
+         *     mit Grund, dann gab es dieses Stück nie. Angefangenes bleibt im Auftrag – abschliessen, sperren oder verschrotten.
          */
         post: operations["let_go_api_v1_erp_orders__object_id__pieces__piece__release_post"];
         delete?: never;
@@ -4497,8 +4522,8 @@ export interface paths {
         put?: never;
         /**
          * Step Check
-         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts
-         *     oder als Admin.
+         * @description Die zweite Prüfung an einem Stück (T3) – mit einer Fähigkeit des Schritts oder als Admin; wer den Schritt dort
+         *     gemacht hat, prüft allein nur mit Grund («allein geprüft»).
          */
         post: operations["step_check_api_v1_erp_orders__object_id__steps__n__check_post"];
         delete?: never;
@@ -5862,6 +5887,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/articles/{object_id}/ordered/{order_id}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Ordered
+         * @description «Kommt nicht mehr»: was von einer Bestellung noch fehlt, ist nicht mehr unterwegs – mit Grund.
+         */
+        post: operations["drop_ordered_api_v1_erp_articles__object_id__ordered__order_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/finish": {
         parameters: {
             query?: never;
@@ -6027,6 +6072,28 @@ export interface paths {
          * @description Ein Stück von einer Position nehmen – bis zur Schlussrechnung.
          */
         delete: operations["drop_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces__piece__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bill Delivered
+         * @description Nur das Gelieferte verrechnen: die Position zählt danach, was gut geliefert und ihr zugeordnet ist (18 statt 20); ist von
+         *     ihr nichts geliefert, fällt sie weg, solange sonst etwas zu verrechnen bleibt – auch
+         *     nach der Zusage, mit Grund, erst wenn jedes Stück abgeschlossen ist, bis zur Schlussrechnung.
+         */
+        post: operations["bill_delivered_api_v1_erp_orders__object_id__lines__line_id__delivered_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6495,7 +6562,7 @@ export interface paths {
         put?: never;
         /**
          * Out Reverse
-         * @description Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten).
+         * @description Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung, Einfuhr oder Lieferantenrechnung gegenbuchen – genau einmal, mit Grund; ist sie bezahlt, zuerst die Zahlung. Danach lässt sich dasselbe Papier neu buchen.
          */
         post: operations["out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post"];
         delete?: never;
@@ -7403,6 +7470,11 @@ export interface components {
             offer: string;
             /** Name */
             name: string;
+            /**
+             * Recorded By
+             * @description Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.
+             */
+            recorded_by?: string | null;
             person?: components["schemas"]["PartyOut"] | null;
             /**
              * Via
@@ -7643,6 +7715,11 @@ export interface components {
              * @default false
              */
             second: boolean;
+            /**
+             * Alone
+             * @default false
+             */
+            alone: boolean;
             /** Corrects */
             corrects?: number | null;
             /** Reason */
@@ -9538,7 +9615,7 @@ export interface components {
         };
         /**
          * CheckIn
-         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat.
+         * @description Die zweite Prüfung an einem Stück (T3) – wer den Schritt dort gemacht hat, nur mit Grund.
          */
         CheckIn: {
             /**
@@ -9551,6 +9628,11 @@ export interface components {
              * @description Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht.
              */
             answers: components["schemas"]["AnswerIn"][];
+            /**
+             * Reason
+             * @description Nur wenn allein prüft, wer an diesem Schritt gearbeitet hat: warum niemand anderes prüft (höchstens 2000 Zeichen). Er steht mit dem Namen an der Prüfung, im Verlauf und im Prüfprotokoll. Sonst leer.
+             */
+            reason?: string | null;
         };
         /** CheckerIn */
         CheckerIn: {
@@ -9618,6 +9700,11 @@ export interface components {
         /** ComingOut */
         ComingOut: {
             /**
+             * Id
+             * @description Die Nummer dieses «Bestellt» (für «Kommt nicht mehr»).
+             */
+            id: number;
+            /**
              * Day
              * Format: date
              * @description Wann bestellt.
@@ -9625,9 +9712,14 @@ export interface components {
             day: string;
             /**
              * Quantity
-             * @description Wie viel.
+             * @description Wie viel davon noch fehlt.
              */
             quantity: string;
+            /**
+             * Whole
+             * @description Wie viel bestellt wurde.
+             */
+            whole: string;
             /**
              * Expected
              * Format: date
@@ -11207,6 +11299,11 @@ export interface components {
             unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * Lead Days
+             * @description So viele Tage vor «gültig bis» erinnert das ERP; leer = 30, am Stück der Vorlauf des Artikels.
+             */
+            lead_days?: number | null;
             /** Valid Until Problem */
             valid_until_problem?: string | null;
             /**
@@ -12127,6 +12224,11 @@ export interface components {
             unsent_by_mail: boolean;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * Lead Days
+             * @description So viele Tage vor «gültig bis» erinnert das ERP; leer = 30, am Stück der Vorlauf des Artikels.
+             */
+            lead_days?: number | null;
             /** Valid Until Problem */
             valid_until_problem?: string | null;
             /**
@@ -12905,6 +13007,12 @@ export interface components {
              */
             amount?: string | null;
             /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) beantwortet ist und es wirklich eine weitere ist.
+             * @default false
+             */
+            sure: boolean;
+            /**
              * Order
              * @description Die Objektnummer des Auftrags, der das Papier stellt.
              */
@@ -13540,6 +13648,23 @@ export interface components {
             lang: string;
         };
         /**
+         * LetGoIn
+         * @description Ein Stück aus dem Auftrag nehmen: falsch gegriffen, oder zu viel angelegt («gab es nie»).
+         */
+        LetGoIn: {
+            /**
+             * Reason
+             * @description Pflicht, wenn das Stück in diesem Auftrag angelegt und nie begonnen wurde: Dann gab es dieses Stück nie. Bei einem falsch gegriffenen leer.
+             */
+            reason?: string | null;
+            /**
+             * Also
+             * @description Objektnummer (9-stellig)n weiterer Stücke dieses Auftrags, für die dasselbe gilt (zu viel angelegt) – alle oder keines.
+             * @default []
+             */
+            also: number[];
+        };
+        /**
          * LineIn
          * @description **Eine Position** am Beleg des Auftrags – Ware oder Arbeit.
          */
@@ -13744,6 +13869,11 @@ export interface components {
             claim_piece?: number | null;
             /** @description Der Artikel, der verkauft wird. */
             article?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Short
+             * @description Nur, wenn alles abgeschlossen ist, ich Rechnungen stellen darf und die Position mehr zählt, als gut geliefert ist: die gelieferte Menge («18 Stk»; «0 Stk» nur, wenn sonst etwas zu verrechnen bleibt: dann fällt sie weg). Dann hält die Schlussrechnung an, bis nachgeliefert oder «Nur Geliefertes verrechnen» gewählt ist.
+             */
+            short?: string | null;
             /**
              * Pieces
              * @description Die Stücke auf dieser Position (E13, S3) – ihre Nummern.
@@ -15902,6 +16032,17 @@ export interface components {
             closes: string;
         };
         /**
+         * OrderDropIn
+         * @description **«Kommt nicht mehr»** – was von einem «Bestellt» noch fehlt, ist nicht mehr unterwegs.
+         */
+        OrderDropIn: {
+            /**
+             * Reason
+             * @description Warum der Rest nicht mehr kommt, etwa «nicht mehr lieferbar» oder «vertippt».
+             */
+            reason: string;
+        };
+        /**
          * OrderHoursOut
          * @description Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe.
          */
@@ -16008,6 +16149,12 @@ export interface components {
              * @description Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie mit Positionen Pflicht.
              */
             currency?: ("CHF" | "EUR") | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: derselbe Auftrag entstand vor wenigen Minuten) beantwortet ist und es wirklich ein weiterer ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * OrderOut
@@ -16148,6 +16295,78 @@ export interface components {
              * @description Objektnummer (9-stellig) des Auftrags, zu dem dieser gehört – jederzeit änderbar, nie im Kreis; null = keiner.
              */
             belongs_to?: number | null;
+        };
+        /**
+         * OrderPieceRow
+         * @description Ein Stück im Auftrag, mit dem, was «Loslassen» hier heisst.
+         */
+        OrderPieceRow: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Designation
+             * @description Wie es heisst, frei gewählt – leer: keine Bezeichnung.
+             */
+            designation?: string | null;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * May Let Go
+             * @description Falsch gegriffen: Loslassen macht es wieder frei. Angefangenes und Ausgebautes nicht.
+             * @default true
+             */
+            may_let_go: boolean;
+            /**
+             * Never Was
+             * @description Hier angelegt und nie begonnen: Loslassen heisst «gab es nie» und braucht einen Grund.
+             * @default false
+             */
+            never_was: boolean;
         };
         /** OrderStepOut */
         OrderStepOut: {
@@ -16469,6 +16688,12 @@ export interface components {
              * @description Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. Anzahlung und Teilrechnungen zusammen höchstens das Total.
              */
             amount?: string | null;
+            /**
+             * Sure
+             * @description Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) beantwortet ist und es wirklich eine weitere ist.
+             * @default false
+             */
+            sure: boolean;
         };
         /**
          * PartStock
@@ -17089,7 +17314,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -17133,7 +17358,7 @@ export interface components {
             name: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie
              */
             state: string;
         };
@@ -17157,6 +17382,11 @@ export interface components {
              * @description Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages.
              */
             since?: string | null;
+            /**
+             * Line
+             * @description Die Belegzeile, wenn die Lieferantenrechnung nach der Ware kam: Id einer offenen Ware-Zeile dieses Lieferanten (die Route der offenen Zeilen nennt sie). Daraus kommt der Einstand. Eine gültige Belegzeile lässt sich nicht ersetzen.
+             */
+            line?: number | null;
             /**
              * Sure
              * @description Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.
@@ -17202,7 +17432,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -17277,7 +17507,7 @@ export interface components {
             reason?: string | null;
             /**
              * Mark Reason
-             * @description Der Grund der Sperre bzw. des Verschrottens.
+             * @description Der Grund der Sperre, des Verschrottens oder von «gab es nie».
              */
             mark_reason?: string | null;
             /** @description Das Zeugnis (Dokument im Feld piece.certificate). */
@@ -17303,10 +17533,26 @@ export interface components {
              */
             warranty_until?: string | null;
             /**
+             * Work From
+             * @description Die letzte Reparatur nach der Lieferung: abgeschlossen am.
+             */
+            work_from?: string | null;
+            /**
+             * Work Until
+             * @description Gewährleistung auf die Arbeit dieser Reparatur bis – das Gerät selbst zählt ab der Lieferung.
+             */
+            work_until?: string | null;
+            /**
              * Line
              * @description Die Belegzeile, aus der der Einstand kommt.
              */
             line?: string | null;
+            /**
+             * May Line
+             * @description Lässt sich die Belegzeile nachtragen (vom Lieferanten, noch ohne gültige)?
+             * @default false
+             */
+            may_line: boolean;
             /** @description Der Mietvertrag, unter dem es gerade vermietet ist (E15). */
             rented?: components["schemas"]["NamedRef"] | null;
             /**
@@ -17344,6 +17590,23 @@ export interface components {
             may_return: boolean;
             /** @description Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift. */
             sold_order?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Split
+             * @description Lässt sich ein Teil abteilen – frei bei uns oder in seinem laufenden Auftrag?
+             * @default false
+             */
+            may_split: boolean;
+            /**
+             * May Restore
+             * @description Verschrottet oder «gab es nie» – ich darf es zurücknehmen, mit Grund.
+             * @default false
+             */
+            may_restore: boolean;
+            /**
+             * Restore Problem
+             * @description Verschrottet, aber ich nehme es nicht zurück: warum nicht, und wer es darf.
+             */
+            restore_problem?: string | null;
             /**
              * May Scrap
              * @default false
@@ -17437,7 +17700,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -18637,6 +18900,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Recorded By
+             * @description Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.
+             */
+            recorded_by?: string | null;
+            /**
              * Via
              * @description Wie: 'link' (per Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
              */
@@ -19541,6 +19809,14 @@ export interface components {
              * @description Darf die Person es ändern (nur der Admin)?
              */
             may_change: boolean;
+        };
+        /** ShortIn */
+        ShortIn: {
+            /**
+             * Reason
+             * @description Warum weniger geliefert ist, als die Position zählt (1–500 Zeichen).
+             */
+            reason: string;
         };
         /** SignIn */
         SignIn: {
@@ -20949,6 +21225,11 @@ export interface components {
              * @default false
              */
             may_check: boolean;
+            /**
+             * Check Alone
+             * @default false
+             */
+            check_alone: boolean;
             /** Check Problem */
             check_problem?: string | null;
         };
@@ -21026,6 +21307,11 @@ export interface components {
              */
             pieces: number[];
             /**
+             * Quantity
+             * @description Nur bei Nacharbeit: wie viel Material zusätzlich gebraucht wurde, in der Einheit des Artikels. Sonst leer – beim ersten Mal steht die Menge in der Vorlage, und bei Nacharbeit ist sie schon verbaut.
+             */
+            quantity?: string | null;
+            /**
              * Scanned
              * @description Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).
              * @default false
@@ -21069,6 +21355,11 @@ export interface components {
              * @default false
              */
             missing: boolean;
+            /**
+             * Absent
+             * @description Was zuerst zu tun ist, wenn nichts da ist: der Eingang der offenen Bestellung, sonst «gefunden»; leer = es ist etwas da.
+             */
+            absent?: string | null;
             /**
              * Suggest
              * @description Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim Betriebsmittel die Stücke, die belegt werden können.
@@ -21246,7 +21537,7 @@ export interface components {
         };
         /**
          * ValidUntilIn
-         * @description «Gültig bis» eines Dokuments.
+         * @description «Gültig bis» eines Dokuments und wie lange vorher daran erinnert wird – was nicht genannt ist, bleibt.
          */
         ValidUntilIn: {
             /**
@@ -21254,6 +21545,11 @@ export interface components {
              * @description Der letzte Tag, an dem es gilt – leer = ohne Ende.
              */
             valid_until?: string | null;
+            /**
+             * Lead Days
+             * @description So viele Tage vorher erinnert das ERP, 0 bis 365 – leer = der Vorlauf des Artikels, sonst 30.
+             */
+            lead_days?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -22776,7 +23072,7 @@ export interface components {
         app__schemas__step__DoneIn: {
             /**
              * Uses
-             * @description Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).
+             * @description Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht, bei Nacharbeit nur ein Betriebsmittel. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).
              * @default []
              */
             uses: components["schemas"]["UseIn"][];
@@ -30086,6 +30382,41 @@ export interface operations {
             };
         };
     };
+    restore_piece_api_v1_erp_pieces__object_id__scrap_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post: {
         parameters: {
             query?: never;
@@ -30232,7 +30563,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PieceRow"][];
+                    "application/json": components["schemas"]["OrderPieceRow"][];
                 };
             };
             /** @description Validation Error */
@@ -30267,7 +30598,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PieceRow"][];
+                    "application/json": components["schemas"]["OrderPieceRow"][];
                 };
             };
             /** @description Validation Error */
@@ -30302,7 +30633,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PieceRow"][];
+                    "application/json": components["schemas"]["OrderPieceRow"][];
                 };
             };
             /** @description Validation Error */
@@ -30326,7 +30657,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LetGoIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -30334,7 +30669,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PieceRow"][];
+                    "application/json": components["schemas"]["OrderPieceRow"][];
                 };
             };
             /** @description Validation Error */
@@ -32921,6 +33256,42 @@ export interface operations {
             };
         };
     };
+    drop_ordered_api_v1_erp_articles__object_id__ordered__order_id__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderDropIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_finish_api_v1_erp_orders__object_id__finish_get: {
         parameters: {
             query?: never;
@@ -33208,6 +33579,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bill_delivered_api_v1_erp_orders__object_id__lines__line_id__delivered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

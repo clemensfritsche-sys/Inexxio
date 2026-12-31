@@ -215,7 +215,7 @@ function StepActions({ order, step, data, open, lead, onDone }: {
   const done = (piece: number | null, scanned: boolean, reason: string | null = null,
     drafts: Record<number, AnswerDraft> = {}, used: Record<number, UseDraft> = {}) => void act.run(async () => {
     const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
-    await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, answers, uses: usesOut(used, reason) });
+    await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, answers, uses: usesOut(used, reason, step.units.some((u) => (u.piece ?? null) === piece && u.state === 'rework')) });
     setPending(null);
     onDone();
   }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
@@ -275,11 +275,12 @@ function DoneForm({ order, step, open, data, pending, busy, failed, onPiece, onD
   const { piece, scanned } = pending;
   const trace = data.pieces.find((p) => p.object_id === piece)?.trace;
   const unit = open.find((u) => (u.piece ?? null) === piece);
+  const rework = unit?.state === 'rework';
   const loose = materialUnscanned(step, used);
   const points = pointsFor(step, false);
   // Der Grund ist Pflicht wie am Server (R57): am Stück mit Rückverfolgung und an jedem Material ohne Scan.
   const needsReason = loose || (!scanned && (trace === 'single' || trace === 'lot'));
-  const missing = [...missingUses(step, used), ...missingAnswers(points, drafts, trace === 'lot'),
+  const missing = [...missingUses(step, used, rework), ...missingAnswers(points, drafts, trace === 'lot'),
     ...(needsReason && !reason.trim() ? ['Grund, warum ohne Scan'] : [])];
   return (
     <div className="erp-box">
@@ -291,7 +292,7 @@ function DoneForm({ order, step, open, data, pending, busy, failed, onPiece, onD
           options={open.filter((u) => u.piece != null).map((u) => ({ value: String(u.piece), label: unitLabel(u) }))} />
       )}
       {unit?.early && <Quiet>{unit.early}</Quiet>}
-      <UseInputs step={step} drafts={used} onChange={setUsed} />
+      <UseInputs step={step} drafts={used} rework={rework} onChange={setUsed} />
       <AnswerForm order={order} points={points} lot={trace === 'lot'} drafts={drafts}
         onChange={setDrafts} remoteOk={false} pass={(unit?.passes ?? 0) + 1} unit={piece == null ? 'der Auftrag' : undefined} />
       {((!scanned && piece != null) || loose) && (

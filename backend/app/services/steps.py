@@ -285,7 +285,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57). Mit Prüfpunkten (E11) gehören die Antworten «wer es
     macht» dazu – alle Pflicht (R31); nicht gut ist Nacharbeit oder sperrt das Stück (T4). Wartet davor noch eine
     Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34). Mit «Womit» (E12) die gescannten
-    Quellen: Material wird genommen, ein Betriebsmittel belegt (``services/uses``)."""
+    Quellen: Material wird genommen (bei Nacharbeit nur zusätzliches), ein Betriebsmittel belegt (``services/uses``)."""
     from . import checking, uses
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
@@ -306,7 +306,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     if why:
         raise Invalid(why[1], field=why[0])
     rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
-    taken = uses.prepare(db, order, got.steps[n - 1], found, used)
+    taken = uses.prepare(db, order, got.steps[n - 1], found, used, rework=got.prog.state.get((unit, n)) == "rework")
     before = ds.early(got.prog, n, unit)
     fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
                     scanned=bool(scanned and found is not None), reason=text, created_by=actor.id)
@@ -323,6 +323,30 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     if load(db, order).prog.at(n):
         tasks.along(db, actor, _task(order, n, got.steps[n - 1]))
     return fact
+
+
+def split(db: Session, order: Order, whole: Piece, part: Piece) -> None:
+    """►► **Was am Ganzen geschah, geschah auch am Teil** (``pieces.split``): jedes gültige «erledigt» mit seinen gültigen
+    Antworten, seinem «vor der Prüfung» und seinem bestätigten Nachweis steht auch an ihm – mit dem, der es tat, und der Zeit
+    von damals. ◄◄ Eigene Zeilen: danach wird jedes für sich berichtigt. Das Material bleibt am Ganzen verbucht."""
+    got = load(db, order)
+    mine = {i for (u, _), ids in got.prog.passes.items() if u == whole.id for i in ids}
+    current = {a.id for a in got.prog.answers.values()}
+    note = f"Abgeteilt von {objects.obj_nr(whole.object_id)}"
+    for f in sorted((f for f in got.facts if f.id in mine), key=lambda f: f.id):
+        copy = StepFact(order_id=order.id, step=f.step, piece_id=part.id, kind=f.kind, scanned=f.scanned,
+                        reason=f"{note}: {f.reason}"[:2000] if f.reason else note, created_by=f.created_by,
+                        created_at=f.created_at)
+        db.add(copy)
+        db.flush()
+        db.add_all(CheckAnswer(order_id=order.id, fact_id=copy.id, point=a.point, values=list(a.values or []), good=a.good,
+                               document_id=a.document_id, image=a.image, remote=a.remote, tool_piece_id=a.tool_piece_id,
+                               reason=a.reason, created_by=a.created_by, created_at=a.created_at)
+                   for a in got.answers if a.fact_id == f.id and a.id in current)
+        db.add_all(OrderDeviation(order_id=order.id, kind=d.kind, step=d.step, piece_id=part.id, fact_id=copy.id,
+                                  reason=d.reason, created_by=d.created_by, created_at=d.created_at)
+                   for d in got.devs if d.fact_id == f.id and d.kind in ("early", "proof"))
+    db.flush()
 
 
 def _task(order: Order, n: int, step: dict[str, Any]) -> tasks.Task:
@@ -727,7 +751,7 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
         task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
         checks=_points_out(step, n, got),
-        uses=uses.plans(db, order, step, 0 if lock else len(got.prog.todo(n))))
+        uses=uses.plans(db, order, step, *((0, 0) if lock else (len(got.prog.todo(n)), len(got.prog.needs(n))))))
 
 
 def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:

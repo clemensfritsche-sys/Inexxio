@@ -2806,7 +2806,7 @@
           "documents"
         ],
         "summary": "Set Valid Until",
-        "description": "**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende.",
+        "description": "**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende. Dazu, wie viele Tage\nvorher daran erinnert wird (``lead_days``); was nicht genannt ist, bleibt.",
         "operationId": "set_valid_until_api_v1_erp_documents__object_id__valid_until_post",
         "security": [
           {
@@ -11515,7 +11515,7 @@
           "pieces"
         ],
         "summary": "Name Piece",
-        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört\nund seit wann, wenn es bei uns liegt und nicht uns gehört.",
+        "description": "Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), sagen, wem es gehört\nund seit wann, wenn es bei uns liegt und nicht uns gehört, und die Belegzeile nachtragen, wenn die Lieferantenrechnung\nnach der Ware kam.",
         "operationId": "name_piece_api_v1_erp_pieces__object_id__patch",
         "security": [
           {
@@ -11874,7 +11874,7 @@
           "pieces"
         ],
         "summary": "Split Piece",
-        "description": "Einen Teil eines freien Stücks abteilen – ein neues Stück am selben Ort; der Rest bleibt im Stück.",
+        "description": "Einen Teil eines Stücks abteilen – ein neues Stück am selben Ort mit demselben Zeugnis; der Rest bleibt im Stück. Frei bei\nuns oder in seinem laufenden Auftrag: dort steht, was am Ganzen gemacht und geprüft ist, auch am Teil.",
         "operationId": "split_piece_api_v1_erp_pieces__object_id__split_post",
         "security": [
           {
@@ -12048,8 +12048,66 @@
           "pieces"
         ],
         "summary": "Scrap Piece",
-        "description": "Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten\nPerson (T12).",
+        "description": "Ein Stück verschrotten – danach geschieht an ihm nichts mehr; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten\nPerson (T12).",
         "operationId": "scrap_piece_api_v1_erp_pieces__object_id__scrap_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/scrap/undo": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Restore Piece",
+        "description": "Ein Verschrotten aus Versehen (oder «gab es nie») zurücknehmen – mit Grund, beides bleibt im Verlauf; danach ist das Stück,\nwo es davor war, auch im Auftrag. Wurde es zu zweit verschrottet, nimmt es nur die zweite Person zurück (T12).",
+        "operationId": "restore_piece_api_v1_erp_pieces__object_id__scrap_undo_post",
         "security": [
           {
             "HTTPBearer": []
@@ -12347,7 +12405,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PieceRow"
+                    "$ref": "#/components/schemas/OrderPieceRow"
                   },
                   "title": "Response Order Pieces Api V1 Erp Orders  Object Id  Pieces Get"
                 }
@@ -12407,7 +12465,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PieceRow"
+                    "$ref": "#/components/schemas/OrderPieceRow"
                   },
                   "title": "Response Grip Piece Api V1 Erp Orders  Object Id  Pieces Post"
                 }
@@ -12469,7 +12527,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PieceRow"
+                    "$ref": "#/components/schemas/OrderPieceRow"
                   },
                   "title": "Response Make Pieces Api V1 Erp Orders  Object Id  Pieces New Post"
                 }
@@ -12495,7 +12553,7 @@
           "pieces"
         ],
         "summary": "Let Go",
-        "description": "Ein Stück aus dem Auftrag nehmen.",
+        "description": "Ein Stück aus dem Auftrag nehmen: falsch gegriffen, es ist wieder frei. Hier angelegt und nie begonnen (zu viel getippt):\nmit Grund, dann gab es dieses Stück nie. Angefangenes bleibt im Auftrag – abschliessen, sperren oder verschrotten.",
         "operationId": "let_go_api_v1_erp_orders__object_id__pieces__piece__release_post",
         "security": [
           {
@@ -12522,6 +12580,18 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetGoIn",
+                "default": {
+                  "also": []
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12530,7 +12600,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PieceRow"
+                    "$ref": "#/components/schemas/OrderPieceRow"
                   },
                   "title": "Response Let Go Api V1 Erp Orders  Object Id  Pieces  Piece  Release Post"
                 }
@@ -12805,7 +12875,7 @@
           "steps"
         ],
         "summary": "Step Check",
-        "description": "Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts\noder als Admin.",
+        "description": "Die zweite Prüfung an einem Stück (T3) – mit einer Fähigkeit des Schritts oder als Admin; wer den Schritt dort\ngemacht hat, prüft allein nur mit Grund («allein geprüft»).",
         "operationId": "step_check_api_v1_erp_orders__object_id__steps__n__check_post",
         "security": [
           {
@@ -17215,6 +17285,73 @@
         }
       }
     },
+    "/api/v1/erp/articles/{object_id}/ordered/{order_id}/drop": {
+      "post": {
+        "tags": [
+          "loops"
+        ],
+        "summary": "Drop Ordered",
+        "description": "«Kommt nicht mehr»: was von einer Bestellung noch fehlt, ist nicht mehr unterwegs – mit Grund.",
+        "operationId": "drop_ordered_api_v1_erp_articles__object_id__ordered__order_id__drop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderDropIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/finish": {
       "get": {
         "tags": [
@@ -17726,6 +17863,73 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/delivered": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Bill Delivered",
+        "description": "Nur das Gelieferte verrechnen: die Position zählt danach, was gut geliefert und ihr zugeordnet ist (18 statt 20); ist von\nihr nichts geliefert, fällt sie weg, solange sonst etwas zu verrechnen bleibt – auch\nnach der Zusage, mit Grund, erst wenn jedes Stück abgeschlossen ist, bis zur Schlussrechnung.",
+        "operationId": "bill_delivered_api_v1_erp_orders__object_id__lines__line_id__delivered_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -19166,7 +19370,7 @@
           "money"
         ],
         "summary": "Out Reverse",
-        "description": "Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten).",
+        "description": "Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung, Einfuhr oder Lieferantenrechnung gegenbuchen – genau einmal, mit Grund; ist sie bezahlt, zuerst die Zahlung. Danach lässt sich dasselbe Papier neu buchen.",
         "operationId": "out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post",
         "security": [
           {
@@ -21865,6 +22069,18 @@
             "type": "string",
             "title": "Name"
           },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By",
+            "description": "Wer es im ERP erfasst hat (Name) – leer: es kam über den Link."
+          },
           "person": {
             "anyOf": [
               {
@@ -22398,6 +22614,11 @@
           "second": {
             "type": "boolean",
             "title": "Second",
+            "default": false
+          },
+          "alone": {
+            "type": "boolean",
+            "title": "Alone",
             "default": false
           },
           "corrects": {
@@ -26382,6 +26603,19 @@
             "maxItems": 20,
             "title": "Answers",
             "description": "Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Nur wenn allein prüft, wer an diesem Schritt gearbeitet hat: warum niemand anderes prüft (höchstens 2000 Zeichen). Er steht mit dem Namen an der Prüfung, im Verlauf und im Prüfprotokoll. Sonst leer."
           }
         },
         "type": "object",
@@ -26389,7 +26623,7 @@
           "answers"
         ],
         "title": "CheckIn",
-        "description": "Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat."
+        "description": "Die zweite Prüfung an einem Stück (T3) – wer den Schritt dort gemacht hat, nur mit Grund."
       },
       "CheckerIn": {
         "properties": {
@@ -26523,6 +26757,11 @@
       },
       "ComingOut": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Die Nummer dieses «Bestellt» (für «Kommt nicht mehr»)."
+          },
           "day": {
             "type": "string",
             "format": "date",
@@ -26532,7 +26771,12 @@
           "quantity": {
             "type": "string",
             "title": "Quantity",
-            "description": "Wie viel."
+            "description": "Wie viel davon noch fehlt."
+          },
+          "whole": {
+            "type": "string",
+            "title": "Whole",
+            "description": "Wie viel bestellt wurde."
           },
           "expected": {
             "type": "string",
@@ -26548,8 +26792,10 @@
         },
         "type": "object",
         "required": [
+          "id",
           "day",
           "quantity",
+          "whole",
           "expected",
           "late"
         ],
@@ -29972,6 +30218,18 @@
             ],
             "title": "Valid Until"
           },
+          "lead_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Days",
+            "description": "So viele Tage vor «gültig bis» erinnert das ERP; leer = 30, am Stück der Vorlauf des Artikels."
+          },
           "valid_until_problem": {
             "anyOf": [
               {
@@ -32106,6 +32364,18 @@
             ],
             "title": "Valid Until"
           },
+          "lead_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Days",
+            "description": "So viele Tage vor «gültig bis» erinnert das ERP; leer = 30, am Stück der Vorlauf des Artikels."
+          },
           "valid_until_problem": {
             "anyOf": [
               {
@@ -33597,6 +33867,12 @@
             "title": "Amount",
             "description": "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. Anzahlung und Teilrechnungen zusammen höchstens das Total."
           },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) beantwortet ist und es wirklich eine weitere ist.",
+            "default": false
+          },
           "order": {
             "type": "integer",
             "title": "Order",
@@ -34827,6 +35103,36 @@
         "title": "LegalOut",
         "description": "Ein Rechtstext, wie er heute gilt – Art, Wort, Titel, Datum und das A4-Dokument; ist\ner eine andere Datei (PDF), steht statt des Papiers ihr Link da. ``lang``: die Sprache des\nTexts; ist sie nicht ``de``, ist er eine Übersetzung."
       },
+      "LetGoIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Pflicht, wenn das Stück in diesem Auftrag angelegt und nie begonnen wurde: Dann gab es dieses Stück nie. Bei einem falsch gegriffenen leer."
+          },
+          "also": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Also",
+            "description": "Objektnummer (9-stellig)n weiterer Stücke dieses Auftrags, für die dasselbe gilt (zu viel angelegt) – alle oder keines.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "LetGoIn",
+        "description": "Ein Stück aus dem Auftrag nehmen: falsch gegriffen, oder zu viel angelegt («gab es nie»)."
+      },
       "LineIn": {
         "properties": {
           "kind": {
@@ -35286,6 +35592,18 @@
               }
             ],
             "description": "Der Artikel, der verkauft wird."
+          },
+          "short": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short",
+            "description": "Nur, wenn alles abgeschlossen ist, ich Rechnungen stellen darf und die Position mehr zählt, als gut geliefert ist: die gelieferte Menge («18 Stk»; «0 Stk» nur, wenn sonst etwas zu verrechnen bleibt: dann fällt sie weg). Dann hält die Schlussrechnung an, bis nachgeliefert oder «Nur Geliefertes verrechnen» gewählt ist."
           },
           "pieces": {
             "items": {
@@ -39462,6 +39780,22 @@
         "title": "OpeningSpan",
         "description": "Offen an diesen Tagen von … bis."
       },
+      "OrderDropIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "description": "Warum der Rest nicht mehr kommt, etwa «nicht mehr lieferbar» oder «vertippt»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "OrderDropIn",
+        "description": "**«Kommt nicht mehr»** – was von einem «Bestellt» noch fehlt, ist nicht mehr unterwegs."
+      },
       "OrderHoursOut": {
         "properties": {
           "object_id": {
@@ -39713,6 +40047,12 @@
             ],
             "title": "Currency",
             "description": "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie mit Positionen Pflicht."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: derselbe Auftrag entstand vor wenigen Minuten) beantwortet ist und es wirklich ein weiterer ist.",
+            "default": false
           }
         },
         "type": "object",
@@ -40041,6 +40381,125 @@
         "type": "object",
         "title": "OrderPatch",
         "description": "Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24)."
+      },
+      "OrderPieceRow": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation",
+            "description": "Wie es heisst, frei gewählt – leer: keine Bezeichnung."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Die Fassung des Artikels, nach der es entstand (R25)."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "rest": {
+            "type": "string",
+            "title": "Rest",
+            "description": "Der Rest (E12, R11): Inhalt − Σ entnommen."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wo es liegt (der direkte Halter)."
+          },
+          "version_locked": {
+            "type": "boolean",
+            "title": "Version Locked",
+            "description": "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).",
+            "default": false
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Einstand in CHF; leer = ohne Preis."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "may_let_go": {
+            "type": "boolean",
+            "title": "May Let Go",
+            "description": "Falsch gegriffen: Loslassen macht es wieder frei. Angefangenes und Ausgebautes nicht.",
+            "default": true
+          },
+          "never_was": {
+            "type": "boolean",
+            "title": "Never Was",
+            "description": "Hier angelegt und nie begonnen: Loslassen heisst «gab es nie» und braucht einen Grund.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "version_nr",
+          "content",
+          "rest",
+          "unit",
+          "origin",
+          "state",
+          "created_at"
+        ],
+        "title": "OrderPieceRow",
+        "description": "Ein Stück im Auftrag, mit dem, was «Loslassen» hier heisst."
       },
       "OrderStepOut": {
         "properties": {
@@ -40616,6 +41075,12 @@
             ],
             "title": "Amount",
             "description": "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. Anzahlung und Teilrechnungen zusammen höchstens das Total."
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) beantwortet ist und es wirklich eine weitere ist.",
+            "default": false
           }
         },
         "type": "object",
@@ -41851,7 +42316,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie"
           },
           "holder": {
             "anyOf": [
@@ -41923,7 +42388,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie"
           }
         },
         "type": "object",
@@ -41974,6 +42439,18 @@
             ],
             "title": "Since",
             "description": "Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Die Belegzeile, wenn die Lieferantenrechnung nach der Ware kam: Id einer offenen Ware-Zeile dieses Lieferanten (die Route der offenen Zeilen nennt sie). Daraus kommt der Einstand. Eine gültige Belegzeile lässt sich nicht ersetzen."
           },
           "sure": {
             "type": "boolean",
@@ -42042,7 +42519,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie"
           },
           "holder": {
             "anyOf": [
@@ -42216,7 +42693,7 @@
               }
             ],
             "title": "Mark Reason",
-            "description": "Der Grund der Sperre bzw. des Verschrottens."
+            "description": "Der Grund der Sperre, des Verschrottens oder von «gab es nie»."
           },
           "certificate": {
             "anyOf": [
@@ -42273,6 +42750,32 @@
             "title": "Warranty Until",
             "description": "Garantie bis, mit Verlängerungen – leer: keine."
           },
+          "work_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work From",
+            "description": "Die letzte Reparatur nach der Lieferung: abgeschlossen am."
+          },
+          "work_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Until",
+            "description": "Gewährleistung auf die Arbeit dieser Reparatur bis – das Gerät selbst zählt ab der Lieferung."
+          },
           "line": {
             "anyOf": [
               {
@@ -42284,6 +42787,12 @@
             ],
             "title": "Line",
             "description": "Die Belegzeile, aus der der Einstand kommt."
+          },
+          "may_line": {
+            "type": "boolean",
+            "title": "May Line",
+            "description": "Lässt sich die Belegzeile nachtragen (vom Lieferanten, noch ohne gültige)?",
+            "default": false
           },
           "rented": {
             "anyOf": [
@@ -42370,6 +42879,30 @@
               }
             ],
             "description": "Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift."
+          },
+          "may_split": {
+            "type": "boolean",
+            "title": "May Split",
+            "description": "Lässt sich ein Teil abteilen – frei bei uns oder in seinem laufenden Auftrag?",
+            "default": false
+          },
+          "may_restore": {
+            "type": "boolean",
+            "title": "May Restore",
+            "description": "Verschrottet oder «gab es nie» – ich darf es zurücknehmen, mit Grund.",
+            "default": false
+          },
+          "restore_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Problem",
+            "description": "Verschrottet, aber ich nehme es nicht zurück: warum nicht, und wer es darf."
           },
           "may_scrap": {
             "type": "boolean",
@@ -42531,7 +43064,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht, void = gab es nie"
           },
           "holder": {
             "anyOf": [
@@ -44861,6 +45394,18 @@
             "type": "string",
             "title": "Name"
           },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By",
+            "description": "Wer es im ERP erfasst hat (Name) – leer: es kam über den Link."
+          },
           "via": {
             "type": "string",
             "title": "Via",
@@ -46616,6 +47161,22 @@
         ],
         "title": "ShopOut",
         "description": "Direkt bestellen, wie es jetzt eingestellt ist."
+      },
+      "ShortIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum weniger geliefert ist, als die Position zählt (1–500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ShortIn"
       },
       "SignIn": {
         "properties": {
@@ -50128,6 +50689,11 @@
             "title": "May Check",
             "default": false
           },
+          "check_alone": {
+            "type": "boolean",
+            "title": "Check Alone",
+            "default": false
+          },
           "check_problem": {
             "anyOf": [
               {
@@ -50264,6 +50830,19 @@
             "description": "9-stellige Objektnummern der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) bzw. genau eines, das belegt wird (Betriebsmittel).",
             "default": []
           },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Nur bei Nacharbeit: wie viel Material zusätzlich gebraucht wurde, in der Einheit des Artikels. Sonst leer – beim ersten Mal steht die Menge in der Vorlage, und bei Nacharbeit ist sie schon verbaut."
+          },
           "scanned": {
             "type": "boolean",
             "title": "Scanned",
@@ -50338,6 +50917,18 @@
             "type": "boolean",
             "title": "Missing",
             "default": false
+          },
+          "absent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absent",
+            "description": "Was zuerst zu tun ist, wenn nichts da ist: der Eingang der offenen Bestellung, sonst «gefunden»; leer = es ist etwas da."
           },
           "suggest": {
             "items": {
@@ -50774,11 +51365,25 @@
             ],
             "title": "Valid Until",
             "description": "Der letzte Tag, an dem es gilt – leer = ohne Ende."
+          },
+          "lead_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Days",
+            "description": "So viele Tage vorher erinnert das ERP, 0 bis 365 – leer = der Vorlauf des Artikels, sonst 30."
           }
         },
         "type": "object",
         "title": "ValidUntilIn",
-        "description": "«Gültig bis» eines Dokuments."
+        "description": "«Gültig bis» eines Dokuments und wie lange vorher daran erinnert wird – was nicht genannt ist, bleibt."
       },
       "ValidationError": {
         "properties": {
@@ -53714,7 +54319,7 @@
             "type": "array",
             "maxItems": 20,
             "title": "Uses",
-            "description": "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).",
+            "description": "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht, bei Nacharbeit nur ein Betriebsmittel. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).",
             "default": []
           },
           "answers": {

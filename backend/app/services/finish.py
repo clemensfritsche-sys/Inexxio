@@ -29,12 +29,15 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import competences, gates, policy
+from ..domain import currency as cur
 from ..domain import finish as dfin
+from ..domain import money as dm
+from ..domain import piece as dp
 from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.task_order import Timing
-from ..models import (Article, Order, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
+from ..models import (Article, Order, OrderDeviation, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
                       VoucherLinePiece, WebOrder)
 from . import objects, pieces, record_labels, tasks
 
@@ -426,7 +429,7 @@ def _return_state(db: Session, found: Piece) -> tuple[Optional[OrderFinish], Opt
     may_undo = order is not None and placed is None and undo_problem(db, order, last) is None \
         and money.cancellation_of(db, money.voucher_of(db, order)) is None
     return last, dfin.return_problem(
-        word=objects.obj_nr(found.object_id), scrapped=seen.state == "scrapped",
+        word=objects.obj_nr(found.object_id), scrapped=seen.state in dp.GONE,
         running=objects.obj_nr(running) if (running := pieces.running_order(db, found.object_id)) else None,
         ours=pieces.ours(db, [found])[found.id], delivered=last is not None,
         rented=found.id in loops.rented(db, [found]),
@@ -493,7 +496,7 @@ def line_pieces(db: Session, line_ids: Iterable[int]) -> dict[int, list[Piece]]:
 
 def _amount(db: Session, line: VoucherLine, found: Piece) -> Decimal:
     """Was ein Stück von der Menge der Position braucht: in derselben Einheit sein Inhalt, sonst eins."""
-    return Decimal(found.content) if pieces._unit(db, found) == line.unit else Decimal(1)
+    return pieces.left_whole(db, [found])[found.id] if pieces._unit(db, found) == line.unit else Decimal(1)
 
 
 def _where(db: Session, line: VoucherLine, voucher: Voucher) -> str:
@@ -592,8 +595,29 @@ def sample_hint(db: Session, order: Order, voucher: Optional[Voucher], rows: lis
 
 
 def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
-    """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; und geht
-    das Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position. ◄◄"""
+    """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; geht das
+    Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position; und keine Position zählt mehr, als gut
+    geliefert ist (``short_lines``). ◄◄"""
+    why = _open_piece(db, order, voucher)
+    if why is not None:
+        return why
+    short = short_lines(db, voucher)
+    if not short:
+        return None
+    line, there = short[0]
+    return dfin.short_problem(line.pos, line.quantity, there, line.unit, rest=_rest_to_bill(db, voucher, short))
+
+
+def _rest_to_bill(db: Session, voucher: Optional[Voucher], short: list[tuple[VoucherLine, Decimal]]) -> bool:
+    """Bleibt etwas zu verrechnen ohne die Positionen, von denen nichts geliefert ist? Eine Rechnung über 0 gibt es nicht."""
+    from . import money
+    gone = {ln.id for ln, q in short if q <= 0}
+    return sum((dm.line_net(ln.quantity, ln.price, voucher.currency) for ln in money.lines_of(db, voucher)
+                if ln.id not in gone), Decimal(0)) > 0 if voucher is not None else False
+
+
+def _open_piece(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """Das erste Stück, das noch nicht abgeschlossen oder keiner Position zugeordnet ist – als Satz."""
     from . import steps
     got = steps.load(db, order)
     if not applies(content_of(got)):
@@ -608,6 +632,117 @@ def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
             return (f"Das Stück {objects.obj_nr(left[0].object_id)} ist geliefert und geht an die Partei – es steht "
                     "auf keiner Position.")
     return None
+
+
+def short_lines(db: Session, voucher: Optional[Voucher]) -> list[tuple[VoucherLine, Decimal]]:
+    """Die Lücken eines Belegs (``short_many``)."""
+    return short_many(db, [voucher])[voucher.id] if voucher is not None else []
+
+
+def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[VoucherLine, Decimal]]]:
+    """►►► **Die Positionen, die mehr zählen, als gut geliefert ist** – je Beleg (Position, gelieferte Menge). ◄◄◄ EINE Lücke:
+    sie hält die Schlussrechnung an (T7) und lässt den Auftrag offen (``order_status``). Verglichen wird nur in derselben Einheit:
+    mit den zugeordneten Stücken; ohne eines ist nichts geliefert, wenn ein passendes Stück Ausschuss wurde und keines hinausging
+    (sonst weiss es das ERP nicht)."""
+    from . import money
+    out: dict[int, list[tuple[VoucherLine, Decimal]]] = {v.id: [] for v in vouchers}
+    reading.expect("voucher", out)
+    lines = {v.id: money.lines_of(db, v) for v in vouchers}
+    held = line_pieces(db, [ln.id for rows in lines.values() for ln in rows])
+    bare = {v.order_id for v in vouchers if v.order_id and any(ln.kind == "goods" and not held[ln.id] for ln in lines[v.id])}
+    lost, went = _fates(db, bare)
+    known = {p.id: p for rows in (*held.values(), *lost.values(), *went.values()) for p in rows}
+    units, whole = pieces.units(db, known.values()), pieces.left_whole(db, known.values())
+    before = dict(db.query(Article.object_id, Article.replaces_object_id).filter(
+        Article.object_id.in_({p.article_object_id for p in known.values()})).tuples()) if bare and known else {}
+
+    def fits(ln: VoucherLine, p: Piece) -> bool:
+        return units[p.id] == ln.unit and ln.article_object_id in (None, p.article_object_id, before.get(p.article_object_id))
+    for v in vouchers:
+        for ln in lines[v.id]:
+            here = held[ln.id]
+            if here:
+                there = sum((whole[p.id] for p in here), Decimal(0))
+                if there < ln.quantity and all(units[p.id] == ln.unit for p in here):
+                    out[v.id].append((ln, there))
+            elif ln.kind == "goods" and any(fits(ln, p) for p in lost.get(v.order_id, ())) \
+                    and not any(fits(ln, p) for p in went.get(v.order_id, ())):
+                out[v.id].append((ln, Decimal(0)))
+    return out
+
+
+def _fates(db: Session, order_ids: set[int]) -> tuple[dict[int, list[Piece]], dict[int, list[Piece]]]:
+    """Unsere Stücke, die in diesen Aufträgen nicht gut wurden (verschrottet, oder gesperrt abgeschlossen) – und die gut zum
+    Kunden gingen. Was es nie gab, zählt nirgends."""
+    ends = {i: dfin.live(_as_rows(rows)) for i, rows in _rows(db, sorted(order_ids)).items()}
+    lost = {(o, p) for o, p in pieces.scrapped_in(db, order_ids) if p not in ends[o]}
+    lost |= {(o, p) for o, done in ends.items() for p, d in done.items() if p is not None and d.outcome == "blocked"}
+    went = {(o, p) for o, done in ends.items() for p, d in done.items() if p is not None and d.outcome == "good" and d.target == "customer"}
+    ids = {p for _, p in lost | went}
+    rows = {p.id: p for p in db.query(Piece).filter(Piece.id.in_(ids))} if ids else {}
+    ours = pieces.ours(db, rows.values())
+
+    def by_order(pairs: set[tuple[int, int]]) -> dict[int, list[Piece]]:
+        out: dict[int, list[Piece]] = {}
+        for o, p in sorted(pairs):
+            if ours[p]:
+                out.setdefault(o, []).append(rows[p])
+        return out
+    return by_order(lost), by_order(went)
+
+
+def short_of(db: Session, order: Order, voucher: Optional[Voucher]) -> dict[int, Decimal]:
+    """Die Positionen, die sich jetzt auf das Gelieferte kürzen lassen (``voucher_lines.id`` → gelieferte Menge)."""
+    rows = short_lines(db, voucher)
+    rest = _rest_to_bill(db, voucher, rows)
+    short = {ln.id: q for ln, q in rows if q > 0 or rest}
+    return short if short and _open_piece(db, order, voucher) is None else {}
+
+
+def bill_delivered(db: Session, actor: UserProfile, order: Order, line_id: int, reason: Any) -> VoucherLine:
+    """►►► **«Nur das Gelieferte verrechnen»** ◄◄◄ – die Position zählt danach, was gut geliefert ist (18 statt 20): weniger als
+    zugesagt geht mit Grund, mehr nie. Ist von ihr nichts geliefert und bleibt sonst etwas zu verrechnen, fällt sie weg. Ist schon
+    mehr angezahlt, als übrig bliebe, hält es an (``_assert_covered``). Der Grund steht als Abweichung am Auftrag. Bis zur Schlussrechnung."""
+    from . import money
+    policy.require(actor, "money.issue")
+    text = _reason(reason)
+    if text is None:
+        raise Invalid("Warum wird weniger geliefert? Ein Satz genügt.", field="reason")
+    money.lock(db, order)
+    voucher, line = money._line(db, order, line_id)
+    money.assert_not_cancelled(db, order, voucher)
+    if money.issued(db, voucher):
+        raise Conflict("Die Schlussrechnung ist gestellt – korrigiert wird mit einer Gutschrift.", code="issued")
+    there = short_of(db, order, voucher).get(line.id)
+    if there is None:
+        raise Conflict(_open_piece(db, order, voucher) or f"Position {line.pos}: Alles ist geliefert, oder noch nichts zugeordnet. "
+                       "Hier gibt es nichts zu kürzen.", code="short")
+    was, now = dfin.counted(line.quantity, line.unit), dfin.counted(there, line.unit)
+    said = (f"Position {line.pos}: {now} statt {was} geliefert und verrechnet." if there > 0 else
+            f"Position {line.pos} «{line.text}»: {now} statt {was} geliefert, sie fällt weg.")
+    with db.begin_nested():
+        if there > 0:
+            line.quantity = there
+        else:
+            line.is_active = False
+            db.flush()
+            money._recode(db, order, voucher)            # wie beim Entfernen einer Position (``money.drop_line``)
+        db.flush()
+        _assert_covered(db, voucher)
+        db.add(OrderDeviation(order_id=order.id, kind="other", money=False, created_by=actor.id, reason=f"{said} {text}"))
+    return line
+
+
+def _assert_covered(db: Session, voucher: Voucher) -> None:
+    """Ist mit Anzahlung und Teilrechnungen schon mehr gestellt, als der Auftrag jetzt zählt? Dann ginge die Schlussrechnung
+    unter 0 – zuerst die frühere gutschreiben (``money.counted``: ganz gutgeschrieben zählt sie nicht mehr)."""
+    from . import invoices
+    over = -invoices.billable(db, voucher)
+    if over <= 0:
+        return
+    last = invoices.earlier(db, voucher)[-1]
+    raise Conflict(f"Schon gestellt sind {voucher.currency} {cur.shown(over, voucher.currency)} mehr, als danach übrig bleibt. Zuerst die "
+                   f"{last['word']} {last['number']} ganz gutschreiben, dann hier kürzen.", code="invoiced")
 
 
 # ─── Die Aufgabe ────────────────────────────────────────────────────────────────────────────────────

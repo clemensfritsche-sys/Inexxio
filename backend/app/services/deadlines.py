@@ -32,6 +32,7 @@ from ..core import clock
 from ..domain import checks as dc
 from ..domain import competences
 from ..domain import deadline as dd
+from ..domain import piece as dp
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Article, Document, DocumentRef, Log, Order, OrderPiece, Piece, StepFact, UserProfile, Version
 from ..schemas.common import NamedRef
@@ -209,7 +210,7 @@ def replaced_by(db: Session, order: Order, found: Piece, viewer: Optional[UserPr
 def _gone(db: Session, held: Iterable[Piece]) -> set[int]:
     """Stücke ohne Frist: verschrottet oder aufgebraucht (Objektnummern)."""
     from . import pieces
-    return {s.piece.object_id for s in pieces.facts_of(db, list(held)).values() if s.state in ("scrapped", "used")}
+    return {s.piece.object_id for s in pieces.facts_of(db, list(held)).values() if s.state in (*dp.GONE, "used")}
 
 
 def expired(db: Session, things: Iterable[int]) -> dict[int, dd.Paper]:

@@ -189,6 +189,21 @@ def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, oth
     return None
 
 
+def counted(quantity: Decimal, unit: str) -> str:
+    """Eine Menge mit ihrer Einheit: «18 Stk»."""
+    return f"{quantity.normalize():f} {unit}".strip()
+
+
+def short_problem(pos: int, quantity: Decimal, there: Decimal, unit: str, rest: bool = False) -> str:
+    """►► **Tor T7: die Position zählt mehr, als gut geliefert ist** (18 von 20, 0 von 20) – mit den zwei Wegen hinaus. ◄◄
+    ``rest``: neben der Position bleibt etwas zu verrechnen; dann fällt sie weg, statt dass der Auftrag storniert wird."""
+    if there <= 0:
+        return (f"Position {pos} zählt {counted(quantity, unit)}, gut geliefert ist nichts. Es fehlen {counted(quantity, unit)}: "
+                f"nachliefern und zuordnen, oder {'an der Position «Nur Geliefertes verrechnen»' if rest else 'den Auftrag stornieren'}.")
+    return (f"Position {pos} zählt {counted(quantity, unit)}, zugeordnet sind {counted(there, unit)}. Es fehlen "
+            f"{counted(quantity - there, unit)}: nachliefern und zuordnen, oder an der Position «Nur Geliefertes verrechnen».")
+
+
 def sample_hint(word: str) -> str:
     """►► **Der Satz vor der Offerte** – ein Muster im Auftrag und eine Ware mit Preis: am Schluss passt das nicht zusammen
     (R27, ``line_piece_problem``). Er nennt den Ausweg, solange noch nichts gebaut ist. ◄◄"""

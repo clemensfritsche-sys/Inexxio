@@ -1326,9 +1326,14 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/unblock', { path: { object_id: objectId }, body: { reason } });
   }
 
-  /** **Verschrotten** mit Grund – endgültig (R7); ab dem Verlust des Tors T12 erst nach der zweiten Person. */
+  /** **Verschrotten** mit Grund (R7) – ein Versehen nimmt `restorePiece` zurück; ab dem Verlust des Tors T12 erst nach der zweiten Person. */
   scrapPiece(objectId: number, reason: string) {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Zurücknehmen** – verschrottet (oder «gab es nie») aus Versehen, mit Grund; das Stück ist wieder, wo es war. */
+  restorePiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap/undo', { path: { object_id: objectId }, body: { reason } });
   }
 
   /** **Auftrag zum Verschrotten** – das Papier, das die zweite Person unterschreibt (T12). */
@@ -1370,9 +1375,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/new', { path: { object_id: objectId }, body });
   }
 
-  /** **Loslassen** – das Stück ist wieder frei für andere Aufträge. */
-  releasePiece(objectId: number, piece: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release', { path: { object_id: objectId, piece } });
+  /** **Loslassen** – falsch gegriffen: wieder frei. Mit Grund (und weiteren): zu viel angelegt, es gab sie nie. */
+  releasePiece(objectId: number, piece: number, reason: string | null = null, also: number[] = []) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release',
+      { path: { object_id: objectId, piece }, body: { reason, also } });
+  }
+
+  /** **Nur Geliefertes verrechnen** – die Position zählt danach, was gut geliefert ist (18 statt 20), mit Grund. */
+  billDelivered(objectId: number, line: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/lines/{line_id}/delivered',
+      { path: { object_id: objectId, line_id: line }, body: { reason } });
   }
 
   // ─── Neubau E10a: Schritte, «Jetzt», Stunden (`routers/steps`) ─────────────────────────
@@ -1752,7 +1764,7 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/companies/{object_id}/claims', { path: { object_id: objectId }, query: { year } }, req);
   }
 
-  /** **Abteilen** – ein Teil eines freien Stücks wird ein eigenes Stück. */
+  /** **Abteilen** – ein Teil eines Stücks wird ein eigenes, frei bei uns oder im laufenden Auftrag. */
   splitPiece(objectId: number, quantity: string) {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
   }

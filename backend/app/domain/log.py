@@ -351,7 +351,7 @@ TABLE_WORDS: dict[str, str] = {
     "pieces": "Stück",
     "piece_moves": "Ort eines Stücks",
     "conformity_entries": "Mappe zur Konformität",
-    "piece_marks": "Sperre eines Stücks",
+    "piece_marks": "Zustand eines Stücks",
     "piece_owners": "Besitzer eines Stücks",
     "order_pieces": "Stück im Auftrag",
     "step_facts": "Schritt",

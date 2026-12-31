@@ -32,6 +32,10 @@ class FinishUndoIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500, description="Warum zurücknehmen (1–500 Zeichen).")
 
 
+class ShortIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500, description="Warum weniger geliefert ist, als die Position zählt (1–500 Zeichen).")
+
+
 class PieceIn(BaseModel):
     """Ein Stück – für ein Papier am Stück oder eine Position."""
     piece: int = Field(ge=100_000_001, le=999_999_999, description=f"{_NR} des Stücks.")

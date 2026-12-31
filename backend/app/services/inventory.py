@@ -115,7 +115,7 @@ class Inventory:
         out = {}
         for p in rows:
             rest = p.content - gone.get(p.id, ZERO)
-            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.id in self._theirs) and marks.get(p.id) != "scrapped"
+            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.id in self._theirs) and marks.get(p.id) not in dp.GONE
                     and p.id not in self.delivered and p.id not in self._sold):
                 out[p.id] = (p, rest)
         return out
@@ -199,7 +199,8 @@ class Inventory:
         rows = self.db.query(OrderPiece.piece_id, func.min(OrderPiece.id)).join(Piece, Piece.id == OrderPiece.piece_id).filter(
             Piece.company_object_id == self.book.nr, Piece.origin == dp.MADE).group_by(OrderPiece.piece_id).all()
         first = dict(self.db.query(OrderPiece.id, OrderPiece.order_id).filter(OrderPiece.id.in_([i for _, i in rows]))) if rows else {}
-        return {p: first[i] for p, i in rows}
+        marks = pieces._latest_marks(self.db, [p for p, _ in rows])
+        return {p: first[i] for p, i in rows if marks.get(p) != "void"}
 
     def _maker(self, p: Piece) -> Optional[int]:
         return self._makers.get(pieces._root(self.db, p).id)
@@ -237,9 +238,11 @@ class Inventory:
         for u, p in rows:
             if owned[p.id]:
                 out[u.order_id].append((p, u.quantity))
-        for p in self.db.query(Piece).filter(Piece.id.in_(self.delivered)) if self.delivered else []:
+        gone = self.db.query(Piece).filter(Piece.id.in_(self.delivered)).all() if self.delivered else []
+        whole = pieces.left_whole(self.db, gone)
+        for p in gone:
             if pieces.ours(self.db, [p])[p.id]:
-                out[self.delivered[p.id]].append((p, p.content))
+                out[self.delivered[p.id]].append((p, whole[p.id]))
         return out
 
     def _bought(self, order: Order) -> Decimal:

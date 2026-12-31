@@ -34,6 +34,9 @@ class UseIn(BaseModel):
     pieces: list[int] = Field([], max_length=20, description=(
         f"{_NR}n der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) "
         "bzw. genau eines, das belegt wird (Betriebsmittel)."))
+    quantity: Optional[str] = Field(None, max_length=20, description=(
+        "Nur bei Nacharbeit: wie viel Material zusätzlich gebraucht wurde, in der Einheit des Artikels. Sonst leer – beim "
+        "ersten Mal steht die Menge in der Vorlage, und bei Nacharbeit ist sie schon verbaut."))
     scanned: bool = Field(False, description="Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).")
     reason: Optional[str] = Field(None, max_length=2000, description=(
         "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
@@ -42,7 +45,7 @@ class UseIn(BaseModel):
 class DoneIn(BaseModel):
     """«‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück)."""
     uses: list[UseIn] = Field([], max_length=20, description=(
-        "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest "
+        "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht, bei Nacharbeit nur ein Betriebsmittel. Reicht der Rest "
         "nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»)."))
     answers: list[AnswerIn] = Field([], max_length=20, description=(
         "Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31)."))

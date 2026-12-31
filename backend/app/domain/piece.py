@@ -45,9 +45,13 @@ DESIGNATION_MAX = 120
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",
           "rented": "vermietet",
-          "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"}
-#: Die Marken (gespeichert, R6): gesperrt · aufgehoben · verschrottet.
-MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"}
+          "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht", "void": "gab es nie"}
+#: Die Marken (gespeichert, R6): gesperrt · aufgehoben · verschrottet · gab es nie (zu viel angelegt, nie begonnen) ·
+#: zurückgenommen (das Verschrotten oder «gab es nie» davor gilt nicht).
+MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet", "void": "Gab es nie",
+         "restored": "Zurückgenommen"}
+#: Weg ist weg: an einem solchen Stück geschieht nichts mehr – ausser, dass man es zurücknimmt.
+GONE = ("scrapped", "void")
 #: Tor T12: ab diesem Wert in CHF verschrottet nur, wer eine zweite Person hat (oder wenn der Preis fehlt).
 LOSS_LIMIT = Decimal("500")
 
@@ -69,7 +73,7 @@ class Facts:
 
     origin: str
     asset: bool                # der Artikel ist ein Betriebsmittel (R18)
-    mark: Optional[str]        # die jüngste Marke: blocked · released · scrapped · None
+    mark: Optional[str]        # die Marke, die gilt: blocked · released · scrapped · void · None
     in_order: bool             # in einem laufenden Auftrag (R8)
     chain: tuple[Holder, ...]  # vom direkten Halter bis zur Person oder Firma
     used: bool = False         # E12: Material, dessen Rest 0 ist (Inhalt − Σ entnommen, R11)
@@ -106,8 +110,8 @@ def outside(chain: tuple[Holder, ...]) -> bool:
 
 def state(f: Facts) -> str:
     """►►► **Der Zustand eines Stücks** – EINE Ableitung (R6: nur gesperrt und verschrottet sind gespeichert). ◄◄◄"""
-    if f.mark == "scrapped":
-        return "scrapped"
+    if f.mark in GONE:
+        return str(f.mark)
     if f.used:
         return "used"
     if f.mark == "blocked":
@@ -155,14 +159,64 @@ def assert_leave(open_: Optional[str], reason: Optional[str]) -> None:
 
 
 def mark_problem(current: Optional[str], kind: str) -> Optional[str]:
-    """Warum diese Marke jetzt nicht geht – verschrottet ist endgültig (R7), aufheben nur eine Sperre."""
-    if current == "scrapped":
-        return "Das Stück ist verschrottet – an ihm geschieht nichts mehr."
+    """Warum diese Marke jetzt nicht geht – an einem verschrotteten nur «zurückgenommen» (R7), aufheben nur eine Sperre."""
+    if kind == "restored":
+        return None if current in GONE else "Das Stück ist nicht verschrottet – zurückzunehmen gibt es nichts."
+    if current in GONE:
+        return gone_text(current)
     if kind == "blocked" and current == "blocked":
         return "Das Stück ist schon gesperrt."
     if kind == "released" and current != "blocked":
         return "Das Stück ist nicht gesperrt."
     return None
+
+
+def gone_text(mark: Optional[str]) -> str:
+    """Der Satz an einem Stück, an dem nichts mehr geschieht."""
+    word = "gab es nie" if mark == "void" else "ist verschrottet"
+    return f"Das Stück {word} – an ihm geschieht nichts mehr. War es ein Versehen, lässt es sich am Stück zurücknehmen."
+
+
+def restore_problem(mark: Optional[str], by_actor: bool, second: bool, checker: Optional[str],
+                    actor_is_checker: bool, part: bool = False) -> Optional[str]:
+    """►►► **Warum diese Person ein Verschrotten (oder «gab es nie») nicht zurücknimmt** – oder ``None``. ◄◄◄ Ein Vertipper
+    ist mit Grund zurückgenommen; ging das Verschrotten nur zu zweit (``second``: der unterschriebene Auftrag, T12), braucht
+    auch das Zurücknehmen die zweite Person der Gesellschaft (``checker``) – nie, wer verschrottet hat (``by_actor``).
+    ``part``: ein Teil, der zurück im Ganzen ist."""
+    if mark not in GONE:
+        return "Das Stück ist nicht verschrottet – zurückzunehmen gibt es nichts."
+    if mark == "void" and part:
+        return "Die Menge ist wieder im ganzen Stück – dort einfach noch einmal abteilen."
+    if not second or not by_actor and (checker is None or actor_is_checker):
+        return None
+    who = f"«{checker}»" if checker else "eine andere Person"
+    return f"Dieses Stück wurde zu zweit verschrottet. Zurücknehmen kann es darum nur {who}."
+
+
+def assert_restore(why: Optional[str]) -> None:
+    """Zweite Form: weist mit dem Satz von ``restore_problem`` ab."""
+    if why is not None:
+        raise Conflict(why, code="restore")
+
+
+def let_go_problem(begun: bool, made: bool, removed: bool, reason: Optional[str]) -> Optional[tuple[str, str]]:
+    """►►► **Warum sich ein Stück von Hand nicht loslassen lässt** – (Feld, Satz) oder ``None``. ◄◄◄ Loslassen heisst: falsch
+    gegriffen, es ist wieder, was es war. Ein angefangenes (``begun``) wäre danach frei und verkaufbar, als sei nichts; ein hier
+    ausgebautes (``removed``) auch. Ein hier angelegtes, nie begonnenes (``made``) gab es nie – das sagt ein Grund."""
+    if begun or removed:
+        head = ("An diesem Stück ist hier schon gearbeitet worden." if begun else
+                "Dieses Stück wurde in diesem Auftrag ausgebaut.")
+        return "piece", (f"{head} Losgelassen wäre es frei, als sei es gut. Fertig machen und abschliessen. Oder sperren, dann "
+                         "lässt es sich mit «Bleibt bei uns» abschliessen. Ausschuss verschrotten.")
+    if made and not reason:
+        return "reason", ("Dieses Stück entstand in diesem Auftrag, begonnen ist es nicht. Zu viel angelegt? Mit Grund: Dann gab "
+                          "es dieses Stück nie, ohne Kosten.")
+    return None
+
+
+def assert_let_go(why: Optional[tuple[str, str]]) -> None:
+    if why is not None:
+        raise (Invalid(why[1], field="reason") if why[0] == "reason" else Conflict(why[1], code="begun", field=why[0]))
 
 
 def release_problem(safety: bool, involved: bool, able: bool, others: Sequence[str],
