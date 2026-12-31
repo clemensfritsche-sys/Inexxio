@@ -31,7 +31,7 @@
   «gesperrt»; Nein → ein neuer Artikel – «unsicher» heisst «Nein», der den alten ersetzt,
   `articles.replaces_object_id`), **die zweite Person** bei sicherheitsrelevant und «Ja» (T9: eine andere interne
   Person mit «Konstruieren» oder der Admin, nie wer freigab; bis dahin gilt die vorherige – `version_confirmations`),
-  die Spezifikation als Merkmale (Liste, Vorschläge aus den Merkmalen im Gebrauch), **die Unterlagen je Fassung** (U128):
+  die Spezifikation als Merkmale (Liste, Vorschläge aus den Merkmalen im Gebrauch; ein langes bricht im Chip um), **die Unterlagen je Fassung** (U128):
   das 3D-Modell (`step`, STEP) ist Pflicht bei Einheit Stück (`BODY_UNITS`), von Hand gewählt oder aus Onshape geholt;
   Zeichnung (PDF), Zuschnitt (DXF, ab zwei mit Bezeichnung) und weitere Dateien (`files`, freiwillig). Geprüft wird jede neu
   gewählte (Sorte am Inhalt, nicht gelöscht, nicht vertraulich); freigegeben sind sie eingefroren (Felder `article.step` ·

@@ -186,7 +186,7 @@ Skill `inexxio-design-system`.
   `minmax(0, …fr)`**, eine Kachelreihe `repeat(auto-fit, minmax(min(100%, Npx), 1fr))`, und
   **keine feste Breite ab 200 px ohne `maxWidth` bzw. `min(100%, …)`** (auch `w-[…px]` nur mit
   Breakpoint) – Wächter `scripts/narrow.test.mjs`, in TSX und CSS. Ein Raster ohne Vorlage hat eine
-  `auto`-Spur, die ebenso mit dem Inhalt wächst – `.kt-body` trägt darum `minmax(0, 1fr)`. Was schmal
+  `auto`-Spur, die ebenso mit dem Inhalt wächst – `.kt-body` und `.kt-f` (jedes Feld) tragen darum `minmax(0, 1fr)`. Was schmal
   anders steht, entscheidet eine Container-Abfrage in `globals.css` (`.erp-head-*` Kopf eines
   Datensatzes), keine Weiche im Bauteil.
 

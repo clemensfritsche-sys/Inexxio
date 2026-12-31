@@ -138,6 +138,20 @@ test('Stylesheets: jede fr-Spur schrumpft', () => {
   assert.deepEqual(bad, [], bad.join('\n'));
 });
 
+/** Regel 3: der Behälter eines Felds – ein Raster ohne Spurvorlage wächst mit seinem Inhalt (ein langer Link im Chip). */
+export function frameProblems(css) {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return ['.kt-f', '.kt-body'].filter((name) => {
+    const rules = [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].trim() === name).map((m) => m[2]);
+    return !rules.some((body) => /grid-template-columns\s*:\s*minmax\(\s*0\s*,/.test(body));
+  });
+}
+
+test('Der Behälter eines Felds wird nie breiter als seine Spalte', () => {
+  assert.deepEqual(frameProblems(readFileSync(join(SRC, 'app/globals.css'), 'utf8')), []);
+  assert.deepEqual(frameProblems('.kt-f { display: grid; } .kt-body { grid-template-columns: minmax(0, 1fr); }'), ['.kt-f']);
+});
+
 test('Gegenprobe: die Wächter schlagen bei der Bug-Form an', () => {
   // Die Form des Befunds: `1fr` wächst mit dem Inhalt, eine Kachel mit fester Mindestbreite.
   assert.equal(trackProblems('1fr auto').length, 1);
