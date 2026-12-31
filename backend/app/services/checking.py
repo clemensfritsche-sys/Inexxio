@@ -167,11 +167,9 @@ def check_problem(actor: UserProfile, step: dict[str, Any], prog: ds.Progress, n
 
 
 def alone(check: dict[str, Any], row: CheckAnswer, doers: set[int]) -> bool:
-    """►► **Allein geprüft?** ◄◄ – der Prüfpunkt verlangt jemand anderes, geantwortet hat, wer daran arbeitete. Die erste
-    Antwort trägt dann ihren Grund (``second``); eine Berichtigung hat immer einen, dort sagt es ``doers``."""
-    if check.get("by") != "other":
-        return False
-    return row.created_by in doers if row.corrects_id else bool(row.reason)
+    """►► **Allein geprüft?** ◄◄ – der Prüfpunkt verlangt jemand anderes, geantwortet hat, wer daran arbeitete, und das mit
+    Grund: ohne arbeitete er erst danach daran."""
+    return check.get("by") == "other" and row.created_by in doers and bool(row.reason)
 
 
 def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int],

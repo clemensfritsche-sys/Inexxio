@@ -391,6 +391,9 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
     from . import checking, removals, uses
     why = (ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
            or removals.undo_problem(db, row))
+    if why is None and row.id in uses.shared(db, order, _as_facts(facts)):
+        why = ("Danach ist abgeteilt worden: Das Material steckt im Ganzen und im Teil. Zurücknehmen lässt sich das nicht mehr. "
+               "Ist es Ausschuss: verschrotten.")
     from . import finish
     if why is None and row.piece_id is not None and row.piece_id in finish.live_of(db, order):
         why = "Das Stück ist abgeschlossen – zuerst den Schluss zurücknehmen."
@@ -572,8 +575,9 @@ def _join_note(actor: UserProfile, crew: Crew, got: Loaded, n: int, step: dict[s
 
 
 def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], prog: ds.Progress,
-               facts: list[StepFact], pieces_by_id: dict[int, Piece]) -> list[FactOut]:
+               order: Order, facts: list[StepFact], pieces_by_id: dict[int, Piece]) -> list[FactOut]:
     from . import uses
+    shared = uses.shared(db, order, _as_facts(facts))
     who = names(db, {f.created_by for f in facts if f.created_by})
     undone = {f.undoes_id: f for f in facts if f.kind == ds.UNDONE}
     taken = uses.fact_uses(db, [f for f in facts if f.kind == ds.DONE], steps)
@@ -583,7 +587,7 @@ def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], pro
         if f.kind == ds.UNDONE:
             continue
         back = undone.get(f.id)
-        blocked = back is not None or ds.undo_problem(steps, prog, _as_facts([f])[0]) is not None
+        blocked = back is not None or f.id in shared or ds.undo_problem(steps, prog, _as_facts([f])[0]) is not None
         own = f.created_by == actor.id
         piece = pieces_by_id.get(f.piece_id) if f.piece_id else None
         out.append(FactOut(
@@ -777,7 +781,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i),
                              **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
-        facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
+        facts=_facts_out(db, actor, got.steps, got.prog, order, got.facts, rows),
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),

@@ -109,6 +109,8 @@ def standing(db: Session, order: Order, got: Optional[steps.Loaded] = None) -> S
     late = workless(got) and not empty and stage == "invoice" and order.due is not None and order.due < clock.today()
     if lock and not late:
         return Standing(waits=lock)
+    if empty and beleg.issued(db, voucher) and finish.spent(db, got, order):
+        return Standing(ended=True)
     if empty:
         day = order.not_before
         return Standing(stage="pieces", since=max(order.created_at, tasks.start_of(day)) if day else order.created_at)

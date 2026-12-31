@@ -117,17 +117,12 @@ def _assets(db: Session, pieces: Iterable[Piece]) -> dict[int, bool]:
     return {p.id: asset.get((p.article_object_id, p.version_n), False) for p in pieces}
 
 
-#: Die abgeteilten Stücke – ohne eines, das es nie gab: dessen Menge ist wieder im Ganzen.
-PARTS = (f"(SELECT p.* FROM pieces p WHERE p.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {MARKED} v "
-         "WHERE v.piece_id = p.id AND v.kind = 'void'))")
-
-
 def left_whole(db: Session, rows: Iterable[Piece]) -> dict[int, Decimal]:
     """►► **Wie viel ein Stück als Ganzes noch zählt** (``pieces.id``) – sein Inhalt ohne das, was abgeteilt wurde; was in Schritten
     verbraucht ist, zählt weiter mit. ◄◄ So wird geliefert, verrechnet und nachgerechnet: die 97 von 100."""
     found = {p.id: Decimal(p.content) for p in rows}
     if found:
-        for pid, q in db.execute(text(f"SELECT parent_id, sum(content) FROM {PARTS} c WHERE parent_id = ANY(:ids) GROUP BY 1"),
+        for pid, q in db.execute(text("SELECT parent_id, sum(content) FROM pieces WHERE parent_id = ANY(:ids) GROUP BY 1"),
                                  {"ids": list(found)}):
             found[pid] -= q
     return found
@@ -144,7 +139,7 @@ def taken(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) 
         "SELECT u.piece_id, u.quantity AS q FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
         "AND u.created_at < :at AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id AND f.created_at < :at) "
         # E13: was abgeteilt wurde (Verkauf ab Lager), ist ebenso weg.
-        f"UNION ALL SELECT c.parent_id, c.content FROM {PARTS} c WHERE c.parent_id = ANY(:ids) AND c.created_at < :at "
+        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids) AND c.created_at < :at "
         # E14: ein ganz verbautes Stück, das wieder ausgebaut ist, ist mit seiner Nummer zurück.
         "UNION ALL SELECT r.piece_id, -r.quantity FROM piece_removals r WHERE r.piece_id = ANY(:ids) AND r.returned AND r.created_at < :at"
         ") t GROUP BY piece_id"),
@@ -437,12 +432,12 @@ def units(db: Session, rows: Iterable[Piece]) -> dict[int, str]:
     return {p.id: found.get((p.article_object_id, p.version_n), "") for p in rows}
 
 
-def scrapped_in(db: Session, order_ids: Iterable[int]) -> list[tuple[int, int]]:
+def scrapped_in(db: Session, order_ids: Iterable[int], *, ever: bool = False) -> list[tuple[int, int]]:
     """Was in diesen Aufträgen verschrottet wurde (``orders.id``, ``pieces.id``) – es verliess sie im selben Augenblick
-    (``_leave``); ein Zurückgenommenes zählt nicht."""
+    (``_leave``); ein Zurückgenommenes zählt nicht, ausser mit ``ever``."""
     ids = list(order_ids)
     return list(db.execute(text(
-        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
+        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {'piece_marks' if ever else MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
         "WHERE o.order_id = ANY(:ids) AND abs(extract(epoch FROM o.released_at - m.created_at)) < :near"),
         {"ids": ids, "near": TOGETHER.total_seconds()}).tuples()) if ids else []
 
@@ -740,20 +735,22 @@ def tag_url(found: Piece) -> str:
 
 
 def _part_problem(s: Seen, order: Any) -> Optional[str]:
-    """Warum sich von diesem Stück nichts abteilen lässt – geteilt wird ein freies, oder eines in seinem laufenden Auftrag
-    (auch gesperrt oder mit Nacharbeit: 97 gut, 3 nicht)."""
+    """Warum sich von diesem Stück nichts abteilen lässt – geteilt wird, wovon mehr als eines da ist, frei oder in seinem
+    laufenden Auftrag (auch gesperrt oder mit Nacharbeit: 97 gut, 3 nicht). Nie, was verkauft ist: seine Menge steht im Verkauf."""
     nr = objects.obj_nr(s.piece.object_id)
     if s.facts.asset:
         return f"Das Stück {nr} ist ein Betriebsmittel – es wird nicht geteilt."
+    if s.piece.origin != "customer" and not dp.owned_by_us(s.piece.origin, s.facts.sold):
+        return f"Das Stück {nr} gehört nicht mehr uns. Geteilt wird, was uns gehört oder ein Kunde uns gebracht hat."
     if s.free or order is not None and s.state != "used":
-        return None
+        return None if s.rest > 1 else f"Vom Stück {nr} ist nur eines da oder weniger. Abteilen lässt sich, wovon mehr da ist."
     return (f"Das Stück {nr} ist {dp.STATES[s.state]}. Abteilen lässt sich, was frei bei uns ist oder "
             "in einem laufenden Auftrag steckt.")
 
 
 def may_split(s: Seen) -> bool:
     """Bietet die Seite «Abteilen» an?"""
-    return s.rest > 0 and s.facts.mark not in dp.GONE and _part_problem(s, s.order) is None
+    return s.facts.mark not in dp.GONE and _part_problem(s, s.order) is None
 
 
 def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
@@ -1013,14 +1010,16 @@ def restore_problem(db: Session, actor: UserProfile, found: Piece) -> Optional[s
         checker = None                                     # wer verschrottet hat, ist nie die zweite Person
     return dp.restore_problem(mark.kind if mark is not None else None, mark is not None and mark.created_by == actor.id,
                               _signed_for_two(db, found), checker.display_name if checker else None,
-                              bool(checker and checker.object_id == actor.object_id), part=found.parent_id is not None)
+                              bool(checker and checker.object_id == actor.object_id))
 
 
 def restore(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
     """►►► **Zurücknehmen** – das Stück war aus Versehen Ausschuss (oder «gab es nie»): mit Grund, als neue Zeile, die alte
     bleibt im Verlauf. ◄◄◄ Danach gilt wieder, was davor war – auch eine Sperre –, und steckte es in einem Auftrag, steckt es
-    wieder darin: sonst wäre ein angefangenes frei. Eine schon festgeschriebene Abschreibung gleicht der nächste Monat aus."""
+    wieder darin: sonst wäre ein angefangenes frei. Ist der schon verrechnet, bleibt es draussen und gesperrt: zum Kunden ginge es
+    sonst ohne Rechnung. Eine schon festgeschriebene Abschreibung gleicht der nächste Monat aus."""
     from . import finish
+    from . import money as beleg
     why = _reason(reason)
     locks.xact(db, locks.PIECE, found.article_object_id)
     dp.assert_restore(restore_problem(db, actor, found))
@@ -1031,7 +1030,12 @@ def restore(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece
     if last is not None and last.released_at is not None and last.released_by == was.created_by \
             and abs(last.released_at - was.created_at) < TOGETHER:
         order = db.get(Order, last.order_id)
-        if order is not None and found.id not in finish.live_of(db, order):    # abgeschlossen war es schon draussen
+        if order is None or found.id in finish.live_of(db, order):    # abgeschlossen war es schon draussen
+            return found
+        if beleg.issued(db, beleg.voucher_of(db, order)):
+            if _latest_marks(db, [found.id]).get(found.id) != "blocked":
+                _mark(db, actor, found, "blocked", f"Zurückgenommen nach der Schlussrechnung von Auftrag {objects.obj_nr(order.object_id)}")
+        else:
             grip(db, actor, order, found, check_version=False)
     return found
 
@@ -1128,15 +1132,16 @@ def let_go(db: Session, actor: UserProfile, order: Order, found: Piece) -> None:
 
 @dataclass(frozen=True)
 class Hand:
-    """Wie ein Stück für «Loslassen» dasteht: angefangen (und nicht frei zu geben) · hier entstanden und nie begonnen ·
-    hier ausgebaut."""
+    """Wie ein Stück für «Loslassen» dasteht: angefangen (und nicht frei zu geben; ``undone``: alles ist zurückgenommen) · hier
+    entstanden und nie begonnen · hier ausgebaut."""
 
     begun: bool
     made: bool
     removed: bool
+    undone: bool = False
 
     def problem(self, reason: Optional[str]) -> Optional[tuple[str, str]]:
-        return dp.let_go_problem(self.begun, self.made, self.removed, reason)
+        return dp.let_go_problem(self.begun, self.made, self.removed, reason, undone=self.undone)
 
 
 def by_hand(db: Session, order: Order, rows: list[Piece]) -> dict[int, Hand]:
@@ -1148,9 +1153,9 @@ def by_hand(db: Session, order: Order, rows: list[Piece]) -> dict[int, Hand]:
         return {}
     got = steps.load(db, order)
     worked = {unit for unit, _ in got.prog.done}
-    roots = {p.id: _root(db, p) for p in rows}
+    ever = {f.piece_id for f in got.facts if f.kind == "done"}
     first = dict(db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, order_id FROM order_pieces WHERE piece_id = ANY(:ids) "
-                                 "ORDER BY piece_id, id"), {"ids": [r.id for r in roots.values()]}).tuples().all())
+                                 "ORDER BY piece_id, id"), {"ids": [p.id for p in rows]}).tuples().all())
     out_of = {i for (i,) in db.query(PieceRemoval.piece_id).filter(PieceRemoval.order_id == order.id)}
     ended = beleg.cancellation_of(db, beleg.voucher_of(db, order)) is not None
     seen_ = facts_of(db, rows) if ended else {}
@@ -1160,8 +1165,9 @@ def by_hand(db: Session, order: Order, rows: list[Piece]) -> dict[int, Hand]:
         if begun and ended and finish.good_problem(db, order, got, seen_[p.id], "stock") is None \
                 and not finish.is_blocked(got, seen_[p.id]):
             return Hand(False, False, False)
-        root = roots[p.id]
-        return Hand(begun, not begun and root.origin == dp.MADE and first.get(root.id) == order.id, p.id in out_of)
+        made = p.origin == dp.MADE and first.get(p.id) == order.id
+        undone = made and not begun and p.id in ever       # «gab es nie» ginge sonst am Verschrotten zu zweit (T12) vorbei
+        return Hand(begun or undone, made and not begun and not undone, p.id in out_of, undone)
     return {p.id: one(p) for p in rows}
 
 
