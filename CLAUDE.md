@@ -125,9 +125,10 @@ MWST-Codes.
 Artikel und Vorlage mit Fassungen, das Stück mit Nummer und Ort, Schritte mit Prüfpunkten und Material, Schluss, Fristen, Kosten.
 - **Was an Stück und Schritt geschieht, ist append-only**; Zustand, «fertig», «frei», Rest und Kosten sind abgeleitet.
 - **Ein Stück kommt nur über `pieces.receive` herein** (geteilt mit `pieces.split`, ausgebaut in `services/removals`), ist in
-  höchstens einem laufenden Auftrag; verschrottet ist endgültig.
+  höchstens einem laufenden Auftrag; Verschrottetes kommt nur über `pieces.restore` zurück, mit Grund.
 - **Hinaus nur durch und gut** (T6), nie gesperrt (T5), nie eine gesperrte oder noch nicht gültige Fassung (T10).
 - **Wo eine zweite Person verlangt ist** (T3, T8, T9, T12), ist es nie, wer es machte, verlangte oder freigab.
+  Ausgenommen T3: wer daran arbeitete, prüft allein **nur mit Grund**, sichtbar an Prüfung, Verlauf und Protokoll.
 - Eine Abweichung trägt Grund und Namen; das Soll dafür ist `SYSTEM_LOGIC.md`.
 
 ### Log, Dokumente, Schloss → `docs/stand/dokumente-und-log.md`, `docs/dokumente.md`

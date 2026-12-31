@@ -111,3 +111,9 @@ Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2).
 
 ## Eigene Akten
 Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.
+
+## Aus der Linie, Schritt 1 (31.12.2026)
+- **Zugesagt, aber nie angelegt:** Hat eine Position keine zugeordneten Stücke, hält die Schlussrechnung nicht an (`finish.short_many`). Kommt mit der Soll-Menge am Auftrag.
+- **«Gab es nie» am Eingang:** nur im Auftrag Angelegtes; ein vertippter Eingang nicht.
+- **8.1 % beim Abholen durch Kunden aus dem Ausland** ohne Ausfuhrnachweis: Entscheid des Inhabers offen.
+- **Rechnung nach Neujahr gegengebucht**, bevor das alte Jahr unterschrieben ist: ihre Stücke fehlen im alten Inventar, bis die neue Rechnung dem alten Jahr zugeordnet ist (abgeleitet, nicht getestet).

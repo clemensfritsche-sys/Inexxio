@@ -1,0 +1,25 @@
+# Die Linie, Schritt 1: Fehler von heute (31.12.2026)
+
+**Warum.** Der Inhaber will Aufträge, Bestellungen und Verrechnung als eine Linie sehen. Dafür wurden 738 Fälle
+durchgespielt (638 direkt auf der Linie, 33 mit Umweg, 53 auf einer anderen Seite, 14 gehen nicht). Dabei kamen Fehler
+des heutigen Stands heraus. Sie sind hier zuerst behoben, ohne die Linie selbst.
+
+## Behoben
+- **Stück:** Angefangenes lässt sich nicht mehr loslassen (es wurde frei und verkaufbar); «gab es nie» für zu viel
+  Angelegtes; Verschrottetes zurücknehmen; ein Los im laufenden Auftrag teilen; Nacharbeit bucht Material nicht zweimal.
+- **Rechnung und Zustand:** Mit 18 von 20 (oder 0 von 20) hält die Schlussrechnung an und der Auftrag läuft weiter
+  (`finish.short_many`). Auswege: nachliefern oder «Nur Geliefertes verrechnen» mit Grund, auch wenn eine Position ganz entfällt.
+- **Einkauf:** Der Rest einer Teillieferung bleibt bestellt; «Kommt nicht mehr»; bei Bestelltem zuerst der Eingang der
+  Lieferung statt «gefunden»; abgelaufene Betriebsmittel werden abgewiesen; Vorlauf am Papier; Einstand nachtragen;
+  Lieferantenrechnung gegenbuchen und neu buchen.
+- **Geld und Prüfung:** Doppelt gesendeter Auftrag und Teilrechnung fragen nach; Garantie zählt ab Verkauf, eine Reparatur
+  deckt nur ihre Arbeit; die Rücknahme eines reparierten Geräts gehört zum Verkaufsauftrag; mündliches Ja durch jedes
+  Personal; allein prüfen mit Grund.
+
+## Geprüft und nicht geändert
+- **Abholer aus dem Ausland:** Der vermutete Fehler «8.1 %» ist keiner. Bei Lieferadresse im Ausland ist nur die steuerfreie
+  Ausfuhr wählbar, so verlangt es `mwst_soll.md`. Offen ist, ob 8.1 % wählbar sein soll, wenn der Nachweis fehlt.
+
+## Folgen nach dem Ausrollen
+- Alte, nur teilweise gelieferte Bestellungen erscheinen wieder als offen, bis jemand «Kommt nicht mehr» sagt.
+- Frühere Rücknahmen an einem Reparaturauftrag bleiben, wie sie gebucht sind.
