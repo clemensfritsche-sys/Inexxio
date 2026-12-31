@@ -14,7 +14,7 @@ eine Handvoll Abfragen, nie je Stück; was draussen war und wann, sagt ``going_o
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Iterable, Optional
 
@@ -404,6 +404,14 @@ def _notes(db: Session, found: list[Recall]) -> None:
 def at(db: Session, object_id: int) -> list[Recall]:
     """Die Rückrufe an diesem Datensatz: hier gesperrt (Stück, Artikel), oder das Stück ist selbst betroffen."""
     return [r for r in every(db) if here(r, object_id) or any(t.object_id == object_id for c in r.customers for t in c.things)]
+
+
+def waits(db: Session, found: Piece, mark_id: int) -> bool:
+    """►► **Ist wegen dieser Sperre an diesem Stück noch jemand zu informieren?** ◄◄ Dann beendet, wer sie aufhebt, den Rückruf
+    (``piece_release.lift_problem``)."""
+    out = _of(db, [replace(b, roots={found.id}) for b in _pieces_blocked(db) if b.mark_id == mark_id and found.id in b.roots])
+    _notes(db, out)
+    return any(r.open for r in out)
 
 
 def here(r: Recall, object_id: int) -> bool:

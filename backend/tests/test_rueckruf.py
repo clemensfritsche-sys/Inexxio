@@ -23,6 +23,7 @@ from app.schemas.piece import BlockIn
 from app.schemas.recall import InformedIn, InformedUndoIn, RecallClearIn
 from app.schemas.step import UseIn
 from app.services import articles, finish, handgriff, orders, piece_owner, pieces, recall, removals, sites, steps, tasks
+from tests import test_c9_sperre_zu_zweit as c9
 from tests.factories import new_person, party
 from tests.test_geld import make_order
 from tests.test_hinaus_kontrolle import _found, _out
@@ -670,6 +671,56 @@ def test_a_part_scrapped_inside_its_device_is_refused_with_a_sentence(db, staff,
     [use] = removals.inside(db, device)
     with pytest.raises(Conflict, match="verschrottet"):
         removals.start(db, staff, _shelf(db, staff), device.object_id, [{"use": use.use.id}])
+
+
+def _smith(db):  # noqa: F811
+    smith = new_person(db, "employee")
+    smith.competences = ["Bauen"]
+    return smith
+
+
+def test_lifting_a_block_that_ends_an_open_recall_is_for_the_office(db, staff, who, hook):  # noqa: F811
+    """Auskunft und Tor aus einer Regel; sind alle informiert oder ist nichts draussen, hebt sie jeder mit Grund auf."""
+    smith, home = _smith(db), _found(db, staff, hook)
+    pieces.block(db, staff, home, "Kratzer")
+    assert route.get_piece(home.object_id, db, smith).may_unblock          # nichts draussen
+    pieces.unblock(db, smith, home, "Poliert")
+    box = _found(db, staff, hook, content="10")
+    _give(db, staff, who, _into(db, staff, box))
+    pieces.block(db, staff, box, "Los")
+    seen = route.get_piece(box.object_id, db, smith)
+    assert not seen.may_unblock and "Büro" in seen.unblock_problem
+    with pytest.raises(Forbidden, match="Büro"):
+        pieces.unblock(db, smith, box, "Gut")
+    assert pieces.mark_reason(db, box) == "Los" and route.get_piece(box.object_id, db, staff).may_unblock
+    _tell(db, staff, box, who.company_object_id)
+    assert route.get_piece(box.object_id, db, smith).may_unblock
+    pieces.unblock(db, smith, box, "Gut")
+
+
+def test_gripping_for_work_does_not_need_the_office(db, staff, who, hook):  # noqa: F811
+    p = _found(db, staff, hook)
+    _give(db, staff, who, p)
+    pieces.block(db, staff, p, "Riss")
+    pieces.grip(db, _smith(db), _order(db, staff, who), p, "Reparieren")
+    assert len(_open(db)) == 1
+
+
+def test_a_corrected_finding_does_not_end_an_open_recall(db, staff, who):  # noqa: F811
+    """Berichtigen hebt die Sperre mit auf – ausser es ist noch jemand zu informieren: dann ist es eine Aufgabe fürs Büro."""
+    smith = _smith(db)
+    order, (p,) = c9._order(db, staff, c9.flow(first_checks=(c9.STOP,)), article=c9.PART)
+    pieces.move_by_hand(db, staff, p, who.object_id, reason="Montage")
+    steps.done(db, smith, order, 1, p.object_id, scanned=True, answers=[c9.ok(0, False)])
+    assert len(_open(db)) == 1
+    c9._correct(db, smith, order)
+    assert pieces.seen(db, p).facts.mark == "blocked"
+    task = c9._task(db, p)
+    assert tasks.may(staff, task) and not tasks.may(smith, task)
+    [row] = [x for x in steps.view(db, smith, order).pieces if x.object_id == p.object_id]
+    assert row.release_waits and "Büro" in row.release_problem
+    pieces.unblock(db, staff, p, "Nachgemessen")
+    assert _open(db) == [] and c9._task(db, p) is None
 
 
 class _World:

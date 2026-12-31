@@ -1042,9 +1042,10 @@ def related(db: Session, found: Piece) -> list[Piece]:
 
 
 def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
-    """Die Sperre aufheben – mit Grund; bei einem sicherheitsrelevanten Artikel die zweite Person (``piece_release``)."""
+    """Die Sperre aufheben – mit Grund; bei einem sicherheitsrelevanten Artikel die zweite Person, und beendet es einen
+    offenen Rückruf, nur das Büro (``piece_release.lift_problem``)."""
     from . import piece_release
-    piece_release.require(db, actor, found, "reason")
+    piece_release.require_lift(db, actor, found, "reason")
     _mark(db, actor, found, "released", reason)
     _again(db, found)
     return found
@@ -1053,7 +1054,8 @@ def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece
 def clear(db: Session, actor: UserProfile, found: Piece, reason: Any, mark_id: Optional[int] = None) -> None:
     """►► **«Rückruf aufheben»** ◄◄ – es war ein Fehlalarm, und das Stück ist schon gegriffen, gut oder verschrottet: diese eine Sperre
     (``mark_id``, sonst die jüngste) endet auch für den Rückruf, am Zustand ändert sich nichts. Mit Grund, und zu zweit wie ``unblock``."""
-    policy.require(actor, "recall.clear")
+    from . import piece_release
+    policy.require(actor, piece_release.LIFT)
     why = _reason(reason)
     locks.xact(db, locks.PIECE, found.article_object_id)
     rest = clearing(db, actor, found)

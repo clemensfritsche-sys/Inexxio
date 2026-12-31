@@ -61,7 +61,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     mark = pieces.mark_of(db, found)
     back = pieces.restore_problem(db, viewer, found) if s.state in dp.GONE else None
     held = piece_release.hold(db, found)
-    stays = piece_release.problem(db, viewer, found, held)
+    stays = piece_release.lift_problem(db, viewer, found, held)
     cert = documents.field_document(db, found.object_id, pieces.CERTIFICATE_FIELD)
     guide = documents.field_document(db, found.object_id, "device.manual")
     checker = pieces.checker_of(db, found)

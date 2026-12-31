@@ -213,7 +213,8 @@ class PieceOut(PieceRow):
     related: list[RelatedOut] = Field([], description="Was beim Sperren mitgesperrt werden kann (`also`); nichts davon von selbst.")
     may_unblock: bool = False
     unblock_problem: Optional[str] = Field(None, description=(
-        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
+        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant (das macht die zweite Person, der Satz nennt sie), oder noch nicht jeder ist "
+        "informiert (das macht das Büro)."))
     release_note: Optional[str] = Field(None, description=(
         "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
     may_return: bool = Field(False, description="Verkauft und geliefert – es lässt sich zurücknehmen.")

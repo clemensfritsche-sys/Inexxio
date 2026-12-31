@@ -71,7 +71,7 @@ RULES: dict[str, Rule] = {
                                "der Admin.", skill=BUERO),
     # Rückruf (U137): dass ein Kunde informiert ist, hält fest, wer mit ihm redet
     "recall.inform": Rule(STAFF, f"Dass ein Kunde informiert ist, hält fest, wer «{BUERO}» kann – oder der Admin.", skill=BUERO),
-    "recall.clear": Rule(STAFF, f"Einen Rückruf hebt auf, wer «{BUERO}» kann – oder der Admin.", skill=BUERO),
+    "recall.clear": Rule(STAFF, f"Noch nicht jeder, der etwas davon hat, ist informiert. Den Rückruf beendet nur, wer «{BUERO}» kann – oder der Admin.", skill=BUERO),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),

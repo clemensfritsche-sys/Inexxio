@@ -17805,7 +17805,7 @@ export interface components {
             may_unblock: boolean;
             /**
              * Unblock Problem
-             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie.
+             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant (das macht die zweite Person, der Satz nennt sie), oder noch nicht jeder ist informiert (das macht das Büro).
              */
             unblock_problem?: string | null;
             /**

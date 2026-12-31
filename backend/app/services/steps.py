@@ -799,9 +799,9 @@ def _release(db: Session, actor: UserProfile, piece: Piece, barred: bool) -> dic
     """Warum ``actor`` die Sperre dieses Stücks nicht aufhebt, und ob nur noch die zweite Person fehlt."""
     from . import piece_release
     held = piece_release.hold(db, piece) if barred else None
-    if held is None or not piece_release.safety(db, piece):
+    if held is None or not piece_release.safety(db, piece) and not piece_release.recalls(db, piece, held):
         return {}
-    return {"release_problem": piece_release.problem(db, actor, piece, held),
+    return {"release_problem": piece_release.lift_problem(db, actor, piece, held),
             "release_waits": piece_release.gone(db, piece, held)}
 
 

@@ -10,7 +10,7 @@ from ..domain import recall as dr
 from ..models import CompanySettings, Order, Piece, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.recall import InformedIn, InformedUndoIn, RecallClearIn, RecallCustomer, RecallNoteOut, RecallOut, RecallThing
-from ..services import people, pieces, recall, record_labels
+from ..services import people, piece_release, pieces, recall, record_labels
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -34,7 +34,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
     units = pieces.units(db, [t.piece for t in things if t.piece is not None])
 
     own_piece = db.query(Piece).filter(Piece.object_id == object_id).one_or_none() if any(own and r.block.n is None for r, own, _ in shown) else None
-    lift = pieces.clearing(db, viewer, own_piece) if own_piece is not None and policy.may(viewer, "recall.clear") else {}
+    lift = pieces.clearing(db, viewer, own_piece) if own_piece is not None and policy.may(viewer, piece_release.LIFT) else {}
 
     def ref(nr: int) -> NamedRef:
         return NamedRef(object_id=nr, name=(names[nr].name or "") if nr in names else "")
