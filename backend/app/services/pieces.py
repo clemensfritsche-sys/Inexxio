@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import text, tuple_
+from sqlalchemy import BigInteger, bindparam, text, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -69,7 +69,7 @@ def _latest_holders(db: Session, piece_ids: Iterable[int]) -> dict[int, int]:
 
 #: ►► **Die Marken, die gelten** – ohne ein Verschrotten (oder «gab es nie»), das zurückgenommen ist; so gilt danach wieder,
 #: was davor war, etwa eine Sperre. ◄◄ Jede Abfrage über Marken liest hier, auch die auf einen früheren Tag: ein Vertipper war nie.
-MARKED = ("(SELECT * FROM piece_marks x WHERE x.kind <> 'restored' AND NOT (x.kind IN ('scrapped', 'void') AND EXISTS ("
+MARKED = ("(SELECT * FROM piece_marks x WHERE x.kind NOT IN ('restored', 'cleared') AND NOT (x.kind IN ('scrapped', 'void') AND EXISTS ("
           "SELECT 1 FROM piece_marks r WHERE r.piece_id = x.piece_id AND r.kind = 'restored' AND r.id > x.id)))")
 
 
@@ -82,6 +82,33 @@ def _latest_marks(db: Session, piece_ids: Iterable[int], at: Optional[datetime] 
                            "WHERE piece_id = ANY(:ids) AND created_at < :at ORDER BY piece_id, id DESC"),
                       {"ids": ids, "at": at or FOREVER}).all()
     return {p: k for p, k in rows}
+
+
+@dataclass(frozen=True)
+class Standing:
+    """Eine Sperre, die kein Mensch aufhob: welche (``mark_id``: ihre erste Marke, was zusammen gesperrt ist, teilt sie), seit wann,
+    warum. ``good``: seit wann das Stück selbst nach der Arbeit gut abgeschlossen ist – was vorher daraus kam, bleibt gesperrt."""
+
+    piece_id: int
+    mark_id: int
+    at: datetime
+    reason: str
+    created_by: Optional[int]
+    good: Optional[datetime]
+
+
+def standing(db: Session, piece_id: Optional[int] = None) -> list[Standing]:
+    """►►► **Welche Sperren gelten** ◄◄◄ – für den Rückruf und für alles, was verbaut, ausgebaut oder abgeteilt ist (R85). Eine endet nur, wenn ein
+    Mensch sie aufhebt («Sperre aufheben», «Rückruf aufheben»): Greifen löst sie zur Arbeit, Verschrotten, Verbrauchen und Umlagern
+    ändern nichts an ihr. Ob das Stück heute gesperrt IST, sagt ``mark_of``."""
+    return [Standing(*r) for r in db.execute(text(
+        "SELECT b.piece_id, f.id, f.created_at, f.reason, f.created_by, (SELECT min(g.created_at) FROM order_finishes g WHERE "
+        "g.piece_id = b.piece_id AND g.outcome = 'good' AND g.created_at > b.created_at AND NOT EXISTS ("
+        "SELECT 1 FROM order_finishes u WHERE u.undoes_id = g.id)) FROM (SELECT DISTINCT ON (x.piece_id) x.* FROM piece_marks x "
+        "WHERE x.kind = 'blocked' AND (:id IS NULL OR x.piece_id = :id) AND NOT EXISTS (SELECT 1 FROM piece_marks r WHERE "
+        "r.piece_id = x.piece_id AND r.id > x.id AND (r.kind = 'cleared' OR r.kind = 'released' AND r.with_id IS NULL)) "
+        "ORDER BY x.piece_id, x.id DESC) b JOIN piece_marks f ON f.id = coalesce(b.with_id, b.id) ORDER BY b.id").bindparams(
+            bindparam("id", type_=BigInteger)), {"id": piece_id})]
 
 
 def mark_of(db: Session, found: Piece) -> Optional[PieceMark]:
@@ -795,18 +822,19 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     if order is not None:
         steps.split(db, order, found, child)
         grip(db, actor, order, child, check_version=False)
-        same_block(db, found, child)
+        same_block(db, found, child, child.created_at)
     db.flush()
     return child
 
 
-def same_block(db: Session, whole: Piece, part: Piece) -> None:
-    """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselbe Sperre, mit dem Namen
-    dessen, der sie setzte."""
-    held = mark_of(db, whole)
-    if held is not None and held.kind == "blocked":
-        db.add(PieceMark(piece_id=part.id, kind="blocked", reason=held.reason, with_id=held.with_id or held.id, created_by=held.created_by))
-        db.flush()
+def same_block(db: Session, whole: Piece, part: Piece, taken: datetime) -> None:
+    """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselbe Sperre (``standing``), mit dem
+    Namen dessen, der sie setzte. Nicht, was nach dem guten Schluss des Ganzen davon kam (``taken``)."""
+    held = next(iter(standing(db, whole.id)), None)
+    if held is None or held.good is not None and taken > held.good or _latest_marks(db, [part.id]).get(part.id) == "blocked":
+        return
+    db.add(PieceMark(piece_id=part.id, kind="blocked", reason=held.reason, with_id=held.mark_id, created_by=held.created_by))
+    db.flush()
 
 
 def parts_of(db: Session, ids: Iterable[int]) -> dict[int, list[Piece]]:
@@ -962,6 +990,25 @@ def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece
     piece_release.require(db, actor, found, "reason")
     _mark(db, actor, found, "released", reason)
     return found
+
+
+def clear(db: Session, actor: UserProfile, found: Piece, reason: Any) -> None:
+    """►► **«Rückruf aufheben»** ◄◄ – es war ein Fehlalarm, und das Stück ist schon gegriffen oder verschrottet: die Sperre endet auch für
+    den Rückruf, am Zustand ändert sich nichts. Mit Grund, und zu zweit wie ``unblock``."""
+    why = _reason(reason)
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    dp.assert_clear(*clearing(db, actor, found))
+    db.add(PieceMark(piece_id=found.id, kind="cleared", reason=why, created_by=actor.id))
+    db.flush()
+
+
+def clearing(db: Session, actor: UserProfile, found: Piece) -> tuple[bool, Optional[str]]:
+    """Gibt es hier einen Rückruf aufzuheben – und warum ``actor`` es nicht darf. Ein gesperrtes Stück hat «Sperre aufheben»."""
+    from . import piece_release
+    held = next(iter(standing(db, found.id)), None)
+    if held is None or _latest_marks(db, [found.id]).get(found.id) == "blocked":
+        return False, None
+    return True, piece_release.problem(db, actor, found, piece_release.hold(db, found, db.get(PieceMark, held.mark_id)))
 
 
 def scrap_part(n: int) -> str:

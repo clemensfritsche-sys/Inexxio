@@ -85,7 +85,7 @@ class PieceMove(Base, TimestampMixin):
 class PieceMark(Base, TimestampMixin):
     __tablename__ = "piece_marks"
     __table_args__ = (
-        CheckConstraint("kind IN ('blocked', 'released', 'scrapped', 'void', 'restored')", name="ck_piece_marks_kind"),
+        CheckConstraint("kind IN ('blocked', 'released', 'scrapped', 'void', 'restored', 'cleared')", name="ck_piece_marks_kind"),
         CheckConstraint("length(btrim(reason)) > 0", name="ck_piece_marks_reason"),
         Index("ix_piece_marks_piece", "piece_id", "id"),
     )
@@ -95,7 +95,7 @@ class PieceMark(Base, TimestampMixin):
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     #: Mit welcher Marke zusammen gesperrt (eine Dose und was davon abgeteilt ist): EINE Sperre, ein Rückruf. Leer = allein.
-    #: An «released»: die Sperre ist für einen Auftrag gelöst (gegriffen), nicht aufgehoben – der Rückruf gilt weiter.
+    #: An «released»: die Sperre ist für einen Auftrag gelöst (gegriffen), nicht aufgehoben (``pieces.standing``).
     with_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("piece_marks.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 

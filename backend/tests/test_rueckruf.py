@@ -5,6 +5,7 @@ sagen."""
 
 from __future__ import annotations
 
+import random
 import time
 from datetime import datetime, timezone
 
@@ -14,12 +15,12 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core import clock
 from app.domain import article as art
-from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
-from app.models import OrderFinish, PieceMove, RecallNote, StepFact, StepUse, UserProfile
+from app.domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
+from app.models import Order, OrderFinish, PieceMove, RecallNote, StepFact, StepUse, UserProfile
 from app.routers import pieces as route
 from app.routers import recalls
 from app.schemas.piece import BlockIn
-from app.schemas.recall import InformedIn, InformedUndoIn
+from app.schemas.recall import InformedIn, InformedUndoIn, RecallClearIn
 from app.schemas.step import UseIn
 from app.services import articles, finish, handgriff, orders, piece_owner, pieces, recall, removals, sites, steps, tasks
 from tests.factories import new_person, party
@@ -510,6 +511,212 @@ def test_a_delivered_device_of_a_blocked_version_comes_in_for_repair(db, staff, 
     _do(db, staff, repair, sold, 1)
     _out(db, staff, repair, sold, risk="Haken getauscht")
     assert _open(db) == []
+
+
+def _shelf(db, staff):  # noqa: F811
+    return make_order(db, staff, content=_flow("existing", good="stock", n=1))
+
+
+@pytest.mark.parametrize("way", ["scrapped", "gripped"])
+def test_the_bad_lot_stays_bad_until_someone_lifts_it(db, staff, who, hook, way):  # noqa: F811
+    """Der Rest im Schrott oder zum Aussortieren gegriffen: der Rückruf bleibt, und der ausgebaute Haken ist gesperrt."""
+    box = _found(db, staff, hook, content="10")
+    device = _into(db, staff, box)
+    _give(db, staff, who, device)
+    pieces.block(db, staff, box, "Los schlecht")
+    if way == "scrapped":
+        pieces.scrap(db, staff, box, "Rest entsorgt")
+    else:
+        pieces.grip(db, staff, _shelf(db, staff), box, "Aussortieren")
+    assert len(_open(db)) == 1
+    pieces.move_by_hand(db, staff, device, _home(db))
+    [use] = removals.inside(db, device)
+    [out] = removals.start(db, staff, _shelf(db, staff), device.object_id, [{"use": use.use.id}])
+    assert pieces.seen(db, out).facts.mark == "blocked"
+
+
+def test_sorted_and_good_again_only_what_was_taken_before_counts(db, staff, who, hook):  # noqa: F811
+    box = _found(db, staff, hook, content="10")
+    old, late = _into(db, staff, box), _into(db, staff, box, "Später")
+    _give(db, staff, who, old)
+    pieces.block(db, staff, box, "Los")
+    order = _shelf(db, staff)
+    pieces.grip(db, staff, order, box, "Aussortieren")
+    _do(db, staff, order, box, 1)
+    finish.finish(db, staff, order, box.object_id, "stock", scanned=True)
+    new = _into(db, staff, box, "Neues")
+    [use] = removals.inside(db, new)
+    [out] = removals.start(db, staff, _shelf(db, staff), new.object_id, [{"use": use.use.id}])
+    assert pieces.seen(db, out).facts.mark != "blocked"              # aus dem Guten
+    _give(db, staff, party(db, "Zweiter"), _into(db, staff, box, "Zweites"))
+    assert _seen(db, box) == [[(who.company_object_id, [old.object_id], False)]]
+    third = party(db, "Dritter")
+    _give(db, staff, third, late)                                   # vorher gebaut, nachher geliefert: der Haken ist aus dem Schlechten
+    assert {(c, *n) for c, n, _ in _seen(db, box)[0]} == {(who.company_object_id, old.object_id), (third.company_object_id, late.object_id)}
+
+
+def test_a_false_alarm_is_lifted_after_the_grip_by_a_second_person(db, staff, who):  # noqa: F811
+    found = _article(db, staff, "Traverse", safety=True)
+    p, = pieces.receive(db, staff, found, pieces.Incoming(origin="found", reason="Bestand", certificate=_certificate(db, staff).object_id))
+    order = _order(db, staff, who)
+    pieces.grip(db, staff, order, p)
+    _do(db, staff, order, p, 1)
+    _out(db, staff, order, p, risk="Der Kunde prüft selbst")
+    second = new_person(db, "admin")
+    pieces.block(db, staff, p, "Riss")
+    [r] = recalls.get_recalls(p.object_id, db, second)
+    assert not r.may_clear                                          # gesperrt: dort hebt man die Sperre auf
+    with pytest.raises(Conflict):
+        pieces.clear(db, second, p, "Fehlalarm")
+    pieces.grip(db, second, _order(db, staff, who), p, "Ansehen")
+    state = pieces.seen(db, p).state
+    assert [recalls.get_recalls(p.object_id, db, x)[0].clear_problem is None for x in (staff, second)] == [False, True]
+    with pytest.raises(Rejected):
+        pieces.clear(db, staff, p, "Fehlalarm")
+    assert recalls.clear(p.object_id, RecallClearIn(reason="Fehlalarm"), db, second) == []
+    assert _open(db) == [] and pieces.seen(db, p).state == state
+
+
+def test_someone_from_the_staff_with_our_firm_is_told(db, staff, hook):  # noqa: F811
+    buyer = new_person(db, "employee", company=_home(db))
+    p = _found(db, staff, hook)
+    _give(db, staff, buyer, p)
+    pieces.block(db, staff, p, "Riss")
+    _tell(db, staff, p, buyer.object_id)
+    assert _open(db) == []
+
+
+class _World:
+    """Eine zufällige Folge und, getrennt vom Dienst gerechnet, wer davon wissen müsste."""
+
+    def __init__(self, db, staff, hook, seed):  # noqa: F811
+        self.db, self.staff, self.dice, self.n = db, staff, random.Random(seed), 0
+        self.box = _found(db, staff, hook, content="20")
+        self.holders = [party(db, n) for n in ("Hof", "Seil")]
+        self.made: dict[int, tuple[object, int]] = {}               # Gerät → (Gerät, woraus)
+        self.loose = {self.box.id: self.box}                        # Dose, Abgeteiltes, Ausgebautes
+        self.bad: dict[int, int] = {}                               # Stück → welche Sperre, nicht aufgehoben
+        self.known: set[tuple[int, int, int]] = set()               # (Sperre, Empfänger, Ding)
+        self.gone: set[int] = set()
+        self.log: list[str] = []
+        for _ in range(3):
+            d = _into(db, staff, self.box)
+            self.made[d.id] = (d, self.box.id)
+
+    def at(self, p):
+        nr = pieces._latest_holders(self.db, [p.id])[p.id]
+        return next((h for h in self.holders if h.object_id == nr), None)
+
+    def causes(self, p):
+        """Welche Sperren an diesem Ding hängen."""
+        return {self.bad[i] for i in (p.id, self.made.get(p.id, (None, None))[1]) if i in self.bad}
+
+    def things(self):
+        return [*self.loose.values(), *(d for d, _ in self.made.values())]
+
+    def step(self):
+        what = self.dice.choice(["block", "grip", "scrap", "restore", "move", "move", "move", "remove", "split", "unblock", "clear", "let_go"])
+        p = self.dice.choice(self.things())
+        try:
+            with self.db.begin_nested():
+                done = getattr(self, what)(p)
+        except Rejected:
+            return
+        if done is not False:
+            self.log.append(f"{what} {p.object_id}")
+
+    def block(self, p):
+        pieces.block(self.db, self.staff, p, "Riss")
+        self.n += 1
+        self.bad[p.id] = self.n
+
+    def grip(self, p):
+        pieces.grip(self.db, self.staff, _shelf(self.db, self.staff), p, "Ansehen")
+
+    def let_go(self, p):
+        order = pieces.running_order(self.db, p.object_id)
+        if order is None:
+            return False
+        pieces.let_go(self.db, self.staff, self.db.query(Order).filter(Order.object_id == order).one(), p)
+
+    def scrap(self, p):
+        pieces.scrap(self.db, self.staff, p, "Weg")
+        self.gone.add(p.id)
+
+    def restore(self, p):
+        pieces.restore(self.db, self.staff, p, "Doch da")
+        self.gone.discard(p.id)
+
+    def move(self, p):
+        to = self.dice.choice([None, *self.holders])
+        before = self.at(p)
+        pieces.move_by_hand(self.db, self.staff, p, to.object_id if to else _home(self.db), reason="Braucht es")
+        if to is not None and before is None:                       # von uns, gesperrt, mit Grund: er weiss es
+            self.known |= {(c, to.company_object_id, p.object_id) for c in self.causes(p)}
+        elif to is None:
+            self.known = {k for k in self.known if k[2] != p.object_id}
+
+    def remove(self, p):
+        if not self.made.get(p.id, (None, 0))[1]:
+            return False
+        [use] = removals.inside(self.db, p)
+        [out] = removals.start(self.db, self.staff, _shelf(self.db, self.staff), p.object_id, [{"use": use.use.id}])
+        self.loose[out.id] = out
+        self._heir(self.made[p.id][1], out)
+        self.made[p.id] = (p, 0)
+
+    def split(self, p):
+        if p.id not in self.loose:
+            return False
+        order = pieces.running_order(self.db, p.object_id)
+        child = pieces.split(self.db, self.staff, p, "1")
+        self.loose[child.id] = child
+        if order is not None:
+            self._heir(p.id, child)
+        self.known |= {(c, who, child.object_id) for c, who, nr in self.known if nr == p.object_id}     # er ging als Teil des Ganzen hinaus
+
+    def _heir(self, whole, part):
+        if whole in self.bad:
+            self.bad[part.id] = self.bad[whole]
+            assert pieces.seen(self.db, part).facts.mark == "blocked", self.log
+        else:
+            assert pieces.seen(self.db, part).facts.mark != "blocked", self.log
+
+    def unblock(self, p):
+        pieces.unblock(self.db, self.staff, p, "Gut")
+        self.bad.pop(p.id, None)
+
+    def clear(self, p):
+        pieces.clear(self.db, self.staff, p, "Fehlalarm")
+        self.bad.pop(p.id, None)
+
+    def check(self):
+        want = {(self.at(p).company_object_id, p.object_id) for p in self.things() if p.id not in self.gone and self.at(p) is not None
+                and any((c, self.at(p).company_object_id, p.object_id) not in self.known for c in self.causes(p))}
+        got = {(c.who, t.object_id) for r in recall.every(self.db) if r.open for c in r.customers for t in c.things if not t.informed}
+        assert want <= got, (self.log, want - got)
+        assert {nr for _, nr in got} <= {p.object_id for p in self.things() if self.causes(p) and self.at(p)}, (self.log, got - want)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_whatever_happens_nobody_is_forgotten_and_every_task_can_end(db, staff, hook, seed):  # noqa: F811
+    """Die Invariante über zufällige Folgen; danach endet jede Aufgabe, bald durch «Informiert», bald durch Aufheben."""
+    w = _World(db, staff, hook, seed)
+    for _ in range(25):
+        w.step()
+        w.check()
+    for _ in range(40):
+        if not (tasks_ := _open(db)):
+            break
+        p = pieces.get(db, tasks_[0].object_id)
+        if seed % 2:
+            [r] = [r for r in recall.at(db, p.object_id) if r.open and recall.here(r, p.object_id)][:1]
+            _tell(db, staff, p, next(c.who for c in r.customers if not c.informed))
+        elif pieces.mark_of(db, p) is not None and pieces.mark_of(db, p).kind == "blocked":
+            pieces.unblock(db, staff, p, "Gut")
+        else:
+            pieces.clear(db, staff, p, "Fehlalarm")
+    assert _open(db) == [], w.log
 
 
 # ── Was die Seite zeigt ─────────────────────────────────────────────────────────────────────────────

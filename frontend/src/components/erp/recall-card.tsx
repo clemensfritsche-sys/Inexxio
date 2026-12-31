@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Megaphone, Undo2, X } from 'lucide-react';
+import { Check, Megaphone, Undo2, Unlock, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -74,7 +74,34 @@ function Block({ r, objectId }: { r: Recall; objectId: number }) {
       <div className="erp-lines">
         {r.customers.map((c) => <CustomerLine key={c.customer.object_id} c={c} r={r} objectId={objectId} />)}
       </div>
+      {r.may_clear && <Clear objectId={objectId} problem={r.clear_problem} />}
     </>
+  );
+}
+
+/** Ein Fehlalarm, und das Stück ist schon gegriffen oder verschrottet: mit Grund aufheben. Gesperrt hebt man die Sperre auf. */
+function Clear({ objectId, problem }: { objectId: number; problem?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht aufgehoben.');
+  if (problem) return <GateLock sentence={problem} />;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
+      <Steady>
+        <ActionButton icon={open ? X : Unlock} label={open ? 'Schliessen' : 'Rückruf aufheben …'} worded height={ACT_H.inline} disabled={act.busy}
+          tip={open ? undefined : 'Es war ein Fehlalarm: niemand muss mehr informiert werden.'} onClick={() => setOpen(!open)} />
+      </Steady>
+      {open && (
+        <div className="erp-box" style={{ width: '100%' }}>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required info="Steht mit Ihrem Namen im Verlauf." />
+          <Steady>
+            <ActionButton icon={Unlock} label="Rückruf aufheben" worded tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
+              onClick={() => void act.run(() => api.recallClear(objectId, reason.trim()))} />
+          </Steady>
+          {act.error && <ErrorText msg={act.error} />}
+        </div>
+      )}
+    </div>
   );
 }
 

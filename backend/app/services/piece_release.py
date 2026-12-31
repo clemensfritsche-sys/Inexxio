@@ -45,10 +45,10 @@ def safety(db: Session, found: Piece) -> bool:
     return bool(v is not None and (v.content or {}).get("safety"))
 
 
-def hold(db: Session, found: Piece) -> Optional[Hold]:
-    """Die geltende Sperre des Stücks – ``None``: es ist nicht gesperrt."""
+def hold(db: Session, found: Piece, mark: Optional[PieceMark] = None) -> Optional[Hold]:
+    """Die geltende Sperre des Stücks – ``None``: es ist nicht gesperrt. ``mark``: eine, die nur noch für den Rückruf gilt."""
     from . import pieces
-    mark = pieces.mark_of(db, found)
+    mark = mark or pieces.mark_of(db, found)
     if mark is None or mark.kind != "blocked":
         return None
     by = {mark.created_by} - {None}

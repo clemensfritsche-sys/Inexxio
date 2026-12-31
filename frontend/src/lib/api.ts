@@ -1331,6 +1331,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/recalls/{object_id}/informed', { path: { object_id: objectId }, body });
   }
 
+  /** «Rückruf aufheben» – ein Fehlalarm, nachdem das Stück gegriffen oder verschrottet ist. */
+  recallClear(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/recalls/{object_id}/clear', { path: { object_id: objectId }, body: { reason } });
+  }
+
   recallUndo(objectId: number, id: number) {
     return this.call('post', '/api/v1/erp/recalls/{object_id}/informed/undo', { path: { object_id: objectId }, body: { id } });
   }

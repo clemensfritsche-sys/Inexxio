@@ -7,9 +7,9 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import policy
 from ..domain import recall as dr
-from ..models import CompanySettings, Order, UserProfile
+from ..models import CompanySettings, Order, Piece, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.recall import InformedIn, InformedUndoIn, RecallCustomer, RecallNoteOut, RecallOut, RecallThing
+from ..schemas.recall import InformedIn, InformedUndoIn, RecallClearIn, RecallCustomer, RecallNoteOut, RecallOut, RecallThing
 from ..services import people, pieces, recall, record_labels
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -33,6 +33,9 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
     rest = pieces.facts_of(db, [t.piece for t in things if t.piece is not None])
     units = pieces.units(db, [t.piece for t in things if t.piece is not None])
 
+    own_piece = db.query(Piece).filter(Piece.object_id == object_id).one_or_none() if any(own and r.block.n is None for r, own, _ in shown) else None
+    may, why = pieces.clearing(db, viewer, own_piece) if own_piece is not None else (False, None)
+
     def ref(nr: int) -> NamedRef:
         return NamedRef(object_id=nr, name=(names[nr].name or "") if nr in names else "")
 
@@ -53,7 +56,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
                                by=NamedRef(object_id=by.object_id, name=people.name(by)) if by else None) if n is not None else None)
     return [RecallOut(block=r.block.key, object_id=r.block.object_id, name=r.block.name, at=r.block.at, reason=r.block.reason, here=own,
                       sentence=dr.sentence(r.count, len(r.customers)), stand=dr.stand(r.done, len(r.customers)),
-                      customers=[customer(c, ts) for c, ts in cs], inform_problem=policy.problem(viewer, "recall.inform"))
+                      customers=[customer(c, ts) for c, ts in cs], may_clear=may and own and r.block.n is None, clear_problem=why, inform_problem=policy.problem(viewer, "recall.inform"))
             for r, own, cs in shown]
 
 
@@ -75,4 +78,11 @@ def inform(object_id: int, body: InformedIn, db: Session = DB, actor: UserProfil
 def undo(object_id: int, body: InformedUndoIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Ein «informiert» aus Versehen zurücknehmen – beides bleibt im Verlauf."""
     recall.undo(db, actor, object_id, body.id)
+    return view(db, object_id, actor)
+
+
+@router.post("/recalls/{object_id}/clear", response_model=list[RecallOut])
+def clear(object_id: int, body: RecallClearIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """«Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Bei Sicherheitsrelevantem die zweite Person."""
+    pieces.clear(db, actor, pieces.get(db, object_id), body.reason)
     return view(db, object_id, actor)

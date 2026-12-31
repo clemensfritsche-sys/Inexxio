@@ -26,6 +26,10 @@ class InformedUndoIn(BaseModel):
     id: int = Field(description="Die Id des «informiert», das ein Vertipper war (`note.id`).")
 
 
+class RecallClearIn(BaseModel):
+    reason: str = Field(max_length=500, description="Warum es ein Fehlalarm war – steht mit Ihrem Namen im Verlauf.")
+
+
 class RecallNoteOut(BaseModel):
     id: int
     how: Literal["phone", "mail", "site"]
@@ -64,4 +68,7 @@ class RecallOut(BaseModel):
     sentence: str = Field(description="«12 Stück sind draussen bei 4 Empfängern.»")
     stand: str = Field(description="«1 von 4 informiert».")
     customers: list[RecallCustomer]
+    may_clear: bool = Field(False, description="Hier gegriffen oder verschrottet: der Rückruf lässt sich mit Grund aufheben. Solange das Stück gesperrt ist, "
+                                               "hebt man die Sperre auf.")
+    clear_problem: Optional[str] = Field(None, description="Warum ich ihn nicht aufheben darf (die zweite Person).")
     inform_problem: Optional[str] = Field(None, description="Warum ich «informiert» nicht setzen darf.")

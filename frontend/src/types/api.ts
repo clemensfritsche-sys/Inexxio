@@ -6242,6 +6242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/recalls/{object_id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear
+         * @description «Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Bei Sicherheitsrelevantem die zweite Person.
+         */
+        post: operations["clear_api_v1_erp_recalls__object_id__clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/logins": {
         parameters: {
             query?: never;
@@ -18891,6 +18911,14 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["RatesRowOut"][];
         };
+        /** RecallClearIn */
+        RecallClearIn: {
+            /**
+             * Reason
+             * @description Warum es ein Fehlalarm war – steht mit Ihrem Namen im Verlauf.
+             */
+            reason: string;
+        };
         /** RecallCustomer */
         RecallCustomer: {
             customer: components["schemas"]["NamedRef"];
@@ -18971,6 +18999,17 @@ export interface components {
             stand: string;
             /** Customers */
             customers: components["schemas"]["RecallCustomer"][];
+            /**
+             * May Clear
+             * @description Hier gegriffen oder verschrottet: der Rückruf lässt sich mit Grund aufheben. Solange das Stück gesperrt ist, hebt man die Sperre auf.
+             * @default false
+             */
+            may_clear: boolean;
+            /**
+             * Clear Problem
+             * @description Warum ich ihn nicht aufheben darf (die zweite Person).
+             */
+            clear_problem?: string | null;
             /**
              * Inform Problem
              * @description Warum ich «informiert» nicht setzen darf.
@@ -34248,6 +34287,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InformedUndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_api_v1_erp_recalls__object_id__clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallClearIn"];
             };
         };
         responses: {

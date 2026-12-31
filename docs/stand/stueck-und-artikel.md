@@ -214,8 +214,10 @@
     dem jetzt etwas davon ist: selbst, verbaut, darin liegend, jede Ebene; Material eines Auftrags ohne Stück als dieser Auftrag. Egal
     wie es dorthin kam: geliefert, umgelagert, Leihe, Miete, Montage, beim Lackierer; auch wer es aus dem Personal kaufte. Ausnahme:
     es kam schon gesperrt und mit Grund von uns zu ihm (der Grund steht am Weg, `piece_moves.reason`). Verkauft er es weiter, zählt der neue;
-  - **Greifen für einen Auftrag** löst die Sperre zur Arbeit, hebt den Rückruf aber nicht auf (`piece_marks.with_id` an der Marke
-    «Sperre aufgehoben»); was seither bei uns war, zählt nicht mehr;
+  - **eine Sperre endet nur durch einen Menschen** (`pieces.standing`, die eine Stelle für Rückruf, Ausgebautes und Abgeteiltes): Greifen
+    löst sie zur Arbeit, Verschrotten nimmt nur das Stück selbst aus der Liste, beides beendet sie nicht. Ist das Stück danach gut
+    abgeschlossen, zählt nur, was vorher daraus genommen wurde oder draussen war. **«Rückruf aufheben»** (`pieces.clear`, Marke `cleared`)
+    beendet einen Fehlalarm am gegriffenen oder verschrotteten Stück, mit Grund und zu zweit wie «Sperre aufheben»;
   - **eine Fassung** ruft zurück, sobald die nächste mit «bisherige: gesperrt» gilt, nicht beim Ablauf von «aufbrauchen bis»;
   - **«Informiert»** (`recall.inform`, Büro): wie, freiwillig eine Notiz; append-only, gilt für das, was auf der Liste stand (`things`).
     Was dazukommt, ist offen; zurückgenommen wird mit einer Gegenzeile; eine neue Sperre fragt neu. Nie ein Vorschlag der KI;

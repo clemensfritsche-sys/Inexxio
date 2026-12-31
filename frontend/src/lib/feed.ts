@@ -141,7 +141,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/pieces/*/conformity', ['piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
   // «Kunde informiert» (U137) steht am Gesperrten, an jedem betroffenen Gerät und in der Aufgabe.
-  ['erp/recalls', ['piece', 'todo', ...LOGGED]],
+  ['erp/recalls', ['piece', 'pieces', 'todo', ...LOGGED]],
   ['erp/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders/*/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».

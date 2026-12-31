@@ -130,8 +130,8 @@ def _known(db: Session, actor: UserProfile, order: Order, device: Piece, ours: b
     else:
         part = _new(db, actor, order, device, found.source.article_object_id, found.source.version_n, amount, ours,
                     found.source.lot)
-        pieces.same_block(db, found.source, part)
     _write(db, actor, order, device, part, amount, ours, use=found.use, returned=whole)
+    pieces.same_block(db, found.source, part, found.use.created_at)
     return part
 
 

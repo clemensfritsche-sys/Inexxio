@@ -51,26 +51,24 @@ class Block:
     mark_id: Optional[int] = None
     n: Optional[int] = None
     roots: set[int] = field(default_factory=set)
-    #: Was davon für einen Auftrag gegriffen wurde: ``pieces.id`` → wann. Dort ist die Sperre gelöst, aber nicht aufgehoben.
-    freed: dict[int, datetime] = field(default_factory=dict)
+    #: Was davon seither gut abgeschlossen ist: ``pieces.id`` → wann (``pieces.standing``).
+    good: dict[int, datetime] = field(default_factory=dict)
     #: Jedes Stück dieser Sperre (Objektnummern) – die Liste steht an jedem; an der Fassung steht sie am Artikel.
     places: set[int] = field(default_factory=set)
 
 
 def _pieces_blocked(db: Session) -> list[Block]:
-    """Die Marken, die gelten, je Sperre zusammen – seit wann und warum sagt ihre erste."""
-    rows = db.execute(text(
-        "SELECT f.id, m.piece_id, m.kind, m.created_at AS changed, f.created_at, f.reason, p.object_id, p.article_object_id, p.designation "
-        f"FROM (SELECT DISTINCT ON (piece_id) id, with_id, piece_id, kind, created_at FROM {pieces.MARKED} k ORDER BY piece_id, id DESC) m "
-        "JOIN piece_marks f ON f.id = coalesce(m.with_id, m.id) JOIN pieces p ON p.id = m.piece_id "
-        "WHERE m.kind = 'blocked' OR m.kind = 'released' AND m.with_id IS NOT NULL ORDER BY m.id")).all()
+    """Die Sperren, die gelten (``pieces.standing``), was zusammen gesperrt ist, zusammen."""
+    rows = pieces.standing(db)
+    by_id = {p.id: p for p in db.query(Piece).filter(Piece.id.in_({r.piece_id for r in rows}))} if rows else {}
     out: dict[int, Block] = {}
     for r in rows:
-        b = out.setdefault(r.id, Block(str(r.id), r.object_id, r.article_object_id, r.designation, r.created_at, r.reason, mark_id=r.id))
-        b.roots.add(r.piece_id)
-        b.places.add(r.object_id)
-        if r.kind == "released":
-            b.freed[r.piece_id] = r.changed
+        p = by_id[r.piece_id]
+        b = out.setdefault(r.mark_id, Block(str(r.mark_id), p.object_id, p.article_object_id, p.designation, r.at, r.reason, mark_id=r.mark_id))
+        b.roots.add(p.id)
+        b.places.add(p.object_id)
+        if r.good is not None:
+            b.good[p.id] = r.good
     return list(out.values())
 
 
@@ -117,21 +115,23 @@ class Site:
 @dataclass
 class _Up:
     every: dict[int, Piece] = field(default_factory=dict)
-    #: Worin es verbaut ist (``pieces.id``), oder der Auftrag ohne Stück.
-    into: dict[int, set[Any]] = field(default_factory=lambda: defaultdict(set))
+    #: Worin es verbaut ist (``pieces.id``), oder der Auftrag ohne Stück – und seit wann.
+    into: dict[int, set[tuple[Any, datetime]]] = field(default_factory=lambda: defaultdict(set))
     #: In welchem Stück es liegt.
     lies: dict[int, int] = field(default_factory=dict)
     here: set[int] = field(default_factory=set)            # es gibt es noch für sich
     holders: dict[int, int] = field(default_factory=dict)  # wer es hält (Objektnummer)
 
-    def ends(self, i: int, seen: Optional[set[int]] = None) -> set[Any]:
-        """Wo es am Ende ist: es selbst, das äusserste Gerät, der Auftrag vor Ort."""
+    def ends(self, i: int, seen: Optional[set[int]] = None, until: Optional[datetime] = None) -> set[Any]:
+        """Wo es am Ende ist: es selbst, das äusserste Gerät, der Auftrag vor Ort. ``until``: nur, was bis dahin davon genommen wurde."""
         seen = seen if seen is not None else set()
         if i in seen:
             return set()
         seen.add(i)
         out: set[Any] = set()
-        for x in self.into[i]:
+        for x, at in self.into[i]:
+            if until is not None and at > until:
+                continue
             out |= {x} if isinstance(x, Site) else self.ends(x, seen)
         if i in self.here:
             box = self.lies.get(i)
@@ -181,10 +181,10 @@ def _built_into(db: Session, got: _Up, ids: set[int]) -> set[int]:
     for u in took:
         f = facts[u.fact_id]
         if f.piece_id is None:
-            got.into[u.piece_id].add(Site(f.order_id))
+            got.into[u.piece_id].add((Site(f.order_id), u.created_at))
             continue
         carriers = {f.piece_id} | {p.id for p in parts[f.piece_id] if p.created_at > u.created_at}
-        got.into[u.piece_id] |= carriers
+        got.into[u.piece_id] |= {(c, u.created_at) for c in carriers}
         out |= carriers
     return out
 
@@ -305,14 +305,15 @@ def _of(db: Session, blocks: list[Block]) -> list[Recall]:
     if not blocks:
         return []
     up = _up(db, {i for b in blocks for i in b.roots})
-    ends = {i: up.ends(i) for b in blocks for i in b.roots}
+    ends = {(b.key, i): up.ends(i, until=b.good.get(i)) for b in blocks for i in b.roots}
     there = _outside(db, up, {x for found in ends.values() for x in found})
     keys = {x.order_id for x in there if isinstance(x, Site)}
     nr_of = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_(keys)).all()) if keys else {}
     said: set[tuple[int, Any]] = set()
     out: list[Recall] = []
     for b in blocks:                                       # die Stücke zuerst: ist es selbst gesperrt, sagt es seine Fassung nicht nochmals
-        hit = {(i, x) for i in b.roots for x in ends[i] if x in there and dr.concerns(there[x].start, there[x].stay, b.at, b.freed.get(i))}
+        hit = {(i, x) for i in b.roots for x in ends[b.key, i] if x in there
+               and dr.concerns(there[x].start, there[x].stay, b.at, b.good.get(i) if x in up.held(i) else None)}
         hit -= said if b.n else set()
         said |= hit
         of: dict[int, Customer] = {}
@@ -350,7 +351,8 @@ def _notes(db: Session, found: list[Recall]) -> None:
     of: dict[tuple[Any, int], list[RecallNote]] = defaultdict(list)
     for x in rows:
         if x.undoes_id is None and x.id not in gone:
-            of[x.mark_id or (x.article_object_id, x.version_n), firm[x.customer_object_id]].append(x)
+            for who in {x.customer_object_id, firm[x.customer_object_id]}:       # wer aus dem Personal kaufte, steht selbst da
+                of[x.mark_id or (x.article_object_id, x.version_n), who].append(x)
     line = going_out._line(db, [t.piece for r in found for c in r.customers for t in c.things if t.piece is not None])
     for r in found:
         for c in r.customers:
