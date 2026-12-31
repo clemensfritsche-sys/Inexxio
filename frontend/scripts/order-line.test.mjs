@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { orderLine, placeOf } = await load('lib/order-line.ts', {});
+const { orderLine, placeOf, actFits, overtaken } = await load('lib/order-line.ts', {});
 const DAY = '2027-01-12';
 const unit = (state, piece = 1, more = {}) => ({ piece, state, passes: state === 'done' ? 1 : 0, may_do: state === 'next', early: null, ...more });
 const step = (n, what, units, more = {}) => ({ n, what, who: ['Bauen'], where: 'here', units, checks: [], uses: [], documents: [], task: null, check_task: null, may_skip: false, ...more });
@@ -46,6 +46,8 @@ function holds(l, i) {
   assert.equal(l.lead == null, !l.points.some((x) => x.state === 'now'), 'offen steht genau, was dran ist');
   if (l.lead) assert.equal(p(l.lead).state, 'now');
   if (d.lock || m.cancelled) assert.ok(l.points.every((x) => x.state !== 'now' || !['step', 'out'].includes(x.kind)), 'unter dem Schloss ist keine Arbeit dran');
+  // Der rote Knopf im Kopf sagt nie anderes als die Linie: nur, was dran ist, und nur, wenn genau dieser Punkt offen steht.
+  assert.equal(l.act, m.turn && turn !== 'pieces' && l.lead === turn ? m.turn : null, 'der Kopf folgt der Linie');
   // Ein Haken nur, wenn die Tatsache da ist.
   if (p('offer')?.state === 'done') assert.ok(m.acceptance || order.loop, 'ein Ja');
   if (p('invoice')?.state === 'done') assert.ok(m.invoices.some((x) => x.kind !== 'deposit' && !['credited', 'replaced'].includes(x.state)), 'eine Rechnung');
@@ -346,4 +348,20 @@ test('eine halbe Vorauszahlung steht da, eine Teilrechnung wird an «Bezahlt» b
 test('was schon hinaus kann, ist dran, auch wenn andere noch in der Arbeit sind', () => {
   const l = line({ steps: steps([step(1, 'Bauen', [unit('done', 1), unit('next', 2)])]), finish: finish([fu(1), fu(2, { problem: 'Es ist noch nicht durch.' })]) });
   assert.deepEqual([at(l, 'out').state, l.lead], ['now', 'step:1']);
+});
+
+test('der rote Knopf im Kopf: nur, wenn das Geld wirklich dran ist, mit der Handlung des offenen Punkts', () => {
+  assert.equal(line({ steps: open, money: money({ turn: null }) }).act, null);                                          // die Arbeit ist dran, `next` nennt schon die Rechnung
+  assert.equal(line({ steps: open, money: money({ open: '300', invoices: [bill({ kind: 'partial', gross: '300', open: '300' })] }) }).act, null);
+  assert.equal(line({ steps: all, finish: finish([gone(1)]) }).act, 'invoice');
+  assert.equal(line({ steps: all, finish: finish([gone(1)]), money: money({ next: null, open: '1081', invoices: [bill()] }) }).act, 'pay');
+  assert.deepEqual([actFits('pay', 'remind:100000001'), actFits('pay', 'invoice'), actFits(null, 'invoice')], [true, false, false]);
+});
+
+test('jemand war schneller: der Satz nennt, wer es war, und nur, was geschah', () => {
+  const said = (m, key) => overtaken(money(m), key, 'Zusage erfassen');
+  assert.equal(said({ acceptance: { ...YES, name: 'Toni', recorded_by: 'Kim' } }, 'accept'), 'Zusage erfassen: Schon erfasst von Kim. Ihre Eingabe ist nicht gespeichert.');
+  assert.match(said({ acceptance: { ...YES, name: 'Toni', recorded_by: null } }, 'accept'), /Schon erfasst von Toni\./);
+  assert.match(said({ open: '0' }, 'pay'), /Schon erfasst\. /);
+  assert.match(said({ acceptance: null }, 'accept'), /Geht nicht mehr/);
 });

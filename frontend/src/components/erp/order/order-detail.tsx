@@ -23,10 +23,10 @@ import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { hm } from '@/components/erp/time/time-ui';
-import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order-money';
+import { ORDER_MONEY_PART, OrderMoney, OrderSpend } from './order-money';
 import { Buyer } from './order-buyer';
-import { useOrderSteps } from './order-steps';
-import { OrderLine, useOrderLine } from './order-line';
+import { OrderLine, useOrderLine, type OrderFacts } from './order-line';
+import { headAct } from './order-next';
 import { OrderCosts } from './order-costs';
 import { BelongsTo, OrderParts } from './order-parts';
 import { OrderLoop } from './order-loop';
@@ -81,7 +81,7 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
         actions={<Doors order={order} />}
         right={<>
           <SaveStatusIndicator status={status} errorMsg={errorMsg} />
-          <MainButton order={order} />
+          <MainButton order={order} facts={facts} />
         </>} />
       <RecordPane tiles>
         <DetailBody tiles>
@@ -160,36 +160,18 @@ function OrderHours({ data }: { data: OrderSteps }) {
   );
 }
 
-/** Was der Hauptknopf je Stufe sagt (`MoneyOut.next`). */
-const MAIN_WORD = {
-  offer: 'Offerte stellen', accept: 'Zusage erfassen', deposit: 'Anzahlungsrechnung stellen', invoice: 'Rechnung stellen',
-  cancel: 'Auftrag stornieren',
-} as const;
-
-/** Die Stufe des Geldes, die jetzt geht – ohne sie steht kein Hauptknopf da.
- *  Sind zuerst die Stücke anzulegen, ist die Rechnung nicht das Nächste (an ihrem Punkt geht sie). */
-function useMainStep(order: Order): keyof typeof MAIN_WORD | null {
-  const money = useOrderMoney(order.object_id);
-  const making = !!useOrderSteps(order.object_id).data?.may_make;
-  const next = money?.next;
-  if (!money || !next || !(next in MAIN_WORD) || (next === 'invoice' && (order.billing === 'none' || making))) return null;
-  const key = next as keyof typeof MAIN_WORD;
-  const may = { invoice: money.may_issue, offer: money.may_offer, deposit: money.may_deposit, cancel: money.may_cancel, accept: money.may_accept };
-  return may[key] ? key : null;
-}
-
 /**
- * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
- * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (nie bei der
- * Verrechnung «Keine Rechnung», T7). Die Rechnung und die Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die
- * Mail an die Partei; sonst führt er zum Geldpunkt der Linie und öffnet dort unter «Als Nächstes» sein Formular. Geht die
- * Stufe noch nicht, steht er nicht da – ein roter Knopf, der nichts tut, gibt es nicht; den Satz sagt «Als Nächstes».
+ * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nur wenn das Geld jetzt dran ist, mit genau der Handlung, die am offenen
+ * Punkt der Linie vorne steht (`Line.act`, `headAct`): Kopf und Linie sagen nie zweierlei. Ist die Arbeit dran, steht er nicht da;
+ * was am Geld sonst geht, bleibt an seinem Punkt. Rechnung und Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die Mail
+ * an die Partei; sonst führt er zum Punkt und öffnet dort das Formular.
  */
-function MainButton({ order }: { order: Order }) {
-  const money = useOrderMoney(order.object_id);
+function MainButton({ order, facts }: { order: Order; facts: OrderFacts | null }) {
+  const money = facts?.money;
   const offer = useOfferPaper(order);
-  const key = useMainStep(order);
-  if (!money || !key) return null;
+  const act = facts ? headAct(facts.money, facts.line.act) : null;
+  if (!money || !act) return null;
+  const { key, label } = act;
   // Ohne E-Mail der Partei öffnet er das Formular: dort stellt man das Papier ohne Mail.
   const direct = !offer ? null : key === 'invoice' ? (money.may_issue ? () => offer() : null)
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
@@ -199,11 +181,11 @@ function MainButton({ order }: { order: Order }) {
       data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer' : undefined}
       onClick={() => {
         if (direct) return direct();
-        // Er springt an den Geldpunkt der Linie und öffnet dort das Formular seiner Stufe.
+        // Er springt an den Geldpunkt der Linie und öffnet dort sein Formular.
         jumpToPart(ORDER_MONEY_PART);
         openMoneyForm(key);
       }}>
-      {MAIN_WORD[key]}
+      {label}
     </button>
   );
 }

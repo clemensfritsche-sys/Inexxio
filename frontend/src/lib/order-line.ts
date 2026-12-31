@@ -51,6 +51,8 @@ export interface Line {
   lead: string | null;
   /** Der Geldpunkt, an dem «Als Nächstes» steht. */
   money: string | null;
+  /** Was am Geld JETZT dran ist (`turn`), wenn genau dieser Punkt offen steht – nur dann trägt der Kopf den roten Knopf. */
+  act: string | null;
   /** Der Stand in einem Satz, nie leer – und der Punkt, von dem er spricht. */
   said: string;
   about: string | null;
@@ -437,6 +439,24 @@ function leadOf(i: LineInput, points: Point[], holder: string | null): Point | u
     ?? now.find((p) => p.key === holder) ?? now[0];
 }
 
+/** Gehört diese Handlung zu dem, was dran ist? Eine offene Rechnung wird bezahlt, gemahnt oder betrieben. */
+export const actFits = (turn: string | null, key: string): boolean =>
+  !!turn && (turn === 'pay' ? /^(collect|remind):|^pay$/.test(key) : key === turn);
+
+/** **Jemand war schneller**, während ein Formular offen stand: was geschah, und von wem, wenn es dasteht. */
+export function overtaken(m: OrderMoney, key: string, label: string): string {
+  const bill = (kind: string) => m.invoices.some((i) => i.kind === kind && valid(i));
+  const no = m.offers?.find((o) => o.current)?.rejection;
+  const [done, by] = key === 'cancel' ? [!!m.cancelled, m.cancelled_by]
+    : key === 'accept' ? [!!m.acceptance, m.acceptance?.recorded_by || m.acceptance?.name]
+      : key === 'reject' ? [!!no, no?.name]
+        : key === 'pay' ? [!m.cancelled && !some(Number(m.open)), null]
+          : key === 'refund' ? [!some(-Number(m.open)), null]
+            : [['invoice', 'deposit', 'partial'].includes(key) && bill(key), null];
+  const said = done ? `Schon erfasst${by ? ` von ${by}` : ''}.` : `Geht nicht mehr, der Auftrag ist inzwischen weiter.`;
+  return `${label}: ${said} Ihre Eingabe ist nicht gespeichert.`;
+}
+
 /** Wohin ein Sprung an diesen Punkt führt (`data-todo`) – dieselben Namen wie `Task.part` am Server. */
 export function partOf(p: Pick<Point, 'key' | 'kind'>, money: string | null): string {
   if (p.kind === 'step') return p.key;
@@ -486,7 +506,8 @@ export function orderLine(i: LineInput): Line {
   if (closed) close(points);
   const holder = moneyHolder(m, points);
   const lead = leadOf(i, points, holder);
-  return { points, lead: lead?.key ?? null, money: holder, ...saidOf(i, points, lead, closed) };
+  const act = m.turn && m.turn !== 'pieces' && lead?.key === holder ? m.turn : null;
+  return { points, lead: lead?.key ?? null, money: holder, act, ...saidOf(i, points, lead, closed) };
 }
 
 /** **An welchem Punkt ein Geldereignis steht** – die Zahlung vor der Schlussrechnung an der Anzahlung, wenn es eine gibt. */

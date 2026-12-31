@@ -25,7 +25,8 @@
   (Schluss: Abweichung mit `unchecked`; von Hand umgelagert, solange es im Auftrag war: `StepsOut.outs`), Mahnung, Gutschrift, Rückzahlung, Storno
   (`cancelled_reason`, `cancelled_by`). Bernstein, solange etwas zu tun ist, sonst grau.
 - Die Aufgaben springen an ihren Punkt (`step:<n>`, `schluss`, `stuecke`, `geld` = der Punkt mit «Als Nächstes»). **Ein roter Hauptknopf** im
-  Kopf (`useMainStep`) öffnet das Formular am Geldpunkt.
+  Kopf steht nur da, wenn das Geld jetzt dran ist, mit genau der Handlung des offenen Punkts (`Line.act`, `headAct`). War jemand schneller,
+  während ein Formular offen stand, geht es zu und eine Meldung sagt, wer es erfasst hat (`overtaken`).
 - Darunter zugeklappt, je eine Zeile mit Stand: Stücke, Ausgaben, Kosten, Gehört dazu, Kunde, Wiederholen, Stammdaten, Verlauf; «Geld» nur ohne
   Geldpunkt.
 

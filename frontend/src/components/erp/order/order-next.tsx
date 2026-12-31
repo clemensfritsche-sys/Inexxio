@@ -6,6 +6,8 @@ import {
   Send, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { PAPER_WORDS } from '@/lib/mail-draft';
+import { notify } from '@/lib/notice';
+import { actFits, overtaken } from '@/lib/order-line';
 import { useOutside } from '@/lib/use-outside';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
@@ -83,10 +85,10 @@ function lockOf(money: Money): string | null {
 
 /** Was vorne steht: die Stufe des Servers, wenn sie geht – sonst die erste Handlung der Liste. */
 function mainOf(money: Money, acts: Act[], lock: string | null): Act | null {
-  if (money.turn === 'pay') return acts.find((a) => /^(collect|remind):|^pay$/.test(a.key)) ?? null;
+  if (money.turn === 'pay') return acts.find((a) => actFits('pay', a.key)) ?? null;
   // Zurückzahlen oder behalten ist eine Wahl (`beside`): dann stehen beide nebeneinander, keine vorne.
   if (money.turn === 'refund') return acts.find((a) => a.key === 'refund' && !a.beside) ?? null;
-  const staged = money.next ? acts.find((a) => a.key === money.next) : undefined;
+  const staged = acts.find((a) => a.key === money.turn) ?? acts.find((a) => a.key === money.next);
   if (staged) return staged;
   if (lock) return null;
   const first = acts[0];
@@ -100,6 +102,12 @@ export function mainKey(money: Money): string | null {
   return mainOf(money, acts, lockOf(money))?.key ?? null;
 }
 
+/** **Der rote Knopf im Kopf**: genau die Handlung des Punkts, der jetzt dran ist (`Line.act`) – sonst keiner. */
+export function headAct(money: Money, turn: string | null): { key: string; label: string } | null {
+  const main = mainOf(money, actsOf(money, () => undefined), lockOf(money));
+  return main && actFits(turn, main.key) ? main : null;
+}
+
 export function NextStep({ order, money }: { order: Order; money: Money }) {
   const form = useMoneyForm();
   const keep = useKeep(order.object_id);
@@ -110,12 +118,19 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const more = acts.filter((a) => a !== main && !a.beside);
   const open = form.open;
   // Ein Formular, das (noch) nicht geht, öffnet nicht – dann steht hier, was fehlt.
-  const here = open?.at === 'bar' && acts.some((a) => a.key === open.key) ? open.key : null;
-  // Ist es inzwischen hinfällig (die Kundschaft sagte online zu, während jemand die Zusage erfasst), geht es zu – sonst hielte es den Punkt fest.
-  const shown = useRef<string | null>(null);
+  const act = open?.at === 'bar' ? acts.find((a) => a.key === open.key) : undefined;
+  const here = act?.key ?? null;
+  // Ist es inzwischen hinfällig (die Kundschaft sagte online zu, während jemand die Zusage erfasst), geht es zu und sagt, warum.
+  const shown = useRef<{ key: string; label: string } | null>(null);
   const { close } = form;
-  const over = shown.current != null && !here && open?.at === 'bar' && open.key === shown.current;
-  useEffect(() => { shown.current = here; if (over) close(); }, [here, over, close]);
+  const [key, label] = [here, act?.label ?? ''];
+  useEffect(() => {
+    const was = shown.current;
+    shown.current = key ? { key, label } : null;
+    if (!was || key || open?.at !== 'bar' || open.key !== was.key) return;
+    notify(overtaken(money, was.key, was.label), undefined, { tone: 'info' });
+    close();
+  }, [key, label, open, money, close]);
   const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);
   if (!main && !beside.length && !more.length && !lock && !note) return null;
   const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));

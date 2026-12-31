@@ -99,8 +99,7 @@ test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
   const source = (rel) => parse(rel).text;
   // G18: der rote Hauptknopf im Kopf stand auch da, wenn seine Stufe nicht ging.
   const order = source('components/erp/order/order-detail.tsx');
-  assert.match(order.split('function useMainStep')[1], /return may\[key\] \? key : null;/);
-  assert.match(order.split('function MainButton')[1], /const key = useMainStep\(order\);\s+if \(!money \|\| !key\) return null;/);
+  assert.match(order.split('function MainButton')[1], /headAct\(facts\.money, facts\.line\.act\) : null;\s+if \(!money \|\| !act\) return null;/);
   // Die Bankdatei bot jedem Personal «einlesen» an; der Server wies ab.
   assert.match(source('components/erp/company-books.tsx'), /const bankFile = mayBook && \([\s\S]{0,300}<BankFile/);
   // G10: das Papier der KI ersetzte Art und Name, die die Person eben getippt hatte.
