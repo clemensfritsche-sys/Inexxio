@@ -5,9 +5,11 @@ Hinaus ist jeder Halter ausserhalb unserer Gesellschaften; ob er Kunde, Lieferan
 * **Als gut geliefert** (``GOOD``: Schluss «zum Kunden», «Versendet», Material an einem Auftrag ohne Stück, die Website):
   Gesperrtes nie, auch darin; Sicherheitsrelevantes ohne gute Prüfung nur mit Grund.
 * **Umlagern** (``HAND``, auch der Eingang direkt ausserhalb): was offen ist, nur mit Grund – gesperrt, nicht gut geprüft,
-  offene Arbeit, offenes Geld. Gesperrtes nie zur Partei seines laufenden Auftrags oder zu dem, dem es verkauft ist.
+  offene Arbeit, offenes Geld. Gesperrtes nie zur Partei seines laufenden Auftrags: Das wäre die erste Lieferung. Ist ein Schritt
+  «Auswärts» dran, ist der Weg dorthin die Arbeit selbst und fragt nur bei Gesperrtem.
 * **Zurück zum Kunden** (``BACK``, gesperrt): ein gesperrtes Teil darin nur mit Grund.
 
+Was er kaufte und schon hatte (``finish.bought``), geht auch gesperrt zu ihm zurück, mit Grund.
 Sein eigenes Stück bekommt der Besitzer immer zurück, auch gesperrt. Zum Stück gehört, was darin steckt: verbaut, und was mit
 seinem Halter darin liegt, jede Ebene. Der Grund steht am Stück (``shown``) und, wo es am Stück selbst liegt, als Abweichung am
 Auftrag; für die Prüfung gilt er, bis wieder daran gearbeitet wird oder es zurückkommt."""
@@ -240,12 +242,14 @@ def look(db: Session, rows: Iterable[Piece], to: Optional[int], way: str = GOOD,
     ours, theirs = pieces.ours(db, every), piece_owner.at(db, got.every)
     own = {p.id for p in every if (theirs.get(p.id) if ours[p.id] else p.party_object_id if p.origin == "customer" else None) in there}
     given = _given(db, got, rows, order)
-    buyers, opens = _in_orders(db, got, there) if way == HAND else (set(), {})
-    return {p.id: _one(db, got, p, way, there, own, buyers, opens, given.get(p.id)) for p in rows}
+    from . import finish
+    his = finish.bought(db, [p.id for p in rows if p.id in got.old or got.marks.get(p.id) == "blocked"], to)
+    buyers, opens, away = _in_orders(db, got, there) if way == HAND else (set(), {}, set())
+    return {p.id: _one(db, got, p, way, there, own, his, buyers, opens, given.get(p.id), p.id in away) for p in rows}
 
 
-def _one(db: Session, got: _Read, root: Piece, way: str, there: frozenset[int], own: set[int], buyers: set[int],
-         opens: dict[int, str], given: Optional[datetime]) -> dg.Look:
+def _one(db: Session, got: _Read, root: Piece, way: str, there: frozenset[int], own: set[int], his: set[int], buyers: set[int],
+         opens: dict[int, str], given: Optional[datetime], away: bool) -> dg.Look:
     never: list[tuple[str, str]] = []
     unsafe: list[str] = []
     missing: list[str] = []
@@ -258,13 +262,14 @@ def _one(db: Session, got: _Read, root: Piece, way: str, there: frozenset[int], 
             return
         seen.add(p.id)
         sold = sold or p.id in buyers
-        if not (p is root and way != HAND) and not (p.id in own and way != GOOD):
+        mine = p is root and p.id in his                   # sein gekauftes Stück: nie «nie»
+        if (p is not root or way == HAND or mine) and not (p.id in own and way != GOOD):
             for gate, stop, note in _blocked(db, got, root, p):
-                if way == GOOD or way == HAND and sold and root.id not in own:
+                if not mine and (way == GOOD or way == HAND and sold and root.id not in own | his):
                     never.append((gate, stop))
                 else:
                     unsafe.append(note)
-        if p.id in opens:
+        if p.id in opens and not away:
             works.append(opens[p.id])
         since = got.good[p.id]
         out = since is not None and dg.been_out(stays, since, there)
@@ -279,7 +284,7 @@ def _one(db: Session, got: _Read, root: Piece, way: str, there: frozenset[int], 
             walk(got.every[q], False, got.stays.get(q, []), sold)
 
     walk(root, False, got.stays.get(root.id, []), False)
-    if way != BACK and missing and not (given is not None and all(at < given for at in times)
+    if way != BACK and not away and missing and not (given is not None and all(at < given for at in times)
                                         and not dg.been_out(got.stays.get(root.id, []), given, there)):
         unsafe.append(missing[0])
     said = [*works, *unsafe]
@@ -303,23 +308,24 @@ def _blocked(db: Session, got: _Read, root: Piece, p: Piece) -> list[tuple[str, 
     return out
 
 
-def _in_orders(db: Session, got: _Read, there: frozenset[int]) -> tuple[set[int], dict[int, str]]:
-    """►► **Wessen Käufer es bekommt, und was in den laufenden Aufträgen offen ist** ◄◄ – das Schloss und der erste offene
-    Schritt (auch eine Prüfung, die auf die zweite Person wartet)."""
+def _in_orders(db: Session, got: _Read, there: frozenset[int]) -> tuple[set[int], dict[int, str], set[int]]:
+    """►► **Wessen Auftraggeber es bekommt, was in den laufenden Aufträgen offen ist, und was auswärts muss** ◄◄ – offen: das Schloss
+    und der erste offene Schritt (auch eine Prüfung, die auf die zweite Person wartet)."""
     from . import finish, steps
-    buyers = {i for i, (_, v) in finish.on_line(db, got.every).items() if v.ownership == "party" and v.party_object_id in there}
     running = pieces._running(db, got.every)
     orders = {o.id: o for o in db.query(Order).filter(Order.id.in_({r.order_id for r in running.values()}))} if running else {}
     state = {i: (steps.load(db, o), finish.lock_of(db, o)) for i, o in orders.items()}
-    opens = {}
+    buyers, opens, away = set(), {}, set()
     for i, r in running.items():
         if orders[r.order_id].party_object_id in there:
             buyers.add(i)
         loaded, lock = state[r.order_id]
+        if i not in buyers and dfin.goes_away(loaded.steps, loaded.prog, i):
+            away.add(i)
         said = " ".join(x for x in (lock, dfin.open_step(loaded.steps, loaded.prog, i)) if x)
         if said:
             opens[i] = said
-    return buyers, opens
+    return buyers, opens, away
 
 
 def by_hand(db: Session, found: Piece, holder: int) -> tuple[Optional[Order], dg.Look]:

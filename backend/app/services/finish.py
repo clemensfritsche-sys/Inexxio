@@ -133,6 +133,22 @@ def came_back(until: Optional[date] = None) -> Any:
     return (back.where(OrderFinish.day <= until) if until is not None else back).exists()
 
 
+def bought(db: Session, piece_ids: Iterable[int], party: Optional[int]) -> set[int]:
+    """►► **Welche dieser Stücke schon dieser Partei gehören** ◄◄ (``pieces.id``): Sie kaufte sie und hatte sie schon. Eine Miete
+    oder «bleibt unseres» am Beleg verkauft nichts, zurückgenommen gehört es wieder uns."""
+    from . import going_out, loops
+    ids = list(piece_ids)
+    trips = handed(db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id)) if ids else {}
+    if not trips:
+        return set()
+    there = going_out.house(db, party)
+    keys = {r.order_id for found in trips.values() for r in found}
+    kept = {o for o, in db.query(Voucher.order_id).filter(Voucher.order_id.in_(keys), Voucher.ownership == "us")}
+    theirs = {o.id for o in db.query(Order).filter(Order.id.in_(keys - kept))
+              if o.party_object_id in there and loops.rent_of(db, o) is None}
+    return {p for p, found in trips.items() if any(r.order_id in theirs for r in found)}
+
+
 def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
     """►► **Das Lieferdatum je Stück** – der Tag des jüngsten gültigen Schlusses «zum Kunden» (in irgendeinem
     Auftrag). Davon zählen Gewährleistung und Garantie (``domain/warranty``). ◄◄"""
@@ -232,7 +248,9 @@ def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target:
                       proposal=checking.proposal_holds(db, order, got), papers=papers)
     if why or target != "customer":
         return why
-    return gates.check("T10", *version_args(db, seen.piece))
+    why = gates.check("T10", *version_args(db, seen.piece))
+    # Was ihm schon gehört, geht zurück – dann sagt es ``look`` und verlangt den Grund.
+    return None if why and seen.piece.id in bought(db, [seen.piece.id], order.party_object_id) else why
 
 
 @dataclass(frozen=True)
@@ -258,7 +276,8 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
     live = live_of(db, order)
     found = proofs.findings(db, order, got)
     ours, lock = pieces.ours(db, rows), lock_of(db, order)
-    ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), not ours[p.id]) for p in rows}
+    his = {p.id for p in rows if not ours[p.id]} | bought(db, [p.id for p in rows], order.party_object_id)
+    ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), p.id in his) for p in rows}
     todo = [p for p in rows if p.id not in live]
     looks = {**going_out.look(db, [p for p in todo if ways[p.id][0] == "customer"], order.party_object_id, order=order),
              **going_out.look(db, [p for p in todo if "back" in ways[p.id]], order.party_object_id, going_out.BACK, order)}
@@ -327,7 +346,7 @@ def _holder(db: Session, order: Order, target: str, holder: Optional[int]) -> Op
 def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target: str, *, holder: Optional[int] = None,
            scanned: bool = False, reason: Any = None, risk: Any = None) -> OrderFinish:
     """►►► **«Abschliessen»** – ein Stück verlässt den Auftrag: gut dorthin, wo die Vorlage es will, gesperrt bleibt
-    es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
+    es oder geht (gehört es dem Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
     warum es trotzdem hinausgeht (``going_out``, U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
     from . import going_out, steps
     locks.xact(db, locks.STEP, order.object_id)
@@ -349,7 +368,7 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     good = good_target(got, found, ours)
     if target == good:
         gates.require("T5", objects.obj_nr(found.object_id), blocked)
-    allowed = dfin.targets(blocked, good, not ours)
+    allowed = dfin.targets(blocked, good, not ours or found.id in bought(db, [found.id], order.party_object_id))
     wrong = dfin.target_problem(target, allowed)
     if wrong:
         raise Invalid(wrong, field="target")

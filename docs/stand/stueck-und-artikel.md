@@ -198,7 +198,10 @@
     solche Stücke nicht an (`shop.free`);
   - **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`) und ein **Eingang gleich ausserhalb** (`going_out.received`): was
     offen ist, nur mit Grund (gesperrt, gesperrte Fassung, ohne gute Prüfung, offener Schritt, zweite Prüfung, Schloss des
-    Auftrags). Gesperrtes nie an die Partei seines laufenden Auftrags oder an den, dem es verkauft ist (mit ihrer Firma);
+    Auftrags). Gesperrtes nie an die Partei seines laufenden Auftrags (mit ihrer Firma). Ist ein Schritt «Auswärts» dran, ist
+    der Weg dorthin die Arbeit selbst (`domain/finish.goes_away`): kein Grund, ausser zur Partei des Auftrags oder bei Gesperrtem;
+  - **was der Kunde kaufte und schon hatte** (`finish.bought`; nie bei Miete oder «bleibt unseres»), geht auch gesperrt oder mit
+    gesperrter Fassung mit Grund zu ihm zurück, am Schluss und beim Umlagern. «Nie» gilt für die erste Lieferung;
   - **sein eigenes Stück** bekommt der Besitzer immer zurück, auch gesperrt; unser gesperrtes Teil darin nur mit Grund, auch beim
     Schluss «zurück zum Kunden»;
 - **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt

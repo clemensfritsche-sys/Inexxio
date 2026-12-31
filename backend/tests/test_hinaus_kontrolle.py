@@ -9,7 +9,7 @@ import pytest
 
 from app.domain import gates
 from app.domain.errors import Conflict, Invalid
-from app.models import OrderDeviation, PieceMove
+from app.models import OrderDeviation, PieceMove, UserProfile
 from app.routers import pieces as route
 from app.schemas.step import AnswerIn, UseIn
 from app.services import articles, finish, going_out, orders, pieces, steps
@@ -237,24 +237,75 @@ def test_blocked_never_goes_to_whom_it_belongs_by_order(db, staff):  # noqa: F81
     pieces.move_by_hand(db, staff, p, firm.object_id, reason="Zur Rissprüfung")
 
 
-def test_blocked_never_goes_to_whom_it_is_sold(db, staff):  # noqa: F811
-    """Ausgeliefert, verrechnet, zur Prüfung zurück und gesperrt: Der Käufer bekommt es nicht wieder, ein anderer mit Grund."""
+def _sold(db, staff, article):  # noqa: F811
+    """Verkauft, geliefert, auf der Position – und zur Reparatur wieder bei uns."""
     from app.services import money as beleg
     from app.services import sites
     from tests.test_geld import line
     order = make_order(db, staff, content=_flow(good="customer", billing="at_end", n=1))
-    p, = orders.make(db, staff, order, _article(db, staff).object_id, 1)
+    p, = orders.make(db, staff, order, article.object_id, 1)
     _do(db, staff, order, p, 1)
     _out(db, staff, order, p)
     ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
     beleg.set_ownership(db, order.object_id, "party")
     finish.assign(db, staff, order, ware.id, p.object_id)
     pieces.move_by_hand(db, staff, p, sites.find_operator(db).object_id)
-    pieces.block(db, staff, p, "Riss")
-    with pytest.raises(Conflict) as e:
-        pieces.move_by_hand(db, staff, p, order.party_object_id, reason="Er will es")
-    assert e.value.code == "gate_T5"
-    pieces.move_by_hand(db, staff, p, party(db, "Prüfer").object_id, reason="Zur Rissprüfung")
+    who = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
+    repair = make_order(db, staff, content=_flow("existing", good="customer", n=1), customer=who)
+    pieces.grip(db, staff, repair, p)
+    return repair, p
+
+
+def test_the_sold_device_goes_back_blocked_with_a_reason(db, staff):  # noqa: F811
+    """Irreparabel: Es gehört dem Käufer – am Schluss und beim Umlagern mit Grund. Bug-Form: nie."""
+    for by_hand in (True, False):
+        repair, p = _sold(db, staff, _article(db, staff))
+        pieces.block(db, staff, p, "Irreparabel")
+        unit = _unit(db, staff, repair)
+        assert unit.targets == ["stay", "back"] and "ist gesperrt" in unit.risk
+        if by_hand:
+            assert "ist gesperrt" in _asks(db, staff, p, repair.party_object_id)
+            pieces.move_by_hand(db, staff, p, repair.party_object_id, reason="Er will es zurück")
+            continue
+        with pytest.raises(Invalid) as e:
+            finish.finish(db, staff, repair, p.object_id, "back", scanned=True)
+        assert e.value.field == "risk"
+        finish.finish(db, staff, repair, p.object_id, "back", scanned=True, risk="Er will es zurück")
+        assert pieces.seen(db, p).holder == repair.party_object_id and pieces.seen(db, p).facts.mark == "blocked"
+
+
+def test_the_sold_device_of_a_blocked_version_goes_back_with_a_reason(db, staff):  # noqa: F811
+    from app.domain import article as art
+    from tests.test_linie_stueck import PART
+    found = _article(db, staff)
+    repair, p = _sold(db, staff, found)
+    fresh, q = _through(db, staff, article=found)
+    articles.release(db, staff, found, {**PART, "spec": ["S460"]}, "Riss im Blech", None, art.Change("yes", "blocked"))
+    _do(db, staff, repair, p, 1)
+    unit = _unit(db, staff, repair)
+    assert unit.problem is None and "gesperrten Fassung" in unit.risk
+    with pytest.raises(Invalid) as e:
+        _out(db, staff, repair, p)
+    assert e.value.field == "risk"
+    _out(db, staff, repair, p, risk="Er weiss es")
+    with pytest.raises(Conflict) as e:                                 # die erste Lieferung: nie
+        _out(db, staff, fresh, q, risk="egal")
+    assert e.value.code == "gate_T10"
+
+
+def test_the_way_to_a_step_outside_is_the_work_itself(db, staff):  # noqa: F811
+    """«Auswärts» ist dran: zum Verzinker fragt nichts, zur Partei des Auftrags und bei Gesperrtem schon."""
+    content = _flow(good="customer", n=2)
+    content["steps"][0]["where"] = "away"
+    found, zinc = _article(db, staff, "Traverse", **SAFE), party(db, "Verzinker")
+    order = make_order(db, staff, content=content)
+    p, q, r = orders.make(db, staff, order, found.object_id, 3)
+    pieces.move_by_hand(db, staff, p, zinc.object_id)
+    assert "«Schritt 1» ist noch dran" in _asks(db, staff, q, order.party_object_id)
+    pieces.block(db, staff, q, "Riss")
+    assert "ist gesperrt" in _asks(db, staff, q, zinc.object_id)
+    _do(db, staff, order, r, 1)
+    assert "«Schritt 2» ist noch dran" in _asks(db, staff, r, zinc.object_id)
 
 
 def test_a_blocked_version_asks_and_inside_it_never_is_delivered(db, staff):  # noqa: F811

@@ -263,7 +263,7 @@ def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserP
 @router.post("/pieces/{object_id}/move", response_model=PieceOut)
 def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus
-    geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie an den Käufer."""
+    geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung."""
     found = pieces.move_by_hand(db, actor, pieces.get(db, object_id), body.holder, scanned=body.scanned, reason=body.reason)
     return view(db, found, actor)
 

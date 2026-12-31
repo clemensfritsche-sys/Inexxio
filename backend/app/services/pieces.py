@@ -846,7 +846,7 @@ def outside(db: Session, holder: int) -> bool:
 def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, scanned: bool = False,
                  reason: Any = None) -> Piece:
     """►► **«Umlagern»** – wie ``move``, durch die eine Kontrolle (``going_out.by_hand``): hinaus geht, was offen ist, nur mit
-    Grund, bei jedem Empfänger; Gesperrtes nie an seinen Käufer. ◄◄"""
+    Grund, bei jedem Empfänger; Gesperrtes nie als erste Lieferung. ◄◄"""
     from ..domain import going_out as dg
     from . import going_out
     why = _reason(reason) if str(reason or "").strip() else None

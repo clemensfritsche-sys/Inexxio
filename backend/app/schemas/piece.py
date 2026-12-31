@@ -77,7 +77,7 @@ class MoveIn(BaseModel):
     reason: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
         "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen "
         "spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie "
-        "an den, der es gekauft hat. Sonst leer."))
+        "zum Kunden, bevor es einmal geliefert war. Sonst leer."))
 
 
 class ReturnIn(BaseModel):
