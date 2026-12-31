@@ -126,7 +126,7 @@ def free(db: Session, article_object_id: int) -> list[Piece]:
     rows = db.query(Piece).filter(Piece.article_object_id == article_object_id).order_by(Piece.id).all()
     out = [s.piece for s in pieces.facts_of(db, rows).values() if s.free and s.rest == 1] if rows else []
     blocked = {n: finish.version_args(db, p)[2] for n, p in {p.version_n: p for p in out}.items()}
-    looks = going_out.look(db, out)
+    looks = going_out.look(db, out, None)
     return [p for p in out if not blocked[p.version_n] and not (looks[p.id].never or looks[p.id].ask)]
 
 

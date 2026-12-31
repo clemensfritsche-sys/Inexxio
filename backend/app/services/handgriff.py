@@ -294,7 +294,9 @@ def _resolve(schema: Any, spec: dict[str, Any], depth: int = 0) -> Any:
         if "$ref" in schema:
             name = schema["$ref"].rsplit("/", 1)[-1]
             return _resolve(spec["components"]["schemas"].get(name, {}), spec, depth + 1)
-        return {k: _resolve(v, spec, depth) for k, v in schema.items()
+        # Was nur ein Mensch nennt (``schemas/common.BY_HUMAN``), sieht die KI nicht – vorgeschlagen ist es unbekannt.
+        return {k: _resolve({n: f for n, f in v.items() if not (isinstance(f, dict) and f.get("x-by-human"))}
+                            if k == "properties" and isinstance(v, dict) else v, spec, depth) for k, v in schema.items()
                 # Nur die Überschrift des Schemas fällt weg – ein FELD namens «title» bleibt.
                 if k != "title" or not isinstance(v, str)}
     if isinstance(schema, list):

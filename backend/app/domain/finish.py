@@ -107,7 +107,7 @@ def blocked_problem(word: str, blocked: bool, inside: Optional[str] = None) -> O
     """►►► **Tor T5 «gesperrt»** (R42): ein gesperrtes Stück geht nie als geliefert hinaus und steht auf keiner
     Position. Dasselbe gilt mit einem gesperrten Teil darin (``inside`` = dessen Nummer). ``None``: nichts gesperrt. ◄◄◄"""
     if not blocked and inside:
-        return gates.Problem(f"Im Stück {word} steckt das gesperrte Stück {inside} – es geht nicht hinaus. Zuerst ausbauen oder "
+        return gates.Problem(f"Im Stück {word} ist das gesperrte Stück {inside} – es geht nicht hinaus. Zuerst herausnehmen oder "
                              "dessen Sperre aufheben.", field="piece")
     if not blocked:
         return None

@@ -355,7 +355,7 @@ def test_a_shipment_with_an_unchecked_safety_part_inside_needs_a_person_and_a_re
         shipping.ship(db, staff, order, [shipping.Scan(made.object_id)], expected=got.gross)
     assert e.value.field == "risk"
     shipping.ship(db, staff, order, [shipping.Scan(made.object_id, risk="Von Hand geprüft")], expected=got.gross)
-    assert db.query(OrderDeviation).filter(OrderDeviation.order_id == order.id).one().reason.endswith("Von Hand geprüft")
+    assert db.query(OrderDeviation).filter(OrderDeviation.order_id == order.id).one().reason.startswith("Hinaus mit Grund: Von Hand geprüft. Dagegen sprach: ")
 
 
 def test_the_scan_refuses_the_wrong_part_and_swaps_the_same(db, staff, open_shop):

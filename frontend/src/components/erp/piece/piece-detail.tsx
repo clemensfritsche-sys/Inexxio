@@ -277,8 +277,8 @@ function Facts({ piece }: { piece: Piece }) {
           autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
       )}
       {piece.unchecked && (
-        <ReadField label="Ohne gute Prüfung hinaus" value={<IdentText text={piece.unchecked} />}
-          autoHint="Sicherheitsrelevant, und die gute Prüfung oder das Zeugnis fehlte: der Grund, von wem und wann." />
+        <ReadField label="Hinaus mit Grund" value={<IdentText text={piece.unchecked} />}
+          autoHint="Es ging hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann." />
       )}
       {piece.delivered && <ReadField label="Geliefert" value={day(piece.delivered)} />}
       {piece.legal_until && (

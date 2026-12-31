@@ -259,7 +259,9 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
     found = proofs.findings(db, order, got)
     ours, lock = pieces.ours(db, rows), lock_of(db, order)
     ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), not ours[p.id]) for p in rows}
-    looks = going_out.look(db, [p for p in rows if ways[p.id][0] == "customer" and p.id not in live], order)
+    todo = [p for p in rows if p.id not in live]
+    looks = {**going_out.look(db, [p for p in todo if ways[p.id][0] == "customer"], order.party_object_id, order=order),
+             **going_out.look(db, [p for p in todo if "back" in ways[p.id]], order.party_object_id, going_out.BACK, order)}
     out: list[Unit] = []
     for p in rows:
         s, look = seen[p.id], looks.get(p.id)
@@ -326,7 +328,7 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
            scanned: bool = False, reason: Any = None, risk: Any = None) -> OrderFinish:
     """►►► **«Abschliessen»** – ein Stück verlässt den Auftrag: gut dorthin, wo die Vorlage es will, gesperrt bleibt
     es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
-    warum Tragendes ohne gute Prüfung hinausgeht (U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
+    warum es trotzdem hinausgeht (``going_out``, U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
     from . import going_out, steps
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
@@ -351,25 +353,24 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     wrong = dfin.target_problem(target, allowed)
     if wrong:
         raise Invalid(wrong, field="target")
-    bold = None
+    look = going_out.look(db, [found], order.party_object_id, going_out.BACK, order)[found.id] if target == "back" else dg.Look()
     if not blocked:
         out = target == "customer"
         lock = lock_of(db, order) if out else None
-        look = going_out.look(db, [found], order)[found.id] if out else dg.Look()
+        look = going_out.look(db, [found], order.party_object_id, order=order)[found.id] if out else dg.Look()
         why = good_problem(db, order, got, seen, target, lock=lock, look=look)
         if why:
-            raise Conflict(why, code="gate_T2" if lock else "gate_T5" if look.never else
-                           "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
-        bold = going_out.reason_of(risk)
-        dg.assert_out(look, bold, "risk")
-        bold = bold if look.unchecked else None
+            raise Conflict(why, code="gate_T2" if lock else "gate_T5" if look.never and look.gate == "T5" else
+                           "gate_T10" if look.never else "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
+    bold = going_out.reason_of(risk)
+    dg.assert_out(look, bold, "risk")
     to = _holder(db, order, target, holder)
     row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="blocked" if blocked else "good", target=target,
                       holder_object_id=to, day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
     db.add(row)
     db.flush()
-    if bold:
-        going_out.note(db, actor, order, found, bold)
+    if bold and look.ask:
+        going_out.note(db, actor, order, found, bold, look.ask)
     if seen.order is not None and seen.order.order_id == order.id:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:

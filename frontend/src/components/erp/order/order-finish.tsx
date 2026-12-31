@@ -113,8 +113,8 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [risk, setRisk] = useState('');
-  // Tragendes ohne gute Prüfung geht nur mit Grund hinaus (U131): zuerst der Satz, dann der Knopf.
-  const bold = target === 'customer' ? u.risk : null;
+  // Spricht etwas dagegen, geht es nur mit Grund hinaus (U131): zuerst der Satz, dann der Knopf.
+  const bold = target === 'customer' || target === 'back' ? u.risk : null;
   const wait = act.busy || (!!bold && !risk.trim());
   const go = (scanned: boolean) => void act.run(async () => {
     await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null, risk: (bold && risk.trim()) || null });
