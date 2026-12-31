@@ -133,6 +133,22 @@ def came_back(until: Optional[date] = None) -> Any:
     return (back.where(OrderFinish.day <= until) if until is not None else back).exists()
 
 
+def bought(db: Session, piece_ids: Iterable[int], party: Optional[int]) -> set[int]:
+    """►► **Welche dieser Stücke schon dieser Partei gehören** ◄◄ (``pieces.id``): Sie kaufte sie und hatte sie schon. Eine Miete
+    oder «bleibt unseres» am Beleg verkauft nichts, zurückgenommen gehört es wieder uns."""
+    from . import going_out, loops
+    ids = list(piece_ids)
+    trips = handed(db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id)) if ids else {}
+    if not trips:
+        return set()
+    there = going_out.house(db, party)
+    keys = {r.order_id for found in trips.values() for r in found}
+    kept = {o for o, in db.query(Voucher.order_id).filter(Voucher.order_id.in_(keys), Voucher.ownership == "us")}
+    theirs = {o.id for o in db.query(Order).filter(Order.id.in_(keys - kept))
+              if o.party_object_id in there and loops.rent_of(db, o) is None}
+    return {p for p, found in trips.items() if any(r.order_id in theirs for r in found)}
+
+
 def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
     """►► **Das Lieferdatum je Stück** – der Tag des jüngsten gültigen Schlusses «zum Kunden» (in irgendeinem
     Auftrag). Davon zählen Gewährleistung und Garantie (``domain/warranty``). ◄◄"""
@@ -232,7 +248,9 @@ def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target:
                       proposal=checking.proposal_holds(db, order, got), papers=papers)
     if why or target != "customer":
         return why
-    return gates.check("T10", *version_args(db, seen.piece))
+    why = gates.check("T10", *version_args(db, seen.piece))
+    # Was ihm schon gehört, geht zurück – dann sagt es ``look`` und verlangt den Grund.
+    return None if why and seen.piece.id in bought(db, [seen.piece.id], order.party_object_id) else why
 
 
 @dataclass(frozen=True)
@@ -258,8 +276,11 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
     live = live_of(db, order)
     found = proofs.findings(db, order, got)
     ours, lock = pieces.ours(db, rows), lock_of(db, order)
-    ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), not ours[p.id]) for p in rows}
-    looks = going_out.look(db, [p for p in rows if ways[p.id][0] == "customer" and p.id not in live], order)
+    his = {p.id for p in rows if not ours[p.id]} | bought(db, [p.id for p in rows], order.party_object_id)
+    ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), p.id in his) for p in rows}
+    todo = [p for p in rows if p.id not in live]
+    looks = {**going_out.look(db, [p for p in todo if ways[p.id][0] == "customer"], order.party_object_id, order=order),
+             **going_out.look(db, [p for p in todo if "back" in ways[p.id]], order.party_object_id, going_out.BACK, order)}
     out: list[Unit] = []
     for p in rows:
         s, look = seen[p.id], looks.get(p.id)
@@ -325,8 +346,8 @@ def _holder(db: Session, order: Order, target: str, holder: Optional[int]) -> Op
 def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target: str, *, holder: Optional[int] = None,
            scanned: bool = False, reason: Any = None, risk: Any = None) -> OrderFinish:
     """►►► **«Abschliessen»** – ein Stück verlässt den Auftrag: gut dorthin, wo die Vorlage es will, gesperrt bleibt
-    es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
-    warum Tragendes ohne gute Prüfung hinausgeht (U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
+    es oder geht (gehört es dem Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
+    warum es trotzdem hinausgeht (``going_out``, U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
     from . import going_out, steps
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
@@ -347,29 +368,28 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     good = good_target(got, found, ours)
     if target == good:
         gates.require("T5", objects.obj_nr(found.object_id), blocked)
-    allowed = dfin.targets(blocked, good, not ours)
+    allowed = dfin.targets(blocked, good, not ours or found.id in bought(db, [found.id], order.party_object_id))
     wrong = dfin.target_problem(target, allowed)
     if wrong:
         raise Invalid(wrong, field="target")
-    bold = None
+    look = going_out.look(db, [found], order.party_object_id, going_out.BACK, order)[found.id] if target == "back" else dg.Look()
     if not blocked:
         out = target == "customer"
         lock = lock_of(db, order) if out else None
-        look = going_out.look(db, [found], order)[found.id] if out else dg.Look()
+        look = going_out.look(db, [found], order.party_object_id, order=order)[found.id] if out else dg.Look()
         why = good_problem(db, order, got, seen, target, lock=lock, look=look)
         if why:
-            raise Conflict(why, code="gate_T2" if lock else "gate_T5" if look.never else
-                           "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
-        bold = going_out.reason_of(risk)
-        dg.assert_out(look, bold, "risk")
-        bold = bold if look.unchecked else None
+            raise Conflict(why, code="gate_T2" if lock else "gate_T5" if look.never and look.gate == "T5" else
+                           "gate_T10" if look.never else "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
+    bold = going_out.reason_of(risk)
+    dg.assert_out(look, bold, "risk")
     to = _holder(db, order, target, holder)
     row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="blocked" if blocked else "good", target=target,
                       holder_object_id=to, day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
     db.add(row)
     db.flush()
-    if bold:
-        going_out.note(db, actor, order, found, bold)
+    if bold and look.ask:
+        going_out.note(db, actor, order, found, bold, look.ask)
     if seen.order is not None and seen.order.order_id == order.id:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:

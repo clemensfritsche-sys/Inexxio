@@ -137,7 +137,7 @@ function lostAsides(rows: Lost[], closed: Set<number>): Aside[] {
 
 function deviationAside(d: Deviation): Aside {
   const waits = !!d.needs_confirm && !d.confirmed_by;
-  const word = d.unchecked ? 'Ohne gute Prüfung hinaus' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind;
+  const word = d.unchecked ? 'Hinaus mit Grund' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind;
   return {
     key: `dev:${d.id}`, open: waits || !!d.may_bill, title: word[0].toUpperCase() + word.slice(1),
     reason: [d.kind === 'drop' ? d.what : null, d.reason].filter(Boolean).join(': ') || null,
@@ -405,6 +405,10 @@ export function orderLine(i: LineInput): Line {
   }
   for (const x of [...(d.deviations ?? [])].reverse()) {
     if (!x.void && !x.withdrawn_by) at(placeOf(x, points))?.aside.push(deviationAside(x));
+  }
+  for (const g of grouped(d.outs ?? [], (x) => `${x.reason}:${x.by}`)) {
+    at(placeOf({ step: null, unchecked: true }, points))?.aside.push({ key: `out:${g[0].piece}`, open: false,
+      title: g.length > 1 ? `${g.length} hinaus mit Grund` : 'Hinaus mit Grund', reason: g[0].reason, who: signed(g[0].by, g[0].at) });
   }
   if (m.cancelled) putCancelled(m, points);
   locks(i, points);

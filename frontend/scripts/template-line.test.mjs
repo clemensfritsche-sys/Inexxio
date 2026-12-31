@@ -26,3 +26,8 @@ test('Was fehlt, steht am Punkt; sonst eine Tatsache', () => {
   assert.deepEqual(l.filter((p) => p.loud).map((p) => p.fact), ['Fehlt: Anteil in Prozent', 'Fehlt: Was, Wer kann das?, Immer oder manchmal?', 'Fehlt: Wohin gute Stücke gehen']);
   assert.equal(l.find((p) => p.name === 'Montieren').fact, 'Bauen, beim Kunden, manchmal, 2 Prüfpunkte');
 });
+
+test('Der Hinweis «Prüfung nicht zuletzt» steht neben dem letzten Schritt, nie auf der Linie', () => {
+  const l = templateLine(form({ steps: [step('Schweissen'), step('Lackieren')] }), 'Nach der letzten Prüfung kommt noch «Lackieren».');
+  assert.deepEqual(l.filter((p) => p.aside.length).map((p) => [p.name, p.aside[0].reason]), [['Lackieren', 'Nach der letzten Prüfung kommt noch «Lackieren».']]);
+});

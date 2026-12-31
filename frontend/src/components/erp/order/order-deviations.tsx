@@ -131,7 +131,7 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
   const step = d.step != null ? data.steps.find((s) => s.n === d.step) : null;
   const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
   const w = formatWhen(d.at);
-  const line = joined([d.unchecked ? 'ohne gute Prüfung hinaus' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
+  const line = joined([d.unchecked ? 'hinaus mit Grund' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
     point ? point.ask : null, d.piece != null ? formatObjectId(d.piece) : null, d.money ? 'mit Geld' : null, d.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

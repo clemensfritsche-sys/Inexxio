@@ -11758,7 +11758,7 @@
           "pieces"
         ],
         "summary": "Move Piece",
-        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zu einem\nKunden nie gesperrt, und mit offener Arbeit, fehlendem Geld oder ohne gute Prüfung (sicherheitsrelevant) nur mit Grund.",
+        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus\ngeht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung.",
         "operationId": "move_piece_api_v1_erp_pieces__object_id__move_post",
         "security": [
           {
@@ -32588,7 +32588,8 @@
               }
             ],
             "title": "Risk",
-            "description": "Warum es ohne gute Prüfung trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was fehlt; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück."
+            "description": "Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -32804,7 +32805,7 @@
               }
             ],
             "title": "Risk",
-            "description": "Was zu einer guten Prüfung fehlt (sicherheitsrelevant): es geht nur mit Grund hinaus. Sonst leer."
+            "description": "Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer."
           },
           "locked": {
             "type": "boolean",
@@ -36599,10 +36600,11 @@
             "type": "string",
             "enum": [
               "blocked",
-              "scrapped"
+              "scrapped",
+              "out"
             ],
             "title": "Kind",
-            "description": "blocked = gesperrt | scrapped = verschrottet (Ausschuss)."
+            "description": "blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus."
           },
           "step": {
             "anyOf": [
@@ -38672,7 +38674,8 @@
               }
             ],
             "title": "Reason",
-            "description": "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn es zu einem Kunden geht und in seinem laufenden Auftrag Arbeit oder Geld offen ist, oder wenn es sicherheitsrelevant und nicht gut geprüft ist. Gesperrtes geht nie zu einem Kunden. Sonst leer."
+            "description": "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie zum Kunden, bevor es einmal geliefert war. Sonst leer.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -42849,7 +42852,7 @@
               }
             ],
             "title": "Unchecked",
-            "description": "Ging es ohne gute Prüfung hinaus: der Grund, von wem und wann. Sonst leer."
+            "description": "Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer."
           },
           "delivered": {
             "anyOf": [
@@ -47149,7 +47152,8 @@
               }
             ],
             "title": "Risk",
-            "description": "Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es."
+            "description": "Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -49183,6 +49187,14 @@
             },
             "type": "array",
             "title": "Lost",
+            "default": []
+          },
+          "outs": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Outs",
             "default": []
           },
           "models": {
@@ -52245,6 +52257,18 @@
             "description": "Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person (sie ändert eine Prüfung, T9) · ``skipped`` nie gültig.",
             "default": "valid"
           },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer."
+          },
           "second": {
             "type": "boolean",
             "title": "Second",
@@ -54407,6 +54431,20 @@
             ],
             "title": "Owner",
             "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -54583,7 +54621,8 @@
               }
             ],
             "title": "Risk",
-            "description": "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es."
+            "description": "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",

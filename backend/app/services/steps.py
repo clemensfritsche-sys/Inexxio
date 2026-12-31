@@ -782,7 +782,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i),
-                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got),
+                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got), outs=_outs(db, order, got),
         facts=_facts_out(db, actor, got.steps, got.prog, order, got.facts, rows),
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
@@ -816,6 +816,23 @@ def _lost(db: Session, order: Order, got: Loaded) -> list[LostOut]:
     return [LostOut(piece=p.object_id, kind=m.kind, step=at.get(p.id), reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
                     by=who.get(m.created_by), at=m.created_at)
             for p, m in sorted(found, key=lambda x: x[1].id)]
+
+
+def _outs(db: Session, order: Order, got: Loaded) -> list[LostOut]:
+    """►► **Von Hand mit Grund hinaus**, solange das Stück in diesem Auftrag war ◄◄ (``going_out``). Was am Stück selbst lag, steht
+    schon als Abweichung da und kommt nicht zweimal."""
+    from ..domain import going_out
+    from ..models import OrderPiece, PieceMove
+    def why(text: Optional[str]) -> str:
+        return (text or "").split(" Dagegen sprach: ")[0]
+    noted = {(d.piece_id, why(d.reason)) for d in got.devs}
+    rows = (db.query(PieceMove, Piece.object_id).join(Piece, Piece.id == PieceMove.piece_id).join(OrderPiece, OrderPiece.piece_id == Piece.id)
+            .filter(OrderPiece.order_id == order.id, PieceMove.created_at >= OrderPiece.created_at,
+                    OrderPiece.released_at.is_(None) | (PieceMove.created_at <= OrderPiece.released_at),
+                    PieceMove.reason.startswith(going_out.MARK, autoescape=True)).order_by(PieceMove.id).all())
+    who = names(db, {m.created_by for m, _ in rows if m.created_by})
+    return [LostOut(piece=nr, kind="out", reason=m.reason.removeprefix(going_out.MARK), by=who.get(m.created_by), at=m.created_at)
+            for m, nr in rows if (m.piece_id, why(m.reason)) not in noted]
 
 
 def names(db: Session, profile_ids: set[int]) -> dict[int, str]:

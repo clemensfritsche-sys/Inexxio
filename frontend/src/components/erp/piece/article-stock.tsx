@@ -176,9 +176,9 @@ function Coming({ article, c, unit }: { article: number; c: NonNullable<Supply['
 /** Was der Eingang braucht, als Text, wie getippt. */
 interface Form {
   origin: Origin | ''; count: string; content: string; lot: string; party: number | null;
-  line: string; holder: number | null; certificate: number | null; owner: number | null; reason: string; name: string;
+  line: string; holder: number | null; certificate: number | null; owner: number | null; reason: string; name: string; risk: string;
 }
-const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, owner: null, reason: '', name: '' };
+const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, owner: null, reason: '', name: '', risk: '' };
 
 function findDocument(q: string) {
   return api.documentTargets(q).then((rows) => rows
@@ -212,7 +212,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
     await api.receivePieces(article, {
       origin: f.origin as Origin, count: Number(f.count || '1'), content: f.content.trim() || null,
       lot: f.lot.trim() || null, party: f.party, line: f.line ? Number(f.line) : null, holder: f.holder,
-      certificate: f.certificate, owner: ownable ? f.owner : null, reason: f.reason.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
+      certificate: f.certificate, owner: ownable ? f.owner : null, reason: f.reason.trim() || null, risk: f.risk.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
     });
     onDone();
   }, (e) => {
@@ -269,6 +269,11 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
       {f.origin === 'found' && underway > 0 && (
         <Quiet>Bestellt sind noch {underway} {supply?.unit}. Ist es diese Lieferung, oben «Vom Lieferanten» wählen.</Quiet>
       )}
+      {(at.risk || f.risk) && <>
+        {at.risk && <Quiet>{at.risk}</Quiet>}
+        <Field name="risk" label="Warum geht es trotzdem hinaus?" value={f.risk} onChange={(risk) => set({ risk })} maxLength={500} required
+          info="Steht mit Ihrem Namen am Stück." />
+      </>}
       {at.n && <ErrorText msg={at.n} />}
       {error && <ErrorText msg={error} />}
       <Steady>

@@ -190,19 +190,28 @@
 - **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
   Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es verkaufte (nie an einer Reparatur danach); Garantie, Lagerwert und Verkaufszahl folgen
   daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
-- **eine Kontrolle, bevor etwas hinausgeht** (`services/going_out.look`, Sätze `domain/going_out.problem` ↔ `assert_out`): Schluss
-  zum Kunden, «Versendet», Umlagern und Material an einem Auftrag ohne Stück fragen dieselbe Stelle. Zwei Antworten:
-  **nie** (gesperrt, ein gesperrtes Teil darin, gesperrte Fassung) oder **nur mit Grund** (sicherheitsrelevant ohne gute
-  Prüfung und ohne Zeugnis, auch als Teil darin; U131). Ein Urteil zählt, solange danach nicht mehr daran gearbeitet wurde:
-  kein Schritt eines anderen Auftrags und kein früherer Schritt desselben. Abgeteiltes erbt, was am Ganzen geprüft war;
-  die gute Prüfung des Geräts gilt für alles darin;
-- der Grund (`risk`, getrennt von «ohne Scan») steht als Abweichung am Auftrag und am Stück («Ohne gute Prüfung hinaus», mit
-  Name und Tag, `going_out.shown`); er gilt, bis wieder daran gearbeitet wird. Die Website bietet ein solches Stück nicht an
-  (`shop.free`);
-- **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`, `piece_moves.reason`): zu einem Kunden wie oben, beim Kunden des
-  laufenden Auftrags auch bei offenem Schritt oder Schloss nur mit Grund. Kunde ist, wer je einen Auftrag hatte (mit seiner
-  Firma); Lieferant, von wem Ware oder Rechnung kam: dorthin fragt nichts, ebenso aus einem laufenden Auftrag zu jemandem, der
-  nie Kunde war. Bei Unbekannten (oder beidem) wird aus «nie» ein «nur mit Grund». Sein eigenes Stück geht immer zurück;
+- **eine Kontrolle, bevor etwas hinausgeht** (`services/going_out.look`, Sätze `domain/going_out.problem` ↔ `assert_out`). Hinaus ist
+  jeder Halter ausserhalb unserer Gesellschaften; ob Kunde, Lieferant oder Prüfstelle, errät niemand. Zum Stück gehört, was
+  darin ist: verbaut, und was mit seinem Halter darin liegt (Kiste, Koffer, Maschine), jede Ebene;
+  - **als gut geliefert** (Schluss «zum Kunden», «Versendet», Material an einem Auftrag ohne Stück, Website): Gesperrtes und
+    gesperrte Fassungen nie, auch darin; Sicherheitsrelevantes ohne gute Prüfung nur mit Grund (U131). Die Website bietet
+    solche Stücke nicht an (`shop.free`);
+  - **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`) und ein **Eingang gleich ausserhalb** (`going_out.received`): was
+    offen ist, nur mit Grund (gesperrt, gesperrte Fassung, ohne gute Prüfung, offener Schritt, zweite Prüfung, Schloss des
+    Auftrags). Gesperrtes nie an die Partei seines laufenden Auftrags (mit ihrer Firma). Ist ein Schritt «Auswärts» dran, ist
+    der Weg dorthin die Arbeit selbst (`domain/finish.goes_away`): kein Grund, ausser zur Partei des Auftrags oder bei Gesperrtem;
+  - **was der Kunde kaufte und schon hatte** (`finish.bought`; nie bei Miete oder «bleibt unseres»), geht auch gesperrt oder mit
+    gesperrter Fassung mit Grund zu ihm zurück, am Schluss und beim Umlagern. «Nie» gilt für die erste Lieferung;
+  - **sein eigenes Stück** bekommt der Besitzer immer zurück, auch gesperrt; unser gesperrtes Teil darin nur mit Grund, auch beim
+    Schluss «zurück zum Kunden»;
+- **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt
+  desselben Auftrags, Nacharbeit davor, ein Ausbau (am Gerät und am Teil) und die Rückkehr von ausserhalb. Ein **Zeugnis** zählt ab
+  dem Tag, an dem es ans Stück kam (Feld «Zeugnis» am Stück, auch nachgereicht), bis wieder daran gearbeitet wird. Abgeteiltes erbt,
+  was am Ganzen vorher geschah; die gute Prüfung des Geräts gilt für das darin Verbaute, nicht für das nur darin Liegende. Die
+  Fassung einer Vorlage sagt, wenn nach der letzten Prüfung noch etwas kommt (`VersionOut.hint`, `domain/going_out.after_check`);
+- **der Grund** (`risk`, beim Umlagern `reason`; getrennt von «ohne Scan») steht mit dem, was dagegen sprach, am Stück («Hinaus mit
+  Grund», Name und Tag, `going_out.shown`), im Auftrag auch als Abweichung. Für die Prüfung gilt er dort, bis wieder daran gearbeitet
+  wird. Die KI sieht das Feld nicht und kann es nicht vorschlagen (`schemas/common.BY_HUMAN`);
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem

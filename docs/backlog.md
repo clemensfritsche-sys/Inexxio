@@ -118,3 +118,5 @@ Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `
 - **8.1 % beim Abholen durch Kunden aus dem Ausland** ohne Ausfuhrnachweis: Entscheid des Inhabers offen.
 - **Zahlung von Hand gegengebucht** nach Neujahr steht am heutigen Tag: bis dahin zählt die Bank im Dezember doppelt, die Bankabstimmung zeigt es.
 - **Verrechnet, aber nie ein Stück darin:** der Auftrag bleibt «Läuft», ohne Aufgabe.
+- **Rückruf:** Wird etwas gesperrt, das draussen ist oder in einem Gerät draussen steckt, entsteht keine Aufgabe; ein vorher abgeteilter Teil einer gesperrten Dose geht weiter hinaus. Vorschlag: Aufgabe ans Büro, zu Ende mit «Kunde informiert».
+- **Reparatur nach Rückruf:** Ein verkauftes Gerät mit inzwischen gesperrter Fassung lässt sich nicht in einen Reparaturauftrag greifen (T10).

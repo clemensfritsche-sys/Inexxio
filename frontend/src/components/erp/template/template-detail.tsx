@@ -107,7 +107,7 @@ function TemplatePage({ template }: { template: Template }) {
             ? <TileRow cols="5-7"><TemplateOverview template={template} dirty={draft.dirty} />{flow}</TileRow>
             : <TileRow cols="7-5">{flow}<TemplateStart name={form.name} form={form} /></TileRow>}
           <TodoTiles items={todo} />
-          <TemplateLine form={form} setForm={setForm} may={template.may_release} refused={refused} />
+          <TemplateLine form={form} setForm={setForm} may={template.may_release} refused={refused} hint={(!draft.dirty && template.versions.at(-1)?.hint) || null} />
           <TileRow cols={count > 0 && draft.dirty && template.may_release ? '5-7' : undefined}>
             <TemplateRelease template={template} form={form} draft={draft} onReleased={released} onRefused={setRefused} />
             {count > 0 && (

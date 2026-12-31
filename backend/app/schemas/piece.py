@@ -7,7 +7,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ..domain import piece as dp
-from .common import NamedRef
+from .common import BY_HUMAN, NamedRef
 
 _NR = "Objektnummer (9-stellig)"
 _OWNER = (f"{_NR} der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines "
@@ -44,6 +44,9 @@ class PieceIn(BaseModel):
     designation: Optional[str] = Field(None, max_length=dp.DESIGNATION_MAX, description=(
         f"{_DESIGNATION} Nur bei einem einzigen Stück."))
     owner: Optional[int] = Field(None, description=_OWNER)
+    risk: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
+        "Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück "
+        "sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es."))
 
 
 class PieceNameIn(BaseModel):
@@ -71,10 +74,10 @@ class PlateOut(BaseModel):
 class MoveIn(BaseModel):
     holder: int = Field(description=f"{_NR} des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.")
     scanned: bool = Field(False, description="Mit Ziel-Scan bestätigt.")
-    reason: Optional[str] = Field(None, max_length=500, description=(
-        "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn es zu einem Kunden geht und in seinem laufenden "
-        "Auftrag Arbeit oder Geld offen ist, oder wenn es sicherheitsrelevant und nicht gut geprüft ist. Gesperrtes geht nie zu "
-        "einem Kunden. Sonst leer."))
+    reason: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
+        "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen "
+        "spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie "
+        "zum Kunden, bevor es einmal geliefert war. Sonst leer."))
 
 
 class ReturnIn(BaseModel):
@@ -179,7 +182,7 @@ class PieceOut(PieceRow):
     mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre, des Verschrottens oder von «gab es nie».")
     certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
     needs_certificate: bool = False
-    unchecked: Optional[str] = Field(None, description="Ging es ohne gute Prüfung hinaus: der Grund, von wem und wann. Sonst leer.")
+    unchecked: Optional[str] = Field(None, description="Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer.")
     delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
     legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
     warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")

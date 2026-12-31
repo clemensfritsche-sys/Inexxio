@@ -87,11 +87,11 @@ def return_problem(*, word: str, scrapped: bool, running: Optional[str], ours: b
     return None
 
 
-def targets(blocked: bool, good: str, from_customer: bool) -> list[str]:
+def targets(blocked: bool, good: str, his: bool) -> list[str]:
     """►► **Wohin ein Stück am Schluss gehen kann** – gut: wohin die Vorlage will (``good``); gesperrt: bleibt, und
-    ein Stück des Kunden kann zu ihm zurück (R41). ◄◄"""
+    was dem Kunden gehört (seine Herkunft, oder er kaufte es und hatte es schon), kann zu ihm zurück (R41). ◄◄"""
     if blocked:
-        return ["stay", "back"] if from_customer else ["stay"]
+        return ["stay", "back"] if his else ["stay"]
     return [good]
 
 
@@ -107,7 +107,7 @@ def blocked_problem(word: str, blocked: bool, inside: Optional[str] = None) -> O
     """►►► **Tor T5 «gesperrt»** (R42): ein gesperrtes Stück geht nie als geliefert hinaus und steht auf keiner
     Position. Dasselbe gilt mit einem gesperrten Teil darin (``inside`` = dessen Nummer). ``None``: nichts gesperrt. ◄◄◄"""
     if not blocked and inside:
-        return gates.Problem(f"Im Stück {word} steckt das gesperrte Stück {inside} – es geht nicht hinaus. Zuerst ausbauen oder "
+        return gates.Problem(f"Im Stück {word} ist das gesperrte Stück {inside} – es geht nicht hinaus. Zuerst herausnehmen oder "
                              "dessen Sperre aufheben.", field="piece")
     if not blocked:
         return None
@@ -128,6 +128,12 @@ def open_step(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int
             what = str(steps[n - 1].get("what") or f"Schritt {n}")
             return f"«{what}» {_OPEN[state]}."
     return None
+
+
+def goes_away(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int]) -> bool:
+    """Ist an dieser Einheit gerade ein Schritt «Auswärts» dran? Dann ist der Weg dorthin die Arbeit selbst."""
+    n = next((n for n in range(1, prog.steps + 1) if prog.state.get((unit, n)) in _OPEN), None)
+    return n is not None and prog.state[(unit, n)] in ("next", "rework") and steps[n - 1].get("where") == "away"
 
 
 @gates.gate("T6", error=Conflict)

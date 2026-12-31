@@ -22,7 +22,8 @@ function stepFact(s: StepForm): string {
 const point = (p: Pick<Point, 'key' | 'kind' | 'name' | 'fact'> & Partial<Point>, gaps: string[] = []): Point =>
   ({ state: 'later', aside: [], ...p, ...(gaps.length ? { fact: `Fehlt: ${gaps.join(', ')}`, loud: true } : {}) });
 
-export function templateLine(f: TemplateForm): Point[] {
+/** `hint`: der Hinweis des Servers zur gültigen Fassung (nach der letzten Prüfung kommt noch Arbeit) – neben dem letzten Schritt. */
+export function templateLine(f: TemplateForm, hint?: string | null): Point[] {
   const out: Point[] = [];
   const percent = f.percent.trim();
   if (f.billing === 'offer' || f.billing === 'deposit') {
@@ -33,6 +34,8 @@ export function templateLine(f: TemplateForm): Point[] {
       lock: { word: 'zuerst bezahlt', sentence: null } }, percent ? [] : ['Anteil in Prozent']));
   }
   f.steps.forEach((s, i) => out.push(point({ key: `step:${i + 1}`, kind: 'step', n: i + 1, name: s.what.trim() || 'Neuer Schritt', fact: stepFact(s) }, stepGaps(s))));
+  const end = out.at(-1);
+  if (hint && end?.kind === 'step') end.aside.push({ key: 'hint', open: true, title: 'Prüfung nicht zuletzt', reason: hint, who: null });
   if (f.start !== 'none') {
     const papers = f.papers.map((p) => lookup(TEMPLATE_WORDS.papers, p)).filter(Boolean).join(' und ');
     out.push(point({ key: 'out', kind: 'out', name: f.good === 'stock' ? 'Ins Lager' : f.good === 'customer' ? 'Ware hinaus' : 'Schluss',

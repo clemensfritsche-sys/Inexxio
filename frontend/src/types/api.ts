@@ -4150,8 +4150,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zu einem
-         *     Kunden nie gesperrt, und mit offener Arbeit, fehlendem Geld oder ohne gute Prüfung (sicherheitsrelevant) nur mit Grund.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus
+         *     geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -12345,7 +12345,7 @@ export interface components {
             reason?: string | null;
             /**
              * Risk
-             * @description Warum es ohne gute Prüfung trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was fehlt; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.
+             * @description Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.
              */
             risk?: string | null;
         };
@@ -12467,7 +12467,7 @@ export interface components {
             problem?: string | null;
             /**
              * Risk
-             * @description Was zu einer guten Prüfung fehlt (sicherheitsrelevant): es geht nur mit Grund hinaus. Sonst leer.
+             * @description Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer.
              */
             risk?: string | null;
             /**
@@ -14357,10 +14357,10 @@ export interface components {
             piece: number;
             /**
              * Kind
-             * @description blocked = gesperrt | scrapped = verschrottet (Ausschuss).
+             * @description blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.
              * @enum {string}
              */
-            kind: "blocked" | "scrapped";
+            kind: "blocked" | "scrapped" | "out";
             /**
              * Step
              * @description Der letzte Schritt, der daran gemacht ist – leer: noch keiner.
@@ -15497,7 +15497,7 @@ export interface components {
             scanned: boolean;
             /**
              * Reason
-             * @description Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn es zu einem Kunden geht und in seinem laufenden Auftrag Arbeit oder Geld offen ist, oder wenn es sicherheitsrelevant und nicht gut geprüft ist. Gesperrtes geht nie zu einem Kunden. Sonst leer.
+             * @description Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie zum Kunden, bevor es einmal geliefert war. Sonst leer.
              */
             reason?: string | null;
         };
@@ -17587,7 +17587,7 @@ export interface components {
             needs_certificate: boolean;
             /**
              * Unchecked
-             * @description Ging es ohne gute Prüfung hinaus: der Grund, von wem und wann. Sonst leer.
+             * @description Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer.
              */
             unchecked?: string | null;
             /**
@@ -20471,6 +20471,11 @@ export interface components {
              */
             lost: components["schemas"]["LostOut"][];
             /**
+             * Outs
+             * @default []
+             */
+            outs: components["schemas"]["LostOut"][];
+            /**
              * Models
              * @default []
              */
@@ -22039,6 +22044,11 @@ export interface components {
              */
             state: string;
             /**
+             * Hint
+             * @description Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer.
+             */
+            hint?: string | null;
+            /**
              * Second
              * @description Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).
              * @default false
@@ -23103,6 +23113,11 @@ export interface components {
              * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.
              */
             owner?: number | null;
+            /**
+             * Risk
+             * @description Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {

@@ -136,18 +136,19 @@ test('Nacharbeit steht offen daneben, danach grau; ein gesperrtes Stück offen, 
   assert.deepEqual(held(gone(1)).map((a) => a.open), [false]);
 });
 
-test('allein geprüft, nicht nötig, anders gemacht, ohne gute Prüfung hinaus – je mit Grund und Name an ihrem Punkt', () => {
+test('allein geprüft, nicht nötig, anders gemacht, hinaus mit Grund – je mit Grund und Name an ihrem Punkt', () => {
   const d = steps([step(1, 'Schweissen', [unit('done')]), step(2, 'Lackieren', [unit('skipped')])], {
     facts: [fact(1, 1, 1), fact(2, 2, null, { kind: 'skipped', reason: 'Bleibt roh' }), fact(3, 1, 1, { undone_by: 'Kim' })],
     answers: [{ id: 1, fact: 1, ask: 'Naht?', good: true, alone: true, second: true, reason: 'Niemand sonst da', by: 'Kim', at: DAY }],
     deviations: [{ id: 1, kind: 'other', step: 1, reason: 'Blech 6 mm', by: 'Kim', at: DAY }, { id: 2, kind: 'other', step: null, unchecked: true, reason: 'Kunde prüft', by: 'Kim', at: DAY },
       { id: 3, kind: 'other', step: 1, reason: 'weg', at: DAY, void: true }, { id: 4, kind: 'drop', step: 1, what: 'Mass', reason: 'Lehre defekt', by: 'Kim', at: DAY, needs_confirm: true }],
+    outs: [1, 2].map((piece) => ({ piece, kind: 'out', reason: 'Kunde holt es ab', by: 'Kim', at: DAY })),
   });
   const l = line({ steps: d, finish: finish([gone(1)]) });
   const said = (k) => at(l, k).aside.map((a) => [a.title, a.reason, a.open]);
   assert.deepEqual(said('step:1'), [['Allein geprüft', 'Niemand sonst da', false], ['Prüfpunkt weggelassen', 'Mass: Lehre defekt', true], ['Anders gemacht', 'Blech 6 mm', false]]);
   assert.deepEqual(said('step:2'), [['Nicht nötig', 'Bleibt roh', false]]);
-  assert.deepEqual(said('out'), [['Ohne gute Prüfung hinaus', 'Kunde prüft', false]]);
+  assert.deepEqual(said('out'), [['Hinaus mit Grund', 'Kunde prüft', false], ['2 hinaus mit Grund', 'Kunde holt es ab', false]]);
   assert.equal(at(l, 'step:2').state, 'gone');
   assert.equal(placeOf({ step: null, unchecked: false }, l.points), 'step:1');
 });

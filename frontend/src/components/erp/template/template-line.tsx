@@ -25,8 +25,10 @@ const MONEY_SAID: Partial<Record<Point['kind'], string>> = {
  * allen Feldern, die Anzahlung mit ihrem Anteil, der Schluss mit Ziel und Papieren. «+» zwischen zwei Punkten fügt dort einen
  * Schritt ein.
  */
-export function TemplateLine({ form, setForm, may, refused }: {
+export function TemplateLine({ form, setForm, may, refused, hint }: {
   form: TemplateForm; setForm: (f: TemplateForm) => void; may: boolean; refused: Refused;
+  /** Der Hinweis der jüngsten Fassung, solange nichts geändert ist. */
+  hint: string | null;
 }) {
   const { steps } = form;
   // Jeder Schritt behält beim Verschieben seine Klappe; nach «Verwerfen» (andere Anzahl) beginnt die Zählung neu.
@@ -43,7 +45,7 @@ export function TemplateLine({ form, setForm, may, refused }: {
     const shift = <T,>(list: T[]) => { const l = [...list]; l.splice(to, 0, ...l.splice(from, 1)); return l; };
     put(shift(steps), shift(keys));
   };
-  const points = templateLine(form);
+  const points = templateLine(form, hint);
   const first = points.findIndex((p) => p.kind === 'step' || p.kind === 'out' || p.kind === 'invoice');
   /** Der Platz eines neuen Schritts im Stück Linie vor diesem Punkt; `null`: hier gehört keiner hin. */
   const slot = (i: number): number | null => {
@@ -74,7 +76,7 @@ export function TemplateLine({ form, setForm, may, refused }: {
   return (
     <Card title="Ablauf" icon={ListChecks} jump anchor="schritte"
       info="So sieht der Auftrag aus, der nach dieser Vorlage läuft. Tippen Sie auf einen Punkt, um ihn zu ändern; es gilt erst mit der nächsten Fassung.">
-      <Line label="Ablauf der Vorlage" asides={false} wide>
+      <Line label="Ablauf der Vorlage" asides={points.some((p) => p.aside.length > 0)} wide>
         <LineCap done>{lookup(TEMPLATE_WORDS.pieces, form.start) ?? 'Start'}</LineCap>
         {points.map((p, i) => {
           const n = p.kind === 'step' ? p.n! - 1 : i;

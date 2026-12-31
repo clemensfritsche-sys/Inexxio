@@ -469,6 +469,8 @@ class Incoming:
     designation: Optional[str] = None
     #: «Gehört»: jemand anderem, obwohl es bei uns liegt; leer = uns.
     owner: Optional[int] = None
+    #: Warum es trotzdem gleich ausserhalb liegt (``going_out.received``).
+    risk: Any = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -646,13 +648,16 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
                   created_by=actor.id)
         db.add(p)
         db.flush()
-        db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
         if owner is not None:
             piece_owner.write(db, actor, p, owner)
         if inc.certificate is not None:
             documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
                                 field=CERTIFICATE_FIELD)
         out.append(p)
+    db.flush()
+    from . import going_out
+    why = going_out.received(db, out, holder.object_id, inc.risk) if inc.holder is not None else None
+    db.add_all(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, reason=why, created_by=actor.id) for p in out)
     db.flush()
     return out
 
@@ -840,8 +845,8 @@ def outside(db: Session, holder: int) -> bool:
 
 def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, scanned: bool = False,
                  reason: Any = None) -> Piece:
-    """►► **«Umlagern»** – wie ``move``, durch die eine Kontrolle (``going_out.by_hand``): Gesperrtes nie zu einem Kunden;
-    offene Arbeit, fehlendes Geld und Tragendes ohne gute Prüfung nur mit Grund. ◄◄"""
+    """►► **«Umlagern»** – wie ``move``, durch die eine Kontrolle (``going_out.by_hand``): hinaus geht, was offen ist, nur mit
+    Grund, bei jedem Empfänger; Gesperrtes nie als erste Lieferung. ◄◄"""
     from ..domain import going_out as dg
     from . import going_out
     why = _reason(reason) if str(reason or "").strip() else None
@@ -849,9 +854,9 @@ def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, 
     _target(db, holder)
     order, look = going_out.by_hand(db, found, holder)
     dg.assert_out(look, why, "reason")
-    move(db, actor, found, holder, scanned, dg.MARK + why if look.unchecked and why else why)
-    if look.unchecked and why and order is not None:
-        going_out.note(db, actor, order, found, why)
+    move(db, actor, found, holder, scanned, going_out.written(why, look.ask) or why)
+    if look.unsafe and why and order is not None:
+        going_out.note(db, actor, order, found, why, look.unsafe)
     return found
 
 
