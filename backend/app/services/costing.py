@@ -158,17 +158,19 @@ def _material(db: Session, order: Order, group: set[int]) -> tuple[Decimal, list
     given = _delivered(db, order)
     every = {**sources, **{p.id: p for p in given}}
     owned, cost = pieces.ours(db, every.values()), pieces.costs(db, list(every.values()))
-    parts = [(sources[u.piece_id], u.quantity) for u in taken] + [(p, p.content) for p in given]
+    whole = pieces.left_whole(db, given)
+    parts = [(sources[u.piece_id], u.quantity) for u in taken] + [(p, whole[p.id]) for p in given]
     total, gaps = ZERO, []
     for p, quantity in parts:
         if not owned[p.id]:
             continue
+        root = pieces._root(db, p)                         # ein Teil trägt, was das Ganze trug
         if cost[p.id] is not None and p.content:
             total += cost[p.id] * quantity / p.content
-        elif p.origin == "made" and _made_in(db, p) in group:
+        elif root.origin == dp.MADE and _made_in(db, root) in group:
             continue
         else:
-            word = "selbst gemacht in einem anderen Auftrag" if p.origin == "made" else "ohne Preis"
+            word = "selbst gemacht in einem anderen Auftrag" if root.origin == dp.MADE else "ohne Preis"
             gaps.append(f"{objects.obj_nr(p.object_id)}: {word}")
     return costing.cents(total), sorted(set(gaps))
 

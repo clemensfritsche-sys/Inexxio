@@ -127,6 +127,10 @@ class Progress:
         return [u for u in self.units if u not in self.ended
                 and self.state.get((u, n)) in ("next", "rework", "wait", "later") and not self.blocked(u)]
 
+    def needs(self, n: int) -> list[Optional[int]]:
+        """Die Einheiten, die für Schritt ``n`` noch Material brauchen – ohne die Nacharbeit: ihres ist schon darin."""
+        return [u for u in self.todo(n) if self.state.get((u, n)) != "rework"]
+
     def checking(self, n: int) -> list[Optional[int]]:
         """Die Einheiten, die an Schritt ``n`` auf die zweite Person warten (T3)."""
         return [u for u in self.units if self.state.get((u, n)) == "check"]

@@ -134,8 +134,9 @@ def _piece_line(db: Session, found: Piece, day: Optional[Any] = None) -> str:
     bits = [say("Stück {nr}", nr=objects.obj_nr(found.object_id)), found.designation, art]
     if found.lot:
         bits.append(say("Los {lot}", lot=found.lot))
-    if found.content != 1 or unit not in ("", "C62"):
-        bits.append(f"{found.content.normalize():f} {unit}".strip())
+    whole = pieces.left_whole(db, [found])[found.id]
+    if whole != 1 or unit not in ("", "C62"):
+        bits.append(f"{whole.normalize():f} {unit}".strip())
     if day is not None:
         bits.append(say("geliefert {day}", day=clock.day(day)))
     return " | ".join(b for b in bits if b)

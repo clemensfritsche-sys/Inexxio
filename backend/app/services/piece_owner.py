@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..domain import piece as dp
 from ..domain.errors import Conflict, Invalid
 from ..models import Piece, PieceOwner, UserProfile
 from . import objects, sites
@@ -91,7 +92,7 @@ def gone(db: Session, found: Piece) -> bool:
     """Verkauft oder verschrottet: dann lässt sich nur noch sagen, wem es **vorher** gehörte."""
     from . import pieces
     return (not pieces.ours(db, [found], sale=True)[found.id]
-            or pieces._latest_marks(db, [found.id]).get(found.id) == "scrapped")
+            or pieces._latest_marks(db, [found.id]).get(found.id) in dp.GONE)
 
 
 def _allowed(db: Session, found: Piece, owner: Optional[int], since: date) -> None:

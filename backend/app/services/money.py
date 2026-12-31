@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..domain import countries, hs, incoterms, money, number, papers, policy, tongue, vat_place, warranty, words
 from ..domain import communication as dc
+from ..domain import finish as dfin
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.tongue import say
 from ..models import Cancellation, Document, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
@@ -977,8 +978,10 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                         else ext[0] if ext and problem == ext[1] else None)})
     from . import finish, record_labels
     held = finish.line_pieces(db, [ln.id for ln in rows])
+    short = {} if issued(db, voucher) else finish.short_of(db, order, voucher)
     names = record_labels.labels(db, {ln.article_object_id for ln in rows if ln.article_object_id})
     for out, ln in zip(lines, rows):
+        out["short"] = dfin.counted(short[ln.id], ln.unit) if ln.id in short else None
         out["pieces"] = [p.object_id for p in held.get(ln.id, [])]
         found = names.get(ln.article_object_id) if ln.article_object_id else None
         out["article"] = {"object_id": ln.article_object_id, "name": found.name if found else ""} if ln.article_object_id else None

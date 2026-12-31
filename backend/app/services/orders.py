@@ -272,6 +272,9 @@ def _same_start(db: Session, root: Order, version: Version) -> dict[str, Any]:
         return {}
     made = (db.query(Piece).join(OrderPiece, OrderPiece.piece_id == Piece.id)
             .filter(OrderPiece.order_id == root.id, Piece.origin == dp.MADE).distinct().all())
+    from . import pieces
+    marks = pieces._latest_marks(db, [p.id for p in made])
+    made = [p for p in made if marks.get(p.id) != "void"]
     return {"article": made[0].article_object_id, "count": len(made)} if made else {}
 
 
@@ -318,8 +321,12 @@ def make_problem(db: Session, order: Order, got: Any) -> Optional[Rejected]:
     lock = offers.order_lock(db, order)
     if lock:
         return Conflict(lock, code="gate_T2")
-    # Losgelassen ist nicht «nie angelegt» – und wer eines aus dem Bestand griff, braucht kein neues.
-    if db.query(OrderPiece.id).filter(OrderPiece.order_id == order.id).first() is not None:
+    # Losgelassen ist nicht «nie angelegt» – und wer eines aus dem Bestand griff, braucht kein neues. Gab es alle nie
+    # (vertippt), beginnt der Auftrag von vorn.
+    from . import pieces
+    had = [i for (i,) in db.query(OrderPiece.piece_id).filter(OrderPiece.order_id == order.id)]
+    marks = pieces._latest_marks(db, had)
+    if any(marks.get(i) != "void" for i in had):
         return Conflict("Dieser Auftrag hat seine Stücke schon.", code="pieces", field="article")
     return None
 

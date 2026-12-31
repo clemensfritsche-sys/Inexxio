@@ -1,0 +1,521 @@
+"""►►► **Ein Stück auf seiner Linie** – loslassen, zurücknehmen, nacharbeiten, teilen, verrechnen (Migration 298). ◄◄◄
+
+R6, R7, R8, R11, R32, R39, Tore T6, T7, T12. Je Lücke der Fall, der sie zeigte, und seine Gegenprobe."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from decimal import Decimal as D
+
+import pytest
+from sqlalchemy.exc import DBAPIError
+
+from app.core import clock
+from app.core.actor import act
+from app.domain import article as art
+from app.domain import order_states
+from app.domain import template as tpl
+from app.domain.errors import Conflict, Invalid, Rejected
+from app.models import AssetBooking, OrderDeviation, PieceMark, PieceMove
+from app.routers import pieces as route
+from app.schemas.piece import LetGoIn
+from app.schemas.step import AnswerIn, UseIn
+from app.services import (articles, assets, checking, costing, documents, finish, invoices, offers, order_status, orders, periods,
+                          pieces, signing, steps, uses)
+from app.services import money as beleg
+from tests.factories import house, new_person, party
+from tests.runner import session
+from tests.test_e7_lohn_journal import _png
+from tests.test_e9_stueck import _checker, _found
+from tests.test_geld import line, make_order
+from tests.test_offerte_schluss import _accept
+
+DAY = date(2027, 3, 10)
+NOW = datetime(2027, 1, 12, 9, tzinfo=timezone.utc).timestamp()
+PART = {"unit": "Stk", "trace": "none", "safety": False, "asset": False, "maturity": "series", "spec": ["Konsole"]}
+LOT = {**PART, "trace": "lot"}
+SEAM = {"ask": "Naht i. O.?", "form": "yesno", "expect": True, "by": "doer", "if_bad": "rework", "rework_max": 2}
+STOP = {k: v for k, v in {**SEAM, "if_bad": "block"}.items() if k != "rework_max"}
+
+
+@pytest.fixture
+def db():
+    s = session()
+    house(s)
+    try:
+        yield s
+    finally:
+        s.rollback()
+        s.close()
+
+
+@pytest.fixture
+def staff(db):
+    who = new_person(db, "admin", first_name="Rita", last_name="Beispiel")
+    who.competences = ["Bauen", "Konstruieren", "Büro", "Lager"]
+    act(db, "person", who.object_id, "test")
+    return who
+
+
+@pytest.fixture(autouse=True)
+def _today(monkeypatch):
+    monkeypatch.setattr(clock, "today", lambda: DAY)
+    # Die Marken tragen eine wirkliche Zeit: im Januar 2027, damit ein Monat danach festgeschrieben werden kann.
+    tick = iter(range(10 ** 9))
+    monkeypatch.setattr(clock, "utcnow", lambda: datetime.fromtimestamp(NOW + next(tick) / 1000, timezone.utc))
+
+
+def _article(db, staff, name="Konsole", **kw):
+    found = articles.create(db, staff, name)
+    articles.release(db, staff, found, {**PART, **kw}, "Erste Fassung", None, art.Change())
+    return found
+
+
+def _flow(start="new", good="stock", billing="none", checks=(), n=2, womit=()):
+    return tpl.clean({"billing": billing, "start": {"pieces": start}, "finish": {"good": good}, "steps": [
+        {"what": f"Schritt {i + 1}", "who": ["Bauen"], "where": "here", "sometimes": False,
+         "checks": list(checks) if i == 0 else [], "uses": list(womit) if i == 0 else []} for i in range(n)]})
+
+
+def _new(db, staff, count=2, **kw):
+    order, found = make_order(db, staff, content=_flow(**kw)), _article(db, staff)
+    return order, found, orders.make(db, staff, order, found.object_id, count)
+
+
+def _do(db, staff, order, p, *ns, good=None, **kw):
+    for n in ns:
+        answers = [AnswerIn(point=0, values=[good])] if good is not None and n == 1 else None
+        steps.done(db, staff, order, n, p.object_id, scanned=True, answers=answers, **kw)
+
+
+def _state(db, order):
+    return order_states.word(order_status.of(db, [order])[order.id])
+
+
+def _free(db, found):
+    return pieces.stock(db, [found.object_id])[found.object_id]
+
+
+def _loose(db, staff, order, *rows, reason=None):
+    return route.let_go(order.object_id, rows[0].object_id, LetGoIn(reason=reason, also=[p.object_id for p in rows[1:]]), db, staff)
+
+
+# ── 1. Loslassen ────────────────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("good", [None, False], ids=["halb gebaut", "nicht gut"])
+def test_begun_work_is_never_let_go_and_never_sellable(db, staff, good):
+    order, found, (p, _) = _new(db, staff, checks=[SEAM] if good is False else ())
+    _do(db, staff, order, p, 1, good=good)
+    with pytest.raises(Conflict) as e:
+        _loose(db, staff, order, p, reason="weg damit")
+    assert "schon gearbeitet" in e.value.detail and "Bleibt bei uns" in e.value.detail
+    assert pieces.seen(db, p).state == "in_order" and _free(db, found) == 0
+    # Der Weg, den der Satz nennt, geht: sperren und «Bleibt bei uns».
+    pieces.block(db, staff, p, "Riss")
+    finish.finish(db, staff, order, p.object_id, "stay", scanned=True)
+    assert pieces.seen(db, p).state == "blocked"
+
+
+def test_a_wrongly_gripped_piece_is_let_go_as_before(db, staff):
+    order, found = make_order(db, staff, content=_flow("existing")), _article(db, staff)
+    p, = _found(db, staff, found)
+    pieces.grip(db, staff, order, p)
+    assert [(r.may_let_go, r.never_was) for r in route.order_pieces(order.object_id, db, staff)] == [(True, False)]
+    assert _loose(db, staff, order, p) == [] and _free(db, found) == 1
+    # Zurückgenommen ist nicht angefangen.
+    pieces.grip(db, staff, order, p)
+    steps.undo(db, staff, order, steps.done(db, staff, order, 1, p.object_id, scanned=True).id)
+    assert _loose(db, staff, order, p) == [] and _free(db, found) == 1
+
+
+def test_too_many_made_pieces_never_were(db, staff):
+    """20 statt 2 getippt: ein Grund, alle zusammen; kein Bestand, kein Ausschuss, sichtbar im Verlauf."""
+    order, found, made = _new(db, staff, 20)
+    _do(db, staff, order, made[0], 1, 2)
+    with pytest.raises(Invalid) as e:
+        _loose(db, staff, order, *made[2:])
+    assert e.value.field == "reason" and pieces.seen(db, made[2]).state == "in_order"
+    left = _loose(db, staff, order, *made[2:], reason="20 statt 2 getippt")
+    assert [r.object_id for r in left] == [p.object_id for p in made[:2]] and _free(db, found) == 0
+    assert {pieces.seen(db, p).state for p in made[2:]} == {"void"}
+    assert route.view(db, made[5], staff).mark_reason == "20 statt 2 getippt"
+    _do(db, staff, order, made[1], 1, 2)
+    for p in made[:2]:
+        finish.finish(db, staff, order, p.object_id, "stock", scanned=True)
+    assert _state(db, order) == "Abgeschlossen" and _free(db, found) == 2
+    with pytest.raises(Conflict):
+        pieces.move(db, staff, made[5], order.party_object_id)
+
+
+def test_all_or_none_and_a_begun_one_among_them_stops_all(db, staff):
+    order, _, made = _new(db, staff, 3)
+    _do(db, staff, order, made[1], 1)
+    with pytest.raises(Conflict):
+        _loose(db, staff, order, *made, reason="alles falsch")
+
+
+def test_if_none_ever_was_the_order_begins_again(db, staff):
+    order, found, made = _new(db, staff, 2)
+    _loose(db, staff, order, *made, reason="falscher Artikel")
+    assert steps.view(db, staff, order).may_make
+    again = orders.make(db, staff, order, found.object_id, 1)
+    assert [r.object_id for r in route.order_pieces(order.object_id, db, staff)] == [again[0].object_id]
+    with pytest.raises(Conflict):
+        orders.make(db, staff, order, found.object_id, 1)
+
+
+def test_a_good_finished_piece_of_a_cancelled_order_is_free_again(db, staff):
+    from types import SimpleNamespace
+
+    from app.services import credits
+    order, found, (p, q) = _new(db, staff, good="customer", billing="at_end")
+    beleg.add_line(db, order.object_id, line())
+    _do(db, staff, order, p, 1, 2)
+    _do(db, staff, order, q, 1)
+    credits.cancel(db, staff, order.object_id, SimpleNamespace(reason="Kunde will nicht mehr", fee=None))
+    _loose(db, staff, order, p)
+    assert pieces.seen(db, p).state == "free" and _free(db, found) == 1
+    with pytest.raises(Conflict):
+        _loose(db, staff, order, q, reason="x")
+
+
+# ── 5. Zurücknehmen ─────────────────────────────────────────────────────────────────────────────────
+
+def test_a_piece_scrapped_by_mistake_comes_back_where_it_was(db, staff):
+    """Der Vertipper: das angefangene Stück steckt wieder in seinem Auftrag, nicht frei; beide Zeilen bleiben."""
+    order, found, (p, q) = _new(db, staff)
+    _do(db, staff, order, p, 1)
+    pieces.scrap(db, staff, p, "Ausschuss")
+    with pytest.raises(Invalid):
+        pieces.restore(db, staff, p, "  ")
+    pieces.restore(db, staff, p, "falsches Stück angetippt")
+    assert pieces.seen(db, p).state == "in_order" and steps.load(db, order).prog.state[(p.id, 2)] == "next"
+    assert [m.kind for m in db.query(PieceMark).filter_by(piece_id=p.id).order_by(PieceMark.id)] == ["scrapped", "restored"]
+    with pytest.raises(Conflict):
+        pieces.restore(db, staff, p, "noch einmal")
+    _do(db, staff, order, p, 2)
+    finish.finish(db, staff, order, p.object_id, "stock", scanned=True)
+    assert _free(db, found) == 1
+    # Und es lässt sich wieder verschrotten.
+    pieces.scrap(db, staff, p, "jetzt wirklich")
+    assert pieces.seen(db, p).state == "scrapped" and _free(db, found) == 0
+    pieces.restore(db, staff, p, "doch nicht")
+    assert pieces.seen(db, p).state == "free"                # es lag im Lager, in keinem Auftrag
+
+
+def test_a_block_holds_again_after_restoring(db, staff):
+    p, = _found(db, staff, _article(db, staff))
+    pieces.block(db, staff, p, "Riss")
+    pieces.scrap(db, staff, p, "Riss")
+    pieces.restore(db, staff, p, "Verwechselt")
+    assert pieces.seen(db, p).state == "blocked" and pieces.mark_reason(db, p) == "Riss"
+
+
+def test_never_was_can_be_taken_back_too(db, staff):
+    order, _, (p, q) = _new(db, staff)
+    _loose(db, staff, order, p, reason="zu viel")
+    pieces.restore(db, staff, p, "es braucht doch zwei")
+    assert pieces.seen(db, p).state == "in_order"
+
+
+def _scrapped_by_two(db, staff):
+    boss = _checker(db, staff)
+    p, = _found(db, staff, _article(db, staff))
+    doc = pieces.scrap_paper(db, staff, p, "Rost")
+    signing.ask(db, doc, [boss.object_id])
+    signing.sign(db, doc, boss.object_id, _png())
+    pieces.scrap(db, staff, p, "Rost")
+    return boss, p
+
+
+def test_t12_what_took_two_to_scrap_takes_the_second_to_restore(db, staff):
+    boss, p = _scrapped_by_two(db, staff)
+    seen = route.view(db, p, staff)
+    assert not seen.may_restore and boss.display_name in seen.restore_problem
+    with pytest.raises(Conflict) as e:
+        pieces.restore(db, staff, p, "Versehen")
+    assert e.value.code == "restore"
+    assert route.view(db, p, boss).may_restore
+    pieces.restore(db, boss, p, "falsches Stück")
+    assert pieces.seen(db, p).state == "free"
+    # Der alte Auftrag ist verbraucht: noch einmal verschrotten braucht wieder die zweite Person.
+    with pytest.raises(Conflict):
+        pieces.scrap(db, staff, p, "Rost")
+    assert route.view(db, p, staff).may_paper
+
+
+def test_the_database_keeps_scrapped_final_except_for_restored(db, staff):
+    p, = _found(db, staff, _article(db, staff))
+    for kind, scrapped in (("restored", False), ("blocked", True)):
+        if scrapped:
+            pieces.scrap(db, staff, p, "Rost")
+        with pytest.raises(DBAPIError):
+            with db.begin_nested():
+                db.add(PieceMark(piece_id=p.id, kind=kind, reason="x"))
+                db.flush()
+    with pytest.raises(DBAPIError):
+        with db.begin_nested():
+            db.add(PieceMove(piece_id=p.id, holder_object_id=staff.object_id))
+            db.flush()
+
+
+def test_a_restored_machine_is_in_the_books_again_across_a_closed_month(db, staff):
+    """Verschrottet und festgeschrieben im Januar: der Februar bucht den Buchwert zurück – gebucht ist zusammen, was
+    ohne den Vertipper gebucht wäre."""
+    from tests.test_ausgaben import _home
+    home = _home(db)
+    press = _article(db, staff, "Presse", asset=True)
+    p, twin = _found(db, staff, press, 2)
+    for x in (p, twin):
+        assets.enter(db, staff, x, {"asset_class": "machine", "day": date(2027, 1, 1), "value": "48000"})
+    pieces.scrap(db, staff, p, "Ausschuss")
+    assert assets.read(db, [p])[p.id].end is not None
+    periods.close(db, staff, home, date(2027, 1, 31))
+
+    def booked(x):
+        rows = db.query(AssetBooking).filter_by(piece_id=x.id).all()
+        return sum((r.depreciation for r in rows), D(0)), sum((r.retired for r in rows), D(0))
+    assert booked(p)[1] > 0 and booked(twin)[1] == 0
+    pieces.restore(db, staff, p, "falsche Maschine")
+    assert assets.read(db, [p])[p.id].end is None
+    periods.close(db, staff, home, date(2027, 2, 28))
+    assert booked(p) == booked(twin) and booked(twin)[0] > 0
+
+
+# ── 2. 18 von 20 ────────────────────────────────────────────────────────────────────────────────────
+
+def _eighteen(db, staff):
+    order, found, made = _new(db, staff, 20, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="20", price="80.00", unit="Stk"))
+    beleg.set_ownership(db, order.object_id, "party")
+    for p in made[:18]:
+        _do(db, staff, order, p, 1, 2)
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+        finish.assign(db, staff, order, ware.id, p.object_id)
+    return order, ware, made
+
+
+def test_t7_a_position_never_bills_more_than_went_out_good(db, staff):
+    order, ware, made = _eighteen(db, staff)
+    assert beleg.view(db, order.object_id, staff)["lines"][0]["short"] is None      # zwei sind noch in Arbeit
+    for p in made[18:]:
+        pieces.scrap(db, staff, p, "Riss")
+    voucher = beleg.voucher_of(db, order)
+    said = finish.halt_problem(db, order, voucher)
+    assert "zählt 20 Stk, zugeordnet sind 18 Stk" in said and "nachliefern" in said and "«Nur Geliefertes verrechnen»" in said
+    assert invoices.issue_problem(db, order, voucher, DAY) == said
+    assert beleg.view(db, order.object_id, staff)["lines"][0]["short"] == "18 Stk"
+
+
+def test_delivering_the_rest_or_billing_the_delivered_lifts_the_halt(db, staff):
+    order, ware, made = _eighteen(db, staff)
+    with pytest.raises(Conflict) as e:                       # solange etwas in Arbeit ist, wird nichts gekürzt
+        finish.bill_delivered(db, staff, order, ware.id, "zwei fehlen")
+    assert "nicht abgeschlossen" in e.value.detail
+    for p in made[18:]:
+        pieces.scrap(db, staff, p, "Riss")
+    extra, = _found(db, staff, articles.get(db, made[0].article_object_id))
+    pieces.grip(db, staff, order, extra)
+    _do(db, staff, order, extra, 1, 2)
+    finish.finish(db, staff, order, extra.object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, extra.object_id)
+    voucher = beleg.voucher_of(db, order)
+    assert "19 Stk" in finish.halt_problem(db, order, voucher)
+    with pytest.raises(Invalid):
+        finish.bill_delivered(db, staff, order, ware.id, " ")
+    finish.bill_delivered(db, staff, order, ware.id, "eines hatte einen Riss")
+    assert ware.quantity == 19 and finish.halt_problem(db, order, voucher) is None
+    said = db.query(OrderDeviation).filter_by(order_id=order.id, kind="other").one().reason
+    assert said == "Position 1: 19 Stk statt 20 Stk geliefert und verrechnet. eines hatte einen Riss"
+    with pytest.raises(Conflict):
+        finish.bill_delivered(db, staff, order, ware.id, "noch einmal")
+
+
+def test_billing_the_delivered_also_works_after_the_acceptance(db, staff):
+    order, _, made = _new(db, staff, 2, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="2", price="80.00", unit="Stk"))
+    beleg.set_ownership(db, order.object_id, "party")
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    _do(db, staff, order, made[0], 1, 2)
+    finish.finish(db, staff, order, made[0].object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, made[0].object_id)
+    pieces.scrap(db, staff, made[1], "Riss")
+    voucher = beleg.voucher_of(db, order)
+    assert "zählt 2 Stk" in invoices.issue_problem(db, order, voucher, DAY)
+    finish.bill_delivered(db, staff, order, ware.id, "der Kunde nimmt eines")
+    assert invoices.issue_problem(db, order, voucher, DAY) is None and offers.acceptance_of(db, voucher) is not None
+
+
+def test_another_unit_or_no_piece_never_halts(db, staff):
+    """Pauschal verkauft oder nichts zugeordnet: das ERP weiss es nicht und hält nicht an."""
+    order, _, (p,) = _new(db, staff, 1, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Gewicht", quantity="12", price="8.00", unit="kg"))
+    beleg.add_line(db, order.object_id, line(quantity="5"))
+    _do(db, staff, order, p, 1, 2)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, p.object_id)
+    assert finish.halt_problem(db, order, beleg.voucher_of(db, order)) is None
+
+
+# ── 3. Nacharbeit ───────────────────────────────────────────────────────────────────────────────────
+
+def _with_material(db, staff):
+    plate = _article(db, staff, "Blech")
+    stock_, = _found(db, staff, plate, content="100")
+    order = make_order(db, staff, content=_flow(checks=[SEAM], womit=[{"article": plate.object_id, "quantity": "4"}]))
+    found = _article(db, staff)
+    p, = orders.make(db, staff, order, found.object_id, 1)
+    take = UseIn(use=0, pieces=[stock_.object_id], scanned=True)
+    _do(db, staff, order, p, 1, good=False, used=[take])
+    assert pieces.seen(db, stock_).rest == 96
+    return order, p, stock_, take
+
+
+def test_rework_takes_no_material_a_second_time(db, staff):
+    order, p, plate, _ = _with_material(db, staff)
+    plan = steps.view(db, staff, order).steps[0].uses[0]
+    assert plan.line == "" and not plan.missing
+    _do(db, staff, order, p, 1, good=True)
+    assert pieces.seen(db, plate).rest == 96
+    assert [u.quantity for u in uses.live(db, [order.id])[order.id]] == [4]
+
+
+def test_rework_takes_only_what_is_added(db, staff):
+    order, p, plate, take = _with_material(db, staff)
+    with pytest.raises(Invalid) as e:
+        _do(db, staff, order, p, 1, good=True, used=[take])
+    assert e.value.field == "uses.0.quantity" and "schon verbaut" in e.value.detail
+    with pytest.raises(Invalid) as e:                        # eine Menge ohne Stück: aus welchem?
+        _do(db, staff, order, p, 1, good=True, used=[UseIn(use=0, quantity="1.5")])
+    assert e.value.field == "uses.0.pieces"
+    _do(db, staff, order, p, 1, good=True, used=[take.model_copy(update={"quantity": "1.5"})])
+    assert pieces.seen(db, plate).rest == D("94.5")
+
+
+def test_the_first_time_the_amount_stands_in_the_template(db, staff):
+    plate = _article(db, staff, "Blech")
+    src, = _found(db, staff, plate, content="100")
+    order = make_order(db, staff, content=_flow(womit=[{"article": plate.object_id, "quantity": "4"}]))
+    p, = orders.make(db, staff, order, _article(db, staff).object_id, 1)
+    with pytest.raises(Invalid) as e:
+        _do(db, staff, order, p, 1, used=[UseIn(use=0, pieces=[src.object_id], scanned=True, quantity="1")])
+    assert e.value.field == "uses.0.quantity"
+    with pytest.raises(Invalid):                             # und Material bleibt beim ersten Mal Pflicht
+        _do(db, staff, order, p, 1)
+
+
+# ── 4. 97 gut, 3 nicht ──────────────────────────────────────────────────────────────────────────────
+
+def _lot(db, staff, check=STOP, **kw):
+    found = _article(db, staff, "Bolzen", trace="lot")
+    order = make_order(db, staff, content=_flow("existing", checks=[check], **kw))
+    cert = _certificate(db, staff)
+    box, = pieces.receive(db, staff, found, pieces.Incoming(origin="supplier", content="100", lot="L-7",
+                                                            party=party(db, "Lieferant").object_id, certificate=cert.object_id))
+    pieces.grip(db, staff, order, box)
+    return order, found, box, cert
+
+
+def _certificate(db, staff):
+    doc, _ = documents.file(db, raw=b"%PDF-1.4 zeugnis", filename="z.pdf", mime="application/pdf", art="Zeugnis", name="3.1",
+                            source="file", refs=[], actor=staff)
+    return doc
+
+
+def test_a_lot_in_a_running_order_splits_into_good_and_bad(db, staff):
+    """100 geprüft, 3 nicht gut: 3 abteilen, am Rest berichtigen – 97 gehen weiter, 3 bleiben gesperrt."""
+    order, found, box, cert = _lot(db, staff)
+    _do(db, staff, order, box, 1, good=False)
+    assert pieces.seen(db, box).state == "blocked"
+    bad = pieces.split(db, staff, box, "3")
+    assert (bad.lot, bad.party_object_id) == ("L-7", box.party_object_id)
+    assert documents.field_document(db, bad.object_id, pieces.CERTIFICATE_FIELD).id == cert.id
+    assert pieces.seen(db, bad).state == "blocked" and steps.load(db, order).prog.state[(bad.id, 1)] == "blocked"
+    [answer] = [a for a in steps.load(db, order).answers if a.fact_id in steps.load(db, order).prog.passes[(box.id, 1)]]
+    checking.correct(db, staff, order, answer.id, AnswerIn(point=0, values=[True]), "nur 3 waren schlecht, sie sind abgeteilt")
+    assert pieces.seen(db, box).state == "in_order" and pieces.seen(db, bad).state == "blocked"
+    _do(db, staff, order, box, 2)
+    finish.finish(db, staff, order, box.object_id, "stock", scanned=True)
+    finish.finish(db, staff, order, bad.object_id, "stay", scanned=True)
+    assert _free(db, found) == 97 and _state(db, order) == "Abgeschlossen"
+
+
+def test_split_before_the_check_judges_each_for_itself(db, staff):
+    order, _, box, _ = _lot(db, staff, check=SEAM)
+    bad = pieces.split(db, staff, box, "3")
+    _do(db, staff, order, box, 1, good=True)
+    _do(db, staff, order, bad, 1, good=False)
+    state = steps.load(db, order).prog.state
+    assert (state[(box.id, 1)], state[(bad.id, 1)]) == ("done", "rework")
+    assert steps.load(db, order).prog.doers[(bad.id, 1)] == {staff.id}
+
+
+def test_the_part_was_done_by_who_did_the_whole(db, staff):
+    """Die zweite Prüfung am Teil macht nie, wer das Ganze machte – auch nicht über das Abteilen."""
+    order, _, box, _ = _lot(db, staff, check={**SEAM, "by": "other"})
+    _do(db, staff, order, box, 1)
+    lea = new_person(db, "employee", first_name="Lea", last_name="Muster")
+    lea.competences = ["Bauen"]
+    part = pieces.split(db, lea, box, "3")
+    got = steps.load(db, order)
+    assert got.prog.state[(part.id, 1)] == "check" and got.prog.doers[(part.id, 1)] == {staff.id}
+    with pytest.raises(Rejected):
+        checking.second(db, staff, order, 1, part.object_id, [AnswerIn(point=0, values=[True])])
+    checking.second(db, lea, order, 1, part.object_id, [AnswerIn(point=0, values=[True])])
+
+
+def test_a_begun_part_is_not_let_go_either(db, staff):
+    order, _, box, _ = _lot(db, staff)
+    _do(db, staff, order, box, 1, good=True)
+    part = pieces.split(db, staff, box, "3")
+    with pytest.raises(Conflict):
+        _loose(db, staff, order, part)
+
+
+def test_ninety_seven_are_delivered_and_billed_as_ninety_seven(db, staff):
+    order, _, box, _ = _lot(db, staff, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Bolzen", quantity="97", price="2.00", unit="Stk"))
+    beleg.set_ownership(db, order.object_id, "party")
+    _do(db, staff, order, box, 1, good=True)
+    _do(db, staff, order, box, 2)
+    part = pieces.split(db, staff, box, "3")
+    pieces.scrap(db, staff, part, "krumm")
+    finish.finish(db, staff, order, box.object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, box.object_id)
+    assert finish.halt_problem(db, order, beleg.voucher_of(db, order)) is None
+
+
+def test_a_part_of_a_customers_piece_stays_his(db, staff):
+    found, kunde = _article(db, staff, "Rohling"), party(db, "Kunde")
+    order = make_order(db, staff, content=_flow("existing"), customer=kunde)
+    box, = pieces.receive(db, staff, found, pieces.Incoming(origin="customer", content="10", party=kunde.object_id))
+    pieces.grip(db, staff, order, box)
+    part = pieces.split(db, staff, box, "2")
+    assert not pieces.ours(db, [part])[part.id] and pieces.costs(db, [part])[part.id] is None
+    pieces.let_go(db, staff, order, part)
+    assert _free(db, found) == 0
+
+
+def test_a_made_part_costs_nothing_extra_and_a_wrong_split_goes_back(db, staff):
+    lot = _article(db, staff, "Stange", unit="m")
+    make = make_order(db, staff, content=_flow(good="customer"))
+    [bar] = orders.make(db, staff, make, lot.object_id, 1)
+    assert pieces.may_split(pieces.seen(db, bar))
+    part = pieces.split(db, staff, bar, "0.25")
+    assert pieces.left_whole(db, [bar])[bar.id] == D("0.75")
+    _loose(db, staff, make, part, reason="falsch geteilt")
+    assert pieces.left_whole(db, [bar])[bar.id] == 1 and pieces.seen(db, bar).rest == 1
+    assert not route.view(db, part, staff).may_restore
+    part = pieces.split(db, staff, bar, "0.25")
+    for x in (bar, part):
+        _do(db, staff, make, x, 1, 2)
+        finish.finish(db, staff, make, x.object_id, "customer", scanned=True)
+    assert costing._material(db, make, {make.id}) == (D(0), [])
+
+
+def test_nothing_is_split_off_what_is_built_in_or_gone(db, staff):
+    order, _, box, _ = _lot(db, staff)
+    pieces.scrap(db, staff, box, "weg")
+    with pytest.raises(Conflict):
+        pieces.split(db, staff, box, "3")

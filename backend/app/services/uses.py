@@ -95,8 +95,8 @@ def _source_problem(s: pieces.Seen, order: Order, article: int, asset: bool) -> 
     if s.facts.asset != asset:
         return (f"Das Stück {nr} ist ein Betriebsmittel – es wird belegt, nie verbraucht." if s.facts.asset
                 else f"Das Stück {nr} ist Material, kein Betriebsmittel.")
-    if s.state in ("scrapped", "blocked", "used"):
-        return f"Das Stück {nr} ist {dp.STATES[s.state]}."
+    if s.state in (*dp.GONE, "blocked", "used"):
+        return f"Das Stück {nr}: {dp.STATES[s.state]}." if s.state == "void" else f"Das Stück {nr} ist {dp.STATES[s.state]}."
     if asset:
         return None if dp.owned_by_us(s.piece.origin, s.facts.sold) else f"Das Stück {nr} gehört nicht uns."
     mine = s.order is not None and s.order.order_id == order.id
@@ -147,9 +147,27 @@ def _given(raw: Optional[list[Any]], count: int) -> dict[int, Any]:
     return out
 
 
+def _need(use: dict[str, Any], g: Any, rework: bool, at: str, label: str) -> Decimal:
+    """Wie viel dieses Mal genommen wird: beim ersten Mal die Menge der Vorlage, bei Nacharbeit die angegebene."""
+    from ..domain.number import decimal as parse_decimal
+    given = str(g.quantity or "").strip()
+    if not rework:
+        if given:
+            raise Invalid(f"{label}: Die Menge steht in der Vorlage. Eine eigene gibt es nur bei Nacharbeit.", field=f"{at}.quantity")
+        return Decimal(use["quantity"])
+    try:
+        amount = parse_decimal(given)
+    except ValueError as exc:
+        raise Invalid(str(exc), field=f"{at}.quantity") from exc
+    if amount is None or amount <= 0 or amount != amount.quantize(Decimal("0.001")):
+        raise Invalid(f"{label}: Das Material vom ersten Mal ist schon verbaut. Wie viel kam jetzt dazu?", field=f"{at}.quantity")
+    return amount
+
+
 def prepare(db: Session, order: Order, step: dict[str, Any], unit: Optional[Piece],
-            raw: Optional[list[Any]]) -> list[StepUse]:
-    """►►► **Die Entnahmen eines «erledigt» prüfen** – noch nichts gespeichert (R11, R18, R39). ◄◄◄"""
+            raw: Optional[list[Any]], rework: bool = False) -> list[StepUse]:
+    """►►► **Die Entnahmen eines «erledigt» prüfen** – noch nichts gespeichert (R11, R18, R39). ◄◄◄ Bei Nacharbeit (R32)
+    steckt das Material schon darin: genommen wird nur, was jemand zusätzlich angibt; ein Betriebsmittel wird wieder belegt."""
     planned = step.get("uses") or []
     given = _given(raw, len(planned))
     found = kinds(db, {u["article"] for u in planned})
@@ -161,6 +179,8 @@ def prepare(db: Session, order: Order, step: dict[str, Any], unit: Optional[Piec
             raise Invalid(f"{label}: den Artikel {objects.obj_nr(use['article'])} gibt es nicht mehr gültig.",
                           field=at)
         g = given.get(j)
+        if rework and not kind.asset and (g is None or not g.pieces and not str(g.quantity or "").strip()):
+            continue
         if g is None or not g.pieces:
             raise Invalid(f"{label} «{kind.name}»: welches Stück? Bitte scannen.", field=f"{at}.pieces")
         reason = (g.reason or "").strip() or None
@@ -176,12 +196,15 @@ def prepare(db: Session, order: Order, step: dict[str, Any], unit: Optional[Piec
                 raise Invalid(f"{label}: {why}", field=f"{at}.pieces")
         common = dict(order_id=order.id, use=j, scanned=bool(g.scanned), reason=reason)
         if kind.asset:
+            if str(g.quantity or "").strip():
+                raise Invalid(f"{label} «{kind.name}»: Ein Betriebsmittel wird belegt, nicht verbraucht. Es hat keine Menge.",
+                              field=f"{at}.quantity")
             if len(rows) != 1:
                 raise Invalid(f"{label} «{kind.name}»: genau ein Stück wird belegt.", field=f"{at}.pieces")
             out.append(StepUse(piece_id=rows[0].id, quantity=None, **common))
             continue
         out += [StepUse(piece_id=pid, quantity=q, **common)
-                for pid, q in _take(db, order, j, kind, Decimal(use["quantity"]), rows, seen)]
+                for pid, q in _take(db, order, j, kind, _need(use, g, rework, at, f"{label} «{kind.name}»"), rows, seen)]
     return out
 
 
@@ -421,14 +444,14 @@ def assets_of(db: Session, article: int) -> list[pieces.Seen]:
     """Die Stücke eines Betriebsmittels, die belegt werden können – unsere, nicht gesperrt oder verschrottet."""
     rows = db.query(Piece).filter(Piece.article_object_id == article).order_by(Piece.id).all()
     seen = pieces.facts_of(db, rows)
-    return [seen[p.id] for p in rows if seen[p.id].facts.asset and seen[p.id].state not in ("scrapped", "blocked")
+    return [seen[p.id] for p in rows if seen[p.id].facts.asset and seen[p.id].state not in (*dp.GONE, "blocked")
             and dp.owned_by_us(p.origin, seen[p.id].facts.sold)]
 
 
-def plans(db: Session, order: Order, step: dict[str, Any], todo: int) -> list[Any]:
+def plans(db: Session, order: Order, step: dict[str, Any], todo: int, needs: int) -> list[Any]:
     """►► **«Womit» am Schritt** – je Eintrag die Menge je Stück, die Zeile «gebraucht | frei | fehlt» (R39) für die
-    ``todo`` Einheiten, an denen der Schritt noch zu machen ist, und die Stücke, die der Server für die nächste
-    vorschlägt (R40). Ist nichts mehr zu tun, wird nichts gesucht und keine Zeile gesagt. ◄◄"""
+    ``needs`` Einheiten, die ihr Material noch nicht haben (Nacharbeit hat es), und die Stücke, die der Server für die nächste
+    vorschlägt (R40). Ist nichts mehr zu tun (``todo``), wird nichts gesucht und keine Zeile gesagt. ◄◄"""
     from ..schemas.step import SourceOut, UsePlanOut
     planned = step.get("uses") or []
     found = kinds(db, {u["article"] for u in planned})
@@ -447,8 +470,8 @@ def plans(db: Session, order: Order, step: dict[str, Any], todo: int) -> list[An
         need = Decimal(u["quantity"])
         free = sum((s.rest for s in pool), Decimal(0))
         out.append(UsePlanOut(j=j, article=u["article"], name=kind.name, unit=kind.unit, asset=False, quantity=need,
-                              free=free, line=du.need_line(need * todo, free, kind.unit) if todo else "",
-                              missing=free < need * todo,
+                              free=free, line=du.need_line(need * needs, free, kind.unit) if needs else "",
+                              missing=free < need * needs,
                               suggest=[SourceOut(object_id=s.piece.object_id, rest=s.rest, lot=s.piece.lot,
                                                  where=names.get(s.holder)) for s in suggest(pool, need)]))
     return out

@@ -134,7 +134,7 @@ def _open(got: steps.Loaded) -> dict[int, Decimal]:
         for use in step.get("uses") or []:
             if use.get("quantity") is None or n in got.prog.skipped:
                 continue
-            left = len(got.prog.todo(n))
+            left = len(got.prog.needs(n))
             out[use["article"]] += Decimal(str(use["quantity"])) * left
     return dict(out)
 

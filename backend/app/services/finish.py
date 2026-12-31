@@ -30,11 +30,12 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..domain import competences, gates, policy
 from ..domain import finish as dfin
+from ..domain import piece as dp
 from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.task_order import Timing
-from ..models import (Article, Order, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
+from ..models import (Article, Order, OrderDeviation, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
                       VoucherLinePiece, WebOrder)
 from . import objects, pieces, record_labels, tasks
 
@@ -401,7 +402,7 @@ def _return_state(db: Session, found: Piece) -> tuple[Optional[OrderFinish], Opt
     may_undo = order is not None and placed is None and undo_problem(db, order, last) is None \
         and money.cancellation_of(db, money.voucher_of(db, order)) is None
     return last, dfin.return_problem(
-        word=objects.obj_nr(found.object_id), scrapped=seen.state == "scrapped",
+        word=objects.obj_nr(found.object_id), scrapped=seen.state in dp.GONE,
         running=objects.obj_nr(running) if (running := pieces.running_order(db, found.object_id)) else None,
         ours=pieces.ours(db, [found])[found.id], delivered=last is not None,
         rented=found.id in loops.rented(db, [found]),
@@ -468,7 +469,7 @@ def line_pieces(db: Session, line_ids: Iterable[int]) -> dict[int, list[Piece]]:
 
 def _amount(db: Session, line: VoucherLine, found: Piece) -> Decimal:
     """Was ein Stück von der Menge der Position braucht: in derselben Einheit sein Inhalt, sonst eins."""
-    return Decimal(found.content) if pieces._unit(db, found) == line.unit else Decimal(1)
+    return pieces.left_whole(db, [found])[found.id] if pieces._unit(db, found) == line.unit else Decimal(1)
 
 
 def _where(db: Session, line: VoucherLine, voucher: Voucher) -> str:
@@ -567,8 +568,18 @@ def sample_hint(db: Session, order: Order, voucher: Optional[Voucher], rows: lis
 
 
 def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
-    """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; und geht
-    das Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position. ◄◄"""
+    """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; geht das
+    Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position; und keine Position zählt mehr, als gut
+    geliefert ist (``short_lines``). ◄◄"""
+    why = _open_piece(db, order, voucher)
+    if why is not None:
+        return why
+    short = next(iter(short_lines(db, voucher)), None)
+    return None if short is None else dfin.short_problem(short[0].pos, short[0].quantity, short[1], short[0].unit)
+
+
+def _open_piece(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """Das erste Stück, das noch nicht abgeschlossen oder keiner Position zugeordnet ist – als Satz."""
     from . import steps
     got = steps.load(db, order)
     if not applies(content_of(got)):
@@ -583,6 +594,55 @@ def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
             return (f"Das Stück {objects.obj_nr(left[0].object_id)} ist geliefert und geht an die Partei – es steht "
                     "auf keiner Position.")
     return None
+
+
+def short_lines(db: Session, voucher: Optional[Voucher]) -> list[tuple[VoucherLine, Decimal]]:
+    """►► **Die Positionen, die mehr zählen, als gut geliefert ist** – (Position, gelieferte Menge). ◄◄ Nur, wo Stücke
+    zugeordnet sind und beide in derselben Einheit zählen: sonst weiss es das ERP nicht."""
+    from . import money
+    if voucher is None:
+        return []
+    rows = money.lines_of(db, voucher)
+    held = line_pieces(db, [ln.id for ln in rows])
+    out = []
+    for ln in rows:
+        if not held[ln.id] or any(pieces._unit(db, p) != ln.unit for p in held[ln.id]):
+            continue
+        there = sum((_amount(db, ln, p) for p in held[ln.id]), Decimal(0))
+        if there < ln.quantity:
+            out.append((ln, there))
+    return out
+
+
+def short_of(db: Session, order: Order, voucher: Optional[Voucher]) -> dict[int, Decimal]:
+    """Die Positionen, die sich jetzt auf das Gelieferte kürzen lassen (``voucher_lines.id`` → gelieferte Menge)."""
+    short = {ln.id: q for ln, q in short_lines(db, voucher)}
+    return short if short and _open_piece(db, order, voucher) is None else {}
+
+
+def bill_delivered(db: Session, actor: UserProfile, order: Order, line_id: int, reason: Any) -> VoucherLine:
+    """►►► **«Nur das Gelieferte verrechnen»** ◄◄◄ – die Position zählt danach, was gut geliefert ist (18 statt 20): weniger als
+    zugesagt geht mit Grund, mehr nie. Der Grund steht als Abweichung am Auftrag. Bis zur Schlussrechnung."""
+    from . import money
+    policy.require(actor, "money.issue")
+    text = _reason(reason)
+    if text is None:
+        raise Invalid("Warum wird weniger geliefert? Ein Satz genügt.", field="reason")
+    money.lock(db, order)
+    voucher, line = money._line(db, order, line_id)
+    money.assert_not_cancelled(db, order, voucher)
+    if money.issued(db, voucher):
+        raise Conflict("Die Schlussrechnung ist gestellt – korrigiert wird mit einer Gutschrift.", code="issued")
+    there = short_of(db, order, voucher).get(line.id)
+    if there is None:
+        raise Conflict(_open_piece(db, order, voucher) or f"Position {line.pos}: Alles ist geliefert, oder noch nichts zugeordnet. "
+                       "Hier gibt es nichts zu kürzen.", code="short")
+    db.add(OrderDeviation(order_id=order.id, kind="other", money=False, created_by=actor.id,
+                          reason=f"Position {line.pos}: {dfin.counted(there, line.unit)} statt "
+                                 f"{dfin.counted(line.quantity, line.unit)} geliefert und verrechnet. {text}"))
+    line.quantity = there
+    db.flush()
+    return line
 
 
 # ─── Die Aufgabe ────────────────────────────────────────────────────────────────────────────────────

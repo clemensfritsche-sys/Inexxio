@@ -87,6 +87,15 @@ class ReasonIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500, description="Der Grund (Pflicht).")
 
 
+class LetGoIn(BaseModel):
+    """Ein Stück aus dem Auftrag nehmen: falsch gegriffen, oder zu viel angelegt («gab es nie»)."""
+    reason: Optional[str] = Field(None, max_length=500, description=(
+        "Pflicht, wenn das Stück in diesem Auftrag angelegt und nie begonnen wurde: Dann gab es dieses Stück nie. Bei einem falsch "
+        "gegriffenen leer."))
+    also: list[int] = Field([], max_length=500, description=(
+        f"{_NR}n weiterer Stücke dieses Auftrags, für die dasselbe gilt (zu viel angelegt) – alle oder keines."))
+
+
 class GripIn(BaseModel):
     piece: int = Field(description=f"{_NR} des Stücks.")
     reason: Optional[str] = Field(None, max_length=500, description=(
@@ -117,6 +126,12 @@ class PieceRow(BaseModel):
         "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10)."))
     cost: Optional[Decimal] = Field(None, description="Einstand in CHF; leer = ohne Preis.")
     created_at: datetime
+
+
+class OrderPieceRow(PieceRow):
+    """Ein Stück im Auftrag, mit dem, was «Loslassen» hier heisst."""
+    may_let_go: bool = Field(True, description="Falsch gegriffen: Loslassen macht es wieder frei. Angefangenes und Ausgebautes nicht.")
+    never_was: bool = Field(False, description="Hier angelegt und nie begonnen: Loslassen heisst «gab es nie» und braucht einen Grund.")
 
 
 class PieceHit(PieceRow):
@@ -157,7 +172,7 @@ class PieceOut(PieceRow):
     tag: str = Field(description="Was der QR auf Schild und Etikett öffnet: die Geräteseite mit Nummer und Code.")
     order: Optional[NamedRef] = Field(None, description="Der laufende Auftrag, in dem es steckt.")
     reason: Optional[str] = Field(None, description="Der Grund des Entstehens (bei «gefunden»).")
-    mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre bzw. des Verschrottens.")
+    mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre, des Verschrottens oder von «gab es nie».")
     certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
     needs_certificate: bool = False
     delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
@@ -176,6 +191,9 @@ class PieceOut(PieceRow):
         "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
     may_return: bool = Field(False, description="Verkauft und geliefert – es lässt sich zurücknehmen.")
     sold_order: Optional[NamedRef] = Field(None, description="Der Auftrag, mit dem es geliefert wurde – dort steht die Gutschrift.")
+    may_split: bool = Field(False, description="Lässt sich ein Teil abteilen – frei bei uns oder in seinem laufenden Auftrag?")
+    may_restore: bool = Field(False, description="Verschrottet oder «gab es nie» – ich darf es zurücknehmen, mit Grund.")
+    restore_problem: Optional[str] = Field(None, description="Verschrottet, aber ich nehme es nicht zurück: warum nicht, und wer es darf.")
     may_scrap: bool = False
     scrap_problem: Optional[str] = Field(None, description="Warum (noch) nicht verschrotten – Tor T12.")
     may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")

@@ -11,7 +11,7 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.finish import (ClaimOut, CompanyFinishOut, ConformityIn, FinishIn, FinishOut, FinishUndoIn, PieceIn, ProofConfirmIn,
-                              ProofRuleIn, ProofRulesIn, ProtocolIn, SignerIn)
+                              ProofRuleIn, ProofRulesIn, ProtocolIn, ShortIn, SignerIn)
 from ..schemas.money import MoneyOut
 from ..services import finish, finish_papers, money, orders, proofs, sites
 
@@ -94,6 +94,14 @@ def drop_line_piece(object_id: int, line_id: int, piece: int, db: Session = DB,
                     actor: UserProfile = Depends(require_employee)):
     """Ein Stück von einer Position nehmen – bis zur Schlussrechnung."""
     finish.remove(db, actor, orders.get(db, object_id), line_id, piece)
+    return money.view(db, object_id, actor)
+
+
+@router.post("/orders/{object_id}/lines/{line_id}/delivered", response_model=MoneyOut)
+def bill_delivered(object_id: int, line_id: int, body: ShortIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Nur das Gelieferte verrechnen: die Position zählt danach, was gut geliefert und ihr zugeordnet ist (18 statt 20) – auch
+    nach der Zusage, mit Grund, erst wenn jedes Stück abgeschlossen ist, bis zur Schlussrechnung."""
+    finish.bill_delivered(db, actor, orders.get(db, object_id), line_id, body.reason)
     return money.view(db, object_id, actor)
 
 
