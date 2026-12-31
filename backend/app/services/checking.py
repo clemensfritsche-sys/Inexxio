@@ -35,7 +35,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.words import either
 from ..models import CheckAnswer, Order, OrderDeviation, Piece, StepFact, UserProfile, Version
-from . import objects, steps, versions
+from . import deadlines, objects, steps, versions
 
 
 def by_point(answers: Optional[list[Any]]) -> dict[int, Any]:
@@ -67,9 +67,10 @@ def _document_id(db: Session, actor: UserProfile, order: Order, number: int) -> 
 
 
 def _answer(db: Session, actor: UserProfile, order: Order, check: dict[str, Any], fact: Optional[StepFact],
-            piece: Optional[Piece], a: Any, *, remote_ok: bool, label: str) -> CheckAnswer:
+            piece: Optional[Piece], a: Any, *, remote_ok: bool, label: str, had: Optional[int] = None) -> CheckAnswer:
     """Eine Antwort aus der Eingabe – geprüft, beurteilt, noch nicht gespeichert (ohne ``fact``: das «erledigt»
-    entsteht erst danach – geprüft wird vorher, nie ein halbes «erledigt»)."""
+    entsteht erst danach – geprüft wird vorher, nie ein halbes «erledigt»). Ein abgelaufenes Prüfmittel misst nicht; ``had`` = das
+    der berichtigten Antwort, damit ist schon gemessen."""
     from . import pieces
     content = _article_content(db, piece)
     need = dc.values_needed(check, content.get("trace") == "lot")
@@ -91,10 +92,12 @@ def _answer(db: Session, actor: UserProfile, order: Order, check: dict[str, Any]
             raise Invalid(why, field="answers")
         if doc_id is None:
             raise Invalid(f"{label}: am Foto geprüft – welches Foto? (``document``)", field="answers")
-    tool = pieces.get(db, a.tool).id if a.tool is not None else None
+    tool = pieces.get(db, a.tool) if a.tool is not None else None
+    if tool is not None and tool.id != had and (why := deadlines.expired_problem(db, tool.object_id)):
+        raise Invalid(f"{label}: {why}", field="answers")
     good = dc.judge(check, values) if check.get("form") in dc.MEASURED else None
     return CheckAnswer(order_id=order.id, fact_id=fact.id if fact else None, point=a.point, values=values, good=good,
-                       document_id=doc_id, image=image, remote=bool(a.remote), tool_piece_id=tool,
+                       document_id=doc_id, image=image, remote=bool(a.remote), tool_piece_id=tool.id if tool else None,
                        created_by=actor.id)
 
 
@@ -230,7 +233,7 @@ def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answe
                       step.get("who") or (), text)
     piece = db.get(Piece, fact.piece_id) if fact.piece_id else None
     row = _answer(db, actor, order, check, fact, piece, answer, remote_ok=check.get("by") == "other",
-                  label=f"«{check.get('ask')}»")
+                  label=f"«{check.get('ask')}»", had=old.tool_piece_id)
     row.corrects_id, row.reason = old.id, text
     db.add(row)
     db.flush()

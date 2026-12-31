@@ -221,6 +221,13 @@ def expired(db: Session, things: Iterable[int]) -> dict[int, dd.Paper]:
     return {p.thing: p for p in reversed(past) if (p.document, p.thing, p.until.isoformat()) not in off}
 
 
+def expired_problem(db: Session, piece: int) -> Optional[str]:
+    """►► **Warum mit diesem Stück nicht gearbeitet und nicht gemessen wird** ◄◄ – der Satz, oder ``None``: nichts ist abgelaufen."""
+    over = expired(db, [piece]).get(piece)
+    return None if over is None else (f"das Stück {objects.obj_nr(over.thing)} ist seit dem {clock.day(over.until)} abgelaufen "
+                                      f"({over.art}). Zuerst prüfen und das neue Papier am Stück ablegen.")
+
+
 def _lead(doc: Document, article: Optional[Article]) -> Optional[int]:
     """Der Vorlauf in Tagen: was am Papier steht, sonst am Artikel, sonst keiner (``dd.LEAD_DEFAULT``)."""
     return doc.lead_days if doc.lead_days is not None else article.deadline_lead_days if article else None

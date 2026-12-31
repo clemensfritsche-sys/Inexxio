@@ -671,7 +671,7 @@ HELD: list[Callable[[Session, MoneyEvent], Optional[str]]] = []
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
     Überzahlung, Rückzahlung, die Einfuhr und die Lieferantenrechnung (bezahlt erst nach ihrer Zahlung, ``_import_paid`` ·
-    ``_bill_paid``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
+    ``_bill_paid``, ``_kept``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
     stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte); eine
     Vorauszahlung nie, sobald eine «Gutschrift zur Quittung» auf sie zeigt (A2 – die Steuer der Quittung ist
     dann schon korrigiert; eine Gegenbuchung zöge sie ein zweites Mal ab)."""
@@ -697,9 +697,9 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
                 f"(Journal Nr. {done.journal_no}).")
     if event.kind == money.IMPORT:
-        return _import_paid(db, event)
+        return _import_paid(db, event) or _kept(db, event)
     if event.kind == money.SUPPLIER_INVOICE:
-        return _bill_paid(db, event)
+        return _bill_paid(db, event) or _kept(db, event)
     return next((why for held in HELD if (why := held(db, event))), None)
 
 
@@ -721,6 +721,19 @@ def _import_paid(db: Session, event: MoneyEvent) -> Optional[str]:
     return (f"Die Einfuhr (Journal Nr. {event.journal_no}) ist schon beglichen – zuerst die {word} vom "
             f"{last.doc_date:%d.%m.%Y} (Journal Nr. {last.journal_no}) gegenbuchen, dann die Einfuhr; danach beides "
             f"neu erfassen.")
+
+
+def _kept(db: Session, event: MoneyEvent) -> Optional[str]:
+    """►► **Wurde nach dieser Buchung eine Überzahlung behalten?** – der Satz, was zuerst zu tun ist, sonst ``None``. ◄◄ Das Zuviel
+    war an ihr gemessen; ohne sie bliebe es als Schuld stehen, die niemand hat."""
+    events = events_of(db, db.get(Voucher, event.voucher_id))
+    undone = undone_ids(events)
+    last = next((e for e in reversed(events) if e.kind == money.OVERPAYMENT and e.id > event.id and e.id not in undone), None)
+    if last is None:
+        return None
+    word = money.EVENT_WORDS[event.kind]
+    return (f"Nach der {word} (Journal Nr. {event.journal_no}) ist eine Überzahlung behalten – zuerst die Überzahlung vom "
+            f"{last.doc_date:%d.%m.%Y} (Journal Nr. {last.journal_no}) gegenbuchen, dann die {word}.")
 
 
 def _bill_paid(db: Session, event: MoneyEvent) -> Optional[str]:
@@ -754,7 +767,8 @@ def _bill_paid(db: Session, event: MoneyEvent) -> Optional[str]:
 def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason: str) -> MoneyEvent:
     """►►► **«Gegenbuchen»** – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung, Einfuhr oder Lieferantenrechnung aufheben:
     ihre Zeilen mit umgekehrtem Vorzeichen, Grund Pflicht, je Original genau einmal (eindeutiger
-    Index ``reverses_id``), heute gebucht (Periode wie jede Buchung). ◄◄◄"""
+    Index ``reverses_id``), heute gebucht – eine Lieferantenrechnung oder Einfuhr am Tag ihres Belegs (Periode wie jede
+    Buchung). ◄◄◄"""
     _may(actor, HAND)
     event = event_by_id(db, event_id)
     why = money.reason_problem(money.OFFSET, reason)
@@ -785,7 +799,10 @@ def _offset(db: Session, actor: Optional[UserProfile], event: MoneyEvent, reason
     rows = [{"code": ln.tax_code, "rate": f"{ln.rate:.2f}", "net": f"{-ln.net:.2f}",
              "tax": f"{-ln.tax:.2f}"} for ln in original]
     # E5b-1: die Gegenbuchung hebt genau auf – derselbe Kurs, dieselben Franken mit umgekehrtem Vorzeichen.
-    return _book(db, actor, voucher, kind=money.OFFSET, day=clock.today(), rows=rows,
+    # Eine Lieferantenrechnung oder Einfuhr geht am Tag ihres Belegs zurück: so steht die Gegenbuchung in derselben Periode, in die das
+    # neue Buchen fällt (die des Belegs, ist sie zu, die nächste offene), und Vorsteuer und Kosten zählen in keiner zweimal.
+    day = event.doc_date if event.kind in (money.SUPPLIER_INVOICE, money.IMPORT) else clock.today()
+    return _book(db, actor, voucher, kind=money.OFFSET, day=day, rows=rows,
                  method=event.method, payer=event.payer_object_id, reason=reason,
                  reverses_id=event.id, rate=fx.of_event(event),
                  chf=[(-ln.net_chf, -ln.tax_chf) for ln in original])

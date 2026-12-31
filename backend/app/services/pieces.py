@@ -376,21 +376,24 @@ def line_place(db: Session, line_id: int) -> tuple[VoucherLine, Voucher]:
     return line, db.get(Voucher, line.voucher_id)
 
 
-def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
+def costs(db: Session, pieces: list[Piece], *, lines: Optional[dict[int, int]] = None,
+          gone: Optional[frozenset[int]] = None) -> dict[int, Optional[Decimal]]:
     """►► **Der Einstand je Stück** in CHF – aus seiner Belegzeile (Netto in Franken + Anteil Bezugskosten,
-    ``expenses.landed_of``), sonst ``None`` («ohne Preis»). Je Auftrag einmal gerechnet. ◄◄"""
+    ``expenses.landed_of``), sonst ``None`` («ohne Preis»). Je Auftrag einmal gerechnet. ◄◄ An einem Stichtag (``services/inventory``):
+    ``lines`` = Stück → seine Belegzeile von damals, ``gone`` = die Rechnungen, die damals nicht zählten."""
     out: dict[int, Optional[Decimal]] = {p.id: None for p in pieces}
     landed: dict[int, dict[int, Decimal]] = {}
     units = {p.article_object_id: _unit(db, p) for p in pieces}
     for p in pieces:
         src = _root(db, p)
-        if src.voucher_line_id is None or not src.content:
+        at = (lines or {}).get(src.id, src.voucher_line_id)
+        if at is None or not src.content:
             continue
-        line, voucher = line_place(db, src.voucher_line_id)
+        line, voucher = line_place(db, at)
         # Die Position gehört vielleicht zu einem anderen Auftrag als ihre Rechnung – dort zählt sie.
         key = line.order_id or voucher.order_id or -voucher.id
         if key not in landed:
-            landed[key] = _landed(db, voucher, line.order_id or voucher.order_id)
+            landed[key] = _landed(db, voucher, line.order_id or voucher.order_id, gone)
         whole = dp.unit_cost(landed[key].get(line.id), line.quantity,
                              line.unit == units[p.article_object_id], src.content)
         # Ein Teil eines Stücks (abgeteilt, ausgebaut) trägt seinen Anteil am Einstand des Ganzen.
@@ -398,14 +401,14 @@ def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
     return out
 
 
-def _landed(db: Session, voucher: Voucher, order_id: Optional[int]) -> dict[int, Decimal]:
+def _landed(db: Session, voucher: Voucher, order_id: Optional[int], gone: Optional[frozenset[int]] = None) -> dict[int, Decimal]:
     """Der Einstand je Zeile Ware: am Auftrag mit dem Anteil an den Bezugskosten, an der Gesellschaft (eine Maschine
     ohne Auftrag, E14) das Netto in Franken."""
     from . import expenses
     if order_id is None:
-        return {ln.id: chf for _, ln, chf in expenses.priced_lines(db, [voucher])}
+        return {ln.id: chf for _, ln, chf in expenses.priced_lines(db, [voucher], gone=gone)}
     order = db.get(Order, order_id)
-    return {r["line"]: Decimal(str(r["landed"])) for r in expenses.landed_of(db, order.object_id)["rows"]}
+    return {r["line"]: Decimal(str(r["landed"])) for r in expenses.landed_of(db, order.object_id, gone=gone)["rows"]}
 
 
 def _root(db: Session, p: Piece) -> Piece:

@@ -265,6 +265,21 @@ def test_r35_remote_only_where_allowed_and_never_on_a_safety_part(db, staff, wel
 
 # ── Berichtigen (R30) ───────────────────────────────────────────────────────────────────────────────
 
+def test_an_expired_gauge_measures_nothing(db, staff, monkeypatch):
+    """Dieselbe Prüfung wie beim Belegen (R18); berichtigen lässt sich, was mit ihm gemessen ist, als es noch galt."""
+    from tests.test_e12_womit import PRESS, _article, _paper
+    gauge = pieces.receive(db, staff, _article(db, staff, PRESS, "Messschieber"), pieces.Incoming(origin="found", reason="Halle 1"))[0]
+    _paper(db, gauge, DAY, "Kalibrierung")
+    order, (a, b) = _order(db, staff, flow(), count=2)
+    steps.done(db, staff, order, 1, a.object_id, scanned=True, answers=[ok(0, True, tool=gauge.object_id)])
+    monkeypatch.setattr(clock, "today", lambda: date(2027, 3, 11))
+    with pytest.raises(Invalid) as exc:
+        steps.done(db, staff, order, 1, b.object_id, scanned=True, answers=[ok(0, True, tool=gauge.object_id)])
+    assert exc.value.field == "answers" and "seit dem 10.03.2027 abgelaufen" in exc.value.detail
+    first = steps.load(db, order).answers[0]
+    checking.correct(db, staff, order, first.id, ok(0, False, tool=gauge.object_id), "Falsch abgelesen")
+
+
 def test_r30_a_correction_is_a_new_answer_with_reason(db, staff):
     order, (a,) = _order(db, staff, flow())
     steps.done(db, staff, order, 1, a.object_id, scanned=True, answers=[ok(0, True)])

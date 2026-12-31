@@ -461,6 +461,30 @@ def test_arrivals_fill_the_oldest_order_first(db, staff, oil):  # noqa: F811
     assert leadtime.delivery(db, oil.object_id)[0] == [0] and _open(db, oil) == [("4", "5")]
 
 
+def _ago(db, sql, days, i):  # noqa: F811
+    """Eine Zeile in die Vergangenheit legen – ohne die Trigger, die sie festhalten."""
+    db.flush()
+    db.execute(text("SET LOCAL session_replication_role = replica"))
+    db.execute(text(sql), {"at": datetime.now(timezone.utc) - timedelta(days=days), "id": i})
+    db.execute(text("SET LOCAL session_replication_role = origin"))
+    db.expire_all()
+
+
+def test_a_missing_rest_does_not_spoil_every_later_delivery_time(db, staff, oil):  # noqa: F811
+    """9 von 10 geliefert, danach dreimal alles nach 5 Tagen: gelernt ist 5, offen bleibt der alte Rest – und «Kommt nicht mehr»
+    nimmt ihn heraus. Bug-Form: jede volle Lieferung füllte zuerst den Rest der Bestellung davor (105 Tage)."""
+    for days, count in ((400, 9), (300, 10), (200, 10), (100, 10)):
+        supply.ordered(db, oil.object_id, "10")
+        _ago(db, "UPDATE log SET at = :at WHERE id = :id", days, leadtime._orders_of(db, oil.object_id)[-1][0].id)
+        for p in pieces.receive(db, staff, oil, pieces.Incoming(origin="supplier", count=count, party=party(db, "L").object_id)):
+            _ago(db, "UPDATE pieces SET created_at = :at WHERE id = :id", days - 5, p.id)
+    took, [rest] = leadtime.delivery(db, oil.object_id)
+    assert took == [5, 5, 5] and (rest.quantity, rest.whole) == ("1", "10")
+    assert rest.id == leadtime._orders_of(db, oil.object_id)[0][0].id
+    supply.drop(db, oil.object_id, rest.id, "nicht mehr lieferbar")
+    assert leadtime.delivery(db, oil.object_id) == ([5, 5, 5], [])
+
+
 def test_a_rest_that_never_comes_takes_nothing_of_the_next_delivery(db, staff, oil):  # noqa: F811
     """«Kommt nicht mehr», mit Grund und im Verlauf: die nächste Lieferung gehört ganz der nächsten Bestellung."""
     _ordered(db, oil, "10")
