@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ArrowRight, Boxes, Check, ChevronDown, Clock, LockKeyhole } from 'lucide-react';
 import type { Aside, Lock, Point } from '@/lib/order-line';
 import type { TodoItem } from '@/types';
@@ -53,7 +53,9 @@ export function LinePoint({ point, start, lead, anchor, todo = [], field, childr
   lead?: boolean;
   anchor?: string; todo?: TodoItem[]; field?: string; children: (open: boolean) => ReactNode;
 }) {
-  const { ref, open, toggle } = useFold<HTMLLIElement>(start);
+  // Wer hier etwas eingibt, dem klappt der Punkt nicht zu, wenn inzwischen ein anderer dran ist.
+  const [typed, setTyped] = useState(false);
+  const { ref, open, toggle } = useFold<HTMLLIElement>(start || (typed && point.state !== 'done' && point.state !== 'gone'));
   const body = useId();
   return (
     <li ref={ref} className="erp-pt" data-kind={point.kind} data-state={point.state} data-lead={lead || undefined} data-todo={anchor} data-field={field} data-fold={open ? 'open' : 'closed'}>
@@ -70,7 +72,7 @@ export function LinePoint({ point, start, lead, anchor, todo = [], field, childr
             <ChevronDown size={16} aria-hidden className="erp-fold-chev" />
           </button>
         </div>
-        <div className="erp-pt-body" id={body} hidden={!open}>
+        <div className="erp-pt-body" id={body} hidden={!open} onInput={() => setTyped(true)}>
           {todo.length > 0 && <div><TodoChip items={todo} /></div>}
           {children(open)}
         </div>

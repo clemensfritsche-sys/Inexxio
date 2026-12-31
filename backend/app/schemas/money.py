@@ -925,6 +925,10 @@ class MoneyOut(BaseModel):
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
                                 "'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.")
+    turn: Optional[str] = Field(None, description="Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · "
+                                "'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag "
+                                "loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); "
+                                "leer = der Ablauf ist dran, oder nichts.")
     waits: Optional[str] = Field(None, description="Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem "
                                  "1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.")
     expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "

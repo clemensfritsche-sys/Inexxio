@@ -168,6 +168,36 @@ def test_waiting_is_a_date_with_a_reason_and_lets_the_task_go(db, staff, worker)
     assert _keys(db, key) == {}
 
 
+def test_waiting_lets_the_task_go_whoever_has_it(db, staff, worker):  # noqa: F811
+    """Sagt das Büro «wartet», läuft auch die Zeit der Person nicht weiter, die den Schritt genommen hat."""
+    order, _ = _order(db, staff, [], count=1)
+    tasks.take(db, worker, steps.key_of(order, 1))
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=2), reason="Wind")
+    assert db.get(TaskFocus, worker.object_id).task_key is None
+
+
+def test_waiting_keeps_the_planned_day_and_person(db, staff, worker, monkeypatch):  # noqa: F811
+    """Der Termin bleibt unter dem Warten: «Es geht weiter» bringt ihn zurück, und auch der Wartetag selbst."""
+    order, _ = _order(db, staff, [], count=1)
+    plan, wait = DAY + timedelta(days=5), DAY + timedelta(days=2)
+    planning.set_date(db, staff, order, 1, day=plan, people_nrs=[worker.object_id])
+
+    def ruling():
+        r = planning.dates_of(db, [order.id])[order.id].get(1)
+        return r and (r.day, list(r.people), r.reason)
+    planning.set_date(db, worker, order, 1, day=wait, reason="Wind")
+    assert ruling() == (wait, [worker.object_id], "Wind")
+    planning.set_date(db, worker, order, 1, day=None)
+    assert ruling() == (plan, [worker.object_id], None)
+    planning.set_date(db, worker, order, 1, day=wait, reason="Regen")
+    monkeypatch.setattr(clock, "today", lambda: wait)
+    assert ruling() == (plan, [worker.object_id], None)
+    monkeypatch.setattr(clock, "today", lambda: DAY)
+    planning.set_date(db, worker, order, 1, day=None)
+    planning.set_date(db, staff, order, 1, day=None)                      # ohne Warten entfernt es den Termin
+    assert ruling() is None
+
+
 def test_a_plain_date_keeps_the_task(db, staff, worker):  # noqa: F811
     """Gegenprobe: nur «Ich muss warten» lässt los – ein Termin nicht."""
     order, _ = _order(db, staff, [], count=1)

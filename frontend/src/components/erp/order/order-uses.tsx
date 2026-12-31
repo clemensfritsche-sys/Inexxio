@@ -142,11 +142,13 @@ export function MaterialBlock({ order, data, n }: { order: number; data: Steps; 
   const rows = data.material.filter((m) => m.step === n);
   if (!rows.length) return null;
   const open = rows.filter((m) => !m.decision && m.may_decide && m.way === 'to_customer');
+  // Dorthin springt die Aufgabe: an den ersten Schritt, an dem noch etwas zu entscheiden ist.
+  const first = Math.min(...data.material.filter((m) => !m.decision).map((m) => m.step)) === n;
   return (
-    <div data-todo="material" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
+    <div data-todo={first ? 'material' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="ix-micro" data-tip="Entnahmen, bei denen Material den Eigentümer wechselt.">Material</span>
-        <TodoAt part="material" objectId={order} />
+        {first && <TodoAt part="material" objectId={order} />}
       </div>
       {rows.map((m) => <MaterialRow key={m.id} order={order} m={m} />)}
       {open.length > 1 && (

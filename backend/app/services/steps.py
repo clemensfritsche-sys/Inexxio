@@ -777,11 +777,12 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
                  for n, step in enumerate(got.steps, start=1)]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
+    counts = piece_counts(db, [rows[i] for i in unit_ids])
     return StepsOut(
         start=tpl.start_pieces(content), may_make=orders.make_problem(db, order, got) is None,
         steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
-                             version=rows[i].version_n, trace=trace.get(i),
+                             version=rows[i].version_n, trace=trace.get(i), count=counts[i],
                              **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got), outs=_outs(db, order, got),
         facts=_facts_out(db, actor, got.steps, got.prog, order, got.facts, rows),
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
@@ -811,9 +812,11 @@ def _lost(db: Session, order: Order, got: Loaded) -> list[LostOut]:
     found = [(p, m) for p in piece_rows(db, sorted(ids)).values() if (m := pieces.mark_of(db, p)) is not None
              and m.kind in ("blocked", "scrapped")]
     who = names(db, {m.created_by for _, m in found if m.created_by})
-    undone = {f.undoes_id for f in got.facts if f.undoes_id}
-    at = {f.piece_id: f.step for f in sorted(got.facts, key=lambda f: f.id) if f.kind == "done" and f.id not in undone}
-    return [LostOut(piece=p.object_id, kind=m.kind, step=at.get(p.id), reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
+    ids = [p.id for p, _ in found]
+    prog = _progress(got.steps, ids, got.facts, got.answers, got.devs, (set(), set(ids)))
+    at = {i: next((n for n in range(1, prog.steps + 1) if prog.state[(i, n)] not in ds.PASSED), prog.steps or None) for i in ids}
+    counts = piece_counts(db, [p for p, _ in found])
+    return [LostOut(piece=p.object_id, kind=m.kind, step=at[p.id], count=counts[p.id], reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
                     by=who.get(m.created_by), at=m.created_at)
             for p, m in sorted(found, key=lambda x: x[1].id)]
 
@@ -844,6 +847,16 @@ def names(db: Session, profile_ids: set[int]) -> dict[int, str]:
 
 def piece_rows(db: Session, ids: list[int]) -> dict[int, Piece]:
     return {p.id: p for p in db.query(Piece).filter(Piece.id.in_(ids))} if ids else {}
+
+
+def piece_counts(db: Session, rows: list[Piece]) -> dict[int, int]:
+    """►► **Wie viele es sind** ◄◄ – eine Packung zu 100 Stk zählt 100, alles andere als ein Stück (eine Stange zu 6 m ist eine)."""
+    from . import pieces, versions
+    left = pieces.left_whole(db, rows)
+    units = {k: ((v.content or {}).get("unit") if (v := versions.by_n(db, *k)) is not None else None)
+             for k in {(p.article_object_id, p.version_n) for p in rows}}
+    return {p.id: int(left[p.id]) if left[p.id] >= 1 and left[p.id] == int(left[p.id])
+            and units[(p.article_object_id, p.version_n)] == "Stk" else 1 for p in rows}
 
 
 def traces(db: Session, rows: dict[int, Piece]) -> dict[int, Optional[str]]:

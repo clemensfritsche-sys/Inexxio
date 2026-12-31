@@ -141,7 +141,7 @@ def test_r32_not_good_is_rework_then_the_piece_is_blocked_t4(db, staff):
 
 
 def test_what_is_lost_stands_at_the_order_with_reason_name_and_step(db, staff):
-    """Gesperrt und verschrottet stehen am Auftrag, wo es geschah; ein zurückgenommenes Verschrotten war nie."""
+    """Gesperrt und verschrottet stehen am Auftrag, am Schritt, an dem das Stück gerade war; ein zurückgenommenes Verschrotten war nie."""
     order, (a, b, c) = _order(db, staff, flow(), count=3)
     for p in (a, b):
         steps.done(db, staff, order, 1, p.object_id, scanned=True, answers=[ok(0, True)])
@@ -150,8 +150,8 @@ def test_what_is_lost_stands_at_the_order_with_reason_name_and_step(db, staff):
     pieces.block(db, staff, a, "Riss")
     lost = {x.piece: x for x in steps.view(db, staff, order).lost}
     assert {k: (x.kind, x.step, x.reason) for k, x in lost.items()} == {
-        a.object_id: ("blocked", 1, "Riss"), b.object_id: ("scrapped", 1, "Verschnitten"),
-        c.object_id: ("scrapped", None, "Falsches Stück")}
+        a.object_id: ("blocked", 2, "Riss"), b.object_id: ("scrapped", 2, "Verschnitten"),
+        c.object_id: ("scrapped", 1, "Falsches Stück")}
     assert all(x.by == "Rita Beispiel" for x in lost.values())
     pieces.restore(db, staff, c, "Vertippt")
     assert c.object_id not in {x.piece for x in steps.view(db, staff, order).lost}

@@ -994,8 +994,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
              for k, w in kinds}
     who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
     why = invoices.issue_problem(db, order, voucher, today) or who
-    from . import credits, expenses, offers
-    return {"order": order.object_id, "company": order.company_object_id,
+    from . import credits, expenses, offers, order_next
+    out = {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS, **language_view(db, order, voucher),
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
@@ -1012,6 +1012,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             **credits.view(db, order, voucher, viewer),
             "sample_hint": finish.sample_hint(db, order, voucher, rows),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
+    out["turn"] = order_next.turn(db, order, out)
+    return out
 
 
 def _iban_why(db: Session, order: Order, voucher: Optional[Voucher], gross: Decimal) -> Optional[str]:

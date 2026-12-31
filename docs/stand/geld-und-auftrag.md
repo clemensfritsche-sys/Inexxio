@@ -15,10 +15,13 @@
   (`order/order-line`, Bausteine `flow-line`; Punkte und Sätze rein in `lib/order-line.orderLine`, Wächter `order-line.test.mjs`):
   Offerte und Ja, Anzahlung, Stücke (solange keines da ist), die Schritte, Ware hinaus bzw. Ins Lager, Rechnung, Bezahlt. Es steht nur da, was
   der Auftrag kennt: intern ohne Geldpunkt, ohne Stück ohne «Ware hinaus», der Mietmonat nur Rechnung und Bezahlt, eine Bestellung der Website mit
-  «Bezahlt» zuerst. **Nur Ansicht**: was geht und was hält, sagt der Server.
+  «Bezahlt» zuerst. **Nur Ansicht**: was geht und was hält, sagt der Server. Was jetzt dran ist, steht in `MoneyOut.turn` (`order_next.turn`,
+  dieselbe Quelle wie die Aufgaben: Offerte, Zusage, Anzahlung, Stücke, Rechnung, Zahlung, Rückzahlung, Storno); `next` nennt nur die nächste
+  Stufe, auch wenn sie noch wartet. Dieser Punkt ist «jetzt», ein Haken steht nur bei einer Tatsache, und ist der Auftrag abgeschlossen, bleibt
+  höchstens zu viel Bezahltes offen (`holds` prüft es an jedem Fall des Wächters). Der Satz im Band springt zu seinem Punkt.
 - Je Punkt ein Zeichen, der Name, eine Tatsache. Ein Tipp öffnet ihn an Ort und Stelle; offen ist beim Laden, was jetzt dran ist (rotes Zeichen). Eine
-  Aufgabe ist am geschlossenen Punkt ein roter Punkt, «Nehmen» steht darin. Das **Schloss** steht unter dem Punkt, der aufhält.
-- **Daneben**, mit Grund und Name: Nacharbeit, Ausschuss, gesperrt, allein geprüft, nicht nötig, weggelassen, anders gemacht, «Hinaus mit Grund»
+  Aufgabe ist am geschlossenen Punkt ein roter Punkt, «Nehmen» steht darin. Wer etwas eingibt, dem bleibt der Punkt offen, auch wenn inzwischen ein anderer dran ist. Das **Schloss** steht unter dem Punkt, der aufhält.
+- **Daneben**, mit Grund und Name: Nacharbeit, Ausschuss, gesperrt, nicht entschiedenes Material, allein geprüft, nicht nötig, weggelassen, anders gemacht, «Hinaus mit Grund»
   (Schluss: Abweichung mit `unchecked`; von Hand umgelagert, solange es im Auftrag war: `StepsOut.outs`), Mahnung, Gutschrift, Rückzahlung, Storno
   (`cancelled_reason`, `cancelled_by`). Bernstein, solange etwas zu tun ist, sonst grau.
 - Die Aufgaben springen an ihren Punkt (`step:<n>`, `schluss`, `stuecke`, `geld` = der Punkt mit «Als Nächstes»). **Ein roter Hauptknopf** im

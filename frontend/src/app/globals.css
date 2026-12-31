@@ -541,8 +541,10 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-gist-date { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .erp-gist-date::after { content: ''; position: absolute; inset: -12px -6px; }
 .erp-gist-date:hover { text-decoration: underline; text-underline-offset: 3px; }
-.erp-gist > p { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border-1); font: 600 16px/1.4 var(--font-body); }
-.erp-gist > p > svg { flex: none; margin-top: 3px; }
+.erp-gist-said { display: flex; width: 100%; align-items: flex-start; gap: 10px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border-1); font: 600 16px/1.4 var(--font-body); }
+.erp-gist-said > svg { flex: none; margin-top: 3px; }
+button.erp-gist-said { min-height: 44px; border-width: 1px 0 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+button.erp-gist-said:hover > span { text-decoration: underline; text-underline-offset: 3px; }
 @container (max-width: 560px) { .erp-gist dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; } .erp-gist dd { font-size: 17px; } }
 /* Womit etwas beginnt – eine Kachel, die ein Knopf ist. */
 .erp-way { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 18px; border: 0; border-radius: var(--r); background: var(--gray-50);

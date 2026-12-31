@@ -372,13 +372,16 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     ihre Zahlung (Satz mit Betrag und Nummer); bezahlt → offen. Die Anzahlung kommt erst nach der Zusage."""
     order = _order(db, staff, before="deposit", percent=30)
     v = _voucher(db, order)
+    turn = lambda: beleg.view(db, order.object_id, staff)["turn"]              # noqa: E731 – was jetzt dran ist
+    assert turn() == "offer"
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
     assert "nach der Zusage" in e.value.detail
     offers.release(db, staff, order.object_id, None)
+    assert turn() == "accept"
     _accept(db, staff, order)
     assert "noch nicht gestellt" in offers.order_lock(db, order)
-    assert beleg.view(db, order.object_id, staff)["next"] == "deposit"
+    assert beleg.view(db, order.object_id, staff)["next"] == "deposit" and turn() == "deposit"
     event, doc = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
     gross = sum(n + t for n, t in _rows(db, event).values())
     assert event.kind == "deposit" and gross == D("311.33")               # 30 % von 1037.76
@@ -387,11 +390,12 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     with pytest.raises(Invalid) as e:
         invoices.release(db, staff, order.object_id, ServiceIn())
     assert e.value.code == "gate_T2"
+    assert turn() == "pay"                    # die Rechnung wäre die nächste Stufe, dran ist die Zahlung
     _pay(db, staff, v, "300.00")
     assert "11.33" in offers.order_lock(db, order)
     _pay(db, staff, v, "11.33")
     assert offers.order_lock(db, order) is None
-    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    assert beleg.view(db, order.object_id, staff)["next"] == "invoice" and turn() == "invoice"
 
 
 def test_t2_free_work_never_waits_for_a_deposit(db, staff):

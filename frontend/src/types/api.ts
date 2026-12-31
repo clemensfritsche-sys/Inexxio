@@ -14363,9 +14363,15 @@ export interface components {
             kind: "blocked" | "scrapped" | "out";
             /**
              * Step
-             * @description Der letzte Schritt, der daran gemacht ist – leer: noch keiner.
+             * @description Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.
              */
             step?: number | null;
+            /**
+             * Count
+             * @description Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.
+             * @default 1
+             */
+            count: number;
             /**
              * Reason
              * @description Der Grund, wie er am Stück steht.
@@ -15474,6 +15480,11 @@ export interface components {
              * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.
              */
             next?: string | null;
+            /**
+             * Turn
+             * @description Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); leer = der Ablauf ist dran, oder nichts.
+             */
+            turn?: string | null;
             /**
              * Waits
              * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
@@ -17808,6 +17819,11 @@ export interface components {
             version: number;
             /** Trace */
             trace?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
             /** Release Problem */
             release_problem?: string | null;
             /**

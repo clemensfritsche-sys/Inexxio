@@ -20,7 +20,7 @@ from ..domain import planning as dp
 from ..domain import order_states, policy
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
-from ..models import Order, StepDate, TaskFocus, UserProfile
+from ..models import Order, StepDate, UserProfile
 from . import objects, people, proofs, record_labels, steps, tasks, time_book
 
 #: Der Schlüssel der Aufgabe «Fertig bis ist vorbei» – je Auftrag EINE (Büro), am Abschnitt «Termine».
@@ -30,14 +30,16 @@ WAIT_KEY = "order-due:{order}:wait"
 
 
 def dates_of(db: Session, order_ids: Iterable[int]) -> dict[int, dict[int, StepDate]]:
-    """►► Je Auftrag und Schritt der geltende Termin – der jüngste Eintrag, ohne die entfernten. Eine Abfrage. ◄◄"""
+    """►► Je Auftrag und Schritt der geltende Termin (``domain/planning.in_force``), ohne die entfernten. Eine Abfrage. ◄◄"""
     ids = list(set(order_ids))
-    out: dict[int, dict[int, StepDate]] = {i: {} for i in ids}
+    found: dict[int, dict[int, list[StepDate]]] = {i: {} for i in ids}
     if not ids:
-        return out
+        return {}
     for row in db.query(StepDate).filter(StepDate.order_id.in_(ids)).order_by(StepDate.id):
-        out[row.order_id][row.step] = row
-    return {o: {n: r for n, r in rows.items() if r.day is not None} for o, rows in out.items()}
+        found[row.order_id].setdefault(row.step, []).append(row)
+    today = clock.today()
+    ruling = {o: {n: dp.in_force(rows, today, clock.local_day) for n, rows in by.items()} for o, by in found.items()}
+    return {o: {n: r for n, r in by.items() if r is not None} for o, by in ruling.items()}
 
 
 def since_of(order: Order, n: int, natural: datetime, at: Optional[StepDate]) -> datetime:
@@ -65,7 +67,8 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
              until: Optional[date] = None, people_nrs: Optional[list[int]] = None, reason: Optional[str] = None) -> None:
     """►►► **Einen Termin setzen, ändern oder entfernen** (ohne Tag) – an einem Schritt, der noch offen ist. ◄◄◄
     Derselbe Termin noch einmal schreibt nichts. Mit ``reason`` ist es «Ich muss warten» (U136): derselbe Termin mit
-    Grund – kein Zustand, sperrt nichts; wer den Schritt genommen hat, ist ihn los, am Tag steht er wieder oben."""
+    Grund – kein Zustand, sperrt nichts; wer den Schritt genommen hat, ist ihn los, wer es auch sagt; am Tag steht er wieder
+    oben. Der geplante Termin bleibt darunter und mit ihm, wer vorgesehen ist (``in_force``)."""
     locks.xact(db, locks.STEP, order.object_id)
     rows, prog, _ = steps.state(db, order)
     if not 1 <= n <= len(rows):
@@ -78,6 +81,9 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
     if text is not None:
         dp.assert_wait(day, text, clock.today())
     current = dates_of(db, [order.id])[order.id].get(n)
+    if text is not None:
+        who = who or (list(current.people) if current is not None else [])
+        tasks.release(db, steps.key_of(order, n))
     have = (current.day, current.until, list(current.people), current.reason) if current is not None else (None, None, [], None)
     if have == (day, until, who, text):
         return
@@ -86,9 +92,6 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
                        code="done", field="day")
     db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, reason=text, created_by=actor.id))
     db.flush()
-    mine = db.get(TaskFocus, actor.object_id) if text is not None else None
-    if mine is not None and mine.task_key == steps.key_of(order, n):
-        tasks.let_go(db, actor)
 
 
 def _closed(prog: Any, n: int) -> bool:

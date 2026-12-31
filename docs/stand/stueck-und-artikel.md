@@ -249,7 +249,8 @@
 ## E14 – Termine, Fristen, Kosten
 
 - **«Ich muss warten»** (U136, Migration 300): am Schritt hinter «Geht nicht?», «Worauf?» und «Weiter am» (vorbelegt der nächste Arbeitstag,
-  `StepsOut.next_day`). Es ist der Termin mit Grund (`step_dates.reason`), kein Zustand: es sperrt nichts, lässt die Aufgabe los und schickt nichts hinaus.
+  `StepsOut.next_day`). Es ist der Termin mit Grund (`step_dates.reason`), kein Zustand: es sperrt nichts, lässt die Aufgabe los (wer sie auch hat) und
+  schickt nichts hinaus. Der geplante Termin mit seinen Namen bleibt darunter und gilt nach «Es geht weiter» wieder (`domain/planning.in_force`).
   Am Tag steht der Schritt wieder oben; liegt der Tag nach «fertig bis», bekommt das Büro sofort die Aufgabe `order-due:<Auftrag>:wait`;
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;

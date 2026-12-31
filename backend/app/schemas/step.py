@@ -375,6 +375,8 @@ class PieceUnitOut(BaseModel):
     article: int
     version: int
     trace: Optional[str] = None
+    #: Wie viele es sind: 100 bei einer Packung zu 100 Stk, sonst 1 (6 m Rohr sind eine Stange).
+    count: int = 1
     #: Gesperrt und sicherheitsrelevant: warum ich die Sperre nicht aufhebe (die zweite Person, ``piece_release``).
     release_problem: Optional[str] = None
     #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person.
@@ -385,7 +387,8 @@ class LostOut(BaseModel):
     """Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."""
     piece: int = Field(description="Die Objektnummer des Stücks.")
     kind: Literal["blocked", "scrapped", "out"] = Field(description="blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.")
-    step: Optional[int] = Field(None, description="Der letzte Schritt, der daran gemacht ist – leer: noch keiner.")
+    step: Optional[int] = Field(None, description="Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.")
+    count: int = Field(1, description="Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.")
     reason: str = Field(description="Der Grund, wie er am Stück steht.")
     by: Optional[str] = Field(None, description="Wer es war.")
     at: datetime

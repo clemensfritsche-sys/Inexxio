@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, timedelta
-from typing import Iterable, Optional
+from datetime import date, datetime, timedelta
+from typing import Any, Callable, Iterable, Optional
 
 from .errors import Invalid
 
@@ -65,6 +65,26 @@ def assert_wait(day: Optional[date], reason: str, today: date) -> None:
     why = wait_problem(day, reason, today)
     if why:
         raise Invalid(why[1], field=why[0])
+
+
+def in_force(rows: Iterable[Any], today: date, local_day: Callable[[datetime], date]) -> Optional[Any]:
+    """►►► **Welcher Eintrag eines Schritts gilt** – der Plan, oder solange er wartet, «Ich muss warten». ◄◄◄ Warten überschreibt den
+    Plan nicht: «Es geht weiter» (eine Zeile ohne Tag) beendet nur das Warten, ein neuer Termin beides; ist der Wartetag
+    da und der Plan liegt später, gilt wieder der Plan. ``rows`` der Reihe nach (append-only)."""
+    plan: Optional[Any] = None
+    wait: Optional[Any] = None
+
+    def ruling(day: date) -> Optional[Any]:
+        return plan if wait is None or (plan is not None and day >= wait.day < plan.day) else wait
+
+    for r in rows:
+        if r.reason is not None:
+            wait = r
+        elif r.day is not None:
+            plan, wait = r, None
+        else:
+            plan, wait = (plan if wait is not None and ruling(local_day(r.created_at)) is wait else None), None
+    return ruling(today)
 
 
 def monday(d: date) -> date:

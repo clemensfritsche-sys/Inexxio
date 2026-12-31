@@ -1,9 +1,9 @@
 'use client';
 
-import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { jumpToPart } from '@/lib/jump';
-import { orderLine, placeOf, type Line as OrderLineData, type Point } from '@/lib/order-line';
+import { orderLine, partOf, placeOf, type Line as OrderLineData, type Point } from '@/lib/order-line';
 import { sectionItems, TodoContext } from '@/lib/todo';
 import { dayInText } from '@/lib/when';
 import type { Order, OrderFinish, OrderMoney as Money, OrderSteps, TodoItem } from '@/types';
@@ -16,7 +16,8 @@ import { PiecesBody } from '@/components/erp/piece/order-pieces';
 import { useOrderDates } from './order-dates';
 import { Deviations, VersionProposal } from './order-deviations';
 import { FinishBody, useOrderFinish } from './order-finish';
-import { MoneyBody, ORDER_MONEY_PART, useOrderMoney } from './order-money';
+import { useMoneyForm } from './order-form';
+import { MoneyBody, useOrderMoney } from './order-money';
 import { Protocol, StepBody, useOrderSteps } from './order-steps';
 import { MaterialBlock } from './order-uses';
 
@@ -41,19 +42,21 @@ export function useOrderLine(order: Order): { facts: OrderFacts | null; error: s
  * steht daneben (`lib/order-line`, `flow-line`). Ein Tipp öffnet einen Punkt an Ort und Stelle, offen ist, was jetzt dran ist.
  * Die Aufgaben springen an ihren Punkt (`data-todo`).
  */
-export function OrderLine({ order, facts, error }: { order: Order; facts: OrderFacts | null; error: string | null }) {
+export function OrderLine({ order, facts: read, error }: { order: Order; facts: OrderFacts | null; error: string | null }) {
+  const facts = useHeldForm(read);
   const id = order.object_id;
   const todo = useContext(TodoContext).get(id);
-  const lead = facts?.line.lead ?? null;
+  const { points, lead, money } = facts?.line ?? { points: [], lead: null, money: null };
+  const now = points.find((p) => p.key === lead);
+  const part = now ? partOf(now, money) : null;
   // Ist ein Schritt mit dem eigenen «erledigt» fertig, klappt er zu und der nächste Punkt auf: die Seite geht dorthin. Was
   // jemand anderes erledigt, bewegt sie nicht.
   const from = useRef<string | null>(null);
   useEffect(() => {
     if (from.current == null || from.current === lead) return;
     from.current = null;
-    if (lead) jumpToPart(lead.startsWith('step:') ? lead : lead === 'out' ? 'schluss' : ORDER_MONEY_PART);
-  }, [lead]);
-  const { points } = facts?.line ?? { points: [] };
+    if (part) jumpToPart(part);
+  }, [lead, part]);
   const ended = !!facts?.money.cancelled;
   const passed = (p: Point | undefined) => !p || p.state === 'done' || (p.state === 'gone' && !ended);
   return (
@@ -77,6 +80,21 @@ export function OrderLine({ order, facts, error }: { order: Order; facts: OrderF
   );
 }
 
+/** **Ein offenes Formular bleibt, wo es ist**: wechselt der Geldpunkt mit «Als Nächstes», während jemand tippt (die Kundschaft sagt
+ *  online zu), stünde es sonst neu und leer am nächsten Punkt. */
+function useHeldForm(facts: OrderFacts | null): OrderFacts | null {
+  const { open, given } = useMoneyForm();
+  const typing = open?.at === 'bar';
+  // Die Offerte der KI öffnet an der Offerte, auch wenn inzwischen anderes als Nächstes käme.
+  const offer = given?.key === 'offer' && facts?.line.points.some((p) => p.key === 'offer');
+  const money = offer ? 'offer' : facts?.line.money ?? null;
+  const [held, setHeld] = useState(money);
+  if ((!typing || !facts?.line.points.some((p) => p.key === held)) && held !== money) setHeld(money);
+  const at = typing && !offer ? held : money;
+  if (!facts || at === facts.line.money) return facts;
+  return { ...facts, line: { ...facts.line, money: at } };
+}
+
 /** Ein Punkt mit dem Stück Linie davor. */
 function Stop({ order, facts, p, before, passed, items, onDone }: {
   order: Order; facts: OrderFacts; p: Point; before: Point | undefined; passed: (p: Point | undefined) => boolean; items: TodoItem[]; onDone: () => void;
@@ -85,25 +103,16 @@ function Stop({ order, facts, p, before, passed, items, onDone }: {
   return (
     <>
       <LineLink done={passed(before)} lock={before?.lock} />
-      <LinePoint point={p} start={line.lead === p.key} lead={line.lead === p.key} anchor={anchorOf(p, line)} todo={items}>
+      <LinePoint point={p} start={line.lead === p.key} lead={line.lead === p.key} anchor={partOf(p, line.money)} todo={items}>
         {(open) => <Body order={order} facts={facts} p={p} open={open} onDone={onDone} />}
       </LinePoint>
     </>
   );
 }
 
-/** Wohin die Aufgaben des Servers springen (`Task.part`). */
-function anchorOf(p: Point, line: OrderLineData): string | undefined {
-  if (p.kind === 'step') return p.key;
-  if (p.kind === 'out') return 'schluss';
-  if (p.kind === 'pieces') return 'stuecke';
-  return p.key === line.money ? ORDER_MONEY_PART : undefined;
-}
-
 /** Die Aufgaben an diesem Punkt – sein rotes Zeichen, mit «Nehmen». */
 function itemsAt(p: Point, { line }: OrderFacts, todo: Parameters<typeof sectionItems>[0]): TodoItem[] {
-  const at = anchorOf(p, line);
-  return sectionItems(todo, ...(p.kind === 'out' ? ['schluss', 'versand'] : at ? [at] : []));
+  return sectionItems(todo, partOf(p, line.money), ...(p.kind === 'out' ? ['versand'] : []));
 }
 
 /** Was in einem Punkt steckt – die bestehenden Bausteine des Auftrags. */

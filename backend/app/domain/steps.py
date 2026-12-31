@@ -49,7 +49,7 @@ DEVIATIONS = {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelass
 #: So lange nimmt, wer es eben tat, ohne Grund zurück (die Oberfläche zeigt 5 s «Rückgängig»; der Rest ist Netz).
 UNDO_SECONDS = 60
 #: Was einen Schritt hinter sich lässt (für die Reihe) – «wartet auf Prüfung» lässt weiterarbeiten (R34).
-_PASSED = (DONE, SKIPPED)
+PASSED = (DONE, SKIPPED)
 _HOLDING = ("check", "confirm")
 
 
@@ -143,13 +143,13 @@ class Progress:
     def finished(self) -> bool:
         """R44: jede Einheit durch – jeder Schritt erledigt (und geprüft) oder «nicht nötig» – oder gesperrt (R41:
         der Schluss gilt auch für gesperrte), oder abgeschlossen (E13)."""
-        return all(u in self.ended or self.blocked(u) or all(self.state[(u, n)] in _PASSED for n in range(1, self.steps + 1))
+        return all(u in self.ended or self.blocked(u) or all(self.state[(u, n)] in PASSED for n in range(1, self.steps + 1))
                    for u in self.units)
 
     def count(self) -> tuple[int, int]:
         """Wie weit – (erledigt oder nicht nötig, alle) über Einheiten × Schritte."""
         total = len(self.units) * self.steps
-        return sum(1 for v in self.state.values() if v in _PASSED), total
+        return sum(1 for v in self.state.values() if v in PASSED), total
 
 
 def live(facts: Iterable[Fact]) -> list[Fact]:
@@ -224,9 +224,9 @@ def progress(steps: list[dict[str, Any]], pieces: list[int], facts: Iterable[Fac
         reached = waiting = False
         for n in range(1, len(steps) + 1):
             base = _base(steps[n - 1], n, u, out, drops, ok)
-            if u in out.barred and base not in _PASSED:
+            if u in out.barred and base not in PASSED:
                 out.state[(u, n)], reached = ("later" if reached else "blocked"), True
-            elif base in _PASSED or base in _HOLDING:
+            elif base in PASSED or base in _HOLDING:
                 out.state[(u, n)] = base
                 waiting = waiting or base in _HOLDING
             elif base in ("rework", "blocked"):
