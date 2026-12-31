@@ -1762,6 +1762,12 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
   }
 
+  /** Wie viele Tage vor «gültig bis» das ERP erinnert – leer: der Vorlauf des Artikels, sonst 30. */
+  setLeadDays(objectId: number, days: number | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
+      { path: { object_id: objectId }, body: { lead_days: days } });
+  }
+
   /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
   setValidUntil(objectId: number, validUntil: string | null) {
     return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',

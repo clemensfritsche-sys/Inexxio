@@ -3,8 +3,8 @@
 Eine Frist ist ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma – nichts Eigenes wird
 gespeichert. Am Stück zählt je Dokumentart das Dokument, das am längsten gilt: das neue Zeugnis löst das alte ab. An
 Person und Firma zählt jedes, bis ein Mensch «Abgelöst durch …» sagt (``domain/deadline.current``). Ein Prüfprotokoll des
-ERP zählt am Stück nur, wenn es gilt (``finish_papers.standing``). Ab «gültig bis» minus Vorlauf (am Artikel einstellbar,
-sonst 30 Tage) ist sie eine Aufgabe des Büros ``deadline:<Dokument>:<Ding>``.
+ERP zählt am Stück nur, wenn es gilt (``finish_papers.standing``). Ab «gültig bis» minus Vorlauf (am Papier einstellbar,
+sonst am Artikel, sonst 30 Tage) ist sie eine Aufgabe des Büros ``deadline:<Dokument>:<Ding>``.
 
 * **«Starten»** öffnet den Entwurf eines Auftrags (Vorlage am Artikel); der Auftrag merkt sich das Dokument
   (``orders.deadline_document_id``) und die Aufgabe ruht, solange er läuft. Ist er zu Ende und kein neues Dokument da,
@@ -42,7 +42,7 @@ KEY = "deadline:{document}:{thing}"
 PROTOCOL_ART = "Prüfprotokoll"
 #: An welchen Dingen eine Frist hängen kann.
 THINGS = ("piece", "user", "organization")
-#: So weit schaut die Aufgabenliste voraus – der längste Vorlauf, den ein Artikel haben kann.
+#: So weit schaut die Aufgabenliste voraus – der längste Vorlauf, den ein Papier oder Artikel haben kann.
 AHEAD = 365
 
 
@@ -220,6 +220,11 @@ def expired(db: Session, things: Iterable[int]) -> dict[int, dd.Paper]:
     return {p.thing: p for p in reversed(past) if (p.document, p.thing, p.until.isoformat()) not in off}
 
 
+def _lead(doc: Document, article: Optional[Article]) -> Optional[int]:
+    """Der Vorlauf in Tagen: was am Papier steht, sonst am Artikel, sonst keiner (``dd.LEAD_DEFAULT``)."""
+    return doc.lead_days if doc.lead_days is not None else article.deadline_lead_days if article else None
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
     """►► **Die Aufgaben** – je Dokument und Ding eine, ab Vorlauf; ruht, solange ein Auftrag dafür läuft. ◄◄"""
     today = clock.today()
@@ -232,7 +237,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     due: list[tuple[dd.Paper, date]] = []
     for p in near:
         article = held[p.thing][1] if p.thing in held else None
-        since = dd.due_from(p.until, article.deadline_lead_days if article else None)
+        since = dd.due_from(p.until, _lead(docs[p.document], article))
         if since <= today:
             due.append((p, since))
     gone = _gone(db, [held[p.thing][0] for p, _ in due if p.thing in held])
@@ -273,7 +278,7 @@ def view(db: Session, viewer: UserProfile, thing: int) -> list[dict[str, Any]]:
     out = []
     for p in now:
         order = busy.get((p.document, p.thing))
-        since = dd.due_from(p.until, article.deadline_lead_days if article else None)
+        since = dd.due_from(p.until, _lead(docs[p.document], article))
         silent = (p.document, p.thing, p.until.isoformat()) in off
         state = ("dropped" if silent else "ended" if gone else "running" if order is not None
                  else "over" if p.until < today else "due" if since <= today else "later")

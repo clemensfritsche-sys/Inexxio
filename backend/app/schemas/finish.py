@@ -156,8 +156,10 @@ class CompanyFinishOut(BaseModel):
 
 
 class ValidUntilIn(BaseModel):
-    """«Gültig bis» eines Dokuments."""
+    """«Gültig bis» eines Dokuments und wie lange vorher daran erinnert wird – was nicht genannt ist, bleibt."""
     valid_until: Optional[date] = Field(None, description="Der letzte Tag, an dem es gilt – leer = ohne Ende.")
+    lead_days: Optional[int] = Field(None, ge=0, le=365, description=(
+        "So viele Tage vorher erinnert das ERP, 0 bis 365 – leer = der Vorlauf des Artikels, sonst 30."))
 
 
 class ClaimOut(BaseModel):

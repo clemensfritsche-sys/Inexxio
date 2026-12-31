@@ -25,7 +25,8 @@ from .base import SoftDeleteMixin, TimestampMixin
 
 class Document(Base, TimestampMixin):
     __tablename__ = "documents"
-    __table_args__ = (CheckConstraint("language IN ('de', 'fr', 'en', 'it')", name="ck_documents_language"),)
+    __table_args__ = (CheckConstraint("language IN ('de', 'fr', 'en', 'it')", name="ck_documents_language"),
+                      CheckConstraint("lead_days IS NULL OR lead_days BETWEEN 0 AND 365", name="ck_documents_lead_days"))
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     object_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True, nullable=False)
@@ -51,6 +52,8 @@ class Document(Base, TimestampMixin):
     facts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     #: E13 (R47): «gültig bis» – eine Angabe am Dokument (Zeugnis, Kalibrierschein); leer = ohne Frist.
     valid_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    #: So viele Tage vorher erinnert das ERP (Migration 299); leer = der Vorlauf des Artikels, sonst 30.
+    lead_days: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     #: Die Sprache (``domain/tongue``) – leer = Deutsch, bei einem Scan unbekannt. Gezeigt wird sie nur, wenn nicht Deutsch.
     language: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
     #: Wer freigegeben hat (``user_profiles.id``).

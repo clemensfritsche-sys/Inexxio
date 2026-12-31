@@ -2,6 +2,7 @@
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
+import { useAutosaveValue } from '@/lib/use-autosave';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Clock, Download, FileText, Languages, Link2, LockKeyhole, PenLine, ScanLine, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
@@ -264,9 +265,23 @@ function Content({ doc, todo, act, busy }: { doc: Doc; todo?: Todo | null; act: 
               info={VALID_UNTIL}
               onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
           )}
+          {doc.valid_until && <LeadField key={doc.object_id} doc={doc} act={act} />}
         </Card>
         <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
       </>} />
+  );
+}
+
+/** **Wie lange vorher das ERP erinnert** – steht am Papier selbst; leer = 30 Tage (an einem Stück der Vorlauf seines Artikels). */
+function LeadField({ doc, act }: { doc: Doc; act: Act }) {
+  const [days, setDays] = useState(doc.lead_days == null ? '' : String(doc.lead_days));
+  const { errorMsg, saveNow } = useAutosaveValue(days.trim(), async (v) => {
+    await act(() => api.setLeadDays(doc.object_id, v ? Number(v) : null));
+  });
+  return (
+    <Field name="lead_days" label="Erinnern (Tage vorher)" value={days} placeholder="30" onChange={setDays} decimals={0}
+      onEnter={() => void saveNow()} error={errorMsg || null}
+      info="0 bis 365 Tage vor «Gültig bis» wird es eine Aufgabe. Leer: 30 Tage, an einem Stück der Vorlauf seines Artikels." />
   );
 }
 

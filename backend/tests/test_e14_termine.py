@@ -192,6 +192,12 @@ def _doc(db, staff, thing, name, until, art="Police", viewers=None):  # noqa: F8
     return doc
 
 
+def _set_lead(db, staff, doc, **body):  # noqa: F811
+    from app.routers.documents import set_valid_until
+    from app.schemas.finish import ValidUntilIn
+    set_valid_until(doc.object_id, ValidUntilIn(**body), db, staff)
+
+
 def _open(db, staff, thing):  # noqa: F811
     return [d["document"] for d in deadlines.view(db, staff, thing.object_id)]
 
@@ -292,6 +298,26 @@ def test_the_migration_keeps_only_the_long_gone_quiet(db, staff, monkeypatch):  
     said = db.query(Log).filter(Log.event == deadlines.EVENT, Log.object_id.in_([one.object_id, two.object_id])).all()
     assert [(e.object_id, e.payload["document"], e.payload["by"]) for e in said] == [(one.object_id, gone.object_id, new.object_id)]
     assert _open(db, staff, one) == [soon.object_id, new.object_id] and _open(db, staff, two) == [gone.object_id]
+
+
+def test_the_lead_stands_at_the_paper(db, staff, bar):  # noqa: F811
+    """90 Tage an der Police einer Firma; leer sind es 30. Am Stück geht das Papier dem Artikel vor, und ein feststehendes
+    Datum (Prüfprotokoll des ERP) hält den Vorlauf nicht fest."""
+    firm = new_firm(db, "Versicherer")
+    doc = _doc(db, staff, firm, "Haftpflicht", DAY + timedelta(days=80))
+    assert not _keys(db, "deadline")
+    _set_lead(db, staff, doc, lead_days=90)
+    assert _keys(db, "deadline") and doc.valid_until == DAY + timedelta(days=80)
+    assert deadlines.view(db, staff, firm.object_id)[0]["since"] == DAY - timedelta(days=10)
+    _set_lead(db, staff, doc, valid_until=DAY + timedelta(days=85))
+    assert doc.lead_days == 90
+    _set_lead(db, staff, doc, lead_days=None)
+    assert not _keys(db, "deadline")
+    articles.update(db, bar[0], {"deadline_lead_days": 45})
+    proof = _proof(db, staff, bar[1], DAY + timedelta(days=40))
+    proof.facts = {"valid_until": "2027-04-19"}
+    _set_lead(db, staff, proof, lead_days=10)
+    assert not _keys(db, "deadline")
 
 
 def test_a_deadline_becomes_a_task_rests_while_an_order_runs_and_comes_back(db, staff, bar):  # noqa: F811
