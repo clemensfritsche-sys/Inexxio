@@ -523,7 +523,7 @@ def test_the_list_names_the_customer_his_devices_and_whom_to_call(db, staff, who
     pieces.block(db, staff, box, "Los schlecht")
     [r] = recalls.get_recalls(box.object_id, db, staff)
     c = next(c for c in r.customers if c.customer.object_id == who.company_object_id)
-    assert (r.here, r.sentence, r.stand) == (True, "2 Stück sind draussen bei 2 Haltern.", "0 von 2 informiert")
+    assert (r.here, r.sentence, r.stand) == (True, "2 Stück sind draussen bei 2 Empfängern.", "0 von 2 informiert")
     assert (c.contact.object_id, c.phone, c.things[0].order.object_id) == (who.object_id, who.phone, order.object_id)
     [r] = recalls.inform(box.object_id, InformedIn(block=r.block, customer=c.customer.object_id, things=[t.object_id for t in c.things], how="phone"), db, staff)
     c = next(c for c in r.customers if c.informed)

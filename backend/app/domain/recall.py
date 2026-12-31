@@ -39,9 +39,9 @@ def concerns(start: datetime, stay: Stay, at: datetime, freed: Optional[datetime
 
 
 def sentence(things: int, holders: int) -> str:
-    """«12 Stück sind draussen bei 4 Haltern.»"""
+    """«12 Stück sind draussen bei 4 Empfängern.»"""
     return (f"{things} Stück {'ist' if things == 1 else 'sind'} draussen bei "
-            f"{'einem Halter' if holders == 1 else f'{holders} Haltern'}.")
+            f"{'einem Empfänger' if holders == 1 else f'{holders} Empfängern'}.")
 
 
 def stand(informed: int, customers: int) -> str:

@@ -18961,7 +18961,7 @@ export interface components {
             here: boolean;
             /**
              * Sentence
-             * @description «12 Stück sind draussen bei 4 Haltern.»
+             * @description «12 Stück sind draussen bei 4 Empfängern.»
              */
             sentence: string;
             /**

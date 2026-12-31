@@ -61,7 +61,7 @@ class RecallOut(BaseModel):
     at: datetime = Field(description="Gesperrt seit (UTC).")
     reason: str
     here: bool = Field(description="Wurde hier gesperrt? Sonst ist dieses Stück nur betroffen, und die Liste nennt nur seinen Kunden.")
-    sentence: str = Field(description="«12 Stück sind draussen bei 4 Haltern.»")
+    sentence: str = Field(description="«12 Stück sind draussen bei 4 Empfängern.»")
     stand: str = Field(description="«1 von 4 informiert».")
     customers: list[RecallCustomer]
     inform_problem: Optional[str] = Field(None, description="Warum ich «informiert» nicht setzen darf.")

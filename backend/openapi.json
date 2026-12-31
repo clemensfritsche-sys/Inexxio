@@ -45576,7 +45576,7 @@
           "sentence": {
             "type": "string",
             "title": "Sentence",
-            "description": "«12 Stück sind draussen bei 4 Haltern.»"
+            "description": "«12 Stück sind draussen bei 4 Empfängern.»"
           },
           "stand": {
             "type": "string",
