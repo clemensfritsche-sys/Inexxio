@@ -94,7 +94,7 @@ class Picture:
 #: dort das Bild. ◄◄◄ Im Verlauf und im Textteil bleibt der Satz stehen: er sagt, was zu sehen ist. Hinaus geht das Bild
 #: **in** der Mail (``mailbox._mime``), nicht als Adresse: Outlook hält Bilder von aussen zurück.
 #: Neue Fassung = neuer Name (Prüfsumme).
-PICTURES = {"[Bild: Heiri Steiner und Clemens Fritsche]": Picture("heiri-clemens-6154e632.jpg", 518, 330)}
+PICTURES = {"[Bild: Heiri Steiner und Clemens Fritsche]": Picture("heiri-clemens-d21fbdca.jpg", 518, 330)}
 _PICTURE_DIR = Path(__file__).resolve().parent.parent / "assets" / "mail"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,

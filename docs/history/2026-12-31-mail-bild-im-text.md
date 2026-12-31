@@ -9,4 +9,4 @@ in der Mail stehen, nicht hinter einem Link.
 **Eingebettet statt verlinkt** (`cid:`, rund 120 KB je Mail). Outlook hält Bilder von aussen zurück, bis man zustimmt.
 Die übrigen Bilder der Vorlage bleiben Adressen.
 
-**Das Bild** ist das freigestellte Foto der Website (`uebergabe-heiri-clemens.webp`) auf hellgrauem Grund, 1036 × 660, gezeigt in 518 × 330.
+**Das Bild** ist das freigestellte Foto der Website (`uebergabe-heiri-clemens.webp`) auf Weiss, unten und seitlich auslaufend, 1036 × 660, gezeigt in 518 × 330.
