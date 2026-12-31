@@ -4150,8 +4150,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
-         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus
+         *     geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -12332,6 +12332,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.
+             */
+            risk?: string | null;
         };
         /**
          * FinishOut
@@ -12449,6 +12454,11 @@ export interface components {
              * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Risk
+             * @description Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer.
+             */
+            risk?: string | null;
             /**
              * Locked
              * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
@@ -15429,7 +15439,7 @@ export interface components {
             scanned: boolean;
             /**
              * Reason
-             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             * @description Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie zum Kunden, bevor es einmal geliefert war. Sonst leer.
              */
             reason?: string | null;
         };
@@ -17517,6 +17527,11 @@ export interface components {
              * @default false
              */
             needs_certificate: boolean;
+            /**
+             * Unchecked
+             * @description Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer.
+             */
+            unchecked?: string | null;
             /**
              * Delivered
              * @description Geliefert am (E13: der Schluss «zum Kunden»).
@@ -19732,6 +19747,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * ShopIn
@@ -21944,6 +21964,11 @@ export interface components {
              */
             state: string;
             /**
+             * Hint
+             * @description Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer.
+             */
+            hint?: string | null;
+            /**
              * Second
              * @description Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).
              * @default false
@@ -23003,6 +23028,11 @@ export interface components {
              * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.
              */
             owner?: number | null;
+            /**
+             * Risk
+             * @description Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -23098,6 +23128,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * PointOut

@@ -30,3 +30,9 @@ des heutigen Stands heraus. Sie sind hier zuerst behoben, ohne die Linie selbst.
 - «Gab es nie» umging die zweite Person beim Verschrotten; es geht nur noch, wenn am Stück nie etwas erledigt war.
 - Abgeteilt wird nur, wovon mehr als eines da ist, nie Verkauftes; nach der Schlussrechnung Zurückgenommenes bleibt gesperrt.
 - Lieferzeit bei Teillieferungen, behaltene Überzahlung, Einstand eines reparierten Geräts, abgelaufenes Prüfmittel beim Prüfen.
+
+## Schritt 2: eine Kontrolle, bevor etwas hinausgeht
+Schluss, Versand, Umlagern und Eingang beim Kunden fragen dieselbe Stelle (`services/going_out`). Die erste Fassung riet, wer
+Kunde, Lieferant oder unbekannt ist, und liess zehn Wege offen (Kiste mit gesperrtem Inhalt, Kunde A zu Kunde B, Schweissen nach der
+Prüfung). Sie wurde nicht geflickt, sondern vereinfacht: als geliefert nie Gesperrtes, sonst alles Offene nur mit Grund, bei jedem
+Empfänger gleich. Der Gang zu einem Schritt «Auswärts» braucht keinen Grund, er ist die Arbeit.
