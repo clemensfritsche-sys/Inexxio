@@ -4,7 +4,11 @@ Die Prüfungen stehen EINMAL in ``quality.yml``; ausgerollt wird über ``deploy.
 jeder Job, der ausrollt, hängt am Gate.
 """
 
+import json
+import os
 import pathlib
+import re
+import subprocess
 
 import pytest
 import yaml
@@ -57,6 +61,65 @@ def test_every_deploy_waits_for_the_one_gate():
     prod = _load("deploy-prod.yml")["jobs"]
     assert any(d.get("environment") == "production" for j, d in prod.items()
                if j in _upstream(prod, "deploy")), "Prod rollt ohne Freigabe aus."
+
+
+def _holds(condition: str, **values: str) -> bool:
+    """Eine Bedingung von GitHub auswerten – mit diesen Ergebnissen der Jobs davor."""
+    text = condition.strip().removeprefix("${{").removesuffix("}}").replace("!cancelled()", "True")
+    text = text.replace("&&", " and ").replace("||", " or ")
+    text = re.sub(r"needs\.(\w+)\.(?:outputs\.)?(\w+)", lambda m: repr(values[f"{m[1]}_{m[2]}"]), text)
+    return eval(" ".join(text.split()), {"__builtins__": {}})   # noqa: S307 – unsere eigene Datei
+
+
+def test_only_a_state_that_passed_goes_out_without_the_gate():
+    """Bug-Formen: ein rotes, abgebrochenes oder ohne Grund ausgelassenes Gate rollt aus; fällt die Frage «schon geprüft?»
+    aus, wird nicht geprüft; nach einem ausgelassenen Gate laufen Hosting und Takt nicht mehr."""
+    jobs = _load("deploy.yml")["jobs"]
+    gate = jobs["quality"]["if"]
+    assert not _holds(gate, known_tested="true")
+    assert _holds(gate, known_tested="false") and _holds(gate, known_tested=""), "Im Zweifel wird geprüft."
+    out = jobs["backend"]["if"]
+    may = {(q, t, b) for q in ("success", "failure", "cancelled", "skipped") for t in ("true", "false", "")
+           for b in ("success", "failure") if _holds(out, quality_result=q, known_tested=t, build_result=b)}
+    assert may == {("success", "true", "success"), ("success", "false", "success"), ("success", "", "success"),
+                   ("skipped", "true", "success")}
+    for job in ("hosting", "scheduler"):
+        assert [r for r in ("success", "failure", "skipped") if _holds(jobs[job]["if"], backend_result=r)] == ["success"]
+
+
+@pytest.fixture()
+def asked(tmp_path):
+    """``scripts/tested-before.sh`` gegen ein nachgestelltes GitHub: was antwortet es?"""
+    fake = tmp_path / "gh"
+    fake.write_text("""#!/usr/bin/env bash
+case "$2" in */jobs*) f="$FAKE/jobs.json";; *) f="$FAKE/runs.json";; esac
+[ -f "$f" ] && jq -r "$4" "$f"
+""")
+    fake.chmod(0o755)
+
+    def ask(run: dict | None, job: tuple[str, str] = ("Dev / Quality gates / Backend-Tests (Teil 1/4)", "success")) -> str:
+        for f in tmp_path.glob("*.json"):
+            f.unlink()
+        if run is not None:
+            (tmp_path / "runs.json").write_text(json.dumps({"workflow_runs": [run]}))
+            (tmp_path / "jobs.json").write_text(json.dumps({"jobs": [{"name": job[0], "conclusion": job[1]}]}))
+        env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "FAKE": str(tmp_path), "GITHUB_OUTPUT": ""}
+        got = subprocess.run([ROOT / "scripts" / "tested-before.sh", "o/r"], cwd=ROOT, env=env, capture_output=True, text=True)
+        assert got.returncode == 0, got.stderr
+        return got.stdout.splitlines()[-1].removeprefix("tested=")
+    return ask
+
+
+def test_a_state_counts_as_tested_only_when_its_tests_ran(asked):
+    """Bug-Formen: ein anderer Inhalt gilt als geprüft; ein roter Lauf; ein Lauf, der die Tests selbst übersprang (sonst
+    verlängerte sich ein alter Nachweis endlos); ein Pull Request; GitHub antwortet nicht."""
+    tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    run = {"id": 1, "conclusion": "success", "event": "push", "head_commit": {"tree_id": tree}}
+    assert asked(run) == "true"
+    assert asked({**run, "head_commit": {"tree_id": "0" * 40}}) == "false"
+    assert asked({**run, "conclusion": "failure"}) == asked({**run, "event": "pull_request"}) == "false"
+    assert asked(run, ("Dev / Build", "success")) == asked(run, ("Backend-Tests (Teil 1/4)", "skipped")) == "false"
+    assert asked(None) == "false"
 
 
 def test_the_rollout_uses_a_build_made_before_anything_went_out():

@@ -38,6 +38,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read
+      actions: read        # «Schon geprüft?» (deploy.yml)
       id-token: write
     with:
       env_name: prod

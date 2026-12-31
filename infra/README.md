@@ -47,10 +47,12 @@ zusätzliche Domain auf der Hosting-Site `inexxio-prod`; bei Infomaniak zeigt si
 
 ## Der Ablauf
 
-1. **Das Gate** (`quality.yml`) – auch auf jedem Push eines Feature-Branches und jedem Pull
-   Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, generierte
-   Dateien), Backend-Tests in zwei Teilen (pytest gegen PostgreSQL, das Schema bauen die Migrationen) und Website (Tests, Astro,
+1. **Das Gate** (`quality.yml`) – auch auf jedem Push eines Feature-Branches: Frontend (Typen, Lint, Tests, Build), Backend (ruff, generierte
+   Dateien), Backend-Tests in vier Teilen (pytest gegen PostgreSQL, das Schema bauen die Migrationen) und Website (Tests, Astro,
    Abdrucke, Build) laufen parallel. Aus dem Deploy aufgerufen baut es nicht selbst.
+   **Nicht zweimal dasselbe**: bestand genau dieser Inhalt (Baum-Hash von Git) die Prüfungen in den letzten 24 Stunden, lässt der
+   Deploy das Gate aus (Job «Schon geprüft?», `scripts/tested-before.sh`, nennt den Lauf). Im Zweifel wird geprüft. Wer es
+   erzwingen will, schiebt eine Änderung oder wartet 24 Stunden.
 2. Prod: **Start von Hand** auf `main`; ein anderer Branch wird abgewiesen. Der Merge allein rollt nichts aus.
 3. **Build** (`deploy.yml`): Website und Frontend mit den Werten der Umgebung, zusammengeführt
    zur Hosting-Ausgabe (Artefakt); dev mit `X-Robots-Tag: noindex`, prod mit dem

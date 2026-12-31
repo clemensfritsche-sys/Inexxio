@@ -3,7 +3,8 @@ name: Deploy (eine Umgebung)
 # ►►► EIN Ablauf für dev und prod. ◄◄◄ deploy-dev.yml und deploy-prod.yml rufen ihn mit
 # den Werten ihrer Umgebung auf. Drei Schritte:
 #
-#   0. Gate      quality.yml – gleichzeitig mit dem Build; ohne Grün wird nichts ausgerollt.
+#   0. Gate      quality.yml – gleichzeitig mit dem Build; ohne Grün wird nichts ausgerollt. Bestand genau dieser Inhalt
+#                die Prüfungen in den letzten 24 Stunden schon, läuft es nicht noch einmal (Job «known»).
 #   1. Build     Website + Frontend mit den Werten der Umgebung, zusammengeführt zur
 #                Hosting-Ausgabe (Artefakt). Scheitert er, ist noch nichts ausgerollt.
 #   2. Backend   Bild bauen, nach Cloud Run, danach: steht die Datenbank auf dem Stand?
@@ -55,10 +56,30 @@ on:
       service_account:            { required: false }
 
 jobs:
+  # **Nicht zweimal dasselbe prüfen**: Branch, Dev und Produktion tragen oft genau denselben Inhalt. Die Regel steht in
+  # scripts/tested-before.sh; scheitert dieser Job, wird geprüft.
+  known:
+    name: Schon geprüft?
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/tested-before.sh "${{ github.repository }}"
+
   # **Das Gate und der Build laufen gleichzeitig** – ausgerollt wird erst, wenn beide grün sind
   # (`backend` braucht beide). Der Build braucht die Prüfung nicht, nur das Ausrollen.
   quality:
     name: Quality gates
+    needs: known
+    if: ${{ !cancelled() && needs.known.outputs.tested != 'true' }}
     uses: ./.github/workflows/quality.yml
     with:
       build: false          # gebaut wird einmal, im Job «Build» daneben
@@ -179,7 +200,12 @@ jobs:
     name: Backend → Cloud Run (${{ inputs.env_name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [quality, build]
+    needs: [known, quality, build]
+    # Grün geprüft, oder ausgelassen, weil derselbe Inhalt schon bestand – sonst nie. Ausgeschrieben, weil GitHub nach einem
+    # ausgelassenen Job sonst auch alles dahinter auslässt (darum steht die Bedingung auch bei Takt und Hosting).
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && (needs.quality.result == 'success' ||
+      (needs.quality.result == 'skipped' && needs.known.outputs.tested == 'true')) }}
     permissions:
       contents: read
       id-token: write
@@ -303,6 +329,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: backend
+    if: ${{ !cancelled() && needs.backend.result == 'success' }}
     permissions:
       contents: read
       id-token: write
@@ -350,6 +377,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: backend
+    if: ${{ !cancelled() && needs.backend.result == 'success' }}
     permissions:
       contents: read
       id-token: write
