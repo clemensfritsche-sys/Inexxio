@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
+import { ASKED, useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
 import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -23,7 +23,7 @@ import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { ASKED, HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
+import { HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 

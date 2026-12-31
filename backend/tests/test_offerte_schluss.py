@@ -988,7 +988,7 @@ def test_a_final_invoice_over_zero_has_its_paper(db, staff):
     v = _voucher(db, order)
     while invoices.billable(db, v) > 0:
         invoices.part_release(db, staff, order.object_id, "partial",
-                              PartIn(amount=str(min(D("0.05"), invoices.billable(db, v)))))
+                              PartIn(amount=str(min(D("0.05"), invoices.billable(db, v))), sure=True))
     for e in beleg.billed(db, v):
         assert all(n >= 0 and t >= 0 for n, t in _rows(db, e).values())
     event, doc = invoices.release(db, staff, order.object_id, ServiceIn())

@@ -205,3 +205,8 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
     </div>
   );
 }
+
+/** **«Trotzdem …»** – steht neben der Handlung, sobald der Server nachfragt, ob es dasselbe noch einmal ist (`ASKED`). */
+export function AnywayButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+  return <button type="button" className="erp-actbtn" disabled={busy} onClick={onClick}>{label}</button>;
+}

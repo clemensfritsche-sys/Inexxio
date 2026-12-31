@@ -117,7 +117,7 @@ def _party_order(db: Session, o: Order, state: Optional[str], who: str) -> Party
 @router.post("/orders", response_model=OrderOut, status_code=201)
 def create_order(body: OrderIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Einen Auftrag nach einer freigegebenen Fassung einer Vorlage anlegen – Anlegen ist Freigeben."""
-    return view(db, orders.create(db, actor, body.model_dump(exclude_unset=True)))
+    return view(db, orders.create_by_hand(db, actor, body.model_dump(exclude_unset=True)))
 
 
 @router.get("/inquiries/{message_id}/order", response_model=InquiryDraftOut)

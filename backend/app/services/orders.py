@@ -12,6 +12,7 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
 * **Gehört zu** (R46): ein anderer Auftrag; beim Anlegen kann kein Zyklus entstehen (der neue hat
   noch keine Kinder); danach jederzeit änderbar (Inhaber 21.12.2026), unter einer Sperre und nie im Kreis
   (``set_parent``). ``below`` sind alle Aufträge darunter.
+* **Zweimal gesendet** (schlechtes Netz, Doppeltipp): von Hand angelegt fragt er nach (``create_by_hand``, 409 ``ask``).
 * **Aus einer Anfrage** der Website (``inquiry``): sie betrifft ihn dann (``services/wishes``).
 * **Frist** (R54, E14): ein Auftrag, der für ein Dokument mit «gültig bis» gestartet wurde, merkt es sich.
 """
@@ -19,7 +20,7 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Optional
 
 from sqlalchemy import case, or_, select
@@ -187,6 +188,48 @@ def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
 
 def _text(raw: Any) -> Optional[str]:
     return (str(raw).strip() or None) if raw is not None else None
+
+
+#: So lange fragt derselbe Auftrag noch einmal nach (Minuten) – eine Wiederholung kommt gleich, nicht morgen.
+TWIN_MINUTES = 10
+
+
+def create_by_hand(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
+    """►► **Von Hand anlegen** – die Tür der Route: je Person einer nach dem anderen (``locks.ORDER``), und derselbe noch
+    einmal fragt nach (``twin_question``, 409 ``ask``) – ausser mit ``sure``. Gefragt wird, wenn er dasteht: die
+    Abweisung nimmt ihn ganz zurück. ◄◄"""
+    locks.xact(db, locks.ORDER, actor.object_id)
+    order = create(db, actor, data)
+    ask = None if data.get("sure") else twin_question(db, order)
+    if ask:
+        raise Conflict(ask, code="ask", field="sure")
+    return order
+
+
+def twin_question(db: Session, order: Order) -> Optional[str]:
+    """►► **Ist das derselbe Auftrag noch einmal?** ◄◄ – dieselbe Person hat eben (``TWIN_MINUTES``) einen mit denselben
+    Angaben, Artikeln und Positionen angelegt: die Rückfrage, sonst ``None``. (Bauart ``payments.twin_question``.)"""
+    same = ("created_by", "version_id", "party_object_id", "company_object_id", "title", "business", "not_before", "due",
+            "belongs_to", "deadline_document_id")
+    recent = (db.query(Order).filter(Order.id != order.id, Order.created_at > clock.utcnow() - timedelta(minutes=TWIN_MINUTES),
+                                     *(getattr(Order, k).is_not_distinct_from(getattr(order, k)) for k in same))
+              .order_by(Order.id.desc()).limit(20).all())
+    mine = _content(db, order) if recent else None
+    twin = next((o for o in recent if _content(db, o) == mine), None)
+    if twin is None:
+        return None
+    return (f"Vielleicht schon angelegt: der Auftrag {objects.obj_nr(twin.object_id)} mit denselben Angaben entstand vor "
+            "wenigen Minuten. Trotzdem noch einen anlegen?")
+
+
+def _content(db: Session, order: Order) -> tuple[Any, ...]:
+    """Womit ein Auftrag begann: das Gerät, die Artikel seiner Stücke, die Positionen."""
+    from . import removals
+    device = removals.device_of(db, order)
+    held = db.query(Piece.article_object_id).join(OrderPiece, OrderPiece.piece_id == Piece.id).filter(OrderPiece.order_id == order.id)
+    voucher = beleg.voucher_of(db, order)
+    return (device.object_id if device else None, sorted(a for (a,) in held), voucher.currency if voucher else None,
+            [(ln.kind, ln.text, ln.quantity, ln.unit, ln.price) for ln in beleg.lines_of(db, voucher)])
 
 
 def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:

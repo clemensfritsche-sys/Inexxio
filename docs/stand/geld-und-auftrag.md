@@ -94,6 +94,10 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   `outbox`, genau einmal, in ihrer Sprache, ohne Link und ohne Papier): Nummer der Offerte, Name, Tag und Uhrzeit, «Stimmt das
   nicht, melden Sie sich». Ohne E-Mail keine Mail; scheitert sie, gilt die Zusage (Meldung). «Zusage erfassen» von Hand sendet keine.
 - **Links, die für die Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu.
+- **Zweimal gesendet zählt nicht doppelt**: ein Auftrag mit denselben Angaben, den dieselbe Person eben (10 Minuten) angelegt
+  hat (`orders.create_by_hand`), und dieselbe Anzahlungs- oder Teilrechnung (Art, Betrag, höchstens sieben Tage her, nicht ganz
+  gutgeschrieben; `invoices.part_twin_question`, auch über die Mail) fragen nach wie eine Zahlung: 409 `ask`, `sure`,
+  «Trotzdem anlegen» bzw. «Trotzdem stellen» oder «Trotzdem senden».
 - **Eine Zahlung von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung
   schon erfasst sein könnte (`maybe`). Von Hand fragt sie ebenso: derselbe Betrag am selben Beleg innert 7 Tagen ist 409 `ask`
   am Feld `sure` (`payments.twin_question`), «Trotzdem buchen» bucht; eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.

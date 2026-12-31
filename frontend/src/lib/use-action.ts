@@ -54,3 +54,6 @@ export const fieldsOf = (e: unknown): Record<string, string> =>
 /** **Eine Abweisung: Feld und Satz** – die EINE Stelle für «der Satz gehört ans Feld». */
 export const refusalOf = (e: unknown, fallback: string): Refusal =>
   ({ field: fieldOf(e), msg: errorText(e, fallback) });
+
+/** Das Feld der Rückfrage «vielleicht schon erfasst» (`twin_question` der Dienste) – beantwortet mit «Trotzdem …». */
+export const ASKED = 'sure';

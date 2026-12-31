@@ -189,6 +189,9 @@ class PartIn(ServiceIn):
     amount: Optional[str] = Field(None, max_length=20, description=(
         "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. "
         "Anzahlung und Teilrechnungen zusammen höchstens das Total."))
+    sure: bool = Field(False, description=(
+        "Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) "
+        "beantwortet ist und es wirklich eine weitere ist."))
 
 
 _MODES = ", ".join(f"'{k}' ({w})" for k, w in _m.CREDIT_MODES.items())

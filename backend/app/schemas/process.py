@@ -102,6 +102,9 @@ class OrderIn(BaseModel):
     currency: Optional[Literal["CHF", "EUR"]] = Field(None, description=(
         "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie "
         "mit Positionen Pflicht."))
+    sure: bool = Field(False, description=(
+        "Ja, wenn die Rückfrage (409 `ask`: derselbe Auftrag entstand vor wenigen Minuten) beantwortet ist und es wirklich "
+        "ein weiterer ist."))
 
 
 class InquiryLineOut(BaseModel):
