@@ -907,15 +907,17 @@ def _say_moved(db: Session, voucher: Voucher, line: VoucherLine, ids: set[Option
 # ---------------------------------------------------------------------------
 
 def priced_lines(db: Session, vouchers: list[Voucher],
-                 kinds: tuple[str, ...] = (money.GOODS, money.LANDED)) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+                 kinds: tuple[str, ...] = (money.GOODS, money.LANDED), *,
+                 gone: Optional[frozenset[int]] = None) -> list[tuple[Voucher, VoucherLine, Decimal]]:
     """Die Positionen (ohne Angabe Ware und Bezugskosten) der Lieferantenrechnungen dieser Belege – je mit ihrem Netto in Franken
     (Netto in der Währung des Belegs × Kurs ihrer Rechnung, ``money.to_chf``). Die Positionen einer
-    gegengebuchten Rechnung zählen nirgends: nicht im Einstand, nicht in den Kosten, nicht im Inventar."""
+    gegengebuchten Rechnung zählen nirgends: nicht im Einstand, nicht in den Kosten, nicht im Inventar.
+    ``gone`` = welche stattdessen nicht zählen (der Stichtag, ``services/inventory``)."""
     ids = [v.id for v in vouchers]
     if not ids:
         return []
     rows = (db.query(VoucherLine, MoneyEvent).join(MoneyEvent, MoneyEvent.id == VoucherLine.money_event_id)
-            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_(kinds), MoneyEvent.id.notin_(_reversed(db)))
+            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_(kinds), MoneyEvent.id.notin_(_reversed(db) if gone is None else gone))
             .order_by(MoneyEvent.id, VoucherLine.pos).all())
     by_id = {v.id: v for v in vouchers}
     out = []
@@ -927,7 +929,7 @@ def priced_lines(db: Session, vouchers: list[Voucher],
 
 
 def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS, money.LANDED), *,
-                known: Optional[Container[int]] = None) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+                known: Optional[Container[int]] = None, gone: Optional[frozenset[int]] = None) -> list[tuple[Voucher, VoucherLine, Decimal]]:
     """►►► **Was ein Auftrag von Lieferanten trägt** – die EINE Lesart für Einstand und Kosten: jede Position seiner Rechnungen, die
     nicht einem anderen Auftrag gehört, und jede Position fremder Rechnungen, die ihm gehört; je mit ihrem Betrag in Franken.
     ◄◄◄ Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung: geht diese auf mehrere Aufträge, verteilen sie sich
@@ -940,7 +942,7 @@ def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS
         return []
     vouchers = db.query(Voucher).join(MoneyEvent, MoneyEvent.voucher_id == Voucher.id).filter(MoneyEvent.id.in_(events)).all()
     of: dict[Optional[int], list[tuple[Voucher, VoucherLine, Decimal]]] = {}
-    for row in priced_lines(db, vouchers, tuple(money.BILL_KINDS)):
+    for row in priced_lines(db, vouchers, tuple(money.BILL_KINDS), gone=gone):
         if row[1].money_event_id in events:
             of.setdefault(row[1].money_event_id, []).append(row)
     return [(v, ln, part) for rows in of.values() for v, ln, chf in rows if ln.kind in kinds
@@ -983,12 +985,12 @@ def _from_elsewhere(db: Session, order: Order) -> list[dict[str, Any]]:
             for v, ln, chf in rows]
 
 
-def landed_of(db: Session, order_object_id: int) -> dict[str, Any]:
+def landed_of(db: Session, order_object_id: int, *, gone: Optional[frozenset[int]] = None) -> dict[str, Any]:
     """►►► **Der Einstand je Ware eines Auftrags** (L14, D14) – je Position Ware aller Ausgabe-Belege des Auftrags ihr
     Netto in Franken plus ihr Anteil an den Bezugskosten (alle Lieferanten des Auftrags, ``order_lines``), nach Wert verteilt
     (``money.landed``). Die Einfuhrsteuer geht nie hinein (sie ist Vorsteuer). Bezugskosten ohne Ware: der Satz
     ``money.LANDED_WITHOUT_GOODS``. ◄◄◄"""
-    priced = order_lines(db, place_of(db, order_object_id, at_order=True).order)
+    priced = order_lines(db, place_of(db, order_object_id, at_order=True).order, gone=gone)
     goods = [(v, ln, chf) for v, ln, chf in priced if ln.kind == money.GOODS]
     costs = sum((chf for _, ln, chf in priced if ln.kind == money.LANDED), Decimal(0))
     values = money.landed([chf for _, _, chf in goods], costs)

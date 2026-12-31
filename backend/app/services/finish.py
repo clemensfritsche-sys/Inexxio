@@ -414,7 +414,7 @@ def _sold_in(db: Session, found: Piece) -> Optional[Order]:
     """►► **Der Auftrag, der das Stück verkaufte** – nie eine Reparatur danach; nach der Rücknahme der, an dem sie steht. ◄◄"""
     rows = db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id).all()
     trips = handed(rows).get(found.id)
-    last = _sale(db, found, trips) if trips else next((r for r in reversed(rows) if r.outcome == "returned"), None)
+    last = sale_of(db, found, trips) if trips else next((r for r in reversed(rows) if r.outcome == "returned"), None)
     return db.get(Order, last.order_id) if last is not None else None
 
 
@@ -853,7 +853,7 @@ def cover(db: Session, found: Piece) -> Cover:
         return Cover(last.day)  # E15: vermietet ist nicht verkauft – es bleibt unseres, wir halten es instand
     if not pieces.ours(db, [found])[found.id]:
         return Cover(last.day, _legal_until(db, last, work=True))
-    sale = _sale(db, found, trips)
+    sale = sale_of(db, found, trips)
     article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
     later = last if last.id != sale.id else None
     return Cover(sale.day, _legal_until(db, sale, work=False),
@@ -862,7 +862,7 @@ def cover(db: Session, found: Piece) -> Cover:
                  work_until=_legal_until(db, later, work=True) if later else None)
 
 
-def _sale(db: Session, found: Piece, trips: list[OrderFinish]) -> OrderFinish:
+def sale_of(db: Session, found: Piece, trips: list[OrderFinish]) -> OrderFinish:
     """Mit welcher Übergabe das Gerät zum Kunden kam: die des Auftrags, auf dessen Position es steht, sonst die erste,
     die keine Miete war."""
     from . import loops

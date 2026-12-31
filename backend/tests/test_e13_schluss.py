@@ -418,6 +418,24 @@ def _repair(db, staff, p, who, monkeypatch, day):
     return order
 
 
+def test_a_repaired_device_costs_the_order_that_sold_it(db, staff, monkeypatch):
+    """Das Inventar rechnet das Gerät beim Verkauf, die Reparatur gab es nur zurück. Bug-Form: der jüngste Auftrag trug den Einstand."""
+    from app.services import sites
+    from app.services.inventory import Inventory
+    from app.services.ledger import Book
+    from tests.test_e9_stueck import _bill_line
+    supplier, row = _bill_line(db, staff)
+    who = party(db, "Kunde")
+    p, = pieces.receive(db, staff, _article(db, staff), pieces.Incoming(origin="supplier", party=supplier.object_id, count=1, line=row.id))
+    order = make_order(db, staff, content=_flow("customer", "at_end"), customer=who)
+    pieces.grip(db, staff, order, p)
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    repair = _repair(db, staff, p, who, monkeypatch, date(2027, 9, 1))
+    seen = Inventory(Book(db, sites.find_operator(db)), 2027)
+    assert seen.cost(order.id)[0] == Decimal("6.00") and seen.cost(repair.id)[0] == 0
+
+
 def test_a_repair_does_not_restart_the_cover_of_the_device(db, staff, monkeypatch):
     """Gerät ab der Übergabe, die Reparatur nur für ihre Arbeit. Bug-Form: der jüngste Schluss «zum Kunden» zählte, und
     jede Reparatur gab dem ganzen Gerät neue Fristen."""

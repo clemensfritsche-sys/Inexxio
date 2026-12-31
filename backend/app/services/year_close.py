@@ -258,7 +258,7 @@ class Year:
 
     def _cutoff(self) -> Proposal:
         rows = [r for r in [*self._late(), *self._ahead(), *self._unbilled(), *self._again()] if r.ref not in self.refs]
-        small = [net for e in self._late_bills() if 0 < (net := self._net(e)) < SMALL]
+        small = [net for e in self._late_bills() if 0 < (net := self._net(e) - self._there(e)) < SMALL]
         gaps = [f"{len(small)} kleine Rechnungen unter {cur.shown(SMALL, 'CHF')} aus dem Januar und Februar stehen nicht hier, zusammen "
                 f"{cur.shown(sum(small, ZERO), 'CHF')}."] if small else []
         return Proposal(None, rows, gaps, mark=dy.digest(sorted(r.ref or "" for r in rows))[:16])
@@ -270,21 +270,26 @@ class Year:
         found = [(p.chf, p.account) for p in self.book.derived if p.source == source and ac.side_of(p.account) == ac.PROFIT]
         return max(found)[1] if found else None
 
+    def _there(self, e: MoneyEvent) -> Decimal:
+        """Was von dieser Rechnung schon im alten Jahr steht: sie ersetzt eine, die erst nach dem Stichtag gegengebucht ist."""
+        return sum((self._net(self.book.by_id[old]) for old, new in self.inventory.corrected.items() if e.id in new), ZERO)
+
     def _supplier_rows(self, kind: str, events: list[MoneyEvent], amount: bool) -> list[Row]:
         names = record_labels.labels(self.db, {self.book.vouchers[e.voucher_id].party_object_id for e in events})
         out = []
         for e in events:
-            account, net = self._cost_account(f"e{e.id}"), self._net(e)
+            account, there = self._cost_account(f"e{e.id}"), self._there(e)
+            net = self._net(e) - there
             if account is None or net < SMALL:
                 continue
             party = self.book.vouchers[e.voucher_id].party_object_id
-            out.append(Row(words.joined([names[party].name if party in names else "", f"Rechnung vom {clock.day(e.doc_date)}",
-                                         cur.shown(net, "CHF")]), net if amount else None, self.book.about[f"e{e.id}"].object_id,
-                           kind, f"e{e.id}", account))
+            text = words.joined([names[party].name if party in names else "", f"Rechnung vom {clock.day(e.doc_date)}",
+                                 cur.shown(net + there, "CHF"), f"schon gebucht {cur.shown(there, 'CHF')}" if there else ""])
+            out.append(Row(text, net if amount else None, self.book.about[f"e{e.id}"].object_id, kind, f"e{e.id}", account))
         return out
 
     def _bills(self) -> list[MoneyEvent]:
-        gone = {e.reverses_id for e in self.book.events if e.reverses_id}
+        gone = {e.reverses_id for e in self.book.events if e.reverses_id} - set(self.inventory.corrected)
         return [e for e in self.book.events if e.kind == money.SUPPLIER_INVOICE and e.id not in gone and e.voucher_id in self.book.vouchers
                 and self.book.vouchers[e.voucher_id].cost_kind not in NO_COST]
 
