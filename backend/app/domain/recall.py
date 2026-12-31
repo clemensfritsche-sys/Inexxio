@@ -29,13 +29,13 @@ def trip(stays: Sequence[Stay]) -> Optional[tuple[datetime, Stay]]:
     return start, stays[-1]
 
 
-def concerns(start: datetime, stay: Stay, at: datetime, good: Optional[datetime]) -> bool:
+def concerns(start: datetime, stay: Stay, at: datetime, good: Optional[datetime], named: bool) -> bool:
     """►►► **Muss dieser Halter es erfahren?** ◄◄◄ Gesperrt seit ``at``. Ja, ausser er weiss es schon: es war gesperrt, als es von uns
-    zu ihm kam, und der Grund wurde genannt; von wem es weiterging, der sagte es nicht uns. ``good``: seither
+    zu ihm kam, und der Grund wurde genannt (``named``: dieser, nicht der einer anderen Sperre); von wem es weiterging, der sagte es nicht uns. ``good``: seither
     gut abgeschlossen – dann zählt nur, was davor schon dort war und nie zurückkam."""
     if good is not None and start >= good:
         return False
-    return not (stay.start == start > at and stay.reason)
+    return not (named and stay.start == start > at and stay.reason)
 
 
 def sentence(things: int, holders: int) -> str:

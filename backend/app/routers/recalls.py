@@ -34,7 +34,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
     units = pieces.units(db, [t.piece for t in things if t.piece is not None])
 
     own_piece = db.query(Piece).filter(Piece.object_id == object_id).one_or_none() if any(own and r.block.n is None for r, own, _ in shown) else None
-    may, why = pieces.clearing(db, viewer, own_piece) if own_piece is not None else (False, None)
+    lift = pieces.clearing(db, viewer, own_piece) if own_piece is not None and policy.may(viewer, "recall.clear") else {}
 
     def ref(nr: int) -> NamedRef:
         return NamedRef(object_id=nr, name=(names[nr].name or "") if nr in names else "")
@@ -56,7 +56,8 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
                                by=NamedRef(object_id=by.object_id, name=people.name(by)) if by else None) if n is not None else None)
     return [RecallOut(block=r.block.key, object_id=r.block.object_id, name=r.block.name, at=r.block.at, reason=r.block.reason, here=own,
                       sentence=dr.sentence(r.count, len(r.customers)), stand=dr.stand(r.done, len(r.customers)),
-                      customers=[customer(c, ts) for c, ts in cs], may_clear=may and own and r.block.n is None, clear_problem=why, inform_problem=policy.problem(viewer, "recall.inform"))
+                      customers=[customer(c, ts) for c, ts in cs], may_clear=r.block.mark_id in lift, clear_problem=lift.get(r.block.mark_id),
+                      inform_problem=policy.problem(viewer, "recall.inform"))
             for r, own, cs in shown]
 
 
@@ -83,6 +84,7 @@ def undo(object_id: int, body: InformedUndoIn, db: Session = DB, actor: UserProf
 
 @router.post("/recalls/{object_id}/clear", response_model=list[RecallOut])
 def clear(object_id: int, body: RecallClearIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """«Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Bei Sicherheitsrelevantem die zweite Person."""
-    pieces.clear(db, actor, pieces.get(db, object_id), body.reason)
+    """«Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Nur «Büro» oder der Admin,
+    bei Sicherheitsrelevantem die zweite Person."""
+    pieces.clear(db, actor, pieces.get(db, object_id), body.reason, int(body.block) if body.block.isdecimal() else 0)
     return view(db, object_id, actor)

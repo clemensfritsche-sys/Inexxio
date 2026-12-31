@@ -27,6 +27,7 @@ class InformedUndoIn(BaseModel):
 
 
 class RecallClearIn(BaseModel):
+    block: str = Field(description="Welche Sperre: `block` des Rückrufs an diesem Stück. Nur diese endet, eine andere bleibt.")
     reason: str = Field(max_length=500, description="Warum es ein Fehlalarm war – steht mit Ihrem Namen im Verlauf.")
 
 

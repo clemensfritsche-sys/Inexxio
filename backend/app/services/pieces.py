@@ -68,9 +68,11 @@ def _latest_holders(db: Session, piece_ids: Iterable[int]) -> dict[int, int]:
 
 
 #: ►► **Die Marken, die gelten** – ohne ein Verschrotten (oder «gab es nie»), das zurückgenommen ist; so gilt danach wieder,
-#: was davor war, etwa eine Sperre. ◄◄ Jede Abfrage über Marken liest hier, auch die auf einen früheren Tag: ein Vertipper war nie.
+#: was davor war, etwa eine Sperre – und ohne eine, deren Rückruf ein Fehlalarm war. ◄◄ Jede Abfrage über Marken liest hier, auch die auf einen früheren Tag: ein Vertipper war nie.
 MARKED = ("(SELECT * FROM piece_marks x WHERE x.kind NOT IN ('restored', 'cleared') AND NOT (x.kind IN ('scrapped', 'void') AND EXISTS ("
-          "SELECT 1 FROM piece_marks r WHERE r.piece_id = x.piece_id AND r.kind = 'restored' AND r.id > x.id)))")
+          "SELECT 1 FROM piece_marks r WHERE r.piece_id = x.piece_id AND r.kind = 'restored' AND r.id > x.id)) "
+          "AND NOT (x.kind = 'blocked' AND EXISTS (SELECT 1 FROM piece_marks r WHERE r.piece_id = x.piece_id AND r.kind = 'cleared' "
+          "AND r.with_id = coalesce(x.with_id, x.id) AND r.id > x.id)))")
 
 
 def _latest_marks(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) -> dict[int, str]:
@@ -86,8 +88,8 @@ def _latest_marks(db: Session, piece_ids: Iterable[int], at: Optional[datetime] 
 
 @dataclass(frozen=True)
 class Standing:
-    """Eine Sperre, die kein Mensch aufhob: welche (``mark_id``: ihre erste Marke, was zusammen gesperrt ist, teilt sie), seit wann,
-    warum. ``good``: seit wann das Stück selbst nach der Arbeit gut abgeschlossen ist – was vorher daraus kam, bleibt gesperrt."""
+    """Eine Sperre an einem Stück, die kein Mensch aufhob: welche (``mark_id``: ihre erste Marke, was zusammen gesperrt ist, teilt sie),
+    seit wann, warum. ``good``: seit wann das Stück danach gut abgeschlossen ist – was vorher daraus kam, bleibt gesperrt."""
 
     piece_id: int
     mark_id: int
@@ -97,18 +99,41 @@ class Standing:
     good: Optional[datetime]
 
 
+#: Je Stück und Sperre (``block``) die erste und letzte Marke; ein Aufheben beendet genau eine: ``cleared`` nennt sie, «Sperre
+#: aufheben» meint die, die es eben sperrte.
+_STANDING = text("""
+    SELECT b.piece_id, f.id, f.created_at, f.reason, f.created_by, (
+        SELECT min(g.created_at) FROM order_finishes g WHERE g.piece_id = b.piece_id AND g.outcome = 'good' AND g.created_at > b.at
+        AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = g.id))
+    FROM (SELECT piece_id, coalesce(with_id, id) AS block, min(created_at) AS at, max(id) AS last FROM piece_marks
+          WHERE kind = 'blocked' AND (:id IS NULL OR piece_id = :id) GROUP BY 1, 2) b JOIN piece_marks f ON f.id = b.block
+    WHERE NOT EXISTS (SELECT 1 FROM piece_marks r WHERE r.piece_id = b.piece_id AND r.id > b.last AND (
+        r.kind = 'cleared' AND r.with_id = b.block OR r.kind = 'released' AND r.with_id IS NULL AND NOT EXISTS (
+            SELECT 1 FROM piece_marks n WHERE n.piece_id = b.piece_id AND n.kind = 'blocked' AND n.id > b.last AND n.id < r.id)))
+    ORDER BY f.id, b.piece_id""").bindparams(bindparam("id", type_=BigInteger))
+
+
 def standing(db: Session, piece_id: Optional[int] = None) -> list[Standing]:
-    """►►► **Welche Sperren gelten** ◄◄◄ – für den Rückruf und für alles, was verbaut, ausgebaut oder abgeteilt ist (R85). Eine endet nur, wenn ein
-    Mensch sie aufhebt («Sperre aufheben», «Rückruf aufheben»): Greifen löst sie zur Arbeit, Verschrotten, Verbrauchen und Umlagern
-    ändern nichts an ihr. Ob das Stück heute gesperrt IST, sagt ``mark_of``."""
-    return [Standing(*r) for r in db.execute(text(
-        "SELECT b.piece_id, f.id, f.created_at, f.reason, f.created_by, (SELECT min(g.created_at) FROM order_finishes g WHERE "
-        "g.piece_id = b.piece_id AND g.outcome = 'good' AND g.created_at > b.created_at AND NOT EXISTS ("
-        "SELECT 1 FROM order_finishes u WHERE u.undoes_id = g.id)) FROM (SELECT DISTINCT ON (x.piece_id) x.* FROM piece_marks x "
-        "WHERE x.kind = 'blocked' AND (:id IS NULL OR x.piece_id = :id) AND NOT EXISTS (SELECT 1 FROM piece_marks r WHERE "
-        "r.piece_id = x.piece_id AND r.id > x.id AND (r.kind = 'cleared' OR r.kind = 'released' AND r.with_id IS NULL)) "
-        "ORDER BY x.piece_id, x.id DESC) b JOIN piece_marks f ON f.id = coalesce(b.with_id, b.id) ORDER BY b.id").bindparams(
-            bindparam("id", type_=BigInteger)), {"id": piece_id})]
+    """►►► **Welche Sperren gelten** ◄◄◄ – jede für sich, die älteste zuerst; für den Rückruf und für alles, was verbaut, ausgebaut oder
+    abgeteilt ist (R85). Eine endet nur, wenn ein Mensch SIE aufhebt («Sperre aufheben», «Rückruf aufheben»): Greifen löst sie zur
+    Arbeit, Verschrotten, Verbrauchen und Umlagern ändern nichts an ihr. Ob das Stück heute gesperrt IST, sagt ``mark_of``."""
+    return [Standing(*r) for r in db.execute(_STANDING, {"id": piece_id})]
+
+
+def _hold(db: Session, found: Piece, blocks: list[Standing]) -> None:
+    """Das Stück ist (wieder) gesperrt, mit Grund und Namen dessen, der sperrte – ausser es ist weg."""
+    if _latest_marks(db, [found.id]).get(found.id) in dp.GONE:
+        return
+    for b in blocks:
+        db.add(PieceMark(piece_id=found.id, kind="blocked", reason=b.reason, with_id=b.mark_id, created_by=b.created_by))
+        db.flush()
+
+
+def _again(db: Session, found: Piece) -> None:
+    """►► **Zur Arbeit gelöst, nicht gut abgeschlossen, und in keinem Auftrag mehr: es ist wieder gesperrt** ◄◄ (losgelassen, oder eine
+    zweite Sperre ist aufgehoben)."""
+    if found.id not in _running(db, [found.id]) and _latest_marks(db, [found.id]).get(found.id) != "blocked":
+        _hold(db, found, [b for b in standing(db, found.id) if b.good is None])
 
 
 def mark_of(db: Session, found: Piece) -> Optional[PieceMark]:
@@ -828,13 +853,45 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
 
 
 def same_block(db: Session, whole: Piece, part: Piece, taken: datetime) -> None:
-    """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselbe Sperre (``standing``), mit dem
-    Namen dessen, der sie setzte. Nicht, was nach dem guten Schluss des Ganzen davon kam (``taken``)."""
-    held = next(iter(standing(db, whole.id)), None)
-    if held is None or held.good is not None and taken > held.good or _latest_marks(db, [part.id]).get(part.id) == "blocked":
+    """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselben Sperren (``standing``), mit
+    dem Namen dessen, der sie setzte. Nicht, was nach dem guten Schluss des Ganzen davon kam (``taken``)."""
+    if part.id == whole.id and _latest_marks(db, [part.id]).get(part.id) == "blocked":
         return
-    db.add(PieceMark(piece_id=part.id, kind="blocked", reason=held.reason, with_id=held.mark_id, created_by=held.created_by))
-    db.flush()
+    has = {b.mark_id for b in standing(db, part.id)} if part.id != whole.id else set()
+    _hold(db, part, [b for b in standing(db, whole.id) if (b.good is None or taken <= b.good) and b.mark_id not in has])
+
+
+def _since(db: Session, whole: Piece, since: datetime) -> list[tuple[Piece, Piece, datetime]]:
+    """Was seit ``since`` von ``whole`` abgeteilt oder daraus verbaut und wieder ausgebaut wurde, jede Ebene: (wovon, was, wann)."""
+    out: list[tuple[Piece, Piece, datetime]] = []
+    todo, seen_ = [whole], {whole.id}
+    while todo:
+        p = todo.pop(0)
+        new = [(c, c.created_at) for c in db.query(Piece).filter(Piece.parent_id == p.id, Piece.created_at > since).order_by(Piece.id)]
+        new += db.query(Piece, StepUse.created_at).join(PieceRemoval, PieceRemoval.piece_id == Piece.id).join(
+            StepUse, StepUse.id == PieceRemoval.use_id).filter(StepUse.piece_id == p.id, StepUse.created_at > since).order_by(Piece.id).tuples()
+        for c, at in new:
+            if c.id not in seen_:
+                seen_.add(c.id)
+                out.append((p, c, at))
+                todo.append(c)
+    return out
+
+
+def not_good_problem(db: Session, whole: Piece, since: datetime) -> Optional[str]:
+    """Warum der gute Schluss nicht zurückgeht: was seither davon kam, wäre wieder gesperrt, ist aber verschrottet."""
+    if not standing(db, whole.id):
+        return None
+    rows = _since(db, whole, since)
+    marks = _latest_marks(db, [c.id for _, c, _ in rows])
+    gone = next((c for _, c, _ in rows if marks.get(c.id) in dp.GONE), None)
+    return f"Das Stück {objects.obj_nr(gone.object_id)} kam seither davon und ist verschrottet – der Schluss gilt." if gone else None
+
+
+def not_good(db: Session, whole: Piece, since: datetime) -> None:
+    """Der gute Schluss ist zurückgenommen: was seither davon kam, kam doch aus dem Gesperrten."""
+    for p, c, at in _since(db, whole, since):
+        same_block(db, p, c, at)
 
 
 def parts_of(db: Session, ids: Iterable[int]) -> dict[int, list[Piece]]:
@@ -989,26 +1046,31 @@ def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece
     from . import piece_release
     piece_release.require(db, actor, found, "reason")
     _mark(db, actor, found, "released", reason)
+    _again(db, found)
     return found
 
 
-def clear(db: Session, actor: UserProfile, found: Piece, reason: Any) -> None:
-    """►► **«Rückruf aufheben»** ◄◄ – es war ein Fehlalarm, und das Stück ist schon gegriffen oder verschrottet: die Sperre endet auch für
-    den Rückruf, am Zustand ändert sich nichts. Mit Grund, und zu zweit wie ``unblock``."""
+def clear(db: Session, actor: UserProfile, found: Piece, reason: Any, mark_id: Optional[int] = None) -> None:
+    """►► **«Rückruf aufheben»** ◄◄ – es war ein Fehlalarm, und das Stück ist schon gegriffen, gut oder verschrottet: diese eine Sperre
+    (``mark_id``, sonst die jüngste) endet auch für den Rückruf, am Zustand ändert sich nichts. Mit Grund, und zu zweit wie ``unblock``."""
+    policy.require(actor, "recall.clear")
     why = _reason(reason)
     locks.xact(db, locks.PIECE, found.article_object_id)
-    dp.assert_clear(*clearing(db, actor, found))
-    db.add(PieceMark(piece_id=found.id, kind="cleared", reason=why, created_by=actor.id))
+    rest = clearing(db, actor, found)
+    key = mark_id if mark_id is not None else max(rest, default=None)
+    dp.assert_clear(key in rest, rest.get(key))
+    db.add(PieceMark(piece_id=found.id, kind="cleared", reason=why, with_id=key, created_by=actor.id))
     db.flush()
 
 
-def clearing(db: Session, actor: UserProfile, found: Piece) -> tuple[bool, Optional[str]]:
-    """Gibt es hier einen Rückruf aufzuheben – und warum ``actor`` es nicht darf. Ein gesperrtes Stück hat «Sperre aufheben»."""
+def clearing(db: Session, actor: UserProfile, found: Piece) -> dict[int, Optional[str]]:
+    """Welche Sperren sich hier als Rückruf aufheben lassen – und warum ``actor`` es nicht darf (die zweite Person). Die, die das Stück eben
+    sperrt, hat «Sperre aufheben»."""
     from . import piece_release
-    held = next(iter(standing(db, found.id)), None)
-    if held is None or _latest_marks(db, [found.id]).get(found.id) == "blocked":
-        return False, None
-    return True, piece_release.problem(db, actor, found, piece_release.hold(db, found, db.get(PieceMark, held.mark_id)))
+    last = mark_of(db, found)
+    now = (last.with_id or last.id) if last is not None and last.kind == "blocked" else None
+    return {b.mark_id: piece_release.problem(db, actor, found, piece_release.hold(db, found, db.get(PieceMark, b.mark_id)))
+            for b in standing(db, found.id) if b.mark_id != now}
 
 
 def scrap_part(n: int) -> str:
@@ -1223,13 +1285,14 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
 
 
 def let_go(db: Session, actor: UserProfile, order: Order, found: Piece) -> None:
-    """Ein Stück aus dem Auftrag nehmen (es ist wieder frei, wenn nichts anderes es hält)."""
+    """Ein Stück aus dem Auftrag nehmen: es ist wieder, was es war – frei, oder gesperrt (``_again``)."""
     row = db.query(OrderPiece).filter(OrderPiece.order_id == order.id, OrderPiece.piece_id == found.id,
                                       OrderPiece.released_at.is_(None)).one_or_none()
     if row is None:
         raise NotFound(f"Das Stück {objects.obj_nr(found.object_id)} steckt nicht in diesem Auftrag.", field="piece")
     row.released_at, row.released_by = clock.utcnow(), actor.id
     db.flush()
+    _again(db, found)
 
 
 @dataclass(frozen=True)

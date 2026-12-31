@@ -28,7 +28,7 @@ from ..domain import piece as dp
 from ..domain import recall as dr
 from ..domain.errors import Conflict, NotFound
 from ..domain.going_out import Stay
-from ..models import (Order, OrderFinish, Piece, PieceMove, RecallNote, StepFact, StepUse, UserProfile, Version,
+from ..models import (Order, OrderFinish, Piece, PieceMark, PieceMove, RecallNote, StepFact, StepUse, UserProfile, Version,
                       VersionConfirmation)
 from . import finish, going_out, objects, piece_owner, pieces, record_labels, removals, tasks
 
@@ -301,6 +301,42 @@ def would(db: Session, article: int) -> Optional[str]:
     return dr.sentence(found[0].count, len(found[0].customers)) if found else None
 
 
+@dataclass(frozen=True)
+class _Past:
+    """Welche Sperre ein Stück in einem Augenblick sperrte – vor dem Abteilen gilt die des Ganzen."""
+
+    marks: dict[int, list[PieceMark]]
+    whole: dict[int, tuple[int, datetime]]
+
+    def block(self, i: int, at: datetime) -> Optional[int]:
+        while i in self.whole and at < self.whole[i][1]:
+            i = self.whole[i][0]
+        now = before = None
+        for m in self.marks.get(i, []):
+            if m.created_at >= at:
+                break
+            if m.kind in dp.GONE:
+                now, before = None, now
+            elif m.kind == "restored":
+                now = before
+            elif m.kind != "cleared":
+                now = (m.with_id or m.id) if m.kind == "blocked" else None
+        return now
+
+
+def _past(db: Session, ids: set[int]) -> _Past:
+    whole: dict[int, tuple[int, datetime]] = {}
+    todo = set(ids)
+    while todo:
+        new = {i: (up, at) for i, up, at in db.query(Piece.id, Piece.parent_id, Piece.created_at).filter(Piece.id.in_(todo)) if up}
+        whole |= new
+        todo = {up for up, _ in new.values()} - set(whole)
+    marks = defaultdict(list)
+    for m in db.query(PieceMark).filter(PieceMark.piece_id.in_(ids | {up for up, _ in whole.values()})).order_by(PieceMark.id):
+        marks[m.piece_id].append(m)
+    return _Past(marks, whole)
+
+
 def _of(db: Session, blocks: list[Block]) -> list[Recall]:
     if not blocks:
         return []
@@ -309,11 +345,13 @@ def _of(db: Session, blocks: list[Block]) -> list[Recall]:
     there = _outside(db, up, {x for found in ends.values() for x in found})
     keys = {x.order_id for x in there if isinstance(x, Site)}
     nr_of = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_(keys)).all()) if keys else {}
+    past = _past(db, {i for b in blocks if b.n is None for i in b.roots})
     said: set[tuple[int, Any]] = set()
     out: list[Recall] = []
     for b in blocks:                                       # die Stücke zuerst: ist es selbst gesperrt, sagt es seine Fassung nicht nochmals
         hit = {(i, x) for i in b.roots for x in ends[b.key, i] if x in there
-               and dr.concerns(there[x].start, there[x].stay, b.at, b.good.get(i) if x in up.held(i) else None)}
+               and dr.concerns(there[x].start, there[x].stay, b.at, b.good.get(i) if x in up.held(i) else None,
+                               b.n is not None or past.block(i, there[x].start) == b.mark_id)}
         hit -= said if b.n else set()
         said |= hit
         of: dict[int, Customer] = {}

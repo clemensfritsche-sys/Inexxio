@@ -410,7 +410,7 @@ def undo_problem(db: Session, order: Order, row: OrderFinish) -> Optional[str]:
         return f"Das Stück {word} steht auf einem Lieferschein – der Schluss gilt."
     if money.issued(db, money.voucher_of(db, order)):
         return "Die Schlussrechnung ist gestellt – der Schluss gilt."
-    return None
+    return pieces.not_good_problem(db, db.get(Piece, row.piece_id), row.created_at) if row.piece_id and row.outcome == "good" else None
 
 
 def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: Any) -> OrderFinish:
@@ -439,6 +439,8 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     if before is not None and seen.holder != before[0]:
         pieces.move(db, actor, found, before[0])
     pieces.grip(db, actor, order, found, reason=f"Schluss zurückgenommen: {text}", check_version=False)
+    if row.outcome == "good":
+        pieces.not_good(db, found, row.created_at)
     return back
 
 

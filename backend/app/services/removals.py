@@ -124,6 +124,7 @@ def _known(db: Session, actor: UserProfile, order: Order, device: Piece, ours: b
     whole = amount == found.use.quantity == found.source.content
     if whole:
         part = found.source
+        pieces._scrapped(db, part)
         if _in_order(db, part):
             raise Conflict(f"Das Stück {objects.obj_nr(part.object_id)} steckt noch in einem laufenden Auftrag – dort "
                            "zuerst abschliessen.", code="running", field=f"{at}.use")

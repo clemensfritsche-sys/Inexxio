@@ -18370,7 +18370,7 @@
           "pieces"
         ],
         "summary": "Clear",
-        "description": "«Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Bei Sicherheitsrelevantem die zweite Person.",
+        "description": "«Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Nur «Büro» oder der Admin,\nbei Sicherheitsrelevantem die zweite Person.",
         "operationId": "clear_api_v1_erp_recalls__object_id__clear_post",
         "security": [
           {
@@ -45496,6 +45496,11 @@
       },
       "RecallClearIn": {
         "properties": {
+          "block": {
+            "type": "string",
+            "title": "Block",
+            "description": "Welche Sperre: `block` des Rückrufs an diesem Stück. Nur diese endet, eine andere bleibt."
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -45505,6 +45510,7 @@
         },
         "type": "object",
         "required": [
+          "block",
           "reason"
         ],
         "title": "RecallClearIn"

@@ -6253,7 +6253,8 @@ export interface paths {
         put?: never;
         /**
          * Clear
-         * @description «Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Bei Sicherheitsrelevantem die zweite Person.
+         * @description «Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Nur «Büro» oder der Admin,
+         *     bei Sicherheitsrelevantem die zweite Person.
          */
         post: operations["clear_api_v1_erp_recalls__object_id__clear_post"];
         delete?: never;
@@ -18913,6 +18914,11 @@ export interface components {
         };
         /** RecallClearIn */
         RecallClearIn: {
+            /**
+             * Block
+             * @description Welche Sperre: `block` des Rückrufs an diesem Stück. Nur diese endet, eine andere bleibt.
+             */
+            block: string;
             /**
              * Reason
              * @description Warum es ein Fehlalarm war – steht mit Ihrem Namen im Verlauf.
