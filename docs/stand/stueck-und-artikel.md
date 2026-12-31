@@ -49,7 +49,8 @@
 ## E9 – Stück, Ort, Lager
 
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
-  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
+  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`; kommt die Rechnung nach der Ware,
+  trägt man sie je Stück nach, `pieces.set_line` – eine gültige wird nie ersetzt), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1

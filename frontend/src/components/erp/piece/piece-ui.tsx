@@ -5,11 +5,13 @@ import { pieceStatus } from '@/lib/record-status';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
+import { Label, Segmented } from '@/components/erp/controls';
 import { StatusBadge } from '@/components/erp/fields';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { IdentText } from '@/components/erp/ident-text';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
-import type { PieceHit, PieceRow } from '@/types';
+import type { OpenLine, PieceHit, PieceRow } from '@/types';
 
 /**
  * **Wo ein Stück hin darf** – zuerst Lagerplätze (Stücke eines Betriebsmittels, aus der Suche der Stücke), dann Personen
@@ -69,6 +71,24 @@ export function PieceLine({ p, actions, quietCost = false }: {
           <Amount value={p.cost ?? null} currency={p.cost == null ? undefined : 'CHF'} color="var(--fg-2)" />
         </span>
       )}
+    </div>
+  );
+}
+
+/** **Woher der Einstand kommt**: eine Ware-Zeile der Lieferantenrechnungen dieses Lieferanten – oder ohne Preis. */
+export function LinePick({ lines, value, onChange, error }: {
+  lines: OpenLine[]; value: string; onChange: (v: string) => void; error?: string;
+}) {
+  if (!lines.length) return <Quiet>Keine offene Ware-Zeile einer Lieferantenrechnung – das Stück ist ohne Preis.</Quiet>;
+  return (
+    <div style={{ gridColumn: '1 / -1' }}>
+      <Label>Belegzeile</Label>
+      <Segmented value={value} onChange={(v) => onChange(v === value ? '' : v)}
+        options={lines.map((l) => ({
+          value: String(l.id),
+          label: [`Rechnung ${l.bill}`, l.text, `noch ${Number(l.left)} ${l.same_unit ? l.unit : 'Stk'}`].join(SEP),
+        }))} />
+      {error && <ErrorText msg={error} />}
     </div>
   );
 }

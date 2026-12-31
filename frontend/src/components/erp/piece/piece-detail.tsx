@@ -2,7 +2,7 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Tag, Trash2, Undo2, Unlock, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, ReceiptText, Scissors, Tag, Trash2, Undo2, Unlock, X } from 'lucide-react';
 import { api, ApiError, type PieceUpdate } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { fieldOf, refusalOf, useAction, type Refusal } from '@/lib/use-action';
@@ -31,7 +31,7 @@ import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
 import { PieceOverview, useConformity } from './piece-overview';
-import { findHolder, findParty } from './piece-ui';
+import { findHolder, findParty, LinePick } from './piece-ui';
 import { pieceStatus } from '@/lib/record-status';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
@@ -136,7 +136,30 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
       )}
       {piece.may_own && <Owner piece={piece} onChanged={onChanged} />}
       <Facts piece={piece} />
+      {piece.may_line && <LateLine piece={piece} onChanged={onChanged} />}
     </Card>
+  );
+}
+
+/** **Die Rechnung kam nach der Ware**: die Belegzeile zum Nachtragen – daraus kommt der Einstand. Ohne offene Zeile steht nichts da. */
+function LateLine({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const party = piece.party?.object_id ?? null;
+  const company = piece.company?.object_id ?? null;
+  const lines = useQuery({
+    queryKey: [...qk.openLines(piece.article.object_id, party), company],
+    queryFn: () => api.openLines(piece.article.object_id, party as number, company),
+    enabled: party != null,
+    meta: { what: 'Belegzeilen' },
+  }).data ?? [];
+  const [line, setLine] = useState('');
+  const { busy, error, setError, run } = useAction('Nicht gespeichert.');
+  if (!lines.length) return null;
+  return (
+    <div style={{ marginTop: 16, display: 'grid', gap: 8, justifyItems: 'start' }}>
+      <LinePick lines={lines} value={line} onChange={(v) => { setLine(v); setError(null); }} error={error ?? undefined} />
+      <ActionButton icon={ReceiptText} label="Einstand übernehmen" disabled={busy || !line}
+        onClick={() => void run(async () => onChanged(await api.updatePiece(piece.object_id, { line: Number(line) })))} />
+    </div>
   );
 }
 
@@ -245,7 +268,7 @@ function Facts({ piece }: { piece: Piece }) {
       )}
       <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
       <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
-        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
+        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand. Kommt die Rechnung nach der Ware, steht ihre Zeile darunter zur Wahl.'} />
       {piece.bill && (
         <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
           autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />

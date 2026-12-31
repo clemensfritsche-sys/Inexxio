@@ -487,6 +487,8 @@ def _check_line(db: Session, inc: Incoming, company: int, unit: str, count: int,
     line, voucher = line_place(db, inc.line or 0)
     if voucher.direction != "out" or line.kind != money.GOODS or not line.is_active or line.money_event_id is None:
         raise Invalid("Die Belegzeile ist keine Ware einer Lieferantenrechnung.", field="line")
+    if not bill_live(db, line):
+        raise Invalid("Die Lieferantenrechnung dieser Belegzeile ist gegengebucht – es gilt die neue.", field="line")
     if voucher.company_object_id != company or voucher.party_object_id != inc.party:
         raise Invalid("Die Belegzeile gehört zu einem anderen Lieferanten oder einer anderen Gesellschaft.",
                       field="line")
@@ -525,7 +527,8 @@ def open_lines(db: Session, found: Article, company: Optional[int], party: int) 
             .join(MoneyEvent, MoneyEvent.id == VoucherLine.money_event_id)
             .filter(Voucher.direction == "out", Voucher.company_object_id == firm,
                     Voucher.party_object_id == party, VoucherLine.kind == money.GOODS,
-                    VoucherLine.is_active.is_(True))
+                    VoucherLine.is_active.is_(True),
+                    MoneyEvent.id.notin_(db.query(MoneyEvent.reverses_id).filter(MoneyEvent.reverses_id.isnot(None))))
             .order_by(VoucherLine.id.desc()).limit(50).all())
     ids = [line.id for line, _ in rows]
     taken: dict[int, list[Decimal]] = {}
@@ -622,6 +625,41 @@ def describe(db: Session, actor: UserProfile, found: Piece, designation: Any) ->
     Nummer bleibt unsere, ein Abgeteiltes erbt sie nicht. ◄◄"""
     _scrapped(db, found)
     found.designation = _designation(designation)
+    db.flush()
+    return found
+
+
+def bill_live(db: Session, line: VoucherLine) -> bool:
+    """Gilt die Lieferantenrechnung dieser Belegzeile – gebucht und nicht gegengebucht?"""
+    from ..models import MoneyEvent
+    return line.money_event_id is not None and db.query(MoneyEvent.id).filter(
+        MoneyEvent.reverses_id == line.money_event_id).first() is None
+
+
+def line_problem(db: Session, found: Piece) -> Optional[str]:
+    """►► **Warum die Belegzeile dieses Stücks feststeht** – oder ``None``: sie lässt sich nachtragen, solange keine gültige
+    dasteht. Eine gültige wird nie ersetzt: aus ihr ist der Einstand gerechnet. ◄◄"""
+    if found.origin != "supplier":
+        return "Eine Belegzeile hat nur ein Stück vom Lieferanten."
+    if found.voucher_line_id is not None and bill_live(db, line_place(db, found.voucher_line_id)[0]):
+        return "Das Stück hat seine Belegzeile schon. Ist die Rechnung falsch, wird sie gegengebucht und neu gebucht."
+    owner = piece_owner.now(db, found)[0]
+    if owner is not None:
+        who = record_labels.labels(db, [owner]).get(owner)
+        return f"Das Stück gehört «{who.name if who else objects.obj_nr(owner)}». Zuerst «Gehört» auf uns setzen, wenn wir es gekauft haben."
+    return None
+
+
+def set_line(db: Session, actor: UserProfile, found: Piece, line: int) -> Piece:
+    """►►► **Die Rechnung kam nach der Ware** ◄◄◄ – das Stück bekommt seine Belegzeile und damit seinen Einstand, auch verkauft
+    oder verbaut. Dieselbe Prüfung wie beim Eingang (``_check_line``); Abgeschlossenes bleibt, wie es ist."""
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    db.refresh(found)
+    if why := line_problem(db, found):
+        raise Conflict(why, field="line")
+    _check_line(db, Incoming(origin="supplier", party=found.party_object_id, line=line), found.company_object_id,
+                _unit(db, found), 1, found.content)
+    found.voucher_line_id = line
     db.flush()
     return found
 

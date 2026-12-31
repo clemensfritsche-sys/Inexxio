@@ -103,9 +103,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Konformität: die Antworten in der Mappe eines Stücks
                "conformity_entries")
 
-#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6). ``updated_at`` läuft mit;
-#:    jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
-CHANGEABLE = {"pieces": ("designation", "updated_at")}
+#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6), und die Belegzeile kommt oft
+#:    erst nach der Ware (``pieces.set_line``). ``updated_at`` läuft mit; jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
+CHANGEABLE = {"pieces": ("designation", "voucher_line_id", "updated_at")}
 
 
 def append_only_sql() -> str:

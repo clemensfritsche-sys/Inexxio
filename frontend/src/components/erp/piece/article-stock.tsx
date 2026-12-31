@@ -17,8 +17,8 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { BackButton } from '@/components/erp/order/order-offer';
 import { Field } from '@/components/form/field';
-import { findHolder, findParty, PieceLine } from './piece-ui';
-import type { Article, OpenLine, Stock, Supply } from '@/types';
+import { findHolder, findParty, LinePick, PieceLine } from './piece-ui';
+import type { Article, Stock, Supply } from '@/types';
 
 type Origin = keyof typeof PIECE_WORDS.origin;
 
@@ -281,24 +281,6 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           </button>
         </div>
       </Steady>
-    </div>
-  );
-}
-
-/** **Woher der Einstand kommt**: eine Ware-Zeile der Lieferantenrechnungen dieses Lieferanten – oder ohne Preis. */
-function LinePick({ lines, value, onChange, error }: {
-  lines: OpenLine[]; value: string; onChange: (v: string) => void; error?: string;
-}) {
-  if (!lines.length) return <Quiet>Keine offene Ware-Zeile einer Lieferantenrechnung – das Stück ist ohne Preis.</Quiet>;
-  return (
-    <div style={{ gridColumn: '1 / -1' }}>
-      <Label>Belegzeile</Label>
-      <Segmented value={value} onChange={(v) => onChange(v === value ? '' : v)}
-        options={lines.map((l) => ({
-          value: String(l.id),
-          label: [`Rechnung ${l.bill}`, l.text, `noch ${Number(l.left)} ${l.same_unit ? l.unit : 'Stk'}`].join(SEP),
-        }))} />
-      {error && <ErrorText msg={error} />}
     </div>
   );
 }
