@@ -116,3 +116,5 @@ Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `
 - **Zugesagt, aber nie angelegt:** Hat eine Position keine zugeordneten Stücke, hält die Schlussrechnung nicht an (`finish.short_many`). Kommt mit der Soll-Menge am Auftrag.
 - **«Gab es nie» am Eingang:** nur im Auftrag Angelegtes; ein vertippter Eingang nicht.
 - **8.1 % beim Abholen durch Kunden aus dem Ausland** ohne Ausfuhrnachweis: Entscheid des Inhabers offen.
+- **Zahlung von Hand gegengebucht** nach Neujahr steht am heutigen Tag: bis dahin zählt die Bank im Dezember doppelt, die Bankabstimmung zeigt es.
+- **Verrechnet, aber nie ein Stück darin:** der Auftrag bleibt «Läuft», ohne Aufgabe.

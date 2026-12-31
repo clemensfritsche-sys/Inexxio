@@ -23,3 +23,10 @@ des heutigen Stands heraus. Sie sind hier zuerst behoben, ohne die Linie selbst.
 ## Folgen nach dem Ausrollen
 - Alte, nur teilweise gelieferte Bestellungen erscheinen wieder als offen, bis jemand «Kommt nicht mehr» sagt.
 - Frühere Rücknahmen an einem Reparaturauftrag bleiben, wie sie gebucht sind.
+
+## Was die unabhängige Prüfung fand (alles vor dem Mergen behoben)
+- Gegenbuchen über Neujahr zählte Vorsteuer und Aufwand in einer Periode doppelt; die Gegenbuchung trägt jetzt den Tag des Belegs.
+- Nach «Nur Geliefertes verrechnen» konnte eine andere Position die Rechnung aufhalten.
+- «Gab es nie» umging die zweite Person beim Verschrotten; es geht nur noch, wenn am Stück nie etwas erledigt war.
+- Abgeteilt wird nur, wovon mehr als eines da ist, nie Verkauftes; nach der Schlussrechnung Zurückgenommenes bleibt gesperrt.
+- Lieferzeit bei Teillieferungen, behaltene Überzahlung, Einstand eines reparierten Geräts, abgelaufenes Prüfmittel beim Prüfen.
