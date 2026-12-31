@@ -12,6 +12,7 @@ import { CHIP, HIT, LIST } from '@/components/erp/communication/people';
  * ►►► **Die Merkmale eines Artikels als Chips** (Spezifikation, Inhaber 21.12.2026) – je Merkmal eines: «S355»,
  * «verzinkt», «Blech 5 mm». Enter oder Komma macht aus dem Getippten einen Chip, ✕ nimmt ihn weg. Beim Tippen schlägt
  * das ERP vor, was andere Artikel schon tragen (`api.articleTags`) – so heisst «S355» überall gleich. ◄◄◄
+ * Ein langes Merkmal (ein Link) bricht im Chip um – es wird nie abgeschnitten und nie breiter als das Feld.
  * Eine Abweisung des Servers steht am Feld (`content.spec` bzw. `content.spec.<i>` am Chip).
  */
 export function ArticleTags({ label, value, onChange, at, readOnly }: {
@@ -34,12 +35,12 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
         aria-invalid={problem ? true : undefined}
         style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         {value.map((t, i) => (
-          <span key={t} style={{ ...CHIP, padding: readOnly ? '0 10px' : '0 4px 0 10px',
+          <span key={t} style={{ ...CHIP, height: 'auto', minHeight: 26, lineHeight: '18px', padding: readOnly ? '4px 10px' : '4px 4px 4px 10px',
             outline: wrong[i] ? '1px solid var(--danger)' : undefined }} data-tip={wrong[i] ?? undefined}>
-            <span className="truncate">{t}</span>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t}</span>
             {!readOnly && (
               <button type="button" aria-label={`«${t}» entfernen`} onClick={() => onChange(value.filter((_, j) => j !== i))}
-                style={{ border: 0, background: 'none', padding: '15px 10px', margin: '-13px -6px -13px -8px', cursor: 'pointer', color: 'var(--fg-3)', display: 'flex' }}>
+                style={{ border: 0, background: 'none', padding: '15px 10px', margin: '-13px -6px -13px -8px', cursor: 'pointer', color: 'var(--fg-3)', display: 'flex', flex: 'none' }}>
                 <X size={13} />
               </button>
             )}
@@ -61,7 +62,7 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
         {open && offered.length > 0 && (
           <div style={LIST} role="listbox">
             {offered.map((t) => (
-              <button key={t} type="button" style={HIT} className="hover:bg-bg-2"
+              <button key={t} type="button" style={{ ...HIT, overflowWrap: 'anywhere' }} className="hover:bg-bg-2"
                 onMouseDown={(e) => { e.preventDefault(); take(t); }}>{t}</button>
             ))}
           </div>

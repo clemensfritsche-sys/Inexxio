@@ -296,7 +296,7 @@
    das Grau der Kachel (`--field-rest`); leer, abgewiesen, unter der Maus und beim Tippen ist es weiss. Überall sonst –
    Formular, grauer Kasten, Pop-up, Konto, Anmeldung – ist jedes Feld weiss.
    **Was leer ist**, sagt das Feld selbst: `data-empty` aus `useField`, sonst der sichtbare Platzhalter. */
-.kt-f { --gap: var(--field-rest); display: grid; gap: 6px; min-width: 0; align-content: start; }
+.kt-f { --gap: var(--field-rest); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; align-content: start; }
 .kt-f-h label, .kt-f-label { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--fg-3); text-wrap: balance; }
 .kt-f-h em, .kt-f-label em { font-style: normal; color: var(--danger); }
 /* Die Beschriftung und ihr ⓘ in einer Zeile; darunter das Feld, darunter höchstens eine Meldung. */
