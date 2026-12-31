@@ -145,8 +145,9 @@ def _made_in(db: Session, found: Piece) -> Optional[int]:
 
 
 def _delivered(db: Session, order: Order) -> list[Piece]:
+    """Was dieser Auftrag dem Kunden gab – ein Gerät, das er nur reparierte, kostete schon im Verkauf."""
     rows = db.query(OrderFinish).filter(OrderFinish.order_id == order.id).order_by(OrderFinish.id).all()
-    ids = set(finish.at_customer(rows))
+    ids = set(finish.at_customer(rows)) - finish.brought_before(db, order, finish.at_customer(rows))
     return db.query(Piece).filter(Piece.id.in_(ids)).all() if ids else []
 
 

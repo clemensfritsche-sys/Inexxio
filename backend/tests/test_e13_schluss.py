@@ -437,6 +437,32 @@ def test_a_repair_does_not_restart_the_cover_of_the_device(db, staff, monkeypatc
     assert got.device_until == date(2030, 3, 10) < date(2030, 6, 1) < got.until
 
 
+def test_taken_back_after_a_repair_ends_the_sale(db, staff, monkeypatch):
+    """Verkauft, repariert, wieder hinaus, dann zurückgenommen: der Verkauf ist zu Ende. Bug-Form: die Rücknahme stand am
+    Reparaturauftrag, und das Stück galt weiter als verkauft, obwohl es bei uns liegt."""
+    from app.schemas.money import CreditIn
+    from app.services import costing, credits
+    order, (p,) = _order(db, staff, billing="at_end")
+    beleg.set_ownership(db, order.object_id, "party")
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
+    finish.assign(db, staff, order, ware.id, p.object_id)
+    bill = invoices.release(db, staff, order.object_id, ServiceIn())[1]
+    who = people.by_object_id(db, order.party_object_id)
+    repair = _repair(db, staff, p, who, monkeypatch, date(2027, 9, 1))
+    assert finish.sold_order(db, p) == order.object_id and not pieces.ours(db, [p], sale=True)[p.id]
+    # Sein Einstand zählt im Verkauf, nicht noch einmal in der Reparatur.
+    assert [costing._delivered(db, o) for o in (order, repair)] == [[p], []]
+
+    row = finish.take_back(db, staff, p, reason="Passt nicht", blocked=False, scanned=True)
+    assert row.order_id == order.id and finish.sold_order(db, p) == order.object_id
+    assert pieces.ours(db, [p], sale=True)[p.id] and not finish.on_line(db, [p.id]) and pieces.seen(db, p).free
+    assert finish.cover(db, p).delivered is None
+    assert [costing._delivered(db, o) for o in (order, repair)] == [[], []]
+    credits.release(db, staff, order.object_id, CreditIn(invoice=str(bill.object_id), reason="Zurückgenommen"))
+
+
 def test_the_cover_starts_with_the_sale_not_with_a_loan(db, staff, monkeypatch):
     """Zuerst zur Ansicht beim Kunden, später verkauft: es zählt der Auftrag mit der Position."""
     order, (p,) = _order(db, staff)

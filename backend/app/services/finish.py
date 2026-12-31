@@ -104,6 +104,19 @@ def handed(rows: Iterable[OrderFinish]) -> dict[int, list[OrderFinish]]:
     return out
 
 
+def brought_before(db: Session, order: Order, piece_ids: Iterable[int]) -> set[int]:
+    """►► **Welche dieser Stücke schon ein anderer Auftrag verkaufte** (``pieces.id``) – dieser gab sie nur zurück, nach einer
+    Reparatur. ◄◄ Eine Miete verkauft nichts."""
+    from . import loops
+    ids = list(piece_ids)
+    rows = db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id).all() if ids else []
+    elsewhere = {r.piece_id for r in rows if r.order_id != order.id}
+    if not elsewhere or loops.rent_of(db, order) is not None:
+        return set()
+    return {p.id for p in db.query(Piece).filter(Piece.id.in_(elsewhere))
+            if (sold := _sold_in(db, p)) is not None and sold.id != order.id}
+
+
 def came_back(until: Optional[date] = None) -> Any:
     """Die Bedingung «dieses Stück kam aus dem Auftrag dieses Belegs zurück» – für Abfragen über ``voucher_line_pieces``
     mit ``voucher_lines``; ``until``: bis zu diesem Tag."""
@@ -389,11 +402,17 @@ def return_problem(db: Session, found: Piece) -> Optional[str]:
 
 
 def sold_order(db: Session, found: Piece) -> Optional[int]:
-    """Der Auftrag, mit dem das Stück zuletzt zum Kunden ging – auch nach der Rücknahme (dort steht das Geld)."""
-    row = (db.query(Order.object_id).join(OrderFinish, OrderFinish.order_id == Order.id)
-           .filter(OrderFinish.piece_id == found.id, OrderFinish.outcome == "good", OrderFinish.target == "customer")
-           .order_by(OrderFinish.id.desc()).first())
-    return row[0] if row else None
+    """Die Nummer des Auftrags, mit dem das Stück zum Kunden kam – auch nach der Rücknahme (dort steht das Geld)."""
+    order = _sold_in(db, found)
+    return order.object_id if order is not None else None
+
+
+def _sold_in(db: Session, found: Piece) -> Optional[Order]:
+    """►► **Der Auftrag, der das Stück verkaufte** – nie eine Reparatur danach; nach der Rücknahme der, an dem sie steht. ◄◄"""
+    rows = db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id).all()
+    trips = handed(rows).get(found.id)
+    last = _sale(db, found, trips) if trips else next((r for r in reversed(rows) if r.outcome == "returned"), None)
+    return db.get(Order, last.order_id) if last is not None else None
 
 
 def _return_state(db: Session, found: Piece) -> tuple[Optional[OrderFinish], Optional[str]]:
@@ -418,7 +437,7 @@ def _return_state(db: Session, found: Piece) -> tuple[Optional[OrderFinish], Opt
 def take_back(db: Session, actor: UserProfile, found: Piece, *, reason: Any, blocked: bool,
               holder: Optional[int] = None, scanned: bool = False) -> OrderFinish:
     """►►► **«Zurückgenommen»** – ein verkauftes Stück ist wieder bei uns und gehört wieder uns: eine neue Zeile
-    ``returned`` am Auftrag, der es lieferte, der Ort bei uns und, wenn es zuerst geprüft werden soll, die Sperre. Geld
+    ``returned`` am Auftrag, der es verkaufte (nie an einer Reparatur danach: ``came_back``), der Ort bei uns und, wenn es zuerst geprüft werden soll, die Sperre. Geld
     fliesst hier keines: die Gutschrift oder Erstattung ist ein eigener Schritt am Auftrag. ◄◄◄"""
     locks.xact(db, locks.PIECE, found.article_object_id)
     text = _reason(reason)
@@ -427,7 +446,7 @@ def take_back(db: Session, actor: UserProfile, found: Piece, *, reason: Any, blo
     last, why = _return_state(db, found)
     if why or last is None:
         raise Conflict(why or "", code="return", field="piece")
-    order = db.get(Order, last.order_id)
+    order = _sold_in(db, found)
     to = _holder(db, order, "stock", holder)
     row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="returned", target="stock", holder_object_id=to,
                       day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
