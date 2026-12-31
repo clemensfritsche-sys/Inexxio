@@ -269,6 +269,8 @@ function PositionRow({ v, place, line: l }: { v: ExpenseVoucher; place: BillPlac
 function MoveRow({ v, e }: { v: ExpenseVoucher; e: MoneyEvent }) {
   const [undo, setUndo] = useState(false);
   const struck = e.reversed_by != null;
+  // Warum etwas nicht mehr gilt, steht an der Gegenbuchung – gezeigt am Durchgestrichenen.
+  const undoing = struck ? v.events.find((x) => x.reverses === e.id) : undefined;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', opacity: struck ? 0.55 : 1 }}>
       <LedgerRow ident={<span style={{ textDecoration: struck ? 'line-through' : undefined }}>{e.word}</span>}
@@ -276,6 +278,7 @@ function MoveRow({ v, e }: { v: ExpenseVoucher; e: MoneyEvent }) {
         actions={e.can_reverse && !undo ? (
           <button type="button" className="erp-linkbtn" onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined}
         date={day(e.doc_date)} amount={<Amount value={e.gross} currency={v.currency} />} />
+      {undoing?.reason && <Quiet>Gegengebucht: {undoing.reason}</Quiet>}
       {undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
     </div>
   );

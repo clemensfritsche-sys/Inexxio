@@ -159,7 +159,7 @@ function Coming({ article, c, unit }: { article: number; c: NonNullable<Supply['
       </div>
       {reason != null && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 200px' }}>
+          <div style={{ flex: '1 1 100%' }}>
             <Field name="reason" label="Warum kommt es nicht mehr?" value={reason} onChange={setReason} maxLength={500} required autoFocus
               placeholder="Nicht mehr lieferbar" error={act.error || null} onEnter={drop} />
           </div>

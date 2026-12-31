@@ -86,7 +86,7 @@ function NeverWas({ order, pieces }: { order: number; pieces: number[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <Steady>
-        <ActionButton icon={open ? X : Undo2} label={open ? 'Schliessen' : 'Zu viel angelegt'} worded={!open} onClick={() => setOpen(!open)} />
+        <ActionButton icon={open ? X : Undo2} label={open ? 'Schliessen' : 'Zu viel angelegt'} worded onClick={() => setOpen(!open)} />
       </Steady>
       {open && (
         <div className="erp-box">

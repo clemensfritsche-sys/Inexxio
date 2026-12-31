@@ -120,7 +120,7 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
       {money.next === 'cancel' && !here && (
         <Quiet>Die Kundschaft hat den Vertrag widerrufen – der Storno schreibt gut, was gestellt ist.</Quiet>
       )}
-      {money.waits && !here && <Quiet>{money.waits}</Quiet>}
+      {money.waits && money.waits !== lock && !here && <Quiet>{money.waits}</Quiet>}
       {lock && <GateLock sentence={lock} />}
       {here ? <BarForm order={order} money={money} which={here} onDone={form.close} />
         : formWithButton(open) ? <Quiet>Unten ist ein Formular offen. Mit «Zurück» steht hier wieder, was geht.</Quiet>

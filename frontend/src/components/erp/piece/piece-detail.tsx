@@ -439,8 +439,8 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       )}
       {piece.may_restore && (
         <>
-          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} placeholder="Falsches Stück angetippt"
-            info="Pflicht. Beides bleibt im Verlauf, und das Stück ist wieder, wo es davor war." />
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required placeholder="Falsches Stück angetippt"
+            info="Beides bleibt im Verlauf, und das Stück ist wieder, wo es davor war." />
           <Steady>
             <ActionButton icon={Undo2} label="Zurücknehmen" worded height={ACT_H.inline} disabled={act.busy || !reason.trim()}
               onClick={() => go((r) => api.restorePiece(piece.object_id, r))} />
