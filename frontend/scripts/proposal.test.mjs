@@ -176,3 +176,13 @@ test('eine Nachricht hat genau einen Weg in die Eingabe', () => {
   assert.equal(calls(card, 'openMessage').length, 1);
   assert.ok(!strings(card).some((s) => /messages/.test(s.text)));
 });
+
+test('die Anschrift eines Vorschlags ist im Entwurf sichtbar: je Konto genau eine Rechnungs- und eine Lieferadresse', () => {
+  const at = (street1, more) => ({ street1, zip: '9546', city: 'Tuttwil', ...more });
+  const said = (addresses) => P.addressesOf({ addresses })
+    .map((a) => `${a.account} ${a.street1} ${a.is_default_billing ? 'R' : '-'}${a.is_default_delivery ? 'L' : '-'}`);
+  assert.deepEqual(said([at('A')]), ['private A RL']);
+  assert.deepEqual(said([at('A', { account: 'business' }), at('B'), at('C')]), ['business A RL', 'private B RL', 'private C --']);
+  assert.deepEqual(said([at('A'), at('B', { is_default_delivery: true })]), ['private A R-', 'private B -L']);
+  assert.deepEqual(P.addressesOf(null), []);
+});
