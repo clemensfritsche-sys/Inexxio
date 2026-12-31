@@ -123,7 +123,7 @@ class MessageIn(BaseModel):
     about: list[int] = Field(default_factory=list, description="«Betrifft»: Objektnummern beliebiger Datensätze (Auftrag, Artikel, Firma …) – dort steht die Nachricht im Verlauf.")
     subject: Optional[str] = Field(None, max_length=255, description="Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz.")
     body: str = Field("", max_length=20000, description="Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr. "
-                      "Ein Absatz, der nur «[Bild: Heiri Steiner und Clemens Fritsche]» sagt, zeigt in der E-Mail dieses Bild.")
+                      "Ein Absatz, der nur «[Bild: Heiri Steiner und Clemens Fritsche]» sagt, zeigt in der E-Mail dieses Bild; «[Kachel: Heukran]», «[Kachel: Fahrmischer]» oder «[Kachel: Hallenkran]» zeigt ein Bild mit Knopf auf die Website.")
     #: Leer heisst «jetzt»; in der Zukunft ist es eine Erinnerung bzw. später gesendet.
     at: Optional[datetime] = Field(None, description="Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden. Eine interne Erinnerung ohne Empfänger geht an die Person, die sie setzt.")
     #: **Nur bei einem Gespräch** (``live``): «wurde angerufen» – dann ist der Kontakt im

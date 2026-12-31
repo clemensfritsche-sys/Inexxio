@@ -10,3 +10,12 @@ in der Mail stehen, nicht hinter einem Link.
 Die übrigen Bilder der Vorlage bleiben Adressen.
 
 **Das Bild** ist das freigestellte Foto der Website (`uebergabe-heiri-clemens.webp`) auf Weiss, unten und seitlich auslaufend, 1036 × 660, gezeigt in 518 × 330.
+
+## Bild mit Knopf
+
+**Was.** «[Kachel: Heukran]», «[Kachel: Fahrmischer]» oder «[Kachel: Hallenkran]» allein auf einem Absatz zeigt ein passendes Bild, einen
+kurzen Satz und einen Knopf (`mail_layout.TILES`). Der Knopf führt immer auf die Startseite (Inhaber 31.12.2026).
+
+**Verworfen.** Das Kundengeschenk (Bogenbrücke) als Bild, als Montage mit dem Foto und blass hinter dem Text: der Text wurde
+unruhig, und Outlook am Computer zeigt Hintergrundbilder oft nicht. Der Pfeil im Knopf fiel weg, damit es derselbe Knopf wie in
+jeder Mail ist.

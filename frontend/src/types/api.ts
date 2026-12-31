@@ -14700,7 +14700,7 @@ export interface components {
             subject?: string | null;
             /**
              * Body
-             * @description Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr. Ein Absatz, der nur «[Bild: Heiri Steiner und Clemens Fritsche]» sagt, zeigt in der E-Mail dieses Bild.
+             * @description Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr. Ein Absatz, der nur «[Bild: Heiri Steiner und Clemens Fritsche]» sagt, zeigt in der E-Mail dieses Bild; «[Kachel: Heukran]», «[Kachel: Fahrmischer]» oder «[Kachel: Hallenkran]» zeigt ein Bild mit Knopf auf die Website.
              * @default
              */
             body: string;

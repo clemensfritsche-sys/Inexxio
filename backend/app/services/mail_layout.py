@@ -95,6 +95,29 @@ class Picture:
 #: **in** der Mail (``mailbox._mime``), nicht als Adresse: Outlook hält Bilder von aussen zurück.
 #: Neue Fassung = neuer Name (Prüfsumme).
 PICTURES = {"[Bild: Heiri Steiner und Clemens Fritsche]": Picture("heiri-clemens-d21fbdca.jpg", 518, 330)}
+
+
+@dataclass(frozen=True)
+class Tile:
+    """Bild, ein Satz und ein Knopf auf die Startseite – was wir für diesen Kunden machen."""
+    picture: Picture
+    alt: str
+    title: str
+    label: str
+
+
+#: ►► **Bild mit Knopf im Text** (Inhaber 31.12.2026): steht so ein Satz allein auf einem Absatz, zeigt die Mail dort das
+#: Bild, daneben Satz und Knopf. Der Knopf führt immer auf die Startseite. ◄◄
+TILES = {
+    "[Kachel: Heukran]": Tile(Picture("kachel-heukran-0bd8d2bd.jpg", 260, 184), "Heukran mit Greifer",
+                              "Vom Greifer bis zur ganzen Anlage", "Rund um Ihren Kran"),
+    "[Kachel: Fahrmischer]": Tile(Picture("kachel-mischer-3d12fc99.jpg", 260, 184), "Fahrmischer in der Halle",
+                                  "Von der Rinne bis zur neuen Trommel", "Rund um den Fahrmischer"),
+    "[Kachel: Hallenkran]": Tile(Picture("kachel-hallenkran-b8e05a77.jpg", 260, 184), "Kettenzug an der Kranschiene",
+                                 "Vom Kettenzug bis zum Kran nach Mass", "Rund um Ihre Krane"),
+}
+#: Jedes Bild, das im Text stehen kann.
+_CARRIED = [*PICTURES.values(), *(t.picture for t in TILES.values())]
 _PICTURE_DIR = Path(__file__).resolve().parent.parent / "assets" / "mail"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
@@ -200,7 +223,7 @@ def _paragraphs(body: str) -> list[str]:
 def preheader(lead: str) -> str:
     """►► **Die Vorschau im Posteingang ist der erste richtige Satz** (Inhaber 28.12.2026), nicht die Anrede: eine kurze
     erste Zeile ohne Satzende zählt nicht, wenn danach etwas kommt. ◄◄"""
-    pars = [p.split("\n") for p in _paragraphs(lead) if p not in PICTURES]
+    pars = [p.split("\n") for p in _paragraphs(lead) if p not in PICTURES and p not in TILES]
     if pars and len(pars[0][0].strip()) <= 60 and pars[0][0].strip()[-1] not in ".?:":
         pars = [p for p in (pars[0][1:], *pars[1:]) if p] or pars
     return " ".join(" ".join(pars[0]).split())[:140] if pars else ""
@@ -285,11 +308,18 @@ def _promo_text(lang: str) -> list[str]:
     return [f"{p['kicker']}: {p['title']}", p["text"], f"{p['label']}: {base}{p['href']}"]
 
 
+def _tiles_as_text(body: str) -> str:
+    """Die Textfassung sagt Satz und Adresse, wo das HTML Bild und Knopf zeigt."""
+    if not any(mark in body for mark in TILES):
+        return body
+    return "\n\n".join(f"{t.title}\n{t.label}: {_home()}" if (t := TILES.get(p)) else p for p in _paragraphs(body))
+
+
 def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
          unsubscribe: Optional[Unsubscribe] = None, lang: str = "de",
          extra: Optional[Extra] = None) -> str:
     off = [f"{unsubscribe.text} {unsubscribe.label}: {unsubscribe.url}"] if unsubscribe else []
-    return "\n".join([dc.title(subject), "", body, "", *_signature_lines(firm, signer, body, lang, extra),
+    return "\n".join([dc.title(subject), "", _tiles_as_text(body), "", *_signature_lines(firm, signer, body, lang, extra),
                       "", "—", *_promo_text(lang), "", " | ".join(_footer_parts(firm)),
                       *off]).strip() + "\n"
 
@@ -344,24 +374,42 @@ def _picture_url(p: Picture) -> str:
 
 
 def picture_file(name: str) -> Optional[bytes]:
-    """Die Datei eines Bildes aus ``PICTURES`` – nur dieser, sonst ``None``."""
-    known = any(p.file == name for p in PICTURES.values())
+    """Die Datei eines Bildes aus ``PICTURES`` oder ``TILES`` – nur dieser, sonst ``None``."""
+    known = any(p.file == name for p in _CARRIED)
     return (_PICTURE_DIR / name).read_bytes() if known else None
 
 
 def carried(html: str) -> tuple[str, dict[str, bytes]]:
-    """►► **Die Bilder im Text reisen in der Mail mit**: jede Adresse aus ``PICTURES`` wird zu ``cid:<Datei>`` – zurück
+    """►► **Die Bilder im Text reisen in der Mail mit**: jede Adresse aus ``PICTURES`` und ``TILES`` wird zu ``cid:<Datei>`` – zurück
     kommen das HTML und die Dateien dazu. ◄◄"""
     found: dict[str, bytes] = {}
-    for p in PICTURES.values():
+    for p in _CARRIED:
         if (url := escape(_picture_url(p))) in html:
             html = html.replace(url, f"cid:{p.file}")
             found[p.file] = (_PICTURE_DIR / p.file).read_bytes()
     return html, found
 
 
+def _home() -> str:
+    return get_settings().frontend_base_url.rstrip("/") + "/"
+
+
+def _tile(t: Tile) -> str:
+    """Links das Bild, rechts Satz und Knopf; am Handy untereinander, das Bild so breit wie der Text."""
+    w, url = t.picture.width, escape(_home())
+    picture = (f'<a href="{url}"{NEW}><img class="ix-pic" src="{escape(_picture_url(t.picture))}" width="{w}" '
+               f'alt="{escape(t.alt)}" style="display:block;width:{w}px;max-width:100%;height:auto;border:0;'
+               f'border-radius:{CARD_R}px"></a>')
+    words = (f'<div class="ix-beside" style="padding-top:44px"><div class="ix-ink" style="font-family:{FONT};font-size:16px;'
+             f'line-height:23px;font-weight:600;color:{INK}">{escape(t.title)}</div>'
+             f'<div style="padding-top:6px">{_button(t.label, _home(), side=14)}</div></div>')
+    return f'<div style="margin:8px 0 {GAP + 8}px">{_pair(picture, w + 20, words, INNER - w - 20, wide=True)}</div>'
+
+
 def _paragraph(par: str) -> str:
-    """Ein Absatz des Texts – oder das Bild, das er nennt (``PICTURES``)."""
+    """Ein Absatz des Texts – oder das Bild, das er nennt (``PICTURES``, ``TILES``)."""
+    if par in TILES:
+        return _tile(TILES[par])
     p = PICTURES.get(par)
     if p is None:
         return _p(_rich(par))
@@ -384,18 +432,23 @@ def _call(text: str, firm: Firm) -> str:
     return _p(f"{escape(text)} {link}")
 
 
+def _button(label: str, url: str, side: int = 20) -> str:
+    """Der eine Knopf der Mail. Outlook am Computer kennt den Innenabstand eines Links nicht: dort trägt ihn die Zelle
+    (``mso-padding-alt``)."""
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr>'
+            f'<td class="ix-btn" style="mso-padding-alt:10px {side}px;border-radius:{BTN_R}px;background:{INK}">'
+            f'<a class="ix-btn" href="{escape(url)}"{NEW} style="display:inline-block;'
+            f'padding:10px {side}px;font-family:{FONT};font-size:{TEXT_SIZE}px;font-weight:600;'
+            f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
+            f'{escape(label)}</a></td></tr></table>')
+
+
 def _action(a: Optional[Action]) -> str:
     """Ein Knopf in der Farbe der Schrift – der eine laute Punkt der Mail, ohne Kasten."""
     if a is None:
         return ""
     text = _p(escape(a.text), size=14, extra="margin:0 0 16px") if a.text else ""
-    # Outlook am Computer kennt den Innenabstand eines Links nicht: dort trägt ihn die Zelle (``mso-padding-alt``).
-    button = (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr>'
-              f'<td class="ix-btn" style="mso-padding-alt:10px 20px;border-radius:{BTN_R}px;background:{INK}">'
-              f'<a class="ix-btn" href="{escape(a.url)}"{NEW} style="display:inline-block;'
-              f'padding:10px 20px;font-family:{FONT};font-size:{TEXT_SIZE}px;font-weight:600;'
-              f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
-              f'{escape(a.label)}</a></td></tr></table>')
+    button = _button(a.label, a.url)
     # ►► Keine sichtbare Adresse unter dem Knopf (Inhaber 10.12.2026: sie wirkt wie von einer
     # Maschine) – der Knopf geht in jedem Mailprogramm, die Textfassung trägt die Adresse. ◄◄
     small = (f'margin:12px 0 0;font-family:{FONT};font-size:{SMALL}px;line-height:18px;'
@@ -422,13 +475,14 @@ def _avatar(signer: Optional[Signer]) -> str:
             f'width:{w}px;height:{w}px;border:0">')
 
 
-def _pair(left: str, left_w: int, right: str, right_w: int) -> str:
+def _pair(left: str, left_w: int, right: str, right_w: int, wide: bool = False) -> str:
     """►► **Zwei nebeneinander, am Handy untereinander** – ohne Media Query, die nicht jedes Programm liest: zwei
     Blöcke mit fester Höchstbreite, der zweite rutscht darunter, sobald beide nicht mehr passen. Outlook am Computer
-    bekommt eine feste Tabelle. ◄◄"""
+    bekommt eine feste Tabelle. ``wide``: untereinander nimmt jeder Block die ganze Breite. ◄◄"""
+    cls = ' class="ix-full"' if wide else ""
     blocks = "<!--[if mso]></td><![endif]-->".join(
         f'<!--[if mso]><td width="{w}" valign="top"><![endif]-->'
-        f'<div style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
+        f'<div{cls} style="display:inline-block;width:100%;max-width:{w}px;vertical-align:top;text-align:left">'
         f'{part}</div>' for part, w in ((left, left_w), (right, right_w)))
     return ('<div style="font-size:0;text-align:left">'
             f'<!--[if mso]><table role="presentation" width="{left_w + right_w}" cellpadding="0" cellspacing="0"><tr>'
@@ -483,7 +537,8 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-side{padding-top:16px!important}}'
+         'padding-right:24px!important}.ix-side{padding-top:16px!important}'
+         '.ix-full{max-width:100%!important}.ix-pic{width:100%!important}.ix-beside{padding-top:14px!important}}'
          # Sehr schmal (320 px): der Rand gibt nach, sonst wäre das Bild der Übergabe 4 px zu breit.
          '@media (max-width:350px){.ix-pad{padding-left:20px!important;padding-right:20px!important}}'
          # Die Fusszeile am Handy: die Logos nebeneinander, der Text darunter; sie bricht vor der Website um.

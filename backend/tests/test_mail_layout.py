@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.models import Mailbox, Message
 from app.schemas.communication import MessageIn
 from app.services import communication as comm
@@ -155,6 +157,23 @@ def test_a_picture_travels_in_the_mail(monkeypatch):
     finally:
         db.rollback()
         db.close()
+
+
+@pytest.mark.parametrize("mark", list(layout.TILES))
+def test_a_tile_shows_picture_words_and_a_button(mark):
+    """Der Satz allein auf einem Absatz wird Bild, Satz und Knopf auf die Startseite; das Bild reist mit, die Textfassung
+    sagt Satz und Adresse, der Verlauf behält den Satz. Mitten in einem Satz bleibt er Text."""
+    tile, home = layout.TILES[mark], layout._home()
+    mail = layout.compose("Übergabe", f"Guten Tag\n\n{mark}\n\nDanke.", FIRM, LEA)
+    content = inner(mail.html)
+    assert content.count("<img ") == 1 and content.count(f'href="{home}"') == 2 and "[Kachel" not in content
+    assert tile.title in content and tile.label in content
+    html, files = layout.carried(mail.html)
+    assert f'src="cid:{tile.picture.file}"' in html and list(files) == [tile.picture.file]
+    assert layout.picture_file(tile.picture.file)[:2] == b"\xff\xd8"
+    assert mark in mail.body and f"{tile.title}\n{tile.label}: {home}" in mail.text and mark not in mail.text
+    assert "<img " not in inner(layout.compose("x", f"Siehe {mark} oben.", FIRM, LEA).html)
+    assert layout.preheader(f"{mark}\n\nHeiri übergibt.") == "Heiri übergibt."
 
 
 def test_only_known_pictures_are_served():
