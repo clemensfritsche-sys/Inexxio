@@ -10,7 +10,7 @@ from decimal import Decimal as D
 import pytest
 from sqlalchemy.exc import DBAPIError
 
-from app.core import clock
+from app.core import clock, reading
 from app.core.actor import act
 from app.domain import article as art
 from app.domain import order_states
@@ -20,8 +20,8 @@ from app.models import AssetBooking, OrderDeviation, PieceMark, PieceMove
 from app.routers import pieces as route
 from app.schemas.piece import LetGoIn
 from app.schemas.step import AnswerIn, UseIn
-from app.services import (articles, assets, checking, costing, documents, finish, history, invoices, offers, order_status, orders, periods,
-                          pieces, signing, steps, uses)
+from app.services import (articles, assets, checking, costing, documents, finish, history, invoices, offers, order_next, order_status, orders, periods,
+                          pieces, planning, signing, steps, uses)
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -521,3 +521,122 @@ def test_nothing_is_split_off_what_is_built_in_or_gone(db, staff):
     pieces.scrap(db, staff, box, "weg")
     with pytest.raises(Conflict):
         pieces.split(db, staff, box, "3")
+
+
+# ── 2b. 0 von 20, und der Auftrag bleibt offen ──────────────────────────────────────────────────────
+
+def _twenty(db, staff, **kw):
+    order, found, made = _new(db, staff, 20, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="20", price="80.00", unit="Stk", **kw))
+    beleg.set_ownership(db, order.object_id, "party")
+    return order, found, ware, made
+
+
+@pytest.mark.parametrize("how", ["scrap", "stay"])
+def test_t7_nothing_delivered_is_never_billed(db, staff, how):
+    """0 von 20: alle Ausschuss, oder alle gesperrt bei uns geblieben."""
+    order, _, ware, made = _twenty(db, staff)
+    for p in made:
+        if how == "scrap":
+            pieces.scrap(db, staff, p, "Riss")
+        else:
+            pieces.block(db, staff, p, "Riss")
+            finish.finish(db, staff, order, p.object_id, "stay", scanned=True)
+    voucher = beleg.voucher_of(db, order)
+    said = invoices.issue_problem(db, order, voucher, DAY)
+    assert "zählt 20 Stk, gut geliefert ist nichts" in said and "nachliefern" in said and "stornieren" in said
+    assert beleg.view(db, order.object_id, staff)["lines"][0]["short"] is None      # keine Rechnung über 0
+    with pytest.raises(Conflict):
+        finish.bill_delivered(db, staff, order, ware.id, "nichts geliefert")
+    assert _state(db, order) == "Läuft"
+
+
+def test_what_never_was_does_not_halt(db, staff):
+    order, _, _, made = _twenty(db, staff)
+    _loose(db, staff, order, *made, reason="falscher Artikel")
+    assert finish.halt_problem(db, order, beleg.voucher_of(db, order)) is None
+
+
+def test_a_second_position_without_pieces_is_not_taken_for_scrap(db, staff):
+    """Geliefert ist alles, zwei waren Ausschuss und sind ersetzt; die Kiste steht ohne Stück auf dem Beleg."""
+    order, found, made = _new(db, staff, 3, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00", unit="Stk"))
+    beleg.add_line(db, order.object_id, line(kind="goods", text="Kiste", quantity="1", price="20.00", unit="Stk"))
+    beleg.set_ownership(db, order.object_id, "party")
+    _do(db, staff, order, made[0], 1, 2)
+    finish.finish(db, staff, order, made[0].object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, made[0].object_id)
+    for p in made[1:]:
+        pieces.scrap(db, staff, p, "Riss")
+    assert finish.halt_problem(db, order, beleg.voucher_of(db, order)) is None
+    assert _state(db, order) == "Fertig, Rechnung offen"
+
+
+def test_an_article_that_never_went_out_halts_beside_another_that_did(db, staff):
+    order, found, made = _new(db, staff, 1, good="customer", billing="at_end")
+    other = _article(db, staff, "Deckel")
+    lid, = _found(db, staff, other)
+    pieces.grip(db, staff, order, lid)
+    a = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00", unit="Stk", article=found.object_id))
+    beleg.add_line(db, order.object_id, line(kind="goods", text="Deckel", quantity="1", price="20.00", unit="Stk", article=other.object_id))
+    beleg.set_ownership(db, order.object_id, "party")
+    _do(db, staff, order, made[0], 1, 2)
+    finish.finish(db, staff, order, made[0].object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, a.id, made[0].object_id)
+    pieces.scrap(db, staff, lid, "Riss")
+    assert finish.halt_problem(db, order, beleg.voucher_of(db, order)).startswith("Position 2 zählt 1 Stk, gut geliefert ist nichts")
+
+
+def test_the_order_runs_on_until_the_gap_is_decided(db, staff):
+    """EINE Lücke für Rechnung und Zustand: entschieden oder nachgeliefert ist er fertig."""
+    order, ware, made = _eighteen(db, staff)
+    for p in made[18:]:
+        pieces.scrap(db, staff, p, "Riss")
+    assert _state(db, order) == "Läuft" and not planning.closed(db, order)
+    now = order_next.standing(db, order)
+    assert now.stage == "invoice" and not now.ended            # die Aufgabe des Büros steht, er verstummt nicht
+    finish.bill_delivered(db, staff, order, ware.id, "zwei hatten einen Riss")
+    assert _state(db, order) == "Fertig, Rechnung offen" and planning.closed(db, order)
+
+
+def test_a_free_order_with_a_gap_is_not_closed_either(db, staff):
+    order, found, made = _new(db, staff, 2, good="customer", billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Muster", quantity="2", price="0", unit="Stk", zero_reason="muster"))
+    beleg.set_ownership(db, order.object_id, "party")
+    _do(db, staff, order, made[0], 1, 2)
+    finish.finish(db, staff, order, made[0].object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, made[0].object_id)
+    pieces.scrap(db, staff, made[1], "Riss")
+    assert _state(db, order) == "Läuft"
+    finish.bill_delivered(db, staff, order, ware.id, "eines genügt")
+    assert _state(db, order) == "Abgeschlossen"
+
+
+def test_internal_work_with_scrap_ends_as_before(db, staff):
+    order, _, (p, q) = _new(db, staff)
+    _do(db, staff, order, p, 1, 2)
+    finish.finish(db, staff, order, p.object_id, "stock", scanned=True)
+    pieces.scrap(db, staff, q, "Riss")
+    assert _state(db, order) == "Abgeschlossen"
+
+
+def test_the_gap_costs_a_list_a_fixed_number_of_questions(db, staff):
+    from tests.test_aufgaben_tempo import _count
+    orders_ = []
+    for _ in range(5):
+        order, _, made = _new(db, staff, 2, good="customer", billing="at_end")
+        ware = beleg.add_line(db, order.object_id, line(kind="goods", text="K", quantity="2", price="80.00", unit="Stk"))
+        beleg.set_ownership(db, order.object_id, "party")
+        _do(db, staff, order, made[0], 1, 2)
+        finish.finish(db, staff, order, made[0].object_id, "customer", scanned=True)
+        finish.assign(db, staff, order, ware.id, made[0].object_id)
+        pieces.scrap(db, staff, made[1], "Riss")
+        orders_.append(order)
+
+    def asked(n):
+        db.expire_all()
+        with reading.once():
+            assert all(finish.short_many(db, vouchers[:n]).values())
+    vouchers = [beleg.voucher_of(db, o) for o in orders_]
+    few, many = (_count(db, lambda n=n: asked(n)) for n in (2, 5))
+    assert many - few == 3, (few, many)                      # nur die drei Belege selbst, neu geladen

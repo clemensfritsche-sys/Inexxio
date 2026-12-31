@@ -597,26 +597,65 @@ def _open_piece(db: Session, order: Order, voucher: Optional[Voucher]) -> Option
 
 
 def short_lines(db: Session, voucher: Optional[Voucher]) -> list[tuple[VoucherLine, Decimal]]:
-    """►► **Die Positionen, die mehr zählen, als gut geliefert ist** – (Position, gelieferte Menge). ◄◄ Nur, wo Stücke
-    zugeordnet sind und beide in derselben Einheit zählen: sonst weiss es das ERP nicht."""
+    """Die Lücken eines Belegs (``short_many``)."""
+    return short_many(db, [voucher])[voucher.id] if voucher is not None else []
+
+
+def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[VoucherLine, Decimal]]]:
+    """►►► **Die Positionen, die mehr zählen, als gut geliefert ist** – je Beleg (Position, gelieferte Menge). ◄◄◄ EINE Lücke:
+    sie hält die Schlussrechnung an (T7) und lässt den Auftrag offen (``order_status``). Verglichen wird nur in derselben Einheit:
+    mit den zugeordneten Stücken; ohne eines ist nichts geliefert, wenn ein passendes Stück Ausschuss wurde und keines hinausging
+    (sonst weiss es das ERP nicht)."""
     from . import money
-    if voucher is None:
-        return []
-    rows = money.lines_of(db, voucher)
-    held = line_pieces(db, [ln.id for ln in rows])
-    out = []
-    for ln in rows:
-        if not held[ln.id] or any(pieces._unit(db, p) != ln.unit for p in held[ln.id]):
-            continue
-        there = sum((_amount(db, ln, p) for p in held[ln.id]), Decimal(0))
-        if there < ln.quantity:
-            out.append((ln, there))
+    out: dict[int, list[tuple[VoucherLine, Decimal]]] = {v.id: [] for v in vouchers}
+    reading.expect("voucher", out)
+    lines = {v.id: money.lines_of(db, v) for v in vouchers}
+    held = line_pieces(db, [ln.id for rows in lines.values() for ln in rows])
+    bare = {v.order_id for v in vouchers if v.order_id and any(ln.kind == "goods" and not held[ln.id] for ln in lines[v.id])}
+    lost, went = _fates(db, bare)
+    known = {p.id: p for rows in (*held.values(), *lost.values(), *went.values()) for p in rows}
+    units, whole = pieces.units(db, known.values()), pieces.left_whole(db, known.values())
+    before = dict(db.query(Article.object_id, Article.replaces_object_id).filter(
+        Article.object_id.in_({p.article_object_id for p in known.values()})).tuples()) if bare and known else {}
+
+    def fits(ln: VoucherLine, p: Piece) -> bool:
+        return units[p.id] == ln.unit and ln.article_object_id in (None, p.article_object_id, before.get(p.article_object_id))
+    for v in vouchers:
+        for ln in lines[v.id]:
+            here = held[ln.id]
+            if here:
+                there = sum((whole[p.id] for p in here), Decimal(0))
+                if there < ln.quantity and all(units[p.id] == ln.unit for p in here):
+                    out[v.id].append((ln, there))
+            elif ln.kind == "goods" and any(fits(ln, p) for p in lost.get(v.order_id, ())) \
+                    and not any(fits(ln, p) for p in went.get(v.order_id, ())):
+                out[v.id].append((ln, Decimal(0)))
     return out
+
+
+def _fates(db: Session, order_ids: set[int]) -> tuple[dict[int, list[Piece]], dict[int, list[Piece]]]:
+    """Unsere Stücke, die in diesen Aufträgen nicht gut wurden (verschrottet, oder gesperrt abgeschlossen) – und die gut zum
+    Kunden gingen. Was es nie gab, zählt nirgends."""
+    ends = {i: dfin.live(_as_rows(rows)) for i, rows in _rows(db, sorted(order_ids)).items()}
+    lost = {(o, p) for o, p in pieces.scrapped_in(db, order_ids) if p not in ends[o]}
+    lost |= {(o, p) for o, done in ends.items() for p, d in done.items() if p is not None and d.outcome == "blocked"}
+    went = {(o, p) for o, done in ends.items() for p, d in done.items() if p is not None and d.outcome == "good" and d.target == "customer"}
+    ids = {p for _, p in lost | went}
+    rows = {p.id: p for p in db.query(Piece).filter(Piece.id.in_(ids))} if ids else {}
+    ours = pieces.ours(db, rows.values())
+
+    def by_order(pairs: set[tuple[int, int]]) -> dict[int, list[Piece]]:
+        out: dict[int, list[Piece]] = {}
+        for o, p in sorted(pairs):
+            if ours[p]:
+                out.setdefault(o, []).append(rows[p])
+        return out
+    return by_order(lost), by_order(went)
 
 
 def short_of(db: Session, order: Order, voucher: Optional[Voucher]) -> dict[int, Decimal]:
     """Die Positionen, die sich jetzt auf das Gelieferte kürzen lassen (``voucher_lines.id`` → gelieferte Menge)."""
-    short = {ln.id: q for ln, q in short_lines(db, voucher)}
+    short = {ln.id: q for ln, q in short_lines(db, voucher) if q > 0}          # über 0 gibt es keine Rechnung
     return short if short and _open_piece(db, order, voucher) is None else {}
 
 

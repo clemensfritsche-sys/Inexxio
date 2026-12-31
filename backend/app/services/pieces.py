@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import text
+from sqlalchemy import text, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -426,6 +426,25 @@ def _root(db: Session, p: Piece) -> Piece:
             break
         p = db.get(Piece, parent)
     return p
+
+
+def units(db: Session, rows: Iterable[Piece]) -> dict[int, str]:
+    """Dasselbe wie ``_unit`` für viele (``pieces.id``), in einer Abfrage."""
+    rows = list(rows)
+    keys = {(p.article_object_id, p.version_n) for p in rows}
+    found = {(v.thing_object_id, v.n): str((v.content or {}).get("unit") or "") for v in db.query(Version).filter(
+        tuple_(Version.thing_object_id, Version.n).in_(keys))} if keys else {}
+    return {p.id: found.get((p.article_object_id, p.version_n), "") for p in rows}
+
+
+def scrapped_in(db: Session, order_ids: Iterable[int]) -> list[tuple[int, int]]:
+    """Was in diesen Aufträgen verschrottet wurde (``orders.id``, ``pieces.id``) – es verliess sie im selben Augenblick
+    (``_leave``); ein Zurückgenommenes zählt nicht."""
+    ids = list(order_ids)
+    return list(db.execute(text(
+        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
+        "WHERE o.order_id = ANY(:ids) AND abs(extract(epoch FROM o.released_at - m.created_at)) < :near"),
+        {"ids": ids, "near": TOGETHER.total_seconds()}).tuples()) if ids else []
 
 
 def _unit(db: Session, p: Piece) -> str:
