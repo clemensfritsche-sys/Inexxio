@@ -202,6 +202,11 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
     enabled: f.origin === 'supplier' && f.party != null,
     meta: { what: 'Belegzeilen' },
   });
+  // Bestelltes, das als «gefunden» erfasst wird, käme mit der Lieferung ein zweites Mal herein.
+  const supply = useQuery({
+    queryKey: qk.supply(article), queryFn: ({ signal }) => api.articleSupply(article, { signal }), meta: { what: 'Ware fehlt' },
+  }).data;
+  const underway = (supply?.coming ?? []).reduce((n, c) => n + Number(c.quantity), 0);
   // Mit einer Belegzeile haben wir es gekauft; Material eines Kunden und Gefundenes sagen selbst, wem es gehört.
   const ownable = f.origin === 'supplier' && !f.line;
   const submit = () => void run(async () => {
@@ -261,6 +266,9 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           <ObjectSelect label="Ort" value={f.holder} onChange={(holder) => set({ holder })} find={findHolder}
             kind="object" emptyOption={s.company} error={at.holder} />
         </div>
+      )}
+      {f.origin === 'found' && underway > 0 && (
+        <Quiet>Bestellt sind noch {underway} {supply?.unit}. Ist es diese Lieferung, oben «Vom Lieferanten» wählen.</Quiet>
       )}
       {at.n && <ErrorText msg={at.n} />}
       {error && <ErrorText msg={error} />}

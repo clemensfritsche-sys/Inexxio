@@ -20,7 +20,7 @@ from app.domain import uses as du
 from app.domain.errors import Conflict, Invalid
 from app.models import OrderDeviation, Piece, StepUse, VoucherLine
 from app.schemas.step import UseBillIn, UseIn
-from app.services import articles, invoices, pieces, steps, templates, uses
+from app.services import articles, deadlines, documents, invoices, pieces, steps, supply, templates, uses
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -211,6 +211,26 @@ def test_step_uses_are_append_only(db, staff, bar):
             db.execute(text("UPDATE step_uses SET quantity = 0.1"))
 
 
+def test_missing_material_names_the_open_order_before_found(db, staff, bar):
+    """Bestellte Ware kommt sonst doppelt herein: zuerst als «gefunden», später mit der Lieferung. Ohne Bestellung bleibt
+    «gefunden» der Weg – beim Scannen eines zu kurzen Stücks und ganz ohne Stück."""
+    found, stange = bar
+    order, made = _order(db, staff, [{"article": found.object_id, "quantity": "8"}])
+    with pytest.raises(Invalid) as e:
+        _done(db, staff, order, made[0], stange)
+    assert "«gefunden»" in e.value.detail and "Bestellt" not in e.value.detail
+    supply.ordered(db, found.object_id, "40")
+    with pytest.raises(Invalid) as e:
+        _done(db, staff, order, made[0], stange)
+    assert "Bestellt sind noch 40 m" in e.value.detail and "«gefunden»" not in e.value.detail
+    order, made = _order(db, staff, [{"article": found.object_id, "quantity": "6"}])
+    _done(db, staff, order, made[0], stange)
+    with pytest.raises(Invalid) as e:
+        _done(db, staff, order, made[1])
+    assert e.value.field == "uses.0.pieces" and "Bestellt sind noch 40 m" in e.value.detail
+    assert "Bestellt sind noch 40 m" in steps.view(db, staff, order).steps[0].uses[0].absent
+
+
 # ── Betriebsmittel: belegt, nie verbraucht, nie Lager (R18) ─────────────────────────────────────────
 
 def test_r18_the_press_is_occupied_never_used_and_never_stock(db, staff):
@@ -228,6 +248,42 @@ def test_r18_the_press_is_occupied_never_used_and_never_stock(db, staff):
     assert pieces.stock(db, [press.object_id])[press.object_id] == 0
     contains = uses.contains(db, made[0])
     assert [(x.piece, x.quantity) for x in contains] == [(machine.object_id, None)]
+
+
+def _paper(db, piece, until, name):
+    doc, _ = documents.file(db, raw=f"%PDF-1.4 {name}".encode(), filename="z.pdf", mime="application/pdf", art="Zeugnis", name=name,
+                            source="file", refs=[documents.RefIn(object_id=piece.object_id)], actor=None)
+    doc.valid_until = until
+    db.flush()
+    return doc
+
+
+def test_an_expired_chain_is_not_occupied(db, staff):
+    """Ohne Prüfdatum bleibt alles, wie es ist; am letzten Tag gilt die Prüfung noch; das neue Zeugnis gibt die Kette frei."""
+    chain = _article(db, staff, PRESS, "Anschlagkette")
+    piece = pieces.receive(db, staff, chain, pieces.Incoming(origin="found", reason="Halle 1"))[0]
+    order, made = _order(db, staff, [{"article": chain.object_id}], count=4)
+    _done(db, staff, order, made[0], piece)
+    old = _paper(db, piece, DAY, "alt")
+    _done(db, staff, order, made[1], piece)
+    old.valid_until = date(2027, 3, 9)
+    db.flush()
+    with pytest.raises(Invalid) as e:
+        _done(db, staff, order, made[2], piece)
+    assert e.value.field == "uses.0.pieces" and "seit dem 09.03.2027 abgelaufen (Zeugnis)" in e.value.detail
+    plan = steps.view(db, staff, order).steps[0].uses[0]
+    assert plan.missing and plan.free == 0 and "abgelaufen seit 09.03.2027" in plan.suggest[0].where
+    _paper(db, piece, date(2028, 3, 9), "neu")
+    _done(db, staff, order, made[2], piece)
+
+
+def test_a_deadline_nobody_is_reminded_of_blocks_nothing(db, staff):
+    chain = _article(db, staff, PRESS, "Anschlagkette")
+    piece = pieces.receive(db, staff, chain, pieces.Incoming(origin="found", reason="Halle 1"))[0]
+    old = _paper(db, piece, date(2027, 3, 9), "alt")
+    assert list(deadlines.expired(db, [piece.object_id])) == [piece.object_id]
+    deadlines.drop(db, staff, piece.object_id, old.object_id, "Garantieschein, keine Prüfung")
+    assert deadlines.expired(db, [piece.object_id]) == {}
 
 
 def test_r18_a_rented_device_is_never_a_candidate(db, staff, monkeypatch):

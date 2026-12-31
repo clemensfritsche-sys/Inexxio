@@ -424,7 +424,7 @@ def test_ordered_rests_the_notice_until_the_goods_should_be_here(db, staff, oil,
     assert supply.view(db, oil.object_id)["miss"]["late"]
 
 
-def _ordered(db, article, quantity):
+def _ordered(db, article, quantity):  # noqa: F811
     supply.ordered(db, article.object_id, quantity)
     db.execute(text("SELECT pg_sleep(0.01)"))
 
@@ -433,7 +433,7 @@ def _arrives(db, staff, article, count):  # noqa: F811
     pieces.receive(db, staff, article, pieces.Incoming(origin="supplier", count=count, party=party(db, "Lieferant").object_id))
 
 
-def _open(db, article):
+def _open(db, article):  # noqa: F811
     return [(o.quantity, o.whole) for o in leadtime.delivery(db, article.object_id)[1]]
 
 

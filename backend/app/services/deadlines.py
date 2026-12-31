@@ -56,13 +56,13 @@ class Held:
     open: list[dd.Paper]
 
 
-def _held(db: Session, *, thing: Optional[int] = None) -> Held:
+def _held(db: Session, *, things: Optional[Iterable[int]] = None) -> Held:
     """►► **Welche Fristen zählen** ◄◄ – alle Dokumente mit «gültig bis» an Dingen, ohne die abgelösten; am Stück ein
     Prüfprotokoll nur, wenn es gilt."""
     from . import finish_papers
     q = _refs(db).filter(Document.valid_until.isnot(None))
-    if thing is not None:
-        q = q.filter(DocumentRef.object_id == thing)
+    if things is not None:
+        q = q.filter(DocumentRef.object_id.in_(set(things)))
     rows = q.all()
     kinds = objects.types_of(db, {t for _, t in rows}) if rows else {}
     found = [(d, t) for d, t in rows if kinds.get(t) in THINGS]
@@ -199,7 +199,7 @@ def replaced_by(db: Session, order: Order, found: Piece, viewer: Optional[UserPr
     """Die offenen Fristen am Stück, die ein Prüfprotokoll dieses Auftrags mit Datum ablöst – mit ``viewer`` nur die aus
     Dokumenten, die er sehen darf."""
     arts = exam_arts(db, order, found) or {PROTOCOL_ART}
-    out = [p for p in _held(db, thing=found.object_id).open if p.art in arts]
+    out = [p for p in _held(db, things=[found.object_id]).open if p.art in arts]
     if viewer is None or not out:
         return out
     seen = _visible(db, viewer, {p.document for p in out})
@@ -210,6 +210,14 @@ def _gone(db: Session, held: Iterable[Piece]) -> set[int]:
     """Stücke ohne Frist: verschrottet oder aufgebraucht (Objektnummern)."""
     from . import pieces
     return {s.piece.object_id for s in pieces.facts_of(db, list(held)).values() if s.state in ("scrapped", "used")}
+
+
+def expired(db: Session, things: Iterable[int]) -> dict[int, dd.Paper]:
+    """►► **Welche dieser Stücke abgelaufen sind** ◄◄ – Stück (Nummer) → die Frist, die am längsten vorbei ist: das Papier, das
+    zählt, gilt nicht mehr. Ohne «gültig bis» ist nichts abgelaufen; woran mit Grund nicht mehr erinnert wird, zählt nicht."""
+    past = [p for p in _held(db, things=things).counting if p.until < clock.today()]
+    off = _dropped(db, {p.document for p in past})
+    return {p.thing: p for p in reversed(past) if (p.document, p.thing, p.until.isoformat()) not in off}
 
 
 def _tasks(db: Session) -> list[tasks.Task]:
@@ -247,7 +255,7 @@ def view(db: Session, viewer: UserProfile, thing: int) -> list[dict[str, Any]]:
     """►► **Die Fristen eines Dings** – was zählt, bis wann, ab wann es sich meldet, wer es erledigt, was es ablösen
     kann. Ein vertrauliches Dokument sieht nur, wer es sehen darf (``access``). ◄◄"""
     from . import versions
-    found = _held(db, thing=thing)
+    found = _held(db, things=[thing])
     docs = found.docs
     seen = _visible(db, viewer, {p.document for p in found.counting})
     now = [p for p in found.counting if p.document in seen]

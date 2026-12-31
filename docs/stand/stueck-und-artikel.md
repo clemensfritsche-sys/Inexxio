@@ -155,8 +155,10 @@
   Material wieder da);
 - **der Rest bleibt im Stück** – abgeleitet `pieces.taken`, bei 0 «aufgebraucht» (R11);
 - fehlt Material, weist es ab mit der Zeile «gebraucht | frei | fehlt» (R39), die ältesten schlägt der Server vor
-  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen);
-- ein Betriebsmittel wird belegt, nie verbraucht (R18);
+  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen). Ist der Artikel bestellt, nennt die Abweisung zuerst den Eingang
+  dieser Bestellung, sonst «gefunden» (`uses.absent`) – bestellte Ware käme sonst zweimal herein;
+- ein Betriebsmittel wird belegt, nie verbraucht (R18), und abgewiesen, wenn das Papier mit «gültig bis», das am Stück zählt,
+  abgelaufen ist (`deadlines.expired`); ohne Datum und nach «Nicht mehr erinnern» sperrt nichts;
 - **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die
   Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten»
   entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine

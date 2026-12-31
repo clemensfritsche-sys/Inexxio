@@ -97,7 +97,8 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
           <span style={{ color: 'var(--fg-3)' }}>{source(s)}</span>
         </button>
       ))}
-      {more && !offers.length && !draft.pieces.length && <Quiet>Keines frei – ist eines da, zuerst am Artikel als Eingang erfassen.</Quiet>}
+      {more && !offers.length && !draft.pieces.length && (
+        <Quiet><IdentText text={joined(['Keines frei', plan.absent])} /> {plan.article > 0 && <ObjId value={plan.article} />}</Quiet>)}
       {(more || plan.asset) && (
         <Steady>
           <ActionButton icon={ScanLine} worded onClick={viaScan}
