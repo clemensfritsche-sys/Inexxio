@@ -4150,8 +4150,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
-         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus
+         *     geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -4764,7 +4764,8 @@ export interface paths {
         get?: never;
         /**
          * Set Date
-         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.
+         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt
+         *     wird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`.
          */
         put: operations["set_date_api_v1_erp_orders__object_id__steps__n__date_put"];
         post?: never;
@@ -10811,6 +10812,11 @@ export interface components {
              * @description Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann.
              */
             people?: number[];
+            /**
+             * Reason
+             * @description «Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
         };
         /** DayOut */
         DayOut: {
@@ -11046,6 +11052,11 @@ export interface components {
              * @default false
              */
             void: boolean;
+            /**
+             * Unchecked
+             * @default false
+             */
+            unchecked: boolean;
             /**
              * May Withdraw
              * @default false
@@ -12332,6 +12343,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.
+             */
+            risk?: string | null;
         };
         /**
          * FinishOut
@@ -12449,6 +12465,11 @@ export interface components {
              * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Risk
+             * @description Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer.
+             */
+            risk?: string | null;
             /**
              * Locked
              * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
@@ -14325,6 +14346,49 @@ export interface components {
             reason: string;
         };
         /**
+         * LostOut
+         * @description Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah.
+         */
+        LostOut: {
+            /**
+             * Piece
+             * @description Die Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Kind
+             * @description blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.
+             * @enum {string}
+             */
+            kind: "blocked" | "scrapped" | "out";
+            /**
+             * Step
+             * @description Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.
+             */
+            step?: number | null;
+            /**
+             * Count
+             * @description Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.
+             * @default 1
+             */
+            count: number;
+            /**
+             * Reason
+             * @description Der Grund, wie er am Stück steht.
+             */
+            reason: string;
+            /**
+             * By
+             * @description Wer es war.
+             */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
          * MachineIn
          * @description Ein Papier für die Mappe zur Konformität: für welches Stück und welches.
          */
@@ -15258,6 +15322,16 @@ export interface components {
              */
             cancelled_words?: string | null;
             /**
+             * Cancelled Reason
+             * @description Der Grund des Stornos (intern).
+             */
+            cancelled_reason?: string | null;
+            /**
+             * Cancelled By
+             * @description Wer storniert hat (Name).
+             */
+            cancelled_by?: string | null;
+            /**
              * May Cancel
              * @default false
              */
@@ -15407,6 +15481,11 @@ export interface components {
              */
             next?: string | null;
             /**
+             * Turn
+             * @description Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); leer = der Ablauf ist dran, oder nichts.
+             */
+            turn?: string | null;
+            /**
              * Waits
              * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
              */
@@ -15429,7 +15508,7 @@ export interface components {
             scanned: boolean;
             /**
              * Reason
-             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             * @description Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie zum Kunden, bevor es einmal geliefert war. Sonst leer.
              */
             reason?: string | null;
         };
@@ -17518,6 +17597,11 @@ export interface components {
              */
             needs_certificate: boolean;
             /**
+             * Unchecked
+             * @description Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer.
+             */
+            unchecked?: string | null;
+            /**
              * Delivered
              * @description Geliefert am (E13: der Schluss «zum Kunden»).
              */
@@ -17735,6 +17819,11 @@ export interface components {
             version: number;
             /** Trace */
             trace?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
             /** Release Problem */
             release_problem?: string | null;
             /**
@@ -19732,6 +19821,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * ShopIn
@@ -20272,6 +20366,16 @@ export interface components {
              * @description Wer vorgesehen ist.
              */
             people?: components["schemas"]["NamedRef"][];
+            /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
+            /**
+             * By
+             * @description Wer den Termin gesetzt hat.
+             */
+            by?: string | null;
         };
         /**
          * StepDocumentOut
@@ -20378,6 +20482,16 @@ export interface components {
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
             /**
+             * Lost
+             * @default []
+             */
+            lost: components["schemas"]["LostOut"][];
+            /**
+             * Outs
+             * @default []
+             */
+            outs: components["schemas"]["LostOut"][];
+            /**
              * Models
              * @default []
              */
@@ -20420,6 +20534,8 @@ export interface components {
              * @default []
              */
             material: components["schemas"]["MaterialOut"][];
+            /** Next Day */
+            next_day?: string | null;
         };
         /**
          * StockOut
@@ -21944,6 +22060,11 @@ export interface components {
              */
             state: string;
             /**
+             * Hint
+             * @description Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer.
+             */
+            hint?: string | null;
+            /**
              * Second
              * @description Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).
              * @default false
@@ -22159,6 +22280,11 @@ export interface components {
              * @description Ist der Schritt erledigt?
              */
             done: boolean;
+            /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
             /**
              * People
              * @description Wer vorgesehen ist; leer = noch niemand.
@@ -23003,6 +23129,11 @@ export interface components {
              * @description Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns.
              */
             owner?: number | null;
+            /**
+             * Risk
+             * @description Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /** ReasonIn */
         app__schemas__piece__ReasonIn: {
@@ -23098,6 +23229,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * PointOut

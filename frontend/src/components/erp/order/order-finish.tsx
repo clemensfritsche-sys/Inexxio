@@ -2,23 +2,21 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, Check, FileText, Flag, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
-import { useTodoAt } from '@/lib/todo';
+import { CalendarCheck, Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { FINISH_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
-import { finishTarget, finishText } from '@/lib/step-work';
+import { finishTarget } from '@/lib/step-work';
 import { day } from '@/lib/when';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { formatObjectId } from '@/lib/utils';
-import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { LineFold } from '@/components/erp/flow-line';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
-import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
@@ -37,7 +35,7 @@ const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
   outdated: { label: 'KE veraltet, neu erstellen', ...TONE.danger },
 };
 
-/** Der Schluss als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */
+/** Der Schluss als Query – derselbe Schlüssel für die Linie und ihren Punkt. */
 export function useOrderFinish(order: number) {
   return useQuery({
     queryKey: qk.orderFinish(order),
@@ -51,31 +49,28 @@ export function useOrderFinish(order: number) {
  * es (vom Kunden: zurück zu ihm); der Satz des Servers, warum es noch nicht hinausgeht (T5, T6, T10); die Papiere
  * Lieferschein, Prüfprotokoll und Konformitätserklärung; die Befunde ohne Nachweis (R47) mit «Bestätigen». ◄◄◄
  */
-export function OrderFinishCard({ order }: { order: number }) {
-  const q = useOrderFinish(order);
-  const data = q.data;
+export function FinishBody({ order, data }: { order: number; data: OrderFinish }) {
   const ship = useOrderShipping(order).data;
-  // Beide Aufgaben stehen hier: «Abschliessen» und die Bestellung der Website («Versenden»).
-  const todo = [...useTodoAt('schluss', order), ...useTodoAt('versand', order)];
-  if (data && !data.applies) return null;
-  const good = data?.good && data.good in TEMPLATE_WORDS.good
+  const good = data.good && data.good in TEMPLATE_WORDS.good
     ? TEMPLATE_WORDS.good[data.good as keyof typeof TEMPLATE_WORDS.good] : null;
+  // Bei vielen Stücken zuerst, was noch hier ist.
+  const many = data.units.length > 3;
+  const [here, gone] = [data.units.filter((u) => u.finish == null), data.units.filter((u) => u.finish != null)];
   return (
-    <Card title="Schluss" icon={Flag} jump anchor="schluss" extra={<TodoChip items={todo} />} fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss', 'versand'] }}
-      info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
-      {!data ? <Skeleton lines={3} /> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {ship?.applies && !ship.problem ? <OrderShip order={order} ship={ship} /> : <>
-            {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
-            {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
-          </>}
-          {ship && <Shipment ship={ship} />}
-          <Findings order={order} data={data} />
-          <Protocols order={order} data={data} />
-          <Papers order={order} data={data} />
-        </div>
-      )}
-    </Card>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {ship?.applies && !ship.problem ? <div data-todo="versand"><OrderShip order={order} ship={ship} /></div> : <>
+        {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
+        {!data.units.length && <Quiet>Noch kein Stück im Auftrag.</Quiet>}
+        {(many ? here : data.units).map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+        {many && gone.length > 0 && (
+          <LineFold label="Abgeschlossen" said={`${gone.length} Stück`} start={!here.length}>{gone.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}</LineFold>
+        )}
+      </>}
+      {ship && <Shipment ship={ship} />}
+      <Findings order={order} data={data} />
+      <Protocols order={order} data={data} />
+      <Papers order={order} data={data} />
+    </div>
   );
 }
 
@@ -112,8 +107,12 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
   const target = finishTarget(u.targets, picked);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
+  const [risk, setRisk] = useState('');
+  // Spricht etwas dagegen, geht es nur mit Grund hinaus (U131): zuerst der Satz, dann der Knopf.
+  const bold = target === 'customer' || target === 'back' ? u.risk : null;
+  const wait = act.busy || (!!bold && !risk.trim());
   const go = (scanned: boolean) => void act.run(async () => {
-    await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null });
+    await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null, risk: (bold && risk.trim()) || null });
     setAsking(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setAsking(true); });
   const viaScan = () => scan({
@@ -134,10 +133,15 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
           <ActionButton icon={LockOpen} label="Zur Sperre" tone="primary" height={ACT_H.main} onClick={() => nav?.(u.piece, 'sperre')} />
         </Steady>
       )}
+      {bold && !held && <>
+        <Quiet>{bold}</Quiet>
+        <Field name="risk" label="Warum geht es trotzdem hinaus?" value={risk} onChange={setRisk} maxLength={500} required
+          info="Steht mit Ihrem Namen am Auftrag und am Stück." />
+      </>}
       {!held && (
         <Steady>
           <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone={u.hold ? undefined : 'primary'} worded
-            height={ACT_H.main} disabled={act.busy} onClick={viaScan} />
+            height={ACT_H.main} disabled={wait} onClick={viaScan} />
           <ActionButton icon={asking ? X : PenLine} label={asking ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
         </Steady>
       )}
@@ -147,7 +151,7 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
             required={u.trace === 'single' || u.trace === 'lot'}
             info="Pflicht bei einem Stück mit Rückverfolgung." />
           <Steady>
-            <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={act.busy}
+            <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={wait}
               onClick={() => go(false)} />
           </Steady>
         </div>

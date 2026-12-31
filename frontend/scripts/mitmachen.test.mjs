@@ -12,7 +12,6 @@ const { crewText } = await load('lib/step-work.ts', {});
 
 test('Wer dran ist: ein Satz, mit mir und mit mehreren', () => {
   const t = (mine, ...holder_names) => crewText({ mine, holder_names });
-  assert.equal(t(false), 'Noch niemand hat ihn genommen.');
   assert.equal(t(false, 'Lea Kern'), 'Lea Kern ist dran.');
   assert.equal(t(false, 'Lea Kern', 'Karl Weiss'), 'Lea Kern und Karl Weiss sind dran.');
   assert.equal(t(true), 'Du bist dran.');

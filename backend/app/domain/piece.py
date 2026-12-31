@@ -144,20 +144,6 @@ def assert_move(piece_object_id: int, target: Holder, target_chain: tuple[Holder
         raise Conflict(why, field="holder")
 
 
-def leave_problem(open_: Optional[str], reason: Optional[str]) -> Optional[str]:
-    """►► **Umlagern zum Kunden, obwohl im Auftrag etwas offen ist** (Punkt 9) – ``open_``: was; dann gehört ein Satz
-    dazu. ◄◄ Eine Spur mit Namen, kein Verbot."""
-    if open_ is None or reason:
-        return None
-    return f"Das geht hinaus, obwohl: {open_.rstrip('.')}. Warum? Ein Satz genügt."
-
-
-def assert_leave(open_: Optional[str], reason: Optional[str]) -> None:
-    why = leave_problem(open_, reason)
-    if why is not None:
-        raise Invalid(why, field="reason")
-
-
 def mark_problem(current: Optional[str], kind: str) -> Optional[str]:
     """Warum diese Marke jetzt nicht geht – an einem verschrotteten nur «zurückgenommen» (R7), aufheben nur eine Sperre."""
     if kind == "restored":

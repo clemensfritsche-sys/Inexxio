@@ -327,12 +327,17 @@ def halt_problem(db: Session, order: Order) -> Optional[str]:
     (R16, «Rechnung am Schluss»). ◄◄"""
     if billing_of(db, order) != "at_end":
         return None
-    n = sum(1 for o in to_decide(db, order) if o.way == du.TO_CUSTOMER and o.decision is None)
+    found = [o for o in to_decide(db, order) if o.way == du.TO_CUSTOMER and o.decision is None]
+    n = len(found)
     if not n:
         return None
+    from . import steps
+    rows = steps.load(db, order).steps
+    at = {f.id: f.step for f in db.query(StepFact).filter(StepFact.id.in_({o.use.fact_id for o in found}))}
+    where = " und ".join(f"«{rows[s - 1].get('what')}»" for s in sorted(set(at.values())) if s <= len(rows))
     return (f"{'Eine Entnahme' if n == 1 else f'{n} Entnahmen'} unseres Materials beim Kunden "
-            f"{'ist' if n == 1 else 'sind'} noch nicht entschieden – verrechnen oder im Preis enthalten (Abschnitt "
-            "«Material»).")
+            f"{'ist' if n == 1 else 'sind'} noch nicht entschieden – verrechnen oder im Preis enthalten"
+            f"{f' (bei {where})' if where else ''}.")
 
 
 def value_of(db: Session, u: StepUse) -> Optional[Decimal]:

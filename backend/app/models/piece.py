@@ -76,7 +76,7 @@ class PieceMove(Base, TimestampMixin):
     holder_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     #: Mit Ziel-Scan bestätigt.
     scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    #: Warum es zum Kunden ging, obwohl im Auftrag noch etwas offen war (``pieces.move_by_hand``).
+    #: Warum es zum Kunden ging, obwohl etwas dagegen sprach (``going_out.by_hand``).
     reason: Mapped[Optional[str]] = mapped_column(Text)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 

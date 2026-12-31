@@ -6,6 +6,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from .common import BY_HUMAN
+
 _NR = "9-stellige Objektnummer"
 
 
@@ -56,6 +58,9 @@ class DoneIn(BaseModel):
         "«einzeln» oder «Los» einen Grund."))
     reason: Optional[str] = Field(None, max_length=2000, description=(
         "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
+    risk: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
+        "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem "
+        "Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es."))
 
 
 class SkipIn(BaseModel):
@@ -192,6 +197,8 @@ class DeviationOut(BaseModel):
     may_bill: bool = False
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
+    #: Es ging hinaus, obwohl etwas dagegen sprach (``going_out``) – ``reason`` sagt, warum und was.
+    unchecked: bool = False
     #: Ein verlangtes Weglassen: zurückziehen bzw. ablehnen – und wer es tat, mit Grund.
     may_withdraw: bool = False
     withdrawn_by: Optional[str] = None
@@ -368,10 +375,23 @@ class PieceUnitOut(BaseModel):
     article: int
     version: int
     trace: Optional[str] = None
+    #: Wie viele es sind: 100 bei einer Packung zu 100 Stk, sonst 1 (6 m Rohr sind eine Stange).
+    count: int = 1
     #: Gesperrt und sicherheitsrelevant: warum ich die Sperre nicht aufhebe (die zweite Person, ``piece_release``).
     release_problem: Optional[str] = None
     #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person.
     release_waits: bool = False
+
+
+class LostOut(BaseModel):
+    """Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."""
+    piece: int = Field(description="Die Objektnummer des Stücks.")
+    kind: Literal["blocked", "scrapped", "out"] = Field(description="blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.")
+    step: Optional[int] = Field(None, description="Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.")
+    count: int = Field(1, description="Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.")
+    reason: str = Field(description="Der Grund, wie er am Stück steht.")
+    by: Optional[str] = Field(None, description="Wer es war.")
+    at: datetime
 
 
 class HoursOut(BaseModel):
@@ -406,6 +426,10 @@ class StepsOut(BaseModel):
     may_make: bool = False
     steps: list[OrderStepOut]
     pieces: list[PieceUnitOut]
+    #: Was gesperrt ist und was hier verschrottet wurde (es steckt nicht mehr im Auftrag).
+    lost: list[LostOut] = []
+    #: Von Hand hinaus, obwohl etwas dagegen sprach, solange es im Auftrag war (beim Schluss ist es eine Abweichung).
+    outs: list[LostOut] = []
     #: Das 3D-Modell je Artikelfassung der Stücke – abgeleitet aus dem STEP-Abzug der Fassung.
     models: list[StepDocumentOut] = []
     facts: list[FactOut]
@@ -428,6 +452,8 @@ class StepsOut(BaseModel):
     version_nr: Optional[str] = None
     #: Die Entnahmen mit Eigentumswechsel, über die entschieden wird (E12, R16) – die jüngste zuerst.
     material: list[MaterialOut] = []
+    #: Der nächste Arbeitstag – die Vorgabe bei «Weiter am» («Ich muss warten»).
+    next_day: Optional[date] = None
 
 
 class SeenBy(BaseModel):

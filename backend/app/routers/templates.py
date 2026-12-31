@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..core import reading
 from ..core.auth import require_employee
 from ..core.database import DB
-from ..domain import policy
+from ..domain import going_out, policy
 from ..domain import template as tpl
 from ..models import Template, UserProfile
 from ..schemas.common import NamedRef
@@ -35,7 +35,7 @@ def _versions_out(db: Session, found: Template, viewer: UserProfile) -> list[Ver
                 version_nr(v.thing_object_id, v.n), st, v.released_by == viewer.id)
         out.append(VersionOut(n=v.n, version_nr=version_nr(v.thing_object_id, v.n), name=v.name, reason=v.reason,
                               released_by=who.get(v.released_by), released_at=v.created_at, content=v.content,
-                              state=st, second=second.get(v.n, False),
+                              state=st, hint=going_out.after_check(tpl.steps(dict(v.content or {}))), second=second.get(v.n, False),
                               confirmed_by=who.get(confirmed.get(v.id)) if v.id in confirmed else None,
                               may_confirm=st == "waiting" and why is None, confirm_problem=why))
     return out

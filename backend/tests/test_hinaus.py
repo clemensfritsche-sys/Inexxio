@@ -184,11 +184,12 @@ def test_moving_to_the_customer_with_something_open_needs_a_reason(db, staff):  
         for found, to in ((p, who.object_id), (q, who.company_object_id)):
             with pytest.raises(Invalid) as e:
                 pieces.move_by_hand(db, staff, found, to)
-            assert e.value.field == "reason" and e.value.detail.endswith("Warum? Ein Satz genügt.")
+            assert e.value.field == "reason" and e.value.detail.endswith("Warum trotzdem? Ein Satz genügt.")
             assert (WAITS if how == "lock" else "«Montieren»") in e.value.detail
             pieces.move_by_hand(db, staff, found, to, reason="Zum Messen vor Ort")
             row = db.query(PieceMove).filter(PieceMove.piece_id == found.id).order_by(PieceMove.id.desc()).first()
-            assert (row.holder_object_id, row.reason, row.created_by) == (to, "Zum Messen vor Ort", staff.id)
+            assert (row.holder_object_id, row.created_by) == (to, staff.id)
+            assert row.reason.startswith("Hinaus mit Grund: Zum Messen vor Ort. Dagegen sprach: ")
 
 
 def test_into_a_machine_of_the_customer_is_to_the_customer(db, staff):  # noqa: F811
@@ -202,13 +203,24 @@ def test_into_a_machine_of_the_customer_is_to_the_customer(db, staff):  # noqa: 
 def test_everything_else_never_asks(db, staff):  # noqa: F811
     order, (p,) = _bare(db, staff)
     firm = order.company_object_id
-    for to in (party(db, "Verzinker").object_id, firm, staff.object_id, firm):   # auswärts, zurück, Personal, Lager
+    for to in (staff.object_id, firm):                                           # Personal, Lager
         pieces.move_by_hand(db, staff, p, to)
+    with pytest.raises(Invalid):                                                 # auswärts ist hinaus, bei jedem Empfänger
+        pieces.move_by_hand(db, staff, p, party(db, "Verzinker").object_id)
     done, (q,) = _order(db, staff)
     _done(db, staff, done, q)
     pieces.move_by_hand(db, staff, q, done.party_object_id)                      # nichts mehr offen
     mine, (r,) = _bare(db, staff, who=staff)
     pieces.move_by_hand(db, staff, r, staff.object_id)                           # ein Auftrag für uns geht nicht hinaus
+
+
+def test_the_order_shows_what_went_out_by_hand_with_a_reason(db, staff):  # noqa: F811
+    order, (p,) = _bare(db, staff)
+    pieces.move_by_hand(db, staff, p, party(db, "Verzinker").object_id, reason="Zum Verzinken")
+    [seen] = steps.view(db, staff, order).outs
+    assert (seen.piece, seen.kind) == (p.object_id, "out") and seen.reason.startswith("Zum Verzinken. Dagegen sprach: ")
+    pieces.move_by_hand(db, staff, p, order.company_object_id, reason="Egal")
+    assert len(steps.view(db, staff, order).outs) == 1                           # zurück ist kein Hinaus
 
 
 def test_undoing_a_finish_never_asks(db, staff):  # noqa: F811

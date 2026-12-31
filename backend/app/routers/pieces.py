@@ -15,7 +15,7 @@ from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LetGoIn, MakeIn, LinkOut, MoveIn, OpenLineOut, OrderPieceRow, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
-from ..services import articles, documents, finish, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, sites, uses, versions
+from ..services import articles, documents, finish, going_out, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, sites, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -97,7 +97,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state not in dp.GONE and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
-        delivered=cover.delivered, legal_until=cover.legal_until, warranty_until=cover.warranty_until,
+        unchecked=going_out.shown(db, found), delivered=cover.delivered, legal_until=cover.legal_until, warranty_until=cover.warranty_until,
         work_from=cover.work_from, work_until=cover.work_until,
         **_links(db, found))
 
@@ -262,8 +262,8 @@ def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserP
 
 @router.post("/pieces/{object_id}/move", response_model=PieceOut)
 def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
-    laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund."""
+    """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus
+    geht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung."""
     found = pieces.move_by_hand(db, actor, pieces.get(db, object_id), body.holder, scanned=body.scanned, reason=body.reason)
     return view(db, found, actor)
 

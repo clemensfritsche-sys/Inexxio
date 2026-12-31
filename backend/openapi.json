@@ -11758,7 +11758,7 @@
           "pieces"
         ],
         "summary": "Move Piece",
-        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines\nlaufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.",
+        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Hinaus\ngeht, was offen ist, nur mit Grund (gesperrt, ohne gute Prüfung, offene Arbeit, offenes Geld); Gesperrtes nie als erste Lieferung.",
         "operationId": "move_piece_api_v1_erp_pieces__object_id__move_post",
         "security": [
           {
@@ -13651,7 +13651,7 @@
           "planning"
         ],
         "summary": "Set Date",
-        "description": "Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.",
+        "description": "Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt\nwird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`.",
         "operationId": "set_date_api_v1_erp_orders__object_id__steps__n__date_put",
         "security": [
           {
@@ -29198,6 +29198,19 @@
             "maxItems": 20,
             "title": "People",
             "description": "Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "«Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin."
           }
         },
         "type": "object",
@@ -29647,6 +29660,11 @@
           "void": {
             "type": "boolean",
             "title": "Void",
+            "default": false
+          },
+          "unchecked": {
+            "type": "boolean",
+            "title": "Unchecked",
             "default": false
           },
           "may_withdraw": {
@@ -32558,6 +32576,20 @@
             ],
             "title": "Reason",
             "description": "Warum ohne Scan (höchstens 500 Zeichen)."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -32762,6 +32794,18 @@
             ],
             "title": "Problem",
             "description": "Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer."
           },
           "locked": {
             "type": "boolean",
@@ -36545,6 +36589,74 @@
         "title": "LoopSkipIn",
         "description": "**Einen Termin auslassen** – immer den nächsten."
       },
+      "LostOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "Die Objektnummer des Stücks."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "blocked",
+              "scrapped",
+              "out"
+            ],
+            "title": "Kind",
+            "description": "blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.",
+            "default": 1
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Der Grund, wie er am Stück steht."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer es war."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "kind",
+          "reason",
+          "at"
+        ],
+        "title": "LostOut",
+        "description": "Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."
+      },
       "MachineIn": {
         "properties": {
           "piece": {
@@ -38199,6 +38311,30 @@
             "title": "Cancelled Words",
             "description": "«Storniert am 3. März 2027»."
           },
+          "cancelled_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Reason",
+            "description": "Der Grund des Stornos (intern)."
+          },
+          "cancelled_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By",
+            "description": "Wer storniert hat (Name)."
+          },
           "may_cancel": {
             "type": "boolean",
             "title": "May Cancel",
@@ -38485,6 +38621,18 @@
             "title": "Next",
             "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner."
           },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn",
+            "description": "Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); leer = der Ablauf ist dran, oder nichts."
+          },
           "waits": {
             "anyOf": [
               {
@@ -38544,7 +38692,8 @@
               }
             ],
             "title": "Reason",
-            "description": "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."
+            "description": "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn der neue Ort nicht bei uns ist und etwas dagegen spricht: gesperrt, sicherheitsrelevant ohne gute Prüfung, offene Arbeit oder offenes Geld im Auftrag. Gesperrtes geht nie zum Kunden, bevor es einmal geliefert war. Sonst leer.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -42711,6 +42860,18 @@
             "title": "Needs Certificate",
             "default": false
           },
+          "unchecked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unchecked",
+            "description": "Ging es hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann. Sonst leer."
+          },
           "delivered": {
             "anyOf": [
               {
@@ -43139,6 +43300,11 @@
               }
             ],
             "title": "Trace"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 1
           },
           "release_problem": {
             "anyOf": [
@@ -46997,6 +47163,20 @@
             ],
             "title": "Reason",
             "description": "Warum ohne Scan (höchstens 500 Zeichen)."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -48794,6 +48974,30 @@
             "type": "array",
             "title": "People",
             "description": "Wer vorgesehen ist."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Worauf gewartet wird; leer = ein gewöhnlicher Termin."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer den Termin gesetzt hat."
           }
         },
         "type": "object",
@@ -49000,6 +49204,22 @@
             "type": "array",
             "title": "Pieces"
           },
+          "lost": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Lost",
+            "default": []
+          },
+          "outs": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Outs",
+            "default": []
+          },
           "models": {
             "items": {
               "$ref": "#/components/schemas/StepDocumentOut"
@@ -49095,6 +49315,18 @@
             "type": "array",
             "title": "Material",
             "default": []
+          },
+          "next_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Day"
           }
         },
         "type": "object",
@@ -52048,6 +52280,18 @@
             "description": "Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person (sie ändert eine Prüfung, T9) · ``skipped`` nie gültig.",
             "default": "valid"
           },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer."
+          },
           "second": {
             "type": "boolean",
             "title": "Second",
@@ -52428,6 +52672,18 @@
             "type": "boolean",
             "title": "Done",
             "description": "Ist der Schritt erledigt?"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Worauf gewartet wird; leer = ein gewöhnlicher Termin."
           },
           "people": {
             "items": {
@@ -54198,6 +54454,20 @@
             ],
             "title": "Owner",
             "description": "Objektnummer (9-stellig) der Person oder Firma, der es gehört, obwohl wir es verkaufen oder brauchen dürfen (Teile oder eine Maschine eines anderen bei uns). Es zählt nicht zu unserem Bestand. Leer oder die Nummer unserer Gesellschaft, bei der es geführt wird = es gehört uns."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Warum es trotzdem gleich ausserhalb liegt (höchstens 500 Zeichen). Nur nötig, wenn der Ort nicht bei uns ist und das Stück sicherheitsrelevant und ohne Zeugnis ist; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",
@@ -54362,6 +54632,20 @@
             ],
             "title": "Reason",
             "description": "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es.",
+            "x-by-human": true
           }
         },
         "type": "object",

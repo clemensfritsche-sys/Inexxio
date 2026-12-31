@@ -99,8 +99,7 @@ test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
   const source = (rel) => parse(rel).text;
   // G18: der rote Hauptknopf im Kopf stand auch da, wenn seine Stufe nicht ging.
   const order = source('components/erp/order/order-detail.tsx');
-  assert.match(order.split('function useMainStep')[1], /return may\[key\] \? key : null;/);
-  assert.match(order.split('function MainButton')[1], /const key = useMainStep\(order\);\s+if \(!money \|\| !key\) return null;/);
+  assert.match(order.split('function MainButton')[1], /headAct\(facts\.money, facts\.line\.act\) : null;\s+if \(!money \|\| !act\) return null;/);
   // Die Bankdatei bot jedem Personal «einlesen» an; der Server wies ab.
   assert.match(source('components/erp/company-books.tsx'), /const bankFile = mayBook && \([\s\S]{0,300}<BankFile/);
   // G10: das Papier der KI ersetzte Art und Name, die die Person eben getippt hatte.
@@ -180,12 +179,13 @@ test('Lohn vor dem ersten Vertrag: ein Satz, keine leeren Kästen', async () => 
 test('Berichtigen sagt vorher, was mit der Sperre geschieht – sicherheitsrelevant hebt sie die zweite Person auf (C9)', async () => {
   const { CorrectForm } = await load('components/erp/order/order-steps.tsx', {
     ...stubs, './order-checks': 'export const AnswerForm = () => null; export const isLot = () => false; export const PointList = () => null; export const SecondCheck = () => null;',
-    './order-deviations': 'export const AnswerLines = () => null; export const Deviations = () => null; export const VersionProposal = () => null;',
-    './order-uses': 'export const FactUses = () => null; export const MaterialBlock = () => null; export const UseInputs = () => null; export const UsePlans = () => null;',
+    './order-deviations': 'export const AnswerLines = () => null;',
+    './order-uses': 'export const FactUses = () => null; export const UseInputs = () => null; export const UsePlans = () => null;',
     './order-documents': 'export const StepDocuments = () => null;',
-    './order-dates': 'export const StepTermin = () => null; export const useOrderDates = () => [];',
+    './order-dates': 'export const StepTermin = () => null; export const WaitForm = () => null;',
     '@/components/scan/scan-provider': 'export const useScan = () => null;',
-    '@/components/erp/detail-frame': 'export const Card = null; export const TakeTask = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',
+    '@/components/erp/detail-frame': 'export const TakeTask = null;',
+    '@/components/erp/flow-line': 'export const LineFold = null;',
   });
   const data = (stays) => ({ steps: [{ n: 1, checks: [{ j: 0 }], units: [{ piece: 7, state: 'blocked' }] }], pieces: [{ object_id: 7, release_problem: stays }] });
   const props = { order: 1, f: { step: 1, piece: 7 }, a: { point: 0, good: false }, onDone() {} };

@@ -28,7 +28,6 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..core.config import get_settings
 from ..domain import competences as comp
-from ..domain import finish as dfin
 from ..domain import piece as dp
 from ..domain import uses as du
 from ..domain import gates, policy
@@ -470,6 +469,8 @@ class Incoming:
     designation: Optional[str] = None
     #: «Gehört»: jemand anderem, obwohl es bei uns liegt; leer = uns.
     owner: Optional[int] = None
+    #: Warum es trotzdem gleich ausserhalb liegt (``going_out.received``).
+    risk: Any = None
 
 
 def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
@@ -647,13 +648,16 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
                   created_by=actor.id)
         db.add(p)
         db.flush()
-        db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
         if owner is not None:
             piece_owner.write(db, actor, p, owner)
         if inc.certificate is not None:
             documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
                                 field=CERTIFICATE_FIELD)
         out.append(p)
+    db.flush()
+    from . import going_out
+    why = going_out.received(db, out, holder.object_id, inc.risk) if inc.holder is not None else None
+    db.add_all(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, reason=why, created_by=actor.id) for p in out)
     db.flush()
     return out
 
@@ -839,30 +843,21 @@ def outside(db: Session, holder: int) -> bool:
     return dp.outside(_chain(_nodes(db, {holder}), holder))
 
 
-def _leaving(db: Session, found: Piece, holder: int) -> Optional[str]:
-    """►► **Was im Auftrag noch offen ist, wenn das Stück jetzt zu dessen Kunden geht** – das Schloss, sonst der erste
-    offene Schritt. ``None``: es geht nicht zu ihm (oder zu seiner Firma), steckt in keinem Auftrag, oder nichts ist
-    offen. ◄◄"""
-    from . import finish, steps
-    running = _running(db, [found.id]).get(found.id)
-    chain = _chain(_nodes(db, {holder}), holder)
-    if running is None or not dp.outside(chain):
-        return None
-    order = db.get(Order, running.order_id)
-    firm = db.query(UserProfile.company_object_id).filter(UserProfile.object_id == order.party_object_id).scalar()
-    if not {h.object_id for h in chain} & {order.party_object_id, firm}:
-        return None
-    got = steps.load(db, order)
-    return finish.lock_of(db, order) or dfin.open_step(got.steps, got.prog, found.id)
-
-
 def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, scanned: bool = False,
                  reason: Any = None) -> Piece:
-    """**«Umlagern»** – wie ``move``; zum Kunden seines Auftrags, obwohl Arbeit oder Geld offen ist, nur mit Grund."""
+    """►► **«Umlagern»** – wie ``move``, durch die eine Kontrolle (``going_out.by_hand``): hinaus geht, was offen ist, nur mit
+    Grund, bei jedem Empfänger; Gesperrtes nie als erste Lieferung. ◄◄"""
+    from ..domain import going_out as dg
+    from . import going_out
     why = _reason(reason) if str(reason or "").strip() else None
+    _scrapped(db, found)
     _target(db, holder)
-    dp.assert_leave(_leaving(db, found, holder), why)
-    return move(db, actor, found, holder, scanned, why)
+    order, look = going_out.by_hand(db, found, holder)
+    dg.assert_out(look, why, "reason")
+    move(db, actor, found, holder, scanned, going_out.written(why, look.ask) or why)
+    if look.unsafe and why and order is not None:
+        going_out.note(db, actor, order, found, why, look.unsafe)
+    return found
 
 
 def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bool = False,

@@ -276,6 +276,10 @@ function Facts({ piece }: { piece: Piece }) {
         <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
           autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
       )}
+      {piece.unchecked && (
+        <ReadField label="Hinaus mit Grund" value={<IdentText text={piece.unchecked} />}
+          autoHint="Es ging hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann." />
+      )}
       {piece.delivered && <ReadField label="Geliefert" value={day(piece.delivered)} />}
       {piece.legal_until && (
         <ReadField label="Gewährleistung bis" value={day(piece.legal_until)}
@@ -334,7 +338,7 @@ function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 /** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
 function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [to, setTo] = useState<number | null>(null);
-  /** Was im Auftrag noch offen ist – der Satz des Servers; dann gehört ein Grund dazu. */
+  /** Was dagegen spricht (offene Arbeit, Geld, keine gute Prüfung) – der Satz des Servers; dann gehört ein Grund dazu. */
   const [ask, setAsk] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const { busy, error, setError, run } = useAction('Nicht umgelagert.');

@@ -25,17 +25,21 @@ from . import objects, people, proofs, record_labels, steps, tasks, time_book
 
 #: Der Schlüssel der Aufgabe «Fertig bis ist vorbei» – je Auftrag EINE (Büro), am Abschnitt «Termine».
 DUE_KEY, DUE_PART = "order-due:{order}", "termine"
+#: Dasselbe im Voraus: ein Schritt wartet über «Fertig bis» hinaus («Ich muss warten»).
+WAIT_KEY = "order-due:{order}:wait"
 
 
 def dates_of(db: Session, order_ids: Iterable[int]) -> dict[int, dict[int, StepDate]]:
-    """►► Je Auftrag und Schritt der geltende Termin – der jüngste Eintrag, ohne die entfernten. Eine Abfrage. ◄◄"""
+    """►► Je Auftrag und Schritt der geltende Termin (``domain/planning.in_force``), ohne die entfernten. Eine Abfrage. ◄◄"""
     ids = list(set(order_ids))
-    out: dict[int, dict[int, StepDate]] = {i: {} for i in ids}
+    found: dict[int, dict[int, list[StepDate]]] = {i: {} for i in ids}
     if not ids:
-        return out
+        return {}
     for row in db.query(StepDate).filter(StepDate.order_id.in_(ids)).order_by(StepDate.id):
-        out[row.order_id][row.step] = row
-    return {o: {n: r for n, r in rows.items() if r.day is not None} for o, rows in out.items()}
+        found[row.order_id].setdefault(row.step, []).append(row)
+    today = clock.today()
+    ruling = {o: {n: dp.in_force(rows, today, clock.local_day) for n, rows in by.items()} for o, by in found.items()}
+    return {o: {n: r for n, r in by.items() if r is not None} for o, by in ruling.items()}
 
 
 def since_of(order: Order, n: int, natural: datetime, at: Optional[StepDate]) -> datetime:
@@ -60,9 +64,11 @@ def _staff(db: Session, nrs: list[int]) -> list[int]:
 
 
 def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Optional[date],
-             until: Optional[date] = None, people_nrs: Optional[list[int]] = None) -> None:
+             until: Optional[date] = None, people_nrs: Optional[list[int]] = None, reason: Optional[str] = None) -> None:
     """►►► **Einen Termin setzen, ändern oder entfernen** (ohne Tag) – an einem Schritt, der noch offen ist. ◄◄◄
-    Derselbe Termin noch einmal schreibt nichts."""
+    Derselbe Termin noch einmal schreibt nichts. Mit ``reason`` ist es «Ich muss warten» (U136): derselbe Termin mit
+    Grund – kein Zustand, sperrt nichts; wer den Schritt genommen hat, ist ihn los, wer es auch sagt; am Tag steht er wieder
+    oben. Der geplante Termin bleibt darunter und mit ihm, wer vorgesehen ist (``in_force``)."""
     locks.xact(db, locks.STEP, order.object_id)
     rows, prog, _ = steps.state(db, order)
     if not 1 <= n <= len(rows):
@@ -71,14 +77,20 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
         until = None
     who = _staff(db, people_nrs or [])
     dp.assert_span(day, until, len(who))
+    text = None if reason is None else str(reason).strip()
+    if text is not None:
+        dp.assert_wait(day, text, clock.today())
     current = dates_of(db, [order.id])[order.id].get(n)
-    have = (current.day, current.until, list(current.people)) if current is not None else (None, None, [])
-    if have == (day, until, who):
+    if text is not None:
+        who = who or (list(current.people) if current is not None else [])
+        tasks.release(db, steps.key_of(order, n))
+    have = (current.day, current.until, list(current.people), current.reason) if current is not None else (None, None, [], None)
+    if have == (day, until, who, text):
         return
     if day is not None and _closed(prog, n):
         raise Conflict(f"«{rows[n - 1].get('what')}» ist erledigt – ein Termin gehört an einen offenen Schritt.",
                        code="done", field="day")
-    db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, created_by=actor.id))
+    db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, reason=text, created_by=actor.id))
     db.flush()
 
 
@@ -167,7 +179,7 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
     def item(key: str, warned: list[dp.Warning]) -> dict[str, Any]:
         order, n, step, at, closed, _ = slots[key]
         return {"order": order.object_id, "name": name(order.object_id), "step": n, "what": step.get("what") or "",
-                "who": list(step.get("who") or []), "day": at.day, "until": at.until, "done": closed,
+                "who": list(step.get("who") or []), "day": at.day, "until": at.until, "done": closed, "reason": at.reason,
                 "people": [{"object_id": p, "name": name(p)} for p in at.people],
                 "warnings": [f"{name(w.about)}: {dp.WARNINGS[w.kind]}" for w in warned if w.key == key]}
 
@@ -182,20 +194,40 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
 
 # ─── «Fertig bis» ist vorbei ────────────────────────────────────────────────────────────────────────
 
+def _waiting_past(db: Session) -> dict[int, StepDate]:
+    """►► **Ein Schritt wartet über «Fertig bis» hinaus** (U136) – je Auftrag der Eintrag, solange der Schritt offen ist: das
+    Büro erfährt es sofort, nicht erst am Tag danach. ◄◄"""
+    today = clock.today()
+    ids = {r[0] for r in db.query(StepDate.order_id).join(Order, Order.id == StepDate.order_id).filter(
+        StepDate.reason.isnot(None), StepDate.day > Order.due, Order.due >= today).distinct()}
+    orders = {o.id: o for o in db.query(Order).filter(Order.id.in_(ids))} if ids else {}
+    out: dict[int, StepDate] = {}
+    for oid, rows in dates_of(db, ids).items():
+        for n, r in sorted(rows.items()):
+            if r.reason and r.day > orders[oid].due and not _closed(steps.state(db, orders[oid])[1], n):
+                out.setdefault(oid, r)
+    return out
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
-    """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – je Auftrag EINE Aufgabe des Büros. ◄◄"""
+    """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – oder ein Schritt wartet darüber hinaus: je
+    Auftrag EINE Aufgabe des Büros. ◄◄"""
     from ..domain import competences
     from . import money as beleg
-    out = []
-    late = db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()).all()
+    waits = _waiting_past(db)
+    late = db.query(Order).filter(Order.due.isnot(None), (Order.due < clock.today()) | Order.id.in_(waits)).all()
     beleg.expect(late)
     from . import order_status
     states = order_status.of(db, late)
+    out = []
     for o in late:
-        if not order_states.ended(states[o.id]):
-            out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
-                                  competence=competences.BUERO, since=tasks.start_of(o.due),
-                                  timing=Timing(due=o.due, start=o.due)))
+        if order_states.ended(states[o.id]):
+            continue
+        at = waits.get(o.id)
+        out.append(tasks.Task(key=(WAIT_KEY if at else DUE_KEY).format(order=o.object_id), object_id=o.object_id,
+                              part=DUE_PART, competence=competences.BUERO,
+                              since=at.created_at if at else tasks.start_of(o.due),
+                              timing=Timing(due=o.due, start=clock.today() if at else o.due)))
     return out
 
 

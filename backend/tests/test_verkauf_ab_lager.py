@@ -334,6 +334,30 @@ def test_shipped_does_it_all_at_once(db, staff, open_shop, mails):
     assert invoice.facts["Ihre Referenz"] == "B-77"
 
 
+def test_a_shipment_with_an_unchecked_safety_part_inside_needs_a_person_and_a_reason(db, staff, open_shop):
+    from app.models import OrderDeviation
+    from app.schemas.step import UseIn
+    from app.services import orders, steps
+    from tests.test_geld import make_order
+    from tests.test_linie_stueck import _article, _flow
+    hook = _article(db, staff, "Haken", safety=True)
+    part, = pieces.receive(db, staff, hook, pieces.Incoming(origin="found", reason="Bestand"))
+    found, _, _ = _stock(db, staff, count=2)
+    job = make_order(db, staff, content=_flow(womit=[{"article": hook.object_id, "quantity": "1"}], n=1))
+    made, = orders.make(db, staff, job, found.object_id, 1)
+    steps.done(db, staff, job, 1, made.object_id, scanned=True, used=[UseIn(use=0, pieces=[part.object_id], scanned=True)])
+    finish.finish(db, staff, job, made.object_id, "stock", scanned=True)
+    _, order = _bought(db, open_shop, found)
+    # Die Website verkauft es nicht von selbst; scannt es jemand statt des gegriffenen, fragt der Versand.
+    assert made.id not in {p.id for p in [*shop.free(db, found.object_id), *pieces.of_order(db, order)]}
+    got = shipping.view(db, order)
+    with pytest.raises(Invalid) as e:
+        shipping.ship(db, staff, order, [shipping.Scan(made.object_id)], expected=got.gross)
+    assert e.value.field == "risk"
+    shipping.ship(db, staff, order, [shipping.Scan(made.object_id, risk="Von Hand geprüft")], expected=got.gross)
+    assert db.query(OrderDeviation).filter(OrderDeviation.order_id == order.id).one().reason.startswith("Hinaus mit Grund: Von Hand geprüft. Dagegen sprach: ")
+
+
 def test_the_scan_refuses_the_wrong_part_and_swaps_the_same(db, staff, open_shop):
     found, _, made = _stock(db, staff)
     _, _, (other, *_) = _stock(db, staff, name="Trichter")

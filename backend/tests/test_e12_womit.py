@@ -325,10 +325,15 @@ def _customer_order(db, staff, bar, billing):
     return order
 
 
+def order_step(db, order) -> str:
+    return steps.load(db, order).steps[0]["what"]
+
+
 def test_r16_at_end_the_final_invoice_holds_until_each_take_is_decided(db, staff, bar):
     order = _customer_order(db, staff, bar, "at_end")
     problem = invoices.issue_problem(db, order, beleg.voucher_of(db, order), DAY)
     assert problem and "Entnahme" in problem
+    assert f"«{order_step(db, order)}»" in problem and "Abschnitt" not in problem      # wo sie zu entscheiden ist
     [m] = steps.view(db, staff, order).material
     assert m.way == "to_customer" and m.may_decide and m.decision is None
     uses.include(db, staff, order, [m.id])
@@ -399,3 +404,13 @@ def test_r72_the_value_of_a_take_is_rounded_commercially(db, staff, bar, monkeyp
     # Der Einstand ist so gewählt, dass die Entnahme genau 0.125 wert ist.
     monkeypatch.setattr(pieces, "costs", lambda _db, _rows: {found.id: Decimal("0.125") * found.content / use.quantity})
     assert uses.value_of(db, use) == Decimal("0.13")
+
+
+def test_a_pack_counts_what_is_still_in_it(db, staff):
+    """100 Schrauben, 30 davon abgeteilt: 70 und 30, nie «2 Stück»; was in Metern liegt, ist ein Stück."""
+    screws = _article(db, staff, {**PART, "trace": "lot"}, "Schraube")
+    pack = pieces.receive(db, staff, screws, pieces.Incoming(origin="found", content="100", lot="L1", reason="Bestand"))[0]
+    part = pieces.split(db, staff, pack, "30")
+    rod = _article(db, staff, {**BAR, "trace": "lot"}, "Stange")
+    metres = pieces.receive(db, staff, rod, pieces.Incoming(origin="found", content="6", lot="L2", reason="Bestand"))[0]
+    assert steps.piece_counts(db, [pack, part, metres]) == {pack.id: 70, part.id: 30, metres.id: 1}

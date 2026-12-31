@@ -29,7 +29,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from dataclasses import dataclass
 
 from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepDate, StepFact, TaskFocus, UserProfile, Version
-from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepDocumentOut, StepsOut,
+from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, LostOut, PieceUnitOut, PointOut, OrderStepOut, StepDocumentOut, StepsOut,
                             StepTaskOut, UnitOut, VersionProposalOut)
 from . import objects, people, tasks
 
@@ -280,13 +280,13 @@ def _reason(raw: Any) -> Optional[str]:
 # ─── Die Handlungen ─────────────────────────────────────────────────────────────────────────────────
 
 def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int], *, scanned: bool,
-         reason: Any = None, answers: Optional[list[Any]] = None, used: Optional[list[Any]] = None) -> StepFact:
+         reason: Any = None, answers: Optional[list[Any]] = None, used: Optional[list[Any]] = None, risk: Any = None) -> StepFact:
     """►►► **«‹Schritt› erledigen»** – das eine Verb (R29). ◄◄◄ Je Stück der Reihe nach (R28); am Auftrag ohne Stück
     einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57). Mit Prüfpunkten (E11) gehören die Antworten «wer es
     macht» dazu – alle Pflicht (R31); nicht gut ist Nacharbeit oder sperrt das Stück (T4). Wartet davor noch eine
     Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34). Mit «Womit» (E12) die gescannten
     Quellen: Material wird genommen (bei Nacharbeit nur zusätzliches), ein Betriebsmittel belegt (``services/uses``)."""
-    from . import checking, uses
+    from . import checking, going_out, uses
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
     got = load(db, order)
@@ -307,6 +307,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
         raise Invalid(why[1], field=why[0])
     rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
     taken = uses.prepare(db, order, got.steps[n - 1], found, used, rework=got.prog.state.get((unit, n)) == "rework")
+    going_out.built_in(db, actor, order, found, taken, risk)
     before = ds.early(got.prog, n, unit)
     fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
                     scanned=bool(scanned and found is not None), reason=text, created_by=actor.id)
@@ -636,7 +637,7 @@ def _object_numbers(db: Session, table: str, ids: set[int]) -> dict[int, int]:
 
 def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: dict[int, Piece]) -> list[DeviationOut]:
     """Die Abweichungen, die jüngste zuerst – mit Bestätigung (T8) und «verrechnen?» (R38)."""
-    from ..domain import policy
+    from ..domain import going_out, policy
     from ..models import VoucherLine
     from . import checking
     shown = [d for d in got.devs if d.kind not in ("confirm", "withdraw", "bill", "included")]
@@ -656,7 +657,8 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
             id=d.id, kind=d.kind, step=d.step, point=d.point, piece=piece.object_id if piece else None,
             what=str(points[d.point].get("ask")) if d.point is not None and d.point < len(points)
             else (str(step.get("what")) if step else None),
-            reason=d.reason, money=d.money, by=who.get(d.created_by), at=d.created_at,
+            reason=(d.reason or "").removeprefix(going_out.MARK) or None, unchecked=(d.reason or "").startswith(going_out.MARK),
+            money=d.money, by=who.get(d.created_by), at=d.created_at,
             needs_confirm=needs and not void, confirmed_by=who.get(confirms[d.id].created_by) if d.id in confirms
             else None, may_confirm=needs and not void and d.id not in confirms and why is None,
             confirm_problem=why if needs and not void and d.id not in confirms else None,
@@ -762,7 +764,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import offers, orders, step_documents, uses
+    from . import leadtime, offers, orders, step_documents, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
@@ -775,19 +777,20 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
                  for n, step in enumerate(got.steps, start=1)]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
+    counts = piece_counts(db, [rows[i] for i in unit_ids])
     return StepsOut(
         start=tpl.start_pieces(content), may_make=orders.make_problem(db, order, got) is None,
         steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
-                             version=rows[i].version_n, trace=trace.get(i),
-                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
+                             version=rows[i].version_n, trace=trace.get(i), count=counts[i],
+                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got), outs=_outs(db, order, got),
         facts=_facts_out(db, actor, got.steps, got.prog, order, got.facts, rows),
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
         deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
         version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None,
-        material=uses.material(db, actor, order))
+        material=uses.material(db, actor, order), next_day=leadtime.next_day(db, order, got) if got.steps else None)
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────
@@ -802,6 +805,39 @@ def _release(db: Session, actor: UserProfile, piece: Piece, barred: bool) -> dic
             "release_waits": piece_release.gone(db, piece, held)}
 
 
+def _lost(db: Session, order: Order, got: Loaded) -> list[LostOut]:
+    """Gesperrte Stücke und der Ausschuss dieses Auftrags, der Reihe nach – mit Grund und Name der Marke, die gilt."""
+    from . import pieces
+    ids = got.prog.barred | {p for _, p in pieces.scrapped_in(db, [order.id])}
+    found = [(p, m) for p in piece_rows(db, sorted(ids)).values() if (m := pieces.mark_of(db, p)) is not None
+             and m.kind in ("blocked", "scrapped")]
+    who = names(db, {m.created_by for _, m in found if m.created_by})
+    ids = [p.id for p, _ in found]
+    prog = _progress(got.steps, ids, got.facts, got.answers, got.devs, (set(), set(ids)))
+    at = {i: next((n for n in range(1, prog.steps + 1) if prog.state[(i, n)] not in ds.PASSED), prog.steps or None) for i in ids}
+    counts = piece_counts(db, [p for p, _ in found])
+    return [LostOut(piece=p.object_id, kind=m.kind, step=at[p.id], count=counts[p.id], reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
+                    by=who.get(m.created_by), at=m.created_at)
+            for p, m in sorted(found, key=lambda x: x[1].id)]
+
+
+def _outs(db: Session, order: Order, got: Loaded) -> list[LostOut]:
+    """►► **Von Hand mit Grund hinaus**, solange das Stück in diesem Auftrag war ◄◄ (``going_out``). Was am Stück selbst lag, steht
+    schon als Abweichung da und kommt nicht zweimal."""
+    from ..domain import going_out
+    from ..models import OrderPiece, PieceMove
+    def why(text: Optional[str]) -> str:
+        return (text or "").split(" Dagegen sprach: ")[0]
+    noted = {(d.piece_id, why(d.reason)) for d in got.devs}
+    rows = (db.query(PieceMove, Piece.object_id).join(Piece, Piece.id == PieceMove.piece_id).join(OrderPiece, OrderPiece.piece_id == Piece.id)
+            .filter(OrderPiece.order_id == order.id, PieceMove.created_at >= OrderPiece.created_at,
+                    OrderPiece.released_at.is_(None) | (PieceMove.created_at <= OrderPiece.released_at),
+                    PieceMove.reason.startswith(going_out.MARK, autoescape=True)).order_by(PieceMove.id).all())
+    who = names(db, {m.created_by for m, _ in rows if m.created_by})
+    return [LostOut(piece=nr, kind="out", reason=m.reason.removeprefix(going_out.MARK), by=who.get(m.created_by), at=m.created_at)
+            for m, nr in rows if (m.piece_id, why(m.reason)) not in noted]
+
+
 def names(db: Session, profile_ids: set[int]) -> dict[int, str]:
     """``user_profiles.id`` → Name (wer erledigte)."""
     if not profile_ids:
@@ -811,6 +847,16 @@ def names(db: Session, profile_ids: set[int]) -> dict[int, str]:
 
 def piece_rows(db: Session, ids: list[int]) -> dict[int, Piece]:
     return {p.id: p for p in db.query(Piece).filter(Piece.id.in_(ids))} if ids else {}
+
+
+def piece_counts(db: Session, rows: list[Piece]) -> dict[int, int]:
+    """►► **Wie viele es sind** ◄◄ – eine Packung zu 100 Stk zählt 100, alles andere als ein Stück (eine Stange zu 6 m ist eine)."""
+    from . import pieces, versions
+    left = pieces.left_whole(db, rows)
+    units = {k: ((v.content or {}).get("unit") if (v := versions.by_n(db, *k)) is not None else None)
+             for k in {(p.article_object_id, p.version_n) for p in rows}}
+    return {p.id: int(left[p.id]) if left[p.id] >= 1 and left[p.id] == int(left[p.id])
+            and units[(p.article_object_id, p.version_n)] == "Stk" else 1 for p in rows}
 
 
 def traces(db: Session, rows: dict[int, Piece]) -> dict[int, Optional[str]]:

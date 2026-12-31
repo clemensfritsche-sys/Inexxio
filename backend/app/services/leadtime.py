@@ -77,6 +77,13 @@ def calendar(db: Session, company: int) -> Calendar:
     return reading.cached(("leadtime.calendar", company), lambda: Calendar(db, company))
 
 
+def next_day(db: Session, order: Order, got: steps.Loaded) -> date:
+    """Der nächste Arbeitstag nach heute – die Vorgabe bei «Weiter am» («Ich muss warten»)."""
+    cal, who = calendar(db, order.company_object_id), needs(got.steps)
+    days = [clock.today() + timedelta(days=i) for i in range(1, 32)]
+    return next((d for d in days if cal.works(d, who)), days[0])
+
+
 def needs(rows: list[dict[str, Any]]) -> tuple[frozenset[str], ...]:
     """Je Schritt die Fähigkeiten, von denen eine genügt."""
     return tuple(dict.fromkeys(frozenset(s.get("who") or []) for s in rows if s.get("who")))

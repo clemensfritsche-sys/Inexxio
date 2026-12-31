@@ -11,8 +11,11 @@
 ## E8 – Artikel mit Fassung
 
 - **Stück und Vorlage sind Kachelseiten.** Stück (`piece/piece-overview`): Überblick neben Ort, Fristen, Abteilen, Sperren; dann Angaben,
-  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben dem Ablauf, die Schritte in voller Breite, «Fassung n
-  freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
+  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben der Grundlage (Name, Start, Verrechnung), darunter **dieselbe Linie wie am
+  Auftrag, zum Bearbeiten** (`template/template-line`, Punkte rein in `lib/template-line`): die Geldpunkte zeigen die Verrechnung, der Anteil steht am
+  Punkt «Anzahlung», Ziel und Papiere an «Ware hinaus», «+» zwischen zwei Punkten fügt einen Schritt ein, was fehlt, steht am Punkt. Kommt nach der
+  letzten Prüfung noch Arbeit, steht der Hinweis daneben (`VersionOut.hint`). «Fassung n freigeben» als eigene Kachel neben den Fassungen; ohne
+  Fassung steht die Grundlage vorne.
 - **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
 - **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
@@ -190,8 +193,28 @@
 - **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
   Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es verkaufte (nie an einer Reparatur danach); Garantie, Lagerwert und Verkaufszahl folgen
   daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
-- **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
-  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
+- **eine Kontrolle, bevor etwas hinausgeht** (`services/going_out.look`, Sätze `domain/going_out.problem` ↔ `assert_out`). Hinaus ist
+  jeder Halter ausserhalb unserer Gesellschaften; ob Kunde, Lieferant oder Prüfstelle, errät niemand. Zum Stück gehört, was
+  darin ist: verbaut, und was mit seinem Halter darin liegt (Kiste, Koffer, Maschine), jede Ebene;
+  - **als gut geliefert** (Schluss «zum Kunden», «Versendet», Material an einem Auftrag ohne Stück, Website): Gesperrtes und
+    gesperrte Fassungen nie, auch darin; Sicherheitsrelevantes ohne gute Prüfung nur mit Grund (U131). Die Website bietet
+    solche Stücke nicht an (`shop.free`);
+  - **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`) und ein **Eingang gleich ausserhalb** (`going_out.received`): was
+    offen ist, nur mit Grund (gesperrt, gesperrte Fassung, ohne gute Prüfung, offener Schritt, zweite Prüfung, Schloss des
+    Auftrags). Gesperrtes nie an die Partei seines laufenden Auftrags (mit ihrer Firma). Ist ein Schritt «Auswärts» dran, ist
+    der Weg dorthin die Arbeit selbst (`domain/finish.goes_away`): kein Grund, ausser zur Partei des Auftrags oder bei Gesperrtem;
+  - **was der Kunde kaufte und schon hatte** (`finish.bought`; nie bei Miete oder «bleibt unseres»), geht auch gesperrt oder mit
+    gesperrter Fassung mit Grund zu ihm zurück, am Schluss und beim Umlagern. «Nie» gilt für die erste Lieferung;
+  - **sein eigenes Stück** bekommt der Besitzer immer zurück, auch gesperrt; unser gesperrtes Teil darin nur mit Grund, auch beim
+    Schluss «zurück zum Kunden»;
+- **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt
+  desselben Auftrags, Nacharbeit davor, ein Ausbau (am Gerät und am Teil) und die Rückkehr von ausserhalb. Ein **Zeugnis** zählt ab
+  dem Tag, an dem es ans Stück kam (Feld «Zeugnis» am Stück, auch nachgereicht), bis wieder daran gearbeitet wird. Abgeteiltes erbt,
+  was am Ganzen vorher geschah; die gute Prüfung des Geräts gilt für das darin Verbaute, nicht für das nur darin Liegende. Die
+  Fassung einer Vorlage sagt, wenn nach der letzten Prüfung noch etwas kommt (`VersionOut.hint`, `domain/going_out.after_check`);
+- **der Grund** (`risk`, beim Umlagern `reason`; getrennt von «ohne Scan») steht mit dem, was dagegen sprach, am Stück («Hinaus mit
+  Grund», Name und Tag, `going_out.shown`), im Auftrag auch als Abweichung. Für die Prüfung gilt er dort, bis wieder daran gearbeitet
+  wird. Die KI sieht das Feld nicht und kann es nicht vorschlagen (`schemas/common.BY_HUMAN`);
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
@@ -225,6 +248,10 @@
 
 ## E14 – Termine, Fristen, Kosten
 
+- **«Ich muss warten»** (U136, Migration 300): am Schritt hinter «Geht nicht?», «Worauf?» und «Weiter am» (vorbelegt der nächste Arbeitstag,
+  `StepsOut.next_day`). Es ist der Termin mit Grund (`step_dates.reason`), kein Zustand: es sperrt nichts, lässt die Aufgabe los (wer sie auch hat) und
+  schickt nichts hinaus. Der geplante Termin mit seinen Namen bleibt darunter und gilt nach «Es geht weiter» wieder (`domain/planning.in_force`).
+  Am Tag steht der Schritt wieder oben; liegt der Tag nach «fertig bis», bekommt das Büro sofort die Aufgabe `order-due:<Auftrag>:wait`;
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
