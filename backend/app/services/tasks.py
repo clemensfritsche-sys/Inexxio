@@ -600,6 +600,14 @@ def let_go(db: Session, actor: UserProfile) -> None:
     _took(db, actor, None, None)
 
 
+def release(db: Session, key: str) -> None:
+    """►► **Diese Aufgabe loslassen, wer sie auch hat** ◄◄ – sie wartet: niemandes Zeit läuft mehr darauf."""
+    locks.xact(db, locks.TASKS)
+    for row in db.query(TaskFocus).filter(TaskFocus.task_key == key).populate_existing():
+        _end(db, row)
+    db.flush()
+
+
 # ─── Was man sieht ─────────────────────────────────────────────────────────────────────
 
 def view(db: Session, actor: UserProfile) -> TasksOut:

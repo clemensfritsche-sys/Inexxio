@@ -4764,7 +4764,8 @@ export interface paths {
         get?: never;
         /**
          * Set Date
-         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.
+         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt
+         *     wird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`.
          */
         put: operations["set_date_api_v1_erp_orders__object_id__steps__n__date_put"];
         post?: never;
@@ -10811,6 +10812,11 @@ export interface components {
              * @description Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann.
              */
             people?: number[];
+            /**
+             * Reason
+             * @description «Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
         };
         /** DayOut */
         DayOut: {
@@ -11046,6 +11052,11 @@ export interface components {
              * @default false
              */
             void: boolean;
+            /**
+             * Unchecked
+             * @default false
+             */
+            unchecked: boolean;
             /**
              * May Withdraw
              * @default false
@@ -14335,6 +14346,49 @@ export interface components {
             reason: string;
         };
         /**
+         * LostOut
+         * @description Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah.
+         */
+        LostOut: {
+            /**
+             * Piece
+             * @description Die Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Kind
+             * @description blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.
+             * @enum {string}
+             */
+            kind: "blocked" | "scrapped" | "out";
+            /**
+             * Step
+             * @description Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.
+             */
+            step?: number | null;
+            /**
+             * Count
+             * @description Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.
+             * @default 1
+             */
+            count: number;
+            /**
+             * Reason
+             * @description Der Grund, wie er am Stück steht.
+             */
+            reason: string;
+            /**
+             * By
+             * @description Wer es war.
+             */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
          * MachineIn
          * @description Ein Papier für die Mappe zur Konformität: für welches Stück und welches.
          */
@@ -15268,6 +15322,16 @@ export interface components {
              */
             cancelled_words?: string | null;
             /**
+             * Cancelled Reason
+             * @description Der Grund des Stornos (intern).
+             */
+            cancelled_reason?: string | null;
+            /**
+             * Cancelled By
+             * @description Wer storniert hat (Name).
+             */
+            cancelled_by?: string | null;
+            /**
              * May Cancel
              * @default false
              */
@@ -15416,6 +15480,11 @@ export interface components {
              * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.
              */
             next?: string | null;
+            /**
+             * Turn
+             * @description Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); leer = der Ablauf ist dran, oder nichts.
+             */
+            turn?: string | null;
             /**
              * Waits
              * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
@@ -17750,6 +17819,11 @@ export interface components {
             version: number;
             /** Trace */
             trace?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
             /** Release Problem */
             release_problem?: string | null;
             /**
@@ -20292,6 +20366,16 @@ export interface components {
              * @description Wer vorgesehen ist.
              */
             people?: components["schemas"]["NamedRef"][];
+            /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
+            /**
+             * By
+             * @description Wer den Termin gesetzt hat.
+             */
+            by?: string | null;
         };
         /**
          * StepDocumentOut
@@ -20398,6 +20482,16 @@ export interface components {
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
             /**
+             * Lost
+             * @default []
+             */
+            lost: components["schemas"]["LostOut"][];
+            /**
+             * Outs
+             * @default []
+             */
+            outs: components["schemas"]["LostOut"][];
+            /**
              * Models
              * @default []
              */
@@ -20440,6 +20534,8 @@ export interface components {
              * @default []
              */
             material: components["schemas"]["MaterialOut"][];
+            /** Next Day */
+            next_day?: string | null;
         };
         /**
          * StockOut
@@ -22184,6 +22280,11 @@ export interface components {
              * @description Ist der Schritt erledigt?
              */
             done: boolean;
+            /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
             /**
              * People
              * @description Wer vorgesehen ist; leer = noch niemand.

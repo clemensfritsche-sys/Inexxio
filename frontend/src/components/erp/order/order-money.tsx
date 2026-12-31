@@ -18,20 +18,20 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import { LineList } from './order-lines';
 import { OwnershipChoice } from './order-offer';
 import { MoneyNotes } from './order-correct';
-import { MoneyFormHost } from './order-form';
 import { PlaceChoice, PlaceNotes, assemblyAsked, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
-import { MoneyStand, moneyText } from './order-stand';
+import { Balance, moneyText } from './order-stand';
 import { CurrencyChoice, RateLine } from './order-currency';
 import { LanguageChoice, languageWord } from './order-language';
 import { NextStep } from './order-next';
-import { Timeline } from './order-timeline';
+import { MoneyRows } from './order-timeline';
 import { EXPENSES_PART, OrderExpenses } from './order-expenses';
+import type { Point } from '@/lib/order-line';
 import type { Order, OrderMoney as Money } from '@/types';
 
 /** **Das Sprungziel des Abschnitts «Geld»** (`data-todo`). */
 export const ORDER_MONEY_PART = 'geld';
 
-/** Der Abschnitt «Geld» eines Auftrags als Query – derselbe Schlüssel für Abschnitt und Hauptknopf. */
+/** Der Abschnitt «Geld» eines Auftrags als Query – derselbe Schlüssel für die Linie und den Hauptknopf. */
 export function useOrderMoney(order: number) {
   return useQuery({
     queryKey: qk.orderMoney(order),
@@ -40,49 +40,68 @@ export function useOrderMoney(order: number) {
   }).data;
 }
 
+const STACK = { display: 'flex', flexDirection: 'column', gap: 20 } as const;
+
+/** Der Punkt der Linie, an dem die Positionen stehen: die Offerte, ohne sie die Rechnung. */
+export const linesAt = (points: Pick<Point, 'key'>[]) => (points.some((p) => p.key === 'offer') ? 'offer' : 'invoice');
+
 /**
- * ►►► **Der Abschnitt «Geld» am Auftrag** (Zielbild 7.1 Nr. 6, E2–E5a; Aufbau E5 Runde 2 C, Variante A). ◄◄◄
- * Von oben nach unten: **Stand** (offen von Total, bezahlt, fällig; die Stufen der Verrechnung,
- * `order-stand`) · **Als Nächstes** (genau eine Handlung schwarz, der Rest hinter «Weitere ▾»; ein Formular
- * zugleich, `order-next` · `order-form`) · **Papiere und Zahlungen** (eine Zeile je Ereignis, aufklappbar,
- * `order-timeline`) · **Positionen** (eine Zeile je Position, `order-lines`) · **Summen** (je Satz nur bei mehr
- * als einem) · **Bedingungen** (eine Zeile mit «ändern»). In Fremdwährung (E5b-1) unter dem Stand die Kurszeile, über
- * den Positionen bis zum ersten Papier die Wahl «CHF · EUR» (`order-currency`). Was geht, sagt der Server (`may_*`, `can_*`).
+ * ►►► **Das Geld an seinem Punkt der Linie** (Zielbild 7.1 Nr. 6, E2–E5a). ◄◄◄ «Als Nächstes» steht genau einmal, am Punkt, den
+ * `lib/order-line` nennt (`next`: eine Handlung schwarz, der Rest hinter «Weitere ▾», `order-next` · `order-form`); an der Offerte
+ * bzw. Rechnung die Positionen, Summen und Bedingungen, an «Bezahlt» der Stand mit der Kurszeile; überall die Papiere und
+ * Zahlungen, die dorthin gehören (`order-timeline`). Was geht, sagt der Server (`may_*`, `can_*`).
  */
-export function OrderMoney({ order }: { order: Order }) {
-  const money = useOrderMoney(order.object_id);
+export function MoneyBody({ order, money, at, next, points }: { order: Order; money: Money; at: string; next: boolean; points: Point[] }) {
+  return (
+    <div style={STACK}>
+      {next && <MoneyNotes money={money} />}
+      {at === 'paid' && (!!money.state || Number(money.paid) > 0) && <Stand money={money} />}
+      {next && <NextStep order={order} money={money} />}
+      <MoneyRows order={order} money={money} at={at} points={points} />
+      {at === linesAt(points) && <Positions order={order} money={money} />}
+    </div>
+  );
+}
+
+/** **Das Geld ohne Geldpunkte** – «Keine Rechnung»: es drängt sich nicht auf, die Kachel steht zugeklappt unter der Linie. */
+export function OrderMoney({ order, money }: { order: Order; money: Money }) {
   const todo = useTodoAt(ORDER_MONEY_PART, order.object_id);
   return (
     <Card title={WORDS.voucher} icon={Receipt} jump anchor={ORDER_MONEY_PART} extra={<TodoChip items={todo} />}
-      fold={{ line: money ? moneyText(money) : 'wird geladen', parts: [ORDER_MONEY_PART] }}
-      info="Was der Kunde uns zahlt: Offerte, Rechnungen, Zahlungen. Was der Auftrag uns kostet, steht unter «Ausgaben».">
-
-      {!money ? <Skeleton lines={4} /> : (
-        <MoneyFormHost order={order.object_id}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-            <MoneyNotes money={money} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <MoneyStand money={money} />
-              <RateLine money={money} />
-            </div>
-            <NextStep order={order} money={money} />
-            <Timeline order={order} money={money} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <CurrencyChoice order={order.object_id} money={money} />
-              {money.may_edit && money.language_hint && <Quiet>{money.language_hint}</Quiet>}
-              <LineList order={order.object_id} money={money} />
-              <Totals money={money} />
-            </div>
-            <Conditions order={order.object_id} money={money} />
-          </div>
-        </MoneyFormHost>
-      )}
+      fold={{ line: moneyText(money), parts: [ORDER_MONEY_PART] }}
+      info="Dieser Auftrag stellt keine Rechnung. Was er uns kostet, steht unter «Ausgaben».">
+      <div style={STACK}>
+        <MoneyNotes money={money} />
+        <Stand money={money} />
+        <NextStep order={order} money={money} />
+        <MoneyRows order={order} money={money} />
+        <Positions order={order} money={money} />
+      </div>
     </Card>
   );
 }
 
+const Stand = ({ money }: { money: Money }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><Balance money={money} /><RateLine money={money} /></div>
+);
+
+/** Positionen, Summen und Bedingungen – in Fremdwährung bis zum ersten Papier darüber die Wahl «CHF · EUR». */
+function Positions({ order, money }: { order: Order; money: Money }) {
+  return (
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <CurrencyChoice order={order.object_id} money={money} />
+        {money.may_edit && money.language_hint && <Quiet>{money.language_hint}</Quiet>}
+        <LineList order={order.object_id} money={money} />
+        <Totals money={money} />
+      </div>
+      <Conditions order={order.object_id} money={money} />
+    </>
+  );
+}
+
 /**
- * **Der Abschnitt «Ausgaben»** (E6) – eigener Abschnitt unter «Geld», mit Eintrag in der Sprungleiste: «Geld» ist,
+ * **Der Abschnitt «Ausgaben»** (E6) – eigener Abschnitt unter der Linie: auf der Linie steht,
  * was der Kunde uns zahlt; «Ausgaben» ist, was dieser Auftrag uns kostet (Lieferanten, Einfuhr, Einstand).
  */
 export function OrderSpend({ order }: { order: Order }) {
@@ -106,7 +125,7 @@ function spendText(money: Money | undefined): string {
 }
 
 const SPEND_INFO = 'Was dieser Auftrag uns kostet: Rechnungen der Lieferanten, Einfuhr, Einstand je Ware. '
-  + 'Oben unter «Geld» steht, was der Kunde uns zahlt.';
+  + 'Auf der Linie steht, was der Kunde uns zahlt.';
 
 /** **Summen** – je Steuersatz nur, wenn es mehr als einen gibt; gerechnet vom Server, hier nur gezeigt. */
 function Totals({ money }: { money: Money }) {

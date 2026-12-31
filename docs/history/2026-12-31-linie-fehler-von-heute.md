@@ -36,3 +36,13 @@ Schluss, Versand, Umlagern und Eingang beim Kunden fragen dieselbe Stelle (`serv
 Kunde, Lieferant oder unbekannt ist, und liess zehn Wege offen (Kiste mit gesperrtem Inhalt, Kunde A zu Kunde B, Schweissen nach der
 Prüfung). Sie wurde nicht geflickt, sondern vereinfacht: als geliefert nie Gesperrtes, sonst alles Offene nur mit Grund, bei jedem
 Empfänger gleich. Der Gang zu einem Schritt «Auswärts» braucht keinen Grund, er ist die Arbeit.
+
+## Schritt 3: die Linie zeigen
+Auftrag und Vorlage zeigen eine senkrechte Linie statt Schrittliste, Stufenleiste und Geld-Zeitlinie. Auf der Linie steht, was
+dazukommt (Offerte und Ja, Anzahlung, Schritte, Ware hinaus, Rechnung, Bezahlt), daneben mit Grund und Name, was schiefging; ein Schloss
+steht dort, wo etwas aufhält. Es ist eine Ansicht des Heutigen: mehrere Raten, freie Punkte und die Einkaufslinie sind nicht gebaut.
+Dazu «Ich muss warten» (U136): ein Termin mit Grund, Migration 300. Im Browser geprüft mit 16 erfundenen Aufträgen bei 1280 und 390,
+auf Seitwärts-Rollen bei 360 Pixel; ebenso die Fragen nach dem Grund aus Schritt 2 (Schluss, Umlagern, Eingang).
+Die erste Fassung rechnete den Stand selbst nach und sagte in Sonderfällen Falsches (Haken ohne Ja, Storno ohne die Überzahlung, «Zahlung
+erfassen» am falschen Punkt). Seither sagt der Server, was dran ist (`MoneyOut.turn`); Linie, Aufgaben und roter Knopf folgen ihm, und
+Invarianten halten es fest. Zweite unabhängige Prüfung mit rund 60 Aufträgen: freigegeben.

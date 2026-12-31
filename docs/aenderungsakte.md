@@ -165,7 +165,7 @@ Stand: 09.11.2026
 | U133 | Mündliches Ja (31.12.2026) | Ja und Nein zu einer gestellten Offerte hält fest, wer es hört. Stellen bleibt beim Büro. | Schritt 1 |
 | U134 | Vertipper zurücknehmen (31.12.2026) | Verschrottetes und eine falsch gebuchte Lieferantenrechnung lassen sich mit Grund zurücknehmen, sichtbar im Verlauf; wo zwei nötig waren, nimmt die zweite Person zurück; bezahlt: zuerst die Zahlung. Überholt E2. Losgelassen wird nur, was nicht begonnen ist; eine Rechnung zählt nie mehr, als zugeordnet gut geliefert ist. | Schritt 1 |
 | U135 | 3D-Modell (31.12.2026) | Bleibt Pflicht für jeden Artikel in Stück, auch Gekauftes: der Betrieb soll später dreidimensional abgebildet werden. Bestätigt U128. | gilt |
-| U136 | Es stockt (Expertenteam im Auftrag des Inhabers, 31.12.2026) | «Ich muss warten» am Schritt: worauf und weiter am (Pflicht). Ein Termin mit Grund, kein Zustand, sperrt nichts; angerufen wird weiterhin. Ändert U45. | Schritt 3 |
+| U136 | Es stockt (Expertenteam im Auftrag des Inhabers, 31.12.2026) | «Ich muss warten» am Schritt: worauf und weiter am (Pflicht). Ein Termin mit Grund, kein Zustand, sperrt nichts; angerufen wird weiterhin. Ändert U45. | Schritt 3 gebaut: Auftrag und Vorlage sind eine Linie; was schiefging, steht daneben |
 
 ## 3. Vorschläge: Entscheid offen
 

@@ -71,6 +71,8 @@ test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine St
   const spot = (path) => P.spotOf({ path: ["", "api", "v1", "erp"].join("/") + path, object_id: 1 });
   assert.deepEqual(spot('/orders/100000200/money/bills'), { objectId: 100000200, part: 'ausgaben' });
   assert.deepEqual(spot('/orders/100000200/invoice'), { objectId: 100000200, part: 'geld' });
+  assert.equal(spot('/orders/100000200/steps/12/done').part, 'step:12');
+  assert.equal(spot('/orders/100000200/finish').part, 'schluss');
   assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'freigeben' });
 });
 

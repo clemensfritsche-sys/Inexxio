@@ -33,10 +33,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   bietet der Feed «<Nr> öffnen» an, solange sie läuft, steht die graue Form; ein Sprung
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Das Unternehmen ist eine
   Seite aus Kacheln** (23.12.2026): an einer eigenen Gesellschaft zuoberst Überblick, was kommt und geht, zu tun, MWST, Lohn und
-  Bank (`company-overview`, die Überblick-Kachel mit Foto und Glas; ohne Adminrechte ohne Gewinn, MWST, Lohn, Bank und Gebiete), dann Verlauf, Stammdaten, Bereiche. **Der Auftrag beginnt mit der
-  Arbeit** (`lib/order-sections`: Schritte, Stücke, Schluss, Geld, Ausgaben, Kosten, dann Nachschlagen; ist jeder Schritt
-  fertig, rücken Schluss bzw. Geld nach oben; einmal beim Öffnen bestimmt); am Handy steht nur dieser Abschnitt offen, die
-  übrigen sind eine Zeile mit Stand. Eine Seite für alle, keine eigene Oberfläche für die Halle. Ist
+  Bank (`company-overview`, die Überblick-Kachel mit Foto und Glas; ohne Adminrechte ohne Gewinn, MWST, Lohn, Bank und Gebiete), dann Verlauf, Stammdaten, Bereiche. **Der Auftrag ist
+  eine Linie** (`lib/order-line`, `order/order-line`): oben ein Band (was, für wen, wie viel, bis wann, der Stand in einem Satz), dann
+  Offerte und Ja, Anzahlung, Schritte, Ware hinaus, Rechnung, Bezahlt; was schiefging, steht daneben; offen ist, was dran ist, alles
+  Übrige zugeklappt darunter. Eine Seite für alle, keine eigene Oberfläche für die Halle. Ist
   nichts geöffnet, steht dort **«Jetzt»** (meine Aufgabe, die nächsten – je Stelle EINE Zeile mit der Zahl ihrer
   Aufgaben –, meine Aufträge, die Woche – `components/erp/now.tsx`, E10a;
   am Handy oben in der Liste); ohne Aufgabe **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit

@@ -14,12 +14,13 @@ import { CardRefund, ConfirmPayment, Reverse } from './order-payments';
 import { CollectSheet, CreditForm, PauseForm, Paused, ReminderForm, invoiceCfg } from './order-correct';
 import { ReplaceForm } from './order-replace';
 import { mainKey } from './order-next';
+import { placeOfEvent, type Point } from '@/lib/order-line';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
- * ►►► **Papiere und Zahlungen – eine Zeitlinie** (E5 Runde 2, C3). ◄◄◄ Eine Zeile je Ereignis, nach dem Tag:
+ * ►►► **Papiere und Zahlungen** – an ihrem Punkt der Linie (E5 Runde 2, C3). ◄◄◄ Eine Zeile je Ereignis, nach dem Tag:
  * Offerten, Ablehnung und Zusage (E4) und die Geldereignisse (E3/E5a) – Rechnung, Quittung, Zahlung,
  * Ausbuchung, Gutschrift, Rückzahlung. Der Stand steht als Etikett (vom Server: `IssuedOut.state`, der
  * Zustand der Offerte). Ein Klick auf eine Zeile klappt auf, was dazu gehört – an der Rechnung Stand,
@@ -62,20 +63,19 @@ function itemsOf(money: Money): Item[] {
     .map(({ it }) => it);
 }
 
-export function Timeline({ order, money }: { order: Order; money: Money }) {
-  const items = itemsOf(money);
+/** ►► **Die Papiere und Zahlungen eines Punkts der Linie** ◄◄ – die Offerte mit ihrem Ja, die Anzahlung, die Rechnung, bezahlt:
+ *  jede Zeile steht genau an einem (`placeOfEvent`). Ohne `at` alle, wo es keine Geldpunkte gibt. */
+export function MoneyRows({ order, money, at, points }: { order: Order; money: Money; at?: string; points?: Point[] }) {
+  const items = itemsOf(money).filter((it) => !at || at === (it.t === 'event' ? placeOfEvent(it.e, money, points ?? []) : 'offer'));
   if (!items.length) return null;
   return (
-    <div className="erp-tl" style={{ display: 'flex', flexDirection: 'column' }}>
-      <span className="ix-micro" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
-      <div style={{ borderTop: '1px solid var(--border-1)' }}>
-        {items.map((it) => {
-          if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} order={order} money={money} o={it.o} />;
-          if (it.t === 'accept') return <AcceptRow key="yes" yes={it.yes} />;
-          if (it.t === 'withdrawn') return <WithdrawRow key="withdrawn" yes={it.yes} />;
-          return <EventRow key={it.e.id} order={order} money={money} e={it.e} undo={it.undo} />;
-        })}
-      </div>
+    <div className="erp-tl">
+      {items.map((it) => {
+        if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} order={order} money={money} o={it.o} />;
+        if (it.t === 'accept') return <AcceptRow key="yes" yes={it.yes} />;
+        if (it.t === 'withdrawn') return <WithdrawRow key="withdrawn" yes={it.yes} />;
+        return <EventRow key={it.e.id} order={order} money={money} e={it.e} undo={it.undo} />;
+      })}
     </div>
   );
 }

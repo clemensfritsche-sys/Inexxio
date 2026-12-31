@@ -23,14 +23,13 @@ test('erledigt wird, wo der Server es annimmt – auch Nacharbeit und vor der Pr
   assert.equal(w.unitLabel(units[0]), '000000001');
 });
 
-test('gezählt werden die Schritte je Stück, und es steht dabei, woraus die Zahl kommt; ein gesperrtes Stück ist fertig, nie «erledigt»', () => {
-  const pieces = [{}, {}, {}];
-  assert.equal(w.progressText({ finished: false, done: 5, total: 9, blocked: 0, pieces }), '5 von 9 erledigt (3 Stück, je 3 Schritte)');
-  assert.equal(w.progressText({ finished: false, done: 0, total: 3, blocked: 0, pieces: [{}] }), '0 von 3 Schritten erledigt');
-  assert.equal(w.progressText({ finished: false, done: 0, total: 1, blocked: 0, pieces: [] }), '0 von 1 Schritt erledigt');
-  assert.equal(w.stepsDone(2, 9), '2 von 9 erledigt');
-  assert.equal(w.progressText({ finished: true, done: 9, total: 9, blocked: 0, pieces }), 'Fertig – jeder Schritt ist erledigt.');
-  assert.equal(w.progressText({ finished: true, done: 5, total: 9, blocked: 2, pieces }), 'Fertig – 1 gut, 2 gesperrt.');
+const at = (state, more = {}) => ({ piece: 1, state, may_do: false, ...more });
+test('dran ist nur der Schritt, an dem jetzt etwas zu tun ist', () => {
+  assert.equal(w.stepActive({ units: [at('next')] }), true);
+  assert.equal(w.stepActive({ units: [at('done'), at('check')] }), true);
+  assert.equal(w.stepActive({ units: [at('later')] }), false);
+  // Vor der Prüfung davor geht es (R34), aber es drängt sich nicht auf.
+  assert.equal(w.stepActive({ units: [at('wait', { may_do: true, early: 'Schritt 2 ist noch nicht geprüft.' })] }), false);
 });
 
 test('EIN schwarzer Knopf: am Schritt, den ich genommen habe, sonst am ersten, der dran ist', () => {

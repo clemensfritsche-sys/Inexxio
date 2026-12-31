@@ -214,6 +214,15 @@ def test_everything_else_never_asks(db, staff):  # noqa: F811
     pieces.move_by_hand(db, staff, r, staff.object_id)                           # ein Auftrag für uns geht nicht hinaus
 
 
+def test_the_order_shows_what_went_out_by_hand_with_a_reason(db, staff):  # noqa: F811
+    order, (p,) = _bare(db, staff)
+    pieces.move_by_hand(db, staff, p, party(db, "Verzinker").object_id, reason="Zum Verzinken")
+    [seen] = steps.view(db, staff, order).outs
+    assert (seen.piece, seen.kind) == (p.object_id, "out") and seen.reason.startswith("Zum Verzinken. Dagegen sprach: ")
+    pieces.move_by_hand(db, staff, p, order.company_object_id, reason="Egal")
+    assert len(steps.view(db, staff, order).outs) == 1                           # zurück ist kein Hinaus
+
+
 def test_undoing_a_finish_never_asks(db, staff):  # noqa: F811
     order, (p,) = _bare(db, staff, billing="at_end")
     pieces.move_by_hand(db, staff, p, order.party_object_id)

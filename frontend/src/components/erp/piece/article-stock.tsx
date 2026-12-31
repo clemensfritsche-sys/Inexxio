@@ -271,7 +271,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
       )}
       {(at.risk || f.risk) && <>
         {at.risk && <Quiet>{at.risk}</Quiet>}
-        <Field name="risk" label="Warum geht es trotzdem hinaus?" value={f.risk} onChange={(risk) => set({ risk })} maxLength={500} required
+        <Field name="risk" label="Warum geht es trotzdem dorthin?" value={f.risk} onChange={(risk) => set({ risk })} maxLength={500} required
           info="Steht mit Ihrem Namen am Stück." />
       </>}
       {at.n && <ErrorText msg={at.n} />}

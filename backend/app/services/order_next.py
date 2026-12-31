@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Optional
+from decimal import Decimal
+from typing import Any, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -115,6 +116,21 @@ def standing(db: Session, order: Order, got: Optional[steps.Loaded] = None) -> S
         day = order.not_before
         return Standing(stage="pieces", since=max(order.created_at, tasks.start_of(day)) if day else order.created_at)
     return _bill(db, order, got, stage)
+
+
+def turn(db: Session, order: Order, money_view: dict[str, Any]) -> Optional[str]:
+    """►►► **Was jetzt dran ist**, soweit es Geld oder Stücke sind ◄◄◄ (``MoneyOut.turn``): die Stufe, die an uns liegt (``standing``,
+    dieselbe wie die Aufgabe), sonst was offen ist – zu viel bezahlt, die Zusage, eine gestellte Rechnung. ``None``: der
+    Ablauf ist dran, oder nichts. Der Hauptknopf (``next``) nennt dagegen die nächste Stufe, auch wenn sie noch wartet."""
+    now = standing(db, order)
+    if now.stage is not None and not (money_view["cancelled"] and money_view["may_refund"]):
+        return now.stage
+    if money_view["may_refund"]:
+        return "refund"
+    if money_view["next"] == "accept":
+        return "accept"
+    owed = sum((Decimal(i["open"] or 0) for i in money_view["invoices"]), Decimal(0))
+    return "pay" if owed > money.TOLERANCE else None
 
 
 def _bill(db: Session, order: Order, got: steps.Loaded, stage: Optional[str]) -> Standing:

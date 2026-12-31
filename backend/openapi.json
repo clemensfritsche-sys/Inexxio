@@ -13651,7 +13651,7 @@
           "planning"
         ],
         "summary": "Set Date",
-        "description": "Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.",
+        "description": "Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt\nwird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`.",
         "operationId": "set_date_api_v1_erp_orders__object_id__steps__n__date_put",
         "security": [
           {
@@ -29198,6 +29198,19 @@
             "maxItems": 20,
             "title": "People",
             "description": "Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "«Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin."
           }
         },
         "type": "object",
@@ -29647,6 +29660,11 @@
           "void": {
             "type": "boolean",
             "title": "Void",
+            "default": false
+          },
+          "unchecked": {
+            "type": "boolean",
+            "title": "Unchecked",
             "default": false
           },
           "may_withdraw": {
@@ -36571,6 +36589,74 @@
         "title": "LoopSkipIn",
         "description": "**Einen Termin auslassen** – immer den nächsten."
       },
+      "LostOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "Die Objektnummer des Stücks."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "blocked",
+              "scrapped",
+              "out"
+            ],
+            "title": "Kind",
+            "description": "blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.",
+            "default": 1
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Der Grund, wie er am Stück steht."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer es war."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "kind",
+          "reason",
+          "at"
+        ],
+        "title": "LostOut",
+        "description": "Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."
+      },
       "MachineIn": {
         "properties": {
           "piece": {
@@ -38225,6 +38311,30 @@
             "title": "Cancelled Words",
             "description": "«Storniert am 3. März 2027»."
           },
+          "cancelled_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Reason",
+            "description": "Der Grund des Stornos (intern)."
+          },
+          "cancelled_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By",
+            "description": "Wer storniert hat (Name)."
+          },
           "may_cancel": {
             "type": "boolean",
             "title": "May Cancel",
@@ -38510,6 +38620,18 @@
             ],
             "title": "Next",
             "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner."
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn",
+            "description": "Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); leer = der Ablauf ist dran, oder nichts."
           },
           "waits": {
             "anyOf": [
@@ -43178,6 +43300,11 @@
               }
             ],
             "title": "Trace"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 1
           },
           "release_problem": {
             "anyOf": [
@@ -48847,6 +48974,30 @@
             "type": "array",
             "title": "People",
             "description": "Wer vorgesehen ist."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Worauf gewartet wird; leer = ein gewöhnlicher Termin."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer den Termin gesetzt hat."
           }
         },
         "type": "object",
@@ -49053,6 +49204,22 @@
             "type": "array",
             "title": "Pieces"
           },
+          "lost": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Lost",
+            "default": []
+          },
+          "outs": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Outs",
+            "default": []
+          },
           "models": {
             "items": {
               "$ref": "#/components/schemas/StepDocumentOut"
@@ -49148,6 +49315,18 @@
             "type": "array",
             "title": "Material",
             "default": []
+          },
+          "next_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Day"
           }
         },
         "type": "object",
@@ -52493,6 +52672,18 @@
             "type": "boolean",
             "title": "Done",
             "description": "Ist der Schritt erledigt?"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Worauf gewartet wird; leer = ein gewöhnlicher Termin."
           },
           "people": {
             "items": {

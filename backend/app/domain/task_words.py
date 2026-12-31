@@ -67,6 +67,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "deviation-bill": ("Änderung verrechnen", "Änderungen verrechnen"),
     "order-version": ("Neue Fassung prüfen", None),
     "order-due": ("Fertig bis vorbei", None),
+    "order-due:wait": ("Fertig bis nicht zu halten", None),
     "pieces": ("Stücke klären", None),
     "material": ("Material des Kunden klären", None),
     "finish": ("Abschliessen", None),

@@ -1,12 +1,14 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Ban, Banknote, ChevronDown, CircleDollarSign, FileSignature, Gavel, HandCoins, Layers, Mail, Redo2,
   Send, XCircle, type LucideIcon,
 } from 'lucide-react';
-import { day } from '@/lib/when';
 import { PAPER_WORDS } from '@/lib/mail-draft';
+import { notify } from '@/lib/notice';
+import { actFits, overtaken } from '@/lib/order-line';
+import { acting } from '@/lib/use-action';
 import { useOutside } from '@/lib/use-outside';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
@@ -19,8 +21,8 @@ import type { IssuedInvoice, Order, OrderMoney as Money } from '@/types';
 /**
  * ►►► **Als Nächstes** (E5 Runde 2, C2) – genau EINE Handlung schwarz, alles andere, was in dieser Stufe
  * geht, hinter «Weitere ▾» (ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» gleich daneben). ◄◄◄ Was geht, sagt der Server (`may_*`); was erst später geht, steht nicht da.
- * Welche Handlung vorne steht: zuerst die Stufe des Servers (`next`: Offerte · Zusage · Anzahlung ·
- * Rechnung), sonst der Zahlungsbefehl, die fällige Mahnung, die Zahlung, die Rückzahlung. Geht die Stufe
+ * Welche Handlung vorne steht: was jetzt dran ist (`turn`: eine offene Rechnung bezahlen, zu viel Bezahltes zurückgeben), sonst die
+ * Stufe des Servers (`next`: Offerte · Zusage · Anzahlung · Rechnung); an der offenen Rechnung der Zahlungsbefehl, die fällige Mahnung, die Zahlung. Geht die Stufe
  * noch nicht, steht ihr Schloss mit dem Satz des Servers (R84). Ein Formular zugleich (`order-form`): ist
  * eines offen, steht es hier statt der Knöpfe – oder, liegt es in einer Zeile, steht das mit einem Satz hier.
  */
@@ -71,6 +73,8 @@ function actsOf(money: Money, keep: () => void): Act[] {
 /** Die Stufe des Servers, die (noch) nicht geht – ihr Satz statt eines toten Knopfs. */
 function lockOf(money: Money): string | null {
   const next = money.next;
+  // Zuerst kommt Geld herein oder geht zurück: die Rechnung danach hält hier nichts auf.
+  if (money.turn === 'pay' || money.turn === 'refund') return null;
   if (next === 'offer' && !money.may_offer) return money.why_offer ?? null;
   if (next === 'accept' && !money.may_accept) return money.why_accept ?? null;
   if (next === 'deposit' && !money.may_deposit) return money.why_deposit ?? null;
@@ -82,7 +86,10 @@ function lockOf(money: Money): string | null {
 
 /** Was vorne steht: die Stufe des Servers, wenn sie geht – sonst die erste Handlung der Liste. */
 function mainOf(money: Money, acts: Act[], lock: string | null): Act | null {
-  const staged = money.next ? acts.find((a) => a.key === money.next) : undefined;
+  if (money.turn === 'pay') return acts.find((a) => actFits('pay', a.key)) ?? null;
+  // Zurückzahlen oder behalten ist eine Wahl (`beside`): dann stehen beide nebeneinander, keine vorne.
+  if (money.turn === 'refund') return acts.find((a) => a.key === 'refund' && !a.beside) ?? null;
+  const staged = acts.find((a) => a.key === money.turn) ?? acts.find((a) => a.key === money.next);
   if (staged) return staged;
   if (lock) return null;
   const first = acts[0];
@@ -96,6 +103,12 @@ export function mainKey(money: Money): string | null {
   return mainOf(money, acts, lockOf(money))?.key ?? null;
 }
 
+/** **Der rote Knopf im Kopf**: genau die Handlung des Punkts, der jetzt dran ist (`Line.act`) – sonst keiner. */
+export function headAct(money: Money, turn: string | null): { key: string; label: string } | null {
+  const main = mainOf(money, actsOf(money, () => undefined), lockOf(money));
+  return main && actFits(turn, main.key) ? main : null;
+}
+
 export function NextStep({ order, money }: { order: Order; money: Money }) {
   const form = useMoneyForm();
   const keep = useKeep(order.object_id);
@@ -104,19 +117,28 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const main = mainOf(money, acts, lock);
   const beside = acts.filter((a) => a !== main && a.beside);
   const more = acts.filter((a) => a !== main && !a.beside);
-  const latest = money.offers?.find((o) => o.current);
   const open = form.open;
   // Ein Formular, das (noch) nicht geht, öffnet nicht – dann steht hier, was fehlt.
-  const here = open?.at === 'bar' && acts.some((a) => a.key === open.key) ? open.key : null;
+  const act = open?.at === 'bar' ? acts.find((a) => a.key === open.key) : undefined;
+  const here = act?.key ?? null;
+  // Ist es inzwischen hinfällig (die Kundschaft sagte online zu, während jemand die Zusage erfasst), geht es zu und sagt, warum.
+  const shown = useRef<{ key: string; label: string } | null>(null);
+  const { close } = form;
+  const [key, label] = [here, act?.label ?? ''];
+  useEffect(() => {
+    const was = shown.current;
+    shown.current = key ? { key, label } : null;
+    if (!was || key || open?.at !== 'bar' || open.key !== was.key) return;
+    // Während das eigene Speichern läuft, ist die Änderung meist die eigene: kein «Schon erfasst».
+    if (!acting()) notify(overtaken(money, was.key, was.label), undefined, { tone: 'info' });
+    close();
+  }, [key, label, open, money, close]);
   const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);
   if (!main && !beside.length && !more.length && !lock && !note) return null;
   const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <span className="ix-micro">Als Nächstes</span>
-      {money.next === 'accept' && latest && !here && (
-        <Quiet>Wartet auf die Zusage – die Offerte gilt bis {day(latest.valid_until)}.</Quiet>
-      )}
       {money.next === 'cancel' && !here && (
         <Quiet>Die Kundschaft hat den Vertrag widerrufen – der Storno schreibt gut, was gestellt ist.</Quiet>
       )}

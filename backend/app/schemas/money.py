@@ -877,6 +877,8 @@ class MoneyOut(BaseModel):
                                               "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
     cancelled: bool = Field(False, description="Der Auftrag ist storniert.")
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
+    cancelled_reason: Optional[str] = Field(None, description="Der Grund des Stornos (intern).")
+    cancelled_by: Optional[str] = Field(None, description="Wer storniert hat (Name).")
     may_cancel: bool = False
     cancel_why: Optional[str] = Field(None, description="Warum «Auftrag stornieren» nicht geht.")
     cancel_credits: int = Field(0, description="Wie viele Gutschriften ein Storno stellt; 0 = ohne "
@@ -923,6 +925,10 @@ class MoneyOut(BaseModel):
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
                                 "'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.")
+    turn: Optional[str] = Field(None, description="Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · "
+                                "'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag "
+                                "loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); "
+                                "leer = der Ablauf ist dran, oder nichts.")
     waits: Optional[str] = Field(None, description="Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem "
                                  "1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.")
     expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "
