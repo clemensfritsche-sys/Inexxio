@@ -852,13 +852,14 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
     return child
 
 
-def same_block(db: Session, whole: Piece, part: Piece, taken: datetime) -> None:
+def same_block(db: Session, whole: Piece, part: Piece, taken: datetime, only: Optional[set[int]] = None) -> None:
     """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselben Sperren (``standing``), mit
-    dem Namen dessen, der sie setzte. Nicht, was nach dem guten Schluss des Ganzen davon kam (``taken``)."""
+    dem Namen dessen, der sie setzte. Nicht, was nach dem guten Schluss des Ganzen davon kam (``taken``). ``only``: nur diese."""
     if part.id == whole.id and _latest_marks(db, [part.id]).get(part.id) == "blocked":
         return
     has = {b.mark_id for b in standing(db, part.id)} if part.id != whole.id else set()
-    _hold(db, part, [b for b in standing(db, whole.id) if (b.good is None or taken <= b.good) and b.mark_id not in has])
+    _hold(db, part, [b for b in standing(db, whole.id) if (b.good is None or taken <= b.good) and b.mark_id not in has
+                     and (only is None or b.mark_id in only)])
 
 
 def _since(db: Session, whole: Piece, since: datetime) -> list[tuple[Piece, Piece, datetime]]:
@@ -878,20 +879,27 @@ def _since(db: Session, whole: Piece, since: datetime) -> list[tuple[Piece, Piec
     return out
 
 
+def made_good(db: Session, whole: Piece, since: datetime) -> set[int]:
+    """Welche Sperren genau der gute Schluss von ``since`` gut machte – keine frühere, keine spätere (``Standing.mark_id``)."""
+    return {b.mark_id for b in standing(db, whole.id) if b.good == since}
+
+
 def not_good_problem(db: Session, whole: Piece, since: datetime) -> Optional[str]:
     """Warum der gute Schluss nicht zurückgeht: was seither davon kam, wäre wieder gesperrt, ist aber verschrottet."""
-    if not standing(db, whole.id):
+    if not made_good(db, whole, since):
         return None
     rows = _since(db, whole, since)
     marks = _latest_marks(db, [c.id for _, c, _ in rows])
     gone = next((c for _, c, _ in rows if marks.get(c.id) in dp.GONE), None)
-    return f"Das Stück {objects.obj_nr(gone.object_id)} kam seither davon und ist verschrottet – der Schluss gilt." if gone else None
+    word = "verschrottet" if gone and marks[gone.id] == "scrapped" else "als «gab es nie» gestrichen"
+    return (f"Das Stück {objects.obj_nr(gone.object_id)} kam seither davon und ist {word} – der Schluss gilt. "
+            "Zuerst dort zurücknehmen.") if gone else None
 
 
-def not_good(db: Session, whole: Piece, since: datetime) -> None:
-    """Der gute Schluss ist zurückgenommen: was seither davon kam, kam doch aus dem Gesperrten."""
-    for p, c, at in _since(db, whole, since):
-        same_block(db, p, c, at)
+def not_good(db: Session, whole: Piece, since: datetime, blocks: set[int]) -> None:
+    """Der gute Schluss ist zurückgenommen: was seither davon kam, kam doch aus dem Gesperrten (``blocks``: ``made_good`` davor)."""
+    for p, c, at in _since(db, whole, since) if blocks else ():
+        same_block(db, p, c, at, blocks)
 
 
 def parts_of(db: Session, ids: Iterable[int]) -> dict[int, list[Piece]]:

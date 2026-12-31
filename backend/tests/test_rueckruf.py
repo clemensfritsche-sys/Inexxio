@@ -657,7 +657,7 @@ def test_a_good_end_taken_back_blocks_what_came_from_it(db, staff, hook):  # noq
     assert pieces.seen(db, child).free
     with db.begin_nested() as sp:
         pieces.scrap(db, staff, child, "Weg")
-        with pytest.raises(Conflict, match="verschrottet"):         # an ihm liesse sich nichts mehr sperren
+        with pytest.raises(Conflict, match="Zuerst dort zurücknehmen"):         # an ihm liesse sich nichts mehr sperren
             finish.undo(db, staff, order, row.id, "Vertippt")
         sp.rollback()
     finish.undo(db, staff, order, row.id, "Vertippt")
@@ -723,10 +723,24 @@ def test_a_corrected_finding_does_not_end_an_open_recall(db, staff, who):  # noq
     assert _open(db) == [] and c9._task(db, p) is None
 
 
+def test_taking_a_good_end_back_concerns_only_what_it_made_good(db, staff, who, hook):  # noqa: F811
+    """Eine früher gut abgeschlossene Sperre hält das Zurücknehmen nicht auf; eine spätere trifft nicht, was vorher sauber abging."""
+    box = _found(db, staff, hook, content="10")
+    pieces.block(db, staff, box, "Los")
+    _sorted(db, staff, box)
+    order, row = _sorted(db, staff, box)
+    pieces.scrap(db, staff, pieces.split(db, staff, box, "3"), "Weg")
+    clean = pieces.split(db, staff, box, "2")
+    _give(db, staff, who, clean)
+    pieces.block(db, staff, box, "Kiste nass")
+    finish.undo(db, staff, order, row.id, "Vertippt")
+    assert pieces.seen(db, clean).facts.mark != "blocked" and _open(db) == []
+
+
 class _World:
     """Eine zufällige Folge und, getrennt vom Dienst gerechnet, welches Stück gesperrt ist und wer davon wissen müsste."""
 
-    STEPS = ("block", "block", "grip", "grip", "let_go", "finish", "finish", "undo", "build", "scrap", "restore", "move", "move", "move",
+    STEPS = ("block", "block", "grip", "grip", "let_go", "finish", "finish", "undo", "undo", "build", "scrap", "restore", "move", "move", "move",
              "remove", "split", "split", "unblock", "clear")
 
     def __init__(self, db, staff, hook, seed):  # noqa: F811
@@ -772,16 +786,31 @@ class _World:
         if rest and p.id not in self.top and p.id not in self.gone and self.order(p) is None:
             self.top[p.id] = max(rest)
 
+    def fits(self, what, p):
+        """Kommt der Schritt an diesem Stück in Frage? – sonst wäre fast jeder eine Abweisung."""
+        if what == "restore" or p.id in self.gone:
+            return what == "restore" and p.id in self.gone
+        if what in ("undo", "finish", "let_go"):
+            return p.id in self.done if what == "undo" else self.order(p) is not None and (what == "let_go" or p.id not in self.top)
+        if what in ("block", "unblock"):
+            return (p.id in self.top) == (what == "unblock")
+        return True
+
     def step(self):
-        what, p = self.dice.choice(self.STEPS), self.dice.choice(self.things())
         self.now += 1
-        try:
-            with self.db.begin_nested():
-                done = getattr(self, what)(p)
-        except Rejected:
-            return
-        if done is not False:
-            self.log.append(f"{what} {p.object_id}")
+        for _ in range(8):                                          # bis einer gelingt
+            what = self.dice.choice(self.STEPS)
+            if not (rows := [p for p in [*self.things(), *[self.box] * 3] if self.fits(what, p)]):     # an der Dose hängt das meiste
+                continue
+            p = self.dice.choice(rows)
+            try:
+                with self.db.begin_nested():
+                    done = getattr(self, what)(p)
+            except Rejected:
+                continue
+            if done is not False:
+                self.log.append(f"{what} {p.object_id}")
+                return
 
     def block(self, p):
         pieces.block(self.db, self.staff, p, f"Grund {self.n + 1}")
@@ -817,7 +846,11 @@ class _World:
         if p.id not in self.done:
             return False
         order, row, was, when = self.done[p.id]
-        finish.undo(self.db, self.staff, order, row, "Vertippt")
+        try:
+            finish.undo(self.db, self.staff, order, row, "Vertippt")
+        except Rejected as e:                                       # nie grundlos: nur, was DIESER Schluss gut machte, wäre wieder gesperrt
+            assert "seither davon" not in str(e.detail) or was and self.gone & self._offspring(p.id, when), (self.log, p.object_id, e.detail)
+            raise
         del self.done[p.id]
         self.bad[p.id].update({c: None for c in was if c in self.bad[p.id]})
         todo = [(p.id, when)]
@@ -825,11 +858,16 @@ class _World:
             whole, since = todo.pop()
             for src, part, taken in list(self.heirs):
                 if src == whole and taken > since:
-                    self._inherit(whole, part, taken)
+                    self._inherit(whole, part, taken, was)
                     todo.append((part, since))
 
-    def _inherit(self, whole, part, taken):
-        new = {c: None for c, good in self.bad.get(whole, {}).items() if (good is None or taken < good) and c not in self.bad.get(part, {})}
+    def _offspring(self, whole, since):
+        new = {part for src, part, taken in self.heirs if src == whole and taken > since}
+        return new.union(*(self._offspring(i, since) for i in new))
+
+    def _inherit(self, whole, part, taken, only=None):
+        new = {c: None for c, good in self.bad.get(whole, {}).items()
+               if (good is None or taken < good) and c not in self.bad.get(part, {}) and (only is None or c in only)}
         self.bad.setdefault(part, {}).update(new)
         if new:
             self.top[part] = max(new)

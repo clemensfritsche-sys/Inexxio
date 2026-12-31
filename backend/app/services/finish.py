@@ -427,11 +427,12 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     why = undo_problem(db, order, row)
     if why:
         raise Conflict(why, code="finish")
+    found = db.get(Piece, row.piece_id)
+    good = pieces.made_good(db, found, row.created_at) if row.outcome == "good" else set()
     back = OrderFinish(order_id=order.id, piece_id=row.piece_id, outcome="undone", target=row.target,
                        day=clock.today(), reason=text, undoes_id=row.id, created_by=actor.id)
     db.add(back)
     db.flush()
-    found = db.get(Piece, row.piece_id)
     before = (db.query(PieceMove.holder_object_id).filter(PieceMove.piece_id == found.id,
                                                           PieceMove.created_at < row.created_at)
               .order_by(PieceMove.id.desc()).first())
@@ -439,8 +440,7 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     if before is not None and seen.holder != before[0]:
         pieces.move(db, actor, found, before[0])
     pieces.grip(db, actor, order, found, reason=f"Schluss zurückgenommen: {text}", check_version=False)
-    if row.outcome == "good":
-        pieces.not_good(db, found, row.created_at)
+    pieces.not_good(db, found, row.created_at, good)
     return back
 
 
