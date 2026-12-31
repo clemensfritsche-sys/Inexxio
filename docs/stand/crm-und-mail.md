@@ -239,6 +239,12 @@
   `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
   (die Sätze der Papiermails stehen in `domain/papers`:
   Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
+  · **ein Bild mitten im Text**: steht ein Satz aus `mail_layout.PICTURES` allein auf einem Absatz (heute
+  «[Bild: Heiri Steiner und Clemens Fritsche]»), zeigt die Mail dort das Bild, so breit wie der Text; im Verlauf und im Textteil
+  bleibt der Satz stehen. **Hinaus geht das Bild in der Mail selbst** (`mailbox._mime`, `cid:`), nicht als Adresse, denn Outlook
+  hält Bilder von aussen zurück; das ERP zeigt es über `/api/v1/mail/picture/…`. Die Datei liegt in `backend/app/assets/mail`
+  · **ein Bild mit Knopf** (`mail_layout.TILES`): «[Kachel: Heukran]», «[Kachel: Fahrmischer]» oder «[Kachel: Hallenkran]» allein auf
+  einem Absatz zeigt das Bild, daneben einen Satz und einen Knopf auf die Startseite; der Textteil nennt Satz und Adresse (nur deutsch)
   · **neben der Unterschrift ein Bild** (250 × 50, gleich hoch und gleich schräg wie das Zeichen) als einzige Werbefläche
   (heute die Nachfolge HS Steiner → INEXXIO; **der Titel steht im Bild**, je Sprache – Gmail kehrt im dunklen Modus
   Schriftfarben um, Bilder nicht) · beide rutschen am Handy von selbst untereinander (`mail_layout._pair`)

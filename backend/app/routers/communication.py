@@ -159,6 +159,16 @@ def portrait_image(name: str, db: Session = DB) -> Response:
     return RedirectResponse(target, status_code=302, headers=keep)
 
 
+@callback_router.get("/picture/{name}", include_in_schema=False, dependencies=[public("link")])
+def letter_picture(name: str) -> Response:
+    """Ein Bild aus dem Text einer Mail (``mail_layout.PICTURES``), wie das ERP sie zeigt – die Mail selbst trägt es."""
+    raw = mail_layout.picture_file(name)
+    if raw is None:
+        raise NotFound("Dieses Bild gibt es nicht.")
+    return Response(content=raw, media_type="image/jpeg", headers={
+        "Cache-Control": "public, max-age=86400, s-maxage=86400", "X-Content-Type-Options": "nosniff"})
+
+
 # Die offenen Nachrichten je Person zählt ``GET /erp/todo`` mit (``services/todo``) – EINE
 # Zahl am Symbol für alles, was zu tun ist.
 

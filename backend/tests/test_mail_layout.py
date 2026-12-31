@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.models import Mailbox, Message
 from app.schemas.communication import MessageIn
 from app.services import communication as comm
@@ -113,6 +115,74 @@ def test_a_reply_goes_out_as_it_stands_in_the_history(monkeypatch):
     finally:
         db.rollback()
         db.close()
+
+
+PHOTO = next(iter(layout.PICTURES))
+
+
+def test_a_picture_stands_where_the_text_names_it():
+    """Der Satz allein auf einem Absatz wird das Bild; im Verlauf und im Textteil bleibt er stehen. Mitten in einem Satz
+    und bei einem unbekannten Bild bleibt er Text."""
+    mail = layout.compose("Übergabe", f"Guten Tag\n\n{PHOTO}\n\nDanach geht es weiter.", FIRM, LEA)
+    file = layout.PICTURES[PHOTO].file
+    content = inner(mail.html)
+    assert content.count("<img ") == 1 and f"/api/v1/mail/picture/{file}" in content and "[Bild" not in content
+    assert content.index("Guten Tag") < content.index("<img ") < content.index("Danach")
+    assert PHOTO in mail.body and PHOTO in mail.text
+    for other in (f"Siehe {PHOTO} oben.", "[Bild: Etwas anderes]"):
+        assert "<img " not in inner(layout.compose("x", other, FIRM, LEA).html)
+    assert layout.preheader(f"{PHOTO}\n\nHeiri übergibt.") == "Heiri übergibt."
+
+
+def test_a_picture_travels_in_the_mail(monkeypatch):
+    """Hinaus geht das Bild selbst, nicht seine Adresse; ohne Bild bleibt die Mail, wie sie war."""
+    db = session()
+    try:
+        monkeypatch.setattr(mb, "company", lambda _db, _ch: None)
+        staff, lea = _person(db, "employee"), _person(db)
+        box = Mailbox(channel=CH, address=COMPANY, owner_object_id=staff.object_id, token="x")
+        db.add(box)
+
+        def sent(body: str):
+            msg = comm.write(db, Message(sender_object_id=staff.object_id, channel=CH, subject="Übergabe", body=body,
+                                         created_by=staff.id), {"to": [lea.object_id], "cc": [], "bcc": [], "about": []})
+            return mb._mime(db, box, msg, None)
+        mime, file = sent(f"Guten Tag\n\n{PHOTO}"), layout.PICTURES[PHOTO].file
+        html = mime.get_body(("html",)).get_content()
+        assert f'src="cid:{file}"' in html and "/mail/picture/" not in html
+        part = next(p for p in mime.walk() if p.get("Content-ID") == f"<{file}>")
+        assert part.get_content() == layout.picture_file(file) and part.get_content_disposition() == "inline"
+        assert PHOTO in mime.get_body(("plain",)).get_content()
+        assert not [p for p in sent("Guten Tag").walk() if p.get_content_maintype() == "image"]
+    finally:
+        db.rollback()
+        db.close()
+
+
+@pytest.mark.parametrize("mark", list(layout.TILES))
+def test_a_tile_shows_picture_words_and_a_button(mark):
+    """Der Satz allein auf einem Absatz wird Bild, Satz und Knopf auf die Startseite; das Bild reist mit, die Textfassung
+    sagt Satz und Adresse, der Verlauf behält den Satz. Mitten in einem Satz bleibt er Text."""
+    tile, home = layout.TILES[mark], layout._home()
+    mail = layout.compose("Übergabe", f"Guten Tag\n\n{mark}\n\nDanke.", FIRM, LEA)
+    content = inner(mail.html)
+    assert content.count("<img ") == 1 and content.count(f'href="{home}"') == 2 and "[Kachel" not in content
+    assert tile.title in content and tile.label in content
+    html, files = layout.carried(mail.html)
+    assert f'src="cid:{tile.picture.file}"' in html and list(files) == [tile.picture.file]
+    assert layout.picture_file(tile.picture.file)[:2] == b"\xff\xd8"
+    assert mark in mail.body and f"{tile.title}\n{tile.label}: {home}" in mail.text and mark not in mail.text
+    assert "<img " not in inner(layout.compose("x", f"Siehe {mark} oben.", FIRM, LEA).html)
+    assert layout.preheader(f"{mark}\n\nHeiri übergibt.") == "Heiri übergibt."
+
+
+def test_only_known_pictures_are_served():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    r = c.get(f"/api/v1/mail/picture/{layout.PICTURES[PHOTO].file}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:2] == b"\xff\xd8"
+    assert c.get("/api/v1/mail/picture/geheim.jpg").status_code == 404
 
 
 def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
