@@ -978,7 +978,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                         else ext[0] if ext and problem == ext[1] else None)})
     from . import finish, record_labels
     held = finish.line_pieces(db, [ln.id for ln in rows])
-    short = {} if issued(db, voucher) else finish.short_of(db, order, voucher)
+    short = {} if issued(db, voucher) or policy.problem(viewer, "money.issue") else finish.short_of(db, order, voucher)
     names = record_labels.labels(db, {ln.article_object_id for ln in rows if ln.article_object_id})
     for out, ln in zip(lines, rows):
         out["short"] = dfin.counted(short[ln.id], ln.unit) if ln.id in short else None

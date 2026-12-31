@@ -9,7 +9,9 @@ import { STEP_WORDS, lookup } from '@/lib/vocab';
 type Unit = OrderStep['units'][number];
 
 /** Was ein Eintrag «Womit» beim Erledigen mitbringt: die Quellen, gescannt oder nicht. */
-export interface UseDraft { pieces: number[]; scanned: boolean }
+export interface UseDraft { pieces: number[]; scanned: boolean; quantity?: string }
+
+const typed = (d: UseDraft | undefined) => (d?.quantity ?? '').trim();
 
 /** Die Stücke (`null` = der Auftrag), an denen der Schritt jetzt erledigt werden kann – dran, Nacharbeit oder vor der
  *  Prüfung davor (R34): genau die, an denen der Server es annimmt. */
@@ -102,14 +104,15 @@ export function initialUses(step: Pick<OrderStep, 'uses'>): Record<number, UseDr
 }
 
 /** ►► **Braucht dieser Eintrag noch ein Stück?** Ein Betriebsmittel genau eines; Material, bis der Rest der gewählten die
- *  Menge deckt – der Server weist ein überflüssiges Stück ab. Von einem Stück, dessen Rest hier niemand kennt, weiss es
+ *  Menge deckt – der Server weist ein überflüssiges Stück ab. Bei Nacharbeit zählt nur, was zusätzlich angegeben ist. Von einem Stück, dessen Rest hier niemand kennt, weiss es
  *  erst der Server: dann bleibt die Wahl offen. ◄◄ */
-export function needsMore(plan: OrderStep['uses'][number], draft: UseDraft): boolean {
+export function needsMore(plan: OrderStep['uses'][number], draft: UseDraft, rework = false): boolean {
+  if (rework && !plan.asset && !typed(draft)) return false;
   if (!draft.pieces.length) return true;
   if (plan.asset) return false;
   const rests = draft.pieces.map((p) => plan.suggest.find((s) => s.object_id === p)?.rest);
   if (rests.some((r) => r == null)) return true;
-  return rests.reduce<number>((sum, r) => sum + Number(r), 0) < Number(plan.quantity) - 1e-9;
+  return rests.reduce<number>((sum, r) => sum + Number(r), 0) < Number(rework ? typed(draft).replace(',', '.') : plan.quantity) - 1e-9;
 }
 
 /** Ist Material gewählt, das nicht gescannt wurde? Dann braucht es den Grund (ein Betriebsmittel nie). */
@@ -117,9 +120,11 @@ export function materialUnscanned(step: Pick<OrderStep, 'uses'>, drafts: Record<
   return step.uses.some((u) => !u.asset && (drafts[u.j]?.pieces.length ?? 0) > 0 && !drafts[u.j].scanned);
 }
 
-/** Material oder Betriebsmittel, das noch keine Quelle hat – «welches Stück?» (`services/uses.prepare`). */
-export function missingUses(step: Pick<OrderStep, 'uses'>, drafts: Record<number, UseDraft>): string[] {
-  return step.uses.filter((u) => !drafts[u.j]?.pieces.length).map((u) => `${u.name} scannen`);
+/** Material oder Betriebsmittel, das noch keine Quelle hat – «welches Stück?» (`services/uses.prepare`). Bei Nacharbeit
+ *  steckt das Material schon darin: es fehlt nur, wenn jemand eine Menge angibt. */
+export function missingUses(step: Pick<OrderStep, 'uses'>, drafts: Record<number, UseDraft>, rework = false): string[] {
+  return step.uses.filter((u) => !drafts[u.j]?.pieces.length && (!rework || u.asset || !!typed(drafts[u.j])))
+    .map((u) => `${u.name} scannen`);
 }
 
 /** ►► **Was auf der gesperrten Bahn steht** (U59): was als Erstes kommt. ◄◄ `null` = frei. */
@@ -129,9 +134,10 @@ export function lockText(missing: string[]): string | null {
 
 /** Die Entnahmen für `stepDone` – nur Einträge mit Quelle; der eine Grund «Warum ohne Scan?» steht an jeder, die nicht
  *  gescannt ist. Was fehlt, sagt der Server. */
-export function usesOut(drafts: Record<number, UseDraft>, reason: string | null) {
+export function usesOut(drafts: Record<number, UseDraft>, reason: string | null, rework = false) {
   return Object.entries(drafts).filter(([, d]) => d.pieces.length).map(([j, d]) => ({
     use: Number(j), pieces: d.pieces, scanned: d.scanned, reason: d.scanned ? null : reason,
+    ...(rework && typed(d) ? { quantity: typed(d) } : {}),
   }));
 }
 

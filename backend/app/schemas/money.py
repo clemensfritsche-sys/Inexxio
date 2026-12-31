@@ -633,7 +633,7 @@ class LineOut(BaseModel):
                                        "deckt.")
     article: Optional[NamedRef] = Field(None, description="Der Artikel, der verkauft wird.")
     short: Optional[str] = Field(None, description=(
-        "Nur, wenn alles abgeschlossen ist und die Position mehr zählt, als gut geliefert ist: die gelieferte Menge («18 Stk»). "
+        "Nur, wenn alles abgeschlossen ist, ich Rechnungen stellen darf und die Position mehr zählt, als gut geliefert ist: die gelieferte Menge («18 Stk»). "
         "Dann hält die Schlussrechnung an, bis nachgeliefert oder «Nur Geliefertes verrechnen» gewählt ist."))
     pieces: list[int] = Field(default_factory=list, description="Die Stücke auf dieser Position (E13, S3) – ihre "
                               "Nummern.")

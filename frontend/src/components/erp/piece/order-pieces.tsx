@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Boxes, Hand, Plus, Undo2 } from 'lucide-react';
+import { Boxes, Hand, Plus, Undo2, X } from 'lucide-react';
 import { useTodoAt } from '@/lib/todo';
 import { api, ApiError } from '@/lib/api';
 import { findArticles, type Choice } from '@/lib/find';
@@ -19,7 +19,7 @@ import { findPiece, PieceLine } from './piece-ui';
 
 /**
  * ►►► **Stücke** im Auftrag (E9): was gerade in ihm steckt – greifen (Nummer oder Scan; nie in zwei laufenden
- * Aufträgen, R8; ein gesperrtes nur mit Grund, das hebt die Sperre auf, R17) und loslassen. ◄◄◄
+ * Aufträgen, R8; ein gesperrtes nur mit Grund, das hebt die Sperre auf, R17) und loslassen, was falsch gegriffen ist. ◄◄◄
  */
 export function OrderPieces({ order }: { order: number }) {
   const list = useQuery({
@@ -40,17 +40,18 @@ export function OrderPieces({ order }: { order: number }) {
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
     <Card title="Stücke" icon={Boxes} jump anchor="stuecke" extra={<TodoChip items={todo} />} fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
-      info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
+      info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen lässt sich, was falsch gegriffen ist. Angefangenes bleibt im Auftrag: fertig machen, sperren oder verschrotten.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
-            <PieceLine key={p.object_id} p={p} quietCost actions={(
+            <PieceLine key={p.object_id} p={p} quietCost actions={p.may_let_go && !p.never_was && (
               <Steady>
                 <ActionButton icon={Undo2} label="Loslassen" worded disabled={loose.busy}
                   onClick={() => void loose.run(() => api.releasePiece(order, p.object_id))} />
               </Steady>
             )} />
           )) : <Quiet>Noch kein Stück im Auftrag.</Quiet>}
+        {list.data && <NeverWas order={order} pieces={list.data.filter((p) => p.never_was).map((p) => p.object_id)} />}
         {make && <MakePieces order={order} />}
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
@@ -70,6 +71,47 @@ export function OrderPieces({ order }: { order: number }) {
         {loose.error && <ErrorText msg={loose.error} />}
       </div>
     </Card>
+  );
+}
+
+/** **Zu viel angelegt** – 20 statt 2 getippt: die letzten, an denen noch nichts gemacht ist, gab es nie. Ein Grund für alle. */
+function NeverWas({ order, pieces }: { order: number; pieces: number[] }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState('1');
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht entfernt.');
+  if (!pieces.length) return null;
+  const n = Number(count);
+  const last = [...pieces].sort((a, b) => b - a).slice(0, n);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Steady>
+        <ActionButton icon={open ? X : Undo2} label={open ? 'Schliessen' : 'Zu viel angelegt'} worded={!open} onClick={() => setOpen(!open)} />
+      </Steady>
+      {open && (
+        <div className="erp-box">
+          <Quiet>Es gehen die letzten, an denen noch nichts gemacht ist (höchstens {pieces.length}). Sie zählen nicht als Ausschuss und
+            bleiben im Verlauf sichtbar.</Quiet>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ flex: '0 1 110px' }}>
+              <Field name="too-many" label="Wie viele?" value={count} onChange={setCount} decimals={0} required />
+            </div>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+              <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required placeholder="20 statt 2 getippt" />
+            </div>
+          </div>
+          <Steady>
+            <ActionButton icon={Undo2} label={n === 1 ? 'Dieses Stück gab es nie' : 'Diese Stücke gab es nie'} worded height={ACT_H.inline}
+              disabled={act.busy || !reason.trim() || !(n >= 1) || n > pieces.length}
+              onClick={() => void act.run(async () => {
+                await api.releasePiece(order, last[0], reason.trim(), last.slice(1));
+                setOpen(false); setReason(''); setCount('1');
+              })} />
+          </Steady>
+          {act.error && <ErrorText msg={act.error} />}
+        </div>
+      )}
+    </div>
   );
 }
 
