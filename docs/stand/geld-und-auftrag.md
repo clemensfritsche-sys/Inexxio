@@ -9,10 +9,22 @@
 > E7 «Lohn als Geldereignis» steht in `lohn.md`.
 
 ## Die Seite des Auftrags
-Eine Kachelseite (`order/order-overview`, `lib/order-sections.orderBlocks`): links der Überblick (für wen, offen, Schritte, Termin), darunter Ausgaben,
-Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schritte, Stücke, Schluss, Geld – die Reihenfolge nach dem Stand
-(`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
-(`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
+**Was dazukommt, steht auf der Linie. Was schiefgeht, steht daneben. Aufhalten dürfen nur Geld, Ja und Tür.**
+
+- Zuoberst das schwarze Band (`order/order-overview`): was, für wen, Menge, fertig bis, darunter der Stand in einem Satz. Dann **die Linie**
+  (`order/order-line`, Bausteine `flow-line`; Punkte und Sätze rein in `lib/order-line.orderLine`, Wächter `order-line.test.mjs`):
+  Offerte und Ja, Anzahlung, Stücke (solange keines da ist), die Schritte, Ware hinaus bzw. Ins Lager, Rechnung, Bezahlt. Es steht nur da, was
+  der Auftrag kennt: intern ohne Geldpunkt, ohne Stück ohne «Ware hinaus», der Mietmonat nur Rechnung und Bezahlt, eine Bestellung der Website mit
+  «Bezahlt» zuerst. **Nur Ansicht**: was geht und was hält, sagt der Server.
+- Je Punkt ein Zeichen, der Name, eine Tatsache. Ein Tipp öffnet ihn an Ort und Stelle; offen ist beim Laden, was jetzt dran ist (rotes Zeichen). Eine
+  Aufgabe ist am geschlossenen Punkt ein roter Punkt, «Nehmen» steht darin. Das **Schloss** steht unter dem Punkt, der aufhält.
+- **Daneben**, mit Grund und Name: Nacharbeit, Ausschuss, gesperrt, allein geprüft, nicht nötig, weggelassen, anders gemacht, «Hinaus mit Grund»
+  (Schluss: Abweichung mit `unchecked`; von Hand umgelagert, solange es im Auftrag war: `StepsOut.outs`), Mahnung, Gutschrift, Rückzahlung, Storno
+  (`cancelled_reason`, `cancelled_by`). Bernstein, solange etwas zu tun ist, sonst grau.
+- Die Aufgaben springen an ihren Punkt (`step:<n>`, `schluss`, `stuecke`, `geld` = der Punkt mit «Als Nächstes»). **Ein roter Hauptknopf** im
+  Kopf (`useMainStep`) öffnet das Formular am Geldpunkt.
+- Darunter zugeklappt, je eine Zeile mit Stand: Stücke, Ausgaben, Kosten, Gehört dazu, Kunde, Wiederholen, Stammdaten, Verlauf; «Geld» nur ohne
+  Geldpunkt.
 
 **Gefunden** wird ein Auftrag über Nummer, Titel und seine Person: Name, Firma, Ort, Telefon (`orders.listing` mit
 `people.matching`, siehe ‹CRM›), im Feed, in jedem Referenzfeld und von der KI (`record_labels.numbers`) gleich. An der Person und
@@ -243,8 +255,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss
   Offerte <Nr> vom <Datum>», AGB-Vorlage ab `2026-12-24` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
   Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
-  Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
-  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
+  Oberfläche an den Geldpunkten der Linie – am Punkt mit dem nächsten Schritt der Stand · «Als Nächstes» mit genau einer Handlung, der
+  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · je Punkt seine Papiere und Zahlungen · Positionen · Summen · Bedingungen
   (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`
 
 ## E5b-1 – Währung und Kurs

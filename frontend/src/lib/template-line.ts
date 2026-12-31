@@ -8,7 +8,7 @@ import type { StepForm, TemplateForm } from '@/lib/template-draft';
 import { TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 
 /** Was am Schritt noch Pflicht ist – dieselben Felder, die «fehlt» tragen. */
-export function stepGaps(s: StepForm): string[] {
+function stepGaps(s: StepForm): string[] {
   return [!s.what.trim() && 'Was', !s.who.length && 'Wer kann das?', s.sometimes === null && 'Immer oder manchmal?'].filter((x): x is string => !!x);
 }
 

@@ -37,7 +37,7 @@ export function Deviations({ order, data, n, here = () => true, fixed }: {
   fixed?: boolean;
 }) {
   const [adding, setAdding] = useState<'other' | 'drop' | null>(null);
-  const shown = data.deviations.filter((d) => !d.void && here(d));
+  const shown = data.deviations.filter((d) => !d.void && more(d) && here(d));
   const points = droppable(data).filter((p) => n == null || p.n === n);
   const add = (kind: 'other' | 'drop', label: string) => (
     <button type="button" className="erp-linkbtn" aria-expanded={adding === kind} onClick={() => setAdding(adding === kind ? null : kind)}>
@@ -63,6 +63,9 @@ export function Deviations({ order, data, n, here = () => true, fixed }: {
 
 /** An dieser Abweichung ist noch etwas zu entscheiden – dorthin springt die Aufgabe. */
 const waits = (d: Deviation) => (!!d.needs_confirm && !d.confirmed_by) || !!d.may_bill;
+
+/** Mehr, als schon neben der Linie steht (was, Grund, Name): etwas zu tun, bestätigt, zurückgenommen, verrechnet. */
+const more = (d: Deviation) => waits(d) || !!(d.may_withdraw || d.confirmed_by || d.withdrawn_by || d.billed || d.money);
 
 /** Die Prüfpunkte, deren Weglassen sich noch verlangen lässt – weder weggefallen noch schon verlangt. */
 function droppable(data: Steps) {

@@ -11,8 +11,11 @@
 ## E8 – Artikel mit Fassung
 
 - **Stück und Vorlage sind Kachelseiten.** Stück (`piece/piece-overview`): Überblick neben Ort, Fristen, Abteilen, Sperren; dann Angaben,
-  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben dem Ablauf, die Schritte in voller Breite, «Fassung n
-  freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
+  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben der Grundlage (Name, Start, Verrechnung), darunter **dieselbe Linie wie am
+  Auftrag, zum Bearbeiten** (`template/template-line`, Punkte rein in `lib/template-line`): die Geldpunkte zeigen die Verrechnung, der Anteil steht am
+  Punkt «Anzahlung», Ziel und Papiere an «Ware hinaus», «+» zwischen zwei Punkten fügt einen Schritt ein, was fehlt, steht am Punkt. Kommt nach der
+  letzten Prüfung noch Arbeit, steht der Hinweis daneben (`VersionOut.hint`). «Fassung n freigeben» als eigene Kachel neben den Fassungen; ohne
+  Fassung steht die Grundlage vorne.
 - **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
 - **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
@@ -245,6 +248,9 @@
 
 ## E14 – Termine, Fristen, Kosten
 
+- **«Ich muss warten»** (U136, Migration 300): am Schritt hinter «Geht nicht?», «Worauf?» und «Weiter am» (vorbelegt der nächste Arbeitstag,
+  `StepsOut.next_day`). Es ist der Termin mit Grund (`step_dates.reason`), kein Zustand: es sperrt nichts, lässt die Aufgabe los und schickt nichts hinaus.
+  Am Tag steht der Schritt wieder oben; liegt der Tag nach «fertig bis», bekommt das Büro sofort die Aufgabe `order-due:<Auftrag>:wait`;
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;

@@ -113,7 +113,7 @@ function Body({ order, facts, p, open, onDone }: { order: Order; facts: OrderFac
   const dates = useOrderDates(id);
   const here = (d: OrderSteps['deviations'][number]) => placeOf(d, line.points) === p.key;
   if (p.kind === 'pieces') return <PiecesBody order={id} />;
-  if (p.kind === 'out') return <><FinishBody order={id} data={finish} />{steps.deviations.some((d) => !d.void && here(d)) && <Deviations order={id} data={steps} here={here} fixed />}</>;
+  if (p.kind === 'out') return <><FinishBody order={id} data={finish} /><Deviations order={id} data={steps} here={here} fixed /></>;
   if (p.kind !== 'step') return <MoneyBody order={order} money={money} at={p.key} next={p.key === line.money} points={line.points} />;
   const step = steps.steps.find((s) => s.n === p.n);
   if (!step) return null;

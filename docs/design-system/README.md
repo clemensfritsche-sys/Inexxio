@@ -207,15 +207,15 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
     dorthin.
   - **Zwischen den Kacheln 32 px Weiss** (`--tile-gap`, Reihen, Spalten, Stapel; Inhaber 24.12.2026): man sieht, wo ein Abschnitt endet, auch
     wenn die Seite länger wird. Eng (14 px) steht nur, was zusammengehört: die Aufgaben. Nie ein eigener Abstand zwischen Kacheln.
-- **Der Auftrag: zuerst die Arbeit** (Klickprüfung H15, Inhaber 22.12.2026): Schritte, Stücke, Schluss, Geld, Ausgaben,
-  Kosten, dann das Nachschlagen; ist jeder Schritt fertig, rückt der Schluss nach oben, danach das Geld
-  (`lib/order-sections`); am PC steht die Arbeit rechts neben dem Überblick, was sie kostet und zu wem sie gehört links. Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.
-- **Zuklappen – EINE Stelle** (`Card fold`, `useFold`; heute nur der Auftrag): am Handy steht nur der Abschnitt der
-  Arbeit offen, jeder andere ist eine Zeile mit seinem Stand und seinem roten Zeichen; ein Schritt, an dem gerade nichts
-  zu tun ist, ist überall eine Zeile. Der Kopf ist ein Knopf (`aria-expanded`), zugeklappt ist nur Darstellung: der Inhalt
+- **Die Linie** (`flow-line`: `Line` · `LineCap` · `LineLink` · `LinePoint` · `LineFold`; Auftrag und Vorlage): senkrecht, am Handy gleich. Was dazukommt, steht
+  auf der Linie, was schiefging, daneben (schmal darunter, eingerückt). Arbeit ist ein Kreis mit Nummer, Geld und Ware ein Quadrat, fertig ein Haken; dunkel ist
+  die zurückgelegte Linie, gestrichelt das Geld, das noch kommt, **rot nur das eine Jetzt**, bernstein, was offen danebensteht. Ein Schloss ist ein schwarzes
+  Etikett auf der Linie. Je Punkt eine Zeile, höchstens eine Tatsache. Breite 560 px, zum Bearbeiten 720 px (`wide`). Darüber das schwarze Band `.erp-gist`.
+- **Zuklappen – EINE Stelle** (`Card fold`, `useFold`; heute nur der Auftrag): unter der Linie ist jeder Abschnitt auf jeder Breite eine Zeile mit seinem
+  Stand und seinem roten Zeichen (`.erp-folds`). Der Kopf ist ein Knopf (`aria-expanded`), zugeklappt ist nur Darstellung: der Inhalt
   bleibt im Baum, keine Eingabe geht verloren. **Ein Sprung geht nie ins Leere** (`lib/jump`, der eine Weg für
   Sprungleiste, rotes Zeichen, «Jetzt», Feld einer Abweisung): er öffnet zuerst, was um sein Ziel zu ist, und bewegt nur die
-  Fläche – nie `scrollIntoView`. Wächter `frontend/scripts/jump.test.mjs` · `order-sections.test.mjs`.
+  Fläche – nie `scrollIntoView`. Wächter `frontend/scripts/jump.test.mjs`.
 - **Was in der Seite nach etwas fragt, ist ein grauer Kasten** (`.erp-box`), die Felder darin weiss. Derselbe Knopf, der ihn
   öffnet, schliesst ihn («Schliessen» mit ✕ – nie «Abbrechen», es ist noch nichts begonnen). Seltenes steht hinter «Mehr»
   mit dem, was davon gewählt ist, nie eine Pflichtwahl. Wächter `frontend/scripts/order-page.test.mjs`.

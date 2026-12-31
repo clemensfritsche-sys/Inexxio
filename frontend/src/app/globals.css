@@ -886,8 +886,13 @@ form .erp-sign { background: var(--gray-100); }
   .erp-path.has-side { grid-template-columns: minmax(0, var(--line-w)) minmax(0, 260px); column-gap: 36px; }
   .has-side > :is(.erp-path-cap, .erp-path-link) { grid-column: 1; }
   .has-side > .erp-pt { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+  /* Steht daneben mehr als im Kasten, läuft die Linie darunter weiter, statt dass der Kasten leer wächst. */
+  .has-side > .erp-pt::before { content: ''; grid-area: 1 / 1; justify-self: center; width: 2px; background: var(--gray-300); }
+  .has-side > .erp-pt:has(+ .erp-path-link[data-done])::before { background: var(--fg-1); }
+  .has-side > .erp-pt > .erp-pt-box { grid-area: 1 / 1; align-self: start; min-width: 0; position: relative; }
   .erp-pt-side { margin-left: 0; padding: 10px 0 0; }
   .erp-aside::before { width: 37px; }
+  .erp-aside + .erp-aside::before { display: none; }
 }
 /* «Mehr» – seltene Angaben, zugeklappt mit dem, was abweicht. */
 .erp-more { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12.5px var(--font-body); color: var(--fg-2); text-align: left; }
