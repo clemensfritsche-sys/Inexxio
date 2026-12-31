@@ -31,8 +31,8 @@ from app.main import app
 from app.models import (Acceptance, Document, MailLink, Message, MessageParty, MoneyEvent, MoneyLine, Offer,
                         UserProfile)
 from app.schemas.communication import MessageIn
-from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
-from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, RejectIn, ServiceIn
+from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, people, reminders, tasks,
                           visitor)
 from app.services import money as beleg
 from tests import invariants
@@ -321,14 +321,27 @@ def test_the_acceptance_freezes_the_lines_and_leaves_a_note(db, staff):
     assert not view["may_edit"] and not view["may_offer"]
 
 
-def test_only_office_or_admin_records_an_acceptance(db, staff, make_person):
-    """Zusage von Hand: Büro oder Admin (wie eine Zahlung). Gegenprobe: Personal ohne Büro → 403."""
-    order = _order(db, staff, before="offer")
-    offers.release(db, staff, order.object_id, None)
+def test_who_hears_the_yes_records_it(db, staff, make_person):
+    """Ein mündliches Ja oder Nein erfasst jedes Personal (Entscheid 4, 31.12.2026); wer es erfasste und über welchen
+    Betrag, bleibt sichtbar. Gegenprobe: eine Kundin → 403; stellen darf die Halle weiterhin nicht."""
+    hall, order = make_person("employee"), _order(db, staff, before="offer")
     with pytest.raises(Forbidden):
-        _accept(db, make_person("employee"), order)
-    office = make_person("employee", competences=[comp.BUERO])
-    assert _accept(db, office, order).created_by == office.id
+        offers.release(db, hall, order.object_id, None)
+    offers.release(db, staff, order.object_id, None)
+    seen = beleg.view(db, order.object_id, hall)
+    assert seen["may_accept"] and seen["may_reject"] and not seen["may_offer"]
+    with pytest.raises(Forbidden):
+        _accept(db, make_person("user"), order)
+    assert _accept(db, hall, order).created_by == hall.id
+    yes = beleg.view(db, order.object_id, hall)["acceptance"]
+    assert yes["recorded_by"] == people.name(hall) and yes["name"] == "Hans Muster" and yes["at"]
+    note = db.query(Message).filter(Message.sender_object_id == hall.object_id).one()
+    assert "Hans Muster (am Telefon)" in note.body and "CHF" in note.body
+
+    other = _order(db, staff, before="offer")
+    offers.release(db, staff, other.object_id, None)
+    offers.reject_by_hand(db, hall, other.object_id, RejectIn(name="Hans Muster", via="phone"))
+    assert beleg.view(db, other.object_id, hall)["offers"][0]["rejection"]["recorded_by"] == people.name(hall)
 
 
 # ---------------------------------------------------------------------------

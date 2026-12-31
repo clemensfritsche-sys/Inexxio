@@ -738,6 +738,7 @@ class IssuedOut(BaseModel):
 class RejectionOut(BaseModel):
     """Die Ablehnung einer Offerte (D5)."""
     name: str
+    recorded_by: Optional[str] = Field(None, description="Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.")
     via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
     reason: Optional[str] = Field(None, description=f"Der Grund als Schlüssel: {_REASONS}; leer = keiner genannt. "
@@ -768,6 +769,7 @@ class AcceptanceOut(BaseModel):
     """Die Zusage – genau eine je Beleg."""
     offer: str = Field(description="Die Nummer der angenommenen Offerte.")
     name: str
+    recorded_by: Optional[str] = Field(None, description="Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.")
     person: Optional[PartyOut] = None
     via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str

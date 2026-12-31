@@ -150,7 +150,7 @@ function OfferRow({ order, money, o }: { order: Order; money: Money; o: Offer })
           {no && (
             <span>
               <Ban size={13} aria-hidden style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--fg-3)' }} />
-              Abgelehnt am {day(no.at.slice(0, 10))} von <strong style={{ color: 'var(--fg-1)' }}>{no.name}</strong> ({no.via_word})
+              Abgelehnt am {day(no.at.slice(0, 10))} von <strong style={{ color: 'var(--fg-1)' }}>{no.name}</strong> ({no.via_word}){no.recorded_by && `, erfasst von ${no.recorded_by}`}
             </span>
           )}
           {no?.note && <span>«{no.note}»</span>}
@@ -172,7 +172,7 @@ function AcceptRow({ yes }: { yes: Acceptance }) {
   const extra = yes.document_object_id != null || yes.agb_object_id != null;
   return (
     <Row word={<><Handshake size={13} aria-hidden style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--success)' }} />Zusage</>}
-      date={yes.at.slice(0, 10)} meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> {yes.via_word}</>}>
+      date={yes.at.slice(0, 10)} meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> {yes.via_word}{yes.recorded_by && `, erfasst von ${yes.recorded_by}`}</>}>
       {extra && (
         <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'baseline' }}>
           {yes.document_object_id != null && <span>Beleg <ObjId value={yes.document_object_id} /></span>}

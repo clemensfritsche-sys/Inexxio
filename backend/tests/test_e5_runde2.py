@@ -587,7 +587,7 @@ def test_one_rejection_per_offer_by_service_and_by_index(db, staff):
 
 
 def test_rejecting_by_hand_leaves_a_note_and_the_order_with_us(db, staff):
-    """Von Hand: eine Notiz an der Partei (keine offene Nachricht), nur «Büro» oder der Admin. Nach der Ablehnung
+    """Von Hand: eine Notiz an der Partei (keine offene Nachricht), erfasst von jedem Personal, nie von aussen. Nach der Ablehnung
     liegt es an uns – neue Offerte oder Storno –, seit der Ablehnung; der Storno beendet es (Runde A)."""
     order = _order(db, staff, before="offer")
     offer, _ = offers.release(db, staff, order.object_id, clock.today())
@@ -596,7 +596,7 @@ def test_rejecting_by_hand_leaves_a_note_and_the_order_with_us(db, staff):
     try:
         assert f"money-next:{order.object_id}:offer" in _keys(db)
         with pytest.raises(Forbidden):
-            _reject(db, new_person(db, "employee", first_name="Ohne", last_name="Büro"), order)
+            _reject(db, new_person(db, "user", first_name="Von", last_name="Aussen"), order)
         _reject(db, staff, order, reason="postponed", note="nächstes Jahr")
         assert offers.state_of(db, offer) == "rejected"
         [task] = [t for t in tasks.collect(db) if t.key == f"money-next:{order.object_id}:offer"]

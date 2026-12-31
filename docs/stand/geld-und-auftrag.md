@@ -162,7 +162,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   samt Fotos an den Auftrag, **je Anfrage genau einer** (Sperre `locks.INQUIRY`).
 - **Hat die Partei keine E-Mail**, sagt der Server keinen Mailtext (`MoneyOut.mail` und `receipt_mail` leer): dann ist «Ohne Mail stellen»
   der eine schwarze Knopf, die Seite des Papiers bietet nur «Von Hand übergeben» (`unsent_by_mail`), und die Offerte nennt keinen Link,
-  sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Die Zusage erfasst das Büro.
+  sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Ein Ja oder Nein von Hand erfasst **jedes Personal**, das es hört (wer, wie, wann, und wer es
+  erfasst hat); gestellt wird die Offerte vom Büro.
 - Auf `/dokument` heisst der Knopf «Zahlungspflichtig annehmen» (in jeder Sprache der Seite), direkt darüber steht das Total wie auf dem
   Papier.
 - Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird
