@@ -16,12 +16,13 @@ from app.domain import article as art
 from app.domain import order_states
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid, Rejected
-from app.models import AssetBooking, OrderDeviation, PieceMark, PieceMove
+from app.models import AssetBooking, MoneyLine, OrderDeviation, PieceMark, PieceMove
 from app.routers import pieces as route
+from app.schemas.money import CreditIn, PartIn, ServiceIn
 from app.schemas.piece import LetGoIn
 from app.schemas.step import AnswerIn, UseIn
-from app.services import (articles, assets, checking, costing, documents, finish, history, invoices, offers, order_next, order_status, orders, periods,
-                          pieces, planning, signing, steps, uses)
+from app.services import (articles, assets, checking, costing, credits, documents, finish, history, invoices, offers, order_next, order_status,
+                          orders, payments, periods, pieces, planning, signing, steps, uses)
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -549,6 +550,73 @@ def test_t7_nothing_delivered_is_never_billed(db, staff, how):
     with pytest.raises(Conflict):
         finish.bill_delivered(db, staff, order, ware.id, "nichts geliefert")
     assert _state(db, order) == "Läuft"
+
+
+def _crane(db, staff, crane="1000.00", billing="at_end", before=None):
+    """1 Kran und 2 Traversen, zugesagt; der Kran ist geliefert, die Traversen sind Ausschuss."""
+    content = _flow(good="customer", billing=billing) if not before else {
+        **_flow(good="customer", billing=billing), "deposit_percent": before}
+    order, kran, bar = make_order(db, staff, content=content), _article(db, staff, "Kran"), _article(db, staff, "Traverse")
+    goods = [beleg.add_line(db, order.object_id, line(kind="goods", text=t, quantity=q, price=p, unit="Stk", article=a.object_id))
+             for t, q, p, a in (("Kran", "1", crane, kran), ("Traverse", "2", "500.00", bar))]
+    beleg.set_ownership(db, order.object_id, "party")
+    return order, kran, bar, goods
+
+
+def _crane_gone(db, staff, order, kran, bar, goods):
+    p, = orders.make(db, staff, order, kran.object_id, 1)
+    for x in _found(db, staff, bar, 2):
+        pieces.grip(db, staff, order, x)
+        pieces.scrap(db, staff, x, "Riss")
+    _do(db, staff, order, p, 1, 2)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, goods[0].id, p.object_id)
+
+
+def test_a_position_that_falls_away_whole_is_dropped_while_the_rest_is_billed(db, staff):
+    """1 Kran + 2 Traversen: die Traversen entfallen im Einvernehmen, verrechnet wird der Kran."""
+    order, kran, bar, goods = _crane(db, staff)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    _crane_gone(db, staff, order, kran, bar, goods)
+    voucher = beleg.voucher_of(db, order)
+    said = finish.halt_problem(db, order, voucher)
+    assert "Position 2 zählt 2 Stk, gut geliefert ist nichts" in said and "«Nur Geliefertes verrechnen»" in said
+    assert [ln["short"] for ln in beleg.view(db, order.object_id, staff)["lines"]] == [None, "0 Stk"]
+    finish.bill_delivered(db, staff, order, goods[1].id, "die Kundschaft verzichtet")
+    assert [ln.text for ln in beleg.lines_of(db, voucher)] == ["Kran"]
+    said = db.query(OrderDeviation).filter_by(order_id=order.id, kind="other").one().reason
+    assert said == "Position 2 «Traverse»: 0 Stk statt 2 Stk geliefert, sie fällt weg. die Kundschaft verzichtet"
+    event, doc = invoices.release(db, staff, order.object_id, ServiceIn())
+    assert _gross(db, event) == D("1081.00") and "Traverse" not in documents.raw_of(db, doc).decode()
+    assert _state(db, order) == "Fertig, Zahlung offen"
+
+
+def test_more_invoiced_before_than_is_left_halts_with_the_way(db, staff):
+    """Angezahlt ist mehr als der Kran: nie eine Rechnung unter 0. Die Anzahlungsrechnung wird zuerst gutgeschrieben."""
+    order, kran, bar, goods = _crane(db, staff, crane="300.00", billing="deposit", before=50)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    voucher = beleg.voucher_of(db, order)
+    deposit, paper = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=50))
+    paid = _gross(db, deposit)
+    payments.record(db, staff, voucher, day=clock.today(), amount=paid, method="bank")
+    _crane_gone(db, staff, order, kran, bar, goods)
+    with pytest.raises(Conflict) as e:
+        finish.bill_delivered(db, staff, order, goods[1].id, "die Kundschaft verzichtet")
+    assert e.value.code == "invoiced" and f"{paper.object_id:09d}" in e.value.detail and "gutschreiben" in e.value.detail
+    assert len(beleg.lines_of(db, voucher)) == 2 and not db.query(OrderDeviation).filter_by(order_id=order.id, kind="other").count()
+    # Der Weg, den der Satz nennt, geht bis zur Rechnung – und das zu viel Bezahlte steht als Guthaben da.
+    credits.release(db, staff, order.object_id, CreditIn(invoice=f"{paper.object_id:09d}", mode="whole", reason="Lieferung gekürzt"))
+    finish.bill_delivered(db, staff, order, goods[1].id, "die Kundschaft verzichtet")
+    again, _ = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=50))      # T2 will eine; bezahlt ist sie
+    event, _ = invoices.release(db, staff, order.object_id, ServiceIn())
+    assert _gross(db, again) + _gross(db, event) == D("324.30")
+    assert payments.balance_of(db, voucher).open == D("324.30") - paid
+
+
+def _gross(db, event):
+    return sum((ln.net + ln.tax for ln in db.query(MoneyLine).filter_by(money_event_id=event.id)), D(0))
 
 
 def test_what_never_was_does_not_halt(db, staff):

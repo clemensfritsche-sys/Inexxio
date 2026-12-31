@@ -194,11 +194,12 @@ def counted(quantity: Decimal, unit: str) -> str:
     return f"{quantity.normalize():f} {unit}".strip()
 
 
-def short_problem(pos: int, quantity: Decimal, there: Decimal, unit: str) -> str:
-    """►► **Tor T7: die Position zählt mehr, als gut geliefert ist** (18 von 20, 0 von 20) – mit den zwei Wegen hinaus. ◄◄"""
+def short_problem(pos: int, quantity: Decimal, there: Decimal, unit: str, rest: bool = False) -> str:
+    """►► **Tor T7: die Position zählt mehr, als gut geliefert ist** (18 von 20, 0 von 20) – mit den zwei Wegen hinaus. ◄◄
+    ``rest``: neben der Position bleibt etwas zu verrechnen; dann fällt sie weg, statt dass der Auftrag storniert wird."""
     if there <= 0:
         return (f"Position {pos} zählt {counted(quantity, unit)}, gut geliefert ist nichts. Es fehlen {counted(quantity, unit)}: "
-                "nachliefern und zuordnen, oder den Auftrag stornieren.")
+                f"nachliefern und zuordnen, oder {'an der Position «Nur Geliefertes verrechnen»' if rest else 'den Auftrag stornieren'}.")
     return (f"Position {pos} zählt {counted(quantity, unit)}, zugeordnet sind {counted(there, unit)}. Es fehlen "
             f"{counted(quantity - there, unit)}: nachliefern und zuordnen, oder an der Position «Nur Geliefertes verrechnen».")
 

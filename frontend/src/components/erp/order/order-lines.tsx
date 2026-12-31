@@ -453,7 +453,8 @@ function ShortLine({ order, line: l }: { order: number; line: MoneyLine }) {
   const act = useAction('Nicht gekürzt.');
   return (
     <div className="erp-box" style={{ margin: '4px 0 12px' }}>
-      <Quiet>Geliefert sind {l.short} von {l.quantity} {l.unit}. Nachliefern und zuordnen, oder nur das Gelieferte verrechnen.</Quiet>
+      <Quiet>Geliefert sind {l.short} von {l.quantity} {l.unit}. Nachliefern und zuordnen, oder nur das Gelieferte verrechnen
+        {l.short?.startsWith('0 ') ? ' (die Position fällt weg)' : ''}.</Quiet>
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required
         info="Warum weniger geliefert wurde. Steht mit Ihrem Namen bei den Abweichungen am Auftrag." />
       <Steady>

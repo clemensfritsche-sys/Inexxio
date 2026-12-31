@@ -99,7 +99,8 @@ def drop_line_piece(object_id: int, line_id: int, piece: int, db: Session = DB,
 
 @router.post("/orders/{object_id}/lines/{line_id}/delivered", response_model=MoneyOut)
 def bill_delivered(object_id: int, line_id: int, body: ShortIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Nur das Gelieferte verrechnen: die Position zählt danach, was gut geliefert und ihr zugeordnet ist (18 statt 20) – auch
+    """Nur das Gelieferte verrechnen: die Position zählt danach, was gut geliefert und ihr zugeordnet ist (18 statt 20); ist von
+    ihr nichts geliefert, fällt sie weg, solange sonst etwas zu verrechnen bleibt – auch
     nach der Zusage, mit Grund, erst wenn jedes Stück abgeschlossen ist, bis zur Schlussrechnung."""
     finish.bill_delivered(db, actor, orders.get(db, object_id), line_id, body.reason)
     return money.view(db, object_id, actor)

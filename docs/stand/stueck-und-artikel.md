@@ -198,8 +198,9 @@
   Lieferschein und Prüfprotokoll sprechen die Sprache des Belegs (`finish_papers.language_for`); was jemand eintrug, bleibt;
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7; zählt eine Position mehr, als ihre
   zugeordneten Stücke in derselben Einheit hergeben, hält sie an: nachliefern, oder «Nur Geliefertes verrechnen» mit Grund,
-  `finish.bill_delivered`, auch nach der Zusage, die Abweichung steht am Auftrag; ist gar nichts gut geliefert, 0 von 20: nachliefern
-  oder stornieren. Dieselbe Lücke, `finish.short_many`, lässt den Auftrag laufen, statt «Fertig»; bei «Keine Rechnung» gibt es sie nicht),
+  `finish.bill_delivered`, auch nach der Zusage, die Abweichung steht am Auftrag; ist von einer Position gar nichts gut
+  geliefert, fällt sie so ganz weg; bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
+  bliebe, hält das Kürzen an, bis die frühere Rechnung gutgeschrieben ist. Dieselbe Lücke, `finish.short_many`, lässt den Auftrag laufen, statt «Fertig»; bei «Keine Rechnung» gibt es sie nicht),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);
 - **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne Datum gilt er ab der Ablage unbefristet; ohne gültigen Nachweis kein
