@@ -11053,6 +11053,11 @@ export interface components {
              */
             void: boolean;
             /**
+             * Unchecked
+             * @default false
+             */
+            unchecked: boolean;
+            /**
              * May Withdraw
              * @default false
              */
@@ -14341,6 +14346,43 @@ export interface components {
             reason: string;
         };
         /**
+         * LostOut
+         * @description Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah.
+         */
+        LostOut: {
+            /**
+             * Piece
+             * @description Die Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Kind
+             * @description blocked = gesperrt | scrapped = verschrottet (Ausschuss).
+             * @enum {string}
+             */
+            kind: "blocked" | "scrapped";
+            /**
+             * Step
+             * @description Der letzte Schritt, der daran gemacht ist – leer: noch keiner.
+             */
+            step?: number | null;
+            /**
+             * Reason
+             * @description Der Grund, wie er am Stück steht.
+             */
+            reason: string;
+            /**
+             * By
+             * @description Wer es war.
+             */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
          * MachineIn
          * @description Ein Papier für die Mappe zur Konformität: für welches Stück und welches.
          */
@@ -15273,6 +15315,16 @@ export interface components {
              * @description «Storniert am 3. März 2027».
              */
             cancelled_words?: string | null;
+            /**
+             * Cancelled Reason
+             * @description Der Grund des Stornos (intern).
+             */
+            cancelled_reason?: string | null;
+            /**
+             * Cancelled By
+             * @description Wer storniert hat (Name).
+             */
+            cancelled_by?: string | null;
             /**
              * May Cancel
              * @default false
@@ -20413,6 +20465,11 @@ export interface components {
             steps: components["schemas"]["OrderStepOut"][];
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
+            /**
+             * Lost
+             * @default []
+             */
+            lost: components["schemas"]["LostOut"][];
             /**
              * Models
              * @default []

@@ -24,7 +24,7 @@ import { TodoTiles } from '@/components/erp/overview-ui';
 import { TodoContext, sectionItems } from '@/lib/todo';
 import { TemplateFlow, TemplateRelease, useRefused } from './template-flow';
 import { TemplateOverview, TemplateStart } from './template-overview';
-import { TemplateSteps } from './template-steps';
+import { TemplateLine } from './template-line';
 import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
 import { settleProposal } from '@/lib/assistant';
 import { useVersionDraft } from '@/lib/use-version-draft';
@@ -52,8 +52,8 @@ export function TemplateDetail({ objectId, initial }: {
   return <TemplatePage key={objectId} template={query.data} />;
 }
 
-/** Die Seite: Überblick und Ablauf nebeneinander, darunter **die Schritte in voller Breite** – sie sind die Vorlage –, dann das
- *  Freigeben neben den Fassungen, der Verlauf. **Vor der ersten Fassung steht der Ablauf vorne**, und die schwarze Kachel sagt, was fehlt. */
+/** Die Seite: Überblick und Grundlage nebeneinander, darunter **die Linie**, wie der Auftrag sie zeigt, dann das Freigeben
+ *  neben den Fassungen, der Verlauf. **Vor der ersten Fassung steht die Grundlage vorne**, und die schwarze Kachel sagt, was fehlt. */
 function TemplatePage({ template }: { template: Template }) {
   const qc = useQueryClient();
   const id = template.object_id;
@@ -87,7 +87,7 @@ function TemplatePage({ template }: { template: Template }) {
   const { refused, setRefused } = useRefused();
   const todos = useContext(TodoContext).get(id);
   const todo = todos?.items ?? [];
-  const flow = <TemplateFlow template={template} form={form} setForm={setForm} draft={draft} free={free} refused={refused} />;
+  const flow = <TemplateFlow template={template} form={form} setForm={setForm} draft={draft} free={free} />;
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
@@ -107,7 +107,7 @@ function TemplatePage({ template }: { template: Template }) {
             ? <TileRow cols="5-7"><TemplateOverview template={template} dirty={draft.dirty} />{flow}</TileRow>
             : <TileRow cols="7-5">{flow}<TemplateStart name={form.name} form={form} /></TileRow>}
           <TodoTiles items={todo} />
-          <TemplateSteps steps={form.steps} onChange={(steps) => setForm({ ...form, steps })} may={template.may_release} error={refused} />
+          <TemplateLine form={form} setForm={setForm} may={template.may_release} refused={refused} />
           <TileRow cols={count > 0 && draft.dirty && template.may_release ? '5-7' : undefined}>
             <TemplateRelease template={template} form={form} draft={draft} onReleased={released} onRefused={setRefused} />
             {count > 0 && (

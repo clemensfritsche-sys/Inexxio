@@ -14,7 +14,7 @@ import { TemplateStart } from './template-overview';
 import type { Template } from '@/types';
 
 /**
- * ►►► **Eine Vorlage anlegen – dieselbe Seite wie danach** (Ablauf, daneben, was noch fehlt). ◄◄◄ Pflicht ist nur
+ * ►►► **Eine Vorlage anlegen – dieselbe Seite wie danach** (Grundlage, daneben, was noch fehlt). ◄◄◄ Pflicht ist nur
  * der Name; angelegt wird sie ohne Fassung – Start, Schluss und die erste Fassung kommen an ihrem
  * Datensatz. `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
@@ -39,7 +39,7 @@ export function NewTemplate({ initial, proposal, onSaved }: {
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={leftOver(proposal, ['name'])} missing={name.trim() ? [] : ['Name']} />
           <TileRow cols="7-5">
-            <Card title="Ablauf" icon={Workflow}>
+            <Card title="Grundlage" icon={Workflow}>
               <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200}
                 placeholder="Service Regie" autoFocus />
             </Card>

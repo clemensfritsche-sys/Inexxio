@@ -22,12 +22,25 @@ import { findPiece, PieceLine } from './piece-ui';
  * Aufträgen, R8; ein gesperrtes nur mit Grund, das hebt die Sperre auf, R17) und loslassen, was falsch gegriffen ist. ◄◄◄
  */
 export function OrderPieces({ order }: { order: number }) {
-  const list = useQuery({
-    queryKey: qk.orderPieces(order),
-    queryFn: ({ signal }) => api.orderPieces(order, { signal }),
-    meta: { what: 'Stücke im Auftrag' },
-  });
+  const list = useOrderPieces(order);
   const todo = useTodoAt('stuecke', order);
+  return (
+    <Card title="Stücke" icon={Boxes} jump anchor="stuecke" extra={<TodoChip items={todo} />} fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
+      info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen lässt sich, was falsch gegriffen ist. Angefangenes bleibt im Auftrag: fertig machen, sperren oder verschrotten.">
+      <PiecesBody order={order} />
+    </Card>
+  );
+}
+
+const useOrderPieces = (order: number) => useQuery({
+  queryKey: qk.orderPieces(order),
+  queryFn: ({ signal }) => api.orderPieces(order, { signal }),
+  meta: { what: 'Stücke im Auftrag' },
+});
+
+/** Die Stücke, anlegen und greifen – in der Kachel, und solange noch keines da ist, am Punkt der Linie. */
+export function PiecesBody({ order }: { order: number }) {
+  const list = useOrderPieces(order);
   const make = !!useOrderSteps(order).data?.may_make;
   const [piece, setPiece] = useState<number | null>(null);
   const [reason, setReason] = useState('');
@@ -39,8 +52,6 @@ export function OrderPieces({ order }: { order: number }) {
     setPiece(null); setReason(''); setNeedsReason(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
-    <Card title="Stücke" icon={Boxes} jump anchor="stuecke" extra={<TodoChip items={todo} />} fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
-      info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen lässt sich, was falsch gegriffen ist. Angefangenes bleibt im Auftrag: fertig machen, sperren oder verschrotten.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
@@ -70,7 +81,6 @@ export function OrderPieces({ order }: { order: number }) {
         {grip.error && <ErrorText msg={grip.error} />}
         {loose.error && <ErrorText msg={loose.error} />}
       </div>
-    </Card>
   );
 }
 

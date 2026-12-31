@@ -29662,6 +29662,11 @@
             "title": "Void",
             "default": false
           },
+          "unchecked": {
+            "type": "boolean",
+            "title": "Unchecked",
+            "default": false
+          },
           "may_withdraw": {
             "type": "boolean",
             "title": "May Withdraw",
@@ -36583,6 +36588,67 @@
         "title": "LoopSkipIn",
         "description": "**Einen Termin auslassen** – immer den nächsten."
       },
+      "LostOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "Die Objektnummer des Stücks."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "blocked",
+              "scrapped"
+            ],
+            "title": "Kind",
+            "description": "blocked = gesperrt | scrapped = verschrottet (Ausschuss)."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Der letzte Schritt, der daran gemacht ist – leer: noch keiner."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Der Grund, wie er am Stück steht."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer es war."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "kind",
+          "reason",
+          "at"
+        ],
+        "title": "LostOut",
+        "description": "Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."
+      },
       "MachineIn": {
         "properties": {
           "piece": {
@@ -38236,6 +38302,30 @@
             ],
             "title": "Cancelled Words",
             "description": "«Storniert am 3. März 2027»."
+          },
+          "cancelled_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Reason",
+            "description": "Der Grund des Stornos (intern)."
+          },
+          "cancelled_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By",
+            "description": "Wer storniert hat (Name)."
           },
           "may_cancel": {
             "type": "boolean",
@@ -49086,6 +49176,14 @@
             },
             "type": "array",
             "title": "Pieces"
+          },
+          "lost": {
+            "items": {
+              "$ref": "#/components/schemas/LostOut"
+            },
+            "type": "array",
+            "title": "Lost",
+            "default": []
           },
           "models": {
             "items": {

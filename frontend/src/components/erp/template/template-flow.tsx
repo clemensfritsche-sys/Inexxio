@@ -12,7 +12,7 @@ import { Card } from '@/components/erp/detail-frame';
 import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
-import { FinishChoice, StartChoice } from '@/components/erp/template/template-steps';
+import { StartChoice } from '@/components/erp/template/template-steps';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { sameSentence } from '@/lib/version-draft';
 import { DraftBadge, DraftBand, StoppedRelease } from '@/components/erp/version-draft-note';
@@ -55,21 +55,19 @@ const billingOf = (form: TemplateForm): Billing | null =>
   (form.billing && (BILLING_ORDER as string[]).includes(form.billing) ? form.billing as Billing : null);
 
 /**
- * ►►► **Der Ablauf einer Vorlage – der Rahmen der nächsten Fassung** (Zielbild 5.1, E2; D1; R1 Punkt 1). ◄◄◄
- *
- * Zuoberst der **Name** (er gehört zur Fassung), dann der **Start** (ohne Stück · vorhandene · neue Stücke), die
- * **Verrechnung** als EINE Pflichtfrage mit vier Knöpfen, nichts vorbelegt (mit dem Anteil der Anzahlung in
- * Prozent), der **Schluss**. Die Schritte (E10a) sind ihre eigene Kachel darunter (`template-steps`), das Freigeben auch
+ * ►►► **Die Grundlage einer Vorlage** (Zielbild 5.1, E2; D1; R1 Punkt 1) ◄◄◄ – der **Name** (er gehört zur Fassung), der
+ * **Start** (ohne Stück, vorhandene, neue Stücke) und die **Verrechnung** als EINE Pflichtfrage mit vier Knöpfen, nichts
+ * vorbelegt. Was daraus wird, zeigt die Linie darunter (`template-line`); das Freigeben ist seine eigene Kachel
  * (`TemplateRelease`). Vor der ersten Fassung speichert der Name selbst (`free`).
  */
-export function TemplateFlow({ template, form, setForm, draft, free, refused }: {
-  template: Template; form: TemplateForm; setForm: (f: TemplateForm) => void; draft: ReleaseDraft; free: boolean; refused: Refused;
+export function TemplateFlow({ template, form, setForm, draft, free }: {
+  template: Template; form: TemplateForm; setForm: (f: TemplateForm) => void; draft: ReleaseDraft; free: boolean;
 }) {
   const may = template.may_release;
   const billing = billingOf(form);
   const count = template.versions.length;
   return (
-    <Card title="Ablauf" icon={Workflow} jump anchor="ablauf" info="Name, Start, Verrechnung, Schluss und die Schritte – gilt erst mit der nächsten Fassung."
+    <Card title="Grundlage" icon={Workflow} jump info="Name, womit ein Auftrag beginnt und wie verrechnet wird – gilt erst mit der nächsten Fassung."
       right={draft.dirty && <DraftBadge base={draft.base} latest={count} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {!may ? <GateLock sentence={template.release_problem ?? ''} />
@@ -90,17 +88,7 @@ export function TemplateFlow({ template, form, setForm, draft, free, refused }: 
               );
             })}
           </div>
-          {billing === 'deposit' && (
-            <div style={{ maxWidth: 200, marginTop: 12 }}>
-              <Field name="deposit_percent" label="Anzahlung (%)" value={form.percent} onChange={(percent) => setForm({ ...form, percent })}
-                decimals={0} required readOnly={!may}
-                info="Der Anteil am Total brutto, ganze Zahl 1–100 – vorbelegt in der Offerte, die Anzahlungsrechnung übernimmt sie." />
-            </div>
-          )}
         </div>
-        <FinishChoice good={form.good} papers={form.papers} start={form.start} may={may}
-          error={refused.field?.startsWith('content.finish') ? refused.msg : null}
-          onChange={(good, papers) => setForm({ ...form, good, papers })} />
       </div>
     </Card>
   );

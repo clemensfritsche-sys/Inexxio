@@ -449,7 +449,7 @@ textarea.kt-cell { min-height: 38px; padding: 8px 12px; }
 .erp-tilerow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tile-gap); }
 .erp-tilerow > * { min-width: 0; }
 .erp-tilestack > :last-child { flex: 1; }
-.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-top: 0;
+.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child:not(.erp-sec) { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-top: 0;
   border-radius: var(--r); background: var(--gray-50); min-width: 0; box-sizing: border-box; --bg-2: var(--bg-1); --bg-3: var(--bg-1); --fg-4: var(--fg-3); }
 /* Auf der weissen Fläche in der Kachel ist leise wieder grau – sonst stünde Weiss auf Weiss. */
 .erp-tiles .erp-ev-box, .erp-tiles .erp-cell { --bg-2: var(--gray-50); --bg-3: var(--gray-100); }
@@ -496,7 +496,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-tilerow.is-side > :first-child { grid-row: 1 / span 2; }
   .erp-tilerow.is-below > :nth-child(3) { grid-column: 1 / -1; }
 }
-@container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { padding: 18px; } }
+@container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child:not(.erp-sec) { padding: 18px; } }
 /* Dokument und Entwurf (`document-detail.DocGrid`): am Handy Kopf, Papier, Rest untereinander; breiter Kopf und Rest nebeneinander,
    das Papier darunter in lesbarer Breite; erst wo beides Platz hat, das Papier links. Ein 3D-Modell behält die ganze Breite. */
 .erp-docgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tile-gap); }
@@ -524,26 +524,26 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
      Marke der Sprungleiste (96 px): sonst gälte er dort als erreicht. */
   .erp-docgrid:not(.is-model) > .erp-tilestack:last-child:not(:has(> :nth-child(3))) { align-self: start; position: sticky; top: 100px; }
 }
-/* Der Auftrag (`order/order-detail.OrderTiles`): links der Überblick, darunter die übrige Arbeit; rechts über beide, woran gearbeitet wird.
-   Was kürzer ist, endet früher – kein leeres Grau. Am Handy sind die Abschnitte Zeilen zum Aufklappen, in derselben Kachel. */
 .erp-tilestack:empty { display: none; }
-.erp-tilerow > .erp-tilestack:empty + .erp-tilestack { grid-column: 1 / -1; }
-.erp-tilerow:is(.is-work, .is-free) > .erp-tilestack > :last-child { flex: none; }
-.erp-tilerow.is-work .kt-grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
-@container (min-width: 761px) {
-  .erp-tilerow.is-work { grid-template-rows: auto minmax(0, 1fr); }
-  .erp-tilerow.is-work > :nth-child(2) { grid-area: 1 / 2 / span 2; }
-}
-.erp-figure { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
-.erp-figure:hover .erp-lab { text-decoration: underline; text-underline-offset: 3px; }
-.erp-order-lock { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; }
-.erp-order-lock > svg { flex: none; margin-top: 2px; }
-@media (max-width: 767px) {
-  .erp-tiles .erp-sec[data-fold] { gap: 0; padding: 0 18px; }
-  .erp-tiles .erp-sec[data-fold='open'] { padding-bottom: 18px; }
-  .erp-tiles .erp-sec[data-fold] > .kt-sec-h { margin-inline: -18px; padding-inline: 18px; min-height: 64px; }
-  .erp-tiles .erp-sec[data-fold] > .kt-sec-h h2 { flex: 0 1 auto; min-width: 0; }
-}
+/* Der Auftrag (`order/order-detail`): zuerst um was es geht (die schwarze Kachel), dann die Linie, darunter zugeklappt, was man nachschlägt – Zeile an Zeile. */
+.erp-folds { display: flex; flex-direction: column; gap: 8px; }
+.erp-tiles .erp-sec[data-fold] { gap: 0; padding: 0 22px; }
+.erp-tiles .erp-sec[data-fold='open'] { padding-bottom: 22px; }
+.erp-tiles .erp-sec[data-fold] > .kt-sec-h { margin-inline: -22px; padding-inline: 22px; min-height: 64px; }
+.erp-tiles .erp-sec[data-fold] > .kt-sec-h h2 { flex: 0 1 auto; min-width: 0; font-size: 17px; }
+.erp-tiles .erp-sec[data-fold='open'] > .kt-body { padding-top: 8px; }
+.erp-tiles > .erp-sec.erp-gist { gap: 18px; padding: 22px; }
+.erp-gist dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), auto)); justify-content: start; gap: 16px 44px; margin: 0; }
+.erp-gist dl > div { min-width: 0; }
+.erp-gist dt { font-size: 13px; color: var(--fg-3); }
+.erp-gist dd { margin: 3px 0 0; font: 600 19px/1.25 var(--font-display); letter-spacing: var(--tracking-snug); overflow-wrap: anywhere; }
+.erp-gist dd small { display: block; margin-top: 2px; font: 400 13px/1.35 var(--font-body); letter-spacing: 0; color: var(--fg-3); }
+.erp-gist-date { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.erp-gist-date::after { content: ''; position: absolute; inset: -12px -6px; }
+.erp-gist-date:hover { text-decoration: underline; text-underline-offset: 3px; }
+.erp-gist > p { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border-1); font: 600 16px/1.4 var(--font-body); }
+.erp-gist > p > svg { flex: none; margin-top: 3px; }
+@container (max-width: 560px) { .erp-gist dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; } .erp-gist dd { font-size: 17px; } }
 /* Womit etwas beginnt – eine Kachel, die ein Knopf ist. */
 .erp-way { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 18px; border: 0; border-radius: var(--r); background: var(--gray-50);
   color: var(--fg-1); font-family: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast); }
@@ -642,16 +642,8 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-lines > * + * { border-top: 1px solid var(--border-1); }
 .erp-lines > :first-child { padding-top: 0; }
 .erp-lines > :last-child { padding-bottom: 0; }
-/* Ein Schritt der Vorlage: Nummer und Name, darunter links, wie und wer, rechts, womit und was geprüft wird. */
-.erp-tstep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 40px; padding-bottom: 26px; }
-.erp-tstep + .erp-tstep { padding-top: 24px; border-top: 1px solid var(--border-2); }
-.erp-tstep-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px 14px; }
-.erp-tstep-h > * + * + * { padding-top: 8px; }
-.erp-tstep-h > .erp-ic { margin-top: 8px; width: 44px; height: 44px; font: 600 17px/1 var(--font-display); }
-/* Die Prüfpunkte stehen nebeneinander über die ganze Breite; ohne einen bleibt nur der Knopf neben der Anleitung. */
-.erp-tstep-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
-.erp-tstep-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(340px, 40%)), 1fr)); gap: 16px 40px; align-content: start; }
-.erp-tstep-checks > :not(.erp-box) { grid-column: 1 / -1; }
+/* Ein Schritt der Vorlage, aufgeklappt auf der Linie. */
+.erp-tstep, .erp-tstep-how, .erp-tstep-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 /* Vier zur Wahl: zwei und zwei, nie drei und eines. */
 .erp-choice.is-four { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(200px, 40%)), 1fr)); }
 /* In der schwarzen Kachel neben einer höheren: die Sprünge unten. */
@@ -663,12 +655,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 @container (min-width: 761px) {
   .erp-facts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
   .erp-facts > :first-child { grid-column: auto; }
-  .erp-tstep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-  .erp-tstep-how { grid-row: span 2; }
-  .erp-tstep-checks.is-full { grid-column: 1 / -1; }
-  .erp-tstep-h { grid-column: 1 / -1; }
 }
-@container (max-width: 560px) { .erp-tstep-h { grid-template-columns: auto minmax(0, 1fr); } .erp-tstep-h > :nth-child(3) { grid-column: 1 / -1; justify-self: end; } }
 /* Schritte der Reihe nach: der jetzige rot, was vorbei ist schwarz. */
 .erp-steps { display: grid; margin: auto 0 0; padding: 0; list-style: none; }
 .erp-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 14.5px; color: var(--fg-3); }
@@ -695,7 +682,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-tiles .kt-card-ic.is-red { color: var(--fg-1); }
 /* Ein gefülltes Feld trägt in Ruhe das Grau seiner Kachel (U98); im grauen Kasten, in der weissen Zelle und auf der schwarzen
    Kachel bleibt es weiss. */
-.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { --field-rest: var(--gray-50); }
+.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child:not(.erp-sec) { --field-rest: var(--gray-50); }
 .erp-tiles :is(.erp-box, .erp-cell, .erp-ev-box, .erp-mail-form, .erp-compose, .erp-sec--dark) { --field-rest: var(--bg-1); }
 .erp-tiles .kt-card-ic svg { width: 18px; height: 18px; }
 .erp-tiles .kt-round { border-radius: var(--r); background: var(--gray-50); }
@@ -821,39 +808,87 @@ form .erp-sign { background: var(--gray-100); }
 @media (max-width: 480px) { .erp-tiles .erp-sec .erp-sec-right:has(> .erp-fil) { width: 100%; } .erp-fil { flex-wrap: nowrap; width: 100%; gap: 4px; } .erp-fil button { flex: 1 1 auto; padding: 0 2px; font-size: 13px; } }
 
 /* ── Zuklappen (`detail-frame.useFold` · `FoldPage`) ───────────────────────────
-   ►►► Am Handy ist ein Abschnitt eine Zeile: Titel, Stand, rotes Zeichen, Pfeil – die ganze Zeile ist der
-   Knopf. ◄◄◄ Breit gibt es ihn nicht, dort steht alles offen. Nur Darstellung: der Inhalt bleibt im Baum. */
-.erp-fold { display: none; }
+   ►►► Ein zugeklappter Abschnitt ist eine Zeile: Titel, Stand, rotes Zeichen, Pfeil – die ganze Zeile ist der
+   Knopf. ◄◄◄ Nur Darstellung: der Inhalt bleibt im Baum. */
 .erp-fold-chev { flex: none; color: var(--fg-3); transition: transform .15s; }
 [aria-expanded='false'] > .erp-fold-chev { transform: rotate(-90deg); }
-@media (max-width: 767px) {
-  .erp-sec[data-fold] { padding: 0; gap: 0; }
-  .erp-sec[data-fold='open'] { padding-bottom: 32px; }
-  /* Eine zuklappbare Zeile bringt ihre Luft mit – darum rückt die erste näher an die Leiste. */
-  .erp-secs > .erp-sec[data-fold]:first-child { margin-top: -40px; }
-  .erp-sec[data-fold='closed'] > .kt-body, .erp-sec[data-fold='closed'] .erp-sec-right { display: none; }
-  .erp-sec[data-fold] > .kt-sec-h { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 60px; }
-  .erp-sec[data-fold] > .kt-sec-h h2 { font-size: 20px; }
-  .erp-sec[data-fold] > .kt-sec-h h2 > * { position: relative; z-index: 1; }
-  .erp-sec[data-fold='closed'] > .kt-sec-h h2 > * { display: none !important; }
-  .erp-sec-right { position: relative; z-index: 1; margin: 0 !important; width: 100%; }
-  .erp-sec-right:has(> .erp-fil) { padding-top: 10px; }
-  .erp-fold { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: right; }
-  .erp-fold::after { content: ''; position: absolute; inset: 0; }
-  .erp-fold:focus-visible { outline: 0; }
-  .erp-fold:focus-visible::after { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r); }
-  .erp-fold-line { min-width: 0; font-size: 13px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .erp-fold[aria-expanded='true'] > .erp-fold-line, .erp-fold[aria-expanded='true'] > .erp-fold-mark { display: none; }
+.erp-sec[data-fold='closed'] > .kt-body, .erp-sec[data-fold='closed'] .erp-sec-right { display: none; }
+.erp-sec[data-fold] > .kt-sec-h { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.erp-sec[data-fold] > .kt-sec-h h2 > * { position: relative; z-index: 1; }
+.erp-sec[data-fold='closed'] > .kt-sec-h h2 > * { display: none !important; }
+.erp-sec[data-fold] .erp-sec-right { position: relative; z-index: 1; margin: 0 !important; width: 100%; }
+.erp-sec-right:has(> .erp-fil) { padding-top: 10px; }
+.erp-fold { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: right; }
+.erp-fold::after { content: ''; position: absolute; inset: 0; }
+.erp-fold:focus-visible { outline: 0; }
+.erp-fold:focus-visible::after { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r); }
+.erp-fold-line { min-width: 0; font-size: 13.5px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erp-fold[aria-expanded='true'] > .erp-fold-line, .erp-fold[aria-expanded='true'] > .erp-fold-mark { display: none; }
+
+/* ── Die Linie (`flow-line`) – Auftrag und Vorlage ─────────────────────────────
+   ►►► Senkrecht, am Handy gleich. Ein Punkt ist ein weisser Kasten mit Zeichen, Name und einer Tatsache; dazwischen die
+   Linie: schwarz, was zurückgelegt ist. ◄◄◄ Arbeit trägt einen Kreis, Geld ein Quadrat und einen gestrichelten Rand, bis
+   es dran ist; was dran ist, hat den schwarzen Rand, das eine Jetzt ein rotes Zeichen. Daneben steht, was schiefging. */
+.erp-path { --line-w: 560px; display: grid; grid-template-columns: minmax(0, var(--line-w)); justify-content: center; margin: 0; padding: 4px 0; list-style: none; }
+.erp-path.is-wide { --line-w: 720px; }
+.erp-path-add { position: relative; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; font: 600 13.5px/1 var(--font-body); color: var(--fg-2); cursor: pointer; }
+.erp-path-add > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 26px; height: 26px; box-sizing: border-box; border: 1px solid var(--gray-300); border-radius: var(--r); background: var(--bg-1); }
+.erp-path-add > span:not(:has(> svg:only-child)) { height: 34px; padding: 0 14px; }
+.erp-path-add:hover > span { border-color: var(--fg-1); color: var(--fg-1); }
+.erp-path-add:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -4px; border-radius: var(--r); }
+.erp-path-cap { display: flex; justify-content: center; max-width: var(--line-w); }
+.erp-path-cap > span { padding: 7px 18px; border: 2px solid var(--gray-300); border-radius: var(--r); background: var(--bg-1); font: 600 14px/1.3 var(--font-body); color: var(--fg-3); }
+.erp-path-cap[data-done] > span { border-color: var(--fg-1); color: var(--fg-1); }
+.erp-path-link { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 26px; max-width: var(--line-w); }
+.erp-path-link::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--gray-300); }
+.erp-path-link[data-done]::before { background: var(--fg-1); }
+.erp-path-lock { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 10px 0; max-width: 100%; text-align: center; }
+.erp-path-lock > b { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r); background: var(--bg-dark); color: #fff; font: 600 13px/1.4 var(--font-body); }
+.erp-path-lock > span { padding: 2px 8px; background: var(--gray-50); font-size: 13.5px; line-height: 1.4; color: var(--fg-2); overflow-wrap: anywhere; }
+.erp-pt { position: relative; min-width: 0; scroll-margin-top: 14px; }
+.erp-pt-box { border: 1px solid var(--gray-300); border-radius: var(--r); background: var(--bg-1); }
+.erp-pt:is([data-kind='offer'], [data-kind='deposit'], [data-kind='invoice'], [data-kind='paid'])[data-state='later'] > .erp-pt-box { border-style: dashed; }
+.erp-pt[data-state='now'] > .erp-pt-box { border-color: var(--fg-1); box-shadow: 0 0 0 1px var(--fg-1); }
+.erp-pt-h { display: flex; }
+.erp-pt-btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 62px; padding: 9px 16px; border: 0; background: none; font-family: inherit; color: var(--fg-1); text-align: left; cursor: pointer; }
+.erp-pt-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r); }
+.erp-pt-btn > .erp-pt-count { grid-column: 3; }
+.erp-pt-todo { grid-column: 4; width: 8px; height: 8px; border-radius: 50%; background: var(--inexxio-red); }
+.erp-pt-btn > .erp-fold-chev { grid-column: 5; }
+.erp-pt-text { min-width: 0; overflow-wrap: anywhere; }
+.erp-pt-text > * { display: block; }
+.erp-pt-text > b { font: 600 15.5px/1.35 var(--font-body); }
+.erp-pt-text > span { font-size: 13.5px; line-height: 1.4; color: var(--fg-3); }
+.erp-pt-text > .is-loud { font-weight: 600; color: var(--danger); }
+.erp-pt-count { font-size: 14px; font-weight: 600; color: var(--fg-2); white-space: nowrap; }
+.erp-path-mark { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border: 1px solid var(--gray-300); border-radius: 50%; color: var(--fg-2); font: 600 13px/1 var(--font-body); }
+.erp-pt:not([data-kind='step']) .erp-path-mark { border-radius: var(--r); }
+.erp-pt:is([data-kind='offer'], [data-kind='deposit'], [data-kind='invoice'], [data-kind='paid']) .erp-path-mark { font-size: 9.5px; font-weight: 700; }
+.erp-pt[data-state='done'] .erp-path-mark { border-color: transparent; background: var(--success-bg); color: var(--success); }
+.erp-pt[data-state='now'] .erp-path-mark { border-color: var(--fg-1); background: var(--fg-1); color: #fff; }
+.erp-pt[data-lead] .erp-path-mark { border-color: var(--inexxio-red); background: var(--inexxio-red); }
+.erp-pt[data-state='gone'] > .erp-pt-box .erp-pt-btn > :not(.erp-fold-chev) { opacity: .55; }
+.erp-pt-body { display: flex; flex-direction: column; gap: 16px; margin: 0 16px; padding: 14px 0 18px; border-top: 1px solid var(--border-2); }
+.erp-pt-body .erp-rail { max-width: none; }
+.erp-pt-body[hidden] { display: none; }
+.erp-tiles .erp-path { --bg-2: var(--gray-50); --bg-3: var(--gray-100); }
+.erp-tiles .erp-pt-body .erp-box { padding: 14px; background: var(--gray-50); }
+.erp-path-fold { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+/* Daneben: am Handy eingerückt unter dem Punkt, breit rechts von ihm. */
+.erp-pt-side { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 4px; margin-left: 28px; }
+.erp-aside { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: var(--r); background: var(--gray-50); font-size: 13.5px; line-height: 1.4; color: var(--fg-2); overflow-wrap: anywhere; }
+.erp-aside > b { font-weight: 600; }
+.erp-aside > small { font-size: 12.5px; color: var(--fg-3); }
+.erp-aside[data-open] { border-color: var(--warning); background: var(--warning-bg); color: var(--fg-1); }
+.erp-aside::before { content: ''; position: absolute; right: 100%; top: 19px; width: 15px; height: 2px; background: var(--gray-300); }
+.erp-aside[data-open]::before { background: var(--warning); }
+@container (min-width: 900px) {
+  .erp-path.has-side { grid-template-columns: minmax(0, var(--line-w)) minmax(0, 260px); column-gap: 36px; }
+  .has-side > :is(.erp-path-cap, .erp-path-link) { grid-column: 1; }
+  .has-side > .erp-pt { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+  .erp-pt-side { margin-left: 0; padding: 10px 0 0; }
+  .erp-aside::before { width: 37px; }
 }
-/* Ein Schritt des Auftrags: sein Kopf ist der Knopf – was nicht dran ist, bleibt diese eine Zeile. */
-.erp-step { border-top: 1px solid var(--border-2); }
-.erp-step-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.erp-step-btn { display: flex; align-items: baseline; gap: 2px 8px; flex: 1 1 200px; flex-wrap: wrap; min-width: 0; min-height: 44px; padding: 11px 0; border: 0; background: none; cursor: pointer; text-align: left; }
-.erp-step-btn > .erp-fold-chev { align-self: center; }
-.erp-step-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.erp-step-name { font: 600 15px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
-.erp-step-btn[aria-expanded='false'] > .erp-step-name { font-weight: 500; color: var(--fg-2); }
-.erp-step-meta { font-size: 12.5px; color: var(--fg-3); }
 /* «Mehr» – seltene Angaben, zugeklappt mit dem, was abweicht. */
 .erp-more { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12.5px var(--font-body); color: var(--fg-2); text-align: left; }
 .erp-more > span { font-weight: 400; color: var(--fg-3); }
@@ -1070,27 +1105,6 @@ form .erp-sign { background: var(--gray-100); }
 .erp-choice-tile.erp-source { min-height: 44px; padding: 8px 12px; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; font-weight: 500; }
 .erp-choice-tile:disabled { cursor: default; }
 .erp-choice-tile:disabled:not([aria-pressed='true']) { opacity: .5; }
-
-/* **Die Stufen des Geldes** (E5 Runde 2 C1, `order/order-stand`): Offerte → Zusage → Rechnung → Bezahlt –
-   nur die Stufen, die die Verrechnung kennt (die Zahl der Spuren setzt das Bauteil), gleiche Spuren an einer
-   Haarlinie; erledigt mit Haken (dunkel), die laufende im leisen Akzent, darunter ein kurzes Wort. Schmal
-   bleibt die Leiste in einer Reihe, das Wort bricht um. */
-.erp-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.erp-stages li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-top: 26px; min-width: 0; }
-.erp-stages li::before {
-  content: ''; position: absolute; top: 8px; left: 20px; right: 4px; height: 1px; background: var(--border-2);
-}
-.erp-stages li:last-child::before { display: none; }
-.erp-stages li[data-done]::before { background: var(--fg-1); }
-.erp-stage-mark {
-  position: absolute; top: 0; left: 0; width: 17px; height: 17px; border-radius: 999px; display: grid; place-items: center;
-  border: 1.5px solid var(--border-2); background: var(--bg-1); color: var(--bg-1);
-}
-.erp-stages li[data-done] .erp-stage-mark { background: var(--fg-1); border-color: var(--fg-1); }
-.erp-stages li[data-now] .erp-stage-mark { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--bg-1); background: var(--accent); }
-.erp-stage-word { font: 600 13px var(--font-body); color: var(--fg-3); }
-.erp-stages li[data-done] .erp-stage-word, .erp-stages li[data-now] .erp-stage-word { color: var(--fg-1); }
-.erp-stage-said { font-size: 12px; color: var(--fg-3); overflow-wrap: anywhere; padding-right: 8px; }
 
 /* **«Weitere ▾»** (E5 Runde 2 C2, `order/order-next`): die übrigen Handlungen einer Stufe als Liste unter dem
    Knopf – sie schwebt, darum mit Schatten; ein Klick daneben schliesst (`lib/use-outside`). */

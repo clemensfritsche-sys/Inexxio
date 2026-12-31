@@ -29,7 +29,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from dataclasses import dataclass
 
 from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepDate, StepFact, TaskFocus, UserProfile, Version
-from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepDocumentOut, StepsOut,
+from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, LostOut, PieceUnitOut, PointOut, OrderStepOut, StepDocumentOut, StepsOut,
                             StepTaskOut, UnitOut, VersionProposalOut)
 from . import objects, people, tasks
 
@@ -637,7 +637,7 @@ def _object_numbers(db: Session, table: str, ids: set[int]) -> dict[int, int]:
 
 def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: dict[int, Piece]) -> list[DeviationOut]:
     """Die Abweichungen, die jüngste zuerst – mit Bestätigung (T8) und «verrechnen?» (R38)."""
-    from ..domain import policy
+    from ..domain import going_out, policy
     from ..models import VoucherLine
     from . import checking
     shown = [d for d in got.devs if d.kind not in ("confirm", "withdraw", "bill", "included")]
@@ -657,7 +657,8 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
             id=d.id, kind=d.kind, step=d.step, point=d.point, piece=piece.object_id if piece else None,
             what=str(points[d.point].get("ask")) if d.point is not None and d.point < len(points)
             else (str(step.get("what")) if step else None),
-            reason=d.reason, money=d.money, by=who.get(d.created_by), at=d.created_at,
+            reason=(d.reason or "").removeprefix(going_out.MARK) or None, unchecked=(d.reason or "").startswith(going_out.MARK),
+            money=d.money, by=who.get(d.created_by), at=d.created_at,
             needs_confirm=needs and not void, confirmed_by=who.get(confirms[d.id].created_by) if d.id in confirms
             else None, may_confirm=needs and not void and d.id not in confirms and why is None,
             confirm_problem=why if needs and not void and d.id not in confirms else None,
@@ -781,7 +782,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         steps=out_steps, models=models,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i),
-                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
+                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got),
         facts=_facts_out(db, actor, got.steps, got.prog, order, got.facts, rows),
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
@@ -801,6 +802,20 @@ def _release(db: Session, actor: UserProfile, piece: Piece, barred: bool) -> dic
         return {}
     return {"release_problem": piece_release.problem(db, actor, piece, held),
             "release_waits": piece_release.gone(db, piece, held)}
+
+
+def _lost(db: Session, order: Order, got: Loaded) -> list[LostOut]:
+    """Gesperrte Stücke und der Ausschuss dieses Auftrags, der Reihe nach – mit Grund und Name der Marke, die gilt."""
+    from . import pieces
+    ids = got.prog.barred | {p for _, p in pieces.scrapped_in(db, [order.id])}
+    found = [(p, m) for p in piece_rows(db, sorted(ids)).values() if (m := pieces.mark_of(db, p)) is not None
+             and m.kind in ("blocked", "scrapped")]
+    who = names(db, {m.created_by for _, m in found if m.created_by})
+    undone = {f.undoes_id for f in got.facts if f.undoes_id}
+    at = {f.piece_id: f.step for f in sorted(got.facts, key=lambda f: f.id) if f.kind == "done" and f.id not in undone}
+    return [LostOut(piece=p.object_id, kind=m.kind, step=at.get(p.id), reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
+                    by=who.get(m.created_by), at=m.created_at)
+            for p, m in sorted(found, key=lambda x: x[1].id)]
 
 
 def names(db: Session, profile_ids: set[int]) -> dict[int, str]:

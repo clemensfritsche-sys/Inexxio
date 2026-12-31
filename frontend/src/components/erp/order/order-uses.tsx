@@ -137,17 +137,18 @@ export function FactUses({ f }: { f: StepFact }) {
  * enthalten»; Material des Kunden in unserem Stück – «Anrechnen» oder «Beigestellt». Eine Position entsteht nur mit dem
  * Klick. ◄◄◄
  */
-export function MaterialBlock({ order, data }: { order: number; data: Steps }) {
+export function MaterialBlock({ order, data, n }: { order: number; data: Steps; n: number }) {
   const act = useAction('Nicht gespeichert.');
-  if (!data.material.length) return null;
-  const open = data.material.filter((m) => !m.decision && m.may_decide && m.way === 'to_customer');
+  const rows = data.material.filter((m) => m.step === n);
+  if (!rows.length) return null;
+  const open = rows.filter((m) => !m.decision && m.may_decide && m.way === 'to_customer');
   return (
     <div data-todo="material" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="ix-micro" data-tip="Entnahmen, bei denen Material den Eigentümer wechselt.">Material</span>
         <TodoAt part="material" objectId={order} />
       </div>
-      {data.material.map((m) => <MaterialRow key={m.id} order={order} m={m} />)}
+      {rows.map((m) => <MaterialRow key={m.id} order={order} m={m} />)}
       {open.length > 1 && (
         <Steady>
           <ActionButton icon={PackageCheck} label="Alle im Preis enthalten" disabled={act.busy}

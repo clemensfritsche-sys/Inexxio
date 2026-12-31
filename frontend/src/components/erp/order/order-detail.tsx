@@ -1,41 +1,39 @@
 'use client';
 
-import { Fragment, useContext, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { IdCard, UserRound, Workflow } from 'lucide-react';
+import { Clock, IdCard, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { changesSince } from '@/lib/open-saves';
 import { useAutosaveValue } from '@/lib/use-autosave';
-import { day, dayInText, NOTHING } from '@/lib/when';
+import { dayInText, NOTHING } from '@/lib/when';
 import { orderStatus } from '@/lib/record-status';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { jumpToPart } from '@/lib/jump';
-import { orderBlocks, orderSections, type OrderSection } from '@/lib/order-sections';
-import { TodoContext } from '@/lib/todo';
-import { joined, WORDS } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TileRow, TileStack } from '@/components/erp/detail-frame';
-import { IdentText } from '@/components/erp/ident-text';
+import { isRentMonth } from '@/lib/order-line';
+import { joined } from '@/lib/words';
+import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Pinned } from '@/components/erp/pinned';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
-import { DetailSkeleton, Skeleton } from '@/components/erp/skeleton';
-import { TodoTiles } from '@/components/erp/overview-ui';
+import { DetailSkeleton } from '@/components/erp/skeleton';
+import { hm } from '@/components/erp/time/time-ui';
 import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order-money';
 import { Buyer } from './order-buyer';
-import { OrderStepsCard, useOrderSteps } from './order-steps';
-import { OrderFinishCard, useOrderFinish } from './order-finish';
+import { useOrderSteps } from './order-steps';
+import { OrderLine, useOrderLine } from './order-line';
 import { OrderCosts } from './order-costs';
 import { BelongsTo, OrderParts } from './order-parts';
 import { OrderLoop } from './order-loop';
 import { OrderOverview } from './order-overview';
 import { useOfferPaper } from './order-paper';
-import { openMoneyForm } from './order-form';
-import type { Order, Todo } from '@/types';
+import { MoneyFormHost, openMoneyForm } from './order-form';
+import type { Order, OrderSteps, Todo } from '@/types';
 
 /**
  * ►►► **Ein Auftrag** – einmal nach einer Vorlage-Fassung, für eine Person (Zielbild 7.3, E2). ◄◄◄
@@ -59,13 +57,10 @@ export function OrderDetail({ objectId, isAdmin, todo }: {
   return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} todo={todo} />;
 }
 
-/** Die Reihenfolge der Abschnitte und ob es Schritte gibt (`orderBlocks`). */
-type OrderPlan = ReturnType<typeof orderSections> & { long: boolean };
-
 interface OrderForm { title: string; not_before: string; due: string }
 const mapUpdate = (v: OrderForm) => ({ title: v.title.trim() || null, not_before: v.not_before || null, due: v.due || null });
 
-/** Die Seite: Kopf mit Türen, Terminen und dem einen roten Knopf, dann die Abschnitte – die Arbeit zuerst (`lib/order-sections`). */
+/** Die Seite: der Kopf mit dem einen roten Knopf, um was es geht, die Linie – und darunter zugeklappt, was man nachschlägt. */
 function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; todo?: Todo | null }) {
   const qc = useQueryClient();
   const id = order.object_id;
@@ -76,45 +71,8 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
     await save(mapUpdate(v), async (changed) => { qc.setQueryData(qk.order(id), await api.updateOrder(id, changed)); });
   });
-  // Ein Mietmonat hat keine Stücke: das Gerät hängt am Mietvertrag.
-  const month = Boolean(order.loop && order.rent_from);
   const set = (k: keyof OrderForm) => (val: string) => setForm((f) => ({ ...f, [k]: val }));
-  const plan = useSectionPlan(order);
-  const sections: Record<OrderSection, ReactNode> = {
-    steps: <OrderStepsCard order={id} />,
-    pieces: month ? null : <OrderPieces order={id} />,
-    finish: <OrderFinishCard order={id} />,
-    money: <OrderMoney order={order} />,
-    spend: <OrderSpend order={order} />,
-    costs: isAdmin ? <OrderCosts order={id} /> : null,
-    parts: <OrderParts order={order} />,
-    buyer: (
-      <Card title="Kunde" icon={UserRound} jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat."
-        fold={{ line: joined([order.party.name, order.business ? order.firm?.name : null]) || 'Privat' }}>
-        <Buyer order={order} />
-      </Card>
-    ),
-    flow: <Flow order={order} />,
-    loop: <OrderLoop order={order} />,
-    data: (
-      <Card title="Stammdaten" icon={IdCard} jump todo={{ part: 'termine', objectId: id }} fold={{ parts: ['termine'],
-        line: joined([form.title.trim() || null, form.due ? `fertig bis ${dayInText(form.due)}` : null]) || 'Titel und Termine' }}>
-        <div className="kt-grid2">
-          <div style={{ gridColumn: '1 / -1' }}>
-            <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
-              placeholder="Kran Halle 2 prüfen" />
-          </div>
-          <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
-            info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
-          <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
-            info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
-          <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} label={order.company.name} />} />
-          <BelongsTo order={order} />
-        </div>
-      </Card>
-    ),
-    history: <HistoryCard objectId={id} name={orderName({ title: form.title, party: order.party }) ?? undefined} />,
-  };
+  const { facts, error } = useOrderLine(order);
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
@@ -128,8 +86,26 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
       <RecordPane tiles>
         <DetailBody tiles>
           <Pinned objectId={id} />
-          <FoldPage.Provider value={{ lead: (plan && TITLE[plan.lead]) ?? null, object: id }}>
-            <OrderTiles order={order} isAdmin={isAdmin} plan={plan} sections={sections} />
+          <FoldPage.Provider value={{ lead: null, object: id }}>
+            <OrderOverview order={order} facts={facts} />
+            <MoneyFormHost order={id}>
+              <OrderLine order={order} facts={facts} error={error} />
+              <div className="erp-folds">
+                {facts && !facts.line.money && <OrderMoney order={order} money={facts.money} />}
+                {facts && !isRentMonth(order) && !facts.line.points.some((p) => p.kind === 'pieces') && <OrderPieces order={id} />}
+                <OrderSpend order={order} />
+                {isAdmin && <OrderCosts order={id} />}
+                {facts && facts.steps.hours.length > 0 && <OrderHours data={facts.steps} />}
+                <OrderParts order={order} />
+                <Card title="Kunde" icon={UserRound} jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat."
+                  fold={{ line: joined([order.party.name, order.business ? order.firm?.name : null]) || 'Privat' }}>
+                  <Buyer order={order} />
+                </Card>
+                <OrderLoop order={order} />
+                <Master order={order} form={form} set={set} />
+                <HistoryCard objectId={id} name={orderName({ title: form.title, party: order.party }) ?? undefined} />
+              </div>
+            </MoneyFormHost>
           </FoldPage.Provider>
         </DetailBody>
       </RecordPane>
@@ -137,65 +113,24 @@ function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; t
   );
 }
 
-/**
- * **Die Kacheln** – links der Überblick, rechts, was zu tun ist und die Arbeit samt Geld; unter dem Überblick, was sie kostet und
- * zu wem sie gehört (`orderBlocks`: dieselbe Reihenfolge wie der Plan); dann die Stammdaten, zuletzt der Verlauf.
- */
-function OrderTiles({ order, isAdmin, plan, sections }: {
-  order: Order; isAdmin: boolean; plan: OrderPlan | null; sections: Record<OrderSection, ReactNode>;
-}) {
-  const main = useMainStep(order);
-  const todo = useContext(TodoContext).get(order.object_id)?.items ?? [];
-  const head = <OrderOverview order={order} isAdmin={isAdmin} />;
-  if (!plan) return <TileRow cols="5-7">{head}<Skeleton block={360} label="Auftrag wird geladen" /></TileRow>;
-  const { main: work, side, below } = orderBlocks(plan.order, plan.long);
-  const show = (keys: OrderSection[], pick?: OrderSection[]) => keys.filter((k) => !pick || pick.includes(k))
-    .map((k) => <Fragment key={k}>{sections[k]}</Fragment>);
-  return (
-    <>
-      <div className="erp-tilerow is-5-7 is-work">
-        {head}
-        <TileStack><TodoTiles items={todo} calm={!!main} />{show(work)}</TileStack>
-        <TileStack>{show(side)}</TileStack>
-      </div>
-      <div className={`erp-tilerow is-free ${plan.long ? 'is-5-7' : 'is-6-6'}`}>
-        <TileStack>{show(below, ['parts', 'buyer', 'flow'])}</TileStack>
-        <TileStack>{show(below, ['loop', 'data'])}</TileStack>
-      </div>
-      {sections.history}
-    </>
-  );
-}
-
-/** Wie der Abschnitt heisst, der am Handy offen steht (`Card.title`). */
-const TITLE: Partial<Record<OrderSection, string>> = { steps: 'Schritte', finish: 'Schluss', money: WORDS.voucher };
-
-/**
- * **Die Reihenfolge – einmal bestimmt, beim Öffnen** (`lib/order-sections`). Solange Schritte und Schluss noch laden,
- * steht die graue Form da; danach ordnet kein Neuladen mehr um. Fällt eine der beiden Abfragen aus, gilt, was da ist.
- */
-function useSectionPlan(order: Order): OrderPlan | null {
-  const steps = useOrderSteps(order.object_id);
-  const finish = useOrderFinish(order.object_id);
-  const plan = useRef<OrderPlan | null>(null);
-  if (!plan.current && !steps.isPending && !finish.isPending) {
-    const any = !!steps.data?.steps.length;
-    plan.current = { long: any, ...orderSections({
-      steps: { any, finished: !!steps.data?.finished },
-      finish: { applies: !!finish.data?.applies, open: !!finish.data?.units.some((u) => u.finish == null) },
-      billed: order.billing !== 'none',
-    }) };
-  }
-  return plan.current;
-}
-
-/** Nach welcher Fassung der Auftrag läuft und wie er verrechnet wird. */
-function Flow({ order }: { order: Order }) {
+/** Titel und Termine, die Vorlage, nach der er läuft, und wozu er gehört. */
+function Master({ order, form, set }: { order: Order; form: OrderForm; set: (k: keyof OrderForm) => (v: string) => void }) {
   const billing = order.billing && order.billing in TEMPLATE_WORDS.billing
     ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : null;
   return (
-    <Card title="Ablauf" icon={Workflow} jump fold={{ line: <IdentText text={joined([order.version_nr, order.template.name, billing])} /> }}>
+    <Card title="Stammdaten" icon={IdCard} jump todo={{ part: 'termine', objectId: order.object_id }} fold={{ parts: ['termine'],
+      line: joined([form.due ? `fertig bis ${dayInText(form.due)}` : null]) || 'Titel, Termine, Vorlage' }}>
       <div className="kt-grid2">
+        <div style={{ gridColumn: '1 / -1' }}>
+          <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
+            placeholder="Kran Halle 2 prüfen" />
+        </div>
+        <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
+          info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
+        <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
+          info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
+        <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} label={order.company.name} />} />
+        <BelongsTo order={order} />
         <ReadField label="Vorlage" value={<>
           <ObjId value={order.template.object_id} label={order.version_nr} />
           {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
@@ -209,14 +144,30 @@ function Flow({ order }: { order: Order }) {
   );
 }
 
+/** Stunden je Person an diesem Auftrag – aus «Nehmen» und den Stempeln abgeleitet. */
+function OrderHours({ data }: { data: OrderSteps }) {
+  return (
+    <Card title="Stunden" icon={Clock} jump info="Gestempelte Zeit, während die Person eine Aufgabe dieses Auftrags hatte."
+      fold={{ line: `${hm(data.hours.reduce((n, h) => n + h.minutes, 0))} h` }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 480 }}>
+        {data.hours.map((h) => (
+          <div key={h.person} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
+            <span>{h.name}</span><span className="ix-tnum">{hm(h.minutes)}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 /** Was der Hauptknopf je Stufe sagt (`MoneyOut.next`). */
 const MAIN_WORD = {
   offer: 'Offerte stellen', accept: 'Zusage erfassen', deposit: 'Anzahlungsrechnung stellen', invoice: 'Rechnung stellen',
   cancel: 'Auftrag stornieren',
 } as const;
 
-/** Die Stufe des Geldes, die jetzt geht – ohne sie steht kein Hauptknopf da, und die erste Aufgabe trägt den roten.
- *  Sind zuerst die Stücke anzulegen, ist die Rechnung nicht das Nächste (im Abschnitt «Geld» geht sie). */
+/** Die Stufe des Geldes, die jetzt geht – ohne sie steht kein Hauptknopf da.
+ *  Sind zuerst die Stücke anzulegen, ist die Rechnung nicht das Nächste (an ihrem Punkt geht sie). */
 function useMainStep(order: Order): keyof typeof MAIN_WORD | null {
   const money = useOrderMoney(order.object_id);
   const making = !!useOrderSteps(order.object_id).data?.may_make;
@@ -231,7 +182,7 @@ function useMainStep(order: Order): keyof typeof MAIN_WORD | null {
  * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
  * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (nie bei der
  * Verrechnung «Keine Rechnung», T7). Die Rechnung und die Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die
- * Mail an die Partei; sonst führt er zum Abschnitt «Geld» und öffnet dort unter «Als Nächstes» sein Formular. Geht die
+ * Mail an die Partei; sonst führt er zum Geldpunkt der Linie und öffnet dort unter «Als Nächstes» sein Formular. Geht die
  * Stufe noch nicht, steht er nicht da – ein roter Knopf, der nichts tut, gibt es nicht; den Satz sagt «Als Nächstes».
  */
 function MainButton({ order }: { order: Order }) {
@@ -248,7 +199,7 @@ function MainButton({ order }: { order: Order }) {
       data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer' : undefined}
       onClick={() => {
         if (direct) return direct();
-        // Er springt in den Abschnitt «Geld» und öffnet dort das Formular seiner Stufe.
+        // Er springt an den Geldpunkt der Linie und öffnet dort das Formular seiner Stufe.
         jumpToPart(ORDER_MONEY_PART);
         openMoneyForm(key);
       }}>
@@ -257,17 +208,12 @@ function MainButton({ order }: { order: Order }) {
   );
 }
 
-/** **Die Türen im Kopf** – für wen und nach welcher Fassung, dazu die gesetzten Termine; ein Klick öffnet (Zielbild 7.3 Nr. 1). */
+/** **Die Tür im Kopf** – nach welcher Fassung er läuft; für wen und bis wann steht gleich darunter. */
 function Doors({ order }: { order: Order }) {
-  const quiet: React.CSSProperties = { fontSize: 13, color: 'var(--fg-3)' };
   return (
     <>
-      <span style={quiet}>für</span>
-      <ObjId value={order.party.object_id} label={order.party.name || undefined} />
-      <span style={quiet}>nach</span>
+      <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>nach</span>
       <ObjId value={order.template.object_id} label={order.version_nr} />
-      {order.due && <span style={quiet} data-tip={day(order.due)}>fertig bis {dayInText(order.due)}</span>}
-      {order.not_before && <span style={quiet} data-tip={day(order.not_before)}>nicht vor {dayInText(order.not_before)}</span>}
     </>
   );
 }

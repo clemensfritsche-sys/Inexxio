@@ -877,6 +877,8 @@ class MoneyOut(BaseModel):
                                               "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
     cancelled: bool = Field(False, description="Der Auftrag ist storniert.")
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
+    cancelled_reason: Optional[str] = Field(None, description="Der Grund des Stornos (intern).")
+    cancelled_by: Optional[str] = Field(None, description="Wer storniert hat (Name).")
     may_cancel: bool = False
     cancel_why: Optional[str] = Field(None, description="Warum «Auftrag stornieren» nicht geht.")
     cancel_credits: int = Field(0, description="Wie viele Gutschriften ein Storno stellt; 0 = ohne "

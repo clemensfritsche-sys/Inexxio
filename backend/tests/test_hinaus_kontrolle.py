@@ -99,7 +99,8 @@ def test_the_reason_stands_at_the_order_and_at_the_piece(db, staff):  # noqa: F8
     _out(db, staff, order, p, risk="Der Kunde prüft selbst")
     dev = db.query(OrderDeviation).filter(OrderDeviation.order_id == order.id).one()
     assert (dev.kind, dev.piece_id, dev.created_by) == ("other", p.id, staff.id)
-    assert [d.reason for d in steps.view(db, staff, order).deviations] == ["Ohne gute Prüfung hinaus: Der Kunde prüft selbst"]
+    [seen] = steps.view(db, staff, order).deviations
+    assert (seen.unchecked, seen.reason) == (True, "Der Kunde prüft selbst")
     shown = route.view(db, p, staff).unchecked
     assert shown.startswith("Der Kunde prüft selbst | Rita Beispiel | ")
 

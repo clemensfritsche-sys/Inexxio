@@ -27,30 +27,42 @@ type Answer = Steps['answers'][number];
  * «Verrechnen?» bei «anders gemacht» mit Geld. «Anders gemacht» und «Prüfpunkt weglassen» verlangt man hier; ein
  * verlangtes Weglassen lässt sich zurückziehen bzw. ablehnen, solange es niemand bestätigt hat. ◄◄◄
  */
-export function Deviations({ order, data }: { order: number; data: Steps }) {
+export function Deviations({ order, data, n, here = () => true, fixed }: {
+  order: number; data: Steps;
+  /** Der Schritt, an dessen Punkt der Linie sie stehen – dann nur seine Prüfpunkte. */
+  n?: number;
+  /** Welche Abweichungen hier stehen (`lib/order-line.placeOf`). */
+  here?: (d: Deviation) => boolean;
+  /** Nur zeigen, was hier steht – festgehalten wird am Schritt. */
+  fixed?: boolean;
+}) {
   const [adding, setAdding] = useState<'other' | 'drop' | null>(null);
-  const shown = data.deviations.filter((d) => !d.void);
-  const points = droppable(data);
+  const shown = data.deviations.filter((d) => !d.void && here(d));
+  const points = droppable(data).filter((p) => n == null || p.n === n);
   const add = (kind: 'other' | 'drop', label: string) => (
     <button type="button" className="erp-linkbtn" aria-expanded={adding === kind} onClick={() => setAdding(adding === kind ? null : kind)}>
       {adding === kind ? <X size={12} aria-hidden /> : <Plus size={12} aria-hidden />} {adding === kind ? 'schliessen' : label}
     </button>
   );
+  // Am fertigen Auftrag gibt es nichts mehr festzuhalten: ohne Abweichung steht nichts da.
+  if (!shown.length && (data.finished || fixed)) return null;
   return (
-    <div data-todo="abweichungen" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
+    <div data-todo={shown.some(waits) ? 'abweichungen' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>
-        <TodoAt part="abweichungen" objectId={order} />
-        {!data.finished && add('other', 'Anders gemacht')}
-        {!data.finished && points.length > 0 && add('drop', 'Prüfpunkt weglassen')}
+        {shown.length > 0 && <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>}
+        {shown.some(waits) && <TodoAt part="abweichungen" objectId={order} />}
+        {!data.finished && !fixed && add('other', 'Anders gemacht')}
+        {!data.finished && !fixed && points.length > 0 && add('drop', 'Prüfpunkt weglassen')}
       </div>
-      {adding === 'other' && <OtherForm order={order} data={data} onDone={() => setAdding(null)} />}
+      {adding === 'other' && <OtherForm order={order} data={data} at={n} onDone={() => setAdding(null)} />}
       {adding === 'drop' && <DropForm order={order} points={points} onDone={() => setAdding(null)} />}
-      {!shown.length && !adding && <Quiet>Keine.</Quiet>}
       {shown.map((d) => <DeviationRow key={d.id} order={order} d={d} data={data} />)}
     </div>
   );
 }
+
+/** An dieser Abweichung ist noch etwas zu entscheiden – dorthin springt die Aufgabe. */
+const waits = (d: Deviation) => (!!d.needs_confirm && !d.confirmed_by) || !!d.may_bill;
 
 /** Die Prüfpunkte, deren Weglassen sich noch verlangen lässt – weder weggefallen noch schon verlangt. */
 function droppable(data: Steps) {
@@ -119,7 +131,7 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
   const step = d.step != null ? data.steps.find((s) => s.n === d.step) : null;
   const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
   const w = formatWhen(d.at);
-  const line = joined([lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
+  const line = joined([d.unchecked ? 'ohne gute Prüfung hinaus' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
     point ? point.ask : null, d.piece != null ? formatObjectId(d.piece) : null, d.money ? 'mit Geld' : null, d.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -146,8 +158,8 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
 }
 
 /** **Anders gemacht** (R38): an welchem Schritt (freiwillig), warum, mit Geld oder ohne – Pflichtwahl ohne Vorbelegung. */
-function OtherForm({ order, data, onDone }: { order: number; data: Steps; onDone: () => void }) {
-  const [step, setStep] = useState<string>('');
+function OtherForm({ order, data, at, onDone }: { order: number; data: Steps; at?: number; onDone: () => void }) {
+  const [step, setStep] = useState<string>(at == null ? '' : String(at));
   const [reason, setReason] = useState('');
   const [money, setMoney] = useState<boolean | null>(null);
   const act = useAction('Nicht gespeichert.');

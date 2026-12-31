@@ -195,6 +195,8 @@ class DeviationOut(BaseModel):
     may_bill: bool = False
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
+    #: Es ging ohne gute Prüfung hinaus (``going_out``) – ``reason`` sagt, warum.
+    unchecked: bool = False
     #: Ein verlangtes Weglassen: zurückziehen bzw. ablehnen – und wer es tat, mit Grund.
     may_withdraw: bool = False
     withdrawn_by: Optional[str] = None
@@ -377,6 +379,16 @@ class PieceUnitOut(BaseModel):
     release_waits: bool = False
 
 
+class LostOut(BaseModel):
+    """Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."""
+    piece: int = Field(description="Die Objektnummer des Stücks.")
+    kind: Literal["blocked", "scrapped"] = Field(description="blocked = gesperrt | scrapped = verschrottet (Ausschuss).")
+    step: Optional[int] = Field(None, description="Der letzte Schritt, der daran gemacht ist – leer: noch keiner.")
+    reason: str = Field(description="Der Grund, wie er am Stück steht.")
+    by: Optional[str] = Field(None, description="Wer es war.")
+    at: datetime
+
+
 class HoursOut(BaseModel):
     person: int
     name: str
@@ -409,6 +421,8 @@ class StepsOut(BaseModel):
     may_make: bool = False
     steps: list[OrderStepOut]
     pieces: list[PieceUnitOut]
+    #: Was gesperrt ist und was hier verschrottet wurde (es steckt nicht mehr im Auftrag).
+    lost: list[LostOut] = []
     #: Das 3D-Modell je Artikelfassung der Stücke – abgeleitet aus dem STEP-Abzug der Fassung.
     models: list[StepDocumentOut] = []
     facts: list[FactOut]

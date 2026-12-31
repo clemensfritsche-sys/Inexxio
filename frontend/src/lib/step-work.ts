@@ -2,9 +2,8 @@
  * ►►► **Woran an einem Schritt gearbeitet wird** (E10a–E13) – rein, ohne React; der Server entscheidet (`may_do`,
  * `blocked`, `targets`), hier steht nur, was daraus auf der Seite wird. Getestet in `scripts/step-work.test.mjs`. ◄◄◄
  */
-import type { OrderStep, OrderSteps } from '@/types';
+import type { OrderStep } from '@/types';
 import { formatObjectId } from '@/lib/utils';
-import { STEP_WORDS, lookup } from '@/lib/vocab';
 
 type Unit = OrderStep['units'][number];
 
@@ -19,47 +18,15 @@ export function openUnits(step: Pick<OrderStep, 'units'>): Unit[] {
   return step.units.filter((u) => u.may_do);
 }
 
-/** Wie weit der Ablauf ist, in Worten – ein gesperrtes Stück ist fertig, aber nicht «erledigt» (R41). */
-export function progressText(d: Pick<OrderSteps, 'finished' | 'done' | 'total' | 'blocked' | 'pieces'>): string {
-  if (!d.finished) return stepsDone(d.done, d.total, d.pieces.length);
-  const blocked = d.blocked ?? 0;
-  if (!blocked) return 'Fertig – jeder Schritt ist erledigt.';
-  return `Fertig – ${d.pieces.length - blocked} gut, ${blocked} gesperrt.`;
-}
-
-/** «1 von 3 Schritten erledigt» – bei mehreren Stücken steht dabei, woraus die Zahl kommt; ohne die Stücke (ein Auftrag,
- *  der dazu gehört) nur «1 von 9 erledigt». */
-export function stepsDone(done: number, total: number, pieces?: number): string {
-  if (pieces != null && pieces <= 1) return `${done} von ${total} ${total === 1 ? 'Schritt' : 'Schritten'} erledigt`;
-  const each = pieces ? total / pieces : 0;
-  return `${done} von ${total} erledigt${Number.isInteger(each) && each > 0
-    ? ` (${pieces} Stück, je ${each} ${each === 1 ? 'Schritt' : 'Schritte'})` : ''}`;
-}
-
-/** Wie weit der Schluss ist – die Zeile des zugeklappten Abschnitts. */
-export function finishText(units: { finish?: number | null }[]): string {
-  if (!units.length) return 'Noch kein Stück';
-  const done = units.filter((u) => u.finish != null).length;
-  return done === units.length ? 'Jedes Stück ist abgeschlossen' : `${done} von ${units.length} Stück abgeschlossen`;
-}
-
-/** Wo ein Schritt steht – ein Wort in seiner Zeile; sind die Stücke verschieden weit, die Zahlen. */
-export function stepState(step: Pick<OrderStep, 'units'>): string {
-  const count = new Map<string, number>();
-  for (const u of step.units) {
-    const word = lookup(STEP_WORDS.state, u.state) ?? u.state;
-    count.set(word, (count.get(word) ?? 0) + 1);
-  }
-  if (count.size === 1) return [...count.keys()][0];
-  return [...count].map(([word, n]) => `${n} ${word.replace(/^ist /, '')}`).join(', ');
-}
+/** «1 von 9 erledigt» – ein Auftrag, der dazu gehört. */
+export const stepsDone = (done: number, total: number): string => `${done} von ${total} erledigt`;
 
 /** Wer an einem Schritt dran ist – ein Satz («Du bist dran, mit Lea Kern.»). */
 export function crewText(task: Pick<NonNullable<OrderStep['task']>, 'mine' | 'holder_names'>): string {
   const names = task.holder_names;
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : names[0];
   if (task.mine) return list ? `Du bist dran, mit ${list}.` : 'Du bist dran.';
-  return list ? `${list} ${names.length > 1 ? 'sind' : 'ist'} dran.` : 'Noch niemand hat ihn genommen.';
+  return list ? `${list} ${names.length > 1 ? 'sind' : 'ist'} dran.` : '';
 }
 
 /** Ist an diesem Schritt jetzt etwas zu tun? Dann steht er offen, sonst als Zeile. Was nur vor einer Prüfung ginge

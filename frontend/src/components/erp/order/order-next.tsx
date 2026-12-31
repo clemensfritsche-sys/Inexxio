@@ -5,7 +5,6 @@ import {
   Ban, Banknote, ChevronDown, CircleDollarSign, FileSignature, Gavel, HandCoins, Layers, Mail, Redo2,
   Send, XCircle, type LucideIcon,
 } from 'lucide-react';
-import { day } from '@/lib/when';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { useOutside } from '@/lib/use-outside';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -104,7 +103,6 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const main = mainOf(money, acts, lock);
   const beside = acts.filter((a) => a !== main && a.beside);
   const more = acts.filter((a) => a !== main && !a.beside);
-  const latest = money.offers?.find((o) => o.current);
   const open = form.open;
   // Ein Formular, das (noch) nicht geht, öffnet nicht – dann steht hier, was fehlt.
   const here = open?.at === 'bar' && acts.some((a) => a.key === open.key) ? open.key : null;
@@ -114,9 +112,6 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <span className="ix-micro">Als Nächstes</span>
-      {money.next === 'accept' && latest && !here && (
-        <Quiet>Wartet auf die Zusage – die Offerte gilt bis {day(latest.valid_until)}.</Quiet>
-      )}
       {money.next === 'cancel' && !here && (
         <Quiet>Die Kundschaft hat den Vertrag widerrufen – der Storno schreibt gut, was gestellt ist.</Quiet>
       )}

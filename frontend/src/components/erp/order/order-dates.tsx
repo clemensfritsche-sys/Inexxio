@@ -2,17 +2,17 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, Trash2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, Play, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
-import { daySpan } from '@/lib/when';
+import { dayNear, daySpan, today } from '@/lib/when';
 import { findStaff, type Choice } from '@/lib/find';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
-import { DayField } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import type { StepDate } from '@/types';
 
 /** Die Termine eines Auftrags – einmal gelesen, je Schritt gezeigt. */
@@ -29,6 +29,7 @@ export function useOrderDates(order: number): StepDate[] {
  */
 export function StepTermin({ order, n, date, open }: { order: number; n: number; date?: StepDate; open: boolean }) {
   const [edit, setEdit] = useState(false);
+  if (date?.reason) return open ? <Waiting order={order} n={n} date={date} /> : null;
   if (!date && !open) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -37,6 +38,46 @@ export function StepTermin({ order, n, date, open }: { order: number; n: number;
         {open && <ActionButton icon={edit ? X : CalendarDays} worded label={edit ? 'Schliessen' : date ? 'Termin ändern' : 'Termin setzen'} onClick={() => setEdit(!edit)} />}
       </div>
       {edit && <DateForm order={order} n={n} date={date} onDone={() => setEdit(false)} />}
+    </div>
+  );
+}
+
+/** **Der Schritt wartet** – bis wann, worauf, wer es sagte; geht es früher, ist er mit einem Tipp wieder dran. */
+function Waiting({ order, n, date }: { order: number; n: number; date: StepDate }) {
+  const qc = useQueryClient();
+  const act = useAction('Nicht gespeichert.');
+  const waits = date.day > today();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14, color: 'var(--fg-2)' }}>
+        <span>{waits ? `Wartet bis ${dayNear(date.day)}: ` : 'Wartete auf: '}{joined([date.reason, date.by])}</span>
+        {waits && <ActionButton icon={Play} worded label="Es geht weiter" disabled={act.busy}
+          onClick={() => void act.run(async () => { qc.setQueryData(qk.orderDates(order), await api.setStepDate(order, n, { day: null, until: null, people: [] })); })} />}
+      </div>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** ►► **«Ich muss warten»** (U136): worauf und ab wann es weitergeht, beides Pflicht. ◄◄ Ein Termin mit Grund: er sperrt nichts,
+ *  meine Aufgabe ist wieder frei, am Tag steht der Schritt von selbst wieder da. */
+export function WaitForm({ order, n, next, onDone }: { order: number; n: number; next: string | null; onDone: () => void }) {
+  const qc = useQueryClient();
+  const act = useAction('Nicht gespeichert.');
+  const [reason, setReason] = useState('');
+  const [day, setDay] = useState(next ?? '');
+  return (
+    <div className="erp-box">
+      <Field name="reason" label="Worauf?" value={reason} onChange={setReason} maxLength={200} required placeholder="Wind, Teil vom Lieferanten" autoFocus />
+      <DayField name="day" label="Weiter am" value={day} onChange={setDay} required />
+      <Steady>
+        <ActionButton icon={CalendarClock} label="Warten" worded tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim() || !day}
+          onClick={() => void act.run(async () => {
+            qc.setQueryData(qk.orderDates(order), await api.setStepDate(order, n, { day, until: null, people: [], reason: reason.trim() }));
+            onDone();
+          })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
     </div>
   );
 }
