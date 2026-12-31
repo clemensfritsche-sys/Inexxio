@@ -1210,7 +1210,10 @@ def _mime(db: Session, mb: Mailbox, msg: Message, parent: Optional[Message]) -> 
     off = _unsubscribe(mime, parties, lang) if msg.newsletter else None
     mime.set_content(layout.text(msg.subject or "", msg.body or "", outbox.firm(db, msg.channel), signer, off, lang,
                                  layout.Extra(closing=layout.closing_of(msg.html))))
-    mime.add_alternative(msg.html or "", subtype="html")
+    html, pictures = layout.carried(msg.html or "")
+    mime.add_alternative(html, subtype="html")
+    for name, raw in pictures.items():
+        mime.get_payload()[-1].add_related(raw, "image", "jpeg", cid=f"<{name}>", filename=name, disposition="inline")
     return mime
 
 

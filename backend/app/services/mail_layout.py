@@ -48,6 +48,7 @@ braucht, Bilder als PNG. Daneben steht immer derselbe Inhalt als Text.
 import re
 from dataclasses import dataclass, field
 from html import escape, unescape
+from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote, urlparse
 
@@ -79,6 +80,22 @@ MARK_W, MARK_H, FORMER_W, FORMER_H = 67, 18, 88, 28
 SIGNET = "/mail/signet-9cd4a0f9.gif"
 SIGNET_SIZE = 50
 FONT = "Inter, Arial, Helvetica, sans-serif"
+
+
+@dataclass(frozen=True)
+class Picture:
+    """Ein Bild im Text einer Mail: die Datei in ``app/assets/mail``, doppelt gerechnet, und seine Grösse in der Mail."""
+    file: str
+    width: int
+    height: int
+
+
+#: ►►► **Ein Bild mitten im Text** (Inhaber 31.12.2026): steht einer dieser Sätze allein auf einem Absatz, zeigt die Mail
+#: dort das Bild. ◄◄◄ Im Verlauf und im Textteil bleibt der Satz stehen: er sagt, was zu sehen ist. Hinaus geht das Bild
+#: **in** der Mail (``mailbox._mime``), nicht als Adresse: Outlook hält Bilder von aussen zurück.
+#: Neue Fassung = neuer Name (Prüfsumme).
+PICTURES = {"[Bild: Heiri Steiner und Clemens Fritsche]": Picture("heiri-clemens-6154e632.jpg", 518, 330)}
+_PICTURE_DIR = Path(__file__).resolve().parent.parent / "assets" / "mail"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
 #: leise = Grau-600, Haarlinie = Grau-200.
@@ -183,7 +200,7 @@ def _paragraphs(body: str) -> list[str]:
 def preheader(lead: str) -> str:
     """►► **Die Vorschau im Posteingang ist der erste richtige Satz** (Inhaber 28.12.2026), nicht die Anrede: eine kurze
     erste Zeile ohne Satzende zählt nicht, wenn danach etwas kommt. ◄◄"""
-    pars = [p.split("\n") for p in _paragraphs(lead)]
+    pars = [p.split("\n") for p in _paragraphs(lead) if p not in PICTURES]
     if pars and len(pars[0][0].strip()) <= 60 and pars[0][0].strip()[-1] not in ".?:":
         pars = [p for p in (pars[0][1:], *pars[1:]) if p] or pars
     return " ".join(" ".join(pars[0]).split())[:140] if pars else ""
@@ -320,6 +337,37 @@ def _linked(m: "re.Match[str]") -> str:
     while (end := _AFTER_URL.search(url)) or (url.endswith(")") and url.count(")") > url.count("(")):
         url = url[:end.start()] if end else url[:-1]
     return f'<a class="ix-ink" href="{url}"{NEW} style="color:{INK}">{url}</a>{m.group(0)[len(url):]}'
+
+
+def _picture_url(p: Picture) -> str:
+    return f"{get_settings().frontend_base_url.rstrip('/')}/api/v1/mail/picture/{p.file}"
+
+
+def picture_file(name: str) -> Optional[bytes]:
+    """Die Datei eines Bildes aus ``PICTURES`` – nur dieser, sonst ``None``."""
+    known = any(p.file == name for p in PICTURES.values())
+    return (_PICTURE_DIR / name).read_bytes() if known else None
+
+
+def carried(html: str) -> tuple[str, dict[str, bytes]]:
+    """►► **Die Bilder im Text reisen in der Mail mit**: jede Adresse aus ``PICTURES`` wird zu ``cid:<Datei>`` – zurück
+    kommen das HTML und die Dateien dazu. ◄◄"""
+    found: dict[str, bytes] = {}
+    for p in PICTURES.values():
+        if (url := escape(_picture_url(p))) in html:
+            html = html.replace(url, f"cid:{p.file}")
+            found[p.file] = (_PICTURE_DIR / p.file).read_bytes()
+    return html, found
+
+
+def _paragraph(par: str) -> str:
+    """Ein Absatz des Texts – oder das Bild, das er nennt (``PICTURES``)."""
+    p = PICTURES.get(par)
+    if p is None:
+        return _p(_rich(par))
+    alt = escape(par.strip("[]").removeprefix("Bild: "))
+    return (f'<p style="margin:4px 0 {GAP + 4}px"><img src="{escape(_picture_url(p))}" width="{p.width}" alt="{alt}" '
+            f'style="display:block;width:100%;max-width:{p.width}px;height:auto;border:0;border-radius:{CARD_R}px"></p>')
 
 
 def _label(t: str) -> str:
@@ -525,7 +573,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     die Unterschrift mit dem Bild daneben; darunter die Fusszeile mit den Logos."""
     pars = _paragraphs(lead)
     pre = escape(preheader(lead))
-    content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
+    content = "".join(_paragraph(p) for p in pars) + _extra(extra, firm)
     body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px 28px">'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang, extra)}</td></tr>')
     return (
