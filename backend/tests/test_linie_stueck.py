@@ -20,7 +20,7 @@ from app.models import AssetBooking, OrderDeviation, PieceMark, PieceMove
 from app.routers import pieces as route
 from app.schemas.piece import LetGoIn
 from app.schemas.step import AnswerIn, UseIn
-from app.services import (articles, assets, checking, costing, documents, finish, invoices, offers, order_status, orders, periods,
+from app.services import (articles, assets, checking, costing, documents, finish, history, invoices, offers, order_status, orders, periods,
                           pieces, signing, steps, uses)
 from app.services import money as beleg
 from tests.factories import house, new_person, party
@@ -191,6 +191,8 @@ def test_a_piece_scrapped_by_mistake_comes_back_where_it_was(db, staff):
     pieces.restore(db, staff, p, "falsches Stück angetippt")
     assert pieces.seen(db, p).state == "in_order" and steps.load(db, order).prog.state[(p.id, 2)] == "next"
     assert [m.kind for m in db.query(PieceMark).filter_by(piece_id=p.id).order_by(PieceMark.id)] == ["scrapped", "restored"]
+    shown = str(history.page(db, p.object_id, staff).model_dump())
+    assert "falsches Stück angetippt" in shown and "Ausschuss" in shown
     with pytest.raises(Conflict):
         pieces.restore(db, staff, p, "noch einmal")
     _do(db, staff, order, p, 2)
