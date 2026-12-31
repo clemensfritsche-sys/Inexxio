@@ -643,7 +643,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
     """►►► **Die Positionen, die mehr zählen, als gut geliefert ist** – je Beleg (Position, gelieferte Menge). ◄◄◄ EINE Lücke:
     sie hält die Schlussrechnung an (T7) und lässt den Auftrag offen (``order_status``). Verglichen wird nur in derselben Einheit:
     mit den zugeordneten Stücken; ohne eines ist nichts geliefert, wenn ein passendes Stück Ausschuss wurde und keines hinausging
-    (sonst weiss es das ERP nicht)."""
+    (sonst weiss es das ERP nicht). Zu einer Position ohne Artikel passt kein Stück, dessen Artikel eine andere trägt, auch eine
+    weggefallene."""
     from . import money
     out: dict[int, list[tuple[VoucherLine, Decimal]]] = {v.id: [] for v in vouchers}
     reading.expect("voucher", out)
@@ -655,6 +656,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
     units, whole = pieces.units(db, known.values()), pieces.left_whole(db, known.values())
     before = dict(db.query(Article.object_id, Article.replaces_object_id).filter(
         Article.object_id.in_({p.article_object_id for p in known.values()})).tuples()) if bare and known else {}
+    named = set(db.query(VoucherLine.voucher_id, VoucherLine.article_object_id).filter(
+        VoucherLine.voucher_id.in_(out), VoucherLine.article_object_id.isnot(None)).tuples()) if any(lost.values()) else set()
 
     def fits(ln: VoucherLine, p: Piece) -> bool:
         return units[p.id] == ln.unit and ln.article_object_id in (None, p.article_object_id, before.get(p.article_object_id))
@@ -665,7 +668,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
                 there = sum((whole[p.id] for p in here), Decimal(0))
                 if there < ln.quantity and all(units[p.id] == ln.unit for p in here):
                     out[v.id].append((ln, there))
-            elif ln.kind == "goods" and any(fits(ln, p) for p in lost.get(v.order_id, ())) \
+            elif ln.kind == "goods" and any(fits(ln, p) and (ln.article_object_id is not None or not named & {
+                    (v.id, p.article_object_id), (v.id, before.get(p.article_object_id))}) for p in lost.get(v.order_id, ())) \
                     and not any(fits(ln, p) for p in went.get(v.order_id, ())):
                 out[v.id].append((ln, Decimal(0)))
     return out
