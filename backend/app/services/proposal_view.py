@@ -19,7 +19,7 @@ from . import handgriff as hg
 from . import record_labels
 
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
-WORDS = {"currency": "Währung", "asset_class": "Klasse",
+WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
     "bcc": "Bcc", "belongs_to": "Gehört zu", "inquiry": "Aus der Anfrage", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
