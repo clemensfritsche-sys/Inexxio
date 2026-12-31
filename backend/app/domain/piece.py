@@ -178,15 +178,12 @@ def gone_text(mark: Optional[str]) -> str:
 
 
 def restore_problem(mark: Optional[str], by_actor: bool, second: bool, checker: Optional[str],
-                    actor_is_checker: bool, part: bool = False) -> Optional[str]:
+                    actor_is_checker: bool) -> Optional[str]:
     """►►► **Warum diese Person ein Verschrotten (oder «gab es nie») nicht zurücknimmt** – oder ``None``. ◄◄◄ Ein Vertipper
     ist mit Grund zurückgenommen; ging das Verschrotten nur zu zweit (``second``: der unterschriebene Auftrag, T12), braucht
-    auch das Zurücknehmen die zweite Person der Gesellschaft (``checker``) – nie, wer verschrottet hat (``by_actor``).
-    ``part``: ein Teil, der zurück im Ganzen ist."""
+    auch das Zurücknehmen die zweite Person der Gesellschaft (``checker``) – nie, wer verschrottet hat (``by_actor``)."""
     if mark not in GONE:
         return "Das Stück ist nicht verschrottet – zurückzunehmen gibt es nichts."
-    if mark == "void" and part:
-        return "Die Menge ist wieder im ganzen Stück – dort einfach noch einmal abteilen."
     if not second or not by_actor and (checker is None or actor_is_checker):
         return None
     who = f"«{checker}»" if checker else "eine andere Person"
@@ -199,10 +196,15 @@ def assert_restore(why: Optional[str]) -> None:
         raise Conflict(why, code="restore")
 
 
-def let_go_problem(begun: bool, made: bool, removed: bool, reason: Optional[str]) -> Optional[tuple[str, str]]:
+def let_go_problem(begun: bool, made: bool, removed: bool, reason: Optional[str], *,
+                   undone: bool = False) -> Optional[tuple[str, str]]:
     """►►► **Warum sich ein Stück von Hand nicht loslassen lässt** – (Feld, Satz) oder ``None``. ◄◄◄ Loslassen heisst: falsch
     gegriffen, es ist wieder, was es war. Ein angefangenes (``begun``) wäre danach frei und verkaufbar, als sei nichts; ein hier
-    ausgebautes (``removed``) auch. Ein hier angelegtes, nie begonnenes (``made``) gab es nie – das sagt ein Grund."""
+    ausgebautes (``removed``) auch. Ein hier angelegtes, nie begonnenes (``made``) gab es nie – das sagt ein Grund. Stand
+    an ihm je etwas erledigt (``undone``), gab es das Stück, auch wenn es zurückgenommen ist."""
+    if undone:
+        return "piece", ("An diesem Stück stand schon etwas erledigt, es ist nur zurückgenommen. Darum gab es das Stück. Fertig "
+                         "machen und abschliessen, oder als Ausschuss verschrotten.")
     if begun or removed:
         head = ("An diesem Stück ist hier schon gearbeitet worden." if begun else
                 "Dieses Stück wurde in diesem Auftrag ausgebaut.")

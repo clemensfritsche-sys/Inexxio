@@ -93,7 +93,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Place piece={piece} onChanged={put} />
               </Card>
               <Deadlines objectId={piece.object_id} piece called={piece.designation} start={startOf(piece, me)} />
-              {piece.may_split && Number(piece.rest) > 1 && (
+              {piece.may_split && (
                 <Card title="Abteilen" icon={Scissors} jump info="Einen Teil als eigenes Stück abteilen – etwa für den Verkauf ab Lager, oder im Auftrag 3 von 100, die nicht gut sind. Der Rest bleibt in diesem Stück. Das neue liegt am selben Ort, mit demselben Zeugnis und allem, was am Ganzen schon gemacht und geprüft ist.">
                   <Split piece={piece} onChanged={put} />
                 </Card>

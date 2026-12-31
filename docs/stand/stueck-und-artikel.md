@@ -76,12 +76,13 @@
   `piece_marks` append-only; nach «verschrottet» und «gab es nie» weist der Trigger `piece_final` alles ab ausser «zurückgenommen»,
   Migration 298);
 - **ein Versehen zurücknehmen** (`pieces.restore`, mit Grund, beide Zeilen bleiben): danach gilt wieder, was davor war, auch eine
-  Sperre, und das Stück steckt wieder in seinem Auftrag. Wurde es zu zweit verschrottet (T12), nimmt es nur die zweite Person
+  Sperre, und das Stück steckt wieder in seinem Auftrag; ist der schon verrechnet, bleibt es draussen und gesperrt. Wurde es zu zweit verschrottet (T12), nimmt es nur die zweite Person
   zurück, und ein neues Verschrotten braucht einen neuen Auftrag. Welche Marke gilt, sagt eine Stelle (`pieces.MARKED` · `mark_of`); den Buchwert
   einer Maschine bucht der nächste offene Monat zurück, Festgeschriebenes bleibt;
 - **«Loslassen» nur, was falsch gegriffen ist** (`pieces.let_go_by_hand`, `domain/piece.let_go_problem`): Angefangenes und hier Ausgebautes
   bleibt im Auftrag (im stornierten wird ein fertiges, gutes Stück frei). Hier angelegt und nie begonnen («20 statt 2»): derselbe Weg, mit
-  Grund, auch mehrere zusammen – dann «gab es nie» (`void`), ohne Ausschuss und Kosten; gab es alle nie, lässt sich neu anlegen;
+  Grund, auch mehrere zusammen – dann «gab es nie» (`void`), ohne Ausschuss und Kosten; gab es alle nie, lässt sich neu anlegen. Stand
+  daran je etwas erledigt, auch zurückgenommen, geht nur fertig machen oder verschrotten (sonst wäre T12 umgangen);
 - im Auftrag greifen, nie in zwei laufenden (`order_pieces`, R8), ein gesperrtes nur mit Grund (R17);
 - **Verschrotten ab CHF 500 oder ohne Preis** mit der zweiten Person des Lohns (T12, Papier «Auftrag zum Verschrotten»
   im Feld `piece.scrap`);
@@ -203,7 +204,8 @@
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7; zählt eine Position mehr, als ihre
   zugeordneten Stücke in derselben Einheit hergeben, hält sie an: nachliefern, oder «Nur Geliefertes verrechnen» mit Grund,
   `finish.bill_delivered`, auch nach der Zusage, die Abweichung steht am Auftrag; ist von einer Position gar nichts gut
-  geliefert, fällt sie so ganz weg; bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
+  geliefert, fällt sie so ganz weg. Eine Position ohne Artikel gilt nicht als Lücke, wenn eine andere, auch eine weggefallene, den Artikel des
+  Ausschusses trägt; bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
   bliebe, hält das Kürzen an, bis die frühere Rechnung gutgeschrieben ist. Dieselbe Lücke, `finish.short_many`, lässt den Auftrag laufen, statt «Fertig»; bei «Keine Rechnung» gibt es sie nicht),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);
@@ -217,7 +219,8 @@
   Garantiefall geht, solange eines von beiden läuft; verlängern lässt sich nur, was am Gerät selbst noch läuft;
 - **«Abteilen»** am Stück (`pieces.split`), frei oder im laufenden Auftrag, auch gesperrt (97 gut, 3 nicht): Los, Zeugnis und Herkunft
   gelten auch am Teil, und was am Ganzen gemacht und geprüft ist, steht mit Namen und Zeit auch an ihm (`steps.split`); das
-  verbrauchte Material bleibt am Ganzen. Geliefert und verrechnet wird, was im Ganzen blieb (`pieces.left_whole`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
+  verbrauchte Material bleibt am Ganzen, und ein «erledigt», dessen Material beiden gehört, wird danach nicht mehr zurückgenommen
+  (`uses.shared`). Geteilt wird nur, wovon mehr als eines da ist, nie Verkauftes in der Reparatur (`pieces._part_problem`). Geliefert und verrechnet wird, was im Ganzen blieb (`pieces.left_whole`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
 
 ## E14 – Termine, Fristen, Kosten
 

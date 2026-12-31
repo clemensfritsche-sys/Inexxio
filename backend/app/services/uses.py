@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -37,6 +37,7 @@ from ..core import clock, locks
 from ..domain import competences, money, policy, words
 from ..domain import currency as cur
 from ..domain import piece as dp
+from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain import uses as du
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -406,6 +407,27 @@ def undo_problem(db: Session, fact_id: int) -> Optional[str]:
         return ("Über das Material dieses Eintrags ist schon entschieden (verrechnet oder im Preis) – zurücknehmen "
                 "geht nicht mehr.")
     return None
+
+
+def shared(db: Session, order: Order, facts: Iterable[Any]) -> set[int]:
+    """►► **Die «erledigt», deren Material im Ganzen UND in seinem Teil steckt** (danach abgeteilt, ``steps.split``). ◄◄ Verbucht ist
+    es am Ganzen. Nähme man eines zurück, käme es für beide ans Lager, oder der Teil nähme es ein zweites Mal: sie bleiben."""
+    first: dict[tuple[int, int], int] = {}
+    for f in sorted(ds.live(facts), key=lambda f: f.id):
+        if f.kind == ds.DONE and f.piece is not None:
+            first.setdefault((f.piece, f.step), f.id)
+    up = dict(db.query(Piece.id, Piece.parent_id).filter(Piece.id.in_({p for p, _ in first}), Piece.parent_id.isnot(None)).all()) \
+        if first else {}
+    took = {u.fact_id for u in live(db, [order.id])[order.id] if u.quantity is not None} if up else set()
+    out: set[int] = set()
+    for (piece, n), fact in first.items():
+        path, at = [fact], piece
+        while path[-1] not in took and (up.get(at), n) in first:
+            at = up[at]
+            path.append(first[(at, n)])
+        if len(path) > 1 and path[-1] in took:
+            out.update(path)
+    return out
 
 
 # ─── «Steckt in» und «enthält» ──────────────────────────────────────────────────────────────────────
