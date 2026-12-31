@@ -163,6 +163,8 @@ class PieceOut(PieceRow):
     delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
     legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
     warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")
+    work_from: Optional[date] = Field(None, description="Die letzte Reparatur nach der Lieferung: abgeschlossen am.")
+    work_until: Optional[date] = Field(None, description="Gewährleistung auf die Arbeit dieser Reparatur bis – das Gerät selbst zählt ab der Lieferung.")
     line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
     rented: Optional[NamedRef] = Field(None, description="Der Mietvertrag, unter dem es gerade vermietet ist (E15).")
     rented_since: Optional[date] = Field(None, description="Seit wann es vermietet ist.")

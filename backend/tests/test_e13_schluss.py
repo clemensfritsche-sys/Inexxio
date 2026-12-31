@@ -19,9 +19,9 @@ from app.domain import finish as dfin
 from app.domain import gates
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
-from app.models import Attachment
+from app.models import Article, Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, deadlines, documents, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
+from app.services import articles, attachments, deadlines, documents, finish, finish_papers, objects, people, proofs, signing, invoices, offers, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import fill_conformity, house, new_person, party
 from tests.runner import session
@@ -406,6 +406,57 @@ def test_the_cover_starts_with_the_delivery(db, staff):
     finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     got = finish.cover(db, p)
     assert got.delivered == DAY and got.legal_until is not None and got.until > DAY
+
+
+def _repair(db, staff, p, who, monkeypatch, day):
+    """Das Gerät kommt zurück, wird repariert und geht wieder zum Kunden."""
+    monkeypatch.setattr(clock, "today", lambda: day)
+    order = make_order(db, staff, content=_flow(), customer=who)
+    pieces.grip(db, staff, order, p, reason="Reparatur")
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    return order
+
+
+def test_a_repair_does_not_restart_the_cover_of_the_device(db, staff, monkeypatch):
+    """Gerät ab der Übergabe, die Reparatur nur für ihre Arbeit. Bug-Form: der jüngste Schluss «zum Kunden» zählte, und
+    jede Reparatur gab dem ganzen Gerät neue Fristen."""
+    order, (p,) = _order(db, staff)
+    db.query(Article).filter(Article.object_id == p.article_object_id).one().warranty_months = 36
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    first = finish.cover(db, p)
+    assert first.work_from is None and first.warranty_until == date(2030, 3, 10)
+    who = people.by_object_id(db, order.party_object_id)
+    for day in (date(2028, 6, 1), date(2030, 6, 1)):
+        _repair(db, staff, p, who, monkeypatch, day)
+        got = finish.cover(db, p)
+        assert (got.delivered, got.legal_until, got.warranty_until) == (first.delivered, first.legal_until, first.warranty_until)
+        assert got.work_from == day and got.work_until == clock.add_months(day, 24)
+    # Das Gerät ist abgelaufen, die Arbeit der Reparatur nicht: ein Garantiefall geht noch, eine Verlängerung nicht.
+    assert got.device_until == date(2030, 3, 10) < date(2030, 6, 1) < got.until
+
+
+def test_the_cover_starts_with_the_sale_not_with_a_loan(db, staff, monkeypatch):
+    """Zuerst zur Ansicht beim Kunden, später verkauft: es zählt der Auftrag mit der Position."""
+    order, (p,) = _order(db, staff)
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    who, day = people.by_object_id(db, order.party_object_id), date(2027, 9, 1)
+    sale = _repair(db, staff, p, who, monkeypatch, day)
+    ware = beleg.add_line(db, sale.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
+    finish.assign(db, staff, sale, ware.id, p.object_id)
+    got = finish.cover(db, p)
+    assert got.delivered == day and got.work_from is None
+
+
+def test_a_foreign_device_is_covered_for_the_work_only(db, staff, monkeypatch):
+    order, (p,) = _order(db, staff, origin="customer")
+    db.query(Article).filter(Article.object_id == p.article_object_id).one().warranty_months = 36
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    got = finish.cover(db, p)
+    assert got.warranty_until is None and got.legal_until == clock.add_months(DAY, 24) == got.until
 
 
 def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):

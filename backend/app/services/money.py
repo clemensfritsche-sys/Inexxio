@@ -696,7 +696,7 @@ def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
     from . import finish
     here = pieces.running_order(db, found.object_id) == order.object_id or found.id in finish.live_of(db, order)
     if not here:
-        until = finish.cover(db, found).until
+        until = finish.cover(db, found).device_until
         here = until is not None and until >= clock.today()
     return warranty.extension_problem(
         months=line.warranty_months, code=line.tax_code,

@@ -259,6 +259,10 @@ function Facts({ piece }: { piece: Piece }) {
         <ReadField label="Garantie bis" value={day(piece.warranty_until)}
           autoHint="Unsere Garantie, zusätzlich zur Gewährleistung – mit Verlängerungen." />
       )}
+      {piece.work_until && (
+        <ReadField label="Letzte Reparatur gedeckt bis" value={day(piece.work_until)}
+          autoHint={`Nur die Arbeit der Reparatur vom ${day(piece.work_from)}. Das Gerät selbst zählt ab der Lieferung.`} />
+      )}
       {piece.rented && (
         <ReadField label="Vermietet seit" value={<span><ObjId value={piece.rented.object_id} /> {joined([piece.rented.name, piece.rented_since ? day(piece.rented_since) : null])}</span>}
           autoHint="Der Mietvertrag ist der Auftrag, unter dem das Gerät zum Kunden ging." />

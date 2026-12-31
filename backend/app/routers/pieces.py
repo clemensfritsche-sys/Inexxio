@@ -97,6 +97,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
         delivered=cover.delivered, legal_until=cover.legal_until, warranty_until=cover.warranty_until,
+        work_from=cover.work_from, work_until=cover.work_until,
         **_links(db, found))
 
 

@@ -83,18 +83,24 @@ def rows_of(db: Session, order: Order) -> list[OrderFinish]:
 
 
 def at_customer(rows: Iterable[OrderFinish]) -> dict[int, OrderFinish]:
-    """►► **Welche Stücke geliefert und nicht zurückgekommen sind** – je Stück der jüngste gültige Schluss «zum Kunden»;
-    eine Rücknahme danach hebt ihn auf. ``rows`` der Reihe nach (``id``). ◄◄"""
+    """►► **Welche Stücke geliefert und nicht zurückgekommen sind** – je Stück der jüngste gültige Schluss «zum Kunden»
+    (``handed``). ◄◄"""
+    return {p: found[-1] for p, found in handed(rows).items()}
+
+
+def handed(rows: Iterable[OrderFinish]) -> dict[int, list[OrderFinish]]:
+    """►► **Jede gültige Übergabe an den Kunden** – je Stück der Reihe nach: der Verkauf, danach jede Reparatur; eine
+    Rücknahme hebt alle davor auf. ``rows`` der Reihe nach (``id``). ◄◄"""
     rows = list(rows)
     gone = {r.undoes_id for r in rows if r.outcome == "undone"}
-    out: dict[int, OrderFinish] = {}
+    out: dict[int, list[OrderFinish]] = {}
     for r in rows:
         if r.piece_id is None or r.id in gone:
             continue
         if r.outcome == "returned":
             out.pop(r.piece_id, None)
         elif r.outcome == "good" and r.target == "customer":
-            out[r.piece_id] = r
+            out.setdefault(r.piece_id, []).append(r)
     return out
 
 
@@ -645,16 +651,24 @@ tasks.source(lambda db, staff, now: _tasks(db, staff))
 
 @dataclass(frozen=True)
 class Cover:
-    """Was ein geliefertes Stück deckt: Lieferdatum, «Gewährleistung bis», «Garantie bis» (ohne Garantie leer)."""
+    """Was ein geliefertes Stück deckt: Lieferdatum, «Gewährleistung bis», «Garantie bis» (ohne Garantie leer) – und, nach
+    einer Reparatur, bis wann ihre Arbeit gedeckt ist."""
 
     delivered: Optional[date] = None
     legal_until: Optional[date] = None
     warranty_until: Optional[date] = None
+    work_from: Optional[date] = None
+    work_until: Optional[date] = None
+
+    @property
+    def device_until(self) -> Optional[date]:
+        """Bis wann das Gerät selbst gedeckt ist – das spätere von Gewährleistung und Garantie."""
+        return max((d for d in (self.legal_until, self.warranty_until) if d is not None), default=None)
 
     @property
     def until(self) -> Optional[date]:
-        """Bis wann irgendetwas deckt – das spätere der beiden."""
-        return max((d for d in (self.legal_until, self.warranty_until) if d is not None), default=None)
+        """Bis wann irgendetwas deckt – das Gerät oder die Arbeit der letzten Reparatur."""
+        return max((d for d in (self.device_until, self.work_until) if d is not None), default=None)
 
 
 def _extended(db: Session, found: Piece) -> int:
@@ -670,27 +684,48 @@ def _extended(db: Session, found: Piece) -> int:
 
 
 def cover(db: Session, found: Piece) -> Cover:
-    """►► **Garantie und Gewährleistung eines Stücks** – ab dem Lieferdatum (der Schluss «zum Kunden»), nach
-    ``domain/warranty``: privat oder Firma aus dem Auftrag der Lieferung, die AGB gelten mit einer angenommenen
-    Offerte, die Garantie des Artikels plus jede Verlängerung. Nie geliefert: leer. ◄◄"""
+    """►► **Garantie und Gewährleistung eines Stücks** – das Gerät ab dem **Verkauf** bzw. der ersten Übergabe
+    (``_sale``), nach ``domain/warranty``: privat oder Firma aus dem Auftrag der Lieferung, die AGB gelten mit einer
+    angenommenen Offerte, die Garantie des Artikels plus jede Verlängerung. **Eine Reparatur danach deckt nur ihre
+    Arbeit**, ab ihrem Abschluss; am Gerät des Kunden gibt es nur sie. Nie geliefert: leer. ◄◄"""
     from ..domain import warranty
-    from . import loops, money, offers
+    from . import loops
     rows = db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id).all()
-    last = at_customer(rows).get(found.id)
-    if last is None:
+    trips = handed(rows).get(found.id)
+    if not trips:
         return Cover()
+    last = trips[-1]
     if found.id in loops.rented(db, [found]):
         return Cover(last.day)  # E15: vermietet ist nicht verkauft – es bleibt unseres, wir halten es instand
-    order = db.get(Order, last.order_id)
-    accepted = offers.acceptance_of(db, money.voucher_of(db, order)) is not None
-    country = (money.billing(db, order).get("country") or None)
+    if not pieces.ours(db, [found])[found.id]:
+        return Cover(last.day, _legal_until(db, last, work=True))
+    sale = _sale(db, found, trips)
     article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
-    return Cover(last.day,
-                 warranty.legal_until(last.day, private=not order.business, used=False, terms_accepted=accepted,
-                                      country=country,
-                                      work=not pieces.ours(db, [found])[found.id]),
-                 warranty.warranty_until(last.day, article.warranty_months if article else None,
-                                         _extended(db, found)))
+    later = last if last.id != sale.id else None
+    return Cover(sale.day, _legal_until(db, sale, work=False),
+                 warranty.warranty_until(sale.day, article.warranty_months if article else None, _extended(db, found)),
+                 work_from=later.day if later else None,
+                 work_until=_legal_until(db, later, work=True) if later else None)
+
+
+def _sale(db: Session, found: Piece, trips: list[OrderFinish]) -> OrderFinish:
+    """Mit welcher Übergabe das Gerät zum Kunden kam: die des Auftrags, auf dessen Position es steht, sonst die erste,
+    die keine Miete war."""
+    from . import loops
+    placed = on_line(db, [found.id]).get(found.id)
+    sold_in = placed[1].order_id if placed is not None else None
+    by_line = next((r for r in trips if r.order_id == sold_in), None)
+    return by_line or next((r for r in trips if loops.rent_of(db, db.get(Order, r.order_id)) is None), trips[-1])
+
+
+def _legal_until(db: Session, trip: OrderFinish, *, work: bool) -> date:
+    """«Gewährleistung bis» einer Übergabe – nach dem Auftrag, zu dem sie gehört; ``work``: nur die Arbeit daran."""
+    from ..domain import warranty
+    from . import money, offers
+    order = db.get(Order, trip.order_id)
+    accepted = offers.acceptance_of(db, money.voucher_of(db, order)) is not None
+    return warranty.legal_until(trip.day, private=not order.business, used=False, terms_accepted=accepted,
+                                country=money.billing(db, order).get("country") or None, work=work)
 
 
 def claim_problem(db: Session, line: VoucherLine, day: date) -> Optional[tuple[str, str]]:

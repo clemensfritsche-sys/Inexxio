@@ -195,7 +195,10 @@
   Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
   `services/proofs`);
 - **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position,
-  Liste je Jahr an der Gesellschaft);
+  Liste je Jahr an der Gesellschaft): das Gerät zählt ab dem Verkauf (der Auftrag, auf dessen Position es steht), sonst ab der
+  ersten Übergabe, die keine Miete war. **Eine Reparatur danach deckt nur ihre Arbeit** («Letzte Reparatur gedeckt bis»,
+  `finish.cover`, `work_from` und `work_until`); am Gerät eines Kunden gibt es nur sie, nie die Garantie des Artikels. Ein
+  Garantiefall geht, solange eines von beiden läuft; verlängern lässt sich nur, was am Gerät selbst noch läuft;
 - **«Abteilen»** am Stück (`pieces.split`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
 
 ## E14 – Termine, Fristen, Kosten
