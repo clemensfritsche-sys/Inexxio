@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..domain import finish as _f
 from .admin import Language
-from .common import NamedRef
+from .common import BY_HUMAN, NamedRef
 
 _NR = "9-stellige Objektnummer"
 Target = Literal[tuple(_f.TARGETS)]  # type: ignore[valid-type]
@@ -25,11 +25,18 @@ class FinishIn(BaseModel):
     scanned: bool = Field(False, description="Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit "
                                              "Rückverfolgung einen Grund.")
     reason: Optional[str] = Field(None, max_length=500, description="Warum ohne Scan (höchstens 500 Zeichen).")
+    risk: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
+        "Warum es trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn "
+        "am Stück unter `risk` steht, was dagegen spricht; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück."))
 
 
 class FinishUndoIn(BaseModel):
     """Einen Schluss zurücknehmen."""
     reason: str = Field(min_length=1, max_length=500, description="Warum zurücknehmen (1–500 Zeichen).")
+
+
+class ShortIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500, description="Warum weniger geliefert ist, als die Position zählt (1–500 Zeichen).")
 
 
 class PieceIn(BaseModel):
@@ -70,6 +77,8 @@ class FinishUnitOut(BaseModel):
     blocked: bool = Field(description="Gesperrt – es geht nicht als gut hinaus (T5).")
     targets: list[str] = Field(description="Wohin es gehen kann (Schlüssel aus «Wohin»).")
     problem: Optional[str] = Field(None, description="Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.")
+    risk: Optional[str] = Field(None, description="Was dagegen spricht (sicherheitsrelevant ohne gute Prüfung; beim gesperrten "
+                                "Stück des Kunden ein gesperrtes Teil darin): es geht nur mit Grund hinaus. Sonst leer.")
     locked: bool = Field(False, description="Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).")
     hold: Optional[str] = Field(None, description="Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite "
                                 "Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.")
@@ -156,8 +165,10 @@ class CompanyFinishOut(BaseModel):
 
 
 class ValidUntilIn(BaseModel):
-    """«Gültig bis» eines Dokuments."""
+    """«Gültig bis» eines Dokuments und wie lange vorher daran erinnert wird – was nicht genannt ist, bleibt."""
     valid_until: Optional[date] = Field(None, description="Der letzte Tag, an dem es gilt – leer = ohne Ende.")
+    lead_days: Optional[int] = Field(None, ge=0, le=365, description=(
+        "So viele Tage vorher erinnert das ERP, 0 bis 365 – leer = der Vorlauf des Artikels, sonst 30."))
 
 
 class ClaimOut(BaseModel):

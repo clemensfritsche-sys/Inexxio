@@ -199,6 +199,7 @@ class StepDate(Base, TimestampMixin):
         CheckConstraint("step >= 1", name="ck_step_dates_step"),
         CheckConstraint("until IS NULL OR (day IS NOT NULL AND until > day)", name="ck_step_dates_span"),
         CheckConstraint("day IS NOT NULL OR cardinality(people) = 0", name="ck_step_dates_people"),
+        CheckConstraint("reason IS NULL OR day IS NOT NULL", name="ck_step_dates_reason"),
         Index("ix_step_dates_order", "order_id", "step", "id"),
         Index("ix_step_dates_day", "day"),
     )
@@ -210,4 +211,6 @@ class StepDate(Base, TimestampMixin):
     until: Mapped[Optional[date]] = mapped_column(Date)
     #: Wer eingetragen ist (Objektnummern) – leer: noch niemand.
     people: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False, default=list)
+    #: «Ich muss warten» (Migration 300): worauf – leer: ein gewöhnlicher Termin.
+    reason: Mapped[Optional[str]] = mapped_column(Text)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

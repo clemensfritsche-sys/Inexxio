@@ -160,6 +160,13 @@ export function dayInText(value: string | Date, now: Date = new Date()): string 
   return d.getFullYear() === now.getFullYear() ? short : `${short} ${d.getFullYear()}`;
 }
 
+/** Ein naher Tag kurz: «heute», «morgen», in dieser Woche «Do», sonst «13. Jan.» – für eine Zeile auf der Linie. */
+export function dayNear(value: string | Date, now: Date = new Date()): string {
+  const d = parse(value);
+  const n = d ? calendarDays(now, d) : 0;
+  return d && n > 1 && n < NEAR_DAYS ? WEEKDAYS_LONG[d.getDay()].slice(0, 2) : dayInText(value, now);
+}
+
 /** **Seit wann, ab wann** – das Datum einer Aufgabe mit seinem Wort: «seit gestern», «seit 2. Dez.», «ab 3. Jan.». */
 export function sinceDay(value: string | Date | null | undefined, now: Date = new Date()): string | null {
   const d = parse(value);

@@ -501,6 +501,8 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
         new.viewers = list(old.viewers)
     if new.valid_until is None:
         new.valid_until = old.valid_until
+    if new.lead_days is None:
+        new.lead_days = old.lead_days
     add_refs(db, old, [RefIn(object_id=new.object_id)])
     return new
 
@@ -512,6 +514,15 @@ def set_valid_until(db: Session, doc: Document, until: Optional[date]) -> None:
     if (why := validity_problem(doc)) is not None:
         raise Conflict(why, field="valid_until")
     doc.valid_until = until
+    db.flush()
+
+
+def set_lead(db: Session, doc: Document, days: Optional[int]) -> None:
+    """**So viele Tage vor «gültig bis» erinnert das ERP** – auch an einem Papier, dessen Datum feststeht. Leer = der Vorlauf
+    des Artikels, sonst 30 Tage (``domain/deadline.LEAD_DEFAULT``)."""
+    if doc.deleted_at is not None:
+        raise Conflict("Das Dokument ist gelöscht.", code="deleted")
+    doc.lead_days = days
     db.flush()
 
 

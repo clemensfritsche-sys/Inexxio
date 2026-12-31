@@ -25,7 +25,7 @@ from ..domain import loop as dl
 from ..domain import money as dm
 from ..domain import piece as dp
 from ..domain import template as tpl
-from ..domain.errors import Invalid
+from ..domain.errors import Invalid, NotFound
 from ..models import Order, OrderPiece, Piece, Version
 from . import articles, finish, leadtime, log, objects, pieces, planning, steps, tasks, uses
 
@@ -134,7 +134,7 @@ def _open(got: steps.Loaded) -> dict[int, Decimal]:
         for use in step.get("uses") or []:
             if use.get("quantity") is None or n in got.prog.skipped:
                 continue
-            left = len(got.prog.todo(n))
+            left = len(got.prog.needs(n))
             out[use["article"]] += Decimal(str(use["quantity"])) * left
     return dict(out)
 
@@ -219,7 +219,7 @@ def _days(n: int, word: str) -> str:
 
 def ordered(db: Session, article_nr: int, quantity: Any) -> None:
     """►► **«Bestellt»** – die Menge ist unterwegs: die Meldung ruht, bis sie da sein müsste, und die Lieferzeit lernt
-    vom ersten Eingang danach. ◄◄"""
+    vom Eingang, der sie voll macht. ◄◄"""
     from ..domain import number
     found = articles.get(db, article_nr)
     try:
@@ -229,6 +229,19 @@ def ordered(db: Session, article_nr: int, quantity: Any) -> None:
     if amount is None or amount <= 0 or amount >= Decimal("1e9") or amount != amount.quantize(Decimal("0.001")):
         raise Invalid("Die bestellte Menge ist eine Zahl über 0 mit höchstens drei Nachkommastellen.", field="quantity")
     log.event(db, leadtime.ORDERED, found.object_id, {"quantity": dm.qty_text(amount)})
+    db.flush()
+
+
+def drop(db: Session, article_nr: int, order: int, reason: Any) -> None:
+    """►► **«Kommt nicht mehr»** (oder vertippt) – mit Grund im Verlauf: was von diesem «Bestellt» noch fehlt, ist
+    nicht mehr unterwegs und zählt keine spätere Lieferung an. Was schon kam, bleibt. ◄◄"""
+    found, why = articles.get(db, article_nr), str(reason or "").strip()
+    if not why:
+        raise Invalid("Warum kommt der Rest nicht mehr? Bitte ein Grund.", field="reason")
+    row = next((o for o in leadtime.delivery(db, found.object_id)[1] if o.id == order), None)
+    if row is None:
+        raise NotFound(f"Am Artikel {objects.obj_nr(found.object_id)} ist diese Bestellung nicht mehr offen.")
+    log.event(db, leadtime.DROPPED, found.object_id, {"ordered": row.id, "quantity": row.quantity, "reason": why})
     db.flush()
 
 
@@ -245,7 +258,7 @@ def view(db: Session, article_nr: int) -> dict[str, Any]:
                 "short": dm.qty_text(m.short), "on": m.on, "since": m.since, "made": m.made, "late": m.late is not None,
                 "order": m.root.object_id, "sentence": sentence(m, unit),
                 "due": m.since is not None and m.since <= clock.today()},
-            "coming": [{"day": o.day, "quantity": o.quantity, "expected": o.expected,
+            "coming": [{"id": o.id, "day": o.day, "quantity": o.quantity, "whole": o.whole, "expected": o.expected,
                         "late": o.expected < clock.today()} for o in open_]}
 
 

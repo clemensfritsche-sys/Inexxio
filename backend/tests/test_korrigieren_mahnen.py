@@ -458,6 +458,7 @@ def test_cancel_after_a_paid_deposit(db, staff):
     assert b.open == D("-2702.50") and b.state == "overpaid" and money.keepable(b, cancelled=True) == 0
     view = beleg.view(db, order.object_id, staff)
     assert view["cancelled"] and view["cancelled_words"].startswith("Storniert am ")
+    assert view["cancelled_reason"] and view["cancelled_by"]
     assert view["stage"] == "cancelled" and not view["may_cancel"] and not view["may_offer"]
     assert not view["may_issue"] and not view["may_edit"] and not view["may_deposit"]
     fee_row = [i for i in view["invoices"] if i["kind"] == "fee"][0]

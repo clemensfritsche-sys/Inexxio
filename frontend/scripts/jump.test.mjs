@@ -83,11 +83,13 @@ test('zugeklappt bleibt die Eingabe im Baum; der Kopf ist ein Knopf und sagt den
   assert.doesNotMatch(show(null), /data-fold|erp-fold/);      // ausserhalb der Auftragsseite: wie immer
 });
 
-test('zugeklappt wird nur am Handy, und ohne Maus ist jeder Knopf mindestens 44 px', () => {
+test('zugeklappt ist auf jeder Breite, und ohne Maus ist jeder Knopf mindestens 44 px', () => {
   const css = read('app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const closed = css.indexOf(".erp-sec[data-fold='closed'] > .kt-body");
   assert.ok(closed > 0);
-  assert.match(css.slice(0, closed).match(/@media[^{]*\{(?![\s\S]*@media)/)[0], /max-width: 767px/);
+  // Bug-Form: die Regel steht in einem `@media` – breit stünde alles offen, und die Linie ginge darunter verloren.
+  const before = css.slice(0, closed);
+  assert.equal((before.match(/\{/g) ?? []).length, (before.match(/\}/g) ?? []).length);
   const touch = css.match(/@media \(hover: none\) \{\s*\.erp-actbtn[\s\S]*?\n\}/)[0];
   for (const c of ['.erp-actbtn', '.erp-pick', '.erp-linkbtn', '.ix-seg']) assert.ok(touch.includes(c), c);
   assert.equal((touch.match(/min-height: 44px/g) ?? []).length >= 2, true);

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..domain import countries, hs, incoterms, money, number, papers, policy, tongue, vat_place, warranty, words
 from ..domain import communication as dc
+from ..domain import finish as dfin
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.tongue import say
 from ..models import Cancellation, Document, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
@@ -696,7 +697,7 @@ def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
     from . import finish
     here = pieces.running_order(db, found.object_id) == order.object_id or found.id in finish.live_of(db, order)
     if not here:
-        until = finish.cover(db, found).until
+        until = finish.cover(db, found).device_until
         here = until is not None and until >= clock.today()
     return warranty.extension_problem(
         months=line.warranty_months, code=line.tax_code,
@@ -977,8 +978,10 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                         else ext[0] if ext and problem == ext[1] else None)})
     from . import finish, record_labels
     held = finish.line_pieces(db, [ln.id for ln in rows])
+    short = {} if issued(db, voucher) or policy.problem(viewer, "money.issue") else finish.short_of(db, order, voucher)
     names = record_labels.labels(db, {ln.article_object_id for ln in rows if ln.article_object_id})
     for out, ln in zip(lines, rows):
+        out["short"] = dfin.counted(short[ln.id], ln.unit) if ln.id in short else None
         out["pieces"] = [p.object_id for p in held.get(ln.id, [])]
         found = names.get(ln.article_object_id) if ln.article_object_id else None
         out["article"] = {"object_id": ln.article_object_id, "name": found.name if found else ""} if ln.article_object_id else None
@@ -991,8 +994,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
              for k, w in kinds}
     who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
     why = invoices.issue_problem(db, order, voucher, today) or who
-    from . import credits, expenses, offers
-    return {"order": order.object_id, "company": order.company_object_id,
+    from . import credits, expenses, offers, order_next
+    out = {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS, **language_view(db, order, voucher),
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
@@ -1009,6 +1012,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             **credits.view(db, order, voucher, viewer),
             "sample_hint": finish.sample_hint(db, order, voucher, rows),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
+    out["turn"] = order_next.turn(db, order, out)
+    return out
 
 
 def _iban_why(db: Session, order: Order, voucher: Optional[Voucher], gross: Decimal) -> Optional[str]:

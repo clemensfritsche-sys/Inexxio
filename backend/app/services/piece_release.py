@@ -47,7 +47,8 @@ def safety(db: Session, found: Piece) -> bool:
 
 def hold(db: Session, found: Piece) -> Optional[Hold]:
     """Die geltende Sperre des Stücks – ``None``: es ist nicht gesperrt."""
-    mark = db.query(PieceMark).filter(PieceMark.piece_id == found.id).order_by(PieceMark.id.desc()).first()
+    from . import pieces
+    mark = pieces.mark_of(db, found)
     if mark is None or mark.kind != "blocked":
         return None
     by = {mark.created_by} - {None}
@@ -127,8 +128,9 @@ def note(db: Session, found: Piece, held: Optional[Hold]) -> Optional[str]:
 def _tasks(db: Session, staff: list, now: Any) -> list[tasks.Task]:
     """►► **«Sperre»** – je sicherheitsrelevantem Stück, dessen Befund nicht mehr gilt, EINE Aufgabe für die zweite
     Person. ◄◄ Nur Sperren einer Prüfung: eine von Hand ist eine Entscheidung, keine offene Arbeit."""
+    from . import pieces
     ids = [r[0] for r in db.execute(text(
-        "SELECT piece_id FROM (SELECT DISTINCT ON (piece_id) piece_id, kind, reason FROM piece_marks "
+        f"SELECT piece_id FROM (SELECT DISTINCT ON (piece_id) piece_id, kind, reason FROM {pieces.MARKED} k "
         "ORDER BY piece_id, id DESC) m WHERE kind = 'blocked' AND reason LIKE 'Auftrag %'"))]
     out: list[tasks.Task] = []
     for found in db.query(Piece).filter(Piece.id.in_(ids)).order_by(Piece.id) if ids else ():

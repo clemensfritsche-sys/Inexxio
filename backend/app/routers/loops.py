@@ -7,7 +7,7 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import Order, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.loop import LoopDeviceOut, LoopEndIn, LoopIn, LoopOut, LoopReasonIn, LoopSkipIn, OrderedIn, SupplyOut
+from ..schemas.loop import LoopDeviceOut, LoopEndIn, LoopIn, LoopOut, LoopReasonIn, LoopSkipIn, OrderDropIn, OrderedIn, SupplyOut
 from ..services import loops, orders, record_labels, supply
 
 router = APIRouter(prefix="/api/v1/erp", tags=["loops"])
@@ -78,4 +78,12 @@ def read_supply(object_id: int, db: Session = DB, _: UserProfile = Depends(requi
 def mark_ordered(object_id: int, body: OrderedIn, db: Session = DB, _: UserProfile = Depends(require_employee)):
     """«Bestellt»: eine Menge ist unterwegs – die Meldung ruht, bis sie da sein müsste."""
     supply.ordered(db, object_id, body.quantity)
+    return supply.view(db, object_id)
+
+
+@router.post("/articles/{object_id}/ordered/{order_id}/drop", response_model=SupplyOut)
+def drop_ordered(object_id: int, order_id: int, body: OrderDropIn, db: Session = DB,
+                 _: UserProfile = Depends(require_employee)):
+    """«Kommt nicht mehr»: was von einer Bestellung noch fehlt, ist nicht mehr unterwegs – mit Grund."""
+    supply.drop(db, object_id, order_id, body.reason)
     return supply.view(db, object_id)

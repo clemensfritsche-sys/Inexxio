@@ -114,6 +114,7 @@ class DocumentDetail(DocumentSummary):
     unsent_by_mail: bool = False
     #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
     valid_until: Optional[date] = None
+    lead_days: Optional[int] = Field(None, description="So viele Tage vor «gültig bis» erinnert das ERP; leer = 30, am Stück der Vorlauf des Artikels.")
     #: Warum «gültig bis» nicht von Hand änderbar ist (es steht auf dem Papier).
     valid_until_problem: Optional[str] = None
     #: «Übersetzen» geht: im ERP verfasst und selbst keine Übersetzung (``services/translating``).

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from ..domain import conformity as dk
+from ..domain import piece as dp
 from ..domain import tag
 from ..domain.errors import Invalid, NotFound, TooMany
 from ..models import Attachment, Document, Piece, StepUse, UserProfile, WebOrder
@@ -225,7 +226,7 @@ def view(db: Session, found: Piece, lang: str) -> dict[str, Any]:
     year, capacity = facts_of(db, found)
     return {
         "number": found.object_id, "code": found.tag_code, "name": name_of(db, found, lang), "year": year, "capacity_kg": capacity,
-        "scrapped": pieces.seen(db, found).state == "scrapped",
+        "scrapped": pieces.seen(db, found).state in dp.GONE,
         "picture": f"{base}/picture-{{w}}-{file_mark(picture_doc.file_id)}.jpg" if picture_doc is not None else None,
         "model": f"{base}/model-{file_mark(row.model_file_id)}.glb" if row is not None and row.model_file_id else None,
         "papers": [{"key": p.key, "url": f"{base}/{p.key}-{file_mark(p.doc.file_id)}.pdf"} for p in papers_of(db, found)],

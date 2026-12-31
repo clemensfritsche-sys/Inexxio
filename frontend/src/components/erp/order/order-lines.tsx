@@ -17,6 +17,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { findPiece } from '@/components/erp/piece/piece-ui';
 import { ObjId } from '@/components/erp/obj-id';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Amount } from '@/components/erp/ui/ledger';
 import { IdentText } from '@/components/erp/ident-text';
 import { Field } from '@/components/form/field';
@@ -401,7 +402,8 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
   // Nach der Zusage bis zur Schlussrechnung: Stücke zuordnen geht noch (`finish.assign`), sonst nichts.
   const assigning = !money.may_edit && !money.cancelled && money.stage !== 'invoiced';
   // Hält ein geliefertes Stück ohne Position die Schlussrechnung (T7), stehen die Positionen von selbst offen da.
-  const waiting = assigning && money.ownership === 'party' && !!finish.data?.unbilled.length;
+  // Ebenso, wenn eine Position mehr zählt, als gut geliefert ist.
+  const waiting = assigning && ((money.ownership === 'party' && !!finish.data?.unbilled.length) || money.lines.some((l) => l.short));
   const shown = unfolded ?? (money.may_edit || waiting);
   const editing = form.open?.key.startsWith('line:') ? form.open.key.slice(5) : null;
   const close = () => form.close();
@@ -429,6 +431,7 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
               <LineRow line={l} currency={cur} rates={rates}
                 onOpen={money.may_edit ? () => form.show(`line:${l.id}`, 'row') : undefined} />
               {assigning && l.kind === 'goods' && <LinePieces order={order} line={l} below />}
+              {l.short && <ShortLine order={order} line={l} />}
             </Fragment>
           )))}
         {money.may_edit && (editing === 'new'
@@ -439,6 +442,26 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
             </button>
           ))}
       </div>
+    </div>
+  );
+}
+
+/** **Nur Geliefertes verrechnen** – die Position zählt mehr, als gut geliefert ist: kürzen, mit Grund (T7). */
+function ShortLine({ order, line: l }: { order: number; line: MoneyLine }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht gekürzt.');
+  return (
+    <div className="erp-box" style={{ margin: '4px 0 12px' }}>
+      <Quiet>Geliefert sind {l.short} von {l.quantity} {l.unit}. Nachliefern und zuordnen, oder nur das Gelieferte verrechnen
+        {l.short?.startsWith('0 ') ? ' (die Position fällt weg)' : ''}.</Quiet>
+      <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required
+        info="Warum weniger geliefert wurde. Steht mit Ihrem Namen bei den Abweichungen am Auftrag." />
+      <Steady>
+        <ActionButton icon={Check} label="Nur Geliefertes verrechnen" worded height={ACT_H.inline} disabled={act.busy || !reason.trim()}
+          onClick={() => void act.run(async () => { qc.setQueryData(qk.orderMoney(order), await api.billDelivered(order, l.id, reason.trim())); })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
     </div>
   );
 }

@@ -15,7 +15,7 @@ from ..models import UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.planning import (AssetIn, AssetOut, AssetRowOut, CostOut, DateIn, DeadlineOut, DropDeadlineIn, InsideOut,
                                 NextCheckOut, RegisterOut, ResultOut, RetireIn, StepDateOut, VoidIn, WeekOut)
-from ..services import assets, costing, deadlines, orders, pieces, planning, record_labels, removals, versions
+from ..services import assets, costing, deadlines, orders, people, pieces, planning, record_labels, removals, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["planning"])
 
@@ -26,9 +26,10 @@ def _dates(db: Session, object_id: int) -> list[StepDateOut]:
     order = orders.get(db, object_id)
     rows = planning.dates_of(db, [order.id])[order.id]
     names = record_labels.labels(db, {p for r in rows.values() for p in r.people})
-    return [StepDateOut(step=n, day=r.day, until=r.until, people=[
-        NamedRef(object_id=p, name=names[p].name if p in names else None) for p in r.people])
-        for n, r in sorted(rows.items())]
+    by = people.names(db, {r.created_by for r in rows.values() if r.created_by})
+    return [StepDateOut(step=n, day=r.day, until=r.until, reason=r.reason, by=by.get(r.created_by) if r.created_by else None,
+                        people=[NamedRef(object_id=p, name=names[p].name if p in names else None) for p in r.people])
+            for n, r in sorted(rows.items())]
 
 
 @router.get("/orders/{object_id}/dates", response_model=list[StepDateOut])
@@ -39,8 +40,10 @@ def read_dates(object_id: int, db: Session = DB, _: UserProfile = Depends(requir
 
 @router.put("/orders/{object_id}/steps/{n}/date", response_model=list[StepDateOut])
 def set_date(object_id: int, n: int, body: DateIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts."""
-    planning.set_date(db, actor, orders.get(db, object_id), n, day=body.day, until=body.until, people_nrs=body.people)
+    """Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt
+    wird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`."""
+    planning.set_date(db, actor, orders.get(db, object_id), n, day=body.day, until=body.until, people_nrs=body.people,
+                      reason=body.reason)
     return _dates(db, object_id)
 
 

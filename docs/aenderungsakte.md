@@ -12,7 +12,7 @@ Stand: 09.11.2026
 | Nr. | Thema | Entscheid |
 |---|---|---|
 | E1 | Gutschrift-Nummer (4a) | Bleibt am Beleg – dort sichert die Datenbank, dass keine Nummer doppelt vorkommt. |
-| E2 | Lieferantenrechnung nach dem Buchen ersetzen (Befund F1) | Bleibt vorerst, wie es ist. |
+| E2 | Lieferantenrechnung nach dem Buchen ersetzen (Befund F1) | ~~Bleibt vorerst, wie es ist.~~ **Überholt durch U134** (31.12.2026). |
 | E3 | Arztzeugnis geht beim Nachreichen zur KI (Befund F3) | Bleibt so. |
 | E4 | Umlagern und Inventur ohne Auftrag | ~~Bewusst nicht möglich. Jede Bewegung eines Stücks geht durch einen Auftrag.~~ **Überholt durch U89** (25.12.2026): «Umlagern» gibt es, zum Kunden bei offener Arbeit oder fehlendem Geld nur mit Grund. |
 | E5 | Eine E-Mail-Adresse je Person | Bleibt so. |
@@ -159,6 +159,13 @@ Stand: 09.11.2026
 | U126 | Stücke erst nach der Zusage (29.12.2026) | «Bitte das, was ihr baut, gerne umsetzen. Das der Knopf aber Richtpreis noch weglassen.» Verlangt die Vorlage Geld vorher, entstehen neue Stücke erst nach Zusage bzw. Anzahlung; ohne Stück ist kein Schritt dran; die Lieferbedingung steht auf der Offerte; ohne Zusage heisst der Auftrag «Angefragt». Das unverbindliche Papier im ERP wartet (Backlog) | gebaut; `docs/history/2026-12-29-stuecke-nach-der-zusage.md` |
 | U127 | Ein Papier unserer Vorlage im Entwurf ganz sehen (29.12.2026) | «Das soll so sein, als ob ich das Dokument direkt im ERP verfasst hätte.» Für jetzt ein fertiges Papier unserer Vorlage aus einem Vorschlag, mit voller Vorschau und der Nummer auf dem Papier; das unverbindliche Papier am Auftrag kommt später | gebaut; `docs/history/2026-12-29-papier-im-entwurf.md` |
 | U128 | Unterlagen je Artikel-Fassung (30.12.2026) | «STEP ist das Minimum … es ist ein Muss.» «Ich will eigentlich wegkommen von der Zeichnung, nämlich Masse sollen in der STEP-Datei vorhanden sein.» Das 3D-Modell (STEP) ist Pflicht für jeden Artikel in Stück (Stunden, Meter, Kilogramm usw. haben keinen Körper), ab der nächsten Fassung; Zeichnung (PDF), Zuschnitt (DXF) und weitere Dateien (Fräsprogramm, CAD-Quelle) sind freiwillig. Freigegeben ist fest: auch eine nachgereichte Datei gibt eine neue Fassung («Nur Unterlagen, Teil unverändert»). Ein neues Modell mit einer alten Unterlage ist gesperrt, bis jede «gilt weiter» trägt oder ersetzt ist. Falsche Sorte und Vertrauliches werden abgewiesen. Paket für den Lieferanten als ZIP, ohne die weiteren Dateien. Masse im Betrachter aus- und einblendbar. | umgesetzt (30.12.2026) |
+| U130 | Der Ablauf ist der Auftrag: die Linie (31.12.2026) | Auftrag und Vorlage werden als eine Linie gezeigt; Dazugekommenes steht auf ihr, Schiefgegangenes daneben. 738 Fälle durchgespielt, Bau in Schritten: 1 Fehler von heute, 2 eine Kontrolle bevor etwas hinausgeht, 3 die Linie zeigen; erst danach der Umbau am Kern. Bericht: `docs/history/2026-12-31-linie-fehler-von-heute.md`. | Schritt 1 und 2 gebaut |
+| U131 | Tragendes ohne gute Prüfung (31.12.2026) | Geht nur mit Grund und Name hinaus, bei jedem Empfänger, nie still. Die Prüfung steht zuletzt: jede Arbeit danach und jede Rückkehr öffnet sie wieder. Gesperrtes wird nie als gut geliefert, umgelagert nur mit Grund; das eigene Stück geht auch gesperrt zurück. Den Grund nennt ein Mensch, nie die KI. | Schritt 2 gebaut |
+| U132 | Allein prüfen (31.12.2026) | Wer daran gearbeitet hat, darf auch prüfen, nur mit Grund; Grund und Name stehen an der Prüfung, im Verlauf und im Prüfprotokoll. T8, T9, T11, T12 bleiben zu zweit. | Schritt 1 |
+| U133 | Mündliches Ja (31.12.2026) | Ja und Nein zu einer gestellten Offerte hält fest, wer es hört. Stellen bleibt beim Büro. | Schritt 1 |
+| U134 | Vertipper zurücknehmen (31.12.2026) | Verschrottetes und eine falsch gebuchte Lieferantenrechnung lassen sich mit Grund zurücknehmen, sichtbar im Verlauf; wo zwei nötig waren, nimmt die zweite Person zurück; bezahlt: zuerst die Zahlung. Überholt E2. Losgelassen wird nur, was nicht begonnen ist; eine Rechnung zählt nie mehr, als zugeordnet gut geliefert ist. | Schritt 1 |
+| U135 | 3D-Modell (31.12.2026) | Bleibt Pflicht für jeden Artikel in Stück, auch Gekauftes: der Betrieb soll später dreidimensional abgebildet werden. Bestätigt U128. | gilt |
+| U136 | Es stockt (Expertenteam im Auftrag des Inhabers, 31.12.2026) | «Ich muss warten» am Schritt: worauf und weiter am (Pflicht). Ein Termin mit Grund, kein Zustand, sperrt nichts; angerufen wird weiterhin. Ändert U45. | Schritt 3 gebaut: Auftrag und Vorlage sind eine Linie; was schiefging, steht daneben |
 
 ## 3. Vorschläge: Entscheid offen
 

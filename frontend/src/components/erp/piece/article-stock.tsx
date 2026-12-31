@@ -16,8 +16,8 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
-import { findHolder, findParty, PieceLine } from './piece-ui';
-import type { Article, OpenLine, Stock } from '@/types';
+import { findHolder, findParty, LinePick, PieceLine } from './piece-ui';
+import type { Article, Stock, Supply } from '@/types';
 
 type Origin = keyof typeof PIECE_WORDS.origin;
 
@@ -122,11 +122,7 @@ function SupplyNotice({ article }: { article: number }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
       {d.miss && <span style={{ color: d.miss.due ? 'var(--warning)' : 'var(--fg-2)' }}>{d.miss.sentence}</span>}
-      {coming.map((c, i) => (
-        <span key={i} className="ix-tnum" style={{ color: c.late ? 'var(--warning)' : 'var(--fg-3)' }}>
-          {Number(c.quantity)} {d.unit} bestellt am {day(c.day)}, {c.late ? 'überfällig seit' : 'erwartet bis'} {day(c.expected)}
-        </span>
-      ))}
+      {coming.map((c) => <Coming key={c.id} article={article} c={c} unit={d.unit} />)}
       {d.miss && !d.miss.made && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ width: 160 }}>
@@ -144,12 +140,45 @@ function SupplyNotice({ article }: { article: number }) {
   );
 }
 
+/** ►► **Eine Bestellung, die noch unterwegs ist** – was davon fehlt, bis wann; kommt der Rest nicht mehr (oder war es
+ *  vertippt), sagt das jemand mit einem Grund. ◄◄ */
+function Coming({ article, c, unit }: { article: number; c: NonNullable<Supply['coming']>[number]; unit: string }) {
+  const [reason, setReason] = useState<string | null>(null);
+  const act = useAction('Nicht gespeichert.');
+  const drop = () => void act.run(() => api.dropOrdered(article, c.id, (reason ?? '').trim()));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <span className="ix-tnum" style={{ color: c.late ? 'var(--warning)' : 'var(--fg-3)' }}>
+          {c.quantity === c.whole ? '' : `Noch ${Number(c.quantity)} von `}{Number(c.whole)} {unit} bestellt am {day(c.day)}, {c.late ? 'überfällig seit' : 'erwartet bis'} {day(c.expected)}
+        </span>
+        {reason == null && (
+          <button type="button" className="erp-linkbtn" data-tip="Was noch fehlt, ist dann nicht mehr unterwegs"
+            onClick={() => setReason('')}>Kommt nicht mehr</button>
+        )}
+      </div>
+      {reason != null && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 100%' }}>
+            <Field name="reason" label="Warum kommt es nicht mehr?" value={reason} onChange={setReason} maxLength={500} required autoFocus
+              placeholder="Nicht mehr lieferbar" error={act.error || null} onEnter={drop} />
+          </div>
+          <Steady>
+            <ActionButton icon={Check} label="Kommt nicht mehr" tone="primary" height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={drop} />
+            <button type="button" className="erp-actbtn" onClick={() => { setReason(null); act.setError(null); }}>Zurück</button>
+          </Steady>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Was der Eingang braucht, als Text, wie getippt. */
 interface Form {
   origin: Origin | ''; count: string; content: string; lot: string; party: number | null;
-  line: string; holder: number | null; certificate: number | null; owner: number | null; reason: string; name: string;
+  line: string; holder: number | null; certificate: number | null; owner: number | null; reason: string; name: string; risk: string;
 }
-const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, owner: null, reason: '', name: '' };
+const EMPTY: Form = { origin: '', count: '1', content: '', lot: '', party: null, line: '', holder: null, certificate: null, owner: null, reason: '', name: '', risk: '' };
 
 function findDocument(q: string) {
   return api.documentTargets(q).then((rows) => rows
@@ -172,13 +201,18 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
     enabled: f.origin === 'supplier' && f.party != null,
     meta: { what: 'Belegzeilen' },
   });
+  // Bestelltes, das als «gefunden» erfasst wird, käme mit der Lieferung ein zweites Mal herein.
+  const supply = useQuery({
+    queryKey: qk.supply(article), queryFn: ({ signal }) => api.articleSupply(article, { signal }), meta: { what: 'Ware fehlt' },
+  }).data;
+  const underway = (supply?.coming ?? []).reduce((n, c) => n + Number(c.quantity), 0);
   // Mit einer Belegzeile haben wir es gekauft; Material eines Kunden und Gefundenes sagen selbst, wem es gehört.
   const ownable = f.origin === 'supplier' && !f.line;
   const submit = () => void run(async () => {
     await api.receivePieces(article, {
       origin: f.origin as Origin, count: Number(f.count || '1'), content: f.content.trim() || null,
       lot: f.lot.trim() || null, party: f.party, line: f.line ? Number(f.line) : null, holder: f.holder,
-      certificate: f.certificate, owner: ownable ? f.owner : null, reason: f.reason.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
+      certificate: f.certificate, owner: ownable ? f.owner : null, reason: f.reason.trim() || null, risk: f.risk.trim() || null, designation: f.count.trim() === '1' ? f.name.trim() || null : null,
     });
     onDone();
   }, (e) => {
@@ -232,6 +266,14 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
             kind="object" emptyOption={s.company} error={at.holder} />
         </div>
       )}
+      {f.origin === 'found' && underway > 0 && (
+        <Quiet>Bestellt sind noch {underway} {supply?.unit}. Ist es diese Lieferung, oben «Vom Lieferanten» wählen.</Quiet>
+      )}
+      {(at.risk || f.risk) && <>
+        {at.risk && <Quiet>{at.risk}</Quiet>}
+        <Field name="risk" label="Warum geht es trotzdem dorthin?" value={f.risk} onChange={(risk) => set({ risk })} maxLength={500} required
+          info="Steht mit Ihrem Namen am Stück." />
+      </>}
       {at.n && <ErrorText msg={at.n} />}
       {error && <ErrorText msg={error} />}
       <Steady>
@@ -243,24 +285,6 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           </button>
         </div>
       </Steady>
-    </div>
-  );
-}
-
-/** **Woher der Einstand kommt**: eine Ware-Zeile der Lieferantenrechnungen dieses Lieferanten – oder ohne Preis. */
-function LinePick({ lines, value, onChange, error }: {
-  lines: OpenLine[]; value: string; onChange: (v: string) => void; error?: string;
-}) {
-  if (!lines.length) return <Quiet>Keine offene Ware-Zeile einer Lieferantenrechnung – das Stück ist ohne Preis.</Quiet>;
-  return (
-    <div style={{ gridColumn: '1 / -1' }}>
-      <Label>Belegzeile</Label>
-      <Segmented value={value} onChange={(v) => onChange(v === value ? '' : v)}
-        options={lines.map((l) => ({
-          value: String(l.id),
-          label: [`Rechnung ${l.bill}`, l.text, `noch ${Number(l.left)} ${l.same_unit ? l.unit : 'Stk'}`].join(SEP),
-        }))} />
-      {error && <ErrorText msg={error} />}
     </div>
   );
 }

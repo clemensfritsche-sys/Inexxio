@@ -497,7 +497,8 @@ def _accept(db: Session, actor: Optional[UserProfile], offer: Offer, *, name: st
     from .communication import write
     sender = actor.object_id if actor is not None else voucher.company_object_id
     note = Message(sender_object_id=sender, channel="intern", subject=f"Offerte {nr}",
-                   body=f"Offerte {nr} angenommen von {name} ({money.ACCEPT_WAYS[via]}).",
+                   body=f"Offerte {nr} über {voucher.currency} {cur.money(offer.gross, voucher.currency)} angenommen von {name} "
+                        f"({money.ACCEPT_WAYS[via]}).",
                    at=clock.utcnow(), created_by=actor.id if actor is not None else None)
     write(db, note, {"to": [], "cc": [], "bcc": [], "about": [voucher.party_object_id, place]})
     return row
@@ -551,8 +552,9 @@ def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[in
 
 def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Acceptance:
     """►► **«Zusage erfassen»** im ERP – wer (vorbelegt die Partei), wie (Mail · Telefon · Brief · vor
-    Ort), optional ein Dokument; nur «Büro» oder der Admin (``money.payment``). ◄◄"""
-    policy.require(actor, "money.payment")
+    Ort), optional ein Dokument. **Jedes Personal**: ein mündliches Ja hält fest, wer es hört; gestellt wird die
+    Offerte weiterhin nur vom Büro (``money.issue``). ◄◄"""
+    policy.require(actor, "erp")
     order = beleg.order_of(db, order_nr)
     voucher = beleg.voucher_of(db, order)
     offer = current(db, voucher)
@@ -662,8 +664,8 @@ def reject_by_link(db: Session, doc: Document, *, name: Any, person: Optional[in
 
 def reject_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Rejection:
     """►► **«Ablehnung erfassen»** im ERP – die aktuelle Offerte: wer (vorbelegt die Partei), wie, der
-    freiwillige Grund; nur «Büro» oder der Admin (``money.payment``, wie die Zusage). ◄◄"""
-    policy.require(actor, "money.payment")
+    freiwillige Grund; jedes Personal, wie die Zusage. ◄◄"""
+    policy.require(actor, "erp")
     order = beleg.order_of(db, order_nr)
     offer = current(db, beleg.voucher_of(db, order))
     if offer is None:
@@ -758,12 +760,12 @@ def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]
                     "current": i == 0, "ask": state == "open" and bool(unsent.asks(db, papers[o.document_id])),
                     "deposit_percent": o.deposit_percent,
                     "deposit": cur.money(amount, voucher.currency) if amount is not None else None,
-                    "rejection": _rejection_out(no) if no is not None else None})
+                    "rejection": _rejection_out(db, no) if no is not None else None})
     return out
 
 
-def _rejection_out(no: Rejection) -> dict[str, Any]:
-    return {"name": no.name, "via": no.via, "via_word": money.ACCEPT_WAYS.get(no.via, no.via),
+def _rejection_out(db: Session, no: Rejection) -> dict[str, Any]:
+    return {"name": no.name, "recorded_by": people.name_by_id(db, no.created_by), "via": no.via, "via_word": money.ACCEPT_WAYS.get(no.via, no.via),
             "reason": no.reason, "note": no.note, "at": no.at}
 
 
@@ -790,7 +792,7 @@ def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[st
     gone = withdrawal.of(db, yes)
     return {"withdrawn_at": gone.at if gone is not None else None,
             "withdrawn_by": gone.name if gone is not None else None,
-            "offer": number_of(db, yes.offer_id), "name": yes.name,
+            "offer": number_of(db, yes.offer_id), "name": yes.name, "recorded_by": people.name_by_id(db, yes.created_by),
             "agb_object_id": agb.object_id if agb is not None else None,
             "agb_valid_from": legal.valid_from_of(agb) if agb is not None else None,
             "person": {"object_id": who, "name": named.name if named else None} if who else None,
@@ -810,7 +812,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     missing = offer_problem(db, order, voucher)
     why_offer = missing or who
     latest = current(db, voucher)
-    hand = viewer is not None and policy.may(viewer, "money.payment")
+    hand = viewer is not None and policy.may(viewer, "erp")
     why_accept = (None if latest is not None and accept_problem(db, latest) is None
                   else (accept_problem(db, latest)[1] if latest is not None else "Es gibt keine Offerte."))
     why_dep = invoices.part_problem(db, order, voucher, money.DEPOSIT, today) or who

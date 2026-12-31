@@ -9,10 +9,26 @@
 > E7 «Lohn als Geldereignis» steht in `lohn.md`.
 
 ## Die Seite des Auftrags
-Eine Kachelseite (`order/order-overview`, `lib/order-sections.orderBlocks`): links der Überblick (für wen, offen, Schritte, Termin), darunter Ausgaben,
-Kosten, Gehört dazu, Kunde, Ablauf, Wiederholen; rechts «Zu tun», dann Schritte, Stücke, Schluss, Geld – die Reihenfolge nach dem Stand
-(`orderSections`), am Handy untereinander und bis auf den führenden Abschnitt zugeklappt. **Ein roter Hauptknopf**: steht er im Kopf
-(`useMainStep`), ist «Öffnen» der ersten Aufgabe schwarz.
+**Was dazukommt, steht auf der Linie. Was schiefgeht, steht daneben. Aufhalten dürfen nur Geld, Ja und Tür.**
+
+- Zuoberst das schwarze Band (`order/order-overview`): was, für wen, Menge, fertig bis, darunter der Stand in einem Satz. Dann **die Linie**
+  (`order/order-line`, Bausteine `flow-line`; Punkte und Sätze rein in `lib/order-line.orderLine`, Wächter `order-line.test.mjs`):
+  Offerte und Ja, Anzahlung, Stücke (solange keines da ist), die Schritte, Ware hinaus bzw. Ins Lager, Rechnung, Bezahlt. Es steht nur da, was
+  der Auftrag kennt: intern ohne Geldpunkt, ohne Stück ohne «Ware hinaus», der Mietmonat nur Rechnung und Bezahlt, eine Bestellung der Website mit
+  «Bezahlt» zuerst. **Nur Ansicht**: was geht und was hält, sagt der Server. Was jetzt dran ist, steht in `MoneyOut.turn` (`order_next.turn`,
+  dieselbe Quelle wie die Aufgaben: Offerte, Zusage, Anzahlung, Stücke, Rechnung, Zahlung, Rückzahlung, Storno); `next` nennt nur die nächste
+  Stufe, auch wenn sie noch wartet. Dieser Punkt ist «jetzt», ein Haken steht nur bei einer Tatsache, und ist der Auftrag abgeschlossen, bleibt
+  höchstens zu viel Bezahltes offen (`holds` prüft es an jedem Fall des Wächters). Der Satz im Band springt zu seinem Punkt.
+- Je Punkt ein Zeichen, der Name, eine Tatsache. Ein Tipp öffnet ihn an Ort und Stelle; offen ist beim Laden, was jetzt dran ist (rotes Zeichen). Eine
+  Aufgabe ist am geschlossenen Punkt ein roter Punkt, «Nehmen» steht darin. Wer etwas eingibt, dem bleibt der Punkt offen, auch wenn inzwischen ein anderer dran ist. Das **Schloss** steht unter dem Punkt, der aufhält.
+- **Daneben**, mit Grund und Name: Nacharbeit, Ausschuss, gesperrt, nicht entschiedenes Material, allein geprüft, nicht nötig, weggelassen, anders gemacht, «Hinaus mit Grund»
+  (Schluss: Abweichung mit `unchecked`; von Hand umgelagert, solange es im Auftrag war: `StepsOut.outs`), Mahnung, Gutschrift, Rückzahlung, Storno
+  (`cancelled_reason`, `cancelled_by`). Bernstein, solange etwas zu tun ist, sonst grau.
+- Die Aufgaben springen an ihren Punkt (`step:<n>`, `schluss`, `stuecke`, `geld` = der Punkt mit «Als Nächstes»). **Ein roter Hauptknopf** im
+  Kopf steht nur da, wenn das Geld jetzt dran ist, mit genau der Handlung des offenen Punkts (`Line.act`, `headAct`). War jemand schneller,
+  während ein Formular offen stand, geht es zu und eine Meldung sagt, wer es erfasst hat (`overtaken`).
+- Darunter zugeklappt, je eine Zeile mit Stand: Stücke, Ausgaben, Kosten, Gehört dazu, Kunde, Wiederholen, Stammdaten, Verlauf; «Geld» nur ohne
+  Geldpunkt.
 
 **Gefunden** wird ein Auftrag über Nummer, Titel und seine Person: Name, Firma, Ort, Telefon (`orders.listing` mit
 `people.matching`, siehe ‹CRM›), im Feed, in jedem Referenzfeld und von der KI (`record_labels.numbers`) gleich. An der Person und
@@ -94,13 +110,26 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   `outbox`, genau einmal, in ihrer Sprache, ohne Link und ohne Papier): Nummer der Offerte, Name, Tag und Uhrzeit, «Stimmt das
   nicht, melden Sie sich». Ohne E-Mail keine Mail; scheitert sie, gilt die Zusage (Meldung). «Zusage erfassen» von Hand sendet keine.
 - **Links, die für die Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu.
+- **Zweimal gesendet zählt nicht doppelt**: ein Auftrag mit denselben Angaben, den dieselbe Person eben (10 Minuten) angelegt
+  hat (`orders.create_by_hand`), und dieselbe Anzahlungs- oder Teilrechnung (Art, Betrag, höchstens sieben Tage her, nicht ganz
+  gutgeschrieben; `invoices.part_twin_question`, auch über die Mail) fragen nach wie eine Zahlung: 409 `ask`, `sure`,
+  «Trotzdem anlegen» bzw. «Trotzdem stellen» oder «Trotzdem senden».
 - **Eine Zahlung von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung
   schon erfasst sein könnte (`maybe`). Von Hand fragt sie ebenso: derselbe Betrag am selben Beleg innert 7 Tagen ist 409 `ask`
   am Feld `sure` (`payments.twin_question`), «Trotzdem buchen» bucht; eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
 - **Eine Vorauszahlung in EUR mit Schweizer MWST** rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht
   im Ereignis; ohne Steuer gilt der Bankkurs.
 - **Eine Einfuhr** wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar
-  (`booking_no`, Migration 246); eine Lieferantenrechnung nicht.
+  (`booking_no`, Migration 246).
+- **Eine falsch gebuchte Lieferantenrechnung** ebenso (Lieferant, Betrag, Steuersatz, Währung; Migration 299): bezahlt oder
+  ausgebucht nennt der Satz, was zuerst gegenzubuchen ist (`payments._bill_paid`; eine Zahlung ohne Angabe zeigt auf die Rechnung,
+  wenn nur eine offen ist, `expenses.only_open`). Danach wartet dasselbe Papier wieder. Ihre Positionen zählen nirgends mehr
+  (`expenses.priced_lines`). Die Gegenbuchung einer Rechnung oder Einfuhr trägt den Tag ihres Belegs (`payments._offset`): ist
+  sein Monat offen, stehen Gegenbuchung und neue Buchung darin, sonst beide im nächsten offenen – Vorsteuer, Bezugsteuer und
+  Kosten zählen nie zweimal (zu ist, was `periods.closed_until` sagt, auch durch die MWST-Freigabe). Wurde nach der Rechnung eine
+  Überzahlung behalten, ist zuerst diese gegenzubuchen (`payments._kept`). Neu gebucht
+  folgen die Stücke der Zeile mit gleichem Text und gleicher Einheit (`pieces.follow_lines`), sonst wird die Belegzeile am Stück
+  gewählt. Ist das Papier selbst falsch, kommt eine Gutschrift des Lieferanten.
 - **Die Sperre an einem sicherheitsrelevanten Stück** hebt eine zweite Person auf (`domain/piece.release_problem` ↔
   `assert_release`, `services/piece_release`; Fähigkeit des Schritts oder Admin, bei einer Sperre von Hand jedes
   andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
@@ -158,7 +187,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   samt Fotos an den Auftrag, **je Anfrage genau einer** (Sperre `locks.INQUIRY`).
 - **Hat die Partei keine E-Mail**, sagt der Server keinen Mailtext (`MoneyOut.mail` und `receipt_mail` leer): dann ist «Ohne Mail stellen»
   der eine schwarze Knopf, die Seite des Papiers bietet nur «Von Hand übergeben» (`unsent_by_mail`), und die Offerte nennt keinen Link,
-  sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Die Zusage erfasst das Büro.
+  sondern «… bis zu diesem Datum schriftlich» (`offers._after`). Ein Ja oder Nein von Hand erfasst **jedes Personal**, das es hört (wer, wie, wann, und wer es
+  erfasst hat); gestellt wird die Offerte vom Büro.
 - Auf `/dokument` heisst der Knopf «Zahlungspflichtig annehmen» (in jeder Sprache der Seite), direkt darüber steht das Total wie auf dem
   Papier.
 - Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird
@@ -229,8 +259,8 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
   Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss
   Offerte <Nr> vom <Datum>», AGB-Vorlage ab `2026-12-24` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
   Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
-  Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
-  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
+  Oberfläche an den Geldpunkten der Linie – am Punkt mit dem nächsten Schritt der Stand · «Als Nächstes» mit genau einer Handlung, der
+  Rest unter «Weitere»; ist zu viel bezahlt, stehen «Rückzahlung erfassen» und «Überzahlung behalten» nebeneinander · je Punkt seine Papiere und Zahlungen · Positionen · Summen · Bedingungen
   (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`
 
 ## E5b-1 – Währung und Kurs
@@ -329,7 +359,9 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche
   (`domain/loop.RESERVE`), nie ein gepflegtes Feld; ohne Erfahrung 30 Tage vorher (`EARLY`), nie vor dem Termin davor;
 - fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge –
-  daraus lernt das ERP die Lieferzeit;
+  daraus lernt das ERP die Lieferzeit. Offen ist bestellt minus eingegangen; was an einem Tag vom Lieferanten kam, geht an die
+  Bestellung, die es genau voll macht, sonst an die älteste (ein Rest, der nie kommt, verdirbt keine spätere Lieferzeit), gelernt wird erst vom letzten Teil; «Kommt nicht mehr» (mit Grund, im Verlauf des Artikels) nimmt den
+  Rest einer Bestellung heraus, auch einen Vertipper (`leadtime.delivery`, `supply.drop`);
 - **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit
   der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums;
 - Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;

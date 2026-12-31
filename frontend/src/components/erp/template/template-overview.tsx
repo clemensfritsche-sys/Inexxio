@@ -9,9 +9,6 @@ import type { Template } from '@/types';
 import { Card } from '@/components/erp/detail-frame';
 import { Jump } from '@/components/erp/overview-ui';
 
-/** So viele Schritte stehen in der schwarzen Kachel, der Rest ist eine Zeile. */
-const SHOWN = 6;
-
 /**
  * ►►► **Der Anfang der Seite einer Vorlage – die schwarze Kachel** (Kachelseite). ◄◄◄ Welche Fassung gilt, wie viele Schritte
  * sie hat, wie ein Auftrag nach ihr läuft. **Nur Auskunft** aus der jüngsten Fassung, nie aus dem Entwurf; wartet sie auf die
@@ -23,7 +20,6 @@ export function TemplateOverview({ template, dirty }: { template: Template; dirt
   const waiting = template.versions.find((v) => v.state === 'waiting');
   const count = template.versions.length;
   const checks = f.steps.reduce((n, s) => n + s.checks.length, 0);
-  const rest = f.steps.length - SHOWN;
   const billing = lookup(TEMPLATE_WORDS.billing, f.billing ?? '');
   return (
     <Card title="Überblick" icon={LayoutDashboard} jump dark>
@@ -36,12 +32,6 @@ export function TemplateOverview({ template, dirty }: { template: Template; dirt
       <span className="erp-lab">{joined([
         lookup(TEMPLATE_WORDS.pieces, f.start), billing && (f.billing === 'deposit' && f.percent ? `${billing} (${f.percent} %)` : billing),
         f.good && lookup(TEMPLATE_WORDS.good, f.good)])}</span>
-      {f.steps.length > 0 && (
-        <ol className="erp-steps" style={{ margin: 0 }}>
-          {f.steps.slice(0, SHOWN).map((s, i) => <li key={i}><u>{i + 1}</u><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{s.what}</span></li>)}
-          {rest > 0 && <li><u aria-hidden>…</u>{rest === 1 ? 'ein weiterer' : `${rest} weitere`}</li>}
-        </ol>
-      )}
       <div className="erp-goes is-end">
         {dirty && <Jump icon={BadgeCheck} to="freigeben" value="Entwurf" word={`${WORDS.version} ${count + 1} freigeben`} />}
         {checks > 0 ? <Jump icon={ListChecks} to="schritte" value={String(checks)} word={checks === 1 ? 'Prüfpunkt' : 'Prüfpunkte'} />

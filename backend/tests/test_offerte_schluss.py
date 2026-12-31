@@ -31,8 +31,8 @@ from app.main import app
 from app.models import (Acceptance, Document, MailLink, Message, MessageParty, MoneyEvent, MoneyLine, Offer,
                         UserProfile)
 from app.schemas.communication import MessageIn
-from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
-from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, RejectIn, ServiceIn
+from app.services import (address, communication, credits, invoices, mail_link, offers, order_next, payments, people, reminders, tasks,
                           visitor)
 from app.services import money as beleg
 from tests import invariants
@@ -321,14 +321,27 @@ def test_the_acceptance_freezes_the_lines_and_leaves_a_note(db, staff):
     assert not view["may_edit"] and not view["may_offer"]
 
 
-def test_only_office_or_admin_records_an_acceptance(db, staff, make_person):
-    """Zusage von Hand: Büro oder Admin (wie eine Zahlung). Gegenprobe: Personal ohne Büro → 403."""
-    order = _order(db, staff, before="offer")
-    offers.release(db, staff, order.object_id, None)
+def test_who_hears_the_yes_records_it(db, staff, make_person):
+    """Ein mündliches Ja oder Nein erfasst jedes Personal (Entscheid 4, 31.12.2026); wer es erfasste und über welchen
+    Betrag, bleibt sichtbar. Gegenprobe: eine Kundin → 403; stellen darf die Halle weiterhin nicht."""
+    hall, order = make_person("employee"), _order(db, staff, before="offer")
     with pytest.raises(Forbidden):
-        _accept(db, make_person("employee"), order)
-    office = make_person("employee", competences=[comp.BUERO])
-    assert _accept(db, office, order).created_by == office.id
+        offers.release(db, hall, order.object_id, None)
+    offers.release(db, staff, order.object_id, None)
+    seen = beleg.view(db, order.object_id, hall)
+    assert seen["may_accept"] and seen["may_reject"] and not seen["may_offer"]
+    with pytest.raises(Forbidden):
+        _accept(db, make_person("user"), order)
+    assert _accept(db, hall, order).created_by == hall.id
+    yes = beleg.view(db, order.object_id, hall)["acceptance"]
+    assert yes["recorded_by"] == people.name(hall) and yes["name"] == "Hans Muster" and yes["at"]
+    note = db.query(Message).filter(Message.sender_object_id == hall.object_id).one()
+    assert "Hans Muster (am Telefon)" in note.body and "CHF" in note.body
+
+    other = _order(db, staff, before="offer")
+    offers.release(db, staff, other.object_id, None)
+    offers.reject_by_hand(db, hall, other.object_id, RejectIn(name="Hans Muster", via="phone"))
+    assert beleg.view(db, other.object_id, hall)["offers"][0]["rejection"]["recorded_by"] == people.name(hall)
 
 
 # ---------------------------------------------------------------------------
@@ -359,13 +372,16 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     ihre Zahlung (Satz mit Betrag und Nummer); bezahlt → offen. Die Anzahlung kommt erst nach der Zusage."""
     order = _order(db, staff, before="deposit", percent=30)
     v = _voucher(db, order)
+    turn = lambda: beleg.view(db, order.object_id, staff)["turn"]              # noqa: E731 – was jetzt dran ist
+    assert turn() == "offer"
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
     assert "nach der Zusage" in e.value.detail
     offers.release(db, staff, order.object_id, None)
+    assert turn() == "accept"
     _accept(db, staff, order)
     assert "noch nicht gestellt" in offers.order_lock(db, order)
-    assert beleg.view(db, order.object_id, staff)["next"] == "deposit"
+    assert beleg.view(db, order.object_id, staff)["next"] == "deposit" and turn() == "deposit"
     event, doc = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
     gross = sum(n + t for n, t in _rows(db, event).values())
     assert event.kind == "deposit" and gross == D("311.33")               # 30 % von 1037.76
@@ -374,11 +390,12 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     with pytest.raises(Invalid) as e:
         invoices.release(db, staff, order.object_id, ServiceIn())
     assert e.value.code == "gate_T2"
+    assert turn() == "pay"                    # die Rechnung wäre die nächste Stufe, dran ist die Zahlung
     _pay(db, staff, v, "300.00")
     assert "11.33" in offers.order_lock(db, order)
     _pay(db, staff, v, "11.33")
     assert offers.order_lock(db, order) is None
-    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    assert beleg.view(db, order.object_id, staff)["next"] == "invoice" and turn() == "invoice"
 
 
 def test_t2_free_work_never_waits_for_a_deposit(db, staff):
@@ -988,7 +1005,7 @@ def test_a_final_invoice_over_zero_has_its_paper(db, staff):
     v = _voucher(db, order)
     while invoices.billable(db, v) > 0:
         invoices.part_release(db, staff, order.object_id, "partial",
-                              PartIn(amount=str(min(D("0.05"), invoices.billable(db, v)))))
+                              PartIn(amount=str(min(D("0.05"), invoices.billable(db, v))), sure=True))
     for e in beleg.billed(db, v):
         assert all(n >= 0 and t >= 0 for n, t in _rows(db, e).values())
     event, doc = invoices.release(db, staff, order.object_id, ServiceIn())

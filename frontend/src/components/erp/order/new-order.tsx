@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardList, Globe, LayoutDashboard, Receipt } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useAction, fieldsOf } from '@/lib/use-action';
+import { ASKED, useAction, fieldsOf } from '@/lib/use-action';
 import { dayInText, NOTHING } from '@/lib/when';
 import { qk } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, HeaderAction, TileRow, TileStack, TILES_PANE } from '@/components/erp/detail-frame';
-import { Label, Segmented } from '@/components/erp/controls';
+import { AnywayButton, Label, Segmented } from '@/components/erp/controls';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DayField, Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -110,10 +110,10 @@ export function NewOrder({ initial, proposal, onSaved }: {
     ...(!known || from ? ['device', 'removals'] : []),
     // Der Auftrag läuft immer nach der jüngsten Fassung.
     ...(!known || last?.version_nr === `${template}-${initial?.version}` ? ['version'] : [])]);
-  const create = () => run(async () => {
+  const create = (sure = false) => run(async () => {
     if (!template || !party) return;
     setRefused({});
-    onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null,
+    onSaved(await api.createOrder({ sure, template, party, title: title.trim() || null, due: due || null,
       ...(business ? { business: business === 'true' } : {}), not_before: notBefore || null, belongs_to: belongs, company,
       ...(lines.length ? { lines: linesOut(lines) as OrderLines, currency } : {}),
       ...(makes ? { article, count: Number(count) } : {}), ...(takes && piece ? { piece } : {}),
@@ -129,6 +129,9 @@ export function NewOrder({ initial, proposal, onSaved }: {
       <div style={TILES_PANE}>
         <DetailBody tiles>
           {error && <ErrorText msg={error} />}
+          {refused[ASKED] && (
+            <div><AnywayButton label="Trotzdem anlegen" busy={busy} onClick={() => void create(true)} /></div>
+          )}
           <ProposalLeft items={lost} missing={missing} />
           {deadline && <Quiet>Für die Frist aus dem Dokument <IdentText text={formatObjectId(deadline)} /> – solange der Auftrag läuft, ruht sie.</Quiet>}
           <TileRow cols="5-7">

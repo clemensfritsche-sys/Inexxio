@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ElementType, ReactNode } from 'react';
 import { type LucideIcon } from 'lucide-react';
+import { jumpTo } from '@/lib/jump';
 import { useDialog } from '@/lib/use-dialog';
 import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { SEP } from '@/lib/words';
@@ -204,4 +205,12 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
       </div>
     </div>
   );
+}
+
+/** **«Trotzdem …»** – steht neben der Handlung, sobald der Server nachfragt, ob es dasselbe noch einmal ist (`ASKED`). Steht die Frage ausser
+ * Sicht (am Handy oben, gedrückt wurde im Kopf), kommt sie ins Bild, mit dem Satz darüber. */
+export function AnywayButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => { jumpTo(ref.current, 'center'); }, []);
+  return <button ref={ref} type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onClick}>{label}</button>;
 }

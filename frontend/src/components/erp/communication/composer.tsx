@@ -15,7 +15,8 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import { MailSign } from '@/components/erp/communication/sign';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
-import { errorText, useAction } from '@/lib/use-action';
+import { ASKED, errorText, refusalOf, useAction } from '@/lib/use-action';
+import { AnywayButton } from '@/components/erp/controls';
 import { MAIL_OFFERED, PAPER_WORDS, paperBody, staysHome, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
@@ -653,6 +654,8 @@ export function Composer({ person, record = false, me, channels, target = null, 
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { round.current += 1; setPrior(null); setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
+  /** Der Server fragt, ob das Papier schon gestellt ist (409 `ask`) – «Trotzdem senden» antwortet. */
+  const [asked, setAsked] = useState(false);
   const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
       await api.createMessage(payload, handgriff);
@@ -664,7 +667,7 @@ export function Composer({ person, record = false, me, channels, target = null, 
       if (now.current.body.trim()) {
         notify(`Nachricht «${payload.subject ?? ''}» wurde NICHT gespeichert (${errorText(e, 'Unbekannter Fehler')}). `
           + `Text: ${payload.body}`, Date.now(), { sticky: true });
-      } else restore(draft);
+      } else { restore(draft); setAsked(refusalOf(e, '')?.field === ASKED); }
     });
     return ok ?? false;
   };
@@ -708,7 +711,7 @@ export function Composer({ person, record = false, me, channels, target = null, 
   }, [held]);
 
   /** Was hinausginge – dieselbe Nutzlast für «Senden» und «Vorschau». */
-  const payloadOf = (key: string): MessageIn => {
+  const payloadOf = (key: string, sure = false): MessageIn => {
     // Ein Anruf hat genau zwei: mich und diese Person (die Richtung tauscht der Server).
     const [toP, ccP, bccP] = mode === 'phone' ? [[person], [], []]
       : kind !== 'mail' ? [to, [], []] : [to, cc, bcc];
@@ -727,15 +730,16 @@ export function Composer({ person, record = false, me, channels, target = null, 
       answers: reply?.id ?? null,
       ...(carries ? {
         documents: documents.map((d) => d.object_id),
-        invoice: invoice ? { order: invoice.order.object_id, ...paperBody(invoice) } : null,
+        invoice: invoice ? { order: invoice.order.object_id, ...paperBody(invoice), sure } : null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };
   };
-  const send = async () => {
+  const send = async (sure = false) => {
     if (!channel || problem) return;
     flush();
-    const payload = payloadOf(channel.key);
+    const payload = payloadOf(channel.key, sure);
+    setAsked(false);
     // ►►► Jede Nachricht wartet drei Sekunden – Mail, Anruf, Intern; «Rückgängig» holt
     // sie genau so zurück. Eine Regel für alle Wege. ◄◄◄
     const kept = draft;
@@ -893,6 +897,9 @@ export function Composer({ person, record = false, me, channels, target = null, 
           {meta.newsletter.footer} <span style={{ textDecoration: 'underline' }}>{meta.newsletter.unsubscribe}</span></p>
       )}
       {(error || writer.error) && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, margin: '0 0 8px' }}>{error || writer.error}</p>}
+      {asked && error && invoice && (
+        <div style={{ margin: '0 0 8px' }}><AnywayButton label="Trotzdem senden" busy={busy || !!problem} onClick={() => void send(true)} /></div>
+      )}
       <div className="erp-compose-acts" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" aria-label={mode === 'internal' ? 'Erinnerung' : 'Später'}
           data-tip={mode === 'internal' ? 'Erinnerung' : 'Später senden'}
@@ -969,7 +976,7 @@ async function paperPreview(i: InvoiceDraft): Promise<string[]> {
   if (paper === 'cancel' && cancel) return ((await api.cancelPreview(nr, cancel)).papers ?? []).map((p) => p.html);
   if (paper === 'replace' && replace) return (await api.replacePreview(nr, replace)).papers.map((p) => p.html);
   const one = paper === 'offer' ? api.offerPreview(nr, { valid_until })
-    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to, reference })
+    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to, reference, sure: false })
       : paper === 'credit' && credit ? api.creditPreview(nr, credit)
         : paper === 'reminder' && reminder ? api.reminderPreview(nr, reminder)
           : api.invoicePreview(nr, { service_from, service_to, reference });

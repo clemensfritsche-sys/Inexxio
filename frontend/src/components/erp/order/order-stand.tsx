@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, CircleCheck, Clock, HandCoins } from 'lucide-react';
+import { CircleCheck, Clock, HandCoins } from 'lucide-react';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
@@ -8,14 +8,11 @@ import { MONEY_STATES, lookup } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { StatusBadge } from '@/components/erp/fields';
 import { Amount } from '@/components/erp/ui/ledger';
-import { needsOffer } from './order-offer';
 import type { OrderMoney as Money } from '@/types';
 
 /**
- * ►►► **Der Stand zuoberst im Abschnitt «Geld»** (E5 Runde 2, C1). ◄◄◄ Eine Zeile Geld – «Offen CHF … von …»,
- * bezahlt, fällig seit – und darunter die Stufen, die die Verrechnung der Fassung kennt: Offerte → Zusage →
- * Rechnung → Bezahlt (ohne Offerte nur Rechnung → Bezahlt, «Keine Rechnung» ohne Leiste). Alles vom Server
- * (`state`, `stage`, `acceptance`, `invoices`) – hier wird nur gezeigt, keine Nummer (die steht in der Zeitlinie).
+ * ►►► **Der Stand des Geldes** ◄◄◄ – «Offen CHF … von …», bezahlt, fällig seit. Steht am Punkt «Bezahlt» der Linie; ohne
+ * Geldpunkte (Verrechnung «Keine Rechnung») in der Kachel «Geld». Alles vom Server – hier wird nur gezeigt.
  */
 
 /** Der Zustand als Etikett: beglichen grün, sonst gelb (offen, teilweise, überzahlt – es ist etwas zu tun). */
@@ -44,17 +41,8 @@ export function moneyText(money: Money): string {
   return joined([said[0].toUpperCase() + said.slice(1), money.overdue && money.due ? `fällig seit ${day(money.due)}` : null]);
 }
 
-export function MoneyStand({ money }: { money: Money }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Balance money={money} />
-      <Stages money={money} />
-    </div>
-  );
-}
-
 /** **Die Zeile Geld**: offen von Total (bzw. das Total, solange nichts gestellt ist), bezahlt, fällig. */
-function Balance({ money }: { money: Money }) {
+export function Balance({ money }: { money: Money }) {
   const cur = money.currency;
   const open = Number(money.open);
   const stand = money.state ? stateCfg(money.state) : null;
@@ -84,47 +72,5 @@ function Balance({ money }: { money: Money }) {
           : money.due && open > 0.05 && <span>zahlbar bis {day(money.due)}</span>}
       </div>
     </div>
-  );
-}
-
-interface Step { word: string; done: boolean; now: boolean; said: string }
-
-/** Die Stufen, die die Verrechnung kennt – erledigt, laufend, später. */
-function stepsOf(money: Money): Step[] {
-  if (money.billing === 'none' && !money.invoices.length) return [];
-  const yes = money.acceptance;
-  const latest = money.offers?.find((o) => o.current);
-  const final = money.stage === 'invoiced';
-  const paid = final && (money.state === 'settled' || money.state === 'overpaid');
-  const bills = money.invoices.length;
-  const billing: Step[] = [
-    { word: 'Rechnung', done: final, now: !final && (!!yes || !needsOffer(money)),
-      said: final ? 'gestellt' : bills ? `${bills} gestellt` : 'noch keine' },
-    { word: 'Bezahlt', done: paid, now: final && !paid,
-      said: paid ? lookup(MONEY_STATES, money.state ?? '') ?? '' : money.state === 'partial' ? 'teilweise' : '' },
-  ];
-  if (!needsOffer(money) && !money.offers?.length && !yes) return billing;
-  return [
-    { word: 'Offerte', done: !!latest && money.stage !== 'draft', now: money.stage === 'draft',
-      said: latest?.state === 'open' ? `gilt bis ${day(latest.valid_until)}` : latest ? 'gestellt' : 'noch keine' },
-    { word: 'Zusage', done: !!yes, now: money.stage === 'offered', said: yes ? yes.name : 'ausstehend' },
-    ...billing,
-  ];
-}
-
-/** **Die Stufenleiste** – erledigt mit Haken, die laufende im leisen Akzent, darunter ein kurzes Wort. */
-function Stages({ money }: { money: Money }) {
-  const steps = stepsOf(money);
-  if (!steps.length || money.cancelled) return null;
-  return (
-    <ol className="erp-stages" aria-label="Stufen" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-      {steps.map((s) => (
-        <li key={s.word} data-done={s.done || undefined} data-now={(!s.done && s.now) || undefined}>
-          <span className="erp-stage-mark" aria-hidden>{s.done ? <Check size={12} strokeWidth={3} /> : null}</span>
-          <span className="erp-stage-word">{s.word}</span>
-          {s.said && <span className="erp-stage-said ix-tnum">{s.said}</span>}
-        </li>
-      ))}
-    </ol>
   );
 }

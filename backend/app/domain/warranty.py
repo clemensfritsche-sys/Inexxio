@@ -7,6 +7,7 @@ Zwei verschiedene Dinge, nie verwechselt, nie das kleinere statt des grösseren:
   371. Gegenüber Konsumenten nicht unter 2 Jahre, gebraucht nicht unter 1 Jahr (OR 210 Abs. 4, beim Werkvertrag über
   OR 371 Abs. 3); gegenüber Firmen per AGB verkürzbar (bei uns 12 Monate) – aber nur, wenn die AGB Teil des Vertrags
   sind, sonst gelten die 2 Jahre des Gesetzes. Privatkunden in DE und AT: dieselbe Mindestfrist.
+- **Eine Reparatur deckt nur ihre Arbeit** – das Gerät zählt weiter ab seiner Lieferung (``services/finish.cover``).
 - **Garantie** – unser freiwilliges Versprechen **zusätzlich** zur Gewährleistung (AGB Ziffer 11): die Dauer am Artikel
   (``articles.warranty_months``), später verlängert durch eine verkaufte Garantieverlängerung (mit Stück und Auftrag,
   E9/E10). Eine kürzere Garantie ersetzt nie die Gewährleistung – darum keine Warnung.

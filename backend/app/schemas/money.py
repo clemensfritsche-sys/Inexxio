@@ -189,6 +189,9 @@ class PartIn(ServiceIn):
     amount: Optional[str] = Field(None, max_length=20, description=(
         "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. "
         "Anzahlung und Teilrechnungen zusammen höchstens das Total."))
+    sure: bool = Field(False, description=(
+        "Ja, wenn die Rückfrage (409 `ask`: dieselbe Anzahlungs- oder Teilrechnung ist in diesen Tagen schon gestellt) "
+        "beantwortet ist und es wirklich eine weitere ist."))
 
 
 _MODES = ", ".join(f"'{k}' ({w})" for k, w in _m.CREDIT_MODES.items())
@@ -632,6 +635,9 @@ class LineOut(BaseModel):
     claim_piece: Optional[int] = Field(None, description="Garantiefall (E13): das gelieferte Stück, das die Position "
                                        "deckt.")
     article: Optional[NamedRef] = Field(None, description="Der Artikel, der verkauft wird.")
+    short: Optional[str] = Field(None, description=(
+        "Nur, wenn alles abgeschlossen ist, ich Rechnungen stellen darf und die Position mehr zählt, als gut geliefert ist: die gelieferte Menge («18 Stk»; «0 Stk» nur, wenn sonst etwas zu verrechnen bleibt: dann fällt sie weg). "
+        "Dann hält die Schlussrechnung an, bis nachgeliefert oder «Nur Geliefertes verrechnen» gewählt ist."))
     pieces: list[int] = Field(default_factory=list, description="Die Stücke auf dieser Position (E13, S3) – ihre "
                               "Nummern.")
 
@@ -735,6 +741,7 @@ class IssuedOut(BaseModel):
 class RejectionOut(BaseModel):
     """Die Ablehnung einer Offerte (D5)."""
     name: str
+    recorded_by: Optional[str] = Field(None, description="Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.")
     via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
     reason: Optional[str] = Field(None, description=f"Der Grund als Schlüssel: {_REASONS}; leer = keiner genannt. "
@@ -765,6 +772,7 @@ class AcceptanceOut(BaseModel):
     """Die Zusage – genau eine je Beleg."""
     offer: str = Field(description="Die Nummer der angenommenen Offerte.")
     name: str
+    recorded_by: Optional[str] = Field(None, description="Wer es im ERP erfasst hat (Name) – leer: es kam über den Link.")
     person: Optional[PartyOut] = None
     via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
@@ -869,6 +877,8 @@ class MoneyOut(BaseModel):
                                               "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
     cancelled: bool = Field(False, description="Der Auftrag ist storniert.")
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
+    cancelled_reason: Optional[str] = Field(None, description="Der Grund des Stornos (intern).")
+    cancelled_by: Optional[str] = Field(None, description="Wer storniert hat (Name).")
     may_cancel: bool = False
     cancel_why: Optional[str] = Field(None, description="Warum «Auftrag stornieren» nicht geht.")
     cancel_credits: int = Field(0, description="Wie viele Gutschriften ein Storno stellt; 0 = ohne "
@@ -915,6 +925,10 @@ class MoneyOut(BaseModel):
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
                                 "'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.")
+    turn: Optional[str] = Field(None, description="Was am Geld oder an den Stücken JETZT dran ist: 'offer' · 'accept' · "
+                                "'deposit' · 'invoice' · 'cancel' · 'pieces' (anlegen oder greifen, am stornierten Auftrag "
+                                "loslassen) · 'pay' (eine gestellte Rechnung ist offen) · 'refund' (zu viel bezahlt); "
+                                "leer = der Ablauf ist dran, oder nichts.")
     waits: Optional[str] = Field(None, description="Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem "
                                  "1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.")
     expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "

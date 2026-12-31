@@ -18,7 +18,9 @@ from . import finish, steps
 
 def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
     """►► **Je Auftrag (``orders.id``) sein Zustand** – ``None``: er läuft. ◄◄ Fertig ist er, wenn jeder Schritt fertig
-    und jedes Stück abgeschlossen ist (R41); ohne Schritte und Stücke, sobald seine Schlussrechnung gestellt ist."""
+    und jedes Stück abgeschlossen ist (R41) und, wo verrechnet wird, keine Position mehr zählt, als gut geliefert ist
+    (``finish.short_many``: dieselbe Lücke, die die Schlussrechnung anhält); ohne Schritte und Stücke, sobald seine Schlussrechnung gestellt ist; ebenso,
+    wenn sein einziges Stück Ausschuss war (``finish.spent``)."""
     from . import payments
     orders = list(orders)
     ids = [o.id for o in orders]
@@ -35,6 +37,8 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
     owing = ({r["voucher"]: Decimal(r["open"]) for r in payments._open_rows(
         db, voucher=vids[0] if len(vids) == 1 else None)} if final else {})
     yes = _agreed(db, orders)
+    short = finish.short_many(db, [v for o in orders if (v := mine[o.id]) is not None and v.id not in final | gone
+                                   and ended[o.id] and tpl.billing(_content(loaded[o.id])) != tpl.NONE])
     out: dict[int, Optional[str]] = {}
     for o in orders:
         v, got = mine[o.id], loaded[o.id]
@@ -44,7 +48,8 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
             done = billed or (tpl.billing(_content(got)) == tpl.NONE and not finish.applies(finish.content_of(got)))
         else:
             # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre leer wahr.
-            done = got.begin is None and got.prog.finished and ended[o.id]
+            done = got.begin is None and got.prog.finished and ended[o.id] \
+                and not (v is not None and short.get(v.id)) or billed and finish.spent(db, got, o)
         out[o.id] = order_states.state(
             cancelled=v is not None and v.id in gone, done=done,
             agreed=o.id in yes or tpl.money_before(_content(got)) == "nothing",

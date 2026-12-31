@@ -49,7 +49,7 @@ DEVIATIONS = {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelass
 #: So lange nimmt, wer es eben tat, ohne Grund zurück (die Oberfläche zeigt 5 s «Rückgängig»; der Rest ist Netz).
 UNDO_SECONDS = 60
 #: Was einen Schritt hinter sich lässt (für die Reihe) – «wartet auf Prüfung» lässt weiterarbeiten (R34).
-_PASSED = (DONE, SKIPPED)
+PASSED = (DONE, SKIPPED)
 _HOLDING = ("check", "confirm")
 
 
@@ -127,6 +127,10 @@ class Progress:
         return [u for u in self.units if u not in self.ended
                 and self.state.get((u, n)) in ("next", "rework", "wait", "later") and not self.blocked(u)]
 
+    def needs(self, n: int) -> list[Optional[int]]:
+        """Die Einheiten, die für Schritt ``n`` noch Material brauchen – ohne die Nacharbeit: ihres ist schon darin."""
+        return [u for u in self.todo(n) if self.state.get((u, n)) != "rework"]
+
     def checking(self, n: int) -> list[Optional[int]]:
         """Die Einheiten, die an Schritt ``n`` auf die zweite Person warten (T3)."""
         return [u for u in self.units if self.state.get((u, n)) == "check"]
@@ -139,13 +143,13 @@ class Progress:
     def finished(self) -> bool:
         """R44: jede Einheit durch – jeder Schritt erledigt (und geprüft) oder «nicht nötig» – oder gesperrt (R41:
         der Schluss gilt auch für gesperrte), oder abgeschlossen (E13)."""
-        return all(u in self.ended or self.blocked(u) or all(self.state[(u, n)] in _PASSED for n in range(1, self.steps + 1))
+        return all(u in self.ended or self.blocked(u) or all(self.state[(u, n)] in PASSED for n in range(1, self.steps + 1))
                    for u in self.units)
 
     def count(self) -> tuple[int, int]:
         """Wie weit – (erledigt oder nicht nötig, alle) über Einheiten × Schritte."""
         total = len(self.units) * self.steps
-        return sum(1 for v in self.state.values() if v in _PASSED), total
+        return sum(1 for v in self.state.values() if v in PASSED), total
 
 
 def live(facts: Iterable[Fact]) -> list[Fact]:
@@ -220,9 +224,9 @@ def progress(steps: list[dict[str, Any]], pieces: list[int], facts: Iterable[Fac
         reached = waiting = False
         for n in range(1, len(steps) + 1):
             base = _base(steps[n - 1], n, u, out, drops, ok)
-            if u in out.barred and base not in _PASSED:
+            if u in out.barred and base not in PASSED:
                 out.state[(u, n)], reached = ("later" if reached else "blocked"), True
-            elif base in _PASSED or base in _HOLDING:
+            elif base in PASSED or base in _HOLDING:
                 out.state[(u, n)] = base
                 waiting = waiting or base in _HOLDING
             elif base in ("rework", "blocked"):
@@ -461,12 +465,12 @@ def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optiona
 from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
 
 
-def _second(actor: int, excluded: set[int], may: bool, done_by: str, skills: Iterable[str] = ()) -> Optional[str]:
-    named = " oder ".join(f"«{s}»" for s in skills)
-    if actor in excluded and named:
-        return gates.Problem(f"Das prüft jemand anderes mit {named} – nie, wer es {done_by}.", field="answers")
-    if actor in excluded:
-        return gates.Problem(f"Nie prüft, wer es {done_by} – das bestätigt jemand anderes.", field="answers")
+def _named(skills: Iterable[str]) -> str:
+    return " oder ".join(f"«{s}»" for s in skills)
+
+
+def _skilled_problem(may: bool, skills: Iterable[str] = ()) -> Optional[str]:
+    named = _named(skills)
     if not may and named:
         return gates.Problem(f"Die zweite Prüfung macht, wer die Fähigkeit {named} hat – oder der Admin.",
                              field="answers")
@@ -477,11 +481,18 @@ def _second(actor: int, excluded: set[int], may: bool, done_by: str, skills: Ite
 
 
 @gates.gate("T3", error=Conflict)
-def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str] = ()) -> Optional[str]:
-    """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nie, wer den Schritt an diesem Stück erledigte (in
-    irgendeinem Durchlauf), und nur, wer eine Fähigkeit des Schritts hat (Inhaber 21.12.2026) oder der Admin. ◄◄
+def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str] = (),
+                   reason: Optional[str] = None) -> Optional[str]:
+    """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nur, wer eine Fähigkeit des Schritts hat (Inhaber
+    21.12.2026) oder der Admin; wer den Schritt an diesem Stück erledigte oder mitmachte (in irgendeinem Durchlauf),
+    prüft allein nur mit ``reason`` (Inhaber 31.12.2026) – «allein geprüft» steht an der Prüfung. ◄◄
     ``actor`` und ``doers`` sind ``user_profiles.id``; ``skills`` nennt der Satz."""
-    return _second(actor, doers, may, "gemacht oder mitgemacht hat", skills)
+    why = _skilled_problem(may, skills)
+    if why is None and actor in doers and not reason:
+        named = _named(skills)
+        return gates.Problem(f"Das prüft jemand anderes{f' mit {named}' if named else ''}. Wer es gemacht oder mitgemacht hat, "
+                             "prüft allein nur mit einem Grund.", field="reason")
+    return why
 
 
 @gates.gate("T4", error=Conflict)
@@ -503,4 +514,6 @@ def skip_second_problem(actor: int, by: set[int], may: bool) -> Optional[str]:
     """►► **Tor T8 «manchmal»** (R36, R37): fallen Prüfpunkte weg («nicht nötig» an einem Schritt mit Prüfpunkten,
     ein Prüfpunkt weg), bestätigt eine zweite Person – nie, wer es wollte; mit einer Fähigkeit des Schritts oder
     Admin. ◄◄"""
-    return _second(actor, by, may, "wegfallen liess")
+    if actor in by:
+        return gates.Problem("Nie prüft, wer es wegfallen liess – das bestätigt jemand anderes.", field="answers")
+    return _skilled_problem(may)

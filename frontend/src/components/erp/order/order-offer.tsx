@@ -8,12 +8,12 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
+import { ASKED, useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
 import { PAPER_WORDS, offerBody } from '@/lib/mail-draft';
-import { Label, Segmented } from '@/components/erp/controls';
+import { AnywayButton, Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -402,17 +402,17 @@ export function PartForm({ order, money, kind, onDone }: {
   const word = PAPER_WORDS[kind];
   const { share, empty } = state;
   const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }),
-    reference: reference.trim() || null };
+    reference: reference.trim() || null, sure: false };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
   const look = async () => {
     setRefusal(null);
     const res = await run(() => api.partPreview(order.object_id, kind, body), fail);
     if (res) setPaper(res.html);
   };
-  const issue = async () => {
+  const issue = async (sure = false) => {
     setRefusal(null);
     // Die Antwort ist die Rechnung; der Abschnitt lädt nach (`feed.TOUCHES`).
-    const res = await run(() => api.issuePart(order.object_id, kind, body), fail);
+    const res = await run(() => api.issuePart(order.object_id, kind, { ...body, sure }), fail);
     if (res) { void qc.invalidateQueries({ queryKey: qk.orderMoney(order.object_id) }); onDone(); }
   };
   return (
@@ -435,6 +435,9 @@ export function PartForm({ order, money, kind, onDone }: {
           onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {refusal && !['percent', 'amount'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal?.field === ASKED && (
+        <div style={ROW}><AnywayButton label="Trotzdem stellen" busy={busy} onClick={() => void issue(true)} /></div>
+      )}
       {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}
     </div>
   );

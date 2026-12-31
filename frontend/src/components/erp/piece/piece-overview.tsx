@@ -42,7 +42,7 @@ export function PieceOverview({ piece }: { piece: Piece }) {
         {piece.mark_reason && <span className="erp-lab" style={{ overflowWrap: 'anywhere' }}>{piece.mark_reason}</span>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--fg-2)' }}>
-        {piece.state !== 'scrapped' && place && <Line word="Ort"><ObjId value={place.object_id} /> <IdentText text={place.name} /></Line>}
+        {piece.state !== 'scrapped' && piece.state !== 'void' && place && <Line word="Ort"><ObjId value={place.object_id} /> <IdentText text={place.name} /></Line>}
         {piece.order && <Line word="Auftrag"><ObjId value={piece.order.object_id} /> {piece.order.name}</Line>}
         {piece.rented && <Line word="Mietvertrag"><ObjId value={piece.rented.object_id} /> {piece.rented.name}</Line>}
         <Line word={WORDS.version}>{piece.version_nr.split('-').pop()}{piece.version_locked && `${SEP}gesperrt`}</Line>

@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
+import { ASKED, useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
 import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -23,7 +23,7 @@ import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { ASKED, HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
+import { HAND_METHODS, HOME, PayAnyway, chfInfo } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 
@@ -190,7 +190,7 @@ type Open = 'pay' | 'off' | null;
 function VoucherBody({ v, place }: { v: ExpenseVoucher; place: BillPlace }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
-  // Eine gegengebuchte Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
+  // Eine gegengebuchte Rechnung oder Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
   const moves = v.events.filter((e) => e.reverses == null
     && (e.reversed_by != null || !['supplier_invoice', 'import'].includes(e.kind)));
   return (
@@ -225,13 +225,13 @@ function VoucherBody({ v, place }: { v: ExpenseVoucher; place: BillPlace }) {
   );
 }
 
-/** Eine Rechnung oder Einfuhr des Lieferanten – an einer Einfuhr (`e`) mit «Gegenbuchen», solange es geht. */
+/** Eine Rechnung oder Einfuhr des Lieferanten – mit «Gegenbuchen» (`e`), solange nichts davon bezahlt ist. */
 function BillRow({ v, place, e, lines = [], ...row }: { v: ExpenseVoucher; place: BillPlace; e?: MoneyEvent; lines?: Position[] } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
   const [undo, setUndo] = useState(false);
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <LedgerRow {...row} actions={e && !undo ? (
-        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dieselbe Verfügung neu buchen"
+        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dasselbe Papier neu buchen"
           onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined} />
       {e && undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
       {lines.map((l) => <PositionRow key={l.line} v={v} place={place} line={l} />)}
@@ -269,6 +269,8 @@ function PositionRow({ v, place, line: l }: { v: ExpenseVoucher; place: BillPlac
 function MoveRow({ v, e }: { v: ExpenseVoucher; e: MoneyEvent }) {
   const [undo, setUndo] = useState(false);
   const struck = e.reversed_by != null;
+  // Warum etwas nicht mehr gilt, steht an der Gegenbuchung – gezeigt am Durchgestrichenen.
+  const undoing = struck ? v.events.find((x) => x.reverses === e.id) : undefined;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', opacity: struck ? 0.55 : 1 }}>
       <LedgerRow ident={<span style={{ textDecoration: struck ? 'line-through' : undefined }}>{e.word}</span>}
@@ -276,6 +278,7 @@ function MoveRow({ v, e }: { v: ExpenseVoucher; e: MoneyEvent }) {
         actions={e.can_reverse && !undo ? (
           <button type="button" className="erp-linkbtn" onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined}
         date={day(e.doc_date)} amount={<Amount value={e.gross} currency={v.currency} />} />
+      {undoing?.reason && <Quiet>Gegengebucht: {undoing.reason}</Quiet>}
       {undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
     </div>
   );

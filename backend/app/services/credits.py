@@ -32,7 +32,7 @@ from ..domain import number
 from ..domain.errors import Conflict, Invalid
 from ..domain.tongue import say
 from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
-from . import a4, fx, invoices, log, objects, periods, seller, sites
+from . import a4, fx, invoices, log, objects, people, periods, seller, sites
 from . import money as beleg
 
 #: Die Art des Papiers einer Gutschrift.
@@ -817,6 +817,8 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     return {"invoices": rows,
             "credits": [invoices.issued_out(db, c) for c in sorted(credit_events, key=lambda e: e.id)],
             "cancelled": gone is not None, "cancelled_words": beleg.cancelled_words(gone) if gone else None,
+            "cancelled_reason": gone.reason if gone else None,
+            "cancelled_by": people.name_by_id(db, gone.created_by) if gone else None,
             "may_cancel": why_cancel is None, "cancel_why": why_cancel,
             "cancel_credits": sum(1 for b in found if b.gross != 0 and b.left) if gone is None else 0,
             "fee_codes": list(fee_codes(db, order, voucher, beleg.billing(db, order))) if voucher else [],

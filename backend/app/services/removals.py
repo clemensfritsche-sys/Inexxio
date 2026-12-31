@@ -76,8 +76,9 @@ def _device(db: Session, nr: Optional[int]) -> Piece:
     found = db.query(Piece).filter(Piece.object_id == nr).one_or_none()
     if found is None:
         raise Invalid(f"Ein Stück «{objects.obj_nr(nr)}» gibt es nicht.", field="device")
-    if pieces.seen(db, found).state == "scrapped":
-        raise Invalid(f"Das Stück {objects.obj_nr(nr)} ist verschrottet.", field="device")
+    state = pieces.seen(db, found).state
+    if state in dp.GONE:
+        raise Invalid(f"Das Stück {objects.obj_nr(nr)}: {dp.STATES[state]}.", field="device")
     return found
 
 
