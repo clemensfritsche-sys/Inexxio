@@ -43,3 +43,6 @@ dazukommt (Offerte und Ja, Anzahlung, Schritte, Ware hinaus, Rechnung, Bezahlt),
 steht dort, wo etwas aufhält. Es ist eine Ansicht des Heutigen: mehrere Raten, freie Punkte und die Einkaufslinie sind nicht gebaut.
 Dazu «Ich muss warten» (U136): ein Termin mit Grund, Migration 300. Im Browser geprüft mit 16 erfundenen Aufträgen bei 1280 und 390,
 auf Seitwärts-Rollen bei 360 Pixel; ebenso die Fragen nach dem Grund aus Schritt 2 (Schluss, Umlagern, Eingang).
+Die erste Fassung rechnete den Stand selbst nach und sagte in Sonderfällen Falsches (Haken ohne Ja, Storno ohne die Überzahlung, «Zahlung
+erfassen» am falschen Punkt). Seither sagt der Server, was dran ist (`MoneyOut.turn`); Linie, Aufgaben und roter Knopf folgen ihm, und
+Invarianten halten es fest. Zweite unabhängige Prüfung mit rund 60 Aufträgen: freigegeben.

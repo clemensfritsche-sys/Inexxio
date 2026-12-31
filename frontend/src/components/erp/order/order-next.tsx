@@ -8,6 +8,7 @@ import {
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { notify } from '@/lib/notice';
 import { actFits, overtaken } from '@/lib/order-line';
+import { acting } from '@/lib/use-action';
 import { useOutside } from '@/lib/use-outside';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
@@ -128,7 +129,8 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
     const was = shown.current;
     shown.current = key ? { key, label } : null;
     if (!was || key || open?.at !== 'bar' || open.key !== was.key) return;
-    notify(overtaken(money, was.key, was.label), undefined, { tone: 'info' });
+    // Während das eigene Speichern läuft, ist die Änderung meist die eigene: kein «Schon erfasst».
+    if (!acting()) notify(overtaken(money, was.key, was.label), undefined, { tone: 'info' });
     close();
   }, [key, label, open, money, close]);
   const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);

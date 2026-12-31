@@ -265,6 +265,9 @@ test('Offerte ohne Ja: nie ein Haken – offen ist sie dran, abgelehnt nicht meh
   assert.deepEqual([at(no, 'offer').state, at(no, 'offer').fact, no.lead], ['gone', 'abgelehnt', 'step:1']);
   const again = line({ steps: { ...open, lock: 'Wartet auf die Zusage.' }, money: money({ billing: 'offer', next: 'offer', offers: [offer('rejected', { rejection: { name: 'Toni', at: DAY } })] }) });
   assert.deepEqual([at(again, 'offer').state, again.lead, at(again, 'offer').aside[0].open], ['now', 'offer', true]);
+  assert.equal(again.said, 'Neue Offerte nötig, die letzte ist abgelehnt.');
+  const late = line({ steps: { ...open, lock: 'Wartet auf die Zusage.' }, money: money({ billing: 'offer', next: 'offer', offers: [offer('expired')] }) });
+  assert.equal(late.said, 'Neue Offerte nötig, die letzte ist abgelaufen.');
 });
 
 test('das Ja der Wiederholung gilt; ein Widerruf ist sofort dran', () => {

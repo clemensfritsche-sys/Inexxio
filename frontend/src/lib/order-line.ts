@@ -409,6 +409,9 @@ function saidOf(i: LineInput, points: Point[], lead: Point | undefined, ended: b
     const n = turnIs(m, 'pieces') ? countOf(d.pieces) : 0;
     return say([m.cancelled_words || 'Storniert', due?.fact, n && `${n} Stück noch im Auftrag`].filter(Boolean).map((t) => line(String(t))).join(' '), due);
   }
+  // Die Offerte ist abgelaufen, abgelehnt oder gilt nicht mehr: es wartet niemand auf ein Ja, es braucht eine neue.
+  const dead = m.offers?.find((o) => o.current && NO_YES[o.state]);
+  if (lead?.kind === 'offer' && turnIs(m, 'offer') && dead) return say(`Neue Offerte nötig, die letzte ${dead.state === 'changed' ? 'gilt nicht mehr' : `ist ${NO_YES[dead.state]}`}.`, lead);
   if (d.lock && !ended) return say(d.lock, lead);
   if (due && (due.loud || lead?.key === due.key)) return say(line(due.fact), due);
   if (lead?.kind === 'offer' && turnIs(m, 'accept')) return say('Wartet auf die Zusage.', lead);
