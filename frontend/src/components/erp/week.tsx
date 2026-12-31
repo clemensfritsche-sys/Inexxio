@@ -82,7 +82,7 @@ function Item({ t }: { t: WeekItem }) {
     <button type="button" className="erp-now-row" onClick={() => nav?.(t.order, `step:${t.step}`)} data-tip="Den Schritt öffnen">
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
         <span className="erp-now-name" style={t.done ? { color: 'var(--fg-3)' } : undefined}>{t.what}</span>
-        <span className="erp-now-meta">{joined([t.name, who, t.done ? 'erledigt' : null])}</span>
+        <span className="erp-now-meta">{joined([t.name, t.reason && !t.done ? `wartet: ${t.reason}` : who, t.done ? 'erledigt' : null])}</span>
         {t.warnings.map((w) => (
           <span key={w} style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 12, color: 'var(--warning)' }}>
             <TriangleAlert size={12} aria-hidden /> {w}

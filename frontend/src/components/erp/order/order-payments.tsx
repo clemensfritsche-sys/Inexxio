@@ -5,11 +5,11 @@ import { Banknote, CreditCard, MailCheck, Redo2, Undo2, XCircle } from 'lucide-r
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
+import { ASKED, useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { PAYMENT_METHODS, WRITEOFF_REASONS } from '@/lib/vocab';
 import { type Choice } from '@/lib/find';
-import { Label, Segmented } from '@/components/erp/controls';
+import { AnywayButton, Label, Segmented } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DayField, Field } from '@/components/form/field';
@@ -150,12 +150,9 @@ export function chfInfo(method: string, way: 'in' | 'out'): string {
   return 'Freiwillig – leer gilt der Monatskurs.';
 }
 
-/** Das Feld der Rückfrage «vielleicht schon erfasst» (`payments.twin_question`) – beantwortet mit «Trotzdem buchen». */
-export const ASKED = 'sure';
-
 /** **«Trotzdem buchen»** – steht neben «Zahlung buchen», sobald der Server nachfragt. */
 export function PayAnyway({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return <button type="button" className="erp-actbtn" disabled={busy} onClick={onClick}>Trotzdem buchen</button>;
+  return <AnywayButton label="Trotzdem buchen" busy={busy} onClick={onClick} />;
 }
 
 /** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst, privat bezahlt ist nur eine Lieferantenrechnung. */

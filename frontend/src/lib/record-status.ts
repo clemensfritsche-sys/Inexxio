@@ -116,6 +116,7 @@ const PIECE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
   blocked: { label: PIECE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
   in_order: { label: PIECE_WORDS.state.in_order, ...TONE.pending, icon: Clock },
   scrapped: { label: PIECE_WORDS.state.scrapped, ...TONE.closed },
+  void: { label: PIECE_WORDS.state.void, ...TONE.closed },
   used: { label: PIECE_WORDS.state.used, ...TONE.closed },
   built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
   person: { label: PIECE_WORDS.state.person, ...TONE.closed },

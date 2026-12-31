@@ -776,11 +776,12 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     if kind == money.REFUND:
         return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
                 f"ihr Papier wird nie abgelöst und nie gelöscht.")
+    undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
     if kind == money.SUPPLIER_INVOICE:
-        return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie "
-                f"abgelöst und nie gelöscht; falsch Gebuchtes korrigiert eine Gutschrift des Lieferanten.")
+        return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
+                f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht. Ist das "
+                f"Papier selbst falsch, braucht es eine Gutschrift des Lieferanten.")
     if kind == money.IMPORT:
-        undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
         return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
                 f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht, zu "
                 f"einer Berichtigung des BAZG wird die neue Verfügung abgelegt und gebucht.")
@@ -1008,15 +1009,32 @@ def part_preview(db: Session, order_nr: int, kind: str, data: Any) -> dict[str, 
             "document_object_id": None, "journal_no": None}
 
 
+def part_twin_question(db: Session, p: Part) -> Optional[str]:
+    """►► **Ist das dieselbe Rechnung noch einmal?** ◄◄ – dieselbe Art mit demselben Betrag am selben Beleg, höchstens
+    ``payments.NEAR_DAYS`` her und nicht ganz gutgeschrieben: die Rückfrage, sonst ``None``. (Bauart
+    ``payments.twin_question``.)"""
+    from . import payments
+    twin = next((e for e in reversed(earlier(db, p.voucher)) if e["kind"] == p.kind and e["gross"] == p.gross
+                 and abs((p.doc_date - e["day"]).days) <= payments.NEAR_DAYS), None)
+    if twin is None:
+        return None
+    return (f"Vielleicht schon gestellt: die {twin['word']} {twin['number']} vom {clock.day(twin['day'])} über denselben "
+            "Betrag. Ist es eine weitere?")
+
+
 def part_release(db: Session, actor: Optional[UserProfile], order_nr: int, kind: str,
                  data: Any) -> tuple[MoneyEvent, Document]:
     """►►► **Anzahlungs- bzw. Teilrechnung stellen** – wie die Rechnung (``_issue``): Journalnummer,
     Periode, T13, Papier, Geldereignis ``deposit`` · ``partial`` mit den Zeilen je Satz. Geprüft (Betrag
-    ≤ Rest) wird unter der Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. ◄◄◄"""
+    ≤ Rest) wird unter der Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. **Dieselbe noch
+    einmal fragt nach** (``part_twin_question``, 409 ``ask``) – ausser mit ``sure``. ◄◄◄"""
     if actor is not None:
         policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     p = _part_draft(db, order_nr, kind, data)
+    ask = None if data.sure else part_twin_question(db, p)
+    if ask:
+        raise Conflict(ask, code="ask", field="sure")
     seller.assert_payable(sites.require_own(db, p.voucher.company_object_id), p.rest)
     return _issue(db, actor, p.order, p.voucher, kind=kind, art=money.EVENT_WORDS[kind], bill=p.bill,
                   html_of=lambda number: part_paper(db, p, number), doc_date=p.doc_date,

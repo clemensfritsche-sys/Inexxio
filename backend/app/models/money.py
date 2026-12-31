@@ -216,9 +216,10 @@ class MoneyEvent(Base, TimestampMixin):
               postgresql_where=text("pay_reference IS NOT NULL")),
         # E6-3, Befund der Prüfung: die Zahlung einer Belastung zeigt auf die Lieferantenrechnung, die sie bezahlt.
         CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
-        # Migration 246: ein Papier steht in genau einem Geldereignis; nur eine gegengebuchte Einfuhr bucht es neu.
+        # Migration 246: ein Papier steht in genau einem Geldereignis; nur nach der Gegenbuchung (Einfuhr, seit 299 auch
+        # die Lieferantenrechnung) bucht es neu.
         Index("uq_money_events_document", "document_id", "booking_no", unique=True),
-        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover', 'expenses'))", name="ck_money_events_booking_no"),
+        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('supplier_invoice', 'import', 'takeover', 'expenses'))", name="ck_money_events_booking_no"),
         Index("ix_money_events_pays", "pays_id"),
     )
 

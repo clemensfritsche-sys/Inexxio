@@ -94,6 +94,12 @@ class OrderedIn(BaseModel):
     quantity: str = Field(max_length=20, description="Die bestellte Menge in der Einheit des Artikels («10», «2.5»).")
 
 
+class OrderDropIn(BaseModel):
+    """**«Kommt nicht mehr»** – was von einem «Bestellt» noch fehlt, ist nicht mehr unterwegs."""
+
+    reason: str = Field(max_length=500, description="Warum der Rest nicht mehr kommt, etwa «nicht mehr lieferbar» oder «vertippt».")
+
+
 class MissOut(BaseModel):
     short: str = Field(description="Wie viel fehlt.")
     on: date = Field(description="Für welchen Termin.")
@@ -106,8 +112,10 @@ class MissOut(BaseModel):
 
 
 class ComingOut(BaseModel):
+    id: int = Field(description="Die Nummer dieses «Bestellt» (für «Kommt nicht mehr»).")
     day: date = Field(description="Wann bestellt.")
-    quantity: str = Field(description="Wie viel.")
+    quantity: str = Field(description="Wie viel davon noch fehlt.")
+    whole: str = Field(description="Wie viel bestellt wurde.")
     expected: date = Field(description="Wann die Ware üblicherweise da ist (ohne Erfahrung nach 30 Tagen).")
     late: bool = Field(description="Überfällig?")
 

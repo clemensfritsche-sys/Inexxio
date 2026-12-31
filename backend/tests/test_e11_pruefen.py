@@ -140,6 +140,23 @@ def test_r32_not_good_is_rework_then_the_piece_is_blocked_t4(db, staff):
     assert steps.load(db, order).prog.finished       # R41: ein gesperrtes Stück hält den Schluss nicht auf
 
 
+def test_what_is_lost_stands_at_the_order_with_reason_name_and_step(db, staff):
+    """Gesperrt und verschrottet stehen am Auftrag, am Schritt, an dem das Stück gerade war; ein zurückgenommenes Verschrotten war nie."""
+    order, (a, b, c) = _order(db, staff, flow(), count=3)
+    for p in (a, b):
+        steps.done(db, staff, order, 1, p.object_id, scanned=True, answers=[ok(0, True)])
+    pieces.scrap(db, staff, b, "Verschnitten")
+    pieces.scrap(db, staff, c, "Falsches Stück")
+    pieces.block(db, staff, a, "Riss")
+    lost = {x.piece: x for x in steps.view(db, staff, order).lost}
+    assert {k: (x.kind, x.step, x.reason) for k, x in lost.items()} == {
+        a.object_id: ("blocked", 2, "Riss"), b.object_id: ("scrapped", 2, "Verschnitten"),
+        c.object_id: ("scrapped", 1, "Falsches Stück")}
+    assert all(x.by == "Rita Beispiel" for x in lost.values())
+    pieces.restore(db, staff, c, "Vertippt")
+    assert c.object_id not in {x.piece for x in steps.view(db, staff, order).lost}
+
+
 def test_t4_counter_check_without_the_gate_nothing_is_blocked(db, staff):
     order, (a,) = _order(db, staff, flow(first_checks=({**YES, "if_bad": "block", "rework_max": None},)))
     with gates.off("T4"):
@@ -168,6 +185,38 @@ def test_r33_the_second_check_waits_and_the_next_step_waits(db, staff, welder):
     assert exc.value.code == "gate_T3"
     checking.second(db, staff, order, 1, a.object_id, [ok(0, "2.2")])
     assert _state(db, order, a, 1) == "done" and _state(db, order, a, 2) == "next"
+
+
+def test_t3_who_worked_on_it_checks_alone_only_with_a_reason(db, staff, welder, painter):
+    """Entscheid 2 (31.12.2026): allein prüfen geht mit Grund; Grund und Name stehen an der Prüfung, im Verlauf und im
+    Prüfprotokoll. Gegenproben: ein leerer Grund, jemand ohne die Fähigkeit, ein Grund ohne eigene Arbeit; die
+    zweite Person bleibt ohne Vermerk."""
+    from app.services import finish_papers, history
+    order, (a, b) = _order(db, staff, flow(first_checks=(MEASURE,)), count=2)
+    for p in (a, b):
+        steps.done(db, welder, order, 1, p.object_id, scanned=True)
+    with pytest.raises(Conflict) as exc:
+        checking.second(db, welder, order, 1, a.object_id, [ok(0, "2")], "  ")
+    assert exc.value.code == "gate_T3" and exc.value.field == "reason"
+    with pytest.raises(Conflict):
+        checking.second(db, painter, order, 1, a.object_id, [ok(0, "2")], "Niemand da")
+    with pytest.raises(Invalid) as odd:
+        checking.second(db, staff, order, 1, a.object_id, [ok(0, "2")], "Niemand da")
+    assert odd.value.field == "reason"
+    checking.second(db, welder, order, 1, a.object_id, [ok(0, "2")], "Heute niemand sonst im Betrieb")
+    checking.second(db, staff, order, 1, b.object_id, [ok(0, "2.1")])
+    assert _state(db, order, a, 1) == "done"
+    theirs, mine = steps.view(db, staff, order).answers
+    assert (mine.alone, mine.reason, theirs.alone) == (True, "Heute niemand sonst im Betrieb", False) and mine.by
+    got = steps.load(db, order)
+    said = [" ".join(t for _, t in finish_papers._protocol_blocks(db, got, p)) for p in (a, b)]
+    assert "allein geprüft, Grund: Heute niemand sonst im Betrieb" in said[0] and "allein" not in said[1]
+    seen = [c.new for e in history.page(db, order.object_id, staff).entries if e.change for r in e.change.rows
+            if r.word == "Prüfung" for c in r.changes]
+    assert "Heute niemand sonst im Betrieb" in seen
+    # Berichtigen: der Grund der Berichtigung genügt dem Tor, der Vermerk bleibt.
+    again = checking.correct(db, welder, order, theirs.id, ok(0, "2.2"), "Falsch abgelesen")
+    assert steps.view(db, staff, order).answers[0].id == again.id and steps.view(db, staff, order).answers[0].alone
 
 
 def test_t3_counter_check_without_the_gate_the_doer_checks_himself(db, staff, welder):
@@ -232,6 +281,21 @@ def test_r35_remote_only_where_allowed_and_never_on_a_safety_part(db, staff, wel
 
 
 # ── Berichtigen (R30) ───────────────────────────────────────────────────────────────────────────────
+
+def test_an_expired_gauge_measures_nothing(db, staff, monkeypatch):
+    """Dieselbe Prüfung wie beim Belegen (R18); berichtigen lässt sich, was mit ihm gemessen ist, als es noch galt."""
+    from tests.test_e12_womit import PRESS, _article, _paper
+    gauge = pieces.receive(db, staff, _article(db, staff, PRESS, "Messschieber"), pieces.Incoming(origin="found", reason="Halle 1"))[0]
+    _paper(db, gauge, DAY, "Kalibrierung")
+    order, (a, b) = _order(db, staff, flow(), count=2)
+    steps.done(db, staff, order, 1, a.object_id, scanned=True, answers=[ok(0, True, tool=gauge.object_id)])
+    monkeypatch.setattr(clock, "today", lambda: date(2027, 3, 11))
+    with pytest.raises(Invalid) as exc:
+        steps.done(db, staff, order, 1, b.object_id, scanned=True, answers=[ok(0, True, tool=gauge.object_id)])
+    assert exc.value.field == "answers" and "seit dem 10.03.2027 abgelaufen" in exc.value.detail
+    first = steps.load(db, order).answers[0]
+    checking.correct(db, staff, order, first.id, ok(0, False, tool=gauge.object_id), "Falsch abgelesen")
+
 
 def test_r30_a_correction_is_a_new_answer_with_reason(db, staff):
     order, (a,) = _order(db, staff, flow())
@@ -460,9 +524,9 @@ def test_the_view_shows_points_answers_deviations_and_the_check(db, staff, welde
     assert seen.answers[0].may_correct
     assert [d.kind for d in seen.deviations] == ["other"] and seen.deviations[0].may_bill
     assert seen.proposal is None
-    # wer den Schritt machte, prüft nicht selbst (T3) – der Grund steht an der Einheit
+    # wer den Schritt machte, prüft nur allein und mit Grund (T3) – der Satz steht an der Einheit
     mine = steps.view(db, welder, order).steps[0].units[0]
-    assert not mine.may_check and mine.check_problem
+    assert mine.may_check and mine.check_alone and mine.check_problem and not first.units[0].check_alone
 
 
 def test_the_view_offers_a_newer_version(db, staff, welder):

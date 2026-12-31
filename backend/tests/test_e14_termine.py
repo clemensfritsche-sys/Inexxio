@@ -15,6 +15,7 @@ import pytest
 from app.core import clock
 from app.domain import deadline as dd
 from app.domain import planning as dp
+from app.domain import task_order
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import StepUse, TaskFocus, TaskTake, Version
@@ -151,6 +152,96 @@ def test_past_due_is_one_task_until_the_order_ends(db, staff):  # noqa: F811
     assert planning.closed(db, order) and not _keys(db, "order-due")
 
 
+# ── «Ich muss warten» (U136) ────────────────────────────────────────────────────────────────────────
+
+def test_waiting_is_a_date_with_a_reason_and_lets_the_task_go(db, staff, worker):  # noqa: F811
+    order, made = _order(db, staff, [], count=1)
+    key = steps.key_of(order, 1)
+    tasks.take(db, worker, key)
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2), reason=" Wind ")
+    at = planning.dates_of(db, [order.id])[order.id][1]
+    assert (at.day, at.reason, at.created_by) == (DAY + timedelta(days=2), "Wind", worker.id)
+    assert db.get(TaskFocus, worker.object_id).task_key is None
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2), reason="Regen")   # ein anderer Grund ist neu
+    assert planning.dates_of(db, [order.id])[order.id][1].reason == "Regen"
+    steps.done(db, worker, order, 1, made[0].object_id, scanned=True)                      # sperrt nichts
+    assert _keys(db, key) == {}
+
+
+def test_waiting_lets_the_task_go_whoever_has_it(db, staff, worker):  # noqa: F811
+    """Sagt das Büro «wartet», läuft auch die Zeit der Person nicht weiter, die den Schritt genommen hat."""
+    order, _ = _order(db, staff, [], count=1)
+    tasks.take(db, worker, steps.key_of(order, 1))
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=2), reason="Wind")
+    assert db.get(TaskFocus, worker.object_id).task_key is None
+
+
+def test_waiting_keeps_the_planned_day_and_person(db, staff, worker, monkeypatch):  # noqa: F811
+    """Der Termin bleibt unter dem Warten: «Es geht weiter» bringt ihn zurück, und auch der Wartetag selbst."""
+    order, _ = _order(db, staff, [], count=1)
+    plan, wait = DAY + timedelta(days=5), DAY + timedelta(days=2)
+    planning.set_date(db, staff, order, 1, day=plan, people_nrs=[worker.object_id])
+
+    def ruling():
+        r = planning.dates_of(db, [order.id])[order.id].get(1)
+        return r and (r.day, list(r.people), r.reason)
+    planning.set_date(db, worker, order, 1, day=wait, reason="Wind")
+    assert ruling() == (wait, [worker.object_id], "Wind")
+    planning.set_date(db, worker, order, 1, day=None)
+    assert ruling() == (plan, [worker.object_id], None)
+    planning.set_date(db, worker, order, 1, day=wait, reason="Regen")
+    monkeypatch.setattr(clock, "today", lambda: wait)
+    assert ruling() == (plan, [worker.object_id], None)
+    monkeypatch.setattr(clock, "today", lambda: DAY)
+    planning.set_date(db, worker, order, 1, day=None)
+    planning.set_date(db, staff, order, 1, day=None)                      # ohne Warten entfernt es den Termin
+    assert ruling() is None
+
+
+def test_a_plain_date_keeps_the_task(db, staff, worker):  # noqa: F811
+    """Gegenprobe: nur «Ich muss warten» lässt los – ein Termin nicht."""
+    order, _ = _order(db, staff, [], count=1)
+    tasks.take(db, worker, steps.key_of(order, 1))
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2))
+    assert db.get(TaskFocus, worker.object_id).task_key == steps.key_of(order, 1)
+
+
+def test_waiting_needs_a_reason_and_a_later_day(db, staff):  # noqa: F811
+    order, _ = _order(db, staff, [], count=1)
+    for kw, field in [({"day": DAY + timedelta(days=1), "reason": "  "}, "reason"), ({"day": None, "reason": "Wind"}, "day"),
+                      ({"day": DAY, "reason": "Wind"}, "day"), ({"day": DAY + timedelta(days=1), "reason": "x" * 201}, "reason")]:
+        with pytest.raises(Invalid) as e:
+            planning.set_date(db, staff, order, 1, **kw)
+        assert e.value.field == field
+
+
+def test_on_its_day_the_step_is_back_on_top(db, staff, worker, monkeypatch):  # noqa: F811
+    order, _ = _order(db, staff, [], count=1)
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=1), reason="Wind")
+    key = steps.key_of(order, 1)
+    assert tasks.place_of(_keys(db, key)[key], worker.object_id).group == task_order.LATER
+    monkeypatch.setattr(clock, "today", lambda: DAY + timedelta(days=1))
+    assert tasks.place_of(_keys(db, key)[key], worker.object_id).group == task_order.TODAY
+
+
+def test_waiting_past_the_due_day_tells_the_office_at_once(db, staff):  # noqa: F811
+    order, made = _order(db, staff, [], count=1)
+    orders.update(db, order, {"due": DAY + timedelta(days=3)})
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=3), reason="Wind")
+    assert not _keys(db, "order-due")                                     # genau auf den Tag geht es noch auf
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=4))
+    assert not _keys(db, "order-due")                                     # ein Termin ohne Grund ist Planung
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=4), reason="Wind")
+    [task] = _keys(db, "order-due").values()
+    assert (task.part, task.competence) == ("termine", "Büro")
+    assert tasks.place_of(task, None).group == task_order.TODAY
+    orders.update(db, order, {"due": DAY + timedelta(days=9)})
+    assert not _keys(db, "order-due")                                     # verschoben – erledigt
+    orders.update(db, order, {"due": DAY + timedelta(days=3)})
+    steps.done(db, staff, order, 1, made[0].object_id, scanned=True)
+    assert not _keys(db, "order-due")
+
+
 def test_an_order_without_its_pieces_has_not_begun(db, staff):  # noqa: F811
     assert not planning.closed(db, make_order(db, staff, content=_flow([])))
 
@@ -190,6 +281,12 @@ def _doc(db, staff, thing, name, until, art="Police", viewers=None):  # noqa: F8
     doc.valid_until = until
     db.flush()
     return doc
+
+
+def _set_lead(db, staff, doc, **body):  # noqa: F811
+    from app.routers.documents import set_valid_until
+    from app.schemas.finish import ValidUntilIn
+    set_valid_until(doc.object_id, ValidUntilIn(**body), db, staff)
 
 
 def _open(db, staff, thing):  # noqa: F811
@@ -292,6 +389,26 @@ def test_the_migration_keeps_only_the_long_gone_quiet(db, staff, monkeypatch):  
     said = db.query(Log).filter(Log.event == deadlines.EVENT, Log.object_id.in_([one.object_id, two.object_id])).all()
     assert [(e.object_id, e.payload["document"], e.payload["by"]) for e in said] == [(one.object_id, gone.object_id, new.object_id)]
     assert _open(db, staff, one) == [soon.object_id, new.object_id] and _open(db, staff, two) == [gone.object_id]
+
+
+def test_the_lead_stands_at_the_paper(db, staff, bar):  # noqa: F811
+    """90 Tage an der Police einer Firma; leer sind es 30. Am Stück geht das Papier dem Artikel vor, und ein feststehendes
+    Datum (Prüfprotokoll des ERP) hält den Vorlauf nicht fest."""
+    firm = new_firm(db, "Versicherer")
+    doc = _doc(db, staff, firm, "Haftpflicht", DAY + timedelta(days=80))
+    assert not _keys(db, "deadline")
+    _set_lead(db, staff, doc, lead_days=90)
+    assert _keys(db, "deadline") and doc.valid_until == DAY + timedelta(days=80)
+    assert deadlines.view(db, staff, firm.object_id)[0]["since"] == DAY - timedelta(days=10)
+    _set_lead(db, staff, doc, valid_until=DAY + timedelta(days=85))
+    assert doc.lead_days == 90
+    _set_lead(db, staff, doc, lead_days=None)
+    assert not _keys(db, "deadline")
+    articles.update(db, bar[0], {"deadline_lead_days": 45})
+    proof = _proof(db, staff, bar[1], DAY + timedelta(days=40))
+    proof.facts = {"valid_until": "2027-04-19"}
+    _set_lead(db, staff, proof, lead_days=10)
+    assert not _keys(db, "deadline")
 
 
 def test_a_deadline_becomes_a_task_rests_while_an_order_runs_and_comes_back(db, staff, bar):  # noqa: F811

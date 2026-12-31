@@ -105,7 +105,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until,
+        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until, lead_days=doc.lead_days,
         valid_until_problem=docs.validity_problem(doc), **_unsent(db, doc),
         may_translate=translating.translate_problem(doc) is None, confidential=bool(access.closed(db, [doc])),
     )
@@ -414,9 +414,13 @@ def hand_over(object_id: int, db: Session = DB, user: UserProfile = Depends(requ
 @router.post("/{object_id}/valid-until", response_model=DocumentDetail)
 def set_valid_until(object_id: int, data: ValidUntilIn, db: Session = DB,
                     user: UserProfile = Depends(require_employee)):
-    """**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende."""
+    """**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende. Dazu, wie viele Tage
+    vorher daran erinnert wird (``lead_days``); was nicht genannt ist, bleibt."""
     doc = docs.readable(db, object_id, user)
-    docs.set_valid_until(db, doc, data.valid_until)
+    if "lead_days" in data.model_fields_set:
+        docs.set_lead(db, doc, data.lead_days)
+    if "valid_until" in data.model_fields_set or "lead_days" not in data.model_fields_set:
+        docs.set_valid_until(db, doc, data.valid_until)
     return detail(db, doc, user)
 
 

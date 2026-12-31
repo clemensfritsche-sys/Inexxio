@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..domain import piece as dp
 from ..domain.errors import Conflict, Invalid
 from ..models import Piece, PieceOwner, UserProfile
 from . import objects, sites
@@ -82,7 +83,8 @@ def problem(db: Session, found: Piece) -> Optional[str]:
     from . import pieces
     if found.origin == "customer" or not pieces.ours(db, [found])[found.id]:
         return "Das Stück gehört schon einem Kunden."
-    if pieces._root(db, found).voucher_line_id is not None:
+    line = pieces._root(db, found).voucher_line_id
+    if line is not None and pieces.bill_live(db, pieces.line_place(db, line)[0]):
         return "Das Stück ist über eine Lieferantenrechnung gekauft: Es gehört uns."
     return None
 
@@ -91,7 +93,7 @@ def gone(db: Session, found: Piece) -> bool:
     """Verkauft oder verschrottet: dann lässt sich nur noch sagen, wem es **vorher** gehörte."""
     from . import pieces
     return (not pieces.ours(db, [found], sale=True)[found.id]
-            or pieces._latest_marks(db, [found.id]).get(found.id) == "scrapped")
+            or pieces._latest_marks(db, [found.id]).get(found.id) in dp.GONE)
 
 
 def _allowed(db: Session, found: Piece, owner: Optional[int], since: date) -> None:

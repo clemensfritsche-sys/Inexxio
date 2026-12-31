@@ -19,7 +19,7 @@ from . import handgriff as hg
 from . import record_labels
 
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
-WORDS = {"currency": "Währung", "asset_class": "Klasse",
+WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
     "bcc": "Bcc", "belongs_to": "Gehört zu", "inquiry": "Aus der Anfrage", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
@@ -31,7 +31,7 @@ WORDS = {"currency": "Währung", "asset_class": "Klasse",
     "price": "Preis", "quantity": "Menge", "reason": "Grund", "reference": "Ihre Referenz", "refs": "Hängt an", "removals": "Ausbau",
     "role": "Rolle", "street1": "Strasse", "street2": "Zusatz", "subject": "Betreff", "sure": "Rückfrage bestätigt", "tax_code": "MWST",
     "template": "Vorlage", "text": "Bezeichnung", "to": "An", "uid_number": "UID", "unit": "Einheit",
-    "until": "Bis und mit", "valid_until": "Gültig bis",
+    "until": "Bis und mit", "valid_until": "Gültig bis", "lead_days": "Erinnern, Tage vorher",
     "version": "Fassung", "viewers": "Nur sichtbar für", "zip": "PLZ",
     "email": "E-Mail", "facts": "Angaben", "replaces": "Löst ab", "translates": "Übersetzt", "signers": "Unterschreiben",
     "machine": "Maschine", "key": "Schlüssel", "monthly_wage": "Monatslohn brutto",

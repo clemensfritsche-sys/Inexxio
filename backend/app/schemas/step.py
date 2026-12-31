@@ -6,6 +6,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from .common import BY_HUMAN
+
 _NR = "9-stellige Objektnummer"
 
 
@@ -34,6 +36,9 @@ class UseIn(BaseModel):
     pieces: list[int] = Field([], max_length=20, description=(
         f"{_NR}n der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) "
         "bzw. genau eines, das belegt wird (Betriebsmittel)."))
+    quantity: Optional[str] = Field(None, max_length=20, description=(
+        "Nur bei Nacharbeit: wie viel Material zusätzlich gebraucht wurde, in der Einheit des Artikels. Sonst leer – beim "
+        "ersten Mal steht die Menge in der Vorlage, und bei Nacharbeit ist sie schon verbaut."))
     scanned: bool = Field(False, description="Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).")
     reason: Optional[str] = Field(None, max_length=2000, description=(
         "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
@@ -42,7 +47,7 @@ class UseIn(BaseModel):
 class DoneIn(BaseModel):
     """«‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück)."""
     uses: list[UseIn] = Field([], max_length=20, description=(
-        "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest "
+        "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht, bei Nacharbeit nur ein Betriebsmittel. Reicht der Rest "
         "nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»)."))
     answers: list[AnswerIn] = Field([], max_length=20, description=(
         "Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31)."))
@@ -53,6 +58,9 @@ class DoneIn(BaseModel):
         "«einzeln» oder «Los» einen Grund."))
     reason: Optional[str] = Field(None, max_length=2000, description=(
         "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
+    risk: Optional[str] = Field(None, max_length=500, json_schema_extra=BY_HUMAN, description=(
+        "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem "
+        "Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es."))
 
 
 class SkipIn(BaseModel):
@@ -68,11 +76,14 @@ class UndoIn(BaseModel):
 
 
 class CheckIn(BaseModel):
-    """Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat."""
+    """Die zweite Prüfung an einem Stück (T3) – wer den Schritt dort gemacht hat, nur mit Grund."""
     piece: Optional[int] = Field(None, description=(
         f"{_NR} des Stücks – leer nur an einem Auftrag ohne Stücke."))
     answers: list[AnswerIn] = Field(max_length=20, description=(
         "Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht."))
+    reason: Optional[str] = Field(None, max_length=2000, description=(
+        "Nur wenn allein prüft, wer an diesem Schritt gearbeitet hat: warum niemand anderes prüft (höchstens 2000 Zeichen). "
+        "Er steht mit dem Namen an der Prüfung, im Verlauf und im Prüfprotokoll. Sonst leer."))
 
 
 class CorrectIn(BaseModel):
@@ -153,6 +164,8 @@ class AnswerOut(BaseModel):
     by: Optional[str] = None
     at: datetime
     second: bool = False
+    #: Der Prüfpunkt verlangt jemand anderes, geprüft hat, wer daran arbeitete – ``reason`` sagt, warum (T3).
+    alone: bool = False
     #: Berichtigt: die Antwort, die sie ersetzt, und warum.
     corrects: Optional[int] = None
     reason: Optional[str] = None
@@ -184,6 +197,8 @@ class DeviationOut(BaseModel):
     may_bill: bool = False
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
+    #: Es ging hinaus, obwohl etwas dagegen sprach (``going_out``) – ``reason`` sagt, warum und was.
+    unchecked: bool = False
     #: Ein verlangtes Weglassen: zurückziehen bzw. ablehnen – und wer es tat, mit Grund.
     may_withdraw: bool = False
     withdrawn_by: Optional[str] = None
@@ -239,6 +254,8 @@ class UnitOut(BaseModel):
     early: Optional[str] = None
     #: An «wartet auf Prüfung»: ich darf die zweite Prüfung machen – sonst warum nicht.
     may_check: bool = False
+    #: Ich habe daran gearbeitet: ich prüfe allein und brauche einen Grund (T3).
+    check_alone: bool = False
     check_problem: Optional[str] = None
 
 
@@ -278,6 +295,8 @@ class UsePlanOut(BaseModel):
         "«gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim "
         "Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist."))
     missing: bool = False
+    absent: Optional[str] = Field(None, description=(
+        "Was zuerst zu tun ist, wenn nichts da ist: der Eingang der offenen Bestellung, sonst «gefunden»; leer = es ist etwas da."))
     suggest: list[SourceOut] = Field([], description=(
         "Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim "
         "Betriebsmittel die Stücke, die belegt werden können."))
@@ -356,10 +375,23 @@ class PieceUnitOut(BaseModel):
     article: int
     version: int
     trace: Optional[str] = None
+    #: Wie viele es sind: 100 bei einer Packung zu 100 Stk, sonst 1 (6 m Rohr sind eine Stange).
+    count: int = 1
     #: Gesperrt und sicherheitsrelevant: warum ich die Sperre nicht aufhebe (die zweite Person, ``piece_release``).
     release_problem: Optional[str] = None
     #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person.
     release_waits: bool = False
+
+
+class LostOut(BaseModel):
+    """Ein Stück, das in diesem Auftrag gesperrt oder verschrottet wurde – mit Grund und Name, am Schritt, wo es geschah."""
+    piece: int = Field(description="Die Objektnummer des Stücks.")
+    kind: Literal["blocked", "scrapped", "out"] = Field(description="blocked = gesperrt | scrapped = verschrottet (Ausschuss) | out = mit Grund hinaus.")
+    step: Optional[int] = Field(None, description="Der Schritt, an dem es geschah: der erste, der daran nicht fertig war – leer: ohne Schritte.")
+    count: int = Field(1, description="Wie viele es sind: bei einer Packung ihr Inhalt, sonst 1.")
+    reason: str = Field(description="Der Grund, wie er am Stück steht.")
+    by: Optional[str] = Field(None, description="Wer es war.")
+    at: datetime
 
 
 class HoursOut(BaseModel):
@@ -394,6 +426,10 @@ class StepsOut(BaseModel):
     may_make: bool = False
     steps: list[OrderStepOut]
     pieces: list[PieceUnitOut]
+    #: Was gesperrt ist und was hier verschrottet wurde (es steckt nicht mehr im Auftrag).
+    lost: list[LostOut] = []
+    #: Von Hand hinaus, obwohl etwas dagegen sprach, solange es im Auftrag war (beim Schluss ist es eine Abweichung).
+    outs: list[LostOut] = []
     #: Das 3D-Modell je Artikelfassung der Stücke – abgeleitet aus dem STEP-Abzug der Fassung.
     models: list[StepDocumentOut] = []
     facts: list[FactOut]
@@ -416,6 +452,8 @@ class StepsOut(BaseModel):
     version_nr: Optional[str] = None
     #: Die Entnahmen mit Eigentumswechsel, über die entschieden wird (E12, R16) – die jüngste zuerst.
     material: list[MaterialOut] = []
+    #: Der nächste Arbeitstag – die Vorgabe bei «Weiter am» («Ich muss warten»).
+    next_day: Optional[date] = None
 
 
 class SeenBy(BaseModel):

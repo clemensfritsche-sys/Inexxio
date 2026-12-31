@@ -11,8 +11,11 @@
 ## E8 – Artikel mit Fassung
 
 - **Stück und Vorlage sind Kachelseiten.** Stück (`piece/piece-overview`): Überblick neben Ort, Fristen, Abteilen, Sperren; dann Angaben,
-  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben dem Ablauf, die Schritte in voller Breite, «Fassung n
-  freigeben» als eigene Kachel neben den Fassungen; ohne Fassung steht der Ablauf vorne.
+  Konformität, Verbaut, Anlage, Verlauf. Vorlage (`template/template-overview`): Überblick neben der Grundlage (Name, Start, Verrechnung), darunter **dieselbe Linie wie am
+  Auftrag, zum Bearbeiten** (`template/template-line`, Punkte rein in `lib/template-line`): die Geldpunkte zeigen die Verrechnung, der Anteil steht am
+  Punkt «Anzahlung», Ziel und Papiere an «Ware hinaus», «+» zwischen zwei Punkten fügt einen Schritt ein, was fehlt, steht am Punkt. Kommt nach der
+  letzten Prüfung noch Arbeit, steht der Hinweis daneben (`VersionOut.hint`). «Fassung n freigeben» als eigene Kachel neben den Fassungen; ohne
+  Fassung steht die Grundlage vorne.
 - **Der Artikel ist eine Kachelseite** (`article/article-overview`): Überblick, Bestand, Inhalt, Fassungen, Stammdaten, Verlauf; die Freigabe ist eine eigene
   Kachel neben dem Inhalt, vor der ersten Fassung steht der Inhalt vorne; im Bestand drei Stücke, die übrigen auf einen Klick;
 - **Kachel «Verkauf»** (`article/article-sale`, Tabelle `article_sales`, Migration 290, `services/sales`): der Platz auf der Website
@@ -49,7 +52,8 @@
 ## E9 – Stück, Ort, Lager
 
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
-  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
+  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`; kommt die Rechnung nach der Ware,
+  trägt man sie je Stück nach, `pieces.set_line` – eine gültige wird nie ersetzt), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
@@ -72,8 +76,17 @@
 - **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
   eine Firma –, ohne Kreis;
 - «frei bei uns» abgeleitet (`domain/piece.state`, R14, R18), gespeichert nur Tatsachen (`pieces` · `piece_moves` ·
-  `piece_marks` append-only, verschrottet endgültig per Trigger `piece_final`);
-- im Auftrag greifen und loslassen, nie in zwei laufenden (`order_pieces`, R8), ein gesperrtes nur mit Grund (R17);
+  `piece_marks` append-only; nach «verschrottet» und «gab es nie» weist der Trigger `piece_final` alles ab ausser «zurückgenommen»,
+  Migration 298);
+- **ein Versehen zurücknehmen** (`pieces.restore`, mit Grund, beide Zeilen bleiben): danach gilt wieder, was davor war, auch eine
+  Sperre, und das Stück steckt wieder in seinem Auftrag; ist der schon verrechnet, bleibt es draussen und gesperrt. Wurde es zu zweit verschrottet (T12), nimmt es nur die zweite Person
+  zurück, und ein neues Verschrotten braucht einen neuen Auftrag. Welche Marke gilt, sagt eine Stelle (`pieces.MARKED` · `mark_of`); den Buchwert
+  einer Maschine bucht der nächste offene Monat zurück, Festgeschriebenes bleibt;
+- **«Loslassen» nur, was falsch gegriffen ist** (`pieces.let_go_by_hand`, `domain/piece.let_go_problem`): Angefangenes und hier Ausgebautes
+  bleibt im Auftrag (im stornierten wird ein fertiges, gutes Stück frei). Hier angelegt und nie begonnen («20 statt 2»): derselbe Weg, mit
+  Grund, auch mehrere zusammen – dann «gab es nie» (`void`), ohne Ausschuss und Kosten; gab es alle nie, lässt sich neu anlegen. Stand
+  daran je etwas erledigt, auch zurückgenommen, geht nur fertig machen oder verschrotten (sonst wäre T12 umgangen);
+- im Auftrag greifen, nie in zwei laufenden (`order_pieces`, R8), ein gesperrtes nur mit Grund (R17);
 - **Verschrotten ab CHF 500 oder ohne Preis** mit der zweiten Person des Lohns (T12, Papier «Auftrag zum Verschrotten»
   im Feld `piece.scrap`);
 - Aufgabe «Nachbestellen» (`article-stock:<Artikel>`, Büro) unter dem Mindestbestand;
@@ -122,8 +135,9 @@
   wer prüft (wer es macht · jemand anderes, am Foto erlaubt), wenn nicht gut (nacharbeiten höchstens n-mal · sperren),
   am Los n Werte (Stichprobe) – `domain/checks`;
 - erledigt nur mit den Antworten (`check_answers`, append-only, Berichtigen mit Grund), nicht gut → «Nacharbeit k von
-  n» bzw. das Stück gesperrt (T4);
-- **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin, nie wer es machte; Aufgabe `check:<Auftrag>:<n>`);
+  n» bzw. das Stück gesperrt (T4); Nacharbeit nimmt kein Material ein zweites Mal, nur zusätzlich Angegebenes (`uses.prepare`);
+- **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin; Aufgabe `check:<Auftrag>:<n>` nie für, wer es machte oder mitmachte – diese Person prüft am
+  Schritt **allein, nur mit Grund** («Allein prüfen», `checking.alone`; Grund und Name an der Prüfung, im Verlauf, im Prüfprotokoll);
 - **Abweichungen** mit Grund und Namen (`order_deviations`, append-only: vor der Prüfung gemacht · Prüfpunkt
   weggelassen · nicht nötig mit Prüfpunkten – beides gilt erst mit der zweiten Person, T8 – · anders gemacht mit
   «Verrechnen?» → Position, 0 = Kulanz);
@@ -155,8 +169,11 @@
   Material wieder da);
 - **der Rest bleibt im Stück** – abgeleitet `pieces.taken`, bei 0 «aufgebraucht» (R11);
 - fehlt Material, weist es ab mit der Zeile «gebraucht | frei | fehlt» (R39), die ältesten schlägt der Server vor
-  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen);
-- ein Betriebsmittel wird belegt, nie verbraucht (R18);
+  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen). Ist der Artikel bestellt, nennt die Abweisung zuerst den Eingang
+  dieser Bestellung, sonst «gefunden» (`uses.absent`) – bestellte Ware käme sonst zweimal herein;
+- ein Betriebsmittel wird belegt, nie verbraucht (R18), und abgewiesen, wenn das Papier mit «gültig bis», das am Stück zählt,
+  abgelaufen ist (`deadlines.expired_problem`, dieselbe Prüfung für das Prüfmittel einer Antwort; berichtigen geht mit dem Prüfmittel
+  von damals); ohne Datum und nach «Nicht mehr erinnern» sperrt nichts;
 - **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die
   Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten»
   entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine
@@ -174,10 +191,30 @@
   widerrufen; gehört er zu einem Mietvertrag, auch dessen – `finish.lock_of`, gelesen einmal je Auftrag). «Ins Lager» (nur
   an einen Platz bei uns), «bleibt» und «zurück zum Kunden» bleiben frei;
 - **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
-  Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es lieferte; Garantie, Lagerwert und Verkaufszahl folgen
+  Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es verkaufte (nie an einer Reparatur danach); Garantie, Lagerwert und Verkaufszahl folgen
   daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
-- **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
-  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
+- **eine Kontrolle, bevor etwas hinausgeht** (`services/going_out.look`, Sätze `domain/going_out.problem` ↔ `assert_out`). Hinaus ist
+  jeder Halter ausserhalb unserer Gesellschaften; ob Kunde, Lieferant oder Prüfstelle, errät niemand. Zum Stück gehört, was
+  darin ist: verbaut, und was mit seinem Halter darin liegt (Kiste, Koffer, Maschine), jede Ebene;
+  - **als gut geliefert** (Schluss «zum Kunden», «Versendet», Material an einem Auftrag ohne Stück, Website): Gesperrtes und
+    gesperrte Fassungen nie, auch darin; Sicherheitsrelevantes ohne gute Prüfung nur mit Grund (U131). Die Website bietet
+    solche Stücke nicht an (`shop.free`);
+  - **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`) und ein **Eingang gleich ausserhalb** (`going_out.received`): was
+    offen ist, nur mit Grund (gesperrt, gesperrte Fassung, ohne gute Prüfung, offener Schritt, zweite Prüfung, Schloss des
+    Auftrags). Gesperrtes nie an die Partei seines laufenden Auftrags (mit ihrer Firma). Ist ein Schritt «Auswärts» dran, ist
+    der Weg dorthin die Arbeit selbst (`domain/finish.goes_away`): kein Grund, ausser zur Partei des Auftrags oder bei Gesperrtem;
+  - **was der Kunde kaufte und schon hatte** (`finish.bought`; nie bei Miete oder «bleibt unseres»), geht auch gesperrt oder mit
+    gesperrter Fassung mit Grund zu ihm zurück, am Schluss und beim Umlagern. «Nie» gilt für die erste Lieferung;
+  - **sein eigenes Stück** bekommt der Besitzer immer zurück, auch gesperrt; unser gesperrtes Teil darin nur mit Grund, auch beim
+    Schluss «zurück zum Kunden»;
+- **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt
+  desselben Auftrags, Nacharbeit davor, ein Ausbau (am Gerät und am Teil) und die Rückkehr von ausserhalb. Ein **Zeugnis** zählt ab
+  dem Tag, an dem es ans Stück kam (Feld «Zeugnis» am Stück, auch nachgereicht), bis wieder daran gearbeitet wird. Abgeteiltes erbt,
+  was am Ganzen vorher geschah; die gute Prüfung des Geräts gilt für das darin Verbaute, nicht für das nur darin Liegende. Die
+  Fassung einer Vorlage sagt, wenn nach der letzten Prüfung noch etwas kommt (`VersionOut.hint`, `domain/going_out.after_check`);
+- **der Grund** (`risk`, beim Umlagern `reason`; getrennt von «ohne Scan») steht mit dem, was dagegen sprach, am Stück («Hinaus mit
+  Grund», Name und Tag, `going_out.shown`), im Auftrag auch als Abweichung. Für die Prüfung gilt er dort, bis wieder daran gearbeitet
+  wird. Die KI sieht das Feld nicht und kann es nicht vorschlagen (`schemas/common.BY_HUMAN`);
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
@@ -188,24 +225,39 @@
   `finish_papers.protocols_that_count`, eine Lesart für T6, Fristen und Ablösung. Es bleibt, wie es ist; stimmt das Datum
   nicht, gilt ein neues Protokoll (Migration 278 hängte die früheren Sammelpapiere auch an ihre Stücke);
   Lieferschein und Prüfprotokoll sprechen die Sprache des Belegs (`finish_papers.language_for`); was jemand eintrug, bleibt;
-- **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
+- **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7; zählt eine Position mehr, als ihre
+  zugeordneten Stücke in derselben Einheit hergeben, hält sie an: nachliefern, oder «Nur Geliefertes verrechnen» mit Grund,
+  `finish.bill_delivered`, auch nach der Zusage, die Abweichung steht am Auftrag; ist von einer Position gar nichts gut
+  geliefert, fällt sie so ganz weg. Nach dem ersten solchen Entscheid am Beleg (Ereignis `order.short`) gilt eine Position ohne Artikel und ohne
+  Stück nicht mehr als Lücke. War das einzige Stück Ausschuss, ist der Auftrag mit der Schlussrechnung zu Ende (`finish.spent`); bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
+  bliebe, hält das Kürzen an, bis die frühere Rechnung gutgeschrieben ist. Dieselbe Lücke, `finish.short_many`, lässt den Auftrag laufen, statt «Fertig»; bei «Keine Rechnung» gibt es sie nicht),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);
 - **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne Datum gilt er ab der Ablage unbefristet; ohne gültigen Nachweis kein
   Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
   `services/proofs`);
 - **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position,
-  Liste je Jahr an der Gesellschaft);
-- **«Abteilen»** am Stück (`pieces.split`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
+  Liste je Jahr an der Gesellschaft): das Gerät zählt ab dem Verkauf (der Auftrag, auf dessen Position es steht), sonst ab der
+  ersten Übergabe, die keine Miete war. **Eine Reparatur danach deckt nur ihre Arbeit** («Letzte Reparatur gedeckt bis»,
+  `finish.cover`, `work_from` und `work_until`); am Gerät eines Kunden gibt es nur sie, nie die Garantie des Artikels. Ein
+  Garantiefall geht, solange eines von beiden läuft; verlängern lässt sich nur, was am Gerät selbst noch läuft;
+- **«Abteilen»** am Stück (`pieces.split`), frei oder im laufenden Auftrag, auch gesperrt (97 gut, 3 nicht): Los, Zeugnis und Herkunft
+  gelten auch am Teil, und was am Ganzen gemacht und geprüft ist, steht mit Namen und Zeit auch an ihm (`steps.split`); das
+  verbrauchte Material bleibt am Ganzen, und ein «erledigt», dessen Material beiden gehört, wird danach nicht mehr zurückgenommen
+  (`uses.shared`). Geteilt wird nur, wovon mehr als eines da ist, nie Verkauftes in der Reparatur (`pieces._part_problem`). Geliefert und verrechnet wird, was im Ganzen blieb (`pieces.left_whole`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
 
 ## E14 – Termine, Fristen, Kosten
 
+- **«Ich muss warten»** (U136, Migration 300): am Schritt hinter «Geht nicht?», «Worauf?» und «Weiter am» (vorbelegt der nächste Arbeitstag,
+  `StepsOut.next_day`). Es ist der Termin mit Grund (`step_dates.reason`), kein Zustand: es sperrt nichts, lässt die Aufgabe los (wer sie auch hat) und
+  schickt nichts hinaus. Der geplante Termin mit seinen Namen bleibt darunter und gilt nach «Es geht weiter» wieder (`domain/planning.in_force`).
+  Am Tag steht der Schritt wieder oben; liegt der Tag nach «fertig bis», bekommt das Büro sofort die Aufgabe `order-due:<Auftrag>:wait`;
 - **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
 - **Fristen** aus `documents.valid_until` (am Stück je Art das längste; an Person und Firma jedes Papier, bis «Abgelöst
-  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; Vorlauf und Vorlage am
-  Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
+  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; der Vorlauf am
+  Papier (`documents.lead_days`, sonst am Artikel, sonst 30 Tage), die Vorlage am Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
   mit Grund, beides nur für dieses Datum und dasselbe Ereignis `deadline.dropped`), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
 - **Die Prüfung eines Stücks** (`deadlines.exam_arts`): der Auftrag ist aus einer Frist gestartet oder nach der Prüfvorlage des
   Artikels. Dann ist «gültig bis» am Prüfprotokoll vorbelegt (ab dem Prüftag), die Fristen der Art «Prüfprotokoll» und der Art

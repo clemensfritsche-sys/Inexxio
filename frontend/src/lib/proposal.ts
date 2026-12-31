@@ -103,15 +103,21 @@ export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): 
   return { act: 'take', locked: missing && `Fehlt noch: ${missing}`, byHand: open && !!missing };
 }
 
-/** Wohin «Öffnen» am Datensatz springt – der Teil (`data-todo`), in dem das Formular steht. */
+/** Wohin «Öffnen» am Datensatz springt – der Teil (`data-todo`), in dem das Formular steht; am Auftrag der Punkt der Linie. */
 const PARTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/(orders|companies)\/\d+\/money\/(bills|imports)/, 'ausgaben'],
   [/\/orders\/\d+\/(money|invoice|lines)/, 'geld'],
+  [/\/orders\/\d+\/steps\/(\d+)\//, 'step:$1'],
+  [/\/orders\/\d+\/pieces/, 'stuecke'],
+  [/\/orders\/\d+\/finish/, 'schluss'],
+  [/\/orders\/\d+\/shipping/, 'versand'],
+  [/\/orders\/\d+\/uses/, 'material'],
   [/\/versions$/, 'freigeben'],
 ];
 export function spotOf(h: Pick<Handgriff, 'path' | 'object_id'>): { objectId: number; part?: string } {
   const nr = /\/(?:orders|companies|articles|templates|pieces|records|documents)\/(\d{9})(?:\/|$)/.exec(h.path);
-  return { objectId: nr ? Number(nr[1]) : h.object_id, part: PARTS.find(([rule]) => rule.test(h.path))?.[1] };
+  const part = PARTS.find(([rule]) => rule.test(h.path));
+  return { objectId: nr ? Number(nr[1]) : h.object_id, part: part?.[1].replace('$1', part[0].exec(h.path)?.[1] ?? '') };
 }
 
 /** **Formulare, die ein Vorschlag ausgefüllt öffnet** – sie melden sich selbst zurück, sobald gestellt ist. */

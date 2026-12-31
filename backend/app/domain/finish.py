@@ -87,11 +87,11 @@ def return_problem(*, word: str, scrapped: bool, running: Optional[str], ours: b
     return None
 
 
-def targets(blocked: bool, good: str, from_customer: bool) -> list[str]:
+def targets(blocked: bool, good: str, his: bool) -> list[str]:
     """►► **Wohin ein Stück am Schluss gehen kann** – gut: wohin die Vorlage will (``good``); gesperrt: bleibt, und
-    ein Stück des Kunden kann zu ihm zurück (R41). ◄◄"""
+    was dem Kunden gehört (seine Herkunft, oder er kaufte es und hatte es schon), kann zu ihm zurück (R41). ◄◄"""
     if blocked:
-        return ["stay", "back"] if from_customer else ["stay"]
+        return ["stay", "back"] if his else ["stay"]
     return [good]
 
 
@@ -103,9 +103,12 @@ def target_problem(target: str, allowed: list[str]) -> Optional[str]:
 
 
 @gates.gate("T5", error=Conflict)
-def blocked_problem(word: str, blocked: bool) -> Optional[str]:
+def blocked_problem(word: str, blocked: bool, inside: Optional[str] = None) -> Optional[str]:
     """►►► **Tor T5 «gesperrt»** (R42): ein gesperrtes Stück geht nie als geliefert hinaus und steht auf keiner
-    Position. ``None``: es ist nicht gesperrt. ◄◄◄"""
+    Position. Dasselbe gilt mit einem gesperrten Teil darin (``inside`` = dessen Nummer). ``None``: nichts gesperrt. ◄◄◄"""
+    if not blocked and inside:
+        return gates.Problem(f"Im Stück {word} ist das gesperrte Stück {inside} – es geht nicht hinaus. Zuerst herausnehmen oder "
+                             "dessen Sperre aufheben.", field="piece")
     if not blocked:
         return None
     return gates.Problem(f"Das Stück {word} ist gesperrt – es geht nicht als geliefert hinaus und steht auf keiner "
@@ -125,6 +128,12 @@ def open_step(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int
             what = str(steps[n - 1].get("what") or f"Schritt {n}")
             return f"«{what}» {_OPEN[state]}."
     return None
+
+
+def goes_away(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int]) -> bool:
+    """Ist an dieser Einheit gerade ein Schritt «Auswärts» dran? Dann ist der Weg dorthin die Arbeit selbst."""
+    n = next((n for n in range(1, prog.steps + 1) if prog.state.get((unit, n)) in _OPEN), None)
+    return n is not None and prog.state[(unit, n)] in ("next", "rework") and steps[n - 1].get("where") == "away"
 
 
 @gates.gate("T6", error=Conflict)
@@ -187,6 +196,21 @@ def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, oth
     if amount > room:
         return f"Die Position fasst nur noch {room.normalize():f} – das Stück {word} braucht {amount.normalize():f}."
     return None
+
+
+def counted(quantity: Decimal, unit: str) -> str:
+    """Eine Menge mit ihrer Einheit: «18 Stk»."""
+    return f"{quantity.normalize():f} {unit}".strip()
+
+
+def short_problem(pos: int, quantity: Decimal, there: Decimal, unit: str, rest: bool = False) -> str:
+    """►► **Tor T7: die Position zählt mehr, als gut geliefert ist** (18 von 20, 0 von 20) – mit den zwei Wegen hinaus. ◄◄
+    ``rest``: neben der Position bleibt etwas zu verrechnen; dann fällt sie weg, statt dass der Auftrag storniert wird."""
+    if there <= 0:
+        return (f"Position {pos} zählt {counted(quantity, unit)}, gut geliefert ist nichts. Es fehlen {counted(quantity, unit)}: "
+                f"nachliefern und zuordnen, oder {'an der Position «Nur Geliefertes verrechnen»' if rest else 'den Auftrag stornieren'}.")
+    return (f"Position {pos} zählt {counted(quantity, unit)}, zugeordnet sind {counted(there, unit)}. Es fehlen "
+            f"{counted(quantity - there, unit)}: nachliefern und zuordnen, oder an der Position «Nur Geliefertes verrechnen».")
 
 
 def sample_hint(word: str) -> str:

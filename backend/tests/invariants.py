@@ -192,14 +192,15 @@ def i20(db: Session) -> list[str]:
 
 @_check("I21", "Eine Gegenbuchung je Original – und keine Gegenbuchung einer Gegenbuchung",
         "E3 – je Original höchstens eine Gegenbuchung; aufgehoben wird nur, was sich gegenbuchen lässt (``payments.reverse`` und "
-        "die Aufrufer von ``journal.offset``: Spesen, Kauf des Betriebs, Umbuchung, Bankzeile), nie eine Rechnung oder Gutschrift (SQL).")
+        "die Aufrufer von ``journal.offset``: Spesen, Kauf des Betriebs, Umbuchung, Bankzeile), nie eine eigene Rechnung oder Gutschrift (SQL).")
 def i21(db: Session) -> list[str]:
     twice = db.execute(text("""
         SELECT reverses_id, count(*) AS n FROM money_events WHERE reverses_id IS NOT NULL
          GROUP BY 1 HAVING count(*) > 1 ORDER BY 1""")).mappings()
     wrong = db.execute(text("""
         SELECT e.id, o.kind FROM money_events e JOIN money_events o ON o.id = e.reverses_id
-         WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment', 'refund', 'expenses', 'takeover', 'rebook', 'bank') ORDER BY 1""")).mappings()
+         WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment', 'refund', 'import', 'supplier_invoice', 'expenses', 'takeover',
+                              'rebook', 'bank') ORDER BY 1""")).mappings()
     return ([f"Geldereignis {r['reverses_id']}: {r['n']} Gegenbuchungen" for r in twice]
             + [f"Gegenbuchung {r['id']} hebt eine «{r['kind']}» auf" for r in wrong])
 
@@ -663,6 +664,7 @@ def i37(db: Session) -> list[str]:
           JOIN orders o ON o.id = v.order_id
           JOIN money_events e ON e.id = ln.money_event_id
          WHERE ln.kind IN ('goods', 'landed')
+           AND e.id NOT IN (SELECT reverses_id FROM money_events WHERE reverses_id IS NOT NULL)
            AND o.id NOT IN (SELECT order_id FROM voucher_lines WHERE order_id IS NOT NULL)
            AND o.id NOT IN (SELECT x.order_id FROM vouchers x JOIN voucher_lines y ON y.voucher_id = x.id
                              WHERE y.order_id IS NOT NULL)
@@ -696,7 +698,8 @@ def _across_orders(db: Session) -> list[str]:
     want = db.execute(text("""
         SELECT coalesce(sum(round(round(ln.quantity * ln.price, 2) * coalesce(e.rate, 1), 2)), 0) FROM voucher_lines ln
           JOIN vouchers v ON v.id = ln.voucher_id AND v.direction = 'out' AND v.order_id IS NOT NULL
-          JOIN money_events e ON e.id = ln.money_event_id""")).scalar()
+          JOIN money_events e ON e.id = ln.money_event_id
+         WHERE e.id NOT IN (SELECT reverses_id FROM money_events WHERE reverses_id IS NOT NULL)""")).scalar()
     got = sum((chf for o in db.query(Order) for _, _, chf in expenses.order_lines(db, o, tuple(money.BILL_KINDS))), Decimal(0))
     stray = db.execute(text("""
         SELECT ln.id FROM voucher_lines ln JOIN vouchers v ON v.id = ln.voucher_id JOIN orders o ON o.id = ln.order_id

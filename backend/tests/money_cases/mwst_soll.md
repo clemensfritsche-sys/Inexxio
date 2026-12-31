@@ -223,10 +223,14 @@ Einfuhrsteuer, immer CHF (`money.import_rows`). Die Bezugsteuer wird nie gespeic
 Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (`money.landed`).
 
 **Eine falsch gebuchte Einfuhr wird gegengebucht** (22.12.2026, MWST-Info 09: die Vorsteuer folgt der gültigen
-Verfügung): mit Grund, genau einmal, heute gebucht; danach ist dasselbe Papier und dieselbe Nummer wieder frei. Eine
+Verfügung): mit Grund, genau einmal, am Tag der Verfügung (ist ihr Monat zu, im nächsten offenen); danach ist dasselbe Papier und dieselbe Nummer wieder frei. Eine
 Einfuhr mit Minus gibt es nicht. Ist sie schon bezahlt oder ausgebucht, zuerst die Zahlung gegenbuchen (der Satz nennt
 sie), sonst stünde Bezahltes ohne Rechnung da. Eine Berichtigung des BAZG mit neuer Verfügung: die alte gegenbuchen,
 die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
+
+**Eine falsch gebuchte Lieferantenrechnung ebenso** (31.12.2026): Gegenbuchung und neue Buchung stehen in
+derselben Periode – der des Belegs, ist sie zu, der nächsten offenen –, so zählen Vorsteuer und Bezugsteuer nie zweimal. Ist das Papier selbst falsch, kommt eine Gutschrift des Lieferanten.
+Gefahren am Dienst in `tests/test_lieferantenrechnung_gegenbuchen.py` und `tests/test_gegenbuchen_stichtag.py`.
 
 | Fall | Eingabe | Erwartet |
 |---|---|---|

@@ -102,6 +102,9 @@ class OrderIn(BaseModel):
     currency: Optional[Literal["CHF", "EUR"]] = Field(None, description=(
         "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie "
         "mit Positionen Pflicht."))
+    sure: bool = Field(False, description=(
+        "Ja, wenn die Rückfrage (409 `ask`: derselbe Auftrag entstand vor wenigen Minuten) beantwortet ist und es wirklich "
+        "ein weiterer ist."))
 
 
 class InquiryLineOut(BaseModel):
@@ -166,6 +169,8 @@ class VersionOut(BaseModel):
     state: str = Field("valid", description=(
         "Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person "
         "(sie ändert eine Prüfung, T9) · ``skipped`` nie gültig."))
+    hint: Optional[str] = Field(None, description=(
+        "Hinweis: Nach der letzten Prüfung kommt noch ein Schritt, dann geht Sicherheitsrelevantes nur mit Grund hinaus. Sonst leer."))
     second: bool = Field(False, description="Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).")
     confirmed_by: Optional[NamedRef] = Field(None, description="Wer sie als zweite Person bestätigte.")
     may_confirm: bool = Field(False, description="Ich kann sie jetzt als zweite Person bestätigen.")

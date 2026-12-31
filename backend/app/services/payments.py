@@ -110,11 +110,13 @@ def positions(db: Session, voucher: Voucher, day: date) -> list[dict[str, str]]:
 def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.Entry] = ()) -> money.Balance:
     """►►► **Der Saldo eines Belegs** – aus seinen Geldereignissen (``money.balance``). Vor jeder
     Rechnung ist die Forderung das Total der Positionen (so heisst eine volle Vorauszahlung
-    «beglichen»), ausser der Auftrag ist storniert (E5a, S4: dann ist nichts gefordert); danach zählen nur
+    «beglichen»), ausser der Auftrag ist storniert (E5a, S4: dann ist nichts gefordert). Einem Lieferanten ist ohne gültige
+    Rechnung nichts geschuldet (gegengebucht: seine Positionen stehen noch da); danach zählen nur
     die gestellten Rechnungen und ihre Gutschriften. ``extra`` = Ereignisse, die erst entstünden (der Satz
     der Mail einer Gutschrift: wie steht der Saldo danach?). ◄◄◄"""
     entries = _entries(db, voucher) + list(extra)
-    if voucher is not None and not _invoiced(db, voucher) and beleg.cancellation_of(db, voucher) is None:
+    if (voucher is not None and voucher.direction == money.IN and not _invoiced(db, voucher)
+            and beleg.cancellation_of(db, voucher) is None):
         gross = Decimal(money.totals(positions(db, voucher, clock.today()), voucher.currency)["gross"])
         entries.insert(0, money.Entry(money.INVOICE, gross))
     return money.balance(entries)
@@ -138,7 +140,7 @@ def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
 
 def _invoiced(db: Session, voucher: Optional[Voucher]) -> bool:
     """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil; E6-1: die
-    Lieferantenrechnung, ``money.CLAIM_KINDS``)? Eine gegengebuchte Einfuhr zählt nicht, auch keine Anzahlung, die
+    Lieferantenrechnung, ``money.CLAIM_KINDS``)? Eine gegengebuchte zählt nicht, auch keine Anzahlung, die
     unbezahlt ganz gutgeschrieben ist (``money.void``)."""
     events = events_of(db, voucher)
     undone = undone_ids(events) | beleg.void(db, voucher)
@@ -529,7 +531,7 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``), ausser sie ist eine
     Vorauszahlung mit Steuer: dort der Kurs der ESTV (``money.official_rate``). ``pays`` = die
     Lieferantenrechnung desselben Belegs, die sie bezahlt (E6-3: die Belastung mit ihrer Referenz) – ihr zuerst
-    angerechnet (``expenses.bills_of``), sonst der Reihe nach. **Von Hand fragt sie nach**, wenn sie schon erfasst sein
+    angerechnet (``expenses.bills_of``), sonst der einzigen offenen, sonst der Reihe nach. **Von Hand fragt sie nach**, wenn sie schon erfasst sein
     könnte (``twin_question``, 409 ``ask``) – ausser mit ``sure``; die Bankdatei fragt selbst (``bank_file``)."""
     _may(actor, source)
     _voucher_ok(voucher)
@@ -552,6 +554,9 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     if ask:
         assert_reference(db, voucher.company_object_id, reference)      # dieselbe Referenz: abgewiesen, keine Frage
         raise Conflict(ask, code="ask", field="sure")
+    if pays is None and voucher.direction == money.OUT:
+        from . import expenses
+        pays = expenses.only_open(db, voucher)
     paper: Optional[Callable[[], Document]] = None
     if not _invoiced(db, voucher):
         beleg.assert_not_cancelled(db, None, voucher)
@@ -665,7 +670,8 @@ HELD: list[Callable[[Session, MoneyEvent], Optional[str]]] = []
 
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
-    Überzahlung, Rückzahlung und die Einfuhr (eine bezahlte erst nach ihrer Zahlung, ``_import_paid``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
+    Überzahlung, Rückzahlung, die Einfuhr und die Lieferantenrechnung (bezahlt erst nach ihrer Zahlung, ``_import_paid`` ·
+    ``_bill_paid``, ``_kept``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
     stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte); eine
     Vorauszahlung nie, sobald eine «Gutschrift zur Quittung» auf sie zeigt (A2 – die Steuer der Quittung ist
     dann schon korrigiert; eine Gegenbuchung zöge sie ein zweites Mal ab)."""
@@ -691,7 +697,9 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
                 f"(Journal Nr. {done.journal_no}).")
     if event.kind == money.IMPORT:
-        return _import_paid(db, event)
+        return _import_paid(db, event) or _kept(db, event)
+    if event.kind == money.SUPPLIER_INVOICE:
+        return _bill_paid(db, event) or _kept(db, event)
     return next((why for held in HELD if (why := held(db, event))), None)
 
 
@@ -715,10 +723,52 @@ def _import_paid(db: Session, event: MoneyEvent) -> Optional[str]:
             f"neu erfassen.")
 
 
+def _kept(db: Session, event: MoneyEvent) -> Optional[str]:
+    """►► **Wurde nach dieser Buchung eine Überzahlung behalten?** – der Satz, was zuerst zu tun ist, sonst ``None``. ◄◄ Das Zuviel
+    war an ihr gemessen; ohne sie bliebe es als Schuld stehen, die niemand hat."""
+    events = events_of(db, db.get(Voucher, event.voucher_id))
+    undone = undone_ids(events)
+    last = next((e for e in reversed(events) if e.kind == money.OVERPAYMENT and e.id > event.id and e.id not in undone), None)
+    if last is None:
+        return None
+    word = money.EVENT_WORDS[event.kind]
+    return (f"Nach der {word} (Journal Nr. {event.journal_no}) ist eine Überzahlung behalten – zuerst die Überzahlung vom "
+            f"{last.doc_date:%d.%m.%Y} (Journal Nr. {last.journal_no}) gegenbuchen, dann die {word}.")
+
+
+def _bill_paid(db: Session, event: MoneyEvent) -> Optional[str]:
+    """►► **Ist diese Lieferantenrechnung schon beglichen?** – der Satz, was zuerst zu tun ist, sonst ``None``. ◄◄ Beglichen ist
+    sie, wenn eine Zahlung auf sie zeigt oder ihr der Reihe nach etwas angerechnet ist (``expenses.bills_of``, wie die Seite es
+    zeigt); eine Gutschrift des Lieferanten, wenn er sie auszahlte. Sonst stünde die Zahlung danach bei einer anderen Rechnung."""
+    from . import expenses
+    voucher = db.get(Voucher, event.voucher_id)
+    events = events_of(db, voucher)
+    lines, undone = _lines_by_event(db, events), undone_ids(events)
+    gross = _gross(lines[event.id])
+    kinds = (money.PAYMENT, money.WRITEOFF) if gross > 0 else (money.REFUND,)
+    # Was an eine andere Rechnung ging, hält diese nicht fest.
+    found = [e for e in events if e.kind in kinds and e.id not in undone and e.pays_id in (None, event.id)]
+    if not found:
+        return None
+    aimed = [e for e in found if e.pays_id == event.id]
+    if gross > 0 and not aimed:
+        bills = reading.cached(("bills", voucher.id), lambda: expenses.bills_of(db, voucher))
+        bill = next(b for b in bills if b["id"] == event.id)
+        if gross - Decimal(bill["open"]) <= money.TOLERANCE:
+            return None
+    # Mehrere ohne Ziel: zuerst die über genau diesen Betrag.
+    last = max(aimed or found, key=lambda e: (_gross(lines[e.id]) == abs(gross), e.id))
+    word = money.EVENT_WORDS[last.kind]
+    return (f"Die Lieferantenrechnung (Journal Nr. {event.journal_no}) ist schon beglichen – zuerst die {word} vom "
+            f"{last.doc_date:%d.%m.%Y} (Journal Nr. {last.journal_no}) gegenbuchen, dann die Rechnung; danach beides "
+            f"neu erfassen.")
+
+
 def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason: str) -> MoneyEvent:
-    """►►► **«Gegenbuchen»** – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr aufheben:
+    """►►► **«Gegenbuchen»** – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung, Einfuhr oder Lieferantenrechnung aufheben:
     ihre Zeilen mit umgekehrtem Vorzeichen, Grund Pflicht, je Original genau einmal (eindeutiger
-    Index ``reverses_id``), heute gebucht (Periode wie jede Buchung). ◄◄◄"""
+    Index ``reverses_id``), heute gebucht – eine Lieferantenrechnung oder Einfuhr am Tag ihres Belegs (Periode wie jede
+    Buchung). ◄◄◄"""
     _may(actor, HAND)
     event = event_by_id(db, event_id)
     why = money.reason_problem(money.OFFSET, reason)
@@ -749,7 +799,10 @@ def _offset(db: Session, actor: Optional[UserProfile], event: MoneyEvent, reason
     rows = [{"code": ln.tax_code, "rate": f"{ln.rate:.2f}", "net": f"{-ln.net:.2f}",
              "tax": f"{-ln.tax:.2f}"} for ln in original]
     # E5b-1: die Gegenbuchung hebt genau auf – derselbe Kurs, dieselben Franken mit umgekehrtem Vorzeichen.
-    return _book(db, actor, voucher, kind=money.OFFSET, day=clock.today(), rows=rows,
+    # Eine Lieferantenrechnung oder Einfuhr geht am Tag ihres Belegs zurück: so steht die Gegenbuchung in derselben Periode, in die das
+    # neue Buchen fällt (die des Belegs, ist sie zu, die nächste offene), und Vorsteuer und Kosten zählen in keiner zweimal.
+    day = event.doc_date if event.kind in (money.SUPPLIER_INVOICE, money.IMPORT) else clock.today()
+    return _book(db, actor, voucher, kind=money.OFFSET, day=day, rows=rows,
                  method=event.method, payer=event.payer_object_id, reason=reason,
                  reverses_id=event.id, rate=fx.of_event(event),
                  chf=[(-ln.net_chf, -ln.tax_chf) for ln in original])
@@ -1525,6 +1578,8 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     card = _card_rows(db, voucher, events, allowed)
     outgoing = voucher is not None and voucher.direction == money.OUT
     sent = {} if outgoing else confirmed(db, voucher)
+    with reading.once():                              # «Gegenbuchen» fragt je Ereignis dasselbe
+        may_undo = {e.id for e in events if allowed and e.kind in money.REVERSIBLE and reverse_problem(db, e) is None}
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -1541,7 +1596,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "document_object_id": papers.get(e.document_id) if e.document_id else None,
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),
-                    "can_reverse": allowed and e.kind in money.REVERSIBLE and reverse_problem(db, e) is None,
+                    "can_reverse": e.id in may_undo,
                     **({} if outgoing else _confirm_row(db, e, sent, allowed)), **card.get(e.id, {})})
     return out
 

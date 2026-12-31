@@ -103,9 +103,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Konformität: die Antworten in der Mappe eines Stücks
                "conformity_entries")
 
-#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6). ``updated_at`` läuft mit;
-#:    jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
-CHANGEABLE = {"pieces": ("designation", "updated_at")}
+#: ►► **Was an einer solchen Zeile doch änderbar ist** – ein Name ist keine Tatsache (Punkt 6), und die Belegzeile kommt oft
+#:    erst nach der Ware (``pieces.set_line``). ``updated_at`` läuft mit; jede Änderung steht im Log. Löschen geht auch hier nie. ◄◄
+CHANGEABLE = {"pieces": ("designation", "voucher_line_id", "updated_at")}
 
 
 def append_only_sql() -> str:
@@ -302,6 +302,7 @@ OBJECT: dict[str, str | None] = {
 EVENTS_HIDDEN = frozenset({
     "talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done", "handgriff.dropped", "handgriff.failed", "handgriff.changed", "pin",
     "mail.followed", "mail.follow_failed", "follow.start",
+    "order.short",                                          # im Verlauf steht schon die Abweichung mit ihrem Grund
     "recording.start", "recording.stop", "recording.segment", "recording.segment_failed",
     "recording.done", "recording.failed", "recording.dismissed",
 })
@@ -351,7 +352,7 @@ TABLE_WORDS: dict[str, str] = {
     "pieces": "Stück",
     "piece_moves": "Ort eines Stücks",
     "conformity_entries": "Mappe zur Konformität",
-    "piece_marks": "Sperre eines Stücks",
+    "piece_marks": "Zustand eines Stücks",
     "piece_owners": "Besitzer eines Stücks",
     "order_pieces": "Stück im Auftrag",
     "step_facts": "Schritt",

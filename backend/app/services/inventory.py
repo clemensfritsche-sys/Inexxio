@@ -22,7 +22,7 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Optional
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, text
 
 from ..core import clock
 from ..domain import money, order_states
@@ -79,6 +79,48 @@ class Inventory:
         self._costs: dict[int, tuple[Decimal, list[str]]] = {}
         self._busy: set[int] = set()
 
+    @cached_property
+    def corrected(self) -> dict[int, list[int]]:
+        """►► **Rechnungen, die am Stichtag standen und erst danach gegengebucht sind** ◄◄ – je Rechnung, womit sie neu gebucht ist.
+        Festgeschrieben sind die Kosten der alten, also zählt sie weiter."""
+        bills = [e for e in self.book.events if e.kind == money.SUPPLIER_INVOICE]
+        back = {e.reverses_id: e.period for e in self.book.events if e.reverses_id}
+        return {old.id: [e.id for e in bills if e.booking_no > old.booking_no and (
+                    e.document_id == old.document_id
+                    or (e.party_object_id, e.supplier_number) == (old.party_object_id, old.supplier_number))]
+                for old in bills if old.id in back and old.period <= self.month < back[old.id]}
+
+    @cached_property
+    def _standing(self) -> set[int]:
+        """Die davon, die am Stichtag zählen: ist die neue ins alte Jahr genommen (``late``), zählt sie statt der alten."""
+        return {old for old, new in self.corrected.items() if not self.late & set(new)}
+
+    @cached_property
+    def _gone(self) -> Optional[frozenset[int]]:
+        """Welche Rechnungen am Stichtag nicht zählen – leer: genau die gegengebuchten."""
+        if not self._standing:
+            return None
+        back = {e.reverses_id for e in self.book.events if e.reverses_id}
+        return frozenset((back - self._standing).union(*(self.corrected[i] for i in self._standing)))
+
+    @cached_property
+    def _lines(self) -> dict[int, int]:
+        """Stück → seine Belegzeile am Stichtag, wo es seither an einer neuen Rechnung hängt (aus dem Log des Stücks)."""
+        if not self._standing:
+            return {}
+        new = [e.id for e in self.book.events if e.kind == money.SUPPLIER_INVOICE and not self._in_year(e.id)]
+        rows = self.db.execute(text(
+            "SELECT p.id, was.id FROM voucher_lines now JOIN pieces p ON p.voucher_line_id = now.id "
+            "JOIN log l ON l.object_id = p.object_id AND l.table_name = 'pieces' AND l.action = 'update' "
+            "JOIN voucher_lines was ON was.id = (l.changes -> 'voucher_line_id' ->> 0)::bigint "
+            "WHERE now.money_event_id = ANY(:new) AND was.money_event_id = ANY(:old) ORDER BY l.id"),
+            {"new": new, "old": list(self._standing)})
+        return {p: line for p, line in rows}
+
+    def _costs_of(self, rows: list[Piece]) -> dict[int, Optional[Decimal]]:
+        """Der Einstand je Stück am Stichtag."""
+        return pieces.costs(self.db, rows, lines=self._lines, gone=self._gone)
+
     def _in_year(self, event_id: Optional[int]) -> bool:
         e = self.book.by_id.get(event_id) if event_id else None
         return e is not None and (e.period <= self.month or e.id in self.late)
@@ -115,17 +157,19 @@ class Inventory:
         out = {}
         for p in rows:
             rest = p.content - gone.get(p.id, ZERO)
-            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.id in self._theirs) and marks.get(p.id) != "scrapped"
+            if (rest > 0 and owned[p.id] and (not assets.get(p.id) or p.id in self._theirs) and marks.get(p.id) not in dp.GONE
                     and p.id not in self.delivered and p.id not in self._sold):
                 out[p.id] = (p, rest)
         return out
 
     @cached_property
     def delivered(self) -> dict[int, int]:
-        """Stück → Auftrag: bis zum Stichtag beim Kunden."""
+        """Stück → Auftrag: bis zum Stichtag beim Kunden – der Auftrag, der es verkaufte; eine Reparatur danach gab es nur zurück."""
         rows = (self.db.query(OrderFinish).join(Order, Order.id == OrderFinish.order_id)
                 .filter(Order.company_object_id == self.book.nr, OrderFinish.day <= self.end).order_by(OrderFinish.id).all())
-        return {p: r.order_id for p, r in finish.at_customer(rows).items()}
+        trips = finish.handed(rows)
+        again = {p.id: p for p in self.db.query(Piece).filter(Piece.id.in_([i for i, t in trips.items() if len(t) > 1]))}
+        return {i: (finish.sale_of(self.db, again[i], t) if i in again else t[0]).order_id for i, t in trips.items()}
 
     @cached_property
     def billed(self) -> set[int]:
@@ -143,14 +187,15 @@ class Inventory:
     def stock(self) -> list[Item]:
         """►► **Das Lager**: gekaufte Stücke mit Rest und Einstand. ◄◄"""
         found = [(p, rest) for p, rest in self.there.values() if self._maker(p) is None]
-        costs = pieces.costs(self.db, [p for p, _ in found])
+        costs = self._costs_of([p for p, _ in found])
         roots = {p.id: pieces._root(self.db, p) for p, _ in found}
-        wanted = {r.voucher_line_id for r in roots.values() if r.voucher_line_id}
+        hangs = {i: self._lines.get(r.id, r.voucher_line_id) for i, r in roots.items()}
+        wanted = {ln for ln in hangs.values() if ln}
         lines = dict(self.db.query(VoucherLine.id, VoucherLine.money_event_id).filter(VoucherLine.id.in_(wanted)).all()) if wanted else {}
         names = record_labels.labels(self.db, {p.article_object_id for p, _ in found})
         out = []
         for p, rest in found:
-            line, cost = roots[p.id].voucher_line_id, costs[p.id]
+            line, cost = hangs[p.id], costs[p.id]
             if line and not self._in_year(lines.get(line)):
                 continue
             out.append(Item(p.object_id, p.article_object_id, names[p.article_object_id].name if p.article_object_id in names else "",
@@ -199,7 +244,8 @@ class Inventory:
         rows = self.db.query(OrderPiece.piece_id, func.min(OrderPiece.id)).join(Piece, Piece.id == OrderPiece.piece_id).filter(
             Piece.company_object_id == self.book.nr, Piece.origin == dp.MADE).group_by(OrderPiece.piece_id).all()
         first = dict(self.db.query(OrderPiece.id, OrderPiece.order_id).filter(OrderPiece.id.in_([i for _, i in rows]))) if rows else {}
-        return {p: first[i] for p, i in rows}
+        marks = pieces._latest_marks(self.db, [p for p, _ in rows])
+        return {p: first[i] for p, i in rows if marks.get(p) != "void"}
 
     def _maker(self, p: Piece) -> Optional[int]:
         return self._makers.get(pieces._root(self.db, p).id)
@@ -237,20 +283,23 @@ class Inventory:
         for u, p in rows:
             if owned[p.id]:
                 out[u.order_id].append((p, u.quantity))
-        for p in self.db.query(Piece).filter(Piece.id.in_(self.delivered)) if self.delivered else []:
+        gone = self.db.query(Piece).filter(Piece.id.in_(self.delivered)).all() if self.delivered else []
+        whole = pieces.left_whole(self.db, gone)
+        for p in gone:
             if pieces.ours(self.db, [p])[p.id]:
-                out[self.delivered[p.id]].append((p, p.content))
+                out[self.delivered[p.id]].append((p, whole[p.id]))
         return out
 
     def _bought(self, order: Order) -> Decimal:
         """Am Auftrag eingekauft und im Jahr gebucht – ohne das, was ein Stück wurde (das zählt im Lager und bei der Entnahme)."""
         rows = [(ln, chf) for _, ln, chf in expenses.order_lines(self.db, order, (money.GOODS, money.LANDED, money.COST),
-                                                        known=self._known)
+                                                        known=self._known, gone=self._gone)
                 if self._in_year(ln.money_event_id)]
         ids = [ln.id for ln, _ in rows]
-        stocked = self.db.query(Piece).filter(Piece.voucher_line_id.in_(ids), Piece.origin != dp.SPLIT,
+        moved = [i for i, line in self._lines.items() if line in ids]
+        stocked = self.db.query(Piece).filter(or_(Piece.voucher_line_id.in_(ids), Piece.id.in_(moved)), Piece.origin != dp.SPLIT,
                                               Piece.created_at < self.cut).all() if ids else []
-        costs = pieces.costs(self.db, stocked)
+        costs = self._costs_of(stocked)
         return sum((chf for _, chf in rows), ZERO) - sum((c for c in costs.values() if c is not None), ZERO)
 
     def cost(self, group: int) -> tuple[Decimal, list[str]]:
@@ -265,7 +314,7 @@ class Inventory:
             total += self._bought(o)
             minutes += self._hours.get(o.object_id, 0.0)
             rows = self._uses.get(o.id, [])
-            costs = pieces.costs(self.db, [p for p, _ in rows])
+            costs = self._costs_of([p for p, _ in rows])
             for p, quantity in rows:
                 maker = self._maker(p)
                 other = self._group_of.get(maker) if maker is not None else None

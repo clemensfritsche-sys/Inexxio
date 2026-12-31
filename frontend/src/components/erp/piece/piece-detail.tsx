@@ -2,7 +2,7 @@
 
 import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, Scissors, Tag, Trash2, Undo2, Unlock, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, Combine, ExternalLink, FileSignature, LockKeyhole, MapPin, Printer, QrCode, ReceiptText, Scissors, Tag, Trash2, Undo2, Unlock, X } from 'lucide-react';
 import { api, ApiError, type PieceUpdate } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { fieldOf, refusalOf, useAction, type Refusal } from '@/lib/use-action';
@@ -31,7 +31,7 @@ import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { PieceConformityCard } from './piece-conformity';
 import { PieceOverview, useConformity } from './piece-overview';
-import { findHolder, findParty } from './piece-ui';
+import { findHolder, findParty, LinePick } from './piece-ui';
 import { pieceStatus } from '@/lib/record-status';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
@@ -54,6 +54,9 @@ export function PieceDetail({ objectId, isAdmin, me }: { objectId: number; isAdm
   }
   return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} />;
 }
+
+/** Verschrottet oder «gab es nie»: an ihm geschieht nichts mehr. */
+const isGone = (piece: Piece) => piece.state === 'scrapped' || piece.state === 'void';
 
 /** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
 const startOf = (piece: Piece, me: number | null): Record<string, string> =>
@@ -90,8 +93,8 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Place piece={piece} onChanged={put} />
               </Card>
               <Deadlines objectId={piece.object_id} piece called={piece.designation} start={startOf(piece, me)} />
-              {piece.state === 'free' && Number(piece.rest) > 1 && (
-                <Card title="Abteilen" icon={Scissors} jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
+              {piece.may_split && (
+                <Card title="Abteilen" icon={Scissors} jump info="Einen Teil als eigenes Stück abteilen – etwa für den Verkauf ab Lager, oder im Auftrag 3 von 100, die nicht gut sind. Der Rest bleibt in diesem Stück. Das neue liegt am selben Ort, mit demselben Zeugnis und allem, was am Ganzen schon gemacht und geprüft ist.">
                   <Split piece={piece} onChanged={put} />
                 </Card>
               )}
@@ -110,7 +113,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
                 <Links piece={piece} />
               </Card>
             )}
-            {piece.state !== 'scrapped' && <Plates piece={piece} />}
+            {!isGone(piece) && <Plates piece={piece} />}
             {isAdmin && <PieceAssetCard piece={piece.object_id} />}
           </div>
           <HistoryCard objectId={piece.object_id} name={piece.name} />
@@ -128,7 +131,7 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
   }, piece.object_id);
   return (
     <Card title="Stück" icon={Tag} jump anchor="stueck" extra={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
-      {piece.state === 'scrapped' ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
+      {isGone(piece) ? piece.designation && <ReadField label="Bezeichnung" value={piece.designation} /> : (
         <div style={{ maxWidth: 520 }}>
           <Field name="designation" label="Bezeichnung" value={name} onChange={setName} maxLength={120}
             info="Etwa «Halle 2, 5 t». Steht auch auf Lieferschein und Prüfprotokoll. Internes gehört in eine Notiz." />
@@ -136,7 +139,30 @@ function PieceCard({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) =
       )}
       {piece.may_own && <Owner piece={piece} onChanged={onChanged} />}
       <Facts piece={piece} />
+      {piece.may_line && <LateLine piece={piece} onChanged={onChanged} />}
     </Card>
+  );
+}
+
+/** **Die Rechnung kam nach der Ware**: die Belegzeile zum Nachtragen – daraus kommt der Einstand. Ohne offene Zeile steht nichts da. */
+function LateLine({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const party = piece.party?.object_id ?? null;
+  const company = piece.company?.object_id ?? null;
+  const lines = useQuery({
+    queryKey: [...qk.openLines(piece.article.object_id, party), company],
+    queryFn: () => api.openLines(piece.article.object_id, party as number, company),
+    enabled: party != null,
+    meta: { what: 'Belegzeilen' },
+  }).data ?? [];
+  const [line, setLine] = useState('');
+  const { busy, error, setError, run } = useAction('Nicht gespeichert.');
+  if (!lines.length) return null;
+  return (
+    <div style={{ marginTop: 16, display: 'grid', gap: 8, justifyItems: 'start' }}>
+      <LinePick lines={lines} value={line} onChange={(v) => { setLine(v); setError(null); }} error={error ?? undefined} />
+      <ActionButton icon={ReceiptText} label="Einstand übernehmen" disabled={busy || !line}
+        onClick={() => void run(async () => onChanged(await api.updatePiece(piece.object_id, { line: Number(line) })))} />
+    </div>
   );
 }
 
@@ -245,10 +271,14 @@ function Facts({ piece }: { piece: Piece }) {
       )}
       <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
       <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
-        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
+        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand. Kommt die Rechnung nach der Ware, steht ihre Zeile darunter zur Wahl.'} />
       {piece.bill && (
         <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
           autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
+      )}
+      {piece.unchecked && (
+        <ReadField label="Hinaus mit Grund" value={<IdentText text={piece.unchecked} />}
+          autoHint="Es ging hinaus, obwohl etwas dagegen sprach: der Grund, was es war, von wem und wann." />
       )}
       {piece.delivered && <ReadField label="Geliefert" value={day(piece.delivered)} />}
       {piece.legal_until && (
@@ -258,6 +288,10 @@ function Facts({ piece }: { piece: Piece }) {
       {piece.warranty_until && (
         <ReadField label="Garantie bis" value={day(piece.warranty_until)}
           autoHint="Unsere Garantie, zusätzlich zur Gewährleistung – mit Verlängerungen." />
+      )}
+      {piece.work_until && (
+        <ReadField label="Letzte Reparatur gedeckt bis" value={day(piece.work_until)}
+          autoHint={`Nur die Arbeit der Reparatur vom ${day(piece.work_from)}. Das Gerät selbst zählt ab der Lieferung.`} />
       )}
       {piece.rented && (
         <ReadField label="Vermietet seit" value={<span><ObjId value={piece.rented.object_id} /> {joined([piece.rented.name, piece.rented_since ? day(piece.rented_since) : null])}</span>}
@@ -304,7 +338,7 @@ function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 /** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
 function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [to, setTo] = useState<number | null>(null);
-  /** Was im Auftrag noch offen ist – der Satz des Servers; dann gehört ein Grund dazu. */
+  /** Was dagegen spricht (offene Arbeit, Geld, keine gute Prüfung) – der Satz des Servers; dann gehört ein Grund dazu. */
   const [ask, setAsk] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const { busy, error, setError, run } = useAction('Nicht umgelagert.');
@@ -313,7 +347,7 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
     onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false, reason: reason.trim() || null }));
     setTo(null); close();
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') { setAsk(e.message); setError(null); } });
-  const final = piece.state === 'scrapped';
+  const final = isGone(piece);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {piece.chain.length ? (
@@ -355,7 +389,8 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 }
 
 /**
- * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Verschrotten ist endgültig (R7); ab einem Verlust über der
+ * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Nach dem Verschrotten geschieht am Stück nichts mehr
+ * (R7); ein Versehen wird zurückgenommen, mit Grund. Ab einem Verlust über der
  * Grenze braucht es die zweite Person (T12, wie beim Lohn): der Auftrag zum Verschrotten als Papier, das sie
  * unterschreibt – bis dahin steht der Satz des Servers statt des Knopfs.
  */
@@ -368,10 +403,10 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
     await api.scrapPaper(piece.object_id, reason.trim());
     onChanged(await api.piece(piece.object_id));
   });
-  const final = piece.state === 'scrapped';
+  const final = isGone(piece);
   const todo = useTodoAt('sperre', piece.object_id);
   return (
-    <Card title={final ? 'Verschrottet' : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
+    <Card title={final ? (piece.state === 'void' ? 'Gab es nie' : 'Verschrottet') : 'Sperren und verschrotten'} icon={LockKeyhole} jump={final ? true : 'Sperren'} anchor="sperre"
       extra={todo.length > 0 && <> <TodoChip items={todo} /></>}>
       {piece.mark_reason && (
         <div style={{ fontSize: 14, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
@@ -399,13 +434,24 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
               {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen" worded
                 height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={paper} />}
               {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" worded tone="danger" height={ACT_H.inline}
-                tip="Endgültig – danach ändert sich am Stück nichts mehr."
+                tip="Danach geschieht am Stück nichts mehr. Ein Versehen lässt sich mit Grund zurücknehmen."
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.scrapPiece(piece.object_id, r))} />}
             </div>
           </Steady>
           {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
         </>
       )}
+      {piece.may_restore && (
+        <>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required placeholder="Falsches Stück angetippt"
+            info="Beides bleibt im Verlauf, und das Stück ist wieder, wo es davor war." />
+          <Steady>
+            <ActionButton icon={Undo2} label="Zurücknehmen" worded height={ACT_H.inline} disabled={act.busy || !reason.trim()}
+              onClick={() => go((r) => api.restorePiece(piece.object_id, r))} />
+          </Steady>
+        </>
+      )}
+      {piece.restore_problem && <GateLock sentence={piece.restore_problem} />}
       {act.error && <ErrorText msg={act.error} />}
     </Card>
   );

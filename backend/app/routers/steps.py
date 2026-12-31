@@ -30,7 +30,7 @@ def step_done(object_id: int, n: int, body: DoneIn, db: Session = DB, actor: Use
     gescannten Quellen für «Womit»; ohne Scan mit Grund."""
     order = orders.get(db, object_id)
     steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason, answers=body.answers,
-               used=body.uses)
+               used=body.uses, risk=body.risk)
     return steps.view(db, actor, order)
 
 
@@ -53,10 +53,10 @@ def step_undo(object_id: int, fact_id: int, body: UndoIn, db: Session = DB,
 
 @router.post("/orders/{object_id}/steps/{n}/check", response_model=StepsOut)
 def step_check(object_id: int, n: int, body: CheckIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts
-    oder als Admin."""
+    """Die zweite Prüfung an einem Stück (T3) – mit einer Fähigkeit des Schritts oder als Admin; wer den Schritt dort
+    gemacht hat, prüft allein nur mit Grund («allein geprüft»)."""
     order = orders.get(db, object_id)
-    checking.second(db, actor, order, n, body.piece, body.answers)
+    checking.second(db, actor, order, n, body.piece, body.answers, body.reason)
     return steps.view(db, actor, order)
 
 

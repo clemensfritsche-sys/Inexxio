@@ -111,12 +111,12 @@ def test_an_absent_holder_does_not_hide_the_step(db, staff, welder, karl, monkey
 
 
 def test_who_joined_is_never_the_second_person(db, staff, welder, karl, monkeypatch):
-    """T3: Karl hat mitgeschweisst, «erledigt» tippt Sepp – prüfen darf Karl nicht. Gegenproben: wer nicht dabei war,
+    """T3: Karl hat mitgeschweisst, «erledigt» tippt Sepp – ohne Grund prüft Karl nicht. Gegenproben: wer nicht dabei war,
     darf; wer nur daneben tippte (unter einer Minute), darf auch."""
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     tasks.take(db, welder, _key(order))
     note = _task(db, karl, order).join_note
-    assert note == "Wer mitmacht, prüft diesen Schritt nicht."
+    assert note == "Wer mitmacht, prüft diesen Schritt nur noch allein und mit Grund."
     tasks.take(db, karl, _key(order))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
     check = lambda: next(t for t in tasks.collect(db) if t.key == steps.check_key_of(order, 1))  # noqa: E731
@@ -130,11 +130,11 @@ def test_who_joined_is_never_the_second_person(db, staff, welder, karl, monkeypa
 
 
 def test_two_people_are_told_before_nobody_can_check(db, staff, welder, monkeypatch):
-    """Eine Firma mit zwei Leuten: machen beide mit, prüft niemand mehr – das steht vorher da."""
+    """Eine Firma mit zwei Leuten: machen beide mit, prüft niemand anderes mehr – das steht vorher da."""
     monkeypatch.setattr(tasks, "staff_of", lambda _db: [staff, welder])
     order, _ = _order(db, staff, flow(first_checks=(MEASURE,)))
     tasks.take(db, welder, _key(order))
-    assert _task(db, staff, order).join_note.endswith("Danach kann ihn niemand mehr prüfen.")
+    assert _task(db, staff, order).join_note.endswith("Danach bleibt niemand anderes zum Prüfen.")
     plain, _ = _order(db, staff, flow())
     tasks.take(db, welder, _key(plain))
     assert _task(db, staff, plain).join and _task(db, staff, plain).join_note is None

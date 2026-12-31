@@ -3,8 +3,8 @@
 Eine Frist ist ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma – nichts Eigenes wird
 gespeichert. Am Stück zählt je Dokumentart das Dokument, das am längsten gilt: das neue Zeugnis löst das alte ab. An
 Person und Firma zählt jedes, bis ein Mensch «Abgelöst durch …» sagt (``domain/deadline.current``). Ein Prüfprotokoll des
-ERP zählt am Stück nur, wenn es gilt (``finish_papers.standing``). Ab «gültig bis» minus Vorlauf (am Artikel einstellbar,
-sonst 30 Tage) ist sie eine Aufgabe des Büros ``deadline:<Dokument>:<Ding>``.
+ERP zählt am Stück nur, wenn es gilt (``finish_papers.standing``). Ab «gültig bis» minus Vorlauf (am Papier einstellbar,
+sonst am Artikel, sonst 30 Tage) ist sie eine Aufgabe des Büros ``deadline:<Dokument>:<Ding>``.
 
 * **«Starten»** öffnet den Entwurf eines Auftrags (Vorlage am Artikel); der Auftrag merkt sich das Dokument
   (``orders.deadline_document_id``) und die Aufgabe ruht, solange er läuft. Ist er zu Ende und kein neues Dokument da,
@@ -32,6 +32,7 @@ from ..core import clock
 from ..domain import checks as dc
 from ..domain import competences
 from ..domain import deadline as dd
+from ..domain import piece as dp
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Article, Document, DocumentRef, Log, Order, OrderPiece, Piece, StepFact, UserProfile, Version
 from ..schemas.common import NamedRef
@@ -42,7 +43,7 @@ KEY = "deadline:{document}:{thing}"
 PROTOCOL_ART = "Prüfprotokoll"
 #: An welchen Dingen eine Frist hängen kann.
 THINGS = ("piece", "user", "organization")
-#: So weit schaut die Aufgabenliste voraus – der längste Vorlauf, den ein Artikel haben kann.
+#: So weit schaut die Aufgabenliste voraus – der längste Vorlauf, den ein Papier oder Artikel haben kann.
 AHEAD = 365
 
 
@@ -56,13 +57,13 @@ class Held:
     open: list[dd.Paper]
 
 
-def _held(db: Session, *, thing: Optional[int] = None) -> Held:
+def _held(db: Session, *, things: Optional[Iterable[int]] = None) -> Held:
     """►► **Welche Fristen zählen** ◄◄ – alle Dokumente mit «gültig bis» an Dingen, ohne die abgelösten; am Stück ein
     Prüfprotokoll nur, wenn es gilt."""
     from . import finish_papers
     q = _refs(db).filter(Document.valid_until.isnot(None))
-    if thing is not None:
-        q = q.filter(DocumentRef.object_id == thing)
+    if things is not None:
+        q = q.filter(DocumentRef.object_id.in_(set(things)))
     rows = q.all()
     kinds = objects.types_of(db, {t for _, t in rows}) if rows else {}
     found = [(d, t) for d, t in rows if kinds.get(t) in THINGS]
@@ -199,7 +200,7 @@ def replaced_by(db: Session, order: Order, found: Piece, viewer: Optional[UserPr
     """Die offenen Fristen am Stück, die ein Prüfprotokoll dieses Auftrags mit Datum ablöst – mit ``viewer`` nur die aus
     Dokumenten, die er sehen darf."""
     arts = exam_arts(db, order, found) or {PROTOCOL_ART}
-    out = [p for p in _held(db, thing=found.object_id).open if p.art in arts]
+    out = [p for p in _held(db, things=[found.object_id]).open if p.art in arts]
     if viewer is None or not out:
         return out
     seen = _visible(db, viewer, {p.document for p in out})
@@ -209,7 +210,27 @@ def replaced_by(db: Session, order: Order, found: Piece, viewer: Optional[UserPr
 def _gone(db: Session, held: Iterable[Piece]) -> set[int]:
     """Stücke ohne Frist: verschrottet oder aufgebraucht (Objektnummern)."""
     from . import pieces
-    return {s.piece.object_id for s in pieces.facts_of(db, list(held)).values() if s.state in ("scrapped", "used")}
+    return {s.piece.object_id for s in pieces.facts_of(db, list(held)).values() if s.state in (*dp.GONE, "used")}
+
+
+def expired(db: Session, things: Iterable[int]) -> dict[int, dd.Paper]:
+    """►► **Welche dieser Stücke abgelaufen sind** ◄◄ – Stück (Nummer) → die Frist, die am längsten vorbei ist: das Papier, das
+    zählt, gilt nicht mehr. Ohne «gültig bis» ist nichts abgelaufen; woran mit Grund nicht mehr erinnert wird, zählt nicht."""
+    past = [p for p in _held(db, things=things).counting if p.until < clock.today()]
+    off = _dropped(db, {p.document for p in past})
+    return {p.thing: p for p in reversed(past) if (p.document, p.thing, p.until.isoformat()) not in off}
+
+
+def expired_problem(db: Session, piece: int) -> Optional[str]:
+    """►► **Warum mit diesem Stück nicht gearbeitet und nicht gemessen wird** ◄◄ – der Satz, oder ``None``: nichts ist abgelaufen."""
+    over = expired(db, [piece]).get(piece)
+    return None if over is None else (f"das Stück {objects.obj_nr(over.thing)} ist seit dem {clock.day(over.until)} abgelaufen "
+                                      f"({over.art}). Zuerst prüfen und das neue Papier am Stück ablegen.")
+
+
+def _lead(doc: Document, article: Optional[Article]) -> Optional[int]:
+    """Der Vorlauf in Tagen: was am Papier steht, sonst am Artikel, sonst keiner (``dd.LEAD_DEFAULT``)."""
+    return doc.lead_days if doc.lead_days is not None else article.deadline_lead_days if article else None
 
 
 def _tasks(db: Session) -> list[tasks.Task]:
@@ -224,7 +245,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     due: list[tuple[dd.Paper, date]] = []
     for p in near:
         article = held[p.thing][1] if p.thing in held else None
-        since = dd.due_from(p.until, article.deadline_lead_days if article else None)
+        since = dd.due_from(p.until, _lead(docs[p.document], article))
         if since <= today:
             due.append((p, since))
     gone = _gone(db, [held[p.thing][0] for p, _ in due if p.thing in held])
@@ -247,7 +268,7 @@ def view(db: Session, viewer: UserProfile, thing: int) -> list[dict[str, Any]]:
     """►► **Die Fristen eines Dings** – was zählt, bis wann, ab wann es sich meldet, wer es erledigt, was es ablösen
     kann. Ein vertrauliches Dokument sieht nur, wer es sehen darf (``access``). ◄◄"""
     from . import versions
-    found = _held(db, thing=thing)
+    found = _held(db, things=[thing])
     docs = found.docs
     seen = _visible(db, viewer, {p.document for p in found.counting})
     now = [p for p in found.counting if p.document in seen]
@@ -265,7 +286,7 @@ def view(db: Session, viewer: UserProfile, thing: int) -> list[dict[str, Any]]:
     out = []
     for p in now:
         order = busy.get((p.document, p.thing))
-        since = dd.due_from(p.until, article.deadline_lead_days if article else None)
+        since = dd.due_from(p.until, _lead(docs[p.document], article))
         silent = (p.document, p.thing, p.until.isoformat()) in off
         state = ("dropped" if silent else "ended" if gone else "running" if order is not None
                  else "over" if p.until < today else "due" if since <= today else "later")

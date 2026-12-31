@@ -299,7 +299,7 @@ def test_bill_needs_its_document_and_freezes_it(db, staff):
     doc = _paper(db, order.object_id, name="echt")
     expenses.book(db, staff, order.object_id, _bill(doc, firm.object_id), at_order=True)
     why = documents.frozen_problem(db, doc)
-    assert why and "Gutschrift des Lieferanten" in why
+    assert why and "gegengebucht und neu gebucht" in why and "Gutschrift des Lieferanten" in why
     assert documents.delete_problem(db, doc) == why
     with pytest.raises(Invalid) as err:
         expenses.preview(db, staff, order.object_id, _bill(doc, firm.object_id, number="R-2"), at_order=True)
@@ -617,7 +617,7 @@ def test_a_paid_import_says_what_comes_first(db, staff):
 
 def test_a_reversed_import_moves_to_its_right_order(db, staff):
     """Am falschen Auftrag gebucht: nach der Gegenbuchung wartet das Papier dort, wo es neu hängt; ohne gültige
-    Rechnung wird an den Lieferanten nichts bezahlt. Eine Lieferantenrechnung wird nie gegengebucht."""
+    Rechnung wird an den Lieferanten nichts bezahlt."""
     wrong, right = make_order(db, staff), make_order(db, staff)
     carrier = _supplier(db, "Spedition Rhein")
     doc = _verfuegung(db, wrong.object_id)
@@ -632,9 +632,6 @@ def test_a_reversed_import_moves_to_its_right_order(db, staff):
     assert expenses.documents_at(db, wrong.object_id, staff, expenses.IMPORT_ART) == []
     again = _book_import(db, staff, right, doc, carrier.object_id)
     assert again.voucher_id != event.voucher_id
-    bill = expenses.book(db, staff, right.object_id, _bill(_paper(db, right.object_id), carrier.object_id),
-                         at_order=True)
-    assert "nicht gegengebucht" in payments.reverse_problem(db, bill)
     _ok(db, "I35", "I36")
 
 
@@ -647,7 +644,7 @@ def test_two_live_bookings_of_one_paper_never_stand(db, staff):
                 "document_id, doc_date, tax_point, period, currency, supplier_number, due_on, booking_no, created_at, "
                 "updated_at) SELECT journal_no + 100, company_object_id, :k, party_object_id, voucher_id, document_id, doc_date, "
                 "tax_point, period, currency, supplier_number, due_on, :n, now(), now() FROM money_events WHERE id = :i")
-    for kind, n, named in (("import", 1, "uq_money_events_"), ("supplier_invoice", 2, "ck_money_events_booking_no")):
+    for kind, n, named in (("import", 1, "uq_money_events_"), ("payment", 2, "ck_money_events_booking_no")):
         with pytest.raises(IntegrityError, match=named):
             with db.begin_nested():
                 db.execute(copy, {"i": event.id, "n": n, "k": kind})

@@ -3,6 +3,12 @@
 import { useCallback, useState } from 'react';
 import { ApiError } from '@/lib/api';
 
+/** Wie viele eigene Handlungen gerade auf ihre Antwort warten. */
+let live = 0;
+
+/** **Läuft gerade eine eigene Handlung?** – was sich inzwischen am Datensatz ändert, kann ihre Wirkung sein. */
+export const acting = (): boolean => live > 0;
+
 /**
  * ►►► **Eine Handlung am Server – läuft, scheitert oder gelingt. EIN Baustein dafür.** ◄◄◄
  *
@@ -20,6 +26,7 @@ export function useAction(fallback?: string) {
   const [error, setError] = useState<string | null>(null);
   const run = useCallback(async <T,>(fn: () => Promise<T>,
                                     onError?: (e: unknown) => void): Promise<T | undefined> => {
+    live += 1;
     setBusy(true);
     setError(null);
     try {
@@ -29,6 +36,7 @@ export function useAction(fallback?: string) {
       onError?.(e);
       return undefined;
     } finally {
+      live -= 1;
       setBusy(false);
     }
   }, [fallback]);
@@ -54,3 +62,6 @@ export const fieldsOf = (e: unknown): Record<string, string> =>
 /** **Eine Abweisung: Feld und Satz** – die EINE Stelle für «der Satz gehört ans Feld». */
 export const refusalOf = (e: unknown, fallback: string): Refusal =>
   ({ field: fieldOf(e), msg: errorText(e, fallback) });
+
+/** Das Feld der Rückfrage «vielleicht schon erfasst» (`twin_question` der Dienste) – beantwortet mit «Trotzdem …». */
+export const ASKED = 'sure';

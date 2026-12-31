@@ -4,7 +4,7 @@
   Inhalt, Los, Herkunft. append-only (ausser der Bezeichnung) – was sich ändert, ist eine neue Zeile in den Tabellen
   darunter.
 * ``PieceMove`` – wo es liegt (R13): der Halter, eine Zeile je Ort. Der Ort jetzt ist die jüngste.
-* ``PieceMark`` – gesperrt · aufgehoben · verschrottet (R6, R7), je mit Grund.
+* ``PieceMark`` – gesperrt · aufgehoben · verschrottet · gab es nie · zurückgenommen (R6, R7), je mit Grund.
 * ``PieceOwner`` – «Gehört»: wem es ab einem Tag gehört, solange es bei uns liegt.
 * ``OrderPiece`` – ein Stück in einem Auftrag, in höchstens einem laufenden (R8).
 """
@@ -27,7 +27,7 @@ class Piece(Base, TimestampMixin):
         CheckConstraint("content > 0", name="ck_pieces_content"),
         CheckConstraint("version_n >= 1", name="ck_pieces_version"),
         CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made', 'split', 'removed')", name="ck_pieces_origin"),
-        CheckConstraint("(origin = 'split') = (parent_id IS NOT NULL)", name="ck_pieces_split"),
+        CheckConstraint("CASE WHEN parent_id IS NULL THEN origin <> 'split' ELSE origin IN ('split', 'customer') END", name="ck_pieces_split"),
         Index("ix_pieces_parent", "parent_id", postgresql_where="parent_id IS NOT NULL"),
         CheckConstraint("origin <> 'found' OR length(btrim(coalesce(reason, ''))) > 0", name="ck_pieces_found_reason"),
         CheckConstraint("origin <> 'customer' OR party_object_id IS NOT NULL", name="ck_pieces_customer_party"),
@@ -54,7 +54,7 @@ class Piece(Base, TimestampMixin):
     voucher_line_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"))
     reason: Mapped[Optional[str]] = mapped_column(Text)
-    #: E13: ein Teil eines anderen Stücks (Herkunft ``split``, R11) – der Rest bleibt im Mutterstück.
+    #: E13: ein Teil eines anderen Stücks (Herkunft ``split``, vom Stück eines Kunden ``customer``) – der Rest bleibt im Mutterstück.
     parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
     #: Wie es heisst («Halle 2, 5 t»), frei und jederzeit änderbar (``log.CHANGEABLE``).
     designation: Mapped[Optional[str]] = mapped_column(String(120))
@@ -76,7 +76,7 @@ class PieceMove(Base, TimestampMixin):
     holder_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     #: Mit Ziel-Scan bestätigt.
     scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    #: Warum es zum Kunden ging, obwohl im Auftrag noch etwas offen war (``pieces.move_by_hand``).
+    #: Warum es zum Kunden ging, obwohl etwas dagegen sprach (``going_out.by_hand``).
     reason: Mapped[Optional[str]] = mapped_column(Text)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
@@ -84,7 +84,7 @@ class PieceMove(Base, TimestampMixin):
 class PieceMark(Base, TimestampMixin):
     __tablename__ = "piece_marks"
     __table_args__ = (
-        CheckConstraint("kind IN ('blocked', 'released', 'scrapped')", name="ck_piece_marks_kind"),
+        CheckConstraint("kind IN ('blocked', 'released', 'scrapped', 'void', 'restored')", name="ck_piece_marks_kind"),
         CheckConstraint("length(btrim(reason)) > 0", name="ck_piece_marks_reason"),
         Index("ix_piece_marks_piece", "piece_id", "id"),
     )

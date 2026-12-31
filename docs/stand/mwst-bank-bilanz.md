@@ -141,6 +141,9 @@
   Sozialversicherungen, Garantie, unsichere Kunden,
   EUR-Kurs, Buchungen des Treuhänders, Steuern. «Stimmt» übernimmt den Vorschlag, «Ändern» nimmt einen Betrag mit
   Grund; ändern = neue Zeile mit `replaces_id`.
+  Eine Rechnung, die am 31.12. stand und erst danach gegengebucht ist, zählt am Stichtag weiter, auch im Lager; von der neuen
+  Buchung ist nur das Mehr ein Vorschlag für das alte Jahr (`Inventory.corrected`, `Year._there`). Ein verkauftes Gerät kostet den
+  Auftrag, der es verkaufte, nie die Reparatur (`finish.sale_of`).
   Steht in den Büchern ein Lager, ergeben die Stücke aber 0, bietet die Karte zuerst «Ändern» an (`doubt`).
   Rechnet das ERP danach anders, heisst der Punkt «Noch einmal ansehen».
 - **Jahresrechnung und Inventar** (`services/year_paper`, OR 957a bis 959c, Felder der Gesellschaft, nur Admin): erst,

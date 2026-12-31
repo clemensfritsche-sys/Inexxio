@@ -20,13 +20,14 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Optional
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import assets as da
 from ..domain import number, policy
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import AssetBooking, MoneyEvent, Piece, PieceAsset, PieceMark, UserProfile
+from ..models import AssetBooking, MoneyEvent, Piece, PieceAsset, UserProfile
 from . import journal, objects, periods, piece_owner, pieces, record_labels, sites
 
 KIND = "depreciation"
@@ -57,8 +58,10 @@ def read(db: Session, held: list[Piece]) -> dict[int, Asset]:
     rows: dict[int, list[PieceAsset]] = defaultdict(list)
     for r in db.query(PieceAsset).filter(PieceAsset.piece_id.in_(by_id)).order_by(PieceAsset.id) if by_id else []:
         rows[r.piece_id].append(r)
-    scrapped = {m.piece_id: clock.local_day(m.created_at) for m in db.query(PieceMark).filter(
-        PieceMark.piece_id.in_(rows), PieceMark.kind == "scrapped")} if rows else {}
+    # Ein zurückgenommenes Verschrotten zählt nicht: der Buchwert ist wieder da, gebucht im nächsten offenen Monat.
+    scrapped = {pid: clock.local_day(at) for pid, at in db.execute(text(
+        f"SELECT piece_id, created_at FROM {pieces.MARKED} m WHERE piece_id = ANY(:ids) AND kind = 'scrapped'"),
+        {"ids": list(rows)})} if rows else {}
     out: dict[int, Asset] = {}
     for pid, found in rows.items():
         live = _live(found)

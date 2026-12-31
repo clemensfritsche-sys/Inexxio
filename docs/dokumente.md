@@ -40,7 +40,8 @@ Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, 
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Papier des Geldes hängt immer
    (`money.*`) und ist damit nie löschbar (10 Jahre). Ein Prüfprotokoll des ERP wird nie gelöscht, nie von einem Scan
    ersetzt, und sein «gültig bis» steht auf dem Papier (`documents.validity_problem`): ein neues Protokoll gilt statt seiner.
-   Löst ein Scan sonst ein Dokument ab, übernimmt er dessen «gültig bis», wenn er selbst keines hat (`documents.replace`).
+   Löst ein Scan sonst ein Dokument ab, übernimmt er dessen «gültig bis» und Vorlauf, wenn er selbst keines hat (`documents.replace`).
+   Wie viele Tage vorher das ERP erinnert, steht am Papier (`documents.lead_days`, leer = 30, am Stück der Vorlauf des Artikels).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
