@@ -37,13 +37,15 @@ from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.task_order import Timing
-from ..models import (Article, Order, OrderDeviation, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
+from ..models import (Article, Log, Order, OrderDeviation, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
                       VoucherLinePiece, WebOrder)
-from . import objects, pieces, record_labels, tasks
+from . import log, objects, pieces, record_labels, tasks
 
 #: Die Aufgabe «Abschliessen» – je Auftrag EINE, solange ein Stück durch (oder gesperrt) und nicht abgeschlossen ist.
 KEY = "finish:{order}"
 PART = "schluss"
+#: Das Ereignis «Nur Geliefertes verrechnen» (Beleg, Position) – gelesen in ``short_many``.
+SHORT = "order.short"
 
 
 # ─── Lesen ──────────────────────────────────────────────────────────────────────────────────────────
@@ -277,6 +279,12 @@ def complete_many(db: Session, loaded: dict[int, Any]) -> dict[int, bool]:
         done = dfin.live(_as_rows(rows[i]))
         out[i] = all(u is None or u in done for u in loaded[i].prog.units)
     return out
+
+
+def spent(db: Session, got: Any, order: Order) -> bool:
+    """►► **Ist ein verrechneter Auftrag ohne Stück zu Ende?** ◄◄ Sein einziges war Ausschuss (auch wenn es danach doch gut war: es
+    kommt nicht zurück), und die Schlussrechnung ist gestellt. Gefragt nur für einen verrechneten (``order_status`` · ``order_next``)."""
+    return got.begin is not None and bool(pieces.scrapped_in(db, [order.id], ever=True))
 
 
 def steps_pieces(db: Session, got: Any) -> list[Piece]:
@@ -643,8 +651,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
     """►►► **Die Positionen, die mehr zählen, als gut geliefert ist** – je Beleg (Position, gelieferte Menge). ◄◄◄ EINE Lücke:
     sie hält die Schlussrechnung an (T7) und lässt den Auftrag offen (``order_status``). Verglichen wird nur in derselben Einheit:
     mit den zugeordneten Stücken; ohne eines ist nichts geliefert, wenn ein passendes Stück Ausschuss wurde und keines hinausging
-    (sonst weiss es das ERP nicht). Zu einer Position ohne Artikel passt kein Stück, dessen Artikel eine andere trägt, auch eine
-    weggefallene."""
+    (sonst weiss es das ERP nicht). Hat das Büro am Beleg einmal «Nur Geliefertes verrechnen» entschieden (``SHORT``), gilt eine
+    Position ohne Artikel und ohne Stück nicht mehr als Lücke: zu welcher der Ausschuss gehörte, ist damit gesagt."""
     from . import money
     out: dict[int, list[tuple[VoucherLine, Decimal]]] = {v.id: [] for v in vouchers}
     reading.expect("voucher", out)
@@ -656,8 +664,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
     units, whole = pieces.units(db, known.values()), pieces.left_whole(db, known.values())
     before = dict(db.query(Article.object_id, Article.replaces_object_id).filter(
         Article.object_id.in_({p.article_object_id for p in known.values()})).tuples()) if bare and known else {}
-    named = set(db.query(VoucherLine.voucher_id, VoucherLine.article_object_id).filter(
-        VoucherLine.voucher_id.in_(out), VoucherLine.article_object_id.isnot(None)).tuples()) if any(lost.values()) else set()
+    settled = {int(v) for (v,) in db.query(Log.payload["voucher"].astext).filter(
+        Log.event == SHORT, Log.payload["voucher"].astext.in_([str(i) for i in out]))} if lost else set()
 
     def fits(ln: VoucherLine, p: Piece) -> bool:
         return units[p.id] == ln.unit and ln.article_object_id in (None, p.article_object_id, before.get(p.article_object_id))
@@ -668,8 +676,8 @@ def short_many(db: Session, vouchers: list[Voucher]) -> dict[int, list[tuple[Vou
                 there = sum((whole[p.id] for p in here), Decimal(0))
                 if there < ln.quantity and all(units[p.id] == ln.unit for p in here):
                     out[v.id].append((ln, there))
-            elif ln.kind == "goods" and any(fits(ln, p) and (ln.article_object_id is not None or not named & {
-                    (v.id, p.article_object_id), (v.id, before.get(p.article_object_id))}) for p in lost.get(v.order_id, ())) \
+            elif ln.kind == "goods" and (ln.article_object_id is not None or v.id not in settled) \
+                    and any(fits(ln, p) for p in lost.get(v.order_id, ())) \
                     and not any(fits(ln, p) for p in went.get(v.order_id, ())):
                 out[v.id].append((ln, Decimal(0)))
     return out
@@ -734,6 +742,7 @@ def bill_delivered(db: Session, actor: UserProfile, order: Order, line_id: int, 
         db.flush()
         _assert_covered(db, voucher)
         db.add(OrderDeviation(order_id=order.id, kind="other", money=False, created_by=actor.id, reason=f"{said} {text}"))
+        log.event(db, SHORT, order.object_id, {"voucher": voucher.id, "line": line.id})
     return line
 
 

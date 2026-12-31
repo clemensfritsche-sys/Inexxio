@@ -29,6 +29,7 @@ from tests.runner import session
 from tests.test_e7_lohn_journal import _png
 from tests.test_e9_stueck import _checker, _found
 from tests.test_geld import line, make_order
+from tests.test_kein_auftrag_verstummt import voice
 from tests.test_offerte_schluss import _accept
 
 DAY = date(2027, 3, 10)
@@ -695,20 +696,39 @@ def test_the_gap_costs_a_list_a_fixed_number_of_questions(db, staff):
 
 # ── 6. Aus der Nachprüfung (31.12.2026) ──────────────────────────────────────────────────────────────
 
-def test_a_position_without_article_is_no_gap_beside_the_one_that_carries_it(db, staff):
-    """Konsole mit Artikel, Kiste ohne: die Konsole ist Ausschuss und fällt weg – die Kiste gilt nicht als ungeliefert."""
+@pytest.mark.parametrize("named", [True, False], ids=["mit Artikel", "ohne Artikel"])
+def test_the_office_decides_once_for_the_positions_without_article(db, staff, named):
+    """Die Konsole ist Ausschuss und fällt weg: die Kiste, ohne Artikel und Stück, gilt danach nicht als ungeliefert, und
+    verrechnet ist der Auftrag zu Ende – auch wenn sein einziges Stück danach doch gut war."""
     order, found, (p,) = _new(db, staff, 1, good="customer", billing="at_end")
-    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00", unit="Stk", article=found.object_id))
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00", unit="Stk",
+                                                    article=found.object_id if named else None))
     beleg.add_line(db, order.object_id, line(kind="goods", text="Kiste", quantity="1", price="20.00", unit="Stk"))
     beleg.add_line(db, order.object_id, line())
     beleg.set_ownership(db, order.object_id, "party")
     pieces.scrap(db, staff, p, "Riss")
     voucher = beleg.voucher_of(db, order)
-    assert [ln["short"] for ln in beleg.view(db, order.object_id, staff)["lines"]] == ["0 Stk", None, None]
+    assert [ln["short"] for ln in beleg.view(db, order.object_id, staff)["lines"]] == ["0 Stk", "0 Stk", None]
     finish.bill_delivered(db, staff, order, ware.id, "die Kundschaft verzichtet")
-    assert finish.halt_problem(db, order, voucher) is None
+    assert finish.halt_problem(db, order, voucher) is None and _state(db, order) == "Läuft"      # noch lässt sich eines greifen
     event, _ = invoices.release(db, staff, order.object_id, ServiceIn())
-    assert _gross(db, event) > 0
+    assert _state(db, order) == "Fertig, Zahlung offen" and voice(db, order) == "zu Ende"
+    pieces.restore(db, staff, p, "war doch gut")
+    assert voice(db, order) == "zu Ende"
+    payments.record(db, staff, voucher, day=clock.today(), amount=_gross(db, event), method="bank")
+    assert _state(db, order) == "Abgeschlossen"
+
+
+def test_only_a_billed_order_whose_piece_was_scrapped_ends_without_one(db, staff):
+    """Gegenprobe: ohne Schlussrechnung, oder wenn nie ein Stück Ausschuss war, ist nichts zu Ende."""
+    order, _, (p,) = _new(db, staff, 1, good="customer", billing="at_end")
+    beleg.add_line(db, order.object_id, line())
+    pieces.scrap(db, staff, p, "Riss")
+    assert _state(db, order) == "Läuft" and voice(db, order) == {"pieces"}
+    order = make_order(db, staff, content=_flow("existing", good="customer", billing="at_end"))
+    beleg.add_line(db, order.object_id, line())
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    assert _state(db, order) == "Läuft"
 
 
 def test_a_sold_lot_is_not_split_in_its_repair(db, staff):

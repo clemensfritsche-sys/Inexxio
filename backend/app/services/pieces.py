@@ -432,12 +432,12 @@ def units(db: Session, rows: Iterable[Piece]) -> dict[int, str]:
     return {p.id: found.get((p.article_object_id, p.version_n), "") for p in rows}
 
 
-def scrapped_in(db: Session, order_ids: Iterable[int]) -> list[tuple[int, int]]:
+def scrapped_in(db: Session, order_ids: Iterable[int], *, ever: bool = False) -> list[tuple[int, int]]:
     """Was in diesen Aufträgen verschrottet wurde (``orders.id``, ``pieces.id``) – es verliess sie im selben Augenblick
-    (``_leave``); ein Zurückgenommenes zählt nicht."""
+    (``_leave``); ein Zurückgenommenes zählt nicht, ausser mit ``ever``."""
     ids = list(order_ids)
     return list(db.execute(text(
-        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
+        f"SELECT DISTINCT o.order_id, o.piece_id FROM order_pieces o JOIN {'piece_marks' if ever else MARKED} m ON m.piece_id = o.piece_id AND m.kind = 'scrapped' "
         "WHERE o.order_id = ANY(:ids) AND abs(extract(epoch FROM o.released_at - m.created_at)) < :near"),
         {"ids": ids, "near": TOGETHER.total_seconds()}).tuples()) if ids else []
 

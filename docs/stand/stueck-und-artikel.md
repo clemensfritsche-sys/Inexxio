@@ -204,8 +204,8 @@
 - **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7; zählt eine Position mehr, als ihre
   zugeordneten Stücke in derselben Einheit hergeben, hält sie an: nachliefern, oder «Nur Geliefertes verrechnen» mit Grund,
   `finish.bill_delivered`, auch nach der Zusage, die Abweichung steht am Auftrag; ist von einer Position gar nichts gut
-  geliefert, fällt sie so ganz weg. Eine Position ohne Artikel gilt nicht als Lücke, wenn eine andere, auch eine weggefallene, den Artikel des
-  Ausschusses trägt; bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
+  geliefert, fällt sie so ganz weg. Nach dem ersten solchen Entscheid am Beleg (Ereignis `order.short`) gilt eine Position ohne Artikel und ohne
+  Stück nicht mehr als Lücke. War das einzige Stück Ausschuss, ist der Auftrag mit der Schlussrechnung zu Ende (`finish.spent`); bleibt sonst nichts zu verrechnen: nachliefern oder stornieren. Ist schon mehr angezahlt, als übrig
   bliebe, hält das Kürzen an, bis die frühere Rechnung gutgeschrieben ist. Dieselbe Lücke, `finish.short_many`, lässt den Auftrag laufen, statt «Fertig»; bei «Keine Rechnung» gibt es sie nicht),
   zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
   Offerte (`finish.sample_hint`, R27);

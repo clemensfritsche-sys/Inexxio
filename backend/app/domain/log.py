@@ -302,6 +302,7 @@ OBJECT: dict[str, str | None] = {
 EVENTS_HIDDEN = frozenset({
     "talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done", "handgriff.dropped", "handgriff.failed", "handgriff.changed", "pin",
     "mail.followed", "mail.follow_failed", "follow.start",
+    "order.short",                                          # im Verlauf steht schon die Abweichung mit ihrem Grund
     "recording.start", "recording.stop", "recording.segment", "recording.segment_failed",
     "recording.done", "recording.failed", "recording.dismissed",
 })
