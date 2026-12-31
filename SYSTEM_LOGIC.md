@@ -11,7 +11,7 @@
 >
 > Die Regeln des alten Kerns (vor E1) stehen in `docs/history/2026-12-neubau-e1-system-logic.md`.
 
-## Regeln R1–R84
+## Regeln R1–R85
 
 | Nr | Regel (gekürzt) | Etappe | Stand |
 |---|---|---|---|
@@ -99,6 +99,7 @@
 | R82 | Kein `<select>`: ≤ 3 Werte Segment, ≤ 7 Etiketten-Reihe, mehr Suchblatt. | E2 | Gerüst E2 (ESLint für Vorlage und Auftrag) |
 | R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter kommen nie vor. | E0 · E2 | Gerüst E0 |
 | R84 | Jedes Tor zeigt sich am Datensatz als Schloss mit einem Satz und dem, der es löst. | E2 | Gerüst E2 (T1, T7, T13) |
+| R85 | Wer etwas Gesperrtes draussen hat (gekauft, gemietet oder seines; auch verbaut, jede Ebene), wird informiert: je Sperre eine abgeleitete Aufgabe ans Büro, bis jeder Kunde informiert ist oder die Sperre aufgehoben wurde. Kommt eines dazu, geht sie wieder auf; was schon gesperrt hinausging, zählt nicht. | U137 | gebaut (`services/recall`, `tests/test_rueckruf.py`) |
 
 ## Tore T1–T13
 
@@ -113,7 +114,7 @@
 | T7 | `rechnung` | Rechnung am Schluss nur über gute Stücke; Preis 0 nur mit Grund; Miete nur Inland, Frist > 0. | E2 · E13 · E15 | Gerüst E2 (Preis 0, Rechnung nur am Schluss); E13: Schlussrechnung nur über abgeschlossene, gute Stücke, und keine Position zählt mehr, als gut geliefert ist, auch nicht bei 0 (`finish.halt_problem`); solange die Lücke besteht, ist der Auftrag nicht fertig (`finish.short_many`) |
 | T8 | `manchmal` | «Nicht nötig» braucht Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E11 | gebaut (E11) – `domain/steps.skip_second_problem`: «nicht nötig» mit Prüfpunkten und «Weglassen» bestätigt eine andere Person mit einer Fähigkeit des Schritts oder der Admin; Gegenprobe mit `gates.off` |
 | T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | E8 · E11 | gebaut – E8 am Artikel (`article.pending_problem`); E11 an der Vorlage dieselbe Regel (`template.version_states`, `templates.confirm`, Aufgabe `template-confirm:<Vorlage>:<n>` nie für wer freigab); bis dahin gilt die vorherige, ein Auftrag nach der wartenden: 409 `gate_T9`; Gegenprobe mit `gates.off` |
-| T10 | `fassung_scan` | Ein Stück einer gesperrten oder noch nicht gültigen Fassung wird beim Scan abgewiesen. | E13 | gebaut in E13 (`domain/finish.version_problem`, Gegenprobe im Test); auch für ein Teil darin (`services/going_out`); Umlagern hinaus nur mit Grund, die erste Lieferung nie; dem Käufer sein geliefertes Stück zurück mit Grund |
+| T10 | `fassung_scan` | Ein Stück einer gesperrten oder noch nicht gültigen Fassung wird beim Scan abgewiesen. | E13 | gebaut in E13 (`domain/finish.version_problem`, Gegenprobe im Test); auch für ein Teil darin (`services/going_out`); Umlagern hinaus nur mit Grund, die erste Lieferung nie; dem Käufer sein geliefertes Stück zurück mit Grund; ein geliefertes darf in einen Reparaturauftrag (U137) |
 | T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | E7 | gebaut in E7 – `domain/pay_check.second_problem` (Tor, `gates.require`, 409 `gate_T11`); offen nur, solange an der Gesellschaft niemand hinterlegt ist (Entscheid des Inhabers, siehe R69) |
 | T12 | `verlust` | Ein Verlust ab CHF 500 bestätigt eine zweite Person. | E9 | gebaut in E9 – `domain/piece.loss_problem` (Tor, `gates.require`, 409 `gate_T12`): ab CHF 500 oder ohne Preis mit hinterlegter zweiter Person nur nach ihrer Unterschrift auf dem Papier «Auftrag zum Verschrotten»; niemand hinterlegt = allein (wie T11); zurücknehmen kann ein so Verschrottetes nur die zweite Person |
 | T13 | `periode` | In einer abgeschlossenen Periode entsteht nichts mehr. | E2 | gebaut in E2 |

@@ -1316,9 +1316,23 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });
   }
 
-  /** **Sperren** mit Grund (R17). */
-  blockPiece(objectId: number, reason: string) {
-    return this.call('post', '/api/v1/erp/pieces/{object_id}/block', { path: { object_id: objectId }, body: { reason } });
+  /** **Sperren** mit Grund (R17) – `also`: was davon abgeteilt oder aus demselben Los ist und mitgesperrt wird. */
+  blockPiece(objectId: number, reason: string, also: number[] = []) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/block', { path: { object_id: objectId }, body: { reason, also } });
+  }
+
+  /** **Der Rückruf** (U137) – welche Kunden etwas Gesperrtes davon haben. */
+  recalls(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/recalls/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** «Kunde informiert» – wie, und freiwillig eine Notiz. */
+  recallInformed(objectId: number, body: In<'post', '/api/v1/erp/recalls/{object_id}/informed'>) {
+    return this.call('post', '/api/v1/erp/recalls/{object_id}/informed', { path: { object_id: objectId }, body });
+  }
+
+  recallUndo(objectId: number, id: number) {
+    return this.call('post', '/api/v1/erp/recalls/{object_id}/informed/undo', { path: { object_id: objectId }, body: { id } });
   }
 
   /** **Sperre aufheben** mit Grund. */

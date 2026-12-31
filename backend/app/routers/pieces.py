@@ -14,8 +14,8 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LetGoIn, MakeIn, LinkOut, MoveIn, OpenLineOut, OrderPieceRow, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, ReturnIn, SplitIn, StockOut
-from ..services import articles, documents, finish, going_out, loops, objects, orders, piece_owner, piece_release, pieces, plates, record_labels, removals, sites, uses, versions
+from ..schemas.piece import BlockIn, GripIn, LetGoIn, MakeIn, LinkOut, MoveIn, OpenLineOut, OrderPieceRow, PieceHit, PieceIn, PieceListed, PieceNameIn, PieceOut, PieceRow, PlateOut, ReasonIn, RelatedOut, ReturnIn, SplitIn, StockOut
+from ..services import articles, documents, finish, going_out, loops, objects, orders, piece_owner, piece_release, pieces, plates, recall, record_labels, removals, sites, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -89,7 +89,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         manual=NamedRef(object_id=guide.object_id, name=guide.name or "") if guide else None,
         needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
         line=_line_text(db, found), bill=_bill_of(db, found), may_line=pieces.line_problem(db, found) is None,
-        may_block=s.state not in (*dp.GONE, "blocked"), may_unblock=s.state == "blocked" and stays is None,
+        may_block=(free_to := s.state not in (*dp.GONE, "blocked")), related=_related(db, found) if free_to else [],
+        may_unblock=s.state == "blocked" and stays is None,
         unblock_problem=stays if s.state == "blocked" else None, release_note=piece_release.note(db, found, held),
         may_return=finish.return_problem(db, found) is None,
         sold_order=_names(db, [sold_in]).get(sold_in) if sold_in else None,
@@ -100,6 +101,24 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         unchecked=going_out.shown(db, found), delivered=cover.delivered, legal_until=cover.legal_until, warranty_until=cover.warranty_until,
         work_from=cover.work_from, work_until=cover.work_until,
         **_links(db, found))
+
+
+def _related(db: Session, found: Piece) -> list[RelatedOut]:
+    """Was beim Sperren zur Wahl steht, und wo es ist."""
+    rows = pieces.related(db, found)
+    if not rows:
+        return []
+    seen, units = pieces.facts_of(db, rows), pieces.units(db, rows)
+    into = {x.use.piece_id: x.piece or x.order for x in uses.inside(db, [p.id for p in rows if seen[p.id].facts.used])}
+    ends = {i: s.facts.chain[-1].object_id for i, s in seen.items() if s.facts.chain}
+    firm, _ = recall.parties(db, set(ends.values()))                # beim Kunden zählt seine Firma
+    names = _names(db, {*into.values(), *firm.values()})
+    out = []
+    for p in rows:
+        chain = seen[p.id].facts.chain
+        out.append(RelatedOut(object_id=p.object_id, content=p.content, unit=units[p.id], outside=p.id not in into and dp.outside(chain),
+                              place=names.get(into.get(p.id) or firm.get(ends.get(p.id)))))
+    return out
 
 
 def _owner(db: Session, found: Piece, sold: Optional[str], theirs: Optional[int]) -> Optional[int]:
@@ -269,9 +288,10 @@ def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfil
 
 
 @router.post("/pieces/{object_id}/block", response_model=PieceOut)
-def block_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Ein Stück mit Grund sperren – es zählt nicht mehr als frei."""
-    return view(db, pieces.block(db, actor, pieces.get(db, object_id), body.reason), actor)
+def block_piece(object_id: int, body: BlockIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück mit Grund sperren – es zählt nicht mehr als frei; auf Wunsch mit dem, was davon abgeteilt wurde (`also`). Hat ein
+    Kunde etwas davon, entsteht der Rückruf (GET /erp/recalls/{nr})."""
+    return view(db, pieces.block(db, actor, pieces.get(db, object_id), body.reason, body.also), actor)
 
 
 @router.post("/pieces/{object_id}/split", response_model=PieceOut)

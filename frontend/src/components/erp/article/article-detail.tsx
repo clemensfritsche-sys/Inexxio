@@ -21,6 +21,7 @@ import { Pinned } from '@/components/erp/pinned';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { TodoTiles } from '@/components/erp/overview-ui';
+import { RecallCard } from '@/components/erp/recall-card';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
@@ -119,6 +120,7 @@ function ArticlePage({ article }: { article: Article }) {
           {count > 0 && <TileRow cols="5-7"><ArticleOverview article={article} /><ArticleStock article={article} /></TileRow>}
           {count > 0 && <ArticlePieces article={article} />}
           <TodoTiles items={todo} />
+          <RecallCard objectId={id} />
           {/* Ohne Entwurf stehen die Stammdaten neben dem Inhalt; mit der Freigabe daneben rücken sie darunter – dasselbe Bauteil. */}
           <div className={count > 0 && !dirty ? 'erp-tilerow is-7-5 is-side' : 'erp-tilerow is-7-5 is-below'}>
             <Card title="Inhalt" icon={PencilRuler} jump anchor="inhalt" info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}

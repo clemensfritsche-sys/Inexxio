@@ -227,8 +227,9 @@ def _proposable(found: list[Operation]) -> tuple[Operation, ...]:
 
 
 #: Nie ein Vorschlag: eine Vorschau; das Verbinden eines Postfachs (Zustimmung bei Google); Geld auf eine Karte
-#: zurück (der Dialog trägt den Schlüssel, der es genau einmal macht); das 3D-Modell der Website (gerechnet und angesehen im ERP).
-_BY_HAND = ("/preview", "/connect", "/card-refunds", "/sale/model")
+#: zurück (der Dialog trägt den Schlüssel, der es genau einmal macht); das 3D-Modell der Website (gerechnet und angesehen im ERP);
+#: «Kunde informiert» (das sagt, wer mit ihm sprach).
+_BY_HAND = ("/preview", "/connect", "/card-refunds", "/sale/model", "/informed", "/informed/undo")
 
 
 def _with_file(schema: dict[str, Any]) -> dict[str, Any]:

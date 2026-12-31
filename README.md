@@ -72,7 +72,7 @@ cd backend  && python -m scripts.deadcode   # findet, was niemand mehr liest   (
 | `CLAUDE.md` | Kontext, verbindliche Regeln, je Modul der Weg zum Stand |
 | `docs/stand/` | Der Ist-Stand je Modul |
 | `PROCESS_CORE.md` | Der Kern: Verweis auf das Zielbild und was davon gebaut ist (E0 bis E15) |
-| `SYSTEM_LOGIC.md` | Regeln R1–R84 und Tore T1–T13 mit Stand (Massstab der Tests) |
+| `SYSTEM_LOGIC.md` | Regeln R1–R85 und Tore T1–T13 mit Stand (Massstab der Tests) |
 | `docs/backlog.md` | Was offen ist (benannt, nicht gebaut) |
 | `website/WEBSITE_PLAN.md` | Die geltenden Entscheide der Website |
 | `docs/konzept/` | Projektakten (Ziel, Entscheide, Bauplan je Vorhaben) |

@@ -33,7 +33,7 @@ from ..domain import uses as du
 from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
-from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
+from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderFinish, OrderPiece, Piece, PieceMark, PieceMove,
                       PieceRemoval, UserProfile, Version, Voucher, VoucherLine)
 from . import articles, documents, lookup, objects, piece_owner, record_labels, sites, versions
 
@@ -797,9 +797,28 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
         steps.split(db, order, found, child)
         grip(db, actor, order, child, check_version=False)
         if held is not None and held.kind == "blocked":    # dieselbe Sperre, mit dem Namen dessen, der sie setzte
-            db.add(PieceMark(piece_id=child.id, kind="blocked", reason=held.reason, created_by=held.created_by))
+            db.add(PieceMark(piece_id=child.id, kind="blocked", reason=held.reason, with_id=held.with_id or held.id,
+                             created_by=held.created_by))
     db.flush()
     return child
+
+
+def parts_of(db: Session, ids: Iterable[int]) -> dict[int, list[Piece]]:
+    """Was von diesen Stücken abgeteilt wurde, jede Ebene."""
+    whole = {i: {i} for i in ids}                          # Stück → wovon es stammt
+    out: dict[int, list[Piece]] = {i: [] for i in whole}
+    todo = set(whole)
+    while todo:
+        rows = db.query(Piece).filter(Piece.parent_id.in_(todo)).order_by(Piece.id).all()
+        todo = set()
+        for p in rows:
+            new = whole[p.parent_id] - whole.get(p.id, set())
+            whole.setdefault(p.id, set()).update(new)
+            for i in new:
+                out[i].append(p)
+            if new:
+                todo.add(p.id)
+    return out
 
 
 def _part(db: Session, actor: UserProfile, found: Piece, amount: Decimal, order: Optional[Order]) -> Piece:
@@ -888,19 +907,41 @@ def _reason(raw: Any) -> str:
     return reason
 
 
-def _mark(db: Session, actor: UserProfile, found: Piece, kind: str, reason: Any) -> Piece:
+def _mark(db: Session, actor: UserProfile, found: Piece, kind: str, reason: Any, with_id: Optional[int] = None) -> PieceMark:
     why = _reason(reason)
     locks.xact(db, locks.PIECE, found.article_object_id)
     problem = dp.mark_problem(_latest_marks(db, [found.id]).get(found.id), kind)
     if problem is not None:
         raise Conflict(problem, code="mark")
-    db.add(PieceMark(piece_id=found.id, kind=kind, reason=why, created_by=actor.id))
+    row = PieceMark(piece_id=found.id, kind=kind, reason=why, with_id=with_id, created_by=actor.id)
+    db.add(row)
     db.flush()
+    return row
+
+
+def block(db: Session, actor: UserProfile, found: Piece, reason: Any, also: Iterable[int] = ()) -> Piece:
+    """**Sperren**, mit Grund – ``also``: was davon abgeteilt oder aus demselben Los ist (Objektnummern, ``related``) und mitgesperrt
+    wird. Zusammen ist es EINE Sperre (``with_id``), also ein Rückruf."""
+    wanted = set(also)
+    rest = [p for p in related(db, found) if p.object_id in wanted] if wanted else []
+    if missing := wanted - {p.object_id for p in rest}:
+        raise Conflict(f"Das Stück {objects.obj_nr(min(missing))} lässt sich hier nicht mitsperren: Es ist schon gesperrt oder gehört "
+                       "nicht dazu. Bitte neu laden.", code="mark", field="also")
+    first = _mark(db, actor, found, "blocked", reason)
+    for p in rest:
+        _mark(db, actor, p, "blocked", reason, first.id)
     return found
 
 
-def block(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
-    return _mark(db, actor, found, "blocked", reason)
+def related(db: Session, found: Piece) -> list[Piece]:
+    """►► **Was beim Sperren zur Wahl steht** ◄◄ – was früher davon abgeteilt wurde, und die übrigen Stücke desselben Loses. Nie von
+    selbst: wer 3 schlechte von 97 guten abteilt, meint nur die 3."""
+    rows = {p.id: p for p in parts_of(db, [found.id])[found.id]}
+    if found.lot:
+        rows |= {p.id: p for p in db.query(Piece).filter(Piece.article_object_id == found.article_object_id, Piece.lot == found.lot)}
+    rows.pop(found.id, None)
+    marks = _latest_marks(db, rows)
+    return [p for i, p in sorted(rows.items()) if marks.get(i) not in (*dp.GONE, "blocked")]
 
 
 def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
@@ -1085,7 +1126,7 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
          check_version: bool = True) -> OrderPiece:
     """►► **Ein Stück in einen Auftrag nehmen** – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund,
     und das hebt die Sperre auf (R17; sicherheitsrelevant nur die zweite Person, ``piece_release``); ein Stück von uns
-    einer gesperrten Fassung nie (T10, E13). ``check_version=False``: es kommt nur zurück (Schluss zurückgenommen,
+    einer gesperrten Fassung nie (T10, E13), ausser es ist schon beim Kunden (Reparatur nach einem Rückruf). ``check_version=False``: es kommt nur zurück (Schluss zurückgenommen,
     Ausbau) – dann wird die Fassung nicht gefragt, und eine Sperre bleibt, wie sie ist. ◄◄"""
     if order.loop_to is not None:
         raise Conflict("Eine Mietperiode trägt nur Zeitraum und Rechnung – ein Stück greift ein eigener Auftrag, der "
@@ -1094,7 +1135,9 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
     _scrapped(db, found)
     if check_version:
         from . import finish
-        finish.require_version(db, found)
+        # Was schon beim Kunden ist, darf zur Reparatur oder zurückgeholt werden, auch nach einer inzwischen gesperrten Fassung.
+        if found.id not in finish.at_customer(db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id)):
+            finish.require_version(db, found)
     running = _running(db, [found.id]).get(found.id)
     if running is not None:
         other = db.get(Order, running.order_id)

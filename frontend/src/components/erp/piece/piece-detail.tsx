@@ -14,6 +14,7 @@ import { NOTHING, day, formatWhen, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
+import { Label } from '@/components/erp/controls';
 import { DocumentField } from '@/components/erp/document-field';
 import { GateLock } from '@/components/erp/gate-lock';
 import { HistoryCard } from '@/components/erp/history';
@@ -23,6 +24,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { TodoTiles } from '@/components/erp/overview-ui';
+import { RecallCard } from '@/components/erp/recall-card';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { DayField, Field } from '@/components/form/field';
@@ -104,6 +106,7 @@ function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me:
             </TileStack>
           </TileRow>
           <TodoTiles items={todo} />
+          <RecallCard objectId={piece.object_id} />
           {piece.may_return && <Returned piece={piece} onChanged={put} />}
           <PieceCard piece={piece} onChanged={put} />
           <div className={wide ? 'erp-tilerow is-fit is-wide' : 'erp-tilerow is-fit'}>
@@ -396,9 +399,10 @@ function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
  */
 function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
   const [reason, setReason] = useState('');
+  const [also, setAlso] = useState<number[]>([]);
   const act = useAction('Nicht gespeichert.');
   const go = (fn: (why: string) => Promise<Piece>) =>
-    void act.run(async () => { onChanged(await fn(reason.trim())); setReason(''); });
+    void act.run(async () => { onChanged(await fn(reason.trim())); setReason(''); setAlso([]); });
   const paper = () => void act.run(async () => {
     await api.scrapPaper(piece.object_id, reason.trim());
     onChanged(await api.piece(piece.object_id));
@@ -425,10 +429,11 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
         <>
           <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
             info="Pflicht – steht am Stück und im Verlauf." />
+          {piece.may_block && <Related piece={piece} also={also} set={setAlso} />}
           <Steady>
             <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {piece.may_block && <ActionButton icon={Ban} label="Sperren" worded height={ACT_H.inline}
-                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.blockPiece(piece.object_id, r))} />}
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.blockPiece(piece.object_id, r, also))} />}
               {piece.may_unblock && <ActionButton icon={Unlock} label="Sperre aufheben" worded height={ACT_H.inline}
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.unblockPiece(piece.object_id, r))} />}
               {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen" worded
@@ -454,6 +459,27 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {piece.restore_problem && <GateLock sentence={piece.restore_problem} />}
       {act.error && <ErrorText msg={act.error} />}
     </Card>
+  );
+}
+
+/** ►► **Was mitgesperrt werden kann** ◄◄ – was früher davon abgeteilt wurde, und die übrigen Stücke desselben Loses. Nichts ist
+ *  vorgewählt: wer 3 schlechte von 97 guten abteilt, meint nur die 3. */
+function Related({ piece, also, set }: { piece: Piece; also: number[]; set: (nrs: number[]) => void }) {
+  if (!piece.related?.length) return null;
+  return (
+    <div data-field="also" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Label>Beim Sperren auch</Label>
+      {piece.related.map((r) => (
+        <label key={r.object_id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', cursor: 'pointer', fontSize: 14 }}>
+          <input type="checkbox" checked={also.includes(r.object_id)}
+            onChange={(e) => set(e.target.checked ? [...also, r.object_id] : also.filter((x) => x !== r.object_id))} />
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {Number(r.content)} {r.unit} <ObjId value={r.object_id} />
+            {r.place && <>{SEP}<span style={{ fontWeight: r.outside ? 600 : undefined }}>{r.place.name}</span></>}
+          </span>
+        </label>
+      ))}
+    </div>
   );
 }
 

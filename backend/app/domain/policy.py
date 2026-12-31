@@ -69,6 +69,8 @@ RULES: dict[str, Rule] = {
     # Mahnung. Sehen und Positionen erfassen darf jedes Personal.
     "money.issue": Rule(STAFF, f"Offerten, Rechnungen, Gutschriften und Mahnungen stellt, wer «{BUERO}» kann – oder "
                                "der Admin.", skill=BUERO),
+    # Rückruf (U137): dass ein Kunde informiert ist, hält fest, wer mit ihm redet
+    "recall.inform": Rule(STAFF, f"Dass ein Kunde informiert ist, hält fest, wer «{BUERO}» kann – oder der Admin.", skill=BUERO),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),

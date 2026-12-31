@@ -11816,7 +11816,7 @@
           "pieces"
         ],
         "summary": "Block Piece",
-        "description": "Ein Stück mit Grund sperren – es zählt nicht mehr als frei.",
+        "description": "Ein Stück mit Grund sperren – es zählt nicht mehr als frei; auf Wunsch mit dem, was davon abgeteilt wurde (`also`). Hat ein\nKunde etwas davon, entsteht der Rückruf (GET /erp/recalls/{nr}).",
         "operationId": "block_piece_api_v1_erp_pieces__object_id__block_post",
         "security": [
           {
@@ -11839,7 +11839,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
+                "$ref": "#/components/schemas/BlockIn"
               }
             }
           }
@@ -18171,6 +18171,182 @@
                     "$ref": "#/components/schemas/ClaimOut"
                   },
                   "title": "Response Read Claims Api V1 Erp Companies  Object Id  Claims Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/recalls/{object_id}": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Get Recalls",
+        "description": "Rückruf an einem Stück oder Artikel: welche Kunden etwas Gesperrtes davon haben, mit Telefon, und wer schon informiert ist.\nAn einem betroffenen Gerät steht, warum. Leer = niemand draussen.",
+        "operationId": "get_recalls_api_v1_erp_recalls__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecallOut"
+                  },
+                  "title": "Response Get Recalls Api V1 Erp Recalls  Object Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/recalls/{object_id}/informed": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Inform",
+        "description": "Festhalten, dass ein Kunde informiert ist – wie, und freiwillig eine Notiz.",
+        "operationId": "inform_api_v1_erp_recalls__object_id__informed_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformedIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecallOut"
+                  },
+                  "title": "Response Inform Api V1 Erp Recalls  Object Id  Informed Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/recalls/{object_id}/informed/undo": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Undo",
+        "description": "Ein «informiert» aus Versehen zurücknehmen – beides bleibt im Verlauf.",
+        "operationId": "undo_api_v1_erp_recalls__object_id__informed_undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformedUndoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecallOut"
+                  },
+                  "title": "Response Undo Api V1 Erp Recalls  Object Id  Informed Undo Post"
                 }
               }
             }
@@ -25773,6 +25949,32 @@
         ],
         "title": "BillTaxIn",
         "description": "Die MWST eines Satzes, wie sie auf der Rechnung gedruckt ist."
+      },
+      "BlockIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht)."
+          },
+          "also": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Also",
+            "description": "Objektnummer (9-stellig)n weiterer Stücke, die mit demselben Grund gesperrt werden: was von diesem abgeteilt wurde oder aus demselben Los ist (`related` am Stück). Leer = nur dieses.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "BlockIn"
       },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
@@ -33668,6 +33870,62 @@
         ],
         "title": "IncludeIn",
         "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."
+      },
+      "InformedIn": {
+        "properties": {
+          "block": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Block",
+            "description": "Welche Sperre: `block` aus GET /erp/recalls/{nr}."
+          },
+          "customer": {
+            "type": "integer",
+            "title": "Customer",
+            "description": "Objektnummer (9-stellig) des Kunden, wie ihn die Liste nennt (die Firma, sonst die Person)."
+          },
+          "how": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "How",
+            "description": "Wie: phone = Telefon, mail = Mail, site = Vor Ort."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Eine Notiz, freiwillig, z. B. «Nimmt den Haken heute ausser Betrieb»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "block",
+          "customer",
+          "how"
+        ],
+        "title": "InformedIn",
+        "description": "«Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für alles, was er jetzt davon hat."
+      },
+      "InformedUndoIn": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Die Id des «informiert», das ein Vertipper war (`note.id`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "InformedUndoIn"
       },
       "InquiryDraftOut": {
         "properties": {
@@ -42995,6 +43253,15 @@
             "title": "May Block",
             "default": false
           },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedOut"
+            },
+            "type": "array",
+            "title": "Related",
+            "description": "Was beim Sperren mitgesperrt werden kann (`also`); nichts davon von selbst.",
+            "default": []
+          },
           "may_unblock": {
             "type": "boolean",
             "title": "May Unblock",
@@ -45143,6 +45410,246 @@
         ],
         "title": "RatesView"
       },
+      "RecallCustomer": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Person des Auftrags, wenn der Kunde eine Firma ist."
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/RecallThing"
+            },
+            "type": "array",
+            "title": "Things"
+          },
+          "informed": {
+            "type": "boolean",
+            "title": "Informed",
+            "description": "Er weiss von allem, was er davon hat."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecallNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das jüngste «informiert»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer",
+          "things",
+          "informed"
+        ],
+        "title": "RecallCustomer"
+      },
+      "RecallNoteOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "how": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "mail",
+              "site"
+            ],
+            "title": "How"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "how",
+          "at"
+        ],
+        "title": "RecallNoteOut"
+      },
+      "RecallOut": {
+        "properties": {
+          "block": {
+            "type": "string",
+            "title": "Block",
+            "description": "Die Kennung der Sperre."
+          },
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des gesperrten Stücks bzw. des Artikels der gesperrten Fassung."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Was gesperrt ist, z. B. «Kranhaken 5 t, Fassung 1»."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "Gesperrt seit (UTC)."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "here": {
+            "type": "boolean",
+            "title": "Here",
+            "description": "Wurde hier gesperrt? Sonst ist dieses Stück nur betroffen, und die Liste nennt nur seinen Kunden."
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "«12 Stück sind draussen bei 4 Kunden.»"
+          },
+          "stand": {
+            "type": "string",
+            "title": "Stand",
+            "description": "«1 von 4 informiert»."
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/RecallCustomer"
+            },
+            "type": "array",
+            "title": "Customers"
+          },
+          "inform_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inform Problem",
+            "description": "Warum ich «informiert» nicht setzen darf."
+          }
+        },
+        "type": "object",
+        "required": [
+          "block",
+          "object_id",
+          "name",
+          "at",
+          "reason",
+          "here",
+          "sentence",
+          "stand",
+          "customers"
+        ],
+        "title": "RecallOut",
+        "description": "Eine Sperre, von der Kunden etwas haben."
+      },
+      "RecallThing": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks, bei Material vor Ort des Auftrags."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Der Rest darin, wenn es nicht genau 1 ist."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Auftrag, mit dem es zu ihm kam."
+          },
+          "informed": {
+            "type": "boolean",
+            "title": "Informed",
+            "description": "Weiss er davon? Kam es nach dem «informiert» dazu: nein."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "informed"
+        ],
+        "title": "RecallThing",
+        "description": "Was er davon hat."
+      },
       "RecordOut": {
         "properties": {
           "object_id": {
@@ -45620,6 +46127,48 @@
         ],
         "title": "RejectionOut",
         "description": "Die Ablehnung einer Offerte (D5)."
+      },
+      "RelatedOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wo es ist: der äusserste Halter, beim Kunden seine Firma; ist es ganz verbaut, worin."
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside",
+            "description": "Ist es nicht bei uns?"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "content",
+          "unit",
+          "outside"
+        ],
+        "title": "RelatedOut",
+        "description": "Ein Stück, das beim Sperren zur Wahl steht: davon abgeteilt oder aus demselben Los."
       },
       "ReleaseIn": {
         "properties": {

@@ -12,7 +12,7 @@
 > nicht nach `docs/stand/`.**
 >
 > **Lesereihenfolge:** `CLAUDE.md` → `docs/stand/<modul>.md` des Moduls → am Kern (Prozess, Artikel, Stück, Auftrag, Geld)
-> dazu `PROCESS_CORE.md` (welche Datei was tut, je Etappe) und `SYSTEM_LOGIC.md` (Regeln R1–R84 und Tore T1–T13 mit
+> dazu `PROCESS_CORE.md` (welche Datei was tut, je Etappe) und `SYSTEM_LOGIC.md` (Regeln R1–R85 und Tore T1–T13 mit
 > Stand – das Soll der Tests) → `docs/attic.md` (was entfernt ist und welche Entscheidung darin steckt) →
 > `docs/history/` (warum es so wurde). Für die Teilprojekte `backend/CLAUDE.md`, `frontend/CLAUDE.md`,
 > `website/WEBSITE_PLAN.md`. Anforderungen (Zielbild, mit Kopfstatus): `docs/Lastenheft_v1.0.md`.
@@ -367,7 +367,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   `tests/factories.py` (Fixtures `make_person`, `make_firm`, `own_company`).
 - **Lokal testen wie die CI**: gegen ein Schema, das nur aus den Migrationen kommt
   (`tests/test_schema_is_built_by_the_migrations.py` baut es selbst).
-- Das Soll steht vor dem Test: `SYSTEM_LOGIC.md` (R1–R84, T1–T13) und das MWST-Soll
+- Das Soll steht vor dem Test: `SYSTEM_LOGIC.md` (R1–R85, T1–T13) und das MWST-Soll
   (`backend/tests/money_cases/mwst_soll.md` + `.json`). `tests/invariants.py` prüft die Invarianten
   I16 bis I43 (Geld, Lohn, Bank, Bücher, Jahresabschluss); eine neue entsteht mit ihrer Etappe.
 - **Die Doku hat einen Wächter** (`tests/test_doku.py`): CLAUDE.md bleibt kurz, jeder genannte `docs/`-Pfad existiert.

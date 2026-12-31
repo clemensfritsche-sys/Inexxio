@@ -207,6 +207,18 @@
     gesperrter Fassung mit Grund zu ihm zurück, am Schluss und beim Umlagern. «Nie» gilt für die erste Lieferung;
   - **sein eigenes Stück** bekommt der Besitzer immer zurück, auch gesperrt; unser gesperrtes Teil darin nur mit Grund, auch beim
     Schluss «zurück zum Kunden»;
+- **der Rückruf** (R85, U137; `services/recall`, Sätze `domain/recall`, Tabelle `recall_notes`, Migration 301): Ist etwas Gesperrtes
+  bei einem Kunden, steht es dort, wo gesperrt wurde (Stück, oder Artikel bei einer Fassung), als Liste je Kunde mit Geräten,
+  Auftrag und Telefon, und als eine Aufgabe je Sperre ans Büro. Am betroffenen Gerät steht, warum, und ob informiert:
+  - **betroffen** ist das äusserste Gerät, das der Kunde hat (verbaut, darin liegend, jede Ebene; Material eines Auftrags ohne
+    Stück als dieser Auftrag). Kunde ist, wer es **jetzt** hat (die Firma, sonst die Person), nach einem Weiterverkauf also der
+    Endkunde. Nicht: Lieferant, Prüfstelle, unsere Gesellschaften, unseres, das nie geliefert wurde, und was erst nach der Sperre hinausging;
+  - **eine Fassung** ruft zurück, sobald die nächste mit «bisherige: gesperrt» gilt, nicht beim Ablauf von «aufbrauchen bis»;
+  - **«Informiert»** (`recall.inform`, Büro): wie, freiwillig eine Notiz; append-only, gilt für alles, was der Kunde dann davon hat.
+    Kommt etwas dazu, ist er wieder offen; zurückgenommen wird mit einer Gegenzeile; eine neue Sperre fragt neu. Nie ein Vorschlag der KI;
+  - **zusammen sperren** (`pieces.block(also=…)`): die Maske zeigt, was früher abgeteilt wurde oder aus demselben Los ist, und wo es ist;
+    nichts vorgewählt. Zusammen Gesperrtes ist eine Sperre (`piece_marks.with_id`), auch der im Auftrag abgeteilte Teil;
+  - **Reparatur danach:** ein geliefertes Stück einer gesperrten Fassung darf in einen Auftrag (`pieces.grip`), Neues nie;
 - **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt
   desselben Auftrags, Nacharbeit davor, ein Ausbau (am Gerät und am Teil) und die Rückkehr von ausserhalb. Ein **Zeugnis** zählt ab
   dem Tag, an dem es ans Stück kam (Feld «Zeugnis» am Stück, auch nachgereicht), bis wieder daran gearbeitet wird. Abgeteiltes erbt,
