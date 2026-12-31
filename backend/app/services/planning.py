@@ -20,11 +20,13 @@ from ..domain import planning as dp
 from ..domain import order_states, policy
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
-from ..models import Order, StepDate, UserProfile
+from ..models import Order, StepDate, TaskFocus, UserProfile
 from . import objects, people, proofs, record_labels, steps, tasks, time_book
 
 #: Der Schlüssel der Aufgabe «Fertig bis ist vorbei» – je Auftrag EINE (Büro), am Abschnitt «Termine».
 DUE_KEY, DUE_PART = "order-due:{order}", "termine"
+#: Dasselbe im Voraus: ein Schritt wartet über «Fertig bis» hinaus («Ich muss warten»).
+WAIT_KEY = "order-due:{order}:wait"
 
 
 def dates_of(db: Session, order_ids: Iterable[int]) -> dict[int, dict[int, StepDate]]:
@@ -60,9 +62,10 @@ def _staff(db: Session, nrs: list[int]) -> list[int]:
 
 
 def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Optional[date],
-             until: Optional[date] = None, people_nrs: Optional[list[int]] = None) -> None:
+             until: Optional[date] = None, people_nrs: Optional[list[int]] = None, reason: Optional[str] = None) -> None:
     """►►► **Einen Termin setzen, ändern oder entfernen** (ohne Tag) – an einem Schritt, der noch offen ist. ◄◄◄
-    Derselbe Termin noch einmal schreibt nichts."""
+    Derselbe Termin noch einmal schreibt nichts. Mit ``reason`` ist es «Ich muss warten» (U136): derselbe Termin mit
+    Grund – kein Zustand, sperrt nichts; wer den Schritt genommen hat, ist ihn los, am Tag steht er wieder oben."""
     locks.xact(db, locks.STEP, order.object_id)
     rows, prog, _ = steps.state(db, order)
     if not 1 <= n <= len(rows):
@@ -71,15 +74,21 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
         until = None
     who = _staff(db, people_nrs or [])
     dp.assert_span(day, until, len(who))
+    text = None if reason is None else str(reason).strip()
+    if text is not None:
+        dp.assert_wait(day, text, clock.today())
     current = dates_of(db, [order.id])[order.id].get(n)
-    have = (current.day, current.until, list(current.people)) if current is not None else (None, None, [])
-    if have == (day, until, who):
+    have = (current.day, current.until, list(current.people), current.reason) if current is not None else (None, None, [], None)
+    if have == (day, until, who, text):
         return
     if day is not None and _closed(prog, n):
         raise Conflict(f"«{rows[n - 1].get('what')}» ist erledigt – ein Termin gehört an einen offenen Schritt.",
                        code="done", field="day")
-    db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, created_by=actor.id))
+    db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, reason=text, created_by=actor.id))
     db.flush()
+    mine = db.get(TaskFocus, actor.object_id) if text is not None else None
+    if mine is not None and mine.task_key == steps.key_of(order, n):
+        tasks.let_go(db, actor)
 
 
 def _closed(prog: Any, n: int) -> bool:
@@ -167,7 +176,7 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
     def item(key: str, warned: list[dp.Warning]) -> dict[str, Any]:
         order, n, step, at, closed, _ = slots[key]
         return {"order": order.object_id, "name": name(order.object_id), "step": n, "what": step.get("what") or "",
-                "who": list(step.get("who") or []), "day": at.day, "until": at.until, "done": closed,
+                "who": list(step.get("who") or []), "day": at.day, "until": at.until, "done": closed, "reason": at.reason,
                 "people": [{"object_id": p, "name": name(p)} for p in at.people],
                 "warnings": [f"{name(w.about)}: {dp.WARNINGS[w.kind]}" for w in warned if w.key == key]}
 
@@ -182,20 +191,40 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
 
 # ─── «Fertig bis» ist vorbei ────────────────────────────────────────────────────────────────────────
 
+def _waiting_past(db: Session) -> dict[int, StepDate]:
+    """►► **Ein Schritt wartet über «Fertig bis» hinaus** (U136) – je Auftrag der Eintrag, solange der Schritt offen ist: das
+    Büro erfährt es sofort, nicht erst am Tag danach. ◄◄"""
+    today = clock.today()
+    ids = {r[0] for r in db.query(StepDate.order_id).join(Order, Order.id == StepDate.order_id).filter(
+        StepDate.reason.isnot(None), StepDate.day > Order.due, Order.due >= today).distinct()}
+    orders = {o.id: o for o in db.query(Order).filter(Order.id.in_(ids))} if ids else {}
+    out: dict[int, StepDate] = {}
+    for oid, rows in dates_of(db, ids).items():
+        for n, r in sorted(rows.items()):
+            if r.reason and r.day > orders[oid].due and not _closed(steps.state(db, orders[oid])[1], n):
+                out.setdefault(oid, r)
+    return out
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
-    """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – je Auftrag EINE Aufgabe des Büros. ◄◄"""
+    """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – oder ein Schritt wartet darüber hinaus: je
+    Auftrag EINE Aufgabe des Büros. ◄◄"""
     from ..domain import competences
     from . import money as beleg
-    out = []
-    late = db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()).all()
+    waits = _waiting_past(db)
+    late = db.query(Order).filter(Order.due.isnot(None), (Order.due < clock.today()) | Order.id.in_(waits)).all()
     beleg.expect(late)
     from . import order_status
     states = order_status.of(db, late)
+    out = []
     for o in late:
-        if not order_states.ended(states[o.id]):
-            out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
-                                  competence=competences.BUERO, since=tasks.start_of(o.due),
-                                  timing=Timing(due=o.due, start=o.due)))
+        if order_states.ended(states[o.id]):
+            continue
+        at = waits.get(o.id)
+        out.append(tasks.Task(key=(WAIT_KEY if at else DUE_KEY).format(order=o.object_id), object_id=o.object_id,
+                              part=DUE_PART, competence=competences.BUERO,
+                              since=at.created_at if at else tasks.start_of(o.due),
+                              timing=Timing(due=o.due, start=clock.today() if at else o.due)))
     return out
 
 

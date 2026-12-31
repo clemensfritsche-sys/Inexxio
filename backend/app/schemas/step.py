@@ -431,6 +431,8 @@ class StepsOut(BaseModel):
     version_nr: Optional[str] = None
     #: Die Entnahmen mit Eigentumswechsel, über die entschieden wird (E12, R16) – die jüngste zuerst.
     material: list[MaterialOut] = []
+    #: Der nächste Arbeitstag – die Vorgabe bei «Weiter am» («Ich muss warten»).
+    next_day: Optional[date] = None
 
 
 class SeenBy(BaseModel):

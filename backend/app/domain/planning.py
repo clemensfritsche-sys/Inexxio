@@ -19,6 +19,8 @@ from .errors import Invalid
 
 #: So lang ist ein Termin höchstens (Tage), so viele Personen trägt er höchstens.
 SPAN_MAX, PEOPLE_MAX = 60, 20
+#: So lang ist der Satz «Worauf?» höchstens («Ich muss warten»).
+REASON_MAX = 200
 #: Die Arten einer Warnung – je ein Wort.
 WARNINGS = {"double": "doppelt belegt", "absent": "abwesend", "skill": "ohne gültige Fähigkeit",
             "asset": "Betriebsmittel doppelt belegt"}
@@ -41,6 +43,26 @@ def span_problem(day: Optional[date], until: Optional[date], people: int) -> Opt
 
 def assert_span(day: Optional[date], until: Optional[date], people: int) -> None:
     why = span_problem(day, until, people)
+    if why:
+        raise Invalid(why[1], field=why[0])
+
+
+def wait_problem(day: Optional[date], reason: str, today: date) -> Optional[tuple[str, str]]:
+    """►► **«Ich muss warten»** (U136) – ein Termin mit Grund: worauf, und weiter an einem späteren Tag. (Feld, Satz) oder
+    ``None``. ◄◄ Ein «weiss nicht» gibt es nicht: ohne Tag käme der Schritt nie von selbst wieder."""
+    if not reason:
+        return "reason", "Worauf warten? Ein Satz genügt."
+    if len(reason) > REASON_MAX:
+        return "reason", f"Höchstens {REASON_MAX} Zeichen."
+    if day is None:
+        return "day", "Wann geht es weiter? Ein Tag gehört dazu."
+    if day <= today:
+        return "day", "Weiter geht es frühestens morgen."
+    return None
+
+
+def assert_wait(day: Optional[date], reason: str, today: date) -> None:
+    why = wait_problem(day, reason, today)
     if why:
         raise Invalid(why[1], field=why[0])
 

@@ -763,7 +763,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import offers, orders, step_documents, uses
+    from . import leadtime, offers, orders, step_documents, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
@@ -788,7 +788,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
         deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
         version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None,
-        material=uses.material(db, actor, order))
+        material=uses.material(db, actor, order), next_day=leadtime.next_day(db, order, got) if got.steps else None)
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────

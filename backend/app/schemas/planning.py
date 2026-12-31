@@ -18,6 +18,9 @@ class DateIn(BaseModel):
     people: list[int] = Field(default_factory=list, max_length=planning.PEOPLE_MAX, description=(
         "Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die "
         "Aufgabe trotzdem jeder, der sie kann."))
+    reason: Optional[str] = Field(None, max_length=planning.REASON_MAX, description=(
+        "«Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es "
+        "weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin."))
 
 
 class StepDateOut(BaseModel):
@@ -25,6 +28,8 @@ class StepDateOut(BaseModel):
     day: date = Field(description="Der Tag.")
     until: Optional[date] = Field(None, description="Der letzte Tag.")
     people: list[NamedRef] = Field(default_factory=list, description="Wer vorgesehen ist.")
+    reason: Optional[str] = Field(None, description="Worauf gewartet wird; leer = ein gewöhnlicher Termin.")
+    by: Optional[str] = Field(None, description="Wer den Termin gesetzt hat.")
 
 
 class WeekItem(BaseModel):
@@ -36,6 +41,7 @@ class WeekItem(BaseModel):
     day: date
     until: Optional[date] = None
     done: bool = Field(description="Ist der Schritt erledigt?")
+    reason: Optional[str] = Field(None, description="Worauf gewartet wird; leer = ein gewöhnlicher Termin.")
     people: list[NamedRef] = Field(description="Wer vorgesehen ist; leer = noch niemand.")
     warnings: list[str] = Field(description="Was nicht aufgeht – nur ein Hinweis, gesperrt wird nichts.")
 

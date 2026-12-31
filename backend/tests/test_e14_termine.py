@@ -15,6 +15,7 @@ import pytest
 from app.core import clock
 from app.domain import deadline as dd
 from app.domain import planning as dp
+from app.domain import task_order
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import StepUse, TaskFocus, TaskTake, Version
@@ -149,6 +150,66 @@ def test_past_due_is_one_task_until_the_order_ends(db, staff):  # noqa: F811
     assert not planning.closed(db, order)
     finish.finish(db, staff, order, made[0].object_id, "stock", scanned=True)
     assert planning.closed(db, order) and not _keys(db, "order-due")
+
+
+# ── «Ich muss warten» (U136) ────────────────────────────────────────────────────────────────────────
+
+def test_waiting_is_a_date_with_a_reason_and_lets_the_task_go(db, staff, worker):  # noqa: F811
+    order, made = _order(db, staff, [], count=1)
+    key = steps.key_of(order, 1)
+    tasks.take(db, worker, key)
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2), reason=" Wind ")
+    at = planning.dates_of(db, [order.id])[order.id][1]
+    assert (at.day, at.reason, at.created_by) == (DAY + timedelta(days=2), "Wind", worker.id)
+    assert db.get(TaskFocus, worker.object_id).task_key is None
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2), reason="Regen")   # ein anderer Grund ist neu
+    assert planning.dates_of(db, [order.id])[order.id][1].reason == "Regen"
+    steps.done(db, worker, order, 1, made[0].object_id, scanned=True)                      # sperrt nichts
+    assert _keys(db, key) == {}
+
+
+def test_a_plain_date_keeps_the_task(db, staff, worker):  # noqa: F811
+    """Gegenprobe: nur «Ich muss warten» lässt los – ein Termin nicht."""
+    order, _ = _order(db, staff, [], count=1)
+    tasks.take(db, worker, steps.key_of(order, 1))
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=2))
+    assert db.get(TaskFocus, worker.object_id).task_key == steps.key_of(order, 1)
+
+
+def test_waiting_needs_a_reason_and_a_later_day(db, staff):  # noqa: F811
+    order, _ = _order(db, staff, [], count=1)
+    for kw, field in [({"day": DAY + timedelta(days=1), "reason": "  "}, "reason"), ({"day": None, "reason": "Wind"}, "day"),
+                      ({"day": DAY, "reason": "Wind"}, "day"), ({"day": DAY + timedelta(days=1), "reason": "x" * 201}, "reason")]:
+        with pytest.raises(Invalid) as e:
+            planning.set_date(db, staff, order, 1, **kw)
+        assert e.value.field == field
+
+
+def test_on_its_day_the_step_is_back_on_top(db, staff, worker, monkeypatch):  # noqa: F811
+    order, _ = _order(db, staff, [], count=1)
+    planning.set_date(db, worker, order, 1, day=DAY + timedelta(days=1), reason="Wind")
+    key = steps.key_of(order, 1)
+    assert tasks.place_of(_keys(db, key)[key], worker.object_id).group == task_order.LATER
+    monkeypatch.setattr(clock, "today", lambda: DAY + timedelta(days=1))
+    assert tasks.place_of(_keys(db, key)[key], worker.object_id).group == task_order.TODAY
+
+
+def test_waiting_past_the_due_day_tells_the_office_at_once(db, staff):  # noqa: F811
+    order, made = _order(db, staff, [], count=1)
+    orders.update(db, order, {"due": DAY + timedelta(days=3)})
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=3), reason="Wind")
+    assert not _keys(db, "order-due")                                     # genau auf den Tag geht es noch auf
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=4))
+    assert not _keys(db, "order-due")                                     # ein Termin ohne Grund ist Planung
+    planning.set_date(db, staff, order, 1, day=DAY + timedelta(days=4), reason="Wind")
+    [task] = _keys(db, "order-due").values()
+    assert (task.part, task.competence) == ("termine", "Büro")
+    assert tasks.place_of(task, None).group == task_order.TODAY
+    orders.update(db, order, {"due": DAY + timedelta(days=9)})
+    assert not _keys(db, "order-due")                                     # verschoben – erledigt
+    orders.update(db, order, {"due": DAY + timedelta(days=3)})
+    steps.done(db, staff, order, 1, made[0].object_id, scanned=True)
+    assert not _keys(db, "order-due")
 
 
 def test_an_order_without_its_pieces_has_not_begun(db, staff):  # noqa: F811

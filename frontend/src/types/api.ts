@@ -4150,8 +4150,8 @@ export interface paths {
         put?: never;
         /**
          * Move Piece
-         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zum Kunden seines
-         *     laufenden Auftrags, obwohl dort etwas offen ist, nur mit Grund.
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus. Zu einem
+         *     Kunden nie gesperrt, und mit offener Arbeit, fehlendem Geld oder ohne gute Prüfung (sicherheitsrelevant) nur mit Grund.
          */
         post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
         delete?: never;
@@ -4764,7 +4764,8 @@ export interface paths {
         get?: never;
         /**
          * Set Date
-         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.
+         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt
+         *     wird nichts. Mit `reason` heisst er «Ich muss warten»: worauf, und weiter am `day`.
          */
         put: operations["set_date_api_v1_erp_orders__object_id__steps__n__date_put"];
         post?: never;
@@ -10811,6 +10812,11 @@ export interface components {
              * @description Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann.
              */
             people?: number[];
+            /**
+             * Reason
+             * @description «Ich muss warten»: worauf, in einem Satz (z. B. «Wind», «Material fehlt»); dann ist `day` der Tag, an dem es weitergeht (ab morgen). Sperrt nichts, wer den Schritt genommen hat, ist ihn los. Leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
         };
         /** DayOut */
         DayOut: {
@@ -12332,6 +12338,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es ohne gute Prüfung trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn am Stück unter `risk` steht, was fehlt; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück.
+             */
+            risk?: string | null;
         };
         /**
          * FinishOut
@@ -12449,6 +12460,11 @@ export interface components {
              * @description Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Risk
+             * @description Was zu einer guten Prüfung fehlt (sicherheitsrelevant): es geht nur mit Grund hinaus. Sonst leer.
+             */
+            risk?: string | null;
             /**
              * Locked
              * @description Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).
@@ -15429,7 +15445,7 @@ export interface components {
             scanned: boolean;
             /**
              * Reason
-             * @description Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer.
+             * @description Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn es zu einem Kunden geht und in seinem laufenden Auftrag Arbeit oder Geld offen ist, oder wenn es sicherheitsrelevant und nicht gut geprüft ist. Gesperrtes geht nie zu einem Kunden. Sonst leer.
              */
             reason?: string | null;
         };
@@ -17517,6 +17533,11 @@ export interface components {
              * @default false
              */
             needs_certificate: boolean;
+            /**
+             * Unchecked
+             * @description Ging es ohne gute Prüfung hinaus: der Grund, von wem und wann. Sonst leer.
+             */
+            unchecked?: string | null;
             /**
              * Delivered
              * @description Geliefert am (E13: der Schluss «zum Kunden»).
@@ -19732,6 +19753,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 500 Zeichen).
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * ShopIn
@@ -20272,6 +20298,16 @@ export interface components {
              * @description Wer vorgesehen ist.
              */
             people?: components["schemas"]["NamedRef"][];
+            /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
+            /**
+             * By
+             * @description Wer den Termin gesetzt hat.
+             */
+            by?: string | null;
         };
         /**
          * StepDocumentOut
@@ -20420,6 +20456,8 @@ export interface components {
              * @default []
              */
             material: components["schemas"]["MaterialOut"][];
+            /** Next Day */
+            next_day?: string | null;
         };
         /**
          * StockOut
@@ -22160,6 +22198,11 @@ export interface components {
              */
             done: boolean;
             /**
+             * Reason
+             * @description Worauf gewartet wird; leer = ein gewöhnlicher Termin.
+             */
+            reason?: string | null;
+            /**
              * People
              * @description Wer vorgesehen ist; leer = noch niemand.
              */
@@ -23098,6 +23141,11 @@ export interface components {
              * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
              */
             reason?: string | null;
+            /**
+             * Risk
+             * @description Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es.
+             */
+            risk?: string | null;
         };
         /**
          * PointOut
