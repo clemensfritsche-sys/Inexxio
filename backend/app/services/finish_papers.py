@@ -188,7 +188,7 @@ def _through(db: Session, order: Order, got: Any) -> list[Piece]:
 
 
 def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str]]:
-    from . import steps
+    from . import checking, steps
     facts = {f.id: f for f in got.facts}
     who = steps.names(db, {f.created_by for f in got.facts} | {a.created_by for a in got.answers})
     used = {a.tool_piece_id for a in got.answers if a.tool_piece_id}
@@ -207,6 +207,8 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
                 continue
             row = next((x for x in got.answers if x.id == a.id), None)
             out.append(("li", _answer_line(points[j], row, a.good, who.get(a.by, ""), tools)))
+            if row is not None and checking.alone(points[j], row, got.prog.doers.get((found.id, n), set())):
+                out[-1] = ("li", joined([out[-1][1], say("allein geprüft, Grund: {why}", why=row.reason)]))
     for d in got.devs:
         if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof"):
             at = say("Schritt {n}", n=d.step) if d.step else None

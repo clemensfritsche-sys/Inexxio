@@ -536,14 +536,14 @@ class Crew:
 
 
 def _join_note(actor: UserProfile, crew: Crew, got: Loaded, n: int, step: dict[str, Any], has: list[int]) -> Optional[str]:
-    """Wer mitmacht, prüft nicht – gesagt, bevor man es tut; bliebe niemand mehr zum Prüfen, auch das."""
+    """Wer mitmacht, prüft nur allein und mit Grund (T3) – gesagt, bevor man es tut; bliebe niemand sonst, auch das."""
     if not any(c.get("by") == "other" for _, c in ds.active_checks(step, dropped(got.devs), n)):
         return None
-    out = "Wer mitmacht, prüft diesen Schritt nicht."
+    out = "Wer mitmacht, prüft diesen Schritt nur noch allein und mit Grund."
     task = tasks.Task(key="", object_id=0, part="", competence=tuple(step.get("who") or []) or None,
                       since=clock.utcnow(), second=True)
     if not any(tasks.may(p, task) for nr, p in crew.staff.items() if nr not in has and nr != actor.object_id):
-        out += " Danach kann ihn niemand mehr prüfen."
+        out += " Danach bleibt niemand anderes zum Prüfen."
     return out
 
 
@@ -589,13 +589,13 @@ def _answers_out(db: Session, actor: UserProfile, got: Loaded) -> list[AnswerOut
         check = points[a.point] if a.point < len(points) else {}
         second = check.get("by") == "other"
         current = a.id in live_ids and fact is not None and got.prog.done.get((fact.piece_id, fact.step)) == fact.id
-        may = current and (not second or checking.check_problem(actor, step, got.prog, fact.step,
-                                                                  fact.piece_id) is None)
+        may = current and (not second or checking.skilled(actor, step))
+        doers = got.prog.doers.get((fact.piece_id, fact.step), set()) if fact else set()
         out.append(AnswerOut(
             id=a.id, fact=a.fact_id, point=a.point, ask=str(check.get("ask") or ""), form=str(check.get("form") or ""),
             values=list(a.values or []), soll=dc.soll_text(check) if check else None, good=a.good,
             document=docs.get(a.document_id), image=a.image, remote=a.remote, tool=tools.get(a.tool_piece_id),
-            by=who.get(a.created_by), at=a.created_at, second=second, corrects=a.corrects_id, reason=a.reason,
+            by=who.get(a.created_by), at=a.created_at, second=second, alone=checking.alone(check, a, doers), corrects=a.corrects_id, reason=a.reason,
             replaced=a.id not in live_ids, may_correct=bool(may)))
     return out
 
@@ -693,12 +693,14 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
     if st == "rework" and finding is not None:
         check = (got.steps[n - 1].get("checks") or [])[finding.point]
         rework = f"Nacharbeit {finding.passes} von {int(check.get('rework_max') or 0)}"
+    alone = st == "check" and actor.id in got.prog.doers.get((u, n), set())
     why = checking.check_problem(actor, got.steps[n - 1], got.prog, n, u) if st == "check" else None
+    able = st == "check" and (why is None or alone and checking.skilled(actor, got.steps[n - 1]))
     may_do = not lock and ds.done_problem(got.steps, got.prog, n, u) is None
     return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework, may_do=may_do,
                    passes=len(got.prog.passes.get((u, n), [])),
                    early=ds.early_note(got.steps, got.prog, n, u) if may_do else None,
-                   may_check=st == "check" and why is None, check_problem=str(why) if why else None)
+                   may_check=able, check_alone=able and alone, check_problem=str(why) if why else None)
 
 
 def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any],

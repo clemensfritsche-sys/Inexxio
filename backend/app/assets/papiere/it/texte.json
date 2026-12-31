@@ -31,6 +31,7 @@
   "gut": "conforme",
   "nicht gut": "non conforme",
   "gemessen mit {nr}": "misurato con {nr}",
+  "allein geprüft, Grund: {why}": "controllato da solo, motivo: {why}",
   "Konformitätserklärung": "Dichiarazione di conformità",
   "EU-Konformitätserklärung": "Dichiarazione di conformità UE",
   "Für den Hersteller": "Per il fabbricante",

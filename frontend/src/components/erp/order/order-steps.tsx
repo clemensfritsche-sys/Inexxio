@@ -159,7 +159,7 @@ function StepBlock({ order, step, data, lead, date, onDone }: {
                 {u.rework && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{u.rework}</span>}
                 {u.state === 'check' && !data.lock && u.may_check && (
                   <ActionButton icon={checking === (u.piece ?? null) ? X : ShieldCheck} worded
-                    label={checking === (u.piece ?? null) ? 'Schliessen' : 'Prüfen'}
+                    label={checking === (u.piece ?? null) ? 'Schliessen' : u.check_alone ? 'Allein prüfen' : 'Prüfen'}
                     onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
                 )}
               </span>

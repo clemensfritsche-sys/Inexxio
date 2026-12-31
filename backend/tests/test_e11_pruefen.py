@@ -170,6 +170,38 @@ def test_r33_the_second_check_waits_and_the_next_step_waits(db, staff, welder):
     assert _state(db, order, a, 1) == "done" and _state(db, order, a, 2) == "next"
 
 
+def test_t3_who_worked_on_it_checks_alone_only_with_a_reason(db, staff, welder, painter):
+    """Entscheid 2 (31.12.2026): allein prüfen geht mit Grund; Grund und Name stehen an der Prüfung, im Verlauf und im
+    Prüfprotokoll. Gegenproben: ein leerer Grund, jemand ohne die Fähigkeit, ein Grund ohne eigene Arbeit; die
+    zweite Person bleibt ohne Vermerk."""
+    from app.services import finish_papers, history
+    order, (a, b) = _order(db, staff, flow(first_checks=(MEASURE,)), count=2)
+    for p in (a, b):
+        steps.done(db, welder, order, 1, p.object_id, scanned=True)
+    with pytest.raises(Conflict) as exc:
+        checking.second(db, welder, order, 1, a.object_id, [ok(0, "2")], "  ")
+    assert exc.value.code == "gate_T3" and exc.value.field == "reason"
+    with pytest.raises(Conflict):
+        checking.second(db, painter, order, 1, a.object_id, [ok(0, "2")], "Niemand da")
+    with pytest.raises(Invalid) as odd:
+        checking.second(db, staff, order, 1, a.object_id, [ok(0, "2")], "Niemand da")
+    assert odd.value.field == "reason"
+    checking.second(db, welder, order, 1, a.object_id, [ok(0, "2")], "Heute niemand sonst im Betrieb")
+    checking.second(db, staff, order, 1, b.object_id, [ok(0, "2.1")])
+    assert _state(db, order, a, 1) == "done"
+    theirs, mine = steps.view(db, staff, order).answers
+    assert (mine.alone, mine.reason, theirs.alone) == (True, "Heute niemand sonst im Betrieb", False) and mine.by
+    got = steps.load(db, order)
+    said = [" ".join(t for _, t in finish_papers._protocol_blocks(db, got, p)) for p in (a, b)]
+    assert "allein geprüft, Grund: Heute niemand sonst im Betrieb" in said[0] and "allein" not in said[1]
+    seen = [c.new for e in history.page(db, order.object_id, staff).entries if e.change for r in e.change.rows
+            if r.word == "Prüfung" for c in r.changes]
+    assert "Heute niemand sonst im Betrieb" in seen
+    # Berichtigen: der Grund der Berichtigung genügt dem Tor, der Vermerk bleibt.
+    again = checking.correct(db, welder, order, theirs.id, ok(0, "2.2"), "Falsch abgelesen")
+    assert steps.view(db, staff, order).answers[0].id == again.id and steps.view(db, staff, order).answers[0].alone
+
+
 def test_t3_counter_check_without_the_gate_the_doer_checks_himself(db, staff, welder):
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
@@ -460,9 +492,9 @@ def test_the_view_shows_points_answers_deviations_and_the_check(db, staff, welde
     assert seen.answers[0].may_correct
     assert [d.kind for d in seen.deviations] == ["other"] and seen.deviations[0].may_bill
     assert seen.proposal is None
-    # wer den Schritt machte, prüft nicht selbst (T3) – der Grund steht an der Einheit
+    # wer den Schritt machte, prüft nur allein und mit Grund (T3) – der Satz steht an der Einheit
     mine = steps.view(db, welder, order).steps[0].units[0]
-    assert not mine.may_check and mine.check_problem
+    assert mine.may_check and mine.check_alone and mine.check_problem and not first.units[0].check_alone
 
 
 def test_the_view_offers_a_newer_version(db, staff, welder):

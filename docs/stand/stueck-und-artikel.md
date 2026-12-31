@@ -123,7 +123,8 @@
   am Los n Werte (Stichprobe) – `domain/checks`;
 - erledigt nur mit den Antworten (`check_answers`, append-only, Berichtigen mit Grund), nicht gut → «Nacharbeit k von
   n» bzw. das Stück gesperrt (T4);
-- **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin, nie wer es machte; Aufgabe `check:<Auftrag>:<n>`);
+- **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin; Aufgabe `check:<Auftrag>:<n>` nie für, wer es machte oder mitmachte – diese Person prüft am
+  Schritt **allein, nur mit Grund** («Allein prüfen», `checking.alone`; Grund und Name an der Prüfung, im Verlauf, im Prüfprotokoll);
 - **Abweichungen** mit Grund und Namen (`order_deviations`, append-only: vor der Prüfung gemacht · Prüfpunkt
   weggelassen · nicht nötig mit Prüfpunkten – beides gilt erst mit der zweiten Person, T8 – · anders gemacht mit
   «Verrechnen?» → Position, 0 = Kulanz);

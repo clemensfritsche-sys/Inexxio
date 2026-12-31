@@ -5,8 +5,8 @@ Der Stand bleibt in ``services/steps`` (``load``); hier stehen die Handlungen ru
 * **Antworten** (``write_answers``) – je «erledigt» und Prüfpunkt genau eine (R30), Werte in der Form des Prüfpunkts,
   bei einem Los die Stichprobe (``checks.values_needed``), gut oder nicht gut nach dem Soll (``checks.judge``), das
   Foto ein Dokument, die Unterschrift Name und Bild, das Prüfmittel freiwillig.
-* **Die zweite Prüfung** (``second``) – nie, wer den Schritt am Stück gemacht hat; nur mit einer Fähigkeit des
-  Schritts oder Admin (Tor T3). Am Foto nur, wo es der Prüfpunkt erlaubt und der Artikel nicht sicherheitsrelevant
+* **Die zweite Prüfung** (``second``) – nur mit einer Fähigkeit des Schritts oder Admin; wer den Schritt am Stück
+  gemacht hat, nur mit Grund, sichtbar als «allein geprüft» (Tor T3, ``alone``). Am Foto nur, wo es der Prüfpunkt erlaubt und der Artikel nicht sicherheitsrelevant
   ist (R35).
 * **Berichtigen** (``correct``) – eine neue Antwort mit Grund, die alte bleibt sichtbar (R30).
 * **Nicht gut** – Nacharbeit (ein neues «erledigt» am selben Schritt), nach dem letzten erlaubten Mal oder bei
@@ -160,14 +160,24 @@ def skilled(actor: UserProfile, step: dict[str, Any]) -> bool:
 
 
 def check_problem(actor: UserProfile, step: dict[str, Any], prog: ds.Progress, n: int,
-                  unit: Optional[int]) -> Optional[str]:
-    """Warum ``actor`` die zweite Prüfung an dieser Einheit nicht machen kann (T3) – ``None`` = er kann."""
-    return gates.check("T3", actor.id, prog.doers.get((unit, n), set()), skilled(actor, step), step.get("who") or ())
+                  unit: Optional[int], reason: Optional[str] = None) -> Optional[str]:
+    """Warum ``actor`` die zweite Prüfung an dieser Einheit nicht machen kann (T3) – ``None`` = er kann; mit ``reason``
+    auch, wer daran gearbeitet hat."""
+    return gates.check("T3", actor.id, prog.doers.get((unit, n), set()), skilled(actor, step), step.get("who") or (), reason)
+
+
+def alone(check: dict[str, Any], row: CheckAnswer, doers: set[int]) -> bool:
+    """►► **Allein geprüft?** ◄◄ – der Prüfpunkt verlangt jemand anderes, geantwortet hat, wer daran arbeitete. Die erste
+    Antwort trägt dann ihren Grund (``second``); eine Berichtigung hat immer einen, dort sagt es ``doers``."""
+    if check.get("by") != "other":
+        return False
+    return row.created_by in doers if row.corrects_id else bool(row.reason)
 
 
 def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int],
-           answers: list[Any]) -> list[CheckAnswer]:
-    """►►► **Die zweite Prüfung** (R33, Tor T3) – an einem Stück, das an Schritt ``n`` auf sie wartet. ◄◄◄"""
+           answers: list[Any], reason: Any = None) -> list[CheckAnswer]:
+    """►►► **Die zweite Prüfung** (R33, Tor T3) – an einem Stück, das an Schritt ``n`` auf sie wartet. ◄◄◄ Prüft
+    allein, wer daran gearbeitet hat, steht ``reason`` an jeder Antwort."""
     locks.xact(db, locks.STEP, order.object_id)
     steps._work(db, order)
     got = steps.load(db, order)
@@ -178,20 +188,26 @@ def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optiona
     if got.prog.state.get((unit, n)) != "check":
         raise Conflict(f"«{got.steps[n - 1].get('what')}» wartet hier auf keine Prüfung.", code="check")
     step = got.steps[n - 1]
-    gates.require("T3", actor.id, got.prog.doers.get((unit, n), set()), skilled(actor, step), step.get("who") or ())
+    doers, text = got.prog.doers.get((unit, n), set()), steps._reason(reason)
+    gates.require("T3", actor.id, doers, skilled(actor, step), step.get("who") or (), text)
+    if text and actor.id not in doers:
+        raise Invalid("Ein Grund gehört nur dazu, wenn allein prüft, wer hier gearbeitet hat.", field="reason")
     given = by_point(answers)
     why = ds.answers_problem(got.steps, n, given, steps.dropped(got.devs), second=True)
     if why:
         raise Invalid(why[1], field=why[0])
     fact = db.get(StepFact, got.prog.done[(unit, n)])
-    rows = write_answers(db, prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=True), fact)
+    rows = prepare(db, actor, order, step, found, given, remote_ok=True)
+    for row in rows:
+        row.reason = text
+    write_answers(db, rows, fact)
     block_if_needed(db, actor, order, n, found)
     return rows
 
 
 def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answer: Any, reason: Any) -> CheckAnswer:
-    """►► **Eine Antwort berichtigen** (R30) – nur die gültige, mit Grund; einen Prüfpunkt «jemand anderes» berichtigt
-    nie, wer den Schritt gemacht hat (T3). Wird sie nicht gut, gilt der Befund wie sonst (Nacharbeit, T4). ◄◄"""
+    """►► **Eine Antwort berichtigen** (R30) – nur die gültige, mit Grund; er genügt auch dem Tor T3, wenn einen
+    Prüfpunkt «jemand anderes» berichtigt, wer den Schritt gemacht hat («allein geprüft»). Wird sie nicht gut, gilt der Befund wie sonst (Nacharbeit, T4). ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
     steps._work(db, order)
     got = steps.load(db, order)
@@ -213,7 +229,7 @@ def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answe
     check = dc.of_step(step)[old.point]
     if check.get("by") == "other":
         gates.require("T3", actor.id, got.prog.doers.get((fact.piece_id, fact.step), set()), skilled(actor, step),
-                      step.get("who") or ())
+                      step.get("who") or (), text)
     piece = db.get(Piece, fact.piece_id) if fact.piece_id else None
     row = _answer(db, actor, order, check, fact, piece, answer, remote_ok=check.get("by") == "other",
                   label=f"«{check.get('ask')}»")

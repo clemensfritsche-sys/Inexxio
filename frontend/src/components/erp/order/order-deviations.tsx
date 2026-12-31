@@ -289,7 +289,7 @@ function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a:
   const [open, setOpen] = useState(false);
   const verdict = a.good === true ? 'gut' : a.good === false ? 'nicht gut' : null;
   const line = joined([a.ask, shownValues(a), a.soll ? `Soll ${a.soll}` : null, verdict, a.remote ? 'am Foto' : null,
-    a.tool != null ? `Prüfmittel ${formatObjectId(a.tool)}` : null, a.second ? 'zweite Person' : null, a.by]);
+    a.tool != null ? `Prüfmittel ${formatObjectId(a.tool)}` : null, a.alone ? 'allein geprüft' : a.second ? 'zweite Person' : null, a.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12 }}>
@@ -297,7 +297,7 @@ function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a:
           textDecoration: a.replaced ? 'line-through' : undefined }}><IdentText text={line} /></span>
         {a.may_correct && <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'schliessen' : 'berichtigen'}</button>}
       </div>
-      {a.reason && <Quiet>Berichtigt: {a.reason}</Quiet>}
+      {a.reason && <Quiet>{a.corrects != null ? 'Berichtigt' : 'Grund'}: {a.reason}</Quiet>}
       {open && a.may_correct && onCorrect(a, () => setOpen(false))}
     </div>
   );

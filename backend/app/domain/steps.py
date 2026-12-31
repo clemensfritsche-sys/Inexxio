@@ -461,12 +461,12 @@ def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optiona
 from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
 
 
-def _second(actor: int, excluded: set[int], may: bool, done_by: str, skills: Iterable[str] = ()) -> Optional[str]:
-    named = " oder ".join(f"«{s}»" for s in skills)
-    if actor in excluded and named:
-        return gates.Problem(f"Das prüft jemand anderes mit {named} – nie, wer es {done_by}.", field="answers")
-    if actor in excluded:
-        return gates.Problem(f"Nie prüft, wer es {done_by} – das bestätigt jemand anderes.", field="answers")
+def _named(skills: Iterable[str]) -> str:
+    return " oder ".join(f"«{s}»" for s in skills)
+
+
+def _skilled_problem(may: bool, skills: Iterable[str] = ()) -> Optional[str]:
+    named = _named(skills)
     if not may and named:
         return gates.Problem(f"Die zweite Prüfung macht, wer die Fähigkeit {named} hat – oder der Admin.",
                              field="answers")
@@ -477,11 +477,18 @@ def _second(actor: int, excluded: set[int], may: bool, done_by: str, skills: Ite
 
 
 @gates.gate("T3", error=Conflict)
-def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str] = ()) -> Optional[str]:
-    """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nie, wer den Schritt an diesem Stück erledigte (in
-    irgendeinem Durchlauf), und nur, wer eine Fähigkeit des Schritts hat (Inhaber 21.12.2026) oder der Admin. ◄◄
+def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str] = (),
+                   reason: Optional[str] = None) -> Optional[str]:
+    """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nur, wer eine Fähigkeit des Schritts hat (Inhaber
+    21.12.2026) oder der Admin; wer den Schritt an diesem Stück erledigte oder mitmachte (in irgendeinem Durchlauf),
+    prüft allein nur mit ``reason`` (Inhaber 31.12.2026) – «allein geprüft» steht an der Prüfung. ◄◄
     ``actor`` und ``doers`` sind ``user_profiles.id``; ``skills`` nennt der Satz."""
-    return _second(actor, doers, may, "gemacht oder mitgemacht hat", skills)
+    why = _skilled_problem(may, skills)
+    if why is None and actor in doers and not reason:
+        named = _named(skills)
+        return gates.Problem(f"Das prüft jemand anderes{f' mit {named}' if named else ''}. Wer es gemacht oder mitgemacht hat, "
+                             "prüft allein nur mit einem Grund.", field="reason")
+    return why
 
 
 @gates.gate("T4", error=Conflict)
@@ -503,4 +510,6 @@ def skip_second_problem(actor: int, by: set[int], may: bool) -> Optional[str]:
     """►► **Tor T8 «manchmal»** (R36, R37): fallen Prüfpunkte weg («nicht nötig» an einem Schritt mit Prüfpunkten,
     ein Prüfpunkt weg), bestätigt eine zweite Person – nie, wer es wollte; mit einer Fähigkeit des Schritts oder
     Admin. ◄◄"""
-    return _second(actor, by, may, "wegfallen liess")
+    if actor in by:
+        return gates.Problem("Nie prüft, wer es wegfallen liess – das bestätigt jemand anderes.", field="answers")
+    return _skilled_problem(may)

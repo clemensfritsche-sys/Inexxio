@@ -86,9 +86,9 @@ export function unitLabel(u: Unit): string {
   return u.state === 'rework' ? `${nr} Nacharbeit` : nr;
 }
 
-/** Warum gerade nicht ich prüfe – je Satz einmal, auch wenn ihn mehrere Stücke tragen. */
+/** Warum gerade nicht ich prüfe (oder nur allein, mit Grund) – je Satz einmal, auch wenn ihn mehrere Stücke tragen. */
 export function checkSentences(step: Pick<OrderStep, 'units'>): string[] {
-  return [...new Set(step.units.filter((u) => u.state === 'check' && !u.may_check)
+  return [...new Set(step.units.filter((u) => u.state === 'check' && (!u.may_check || u.check_alone))
     .map((u) => u.check_problem).filter((s): s is string => !!s))];
 }
 

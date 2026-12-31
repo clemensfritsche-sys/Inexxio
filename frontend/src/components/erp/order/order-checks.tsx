@@ -123,7 +123,8 @@ function PhotoInput({ order, p, d, onChange }: { order: number; p: Point; d: Ans
   );
 }
 
-/** ►► **Die zweite Person prüft** (R33, T3) – die Prüfpunkte «jemand anderes» an einem Stück, das darauf wartet. ◄◄ */
+/** ►► **Die zweite Person prüft** (R33, T3) – die Prüfpunkte «jemand anderes» an einem Stück, das darauf wartet. ◄◄ Wer
+ *  daran gearbeitet hat, prüft allein: nur mit Grund (`check_alone`). */
 export function SecondCheck({ order, step, piece, data, onDone }: {
   order: number; step: OrderStep; piece: number | null; data: Steps; onDone: () => void;
 }) {
@@ -131,14 +132,19 @@ export function SecondCheck({ order, step, piece, data, onDone }: {
   const act = useAction('Nicht geprüft.');
   const points = pointsFor(step, true);
   const lot = isLot(data, piece);
+  const unit = step.units.find((u) => (u.piece ?? null) === piece);
+  const alone = !!unit?.check_alone;
+  const [reason, setReason] = useState('');
   const missing = missingAnswers(points, drafts, lot);
   return (
     <div className="erp-box">
+      {alone && <Field name="check-alone" label="Warum prüft niemand anderes?" value={reason} onChange={setReason} maxLength={2000} rows={2} required
+        info="Du hast hier gearbeitet. Der Grund steht mit deinem Namen an der Prüfung, im Verlauf und im Prüfprotokoll." />}
       <AnswerForm order={order} points={points} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk
-        pass={step.units.find((u) => (u.piece ?? null) === piece)?.passes || 1} unit={piece == null ? 'der Auftrag' : undefined} />
-      <SlideRail label={`${step.what} geprüft`} lock={lockText(missing)} busy={act.busy} failed={!!act.error}
+        pass={unit?.passes || 1} unit={piece == null ? 'der Auftrag' : undefined} />
+      <SlideRail label={`${step.what} geprüft`} lock={lockText(alone && !reason.trim() ? ['Grund', ...missing] : missing)} busy={act.busy} failed={!!act.error}
         onDone={() => void act.run(async () => {
-          await api.stepCheck(order, step.n, { piece, answers: answersOut(points, drafts, lot) });
+          await api.stepCheck(order, step.n, { piece, answers: answersOut(points, drafts, lot), reason: alone ? reason.trim() : null });
           onDone();
         })} />
       {act.error && <ErrorText msg={act.error} />}

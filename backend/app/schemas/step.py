@@ -68,11 +68,14 @@ class UndoIn(BaseModel):
 
 
 class CheckIn(BaseModel):
-    """Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat."""
+    """Die zweite Prüfung an einem Stück (T3) – wer den Schritt dort gemacht hat, nur mit Grund."""
     piece: Optional[int] = Field(None, description=(
         f"{_NR} des Stücks – leer nur an einem Auftrag ohne Stücke."))
     answers: list[AnswerIn] = Field(max_length=20, description=(
         "Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht."))
+    reason: Optional[str] = Field(None, max_length=2000, description=(
+        "Nur wenn allein prüft, wer an diesem Schritt gearbeitet hat: warum niemand anderes prüft (höchstens 2000 Zeichen). "
+        "Er steht mit dem Namen an der Prüfung, im Verlauf und im Prüfprotokoll. Sonst leer."))
 
 
 class CorrectIn(BaseModel):
@@ -153,6 +156,8 @@ class AnswerOut(BaseModel):
     by: Optional[str] = None
     at: datetime
     second: bool = False
+    #: Der Prüfpunkt verlangt jemand anderes, geprüft hat, wer daran arbeitete – ``reason`` sagt, warum (T3).
+    alone: bool = False
     #: Berichtigt: die Antwort, die sie ersetzt, und warum.
     corrects: Optional[int] = None
     reason: Optional[str] = None
@@ -239,6 +244,8 @@ class UnitOut(BaseModel):
     early: Optional[str] = None
     #: An «wartet auf Prüfung»: ich darf die zweite Prüfung machen – sonst warum nicht.
     may_check: bool = False
+    #: Ich habe daran gearbeitet: ich prüfe allein und brauche einen Grund (T3).
+    check_alone: bool = False
     check_problem: Optional[str] = None
 
 
