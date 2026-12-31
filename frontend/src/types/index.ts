@@ -56,6 +56,7 @@ export type PieceRow = components['schemas']['PieceRow'];
 export type PieceHit = components['schemas']['PieceHit'];
 export type Stock = components['schemas']['StockOut'];
 export type OpenLine = components['schemas']['OpenLineOut'];
+export type Supply = components['schemas']['SupplyOut'];
 /** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */
 export type ArticleCheck = components['schemas']['ArticleCheckOut'];
 /** Neubau E10a: der Ablauf eines Auftrags, ein Schritt, eine Zeile im Protokoll, «Jetzt». */

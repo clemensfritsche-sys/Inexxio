@@ -1455,6 +1455,12 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** **«Kommt nicht mehr»** – was von einem «Bestellt» noch fehlt, ist nicht mehr unterwegs, mit Grund. */
+  dropOrdered(objectId: number, ordered: number, reason: string) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/ordered/{order_id}/drop',
+      { path: { object_id: objectId, order_id: ordered }, body: { reason } });
+  }
+
   /** Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt wird nichts. */
   inquiryDraft(messageId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/inquiries/{message_id}/order', { path: { message_id: messageId } }, req);

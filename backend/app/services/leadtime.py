@@ -9,7 +9,8 @@ Stücken dazu desselben Artikels.
 ist jemand mit einer seiner Fähigkeiten da (Ferien, Absenz, freier Tag laut Vertrag). Gemessen und geplant wird mit
 demselben Kalender. Was nicht darin steckt: wie viel sonst ansteht – geplante Stunden je Schritt gibt es nicht.
 
-``delivery`` lernt die **Lieferzeit** eines Artikels: von «Bestellt» bis zum ersten Eingang danach, in Kalendertagen.
+``delivery`` lernt die **Lieferzeit** eines Artikels: von «Bestellt» bis zum Eingang, der die Menge voll macht, in
+Kalendertagen. Eine Teillieferung lässt den Rest offen; die Eingänge füllen die älteste Bestellung zuerst.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, reading
 from ..domain import loop as dl
+from ..domain import money as dm
 from ..domain import piece as dp
 from ..domain import order_states, policy
 from ..domain import template as tpl
@@ -34,6 +36,8 @@ from . import money as beleg
 
 #: Das Ereignis «Bestellt» am Artikel (Menge) – die Lieferzeit lernt daraus.
 ORDERED = "article.ordered"
+#: «Kommt nicht mehr» (oder vertippt) – das «Bestellt» (Nummer im Log) wartet ab da auf nichts mehr.
+DROPPED = "article.order_dropped"
 #: So viele Aufträge schaut die Messung höchstens an, bis sie genug Läufe hat.
 LOOK_BACK = 60
 
@@ -153,10 +157,12 @@ WAIT = 30
 
 @dataclass(frozen=True)
 class Ordered:
-    """Eine Bestellung, die noch unterwegs ist."""
+    """Eine Bestellung, die noch unterwegs ist: ``quantity`` fehlt noch von ``whole``."""
 
+    id: int                         # der Eintrag «Bestellt» im Log
     day: date
     quantity: str
+    whole: str
     expected: date
 
 
@@ -168,15 +174,17 @@ class Coming:
     late: Optional[date]
 
 
-def _orders_of(db: Session, article: int) -> list[tuple[Any, str]]:
-    rows = db.query(Log).filter(Log.event == ORDERED, Log.object_id == article).order_by(Log.id).all()
-    return [(r.at, str(r.payload["quantity"])) for r in rows
-            if isinstance(r.payload, dict) and r.payload.get("quantity")]
+def _orders_of(db: Session, article: int) -> list[tuple[Log, Optional[Any]]]:
+    """Jedes «Bestellt» des Artikels, das älteste zuerst – und seit wann sein Rest nicht mehr kommt."""
+    rows = [r for r in db.query(Log).filter(Log.event.in_([ORDERED, DROPPED]), Log.object_id == article).order_by(Log.id)
+            if isinstance(r.payload, dict)]
+    off = {int(r.payload["ordered"]): r.at for r in rows if r.event == DROPPED}
+    return [(r, off.get(r.id)) for r in rows if r.event == ORDERED and r.payload.get("quantity")]
 
 
 def delivery(db: Session, article: int) -> tuple[list[int], list[Ordered]]:
-    """►► **Die gelernten Lieferzeiten** (Kalendertage, die jüngste zuletzt) **und was noch unterwegs ist** – jede
-    Bestellung endet mit dem ersten Eingang danach. ◄◄"""
+    """►► **Die gelernten Lieferzeiten** (Kalendertage, die jüngste zuletzt) **und was noch unterwegs ist** – offen ist
+    bestellt minus eingegangen, die älteste Bestellung zuerst; gelernt wird erst vom letzten Teil. ◄◄"""
     return reading.cached(("leadtime.delivery", article), lambda: _delivery(db, article))
 
 
@@ -184,19 +192,28 @@ def _delivery(db: Session, article: int) -> tuple[list[int], list[Ordered]]:
     rows = _orders_of(db, article)
     if not rows:
         return [], []
-    came = [at for (at,) in db.query(Piece.created_at).filter(
-        Piece.article_object_id == article, Piece.origin == "supplier").order_by(Piece.created_at)]
+    came = [[at, content] for at, content in db.query(Piece.created_at, Piece.content).filter(
+        Piece.article_object_id == article, Piece.origin == "supplier").order_by(Piece.created_at, Piece.id)]
     took: list[int] = []
-    open_: list[tuple[date, str]] = []
-    for at, quantity in rows:
-        day, arrived = clock.local_day(at), next((c for c in came if c > at), None)
-        if arrived is None:
-            open_.append((day, quantity))
-        else:
-            took.append((clock.local_day(arrived) - day).days)
+    open_: list[tuple[Log, Decimal, Decimal]] = []
+    for row, off in rows:
+        whole = left = Decimal(str(row.payload["quantity"]).replace("'", ""))
+        for c in came:
+            if c[0] <= row.at or not c[1]:
+                continue
+            if off is not None and c[0] > off:
+                break
+            used = min(left, c[1])
+            left, c[1] = left - used, c[1] - used
+            if not left:
+                took.append((clock.local_day(c[0]) - clock.local_day(row.at)).days)
+                break
+        if left and off is None:
+            open_.append((row, left, whole))
     lead = dl.usual(took)
     wait = timedelta(days=WAIT if lead is None else lead)
-    return took, [Ordered(day, quantity, day + wait) for day, quantity in open_]
+    return took, [Ordered(r.id, clock.local_day(r.at), dm.qty_text(left), dm.qty_text(whole), clock.local_day(r.at) + wait)
+                  for r, left, whole in open_]
 
 
 def coming(db: Session, article: int) -> Coming:

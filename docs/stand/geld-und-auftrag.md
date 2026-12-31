@@ -329,7 +329,9 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche
   (`domain/loop.RESERVE`), nie ein gepflegtes Feld; ohne Erfahrung 30 Tage vorher (`EARLY`), nie vor dem Termin davor;
 - fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge –
-  daraus lernt das ERP die Lieferzeit;
+  daraus lernt das ERP die Lieferzeit. Offen ist bestellt minus eingegangen, die Eingänge vom Lieferanten füllen die älteste
+  Bestellung zuerst, gelernt wird erst vom letzten Teil; «Kommt nicht mehr» (mit Grund, im Verlauf des Artikels) nimmt den
+  Rest einer Bestellung heraus, auch einen Vertipper (`leadtime.delivery`, `supply.drop`);
 - **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit
   der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums;
 - Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;

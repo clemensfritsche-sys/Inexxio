@@ -15,9 +15,10 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { BackButton } from '@/components/erp/order/order-offer';
 import { Field } from '@/components/form/field';
 import { findHolder, findParty, PieceLine } from './piece-ui';
-import type { Article, OpenLine, Stock } from '@/types';
+import type { Article, OpenLine, Stock, Supply } from '@/types';
 
 type Origin = keyof typeof PIECE_WORDS.origin;
 
@@ -122,11 +123,7 @@ function SupplyNotice({ article }: { article: number }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
       {d.miss && <span style={{ color: d.miss.due ? 'var(--warning)' : 'var(--fg-2)' }}>{d.miss.sentence}</span>}
-      {coming.map((c, i) => (
-        <span key={i} className="ix-tnum" style={{ color: c.late ? 'var(--warning)' : 'var(--fg-3)' }}>
-          {Number(c.quantity)} {d.unit} bestellt am {day(c.day)}, {c.late ? 'überfällig seit' : 'erwartet bis'} {day(c.expected)}
-        </span>
-      ))}
+      {coming.map((c) => <Coming key={c.id} article={article} c={c} unit={d.unit} />)}
       {d.miss && !d.miss.made && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ width: 160 }}>
@@ -140,6 +137,39 @@ function SupplyNotice({ article }: { article: number }) {
         </div>
       )}
       {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** ►► **Eine Bestellung, die noch unterwegs ist** – was davon fehlt, bis wann; kommt der Rest nicht mehr (oder war es
+ *  vertippt), sagt das jemand mit einem Grund. ◄◄ */
+function Coming({ article, c, unit }: { article: number; c: NonNullable<Supply['coming']>[number]; unit: string }) {
+  const [reason, setReason] = useState<string | null>(null);
+  const act = useAction('Nicht gespeichert.');
+  const drop = () => void act.run(() => api.dropOrdered(article, c.id, (reason ?? '').trim()));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <span className="ix-tnum" style={{ color: c.late ? 'var(--warning)' : 'var(--fg-3)' }}>
+          {c.quantity === c.whole ? '' : `Noch ${Number(c.quantity)} von `}{Number(c.whole)} {unit} bestellt am {day(c.day)}, {c.late ? 'überfällig seit' : 'erwartet bis'} {day(c.expected)}
+        </span>
+        {reason == null && (
+          <button type="button" className="erp-linkbtn" data-tip="Was noch fehlt, ist dann nicht mehr unterwegs"
+            onClick={() => setReason('')}>Kommt nicht mehr</button>
+        )}
+      </div>
+      {reason != null && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 200px' }}>
+            <Field name="reason" label="Warum kommt es nicht mehr?" value={reason} onChange={setReason} maxLength={500} required autoFocus
+              placeholder="Nicht mehr lieferbar" error={act.error || null} onEnter={drop} />
+          </div>
+          <Steady>
+            <ActionButton icon={Check} label="Kommt nicht mehr" tone="primary" height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={drop} />
+            <BackButton onClick={() => { setReason(null); act.setError(null); }} />
+          </Steady>
+        </div>
+      )}
     </div>
   );
 }
