@@ -474,7 +474,7 @@ def test_the_release_says_whom_it_calls_back(db, staff, who, hook):  # noqa: F81
         _give(db, staff, who, _found(db, staff, hook))
     draft = {**articles.draft(db, hook), "spec": ["Neu"]}
     said = [articles.check(db, staff, hook, draft, "Bricht", art.Change("yes", w)).recall for w in ("blocked", "use_up")]
-    assert said == ["2 Stück sind draussen bei einem Halter.", None]
+    assert said == ["2 Stück sind draussen bei einem Empfänger.", None]
 
 
 def test_the_same_lot_is_offered(db, staff):  # noqa: F811
