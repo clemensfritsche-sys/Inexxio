@@ -36,7 +36,7 @@ export function templateLine(f: TemplateForm): Point[] {
   if (f.start !== 'none') {
     const papers = f.papers.map((p) => lookup(TEMPLATE_WORDS.papers, p)).filter(Boolean).join(' und ');
     out.push(point({ key: 'out', kind: 'out', name: f.good === 'stock' ? 'Ins Lager' : f.good === 'customer' ? 'Ware hinaus' : 'Schluss',
-      fact: papers ? `mit ${papers}` : 'gute Stücke' }, f.good ? [] : ['Wohin gute Stücke gehen']));
+      fact: [f.good === 'stock' ? 'gute Stücke an einen Lagerplatz' : 'zum Kunden', papers && `mit ${papers}`].filter(Boolean).join(', ') }, f.good ? [] : ['Wohin gute Stücke gehen']));
   }
   if (f.billing && f.billing !== 'none') {
     out.push(point({ key: 'invoice', kind: 'invoice', name: 'Rechnung', fact: f.billing === 'deposit' ? 'am Schluss, abzüglich der Anzahlung' : 'am Schluss' }),

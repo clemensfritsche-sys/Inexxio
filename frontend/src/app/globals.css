@@ -833,7 +833,7 @@ form .erp-sign { background: var(--gray-100); }
 .erp-path.is-wide { --line-w: 720px; }
 .erp-path-add { position: relative; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; font: 600 13.5px/1 var(--font-body); color: var(--fg-2); cursor: pointer; }
 .erp-path-add > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 26px; height: 26px; box-sizing: border-box; border: 1px solid var(--gray-300); border-radius: var(--r); background: var(--bg-1); }
-.erp-path-add > span:not(:has(> svg:only-child)) { height: 34px; padding: 0 14px; }
+.erp-path-add.has-word > span { height: 34px; padding: 0 14px; }
 .erp-path-add:hover > span { border-color: var(--fg-1); color: var(--fg-1); }
 .erp-path-add:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -4px; border-radius: var(--r); }
 .erp-path-cap { display: flex; justify-content: center; max-width: var(--line-w); }
@@ -1704,6 +1704,8 @@ div.erp-tile { cursor: default; }
 @media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-2); } .erp-feed-do button.erp-tile:not([aria-current]):hover { background: var(--bg-3); } }
 /* Die Wölbung der Liste steht am linken Rand – der Griff einer Bahn beginnt daneben, nie darunter. */
 @media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe-rail) { margin-left: 30px; width: calc(100% - 30px); } }
+/* Auf der Linie ist die Bahn schon weit genug vom Rand (45 px). */
+.erp-area .erp-pt-body .erp-rail { margin-left: 0; width: 100%; }
 /* Zur Seite geschoben: dahinter liegen ihre Knöpfe (`feed-gestures.SwipeRow`). */
 .erp-row { position: relative; border-radius: var(--r); overflow: clip; }
 .erp-row-face { position: relative; }

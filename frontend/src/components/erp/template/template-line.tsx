@@ -100,7 +100,7 @@ const Stop = ({ link, children }: { link: ReactNode; children: ReactNode }) => <
 /** Das «+» auf der Linie – nach dem letzten Schritt mit Wort. */
 function Insert({ last, onClick }: { last: boolean; onClick: () => void }) {
   return (
-    <button type="button" className="erp-path-add" aria-label={last ? undefined : 'Schritt hier einfügen'} data-tip={last ? undefined : 'Schritt hier einfügen'} onClick={onClick}>
+    <button type="button" className={last ? 'erp-path-add has-word' : 'erp-path-add'} aria-label={last ? undefined : 'Schritt hier einfügen'} data-tip={last ? undefined : 'Schritt hier einfügen'} onClick={onClick}>
       <span><Plus size={14} aria-hidden />{last && 'Schritt'}</span>
     </button>
   );

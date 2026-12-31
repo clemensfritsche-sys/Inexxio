@@ -141,10 +141,10 @@ function Crew({ task, order }: { task: NonNullable<OrderStep['task']>; order: nu
   const away = mine && mine.object_id !== order && !task.mine ? mine : null;
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px 12px', flexWrap: 'wrap' }}>
+      {(crewText(task) || task.join) && <div style={{ display: 'flex', alignItems: 'center', gap: '8px 12px', flexWrap: 'wrap' }}>
         {crewText(task) && <Quiet>{crewText(task)}</Quiet>}
         {task.join && <TakeTask taskKey={task.key} label="Mitmachen" />}
-      </div>
+      </div>}
       {task.join && task.join_note && <Quiet>{task.join_note}</Quiet>}
       {away && <Quiet>
         Deine Zeit läuft auf <ObjId value={away.object_id} /> {away.name ?? ''}{word ? ` – mit «${word}» läuft sie hier.` : '.'}
