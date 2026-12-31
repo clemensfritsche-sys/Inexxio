@@ -31,6 +31,7 @@ from ..core import clock, locks, reading
 from ..domain import competences, gates, policy
 from ..domain import currency as cur
 from ..domain import finish as dfin
+from ..domain import going_out as dg
 from ..domain import money as dm
 from ..domain import piece as dp
 from ..domain import steps as ds
@@ -214,12 +215,15 @@ def lock_of(db: Session, order: Order) -> Optional[str]:
 
 
 def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target: str,
-                 found_proofs: Optional[list[Any]] = None, lock: Optional[str] = None) -> Optional[str]:
+                 found_proofs: Optional[list[Any]] = None, lock: Optional[str] = None,
+                 look: Optional[dg.Look] = None) -> Optional[str]:
     """►► **Warum dieses Stück (noch) nicht gut hinausgeht** – beim Kunden zuerst das Schloss (``lock_of``, einmal je
-    Auftrag gelesen), dann T6 (Schritte, Prüfung, Befund, Vorschlag, beim Kunden die Papiere) und beim Kunden T10;
+    Auftrag gelesen), ein gesperrtes Teil darin (T5, ``look`` aus ``going_out``), dann T6 (Schritte, Prüfung, Befund, Vorschlag, beim Kunden die Papiere) und beim Kunden T10;
     ``None``: es geht. ◄◄"""
     if target == "customer" and lock:
         return lock
+    if look is not None and look.never:
+        return look.never
     from . import checking, finish_papers, proofs, steps
     found = proofs.findings(db, order, got) if found_proofs is None else found_proofs
     names = steps.names(db, {f.by for f in found})
@@ -241,11 +245,12 @@ class Unit:
     targets: list[str]
     problem: Optional[str]
     locked: bool = False       # der Satz ist das Schloss (T2)
+    risk: Optional[str] = None  # hinaus nur mit Grund (U131)
 
 
 def units(db: Session, order: Order, got: Any) -> list[Unit]:
     """►► **Jedes Stück am Schluss** – gesperrt, abgeschlossen, wohin es kann und warum (noch) nicht. ◄◄"""
-    from . import proofs
+    from . import going_out, proofs
     if not applies(content_of(got)):
         return []
     rows = steps_pieces(db, got)
@@ -253,13 +258,14 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
     live = live_of(db, order)
     found = proofs.findings(db, order, got)
     ours, lock = pieces.ours(db, rows), lock_of(db, order)
+    ways = {p.id: dfin.targets(is_blocked(got, seen[p.id]), good_target(got, p, ours[p.id]), not ours[p.id]) for p in rows}
+    looks = going_out.look(db, [p for p in rows if ways[p.id][0] == "customer" and p.id not in live], order)
     out: list[Unit] = []
     for p in rows:
-        s = seen[p.id]
-        blocked = is_blocked(got, s)
-        allowed = dfin.targets(blocked, good_target(got, p, ours[p.id]), not ours[p.id])
-        why = None if blocked or p.id in live else good_problem(db, order, got, s, allowed[0], found, lock)
-        out.append(Unit(s, blocked, live.get(p.id), allowed, why, why is not None and why == lock))
+        s, look = seen[p.id], looks.get(p.id)
+        blocked, allowed = is_blocked(got, s), ways[p.id]
+        why = None if blocked or p.id in live else good_problem(db, order, got, s, allowed[0], found, lock, look)
+        out.append(Unit(s, blocked, live.get(p.id), allowed, why, why is not None and why == lock, look.ask if look else None))
     return out
 
 
@@ -317,10 +323,11 @@ def _holder(db: Session, order: Order, target: str, holder: Optional[int]) -> Op
 
 
 def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target: str, *, holder: Optional[int] = None,
-           scanned: bool = False, reason: Any = None) -> OrderFinish:
+           scanned: bool = False, reason: Any = None, risk: Any = None) -> OrderFinish:
     """►►► **«Abschliessen»** – ein Stück verlässt den Auftrag: gut dorthin, wo die Vorlage es will, gesperrt bleibt
-    es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ◄◄◄"""
-    from . import steps
+    es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T2, T5, T6, T10. ``risk``: der Grund,
+    warum Tragendes ohne gute Prüfung hinausgeht (U131) – nie derselbe wie «ohne Scan». ◄◄◄"""
+    from . import going_out, steps
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
     if not applies(content_of(got)):
@@ -344,17 +351,25 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     wrong = dfin.target_problem(target, allowed)
     if wrong:
         raise Invalid(wrong, field="target")
+    bold = None
     if not blocked:
-        lock = lock_of(db, order) if target == "customer" else None
-        why = good_problem(db, order, got, seen, target, lock=lock)
+        out = target == "customer"
+        lock = lock_of(db, order) if out else None
+        look = going_out.look(db, [found], order)[found.id] if out else dg.Look()
+        why = good_problem(db, order, got, seen, target, lock=lock, look=look)
         if why:
-            raise Conflict(why, code="gate_T2" if lock else "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6",
-                           field="piece")
+            raise Conflict(why, code="gate_T2" if lock else "gate_T5" if look.never else
+                           "gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
+        bold = going_out.reason_of(risk)
+        dg.assert_out(look, bold, "risk")
+        bold = bold if look.unchecked else None
     to = _holder(db, order, target, holder)
     row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="blocked" if blocked else "good", target=target,
                       holder_object_id=to, day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
     db.add(row)
     db.flush()
+    if bold:
+        going_out.note(db, actor, order, found, bold)
     if seen.order is not None and seen.order.order_id == order.id:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:
@@ -934,6 +949,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         row = db.get(OrderFinish, u.done.id) if u.done else None
         out.append(FinishUnitOut(
             piece=p.object_id, origin=p.origin, blocked=u.blocked, targets=u.targets, problem=u.problem, locked=u.locked,
+            risk=u.risk if not u.done else None,
             hold=piece_release.waits(db, p) if u.blocked and not u.done else None,
             label=named.name if named else "",
             trace=steps._trace(db, p), finish=u.done.id if u.done else None, target=u.done.target if u.done else None,

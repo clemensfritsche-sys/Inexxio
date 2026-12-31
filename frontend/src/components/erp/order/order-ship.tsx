@@ -37,6 +37,9 @@ export function OrderShip({ order, ship }: { order: number; ship: OrderShipping 
   const [tracking, setTracking] = useState('');
   const [reason, setReason] = useState<string | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
+  /** Darin steckt Sicherheitsrelevantes ohne gute Prüfung: der Satz des Servers – dann gehört ein Grund dazu. */
+  const [ask, setAsk] = useState<string | null>(null);
+  const [risk, setRisk] = useState('');
   const count = ship.lines.reduce((n, l) => n + l.count, 0);
   const held = ship.lines.flatMap((l) => l.pieces);
   const going = scanned.length ? scanned : held.map((piece) => ({ piece, real: false }));
@@ -44,17 +47,18 @@ export function OrderShip({ order, ship }: { order: number; ship: OrderShipping 
   const put = (s: OrderShipping) => qc.setQueryData(qk.orderShipping(order), s);
   const start = () => scan({
     steps: Array.from({ length: count }, (_, i) => ({ label: count > 1 ? `Stück ${i + 1} von ${count}` : 'Stück', kind: 'object' as const })),
-    onComplete: (ids, via) => { setScanned(ids.map((piece) => ({ piece, real: via === 'scan' }))); setReason(null); },
+    onComplete: (ids, via) => { setScanned(ids.map((piece) => ({ piece, real: via === 'scan' }))); setReason(null); setAsk(null); setRisk(''); },
   });
   const go = () => {
     setWrong(null);
     void act.run(async () => put(await api.shipOrder(order, {
-      pieces: going.map((p) => ({ piece: p.piece, scanned: p.real, reason: reason?.trim() || null })),
+      pieces: going.map((p) => ({ piece: p.piece, scanned: p.real, reason: reason?.trim() || null, risk: risk.trim() || null })),
       tracking: tracking.trim() || null, expected: ship.issues ? ship.gross : null,
     })), (e) => {
       if (!(e instanceof ApiError)) return;
       if (e.field === 'reason') setReason((r) => r ?? '');
       if (e.field === 'tracking') setWrong(e.message);
+      if (e.field === 'risk') setAsk(e.message);
       if (e.code === 'piece' || e.field?.startsWith('pieces')) setScanned([]);
     });
   };
@@ -88,6 +92,11 @@ export function OrderShip({ order, ship }: { order: number; ship: OrderShipping 
           <Field name="reason" label="Warum ohne Scan?" value={reason} onChange={setReason} maxLength={500} required
             info="Pflicht bei einem Stück mit Rückverfolgung." />
         )}
+        {ask && <>
+          <Quiet>{ask}</Quiet>
+          <Field name="risk" label="Warum geht es trotzdem hinaus?" value={risk} onChange={setRisk} maxLength={500} required
+            info="Steht mit Ihrem Namen am Auftrag und am Stück." />
+        </>}
         {ship.pickup && ship.ready && <Quiet>Der Kunde weiss, dass es bereitliegt.</Quiet>}
         <Steady>
           <ActionButton icon={ScanLine} label={scanned.length ? 'Neu scannen' : 'Scannen'} worded height={ACT_H.main} disabled={act.busy} onClick={start} />
@@ -96,10 +105,10 @@ export function OrderShip({ order, ship }: { order: number; ship: OrderShipping 
           )}
           <ActionButton icon={ship.pickup ? PackageCheck : Truck} worded height={ACT_H.main}
             label={ship.issues ? `${what}, Rechnung ${ship.currency} ${formatAmount(ship.gross)} freigeben` : what}
-            tone={ship.pickup && !ship.ready ? undefined : 'primary'} disabled={act.busy || !full || (reason != null && !reason.trim())} onClick={go} />
+            tone={ship.pickup && !ship.ready ? undefined : 'primary'} disabled={act.busy || !full || (reason != null && !reason.trim()) || (ask != null && !risk.trim())} onClick={go} />
         </Steady>
       </>}
-      {act.error && !wrong && <ErrorText msg={act.error} />}
+      {act.error && !wrong && act.error !== ask && <ErrorText msg={act.error} />}
     </div>
   );
 }

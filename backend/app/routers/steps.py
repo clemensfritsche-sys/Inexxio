@@ -30,7 +30,7 @@ def step_done(object_id: int, n: int, body: DoneIn, db: Session = DB, actor: Use
     gescannten Quellen für «Womit»; ohne Scan mit Grund."""
     order = orders.get(db, object_id)
     steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason, answers=body.answers,
-               used=body.uses)
+               used=body.uses, risk=body.risk)
     return steps.view(db, actor, order)
 
 

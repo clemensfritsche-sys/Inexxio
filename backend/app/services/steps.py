@@ -280,13 +280,13 @@ def _reason(raw: Any) -> Optional[str]:
 # ─── Die Handlungen ─────────────────────────────────────────────────────────────────────────────────
 
 def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int], *, scanned: bool,
-         reason: Any = None, answers: Optional[list[Any]] = None, used: Optional[list[Any]] = None) -> StepFact:
+         reason: Any = None, answers: Optional[list[Any]] = None, used: Optional[list[Any]] = None, risk: Any = None) -> StepFact:
     """►►► **«‹Schritt› erledigen»** – das eine Verb (R29). ◄◄◄ Je Stück der Reihe nach (R28); am Auftrag ohne Stück
     einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57). Mit Prüfpunkten (E11) gehören die Antworten «wer es
     macht» dazu – alle Pflicht (R31); nicht gut ist Nacharbeit oder sperrt das Stück (T4). Wartet davor noch eine
     Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34). Mit «Womit» (E12) die gescannten
     Quellen: Material wird genommen (bei Nacharbeit nur zusätzliches), ein Betriebsmittel belegt (``services/uses``)."""
-    from . import checking, uses
+    from . import checking, going_out, uses
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
     got = load(db, order)
@@ -307,6 +307,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
         raise Invalid(why[1], field=why[0])
     rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
     taken = uses.prepare(db, order, got.steps[n - 1], found, used, rework=got.prog.state.get((unit, n)) == "rework")
+    going_out.built_in(db, actor, order, found, taken, risk)
     before = ds.early(got.prog, n, unit)
     fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
                     scanned=bool(scanned and found is not None), reason=text, created_by=actor.id)

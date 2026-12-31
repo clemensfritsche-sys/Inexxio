@@ -120,11 +120,14 @@ def size_of(row: ArticleSale) -> Optional[parcel.Size]:
 
 
 def free(db: Session, article_object_id: int) -> list[Piece]:
-    """Die Stücke, die sofort hinaus können: frei bei uns, ganz, und ihre Fassung ist nicht gesperrt – älteste zuerst."""
+    """Die Stücke, die sofort hinaus können: frei bei uns, ganz, ihre Fassung ist nicht gesperrt, und beim Versand
+    fragt niemand nach einem Grund (``going_out``: am Bildschirm sitzt der Kunde) – älteste zuerst."""
+    from . import going_out
     rows = db.query(Piece).filter(Piece.article_object_id == article_object_id).order_by(Piece.id).all()
     out = [s.piece for s in pieces.facts_of(db, rows).values() if s.free and s.rest == 1] if rows else []
     blocked = {n: finish.version_args(db, p)[2] for n, p in {p.version_n: p for p in out}.items()}
-    return [p for p in out if not blocked[p.version_n]]
+    looks = going_out.look(db, out)
+    return [p for p in out if not blocked[p.version_n] and not (looks[p.id].never or looks[p.id].ask)]
 
 
 def part_problem(db: Session, found: Article, row: Optional[ArticleSale]) -> Optional[str]:

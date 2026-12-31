@@ -75,7 +75,7 @@ def ship(object_id: int, body: ShipIn, db: Session = DB, actor: UserProfile = De
     """«Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben
     darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte."""
     order = orders.get(db, object_id)
-    shipping.ship(db, actor, order, [shipping.Scan(p.piece, p.scanned, p.reason) for p in body.pieces],
+    shipping.ship(db, actor, order, [shipping.Scan(p.piece, p.scanned, p.reason, p.risk) for p in body.pieces],
                   tracking=body.tracking, expected=body.expected)
     return _shipping(db, order, actor)
 

@@ -190,8 +190,19 @@
 - **«Zurückgenommen»** (`finish.take_back`, `POST /erp/pieces/{nr}/return`, Migration 293): ein geliefertes, verrechnetes Stück ist wieder unseres, mit
   Grund, «gut» (sofort frei) oder «gesperrt». Eine neue Zeile `returned` am Auftrag, der es verkaufte (nie an einer Reparatur danach); Garantie, Lagerwert und Verkaufszahl folgen
   daraus. Geld fliesst dabei keines, das ist die Gutschrift am Auftrag. Noch nicht verrechnet: «Rückgängig» am Schluss, wie bisher;
-- **Umlagern** zum Kunden des laufenden Auftrags oder zu seiner Firma, obwohl dort ein Schritt oder das Schloss offen ist,
-  verlangt einen Satz (`pieces.move_by_hand`, `piece_moves.reason`, Migration 277); jedes andere Umlagern fragt nichts;
+- **eine Kontrolle, bevor etwas hinausgeht** (`services/going_out.look`, Sätze `domain/going_out.problem` ↔ `assert_out`): Schluss
+  zum Kunden, «Versendet», Umlagern und Material an einem Auftrag ohne Stück fragen dieselbe Stelle. Zwei Antworten:
+  **nie** (gesperrt, ein gesperrtes Teil darin, gesperrte Fassung) oder **nur mit Grund** (sicherheitsrelevant ohne gute
+  Prüfung und ohne Zeugnis, auch als Teil darin; U131). Ein Urteil zählt, solange danach nicht mehr daran gearbeitet wurde:
+  kein Schritt eines anderen Auftrags und kein früherer Schritt desselben. Abgeteiltes erbt, was am Ganzen geprüft war;
+  die gute Prüfung des Geräts gilt für alles darin;
+- der Grund (`risk`, getrennt von «ohne Scan») steht als Abweichung am Auftrag und am Stück («Ohne gute Prüfung hinaus», mit
+  Name und Tag, `going_out.shown`); er gilt, bis wieder daran gearbeitet wird. Die Website bietet ein solches Stück nicht an
+  (`shop.free`);
+- **Umlagern** (`pieces.move_by_hand` → `going_out.by_hand`, `piece_moves.reason`): zu einem Kunden wie oben, beim Kunden des
+  laufenden Auftrags auch bei offenem Schritt oder Schloss nur mit Grund. Kunde ist, wer je einen Auftrag hatte (mit seiner
+  Firma); Lieferant, von wem Ware oder Rechnung kam: dorthin fragt nichts, ebenso aus einem laufenden Auftrag zu jemandem, der
+  nie Kunde war. Bei Unbekannten (oder beidem) wird aus «nie» ein «nur mit Grund». Sein eigenes Stück geht immer zurück;
 - `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem

@@ -30,7 +30,7 @@ def do_finish(object_id: int, body: FinishIn, db: Session = DB, actor: UserProfi
     ohne Scan mit Grund."""
     order = orders.get(db, object_id)
     finish.finish(db, actor, order, body.piece, body.target, holder=body.holder, scanned=body.scanned,
-                  reason=body.reason)
+                  reason=body.reason, risk=body.risk)
     return finish.view(db, actor, order)
 
 

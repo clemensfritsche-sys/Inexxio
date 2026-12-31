@@ -40,6 +40,9 @@ class ShipPieceIn(BaseModel):
     scanned: bool = Field(False, description="Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit "
                                              "Rückverfolgung einen Grund.")
     reason: Optional[str] = Field(None, max_length=500, description="Warum ohne Scan (höchstens 500 Zeichen).")
+    risk: Optional[str] = Field(None, max_length=500, description=(
+        "Warum es ohne gute Prüfung trotzdem hinausgeht (höchstens 500 Zeichen). Nur nötig, wenn darin etwas Sicherheitsrelevantes "
+        "steckt, das nicht gut geprüft ist; der Satz der Abweisung sagt es."))
 
 
 class ShipIn(BaseModel):

@@ -112,8 +112,12 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
   const target = finishTarget(u.targets, picked);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
+  const [risk, setRisk] = useState('');
+  // Tragendes ohne gute Prüfung geht nur mit Grund hinaus (U131): zuerst der Satz, dann der Knopf.
+  const bold = target === 'customer' ? u.risk : null;
+  const wait = act.busy || (!!bold && !risk.trim());
   const go = (scanned: boolean) => void act.run(async () => {
-    await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null });
+    await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null, risk: (bold && risk.trim()) || null });
     setAsking(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setAsking(true); });
   const viaScan = () => scan({
@@ -134,10 +138,15 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
           <ActionButton icon={LockOpen} label="Zur Sperre" tone="primary" height={ACT_H.main} onClick={() => nav?.(u.piece, 'sperre')} />
         </Steady>
       )}
+      {bold && !held && <>
+        <Quiet>{bold}</Quiet>
+        <Field name="risk" label="Warum geht es trotzdem hinaus?" value={risk} onChange={setRisk} maxLength={500} required
+          info="Steht mit Ihrem Namen am Auftrag und am Stück." />
+      </>}
       {!held && (
         <Steady>
           <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone={u.hold ? undefined : 'primary'} worded
-            height={ACT_H.main} disabled={act.busy} onClick={viaScan} />
+            height={ACT_H.main} disabled={wait} onClick={viaScan} />
           <ActionButton icon={asking ? X : PenLine} label={asking ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
         </Steady>
       )}
@@ -147,7 +156,7 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
             required={u.trace === 'single' || u.trace === 'lot'}
             info="Pflicht bei einem Stück mit Rückverfolgung." />
           <Steady>
-            <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={act.busy}
+            <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={wait}
               onClick={() => go(false)} />
           </Steady>
         </div>

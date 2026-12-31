@@ -72,8 +72,9 @@ class MoveIn(BaseModel):
     holder: int = Field(description=f"{_NR} des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.")
     scanned: bool = Field(False, description="Mit Ziel-Scan bestätigt.")
     reason: Optional[str] = Field(None, max_length=500, description=(
-        "Warum es trotzdem hinausgeht – Pflicht, wenn das Stück in einem laufenden Auftrag steckt, dort Arbeit oder Geld "
-        "offen ist und es zum Kunden dieses Auftrags (oder zu seiner Firma) geht. Sonst leer."))
+        "Warum es trotzdem hinausgeht (höchstens 500 Zeichen) – Pflicht, wenn es zu einem Kunden geht und in seinem laufenden "
+        "Auftrag Arbeit oder Geld offen ist, oder wenn es sicherheitsrelevant und nicht gut geprüft ist. Gesperrtes geht nie zu "
+        "einem Kunden. Sonst leer."))
 
 
 class ReturnIn(BaseModel):
@@ -178,6 +179,7 @@ class PieceOut(PieceRow):
     mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre, des Verschrottens oder von «gab es nie».")
     certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
     needs_certificate: bool = False
+    unchecked: Optional[str] = Field(None, description="Ging es ohne gute Prüfung hinaus: der Grund, von wem und wann. Sonst leer.")
     delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
     legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
     warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")

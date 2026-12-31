@@ -28,7 +28,6 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..core.config import get_settings
 from ..domain import competences as comp
-from ..domain import finish as dfin
 from ..domain import piece as dp
 from ..domain import uses as du
 from ..domain import gates, policy
@@ -839,30 +838,21 @@ def outside(db: Session, holder: int) -> bool:
     return dp.outside(_chain(_nodes(db, {holder}), holder))
 
 
-def _leaving(db: Session, found: Piece, holder: int) -> Optional[str]:
-    """►► **Was im Auftrag noch offen ist, wenn das Stück jetzt zu dessen Kunden geht** – das Schloss, sonst der erste
-    offene Schritt. ``None``: es geht nicht zu ihm (oder zu seiner Firma), steckt in keinem Auftrag, oder nichts ist
-    offen. ◄◄"""
-    from . import finish, steps
-    running = _running(db, [found.id]).get(found.id)
-    chain = _chain(_nodes(db, {holder}), holder)
-    if running is None or not dp.outside(chain):
-        return None
-    order = db.get(Order, running.order_id)
-    firm = db.query(UserProfile.company_object_id).filter(UserProfile.object_id == order.party_object_id).scalar()
-    if not {h.object_id for h in chain} & {order.party_object_id, firm}:
-        return None
-    got = steps.load(db, order)
-    return finish.lock_of(db, order) or dfin.open_step(got.steps, got.prog, found.id)
-
-
 def move_by_hand(db: Session, actor: UserProfile, found: Piece, holder: int, *, scanned: bool = False,
                  reason: Any = None) -> Piece:
-    """**«Umlagern»** – wie ``move``; zum Kunden seines Auftrags, obwohl Arbeit oder Geld offen ist, nur mit Grund."""
+    """►► **«Umlagern»** – wie ``move``, durch die eine Kontrolle (``going_out.by_hand``): Gesperrtes nie zu einem Kunden;
+    offene Arbeit, fehlendes Geld und Tragendes ohne gute Prüfung nur mit Grund. ◄◄"""
+    from ..domain import going_out as dg
+    from . import going_out
     why = _reason(reason) if str(reason or "").strip() else None
+    _scrapped(db, found)
     _target(db, holder)
-    dp.assert_leave(_leaving(db, found, holder), why)
-    return move(db, actor, found, holder, scanned, why)
+    order, look = going_out.by_hand(db, found, holder)
+    dg.assert_out(look, why, "reason")
+    move(db, actor, found, holder, scanned, dg.MARK + why if look.unchecked and why else why)
+    if look.unchecked and why and order is not None:
+        going_out.note(db, actor, order, found, why)
+    return found
 
 
 def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bool = False,

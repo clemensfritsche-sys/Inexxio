@@ -25,6 +25,9 @@ class FinishIn(BaseModel):
     scanned: bool = Field(False, description="Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit "
                                              "Rückverfolgung einen Grund.")
     reason: Optional[str] = Field(None, max_length=500, description="Warum ohne Scan (höchstens 500 Zeichen).")
+    risk: Optional[str] = Field(None, max_length=500, description=(
+        "Warum es ohne gute Prüfung trotzdem zum Kunden geht (höchstens 500 Zeichen), z. B. «Der Kunde prüft selbst». Pflicht, wenn "
+        "am Stück unter `risk` steht, was fehlt; sonst leer. Der Grund steht mit dem Namen am Auftrag und am Stück."))
 
 
 class FinishUndoIn(BaseModel):
@@ -74,6 +77,8 @@ class FinishUnitOut(BaseModel):
     blocked: bool = Field(description="Gesperrt – es geht nicht als gut hinaus (T5).")
     targets: list[str] = Field(description="Wohin es gehen kann (Schlüssel aus «Wohin»).")
     problem: Optional[str] = Field(None, description="Warum es (noch) nicht gut hinausgeht (T2, T6, T10) – sonst leer.")
+    risk: Optional[str] = Field(None, description="Was zu einer guten Prüfung fehlt (sicherheitsrelevant): es geht nur mit Grund "
+                                "hinaus. Sonst leer.")
     locked: bool = Field(False, description="Dahinter steht das Schloss (Zusage, Anzahlung, storniert, widerrufen).")
     hold: Optional[str] = Field(None, description="Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite "
                                 "Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.")

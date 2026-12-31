@@ -209,16 +209,23 @@ function StepActions({ order, step, data, open, lead, onDone }: {
   const act = useAction('Nicht erledigt.');
   const [pending, setPending] = useState<{ piece: number | null; scanned: boolean } | null>(null);
   const [skip, setSkip] = useState(false);
+  /** Sicherheitsrelevantes Material ohne gute Prüfung geht mit diesem Schritt zum Kunden: der Satz des Servers. */
+  const [ask, setAsk] = useState<string | null>(null);
+  const [risk, setRisk] = useState('');
   const pieces = open.map((u) => u.piece).filter((p): p is number => p != null);
   const asks = pointsFor(step, false).length > 0 || step.uses.length > 0;
   const unitOf = (piece: number | null) => open.find((u) => (u.piece ?? null) === piece);
   const done = (piece: number | null, scanned: boolean, reason: string | null = null,
     drafts: Record<number, AnswerDraft> = {}, used: Record<number, UseDraft> = {}) => void act.run(async () => {
     const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
-    await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, answers, uses: usesOut(used, reason, step.units.some((u) => (u.piece ?? null) === piece && u.state === 'rework')) });
+    await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, risk: risk.trim() || null, answers, uses: usesOut(used, reason, step.units.some((u) => (u.piece ?? null) === piece && u.state === 'rework')) });
     setPending(null);
+    setAsk(null); setRisk('');
     onDone();
-  }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
+  }, (e) => {
+    if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false });
+    if (e instanceof ApiError && e.field === 'risk') setAsk(e.message);
+  });
   // Fragt der Schritt nichts, ist er mit der Wahl erledigt – ausser davor fehlt eine Prüfung: das sagt erst ein Satz (R34).
   const chosen = (piece: number | null, scanned: boolean) => (asks || unitOf(piece)?.early ? setPending({ piece, scanned }) : done(piece, scanned));
   const viaScan = () => scan({
@@ -246,13 +253,20 @@ function StepActions({ order, step, data, open, lead, onDone }: {
           <ActionButton icon={skip ? X : Ban} label={skip ? 'Schliessen' : 'Nicht nötig'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setSkip(!skip)} />
         )}
       </Steady>
+      {pending && ask && (
+        <div className="erp-box">
+          <Quiet>{ask}</Quiet>
+          <Field name="risk" label="Warum geht es trotzdem hinaus?" value={risk} onChange={setRisk} maxLength={500} required
+            info="Steht mit Ihrem Namen am Auftrag und am Stück." />
+        </div>
+      )}
       {pending && (
         <DoneForm key={pending.piece ?? 0} order={order} step={step} open={open} data={data} pending={pending} busy={act.busy} failed={!!act.error}
           onPiece={(piece) => setPending({ piece, scanned: false })}
           onDone={(reason, drafts, used) => done(pending.piece, pending.scanned, reason, drafts, used)} />
       )}
       {skip && <SkipForm order={order} step={step} onDone={() => setSkip(false)} />}
-      {act.error && <ErrorText msg={act.error} />}
+      {act.error && act.error !== ask && <ErrorText msg={act.error} />}
     </div>
   );
 }

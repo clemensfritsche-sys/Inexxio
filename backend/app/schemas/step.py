@@ -56,6 +56,9 @@ class DoneIn(BaseModel):
         "«einzeln» oder «Los» einen Grund."))
     reason: Optional[str] = Field(None, max_length=2000, description=(
         "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
+    risk: Optional[str] = Field(None, max_length=500, description=(
+        "Warum sicherheitsrelevantes Material ohne gute Prüfung trotzdem eingebaut wird (höchstens 500 Zeichen). Nur nötig an einem "
+        "Auftrag ohne Stücke für einen Kunden; der Satz der Abweisung sagt es."))
 
 
 class SkipIn(BaseModel):

@@ -54,6 +54,7 @@ class Scan:
     piece: int
     scanned: bool = True
     reason: Optional[str] = None
+    risk: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -209,7 +210,7 @@ def ship(db: Session, actor: UserProfile, order: Order, scans: list[Scan], *, tr
     plan = _placed(wanted_of(db, order, rows), scans, found, db)
     _swap(db, actor, order, plan)
     for wanted, piece, scan in plan:
-        finish.finish(db, actor, order, piece.object_id, "customer", scanned=scan.scanned, reason=scan.reason)
+        finish.finish(db, actor, order, piece.object_id, "customer", scanned=scan.scanned, reason=scan.reason, risk=scan.risk)
         finish.assign(db, actor, order, wanted.line.id, piece.object_id)
     papers = [finish_papers.make_delivery(db, actor, order)]
     note = web_orders.of_order(db, order)
