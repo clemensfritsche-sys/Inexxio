@@ -1455,6 +1455,12 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** **«Kommt nicht mehr»** – was von einem «Bestellt» noch fehlt, ist nicht mehr unterwegs, mit Grund. */
+  dropOrdered(objectId: number, ordered: number, reason: string) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/ordered/{order_id}/drop',
+      { path: { object_id: objectId, order_id: ordered }, body: { reason } });
+  }
+
   /** Der Entwurf eines Auftrags aus einer Anfrage der Website – angelegt wird nichts. */
   inquiryDraft(messageId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/inquiries/{message_id}/order', { path: { message_id: messageId } }, req);
@@ -1754,6 +1760,12 @@ class ApiClient {
   /** Eine Offerte oder Rechnung kam ohne Mail zur Partei – gedruckt oder per Post. */
   handOver(objectId: number) {
     return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
+  }
+
+  /** Wie viele Tage vor «gültig bis» das ERP erinnert – leer: der Vorlauf des Artikels, sonst 30. */
+  setLeadDays(objectId: number, days: number | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
+      { path: { object_id: objectId }, body: { lead_days: days } });
   }
 
   /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */

@@ -285,6 +285,8 @@ class UsePlanOut(BaseModel):
         "«gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim "
         "Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist."))
     missing: bool = False
+    absent: Optional[str] = Field(None, description=(
+        "Was zuerst zu tun ist, wenn nichts da ist: der Eingang der offenen Bestellung, sonst «gefunden»; leer = es ist etwas da."))
     suggest: list[SourceOut] = Field([], description=(
         "Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim "
         "Betriebsmittel die Stücke, die belegt werden können."))

@@ -88,7 +88,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
         manual=NamedRef(object_id=guide.object_id, name=guide.name or "") if guide else None,
         needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
-        line=_line_text(db, found), bill=_bill_of(db, found),
+        line=_line_text(db, found), bill=_bill_of(db, found), may_line=pieces.line_problem(db, found) is None,
         may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked" and stays is None,
         unblock_problem=stays if s.state == "blocked" else None, release_note=piece_release.note(db, found, held),
         may_return=finish.return_problem(db, found) is None,
@@ -156,7 +156,8 @@ def _line_text(db: Session, found: Piece) -> Optional[str]:
         return None
     line, voucher = pieces.line_place(db, found.voucher_line_id)
     who = record_labels.labels(db, [voucher.party_object_id]).get(voucher.party_object_id)
-    return f"{line.text} ({who.name if who else ''})"
+    gone = "" if pieces.bill_live(db, line) else ", gegengebucht"
+    return f"{line.text} ({who.name if who else ''}{gone})"
 
 
 def _bill_of(db: Session, found: Piece) -> Optional[NamedRef]:
@@ -244,14 +245,17 @@ def receive(object_id: int, body: PieceIn, db: Session = DB, actor: UserProfile 
 
 @router.patch("/pieces/{object_id}", response_model=PieceOut)
 def name_piece(object_id: int, body: PieceNameIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), und sagen, wem es gehört
-    und seit wann, wenn es bei uns liegt und nicht uns gehört."""
+    """Die Bezeichnung eines Stücks setzen, ändern oder leeren (sie steht in seinem Namen voran), sagen, wem es gehört
+    und seit wann, wenn es bei uns liegt und nicht uns gehört, und die Belegzeile nachtragen, wenn die Lieferantenrechnung
+    nach der Ware kam."""
     found = pieces.get(db, object_id)
     if "designation" in body.model_fields_set:
         pieces.describe(db, actor, found, body.designation)
     if body.model_fields_set & {"owner", "since"}:
         owner = body.owner if "owner" in body.model_fields_set else piece_owner.now(db, found)[0]
         piece_owner.change(db, actor, found, owner, body.since, body.sure)
+    if body.line is not None:
+        pieces.set_line(db, actor, found, body.line)
     return view(db, found, actor)
 
 

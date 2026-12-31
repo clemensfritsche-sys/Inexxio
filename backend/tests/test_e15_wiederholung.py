@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from app.core import clock
 from app.domain import loop as dl
 from app.domain import template as tpl
-from app.domain.errors import Conflict, Invalid
+from app.domain.errors import Conflict, Invalid, NotFound
 from app.models import Holiday, Order, TaskTake
 from app.schemas.money import AcceptIn, CancelIn, ReminderIn, ServiceIn
 from app.services import credits, finish, invoices, leadtime, loops, offers, pieces, reminders, steps, supply, tasks
@@ -424,12 +424,57 @@ def test_ordered_rests_the_notice_until_the_goods_should_be_here(db, staff, oil,
     assert supply.view(db, oil.object_id)["miss"]["late"]
 
 
-def test_the_first_arrival_after_ordered_is_the_delivery_time(db, staff, oil):  # noqa: F811
-    supply.ordered(db, oil.object_id, "4")
+def _ordered(db, article, quantity):  # noqa: F811
+    supply.ordered(db, article.object_id, quantity)
     db.execute(text("SELECT pg_sleep(0.01)"))
+
+
+def _arrives(db, staff, article, count):  # noqa: F811
+    pieces.receive(db, staff, article, pieces.Incoming(origin="supplier", count=count, party=party(db, "Lieferant").object_id))
+
+
+def _open(db, article):  # noqa: F811
+    return [(o.quantity, o.whole) for o in leadtime.delivery(db, article.object_id)[1]]
+
+
+def test_the_arrival_that_fills_the_order_is_the_delivery_time(db, staff, oil):  # noqa: F811
+    _ordered(db, oil, "4")
     _stock(db, staff, oil, 1)
     assert leadtime.delivery(db, oil.object_id)[0] == []                          # «gefunden» ist keine Lieferung
-    pieces.receive(db, staff, oil, pieces.Incoming(origin="supplier", count=1, party=party(db, "Lieferant").object_id))
+    _arrives(db, staff, oil, 4)
+    assert leadtime.delivery(db, oil.object_id) == ([0], [])
+
+
+def test_a_partial_delivery_leaves_the_rest_open(db, staff, oil):  # noqa: F811
+    """10 bestellt, 6 da: 4 sind noch unterwegs, und die Lieferzeit lernt erst vom letzten Teil."""
+    _ordered(db, oil, "10")
+    _arrives(db, staff, oil, 6)
+    assert leadtime.delivery(db, oil.object_id)[0] == [] and _open(db, oil) == [("4", "10")]
+    _arrives(db, staff, oil, 4)
+    assert leadtime.delivery(db, oil.object_id) == ([0], [])
+
+
+def test_arrivals_fill_the_oldest_order_first(db, staff, oil):  # noqa: F811
+    _ordered(db, oil, "3")
+    _ordered(db, oil, "5")
+    _arrives(db, staff, oil, 4)
+    assert leadtime.delivery(db, oil.object_id)[0] == [0] and _open(db, oil) == [("4", "5")]
+
+
+def test_a_rest_that_never_comes_takes_nothing_of_the_next_delivery(db, staff, oil):  # noqa: F811
+    """«Kommt nicht mehr», mit Grund und im Verlauf: die nächste Lieferung gehört ganz der nächsten Bestellung."""
+    _ordered(db, oil, "10")
+    _arrives(db, staff, oil, 6)
+    [rest] = leadtime.delivery(db, oil.object_id)[1]
+    with pytest.raises(Invalid) as e:
+        supply.drop(db, oil.object_id, rest.id, " ")
+    assert e.value.field == "reason"
+    supply.drop(db, oil.object_id, rest.id, "nicht mehr lieferbar")
+    assert leadtime.delivery(db, oil.object_id) == ([], [])
+    with pytest.raises(NotFound):
+        supply.drop(db, oil.object_id, rest.id, "nochmals")
+    _ordered(db, oil, "5")
+    _arrives(db, staff, oil, 5)
     assert leadtime.delivery(db, oil.object_id) == ([0], [])
 
 

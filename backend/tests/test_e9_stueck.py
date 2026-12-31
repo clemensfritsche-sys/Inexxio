@@ -260,6 +260,37 @@ def test_a_piece_names_the_supplier_invoice_it_came_from(db, staff):
     assert view(db, loose, staff).bill is None
 
 
+def test_the_bill_comes_after_the_goods(db, staff):
+    """Punkt 5: die Rechnung kommt nach der Ware – die Belegzeile wird am Stück nachgetragen, der Einstand steht, auch wenn es
+    schon verschrottet ist. Eine gültige wird nie ersetzt, ein fremder Lieferant und ein Stück von jemand anderem abgewiesen."""
+    from app.routers.pieces import name_piece, view
+    found = _article(db, staff)
+    supplier, line = _bill_line(db, staff, "2")
+    came = pieces.receive(db, staff, found, pieces.Incoming(origin="supplier", party=supplier.object_id, count=4))
+    assert pieces.costs(db, came[:1])[came[0].id] is None and view(db, came[0], staff).may_line
+    out = name_piece(came[0].object_id, PieceNameIn(line=line.id), db, staff)
+    assert out.cost == D("6.00") and out.bill is not None and not out.may_line
+    with pytest.raises(Conflict) as twice:
+        pieces.set_line(db, staff, came[0], line.id)
+    assert twice.value.field == "line" and "schon" in twice.value.detail
+    pieces.scrap(db, staff, came[1], "verbogen")
+    pieces.set_line(db, staff, came[1], line.id)
+    assert pieces.costs(db, [came[1]])[came[1].id] == D("6.00")
+    with pytest.raises(Invalid):                                    # die Zeile zählt nur zwei
+        pieces.set_line(db, staff, came[2], line.id)
+    _, foreign = _bill_line(db, staff)
+    with pytest.raises(Invalid) as wrong:
+        pieces.set_line(db, staff, came[2], foreign.id)
+    assert "anderen Lieferanten" in wrong.value.detail
+    from app.services import piece_owner
+    piece_owner.change(db, staff, came[3], new_firm(db, "Leih AG").object_id)
+    with pytest.raises(Conflict) as theirs:
+        pieces.set_line(db, staff, came[3], line.id)
+    assert "Leih AG" in theirs.value.detail
+    [loose] = _found(db, staff, found)
+    assert not view(db, loose, staff).may_line
+
+
 def test_open_lines_offer_what_is_left_and_drop_a_full_line(db, staff):
     """Zur Wahl beim Eingang steht eine Ware-Zeile mit dem, was noch offen ist – dieselbe Zählung wie die Abweisung;
     eine volle fällt weg."""
@@ -586,7 +617,7 @@ def test_a_split_piece_does_not_inherit_the_designation(db, staff):
 
 
 def test_only_designation_and_owner_of_a_piece_change(db, staff):
-    """`log.CHANGEABLE`: Bezeichnung und «Gehört» gehen, jede andere Spalte (auch die sechs Zeichen vom Schild) und das Löschen weist die Datenbank weiter ab."""
+    """`log.CHANGEABLE`: Bezeichnung, Belegzeile und «Gehört» gehen, jede andere Spalte (auch die sechs Zeichen vom Schild) und das Löschen weist die Datenbank weiter ab."""
     crane = _found(db, staff, _article(db, staff), designation="A")[0]
     db.execute(text("UPDATE pieces SET designation = 'B' WHERE id = :i"), {"i": crane.id})
     for sql in ("UPDATE pieces SET lot = 'L' WHERE id = :i", "UPDATE pieces SET designation = 'C', content = 9 WHERE id = :i",

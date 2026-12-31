@@ -600,10 +600,10 @@ SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT:
 MINUS: tuple[str, ...] = (CREDIT, REFUND)
 
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
-#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7). Die Einfuhr auch: sie hat kein Gegenpapier (22.12.2026);
-#: die Lieferantenrechnung nicht – an ihr hängen Positionen, Einstand und Stücke, sie korrigiert die Gutschrift des
-#: Lieferanten.
-REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND, IMPORT)
+#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7). Die Einfuhr auch: sie hat kein Gegenpapier (22.12.2026).
+#: Und die Lieferantenrechnung, wenn sie bei uns falsch gebucht ist (31.12.2026): gegenbuchen, dasselbe Papier neu
+#: buchen. Ist das Papier selbst falsch, kommt vom Lieferanten eine Gutschrift.
+REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND, IMPORT, SUPPLIER_INVOICE)
 
 #: Die Wörter der Geldereignisse – für Liste und Verlauf.
 EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung",

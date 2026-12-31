@@ -49,7 +49,8 @@
 ## E9 – Stück, Ort, Lager
 
 - **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
-  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
+  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`; kommt die Rechnung nach der Ware,
+  trägt man sie je Stück nach, `pieces.set_line` – eine gültige wird nie ersetzt), vom Kunden (bleibt seins)
   oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
 - **die Bezeichnung** (Migration 276): frei, höchstens 120 Zeichen, jederzeit änderbar (`pieces.describe`), beim Eingang
   nur bei einem einzigen Stück; sie steht im Namen voran (`record_labels._pieces`: «Halle 2, 5 t | 100000012-1
@@ -156,8 +157,10 @@
   Material wieder da);
 - **der Rest bleibt im Stück** – abgeleitet `pieces.taken`, bei 0 «aufgebraucht» (R11);
 - fehlt Material, weist es ab mit der Zeile «gebraucht | frei | fehlt» (R39), die ältesten schlägt der Server vor
-  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen);
-- ein Betriebsmittel wird belegt, nie verbraucht (R18);
+  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen). Ist der Artikel bestellt, nennt die Abweisung zuerst den Eingang
+  dieser Bestellung, sonst «gefunden» (`uses.absent`) – bestellte Ware käme sonst zweimal herein;
+- ein Betriebsmittel wird belegt, nie verbraucht (R18), und abgewiesen, wenn das Papier mit «gültig bis», das am Stück zählt,
+  abgelaufen ist (`deadlines.expired`); ohne Datum und nach «Nicht mehr erinnern» sperrt nichts;
 - **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die
   Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten»
   entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine
@@ -208,8 +211,8 @@
   (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
 - «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
 - **Fristen** aus `documents.valid_until` (am Stück je Art das längste; an Person und Firma jedes Papier, bis «Abgelöst
-  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; Vorlauf und Vorlage am
-  Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
+  durch …» ein länger gültiges am selben Datensatz nennt – das wirkt nur, solange jenes dort hängt; der Vorlauf am
+  Papier (`documents.lead_days`, sonst am Artikel, sonst 30 Tage), die Vorlage am Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern»
   mit Grund, beides nur für dieses Datum und dasselbe Ereignis `deadline.dropped`), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
 - **Die Prüfung eines Stücks** (`deadlines.exam_arts`): der Auftrag ist aus einer Frist gestartet oder nach der Prüfvorlage des
   Artikels. Dann ist «gültig bis» am Prüfprotokoll vorbelegt (ab dem Prüftag), die Fristen der Art «Prüfprotokoll» und der Art

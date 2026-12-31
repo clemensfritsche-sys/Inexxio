@@ -2,8 +2,8 @@
 
 Eine Frist ist «gültig bis» an einem Dokument. Am **Stück** zählt je Dokumentart nur das Dokument, das am längsten gilt –
 das neue Zeugnis löst das alte von selbst ab. An **Person und Firma** zählt jedes für sich (zwei Policen sind zwei
-Fristen), bis ein Mensch sagt, was es ablöst. ``lead`` Tage vorher wird sie eine Aufgabe «Starten» (je Artikel
-einstellbar, Inhaber 21.12.2026). Das Prüfintervall füllt «gültig bis» nur vor (``propose``): das frühere von Datum +
+Fristen), bis ein Mensch sagt, was es ablöst. ``lead`` Tage vorher wird sie eine Aufgabe «Starten» (am Papier
+oder je Artikel einstellbar, Inhaber 21. und 31.12.2026). Das Prüfintervall füllt «gültig bis» nur vor (``propose``): das frühere von Datum +
 Monate und Datum + Zählerintervall ÷ Stunden je Tag aus den letzten zwei Zählerständen (R55).
 
 Rein: keine Datenbank.
@@ -18,7 +18,7 @@ from typing import Collection, Iterable, Optional
 
 from ..core import clock
 
-#: Vorlauf ohne Angabe am Artikel und an allem, was kein Stück ist (Tage).
+#: Vorlauf ohne Angabe am Papier und am Artikel (Tage).
 LEAD_DEFAULT = 30
 #: Weiter als so viele Jahre schlägt das Prüfintervall nichts vor.
 YEARS_MAX = 20

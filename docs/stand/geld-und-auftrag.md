@@ -104,7 +104,13 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - **Eine Vorauszahlung in EUR mit Schweizer MWST** rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht
   im Ereignis; ohne Steuer gilt der Bankkurs.
 - **Eine Einfuhr** wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar
-  (`booking_no`, Migration 246); eine Lieferantenrechnung nicht.
+  (`booking_no`, Migration 246).
+- **Eine falsch gebuchte Lieferantenrechnung** ebenso (Lieferant, Betrag, Steuersatz, Währung; Migration 299): bezahlt oder
+  ausgebucht nennt der Satz, was zuerst gegenzubuchen ist (`payments._bill_paid`; eine Zahlung ohne Angabe zeigt auf die Rechnung,
+  wenn nur eine offen ist, `expenses.only_open`). Danach wartet dasselbe Papier wieder. Ihre Positionen zählen nirgends mehr
+  (`expenses.priced_lines`), Vorsteuer, Bezugsteuer und Bücher nimmt die Gegenbuchung in ihrer Periode zurück. Neu gebucht
+  folgen die Stücke der Zeile mit gleichem Text und gleicher Einheit (`pieces.follow_lines`), sonst wird die Belegzeile am Stück
+  gewählt. Ist das Papier selbst falsch, kommt eine Gutschrift des Lieferanten.
 - **Die Sperre an einem sicherheitsrelevanten Stück** hebt eine zweite Person auf (`domain/piece.release_problem` ↔
   `assert_release`, `services/piece_release`; Fähigkeit des Schritts oder Admin, bei einer Sperre von Hand jedes
   andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
@@ -334,7 +340,9 @@ Papier folgt; sie steht nicht im Fingerabdruck der Offerte. Im ERP steht sie nur
 - der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche
   (`domain/loop.RESERVE`), nie ein gepflegtes Feld; ohne Erfahrung 30 Tage vorher (`EARLY`), nie vor dem Termin davor;
 - fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge –
-  daraus lernt das ERP die Lieferzeit;
+  daraus lernt das ERP die Lieferzeit. Offen ist bestellt minus eingegangen, die Eingänge vom Lieferanten füllen die älteste
+  Bestellung zuerst, gelernt wird erst vom letzten Teil; «Kommt nicht mehr» (mit Grund, im Verlauf des Artikels) nimmt den
+  Rest einer Bestellung heraus, auch einen Vertipper (`leadtime.delivery`, `supply.drop`);
 - **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit
   der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums;
 - Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;

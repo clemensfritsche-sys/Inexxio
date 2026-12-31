@@ -53,6 +53,9 @@ class PieceNameIn(BaseModel):
     since: Optional[date] = Field(None, description=(
         "Seit wann es diesem Besitzer gehört (oder wieder uns): der Tag, ab dem Nutzen und Gefahr bei ihm sind, nicht der der Rechnung. "
         "Nie in der Zukunft, z. B. 2026-12-15. Leer = heute, beim selben Besitzer der bisherige Tag. Das Inventar per 31.12. nennt den Besitzer jenes Tages."))
+    line: Optional[int] = Field(None, description=(
+        "Die Belegzeile, wenn die Lieferantenrechnung nach der Ware kam: Id einer offenen Ware-Zeile dieses Lieferanten (die Route der offenen "
+        "Zeilen nennt sie). Daraus kommt der Einstand. Eine gültige Belegzeile lässt sich nicht ersetzen."))
     sure: bool = Field(False, description="Ja, wenn die Rückfrage (409 `ask`: das Inventar jenes Jahres ist schon unterschrieben) beantwortet ist.")
 
 
@@ -166,6 +169,7 @@ class PieceOut(PieceRow):
     work_from: Optional[date] = Field(None, description="Die letzte Reparatur nach der Lieferung: abgeschlossen am.")
     work_until: Optional[date] = Field(None, description="Gewährleistung auf die Arbeit dieser Reparatur bis – das Gerät selbst zählt ab der Lieferung.")
     line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
+    may_line: bool = Field(False, description="Lässt sich die Belegzeile nachtragen (vom Lieferanten, noch ohne gültige)?")
     rented: Optional[NamedRef] = Field(None, description="Der Mietvertrag, unter dem es gerade vermietet ist (E15).")
     rented_since: Optional[date] = Field(None, description="Seit wann es vermietet ist.")
     bill: Optional[NamedRef] = Field(None, description=(

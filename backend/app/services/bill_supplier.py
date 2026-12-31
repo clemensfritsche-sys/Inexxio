@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from ..domain import cost_kinds as ck
@@ -43,13 +44,19 @@ def suggest(db: Session, read: dict[str, str], viewer: Optional[UserProfile]) ->
     return None
 
 
+def _valid(db: Session) -> Any:
+    """Nur gültige Lieferantenrechnungen: was gegengebucht ist, war falsch und lehrt nichts."""
+    return and_(MoneyEvent.kind == money.SUPPLIER_INVOICE, MoneyEvent.id.notin_(
+        db.query(MoneyEvent.reverses_id).filter(MoneyEvent.reverses_id.isnot(None))))
+
+
 def cost_kind_before(db: Session, company: int, party: int) -> Optional[str]:
     """►► **Die Kostenart wie beim letzten Mal** – die der jüngsten Lieferantenrechnung dieses Lieferanten an dieser
     Gesellschaft; gibt es die Art nicht mehr, keine. ◄◄"""
     found = (db.query(Voucher.cost_kind).join(MoneyEvent, MoneyEvent.voucher_id == Voucher.id)
              .filter(Voucher.company_object_id == company, Voucher.party_object_id == party,
                      Voucher.order_id.is_(None), Voucher.cost_kind.isnot(None),
-                     MoneyEvent.kind == money.SUPPLIER_INVOICE)
+                     _valid(db))
              .order_by(MoneyEvent.id.desc()).limit(1).scalar())
     return found if found in ck.KINDS and not ck.KINDS[found].retired else None
 
@@ -95,7 +102,7 @@ def _accounts(db: Session) -> Any:
     """Je gebuchte Lieferantenrechnung mit gelesenem Konto: (Lieferant, das Konto, wie es in den Angaben steht)."""
     said = Document.facts["IBAN"].astext
     return (db.query(MoneyEvent.party_object_id, said).join(Document, Document.id == MoneyEvent.document_id)
-            .filter(MoneyEvent.kind == money.SUPPLIER_INVOICE, said.isnot(None)).distinct())
+            .filter(_valid(db), said.isnot(None)).distinct())
 
 
 def _read_account(said: str) -> Optional[str]:
