@@ -168,7 +168,8 @@
   (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen). Ist der Artikel bestellt, nennt die Abweisung zuerst den Eingang
   dieser Bestellung, sonst «gefunden» (`uses.absent`) – bestellte Ware käme sonst zweimal herein;
 - ein Betriebsmittel wird belegt, nie verbraucht (R18), und abgewiesen, wenn das Papier mit «gültig bis», das am Stück zählt,
-  abgelaufen ist (`deadlines.expired`); ohne Datum und nach «Nicht mehr erinnern» sperrt nichts;
+  abgelaufen ist (`deadlines.expired_problem`, dieselbe Prüfung für das Prüfmittel einer Antwort; berichtigen geht mit dem Prüfmittel
+  von damals); ohne Datum und nach «Nicht mehr erinnern» sperrt nichts;
 - **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die
   Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten»
   entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine

@@ -206,10 +206,8 @@ def prepare(db: Session, order: Order, step: dict[str, Any], unit: Optional[Piec
                               field=f"{at}.quantity")
             if len(rows) != 1:
                 raise Invalid(f"{label} «{kind.name}»: genau ein Stück wird belegt.", field=f"{at}.pieces")
-            over = deadlines.expired(db, [rows[0].object_id]).get(rows[0].object_id)
-            if over is not None:
-                raise Invalid(f"{label} «{kind.name}»: das Stück {objects.obj_nr(over.thing)} ist seit dem {clock.day(over.until)} "
-                              f"abgelaufen ({over.art}). Zuerst prüfen und das neue Papier am Stück ablegen.", field=f"{at}.pieces")
+            if why := deadlines.expired_problem(db, rows[0].object_id):
+                raise Invalid(f"{label} «{kind.name}»: {why}", field=f"{at}.pieces")
             out.append(StepUse(piece_id=rows[0].id, quantity=None, **common))
             continue
         out += [StepUse(piece_id=pid, quantity=q, **common)
