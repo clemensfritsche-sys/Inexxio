@@ -1,4 +1,4 @@
-import type { Handgriff, HandgriffValue } from '@/types';
+import type { AddressEntry, Handgriff, HandgriffValue } from '@/types';
 import { DELIVERY_LABELS } from '@/lib/vocab';
 
 /**
@@ -248,4 +248,27 @@ export function numbersOf(refs: unknown): number[] {
   if (!Array.isArray(list)) return [];
   return list.map((r) => (r && typeof r === 'object' ? (r as { object_id?: unknown }).object_id : r))
     .filter((n): n is number => typeof n === 'number');
+}
+
+/**
+ * ►► **Die Anschriften aus einem Vorschlag** – dieselbe Form wie im Adressbuch (`AddressOut`). ◄◄ Wie im Dienst
+ * (`address_book.add`) hat jedes Konto genau eine Rechnungs- und eine Lieferadresse: die zuletzt genannte, sonst die
+ * erste. Ohne sie stünde die Anschrift im Entwurf nirgends, obwohl «Anlegen» sie mitschickt.
+ */
+export function addressesOf(body: Body | null | undefined): AddressEntry[] {
+  const raw = Array.isArray(body?.addresses) ? body.addresses as unknown[] : [];
+  const list = raw.filter((a): a is Body => !!a && typeof a === 'object')
+    .map((a, i): AddressEntry => ({
+      id: -1 - i, account: a.account === 'business' ? 'business' : 'private',
+      street1: String(a.street1 ?? ''), street2: a.street2 ? String(a.street2) : null,
+      zip: String(a.zip ?? ''), city: String(a.city ?? ''), region: a.region ? String(a.region) : null,
+      country: String(a.country ?? 'CH'), email: a.email ? String(a.email) : null,
+      is_default_billing: !!a.is_default_billing, is_default_delivery: !!a.is_default_delivery,
+    }));
+  const standard = (a: AddressEntry, col: 'is_default_billing' | 'is_default_delivery') => {
+    const mine = list.filter((x) => x.account === a.account);
+    return (mine.filter((x) => x[col]).at(-1) ?? mine[0]).id === a.id;
+  };
+  return list.map((a) => ({ ...a, is_default_billing: standard(a, 'is_default_billing'),
+    is_default_delivery: standard(a, 'is_default_delivery') }));
 }

@@ -13,7 +13,7 @@ import { Who, userInitials } from '@/components/erp/user-overview';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
-import { leftOver, type Proposal } from '@/lib/proposal';
+import { addressesOf, leftOver, type Proposal } from '@/lib/proposal';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
 import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, NewCompany as NamedCompany, UserProfile, UserRole } from '@/types';
 import { refusalOf, useAction, type Refusal } from '@/lib/use-action';
@@ -182,19 +182,6 @@ function firmOf(body: Record<string, unknown> | null | undefined): NamedCompany 
   const said = c as Record<string, unknown>;
   const at = (k: string) => (typeof said[k] === 'string' ? said[k] as string : '');
   return { company_name: at('company_name'), legal_form: at('legal_form'), uid_number: at('uid_number') };
-}
-
-/** Die Anschriften aus einem Vorschlag – dieselbe Form wie im Adressbuch (`AddressIn`). */
-function addressesOf(proposal: Record<string, unknown> | null | undefined): AddressEntry[] {
-  const raw = Array.isArray(proposal?.addresses) ? proposal.addresses : [];
-  return raw.filter((a): a is Record<string, unknown> => !!a && typeof a === 'object')
-    .map((a, i) => ({
-      id: -1 - i, account: a.account === 'business' ? 'business' : 'private',
-      street1: String(a.street1 ?? ''), street2: a.street2 ? String(a.street2) : null,
-      zip: String(a.zip ?? ''), city: String(a.city ?? ''), region: a.region ? String(a.region) : null,
-      country: String(a.country ?? 'CH'), email: a.email ? String(a.email) : null,
-      is_default_billing: !!a.is_default_billing, is_default_delivery: !!a.is_default_delivery,
-    }));
 }
 
 /** Die Rolle aus einem Vorschlag – nur eine, die es gibt und die diese Person vergeben darf. */
