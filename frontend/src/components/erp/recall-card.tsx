@@ -24,7 +24,7 @@ const SHOWN = 5;
 
 /**
  * ►►► **Der Rückruf** (U137, R85): wer etwas Gesperrtes draussen hat, und wer schon informiert ist. ◄◄◄ Dort, wo gesperrt wurde
- * (Stück bzw. Artikel), steht die ganze Liste; an einem betroffenen Gerät nur, warum, und ob sein Kunde es weiss.
+ * (Stück bzw. Artikel), steht die ganze Liste; an einem betroffenen Gerät nur, warum, und ob es weiss, wer es hat.
  * Alles abgeleitet (`services/recall`); ohne Betroffene steht nichts da.
  */
 export function RecallCard({ objectId }: { objectId: number }) {
@@ -100,7 +100,8 @@ function CustomerLine({ c, r, objectId }: { c: RecallCustomer; r: Recall; object
             {c.informed && n
               ? <ActionButton icon={Undo2} label="Zurücknehmen" worded height={ACT_H.inline} disabled={act.busy} tip="Ein Versehen – beides bleibt im Verlauf."
                   onClick={() => void act.run(() => api.recallUndo(objectId, n.id))} />
-              : <ActionButton icon={open ? X : Check} label={open ? 'Schliessen' : 'Informiert'} worded tone={open ? undefined : 'primary'} height={ACT_H.inline}
+              : <ActionButton icon={open ? X : Check} label={open ? 'Schliessen' : 'Informiert …'} worded tone={open ? undefined : 'primary'} height={ACT_H.inline}
+                  tip={open ? undefined : 'Festhalten, dass es ihm jemand gesagt hat.'}
                   disabled={act.busy} onClick={() => setOpen(!open)} />}
           </Steady>
         )}
@@ -117,7 +118,7 @@ function CustomerLine({ c, r, objectId }: { c: RecallCustomer; r: Recall; object
         <button type="button" className="erp-more" onClick={() => setAll(true)}>{c.things.length - SHOWN} weitere zeigen</button>
       )}
       {n && <div style={{ ...TEXT, fontSize: 13 }}>{told(n)}</div>}
-      {open && !c.informed && <InformedForm onSave={(how, note) => api.recallInformed(objectId, { block: r.block, customer: c.customer.object_id, how, note })} onDone={() => setOpen(false)} />}
+      {open && !c.informed && <InformedForm onSave={(how, note) => api.recallInformed(objectId, { block: r.block, customer: c.customer.object_id, things: c.things.map((t) => t.object_id), how, note })} onDone={() => setOpen(false)} />}
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );
@@ -132,7 +133,7 @@ function InformedForm({ onSave, onDone }: { onSave: (how: string, note: string |
       <Segmented value={how} onChange={setHow} options={Object.entries(PIECE_WORDS.recall).map(([value, label]) => ({ value, label }))} />
       <Field name="note" label="Notiz" value={note} onChange={setNote} maxLength={500} info="Freiwillig – was abgemacht ist." />
       <Steady>
-        <ActionButton icon={Check} label="Kunde ist informiert" worded tone="primary" height={ACT_H.main} disabled={act.busy || !how}
+        <ActionButton icon={Check} label="Kunde informiert" worded tone="primary" height={ACT_H.main} disabled={act.busy || !how}
           onClick={() => void act.run(async () => { await onSave(how, note.trim() || null); onDone(); })} />
       </Steady>
       {act.error && <ErrorText msg={act.error} />}

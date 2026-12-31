@@ -210,14 +210,19 @@
 - **der Rückruf** (R85, U137; `services/recall`, Sätze `domain/recall`, Tabelle `recall_notes`, Migration 301): Ist etwas Gesperrtes
   bei einem Kunden, steht es dort, wo gesperrt wurde (Stück, oder Artikel bei einer Fassung), als Liste je Kunde mit Geräten,
   Auftrag und Telefon, und als eine Aufgabe je Sperre ans Büro. Am betroffenen Gerät steht, warum, und ob informiert:
-  - **betroffen** ist das äusserste Gerät, das der Kunde hat (verbaut, darin liegend, jede Ebene; Material eines Auftrags ohne
-    Stück als dieser Auftrag). Kunde ist, wer es **jetzt** hat (die Firma, sonst die Person), nach einem Weiterverkauf also der
-    Endkunde. Nicht: Lieferant, Prüfstelle, unsere Gesellschaften, unseres, das nie geliefert wurde, und was erst nach der Sperre hinausging;
+  - **eine Regel** (`domain/recall.concerns`): informiert wird jeder Halter ausserhalb unserer Häuser (die Firma, sonst die Person), bei
+    dem jetzt etwas davon ist: selbst, verbaut, darin liegend, jede Ebene; Material eines Auftrags ohne Stück als dieser Auftrag. Egal
+    wie es dorthin kam: geliefert, umgelagert, Leihe, Miete, Montage, beim Lackierer; auch wer es aus dem Personal kaufte. Ausnahme:
+    es kam schon gesperrt und mit Grund von uns zu ihm (der Grund steht am Weg, `piece_moves.reason`). Verkauft er es weiter, zählt der neue;
+  - **Greifen für einen Auftrag** löst die Sperre zur Arbeit, hebt den Rückruf aber nicht auf (`piece_marks.with_id` an der Marke
+    «Sperre aufgehoben»); was seither bei uns war, zählt nicht mehr;
   - **eine Fassung** ruft zurück, sobald die nächste mit «bisherige: gesperrt» gilt, nicht beim Ablauf von «aufbrauchen bis»;
-  - **«Informiert»** (`recall.inform`, Büro): wie, freiwillig eine Notiz; append-only, gilt für alles, was der Kunde dann davon hat.
-    Kommt etwas dazu, ist er wieder offen; zurückgenommen wird mit einer Gegenzeile; eine neue Sperre fragt neu. Nie ein Vorschlag der KI;
-  - **zusammen sperren** (`pieces.block(also=…)`): die Maske zeigt, was früher abgeteilt wurde oder aus demselben Los ist, und wo es ist;
-    nichts vorgewählt. Zusammen Gesperrtes ist eine Sperre (`piece_marks.with_id`), auch der im Auftrag abgeteilte Teil;
+  - **«Informiert»** (`recall.inform`, Büro): wie, freiwillig eine Notiz; append-only, gilt für das, was auf der Liste stand (`things`).
+    Was dazukommt, ist offen; zurückgenommen wird mit einer Gegenzeile; eine neue Sperre fragt neu. Nie ein Vorschlag der KI;
+  - **zusammen sperren** (`pieces.block(also=…)`): die Maske zeigt, was früher abgeteilt oder ausgebaut wurde oder aus demselben Los ist, und wo es ist;
+    nichts vorgewählt. Zusammen Gesperrtes ist eine Sperre (`piece_marks.with_id`), auch der im Auftrag abgeteilte und der danach ausgebaute Teil (`pieces.same_block`).
+    Ist ein Stück selbst und als Fassung gesperrt, steht es nur an sich;
+  - **vor dem Freigeben** mit «bisherige: gesperrt» sagt die Maske, wie viele bei wie vielen draussen sind (`recall.would`);
   - **Reparatur danach:** ein geliefertes Stück einer gesperrten Fassung darf in einen Auftrag (`pieces.grip`), Neues nie;
 - **die gute Prüfung steht zuletzt** (`domain/going_out.checked`): Jede Arbeit danach öffnet sie wieder, auch ein späterer Schritt
   desselben Auftrags, Nacharbeit davor, ein Ausbau (am Gerät und am Teil) und die Rückkehr von ausserhalb. Ein **Zeugnis** zählt ab

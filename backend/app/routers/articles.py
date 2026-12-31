@@ -142,7 +142,7 @@ def check_version(object_id: int, body: ArticleCheckIn, db: Session = DB,
     c = articles.check(db, viewer, articles.get(db, object_id), body.content, body.reason, _change(body))
     return ArticleCheckOut(gaps=[GapOut(field=f, sentence=s) for f, s in c.gaps],
                            diff=[DiffOut(**d) for d in c.diff], asks_change=c.asks_change, new_number=c.new_number,
-                           needs_second=c.needs_second, stale=c.stale, problem=c.problem, problem_field=c.problem_field)
+                           needs_second=c.needs_second, stale=c.stale, problem=c.problem, problem_field=c.problem_field, recall=c.recall)
 
 
 @router.post("/articles/{object_id}/versions", response_model=ArticleOut, status_code=201)

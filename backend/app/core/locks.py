@@ -40,6 +40,7 @@ ORDER = 5065            # ein Auftrag entsteht von Hand: je Person einer nach de
 LOGINS = 5064           # die Konten bei einem Anbieter: jede E-Mail einmal (``services/logins``)
 AUTO_MAIL = 5069        # automatische Mails an eine Adresse: zählen, dann senden (``services/auto_mail``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
+RECALL = 778_899_005    # «Informiert» am Rückruf: zwei zugleich sind einer (``services/recall``)
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen
 SEAL = 778_899_003      # das Siegel des Logs (im SQL von ``domain/log``)
 TASKS = 778_899_004     # wer woran ist (``services/tasks.take`` · ``view``) – eine zur Zeit

@@ -393,7 +393,9 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     if seen.order is not None and seen.order.order_id == order.id:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:
-        pieces.move(db, actor, found, to, scanned=bool(scanned))
+        # Der Grund steht auch am Weg: wer Gesperrtes so bekam, weiss es (``services/recall``); «zurück» nennt den der Sperre.
+        pieces.move(db, actor, found, to, scanned=bool(scanned),
+                    reason=going_out.written(bold, look.ask) or (pieces.mark_reason(db, found) if target == "back" else None))
     return row
 
 

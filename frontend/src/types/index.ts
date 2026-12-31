@@ -51,7 +51,7 @@ export type Wordings = components['schemas']['Wordings'];
 export type ArticleVersion = components['schemas']['ArticleVersionOut'];
 /** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
 export type Piece = components['schemas']['PieceOut'];
-/** Der Rückruf (U137): eine Sperre, von der Kunden etwas haben. */
+/** Der Rückruf (U137): eine Sperre, von der jemand ausserhalb etwas hat. */
 export type Recall = components['schemas']['RecallOut'];
 export type RecallCustomer = components['schemas']['RecallCustomer'];
 export type PieceListed = components['schemas']['PieceListed'];

@@ -111,7 +111,7 @@ def start(db: Session, actor: UserProfile, order: Order, device_nr: Optional[int
 def _known(db: Session, actor: UserProfile, order: Order, device: Piece, ours: bool, known: dict[int, Inside],
            row: dict[str, Any], at: str) -> Piece:
     """Ein Teil aus einer Entnahme – das Stück selbst, wenn es ganz darin steckte, sonst ein neues."""
-    from . import objects
+    from . import objects, pieces
     if row.get("count") is not None:
         raise Invalid("Eine Anzahl gibt es nur bei einem nie erfassten Teil.", field=f"{at}.count")
     found = known.pop(int(row["use"]), None)
@@ -130,6 +130,7 @@ def _known(db: Session, actor: UserProfile, order: Order, device: Piece, ours: b
     else:
         part = _new(db, actor, order, device, found.source.article_object_id, found.source.version_n, amount, ours,
                     found.source.lot)
+        pieces.same_block(db, found.source, part)
     _write(db, actor, order, device, part, amount, ours, use=found.use, returned=whole)
     return part
 

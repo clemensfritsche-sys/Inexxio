@@ -34,7 +34,7 @@ from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
 from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderFinish, OrderPiece, Piece, PieceMark, PieceMove,
-                      PieceRemoval, UserProfile, Version, Voucher, VoucherLine)
+                      PieceRemoval, StepUse, UserProfile, Version, Voucher, VoucherLine)
 from . import articles, documents, lookup, objects, piece_owner, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
@@ -793,14 +793,20 @@ def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece
         documents.set_field(db, document_object_id=paper.object_id, object_id=child.object_id, part=None,
                             field=CERTIFICATE_FIELD)
     if order is not None:
-        held = mark_of(db, found)
         steps.split(db, order, found, child)
         grip(db, actor, order, child, check_version=False)
-        if held is not None and held.kind == "blocked":    # dieselbe Sperre, mit dem Namen dessen, der sie setzte
-            db.add(PieceMark(piece_id=child.id, kind="blocked", reason=held.reason, with_id=held.with_id or held.id,
-                             created_by=held.created_by))
+        same_block(db, found, child)
     db.flush()
     return child
+
+
+def same_block(db: Session, whole: Piece, part: Piece) -> None:
+    """►► **Ein Teil von Gesperrtem ist gesperrt** ◄◄ (im Auftrag abgeteilt, aus dem Gerät ausgebaut): dieselbe Sperre, mit dem Namen
+    dessen, der sie setzte."""
+    held = mark_of(db, whole)
+    if held is not None and held.kind == "blocked":
+        db.add(PieceMark(piece_id=part.id, kind="blocked", reason=held.reason, with_id=held.with_id or held.id, created_by=held.created_by))
+        db.flush()
 
 
 def parts_of(db: Session, ids: Iterable[int]) -> dict[int, list[Piece]]:
@@ -934,9 +940,15 @@ def block(db: Session, actor: UserProfile, found: Piece, reason: Any, also: Iter
 
 
 def related(db: Session, found: Piece) -> list[Piece]:
-    """►► **Was beim Sperren zur Wahl steht** ◄◄ – was früher davon abgeteilt wurde, und die übrigen Stücke desselben Loses. Nie von
-    selbst: wer 3 schlechte von 97 guten abteilt, meint nur die 3."""
-    rows = {p.id: p for p in parts_of(db, [found.id])[found.id]}
+    """►► **Was beim Sperren zur Wahl steht** ◄◄ – was früher davon abgeteilt oder verbaut und wieder ausgebaut wurde, und die übrigen
+    Stücke desselben Loses. Nie von selbst: wer 3 schlechte von 97 guten abteilt, meint nur die 3."""
+    rows, todo = {found.id: found}, {found.id}
+    while todo:
+        split = [p for ps in parts_of(db, todo).values() for p in ps]
+        out = db.query(Piece).join(PieceRemoval, PieceRemoval.piece_id == Piece.id).join(StepUse, StepUse.id == PieceRemoval.use_id).filter(
+            StepUse.piece_id.in_(todo | {p.id for p in split})).all()
+        new = {p.id: p for p in [*split, *out] if p.id not in rows}
+        rows, todo = rows | new, set(new)
     if found.lot:
         rows |= {p.id: p for p in db.query(Piece).filter(Piece.article_object_id == found.article_object_id, Piece.lot == found.lot)}
     rows.pop(found.id, None)
@@ -1144,12 +1156,14 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
         raise Conflict(f"Das Stück steckt schon im Auftrag {objects.obj_nr(other.object_id)}.", code="running",
                        field="piece")
     why = str(reason or "").strip() or None
-    if check_version and _latest_marks(db, [found.id]).get(found.id) == "blocked":
+    held = mark_of(db, found) if check_version else None
+    if held is not None and held.kind == "blocked":
         from . import piece_release
         piece_release.require(db, actor, found, "piece")
         if why is None:
             raise Invalid("Das Stück ist gesperrt – wer es greift, nennt den Grund.", field="reason")
-        db.add(PieceMark(piece_id=found.id, kind="released", created_by=actor.id,
+        # ``with_id``: zur Arbeit gelöst, nicht aufgehoben – wer es hat, muss es weiterhin erfahren (``services/recall``).
+        db.add(PieceMark(piece_id=found.id, kind="released", created_by=actor.id, with_id=held.with_id or held.id,
                          reason=f"Gegriffen für Auftrag {objects.obj_nr(order.object_id)}: {why}"))
     row = OrderPiece(order_id=order.id, piece_id=found.id, reason=why, created_by=actor.id)
     db.add(row)

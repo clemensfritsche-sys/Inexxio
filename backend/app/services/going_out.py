@@ -17,7 +17,7 @@ Auftrag; für die Prüfung gilt er, bis wieder daran gearbeitet wird oder es zur
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Iterable, Optional
 
@@ -183,7 +183,9 @@ def _certificates(db: Session, line: dict[int, list[tuple[Piece, Optional[dateti
 
 
 def _stays(db: Session, rows: list[Piece]) -> dict[int, list[dg.Stay]]:
-    """►► **Wann ein Stück ausserhalb war und bei wem** ◄◄ – auch in einer Kiste, die hinausging."""
+    """►► **Wann ein Stück ausserhalb war und bei wem** ◄◄ – auch in einer Kiste, die hinausging, und als Teil des Ganzen, von dem es
+    abgeteilt ist."""
+    parent: dict[int, int] = {}
     moves: dict[int, list[PieceMove]] = {}
     todo, nr = {p.id for p in rows}, {p.object_id: p.id for p in rows}
     for _ in range(pieces.DEPTH_MAX):
@@ -193,9 +195,10 @@ def _stays(db: Session, rows: list[Piece]) -> dict[int, list[dg.Stay]]:
         moves |= {i: [] for i in todo}
         for m in db.query(PieceMove).filter(PieceMove.piece_id.in_(todo)).order_by(PieceMove.id):
             moves[m.piece_id].append(m)
+        parent |= {i: up for i, up in db.query(Piece.id, Piece.parent_id).filter(Piece.id.in_(todo)) if up}
         held = {m.holder_object_id for i in todo for m in moves[i]} - set(nr)
         nr |= dict(db.query(Piece.object_id, Piece.id).filter(Piece.object_id.in_(held)).all()) if held else {}
-        todo = {nr[h] for h in held if h in nr}
+        todo = {nr[h] for h in held if h in nr} | {parent[i] for i in todo if i in parent}
     who = {m.holder_object_id for found in moves.values() for m in found} - set(nr)
     nodes = pieces._nodes(db, who)
     firm = dict(db.query(UserProfile.object_id, UserProfile.company_object_id).filter(UserProfile.object_id.in_(who)).all()) if who else {}
@@ -206,16 +209,20 @@ def _stays(db: Session, rows: list[Piece]) -> dict[int, list[dg.Stay]]:
             return out[i]
         out[i], found = [], []
         rows_ = moves.get(i, [])
+        if i in parent and rows_:                          # bis zum Abteilen seine Geschichte
+            cut = rows_[0].created_at
+            found += [dg.Stay(s.start, min(s.end or cut, cut), s.who, s.reason) for s in stays(parent[i]) if s.start < cut]
         for m, end in zip(rows_, [*(m.created_at for m in rows_[1:]), None]):
             h = m.holder_object_id
             if h in nr:
-                cut = [dg.Stay(max(s.start, m.created_at), min((e for e in (s.end, end) if e), default=None), s.who) for s in stays(nr[h])]
+                cut = [dg.Stay(max(s.start, m.created_at), min((e for e in (s.end, end) if e), default=None), s.who,
+                               s.reason if s.start >= m.created_at else m.reason) for s in stays(nr[h])]
                 found += [s for s in cut if s.end is None or s.start < s.end]
             elif dp.outside((nodes[h].holder,)):
-                found.append(dg.Stay(m.created_at, end, firm.get(h) or h))
+                found.append(dg.Stay(m.created_at, end, firm.get(h) or h, m.reason))
         for s in found:                                    # beim selben von Person zu Firma: es war nie zurück
             if out[i] and out[i][-1].who == s.who and out[i][-1].end == s.start:
-                s = dg.Stay(out[i].pop().start, s.end, s.who)
+                s = replace(out[i].pop(), end=s.end)
             out[i].append(s)
         return out[i]
     return {p.id: stays(p.id) for p in rows}

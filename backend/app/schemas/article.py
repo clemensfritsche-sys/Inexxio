@@ -186,6 +186,7 @@ class ArticleCheckOut(BaseModel):
         "Das 3D-Modell ist neu: diese Unterlagen der Vorfassung brauchen «gilt weiter» (`kept`) oder eine neue Datei."))
     problem: Optional[str] = Field(None, description="Der erste Satz, der die Freigabe anhält; leer = frei.")
     problem_field: Optional[str] = Field(None, description="Das Feld dieses Satzes.")
+    recall: Optional[str] = Field(None, description="Wird die bisherige Fassung gesperrt: wie viele draussen sind und zurückgerufen werden; leer = keine.")
 
 
 class StepOut(BaseModel):

@@ -21,7 +21,7 @@ from app.routers import recalls
 from app.schemas.piece import BlockIn
 from app.schemas.recall import InformedIn, InformedUndoIn
 from app.schemas.step import UseIn
-from app.services import articles, finish, handgriff, orders, pieces, recall, removals, sites, steps, tasks
+from app.services import articles, finish, handgriff, orders, piece_owner, pieces, recall, removals, sites, steps, tasks
 from tests.factories import new_person, party
 from tests.test_geld import make_order
 from tests.test_hinaus_kontrolle import _found, _out
@@ -63,7 +63,8 @@ def _open(db):  # noqa: F811
 
 def _tell(db, staff, p, who, **kw):  # noqa: F811
     r = next(r for r in recall.at(db, p.object_id) if recall.here(r, p.object_id))
-    return recall.inform(db, staff, p.object_id, r.block.key, who, kw.pop("how", "phone"), **kw)
+    seen = kw.pop("seen", None) or [t.object_id for c in r.customers if c.who == who for t in c.things]
+    return recall.inform(db, staff, p.object_id, r.block.key, who, seen, kw.pop("how", "phone"), **kw)
 
 
 def _home(db):  # noqa: F811
@@ -238,19 +239,101 @@ def test_rented_out_counts(db, staff, who, hook):  # noqa: F811
     assert len(_open(db)) == 1
 
 
-def test_no_call_for_a_supplier_an_inspector_or_our_own_work(db, staff, who, hook):  # noqa: F811
-    p, painter = _found(db, staff, hook), party(db, "Lackierer")
-    pieces.move_by_hand(db, staff, p, painter.object_id)
+def _order(db, staff, who):  # noqa: F811
+    return make_order(db, staff, content=_flow("existing", good="customer", n=1), customer=who)
+
+
+@pytest.mark.parametrize("way", ["painter", "loan", "running", "owned", "tester"])
+def test_whoever_has_it_is_told_however_it_got_there(db, staff, who, hook, way):  # noqa: F811
+    """Eine Regel, kein Raten: jeder Halter ausserhalb. Bug-Form: nur, wen das ERP für einen Kunden hielt."""
+    p = _found(db, staff, hook)
+    if way == "running":
+        pieces.grip(db, staff, _order(db, staff, who), p)
+    if way == "owned":
+        piece_owner.write(db, staff, p, who.company_object_id)
+    if way == "tester":                                             # verkauft, zur Reparatur bei uns, damit beim Prüfer
+        first = party(db, "Käufer")
+        _give(db, staff, first, p)
+        pieces.move_by_hand(db, staff, p, _home(db))
+        pieces.grip(db, staff, _order(db, staff, first), p)
+    pieces.move_by_hand(db, staff, p, who.object_id, reason="Braucht es heute")
     pieces.block(db, staff, p, "Riss")
+    assert _seen(db, p) == [[(who.company_object_id, [p.object_id], False)]]
+
+
+def test_mounted_at_the_customer_before_the_end(db, staff, who, hook):  # noqa: F811
+    box = _found(db, staff, hook, content="10")
+    order = make_order(db, staff, customer=who, content=_flow(good="customer", womit=[{"article": hook.object_id, "quantity": "1"}], n=2))
+    p, = orders.make(db, staff, order, _article(db, staff, "Kran").object_id, 1)
+    steps.done(db, staff, order, 1, p.object_id, scanned=True, used=[UseIn(use=0, pieces=[box.object_id], scanned=True)])
+    pieces.move_by_hand(db, staff, p, who.object_id, reason="Montage")
+    pieces.block(db, staff, box, "Los schlecht")
+    [r] = recall.at(db, box.object_id)
+    assert (r.customers[0].who, r.customers[0].things[0].order) == (who.company_object_id, order.id)
+
+
+def test_someone_from_the_staff_who_bought_it_is_told_but_not_who_works_with_it(db, staff, hook):  # noqa: F811
+    buyer = new_person(db, "employee")
+    bought, tool = _found(db, staff, hook), _found(db, staff, hook)
+    _give(db, staff, buyer, bought)
+    pieces.move_by_hand(db, staff, tool, buyer.object_id)
+    for p in (bought, tool):
+        pieces.block(db, staff, p, "Riss")
+    assert _seen(db, bought) == [[(buyer.object_id, [bought.object_id], False)]] and _seen(db, tool) == []
+
+
+def test_a_rented_device_back_with_us_and_then_at_the_service(db, staff, who):  # noqa: F811
+    p, service = _found(db, staff, _article(db, staff, "Funk", asset=True)), party(db, "Service")
+    _give(db, staff, who, p)
+    pieces.move_by_hand(db, staff, p, _home(db))
+    pieces.block(db, staff, p, "Bremse")
+    assert _seen(db, p) == []
+    pieces.unblock(db, staff, p, "Gut")
+    pieces.move_by_hand(db, staff, p, service.object_id, reason="Service")
+    pieces.block(db, staff, p, "Bremse")
+    assert _seen(db, p) == [[(service.company_object_id, [p.object_id], False)]]           # nie mehr der Mieter
+
+
+def test_what_went_out_blocked_and_was_sold_on(db, staff, who, hook):  # noqa: F811
+    p, end = _found(db, staff, hook), party(db, "Endkunde")
+    _give(db, staff, who, p)
+    pieces.move_by_hand(db, staff, p, _home(db))
+    pieces.block(db, staff, p, "Irreparabel")
+    pieces.move_by_hand(db, staff, p, who.object_id, reason="Will es zurück")
     assert _open(db) == []
-    sold = _found(db, staff, hook)                                  # verkauft, zur Reparatur bei uns, damit beim Prüfer
-    _give(db, staff, who, sold)
-    pieces.move_by_hand(db, staff, sold, _home(db))
-    repair = make_order(db, staff, content=_flow("existing", good="customer", n=1), customer=who)
-    pieces.grip(db, staff, repair, sold)
-    pieces.move_by_hand(db, staff, sold, painter.object_id, reason="Zur Prüfung")
-    pieces.block(db, staff, sold, "Riss")
+    pieces.move_by_hand(db, staff, p, end.object_id, reason="Weiterverkauft")
+    assert _seen(db, p) == [[(end.company_object_id, [p.object_id], False)]]
+
+
+def test_split_there_after_he_knew_and_then_sold_on(db, staff, who, hook):  # noqa: F811
+    box, end = _found(db, staff, hook, content="10"), party(db, "Endkunde")
+    _give(db, staff, who, box)
+    articles.release(db, staff, hook, {**articles.draft(db, hook), "spec": ["Neu"]}, "Bricht", None, art.Change("yes", "blocked"))
+    _tell(db, staff, hook, who.company_object_id)
+    pieces.grip(db, staff, _order(db, staff, who), box)
+    three = pieces.split(db, staff, box, "3")
+    assert _open(db) == []                                          # vom Ganzen wusste er
+    pieces.move_by_hand(db, staff, three, end.object_id, reason="Weiterverkauft")
+    assert len(_open(db)) == 1 and (end.company_object_id, [three.object_id], False) in _seen(db, hook)[0]
+
+
+def test_split_there_from_what_he_got_blocked_is_known_too(db, staff, who, hook):  # noqa: F811
+    box = _found(db, staff, hook, content="10")
+    _give(db, staff, who, box)
+    pieces.move_by_hand(db, staff, box, _home(db))
+    articles.release(db, staff, hook, {**articles.draft(db, hook), "spec": ["Neu"]}, "Bricht", None, art.Change("yes", "blocked"))
+    pieces.move_by_hand(db, staff, box, who.object_id, reason="Will sie zurück")
+    pieces.grip(db, staff, _order(db, staff, who), box)
+    pieces.split(db, staff, box, "3")
     assert _open(db) == []
+
+
+def test_his_own_blocked_piece_back_without_a_word_is_no_news_given(db, staff, who, hook):  # noqa: F811
+    p = _found(db, staff, hook)
+    piece_owner.write(db, staff, p, who.company_object_id)
+    pieces.block(db, staff, p, "Riss")
+    pieces.move_by_hand(db, staff, p, who.object_id)
+    assert len(_open(db)) == 1
 
 
 def test_a_repair_order_written_before_it_comes_back_hides_nothing(db, staff, who, hook):  # noqa: F811
@@ -266,6 +349,52 @@ def test_a_repair_order_written_before_it_comes_back_hides_nothing(db, staff, wh
 
 
 # ── Wann es zu Ende ist ─────────────────────────────────────────────────────────────────────────────
+
+def test_the_grip_for_the_repair_does_not_end_it(db, staff, who, hook):  # noqa: F811
+    p = _found(db, staff, hook)
+    _give(db, staff, who, p)
+    pieces.block(db, staff, p, "Riss")
+    key, repair = _open(db)[0].key, _order(db, staff, who)
+    pieces.grip(db, staff, repair, p, "Haken tauschen")
+    assert [t.key for t in _open(db)] == [key]
+    pieces.move_by_hand(db, staff, p, _home(db))
+    assert _open(db) == []
+    _do(db, staff, repair, p, 1)
+    _out(db, staff, repair, p)
+    assert _open(db) == []                                          # repariert und gut hinaus
+
+
+def test_the_crate_is_gone_but_not_what_lies_in_it(db, staff, who, hook):  # noqa: F811
+    p, crate = _found(db, staff, hook), _found(db, staff, _article(db, staff, "Kiste", asset=True))
+    pieces.move_by_hand(db, staff, p, crate.object_id)
+    _give(db, staff, who, crate)
+    pieces.scrap(db, staff, crate, "Kiste entsorgt")
+    pieces.block(db, staff, p, "Riss")
+    assert _seen(db, p) == [[(who.company_object_id, [p.object_id], False)]]
+
+
+def test_piece_and_version_blocked_is_said_once(db, staff, who, hook):  # noqa: F811
+    p, other = _found(db, staff, hook), _found(db, staff, hook)
+    for x in (p, other):
+        _give(db, staff, who, x)
+    articles.release(db, staff, hook, {**articles.draft(db, hook), "spec": ["Neu"]}, "Bricht", None, art.Change("yes", "blocked"))
+    pieces.block(db, staff, p, "Riss")
+    assert _seen(db, hook) == [[(who.company_object_id, [other.object_id], False)]]
+    assert _seen(db, p) == [[(who.company_object_id, [p.object_id], False)]]
+
+
+def test_what_came_while_he_was_called_stays_open(db, staff, who, hook):  # noqa: F811
+    box = _found(db, staff, hook, content="10")
+    a, b = _into(db, staff, box), _into(db, staff, box)
+    for p in (a, b):
+        _give(db, staff, who, p)
+    pieces.block(db, staff, box, "Los")
+    _tell(db, staff, box, who.company_object_id, seen=[a.object_id])
+    assert len(_open(db)) == 1
+    with pytest.raises(Conflict) as e:
+        _tell(db, staff, box, who.company_object_id, seen=[a.object_id])
+    assert e.value.field == "things"
+
 
 def test_lifted_ends_it_and_a_new_block_asks_anew(db, staff, who, hook):  # noqa: F811
     p = _found(db, staff, hook)
@@ -324,6 +453,30 @@ def test_split_parts_are_offered_and_blocked_together_as_one(db, staff, who, hoo
     assert (now.key, now.object_id) == (t.key, out.object_id)
 
 
+def test_a_part_taken_out_of_a_device_carries_the_block_of_its_lot(db, staff, who, hook):  # noqa: F811
+    """Vor der Sperre ausgebaut steht es zur Wahl, danach ist es gesperrt. Bug-Form: ein freies, verkäufliches Stück."""
+    box = _found(db, staff, hook, content="10")
+    parts = []
+    for blocked in (False, True):
+        device = _into(db, staff, box)
+        if blocked:
+            assert parts[0].id in [p.id for p in pieces.related(db, box)]
+            pieces.block(db, staff, box, "Los schlecht")
+        order = make_order(db, staff, content=_flow("existing", good="stock", n=1))
+        [use] = removals.inside(db, device)
+        parts += removals.start(db, staff, order, device.object_id, [{"use": use.use.id}])
+    assert pieces.mark_of(db, parts[0]) is None
+    assert pieces.mark_of(db, parts[1]).with_id == pieces.mark_of(db, box).id
+
+
+def test_the_release_says_whom_it_calls_back(db, staff, who, hook):  # noqa: F811
+    for _ in range(2):
+        _give(db, staff, who, _found(db, staff, hook))
+    draft = {**articles.draft(db, hook), "spec": ["Neu"]}
+    said = [articles.check(db, staff, hook, draft, "Bricht", art.Change("yes", w)).recall for w in ("blocked", "use_up")]
+    assert said == ["2 Stück sind draussen bei einem Halter.", None]
+
+
 def test_the_same_lot_is_offered(db, staff):  # noqa: F811
     found = _article(db, staff, "Bolzen", trace="lot")
     a, b = pieces.receive(db, staff, found, pieces.Incoming(origin="supplier", count=2, lot="L7", party=party(db, "L").object_id,
@@ -370,9 +523,9 @@ def test_the_list_names_the_customer_his_devices_and_whom_to_call(db, staff, who
     pieces.block(db, staff, box, "Los schlecht")
     [r] = recalls.get_recalls(box.object_id, db, staff)
     c = next(c for c in r.customers if c.customer.object_id == who.company_object_id)
-    assert (r.here, r.sentence, r.stand) == (True, "2 Stück sind draussen bei 2 Kunden.", "0 von 2 informiert")
+    assert (r.here, r.sentence, r.stand) == (True, "2 Stück sind draussen bei 2 Haltern.", "0 von 2 informiert")
     assert (c.contact.object_id, c.phone, c.things[0].order.object_id) == (who.object_id, who.phone, order.object_id)
-    [r] = recalls.inform(box.object_id, InformedIn(block=r.block, customer=c.customer.object_id, how="phone"), db, staff)
+    [r] = recalls.inform(box.object_id, InformedIn(block=r.block, customer=c.customer.object_id, things=[t.object_id for t in c.things], how="phone"), db, staff)
     c = next(c for c in r.customers if c.informed)
     assert (r.stand, c.note.by.object_id, r.inform_problem) == ("1 von 2 informiert", staff.object_id, None)
     [seen] = recalls.get_recalls(device.object_id, db, staff)       # am Gerät: nur sein Kunde und es selbst

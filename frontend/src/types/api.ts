@@ -6190,7 +6190,7 @@ export interface paths {
         };
         /**
          * Get Recalls
-         * @description Rückruf an einem Stück oder Artikel: welche Kunden etwas Gesperrtes davon haben, mit Telefon, und wer schon informiert ist.
+         * @description Rückruf an einem Stück oder Artikel: wer ausserhalb etwas Gesperrtes davon hat, mit Telefon, und wer schon informiert ist.
          *     An einem betroffenen Gerät steht, warum. Leer = niemand draussen.
          */
         get: operations["get_recalls_api_v1_erp_recalls__object_id__get"];
@@ -7942,6 +7942,11 @@ export interface components {
              * @description Das Feld dieses Satzes.
              */
             problem_field?: string | null;
+            /**
+             * Recall
+             * @description Wird die bisherige Fassung gesperrt: wie viele draussen sind und zurückgerufen werden; leer = keine.
+             */
+            recall?: string | null;
         };
         /**
          * ArticleFileOut
@@ -12968,7 +12973,7 @@ export interface components {
         };
         /**
          * InformedIn
-         * @description «Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für alles, was er jetzt davon hat.
+         * @description «Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für das, was auf der Liste stand.
          */
         InformedIn: {
             /**
@@ -12981,6 +12986,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Kunden, wie ihn die Liste nennt (die Firma, sonst die Person).
              */
             customer: number;
+            /**
+             * Things
+             * @description Objektnummer (9-stellig)n dessen, wovon er jetzt weiss: `things[].object_id` aus der Liste, die man vor sich hatte. Was inzwischen dazukam, bleibt offen.
+             */
+            things: number[];
             /**
              * How
              * @description Wie: phone = Telefon, mail = Mail, site = Vor Ort.
@@ -18884,7 +18894,7 @@ export interface components {
         /** RecallCustomer */
         RecallCustomer: {
             customer: components["schemas"]["NamedRef"];
-            /** @description Die Person des Auftrags, wenn der Kunde eine Firma ist. */
+            /** @description Wer es dort hat, wenn der Halter eine Firma ist. */
             contact?: components["schemas"]["NamedRef"] | null;
             /** Phone */
             phone?: string | null;
@@ -18918,7 +18928,7 @@ export interface components {
         };
         /**
          * RecallOut
-         * @description Eine Sperre, von der Kunden etwas haben.
+         * @description Eine Sperre, von der jemand ausserhalb etwas hat.
          */
         RecallOut: {
             /**
@@ -18951,7 +18961,7 @@ export interface components {
             here: boolean;
             /**
              * Sentence
-             * @description «12 Stück sind draussen bei 4 Kunden.»
+             * @description «12 Stück sind draussen bei 4 Haltern.»
              */
             sentence: string;
             /**
@@ -18989,7 +18999,7 @@ export interface components {
              * @default
              */
             unit: string;
-            /** @description Der Auftrag, mit dem es zu ihm kam. */
+            /** @description Der Auftrag, zu dem es gehört: geliefert, verkauft oder noch in Arbeit. */
             order?: components["schemas"]["NamedRef"] | null;
             /**
              * Informed

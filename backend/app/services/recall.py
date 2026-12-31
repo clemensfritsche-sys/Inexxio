@@ -4,8 +4,8 @@ Eine **Sperre** ist die eines Stücks (was zusammen gesperrt wurde, ist eine: ``
 bisherige: gesperrt»; eine, die nur aufgebraucht wird, ruft nichts zurück). Betroffen ist, wer etwas davon **hat**: das Stück
 selbst, ein Gerät, in dem es steckt (jede Ebene), eine Kiste, in der es liegt, oder Material, das bei ihm vor Ort verbaut wurde.
 
-* Nur Kunden: verkauft, vermietet, geliefert oder sein eigenes. Was in einem laufenden Auftrag auswärts ist, haben wir in der Hand.
-* Nicht, was schon gesperrt hinausging: das weiss er. Nicht, was zurück oder verschrottet ist.
+* Eine Regel (``domain/recall.concerns``): jeder Halter ausserhalb unserer Häuser, egal wie es zu ihm kam – auch wer es lackiert oder
+  leiht. Nicht, wer es schon gesperrt und mit Grund von uns bekam. Wer es ist, errät niemand: es ist, wer es jetzt hat.
 * Je Sperre eine Aufgabe fürs Büro (``recall:…``), bis jeder informiert ist; kommt etwas dazu, geht sie wieder auf.
 
 Nichts davon ist gespeichert ausser «Kunde informiert» (``recall_notes``, append-only). Gelesen wird von den Sperren her, je Ebene
@@ -27,9 +27,10 @@ from ..domain import competences, policy, task_order
 from ..domain import piece as dp
 from ..domain import recall as dr
 from ..domain.errors import Conflict, NotFound
-from ..models import (Order, OrderFinish, Piece, RecallNote, StepFact, StepUse, UserProfile, Version,
+from ..domain.going_out import Stay
+from ..models import (Order, OrderFinish, Piece, PieceMove, RecallNote, StepFact, StepUse, UserProfile, Version,
                       VersionConfirmation)
-from . import finish, going_out, objects, pieces, record_labels, removals, tasks
+from . import finish, going_out, objects, piece_owner, pieces, record_labels, removals, tasks
 
 KEY = "recall:{block}"
 PART = "rueckruf"
@@ -39,7 +40,7 @@ PART = "rueckruf"
 
 @dataclass
 class Block:
-    """Eine Sperre: ihr Datensatz (Stück oder Artikel), seit wann, warum, und was sie sperrt (``pieces.id`` → seit wann)."""
+    """Eine Sperre: ihr Datensatz (Stück oder Artikel), seit wann, warum, und was sie sperrt (``pieces.id``)."""
 
     key: str
     object_id: int
@@ -49,24 +50,42 @@ class Block:
     reason: str
     mark_id: Optional[int] = None
     n: Optional[int] = None
-    roots: dict[int, datetime] = field(default_factory=dict)
+    roots: set[int] = field(default_factory=set)
+    #: Was davon für einen Auftrag gegriffen wurde: ``pieces.id`` → wann. Dort ist die Sperre gelöst, aber nicht aufgehoben.
+    freed: dict[int, datetime] = field(default_factory=dict)
     #: Jedes Stück dieser Sperre (Objektnummern) – die Liste steht an jedem; an der Fassung steht sie am Artikel.
     places: set[int] = field(default_factory=set)
 
 
 def _pieces_blocked(db: Session) -> list[Block]:
+    """Die Marken, die gelten, je Sperre zusammen – seit wann und warum sagt ihre erste."""
     rows = db.execute(text(
-        "SELECT m.id, m.with_id, m.piece_id, m.created_at, m.reason, p.object_id, p.article_object_id, p.designation FROM "
-        f"(SELECT DISTINCT ON (piece_id) id, with_id, piece_id, kind, created_at, reason FROM {pieces.MARKED} k "
-        "ORDER BY piece_id, id DESC) m JOIN pieces p ON p.id = m.piece_id WHERE m.kind = 'blocked' ORDER BY m.id")).all()
+        "SELECT f.id, m.piece_id, m.kind, m.created_at AS changed, f.created_at, f.reason, p.object_id, p.article_object_id, p.designation "
+        f"FROM (SELECT DISTINCT ON (piece_id) id, with_id, piece_id, kind, created_at FROM {pieces.MARKED} k ORDER BY piece_id, id DESC) m "
+        "JOIN piece_marks f ON f.id = coalesce(m.with_id, m.id) JOIN pieces p ON p.id = m.piece_id "
+        "WHERE m.kind = 'blocked' OR m.kind = 'released' AND m.with_id IS NOT NULL ORDER BY m.id")).all()
     out: dict[int, Block] = {}
     for r in rows:
-        first = r.with_id or r.id
-        b = out.setdefault(first, Block(str(first), r.object_id, r.article_object_id, r.designation, r.created_at, r.reason,
-                                        mark_id=first))
-        b.roots[r.piece_id] = r.created_at
+        b = out.setdefault(r.id, Block(str(r.id), r.object_id, r.article_object_id, r.designation, r.created_at, r.reason, mark_id=r.id))
+        b.roots.add(r.piece_id)
         b.places.add(r.object_id)
+        if r.kind == "released":
+            b.freed[r.piece_id] = r.changed
     return list(out.values())
+
+
+def _confirmed(db: Session, things: set[int]) -> dict[int, datetime]:
+    return dict(db.query(VersionConfirmation.version_id, VersionConfirmation.created_at).join(
+        Version, Version.id == VersionConfirmation.version_id).filter(Version.thing_object_id.in_(things)).all())
+
+
+def _counting(db: Session, things: set[int]) -> dict[int, list[Version]]:
+    """Die Fassungen je Artikel, die gelten oder galten – ohne die, die auf die zweite Person warten."""
+    since, of = _confirmed(db, things), defaultdict(list)
+    for v in db.query(Version).filter(Version.thing_object_id.in_(things)).order_by(Version.thing_object_id, Version.n):
+        if art.counts("", art.Seen(v.id, v.n, dict(v.content), v.id in since)):
+            of[v.thing_object_id].append(v)
+    return of
 
 
 def _versions_blocked(db: Session) -> list[Block]:
@@ -75,20 +94,14 @@ def _versions_blocked(db: Session) -> list[Block]:
         Version.content["change"]["previous"].astext == "blocked").distinct()}
     if not things:
         return []
-    rows = db.query(Version).filter(Version.thing_object_id.in_(things)).order_by(Version.thing_object_id, Version.n).all()
-    since = dict(db.query(VersionConfirmation.version_id, VersionConfirmation.created_at).filter(
-        VersionConfirmation.version_id.in_([v.id for v in rows])).all())
-    of: dict[int, list[Version]] = defaultdict(list)
-    for v in rows:
-        if art.counts("", art.Seen(v.id, v.n, dict(v.content), v.id in since)):
-            of[v.thing_object_id].append(v)
+    of, since = _counting(db, things), _confirmed(db, things)
     out = {(old.thing_object_id, old.n): Block(objects.version_nr(old.thing_object_id, old.n), old.thing_object_id,
                                                old.thing_object_id, None, since.get(new.id, new.created_at), new.reason, n=old.n)
            for found in of.values() for old, new in zip(found, found[1:])
            if (new.content.get("change") or {}).get("previous") == "blocked"}
     for p in db.query(Piece).filter(tuple_(Piece.article_object_id, Piece.version_n).in_(out)) if out else ():
         b = out[p.article_object_id, p.version_n]
-        b.roots[p.id] = b.at
+        b.roots.add(p.id)
     return [b for b in out.values() if b.roots]
 
 
@@ -109,6 +122,7 @@ class _Up:
     #: In welchem Stück es liegt.
     lies: dict[int, int] = field(default_factory=dict)
     here: set[int] = field(default_factory=set)            # es gibt es noch für sich
+    holders: dict[int, int] = field(default_factory=dict)  # wer es hält (Objektnummer)
 
     def ends(self, i: int, seen: Optional[set[int]] = None) -> set[Any]:
         """Wo es am Ende ist: es selbst, das äusserste Gerät, der Auftrag vor Ort."""
@@ -121,7 +135,7 @@ class _Up:
             out |= {x} if isinstance(x, Site) else self.ends(x, seen)
         if i in self.here:
             box = self.lies.get(i)
-            out |= self.ends(box, seen) if box is not None and box not in self.here else {i}
+            out |= (self.ends(box, seen) if box is not None and box not in self.here else set()) or {i}
         return out
 
     def held(self, i: int) -> list[int]:
@@ -142,6 +156,7 @@ def _up(db: Session, roots: Iterable[int]) -> _Up:
         got.every |= {p.id: p for p in rows}
         got.here |= _still(db, rows)
         holders = pieces._latest_holders(db, todo)
+        got.holders |= holders
         box = dict(db.query(Piece.object_id, Piece.id).filter(Piece.object_id.in_(set(holders.values()))).all())
         got.lies |= {i: box[h] for i, h in holders.items() if h in box}
         todo = _built_into(db, got, todo) | set(got.lies.values())
@@ -183,6 +198,7 @@ class Thing:
     object_id: int
     order: Optional[int] = None                            # orders.id: womit es zu ihm kam
     piece: Optional[Piece] = None
+    person: Optional[int] = None                           # wer es in der Hand hat, wenn der Halter eine Firma ist
     informed: bool = False
 
 
@@ -218,33 +234,45 @@ class Recall:
 
 @dataclass(frozen=True)
 class _Out:
-    who: int
-    since: datetime
+    start: datetime
+    stay: Stay
     order: Optional[int]
+    person: Optional[int]
 
 
 def _outside(db: Session, up: _Up, ends: set[Any]) -> dict[Any, _Out]:
-    """►► **Was davon bei einem Kunden ist** ◄◄ – je Stück bzw. Auftrag vor Ort: bei wem, seit wann draussen, mit welchem Auftrag."""
+    """►► **Wer etwas davon hat** ◄◄ – je Stück bzw. Auftrag vor Ort: seit wann draussen, bei wem, mit welchem Auftrag."""
     rows = [up.every[i] for i in ends if not isinstance(i, Site)]
-    now = {i: t for i, stays in going_out._stays(db, rows).items() if (t := dr.trip(stays))}
-    held = {j for i in now for j in up.held(i)}
-    mine = pieces.ours(db, [up.every[j] for j in held], sale=True)
-    trips = finish.handed(db.query(OrderFinish).filter(OrderFinish.piece_id.in_(held)).order_by(OrderFinish.id)) if held else {}
-    running, sold = pieces._running(db, now), finish.on_line(db, now)
-    keys = {x.order_id for x in ends if isinstance(x, Site)} | {r.order_id for r in running.values()}
+    every = {i: up.held(i) for i in (p.id for p in rows)}
+    held = {j for js in every.values() for j in js}
+    given = {p: found[-1].order_id for p, found in finish.handed(
+        db.query(OrderFinish).filter(OrderFinish.piece_id.in_(held)).order_by(OrderFinish.id)).items()} if held else {}
+    running, sold = pieces._running(db, held), finish.on_line(db, held)
+    order = {i: next((o for j in js for o in (given.get(j), sold[j][1].order_id if j in sold else None,
+                                              running[j].order_id if j in running else None) if o), None) for i, js in every.items()}
+    keys = {x.order_id for x in ends if isinstance(x, Site)} | {o for o in order.values() if o} | set(given.values())
     orders = {o.id: o for o in db.query(Order).filter(Order.id.in_(keys))} if keys else {}
+    hand = {i: up.holders.get(js[-1]) for i, js in every.items()}
+    trips = {i: t for i, stays in going_out._stays(db, rows).items() if (t := dr.trip(stays))}
+    bought = {j: {orders[given[j]].party_object_id} for j in held if j in given}
+    for j, nr in piece_owner.at(db, held).items():
+        bought.setdefault(j, set()).add(nr)
+    # Wer aus dem Personal eines kaufte, ist sein Halter wie jeder Kunde; wer es nur bei sich hat, ist bei uns.
+    trips |= {i: (s.start, s) for i, js in every.items() if i not in trips and any(hand[i] in bought.get(j, ()) for j in js)
+              and (s := _since(db, js[-1]))}
+    out: dict[Any, _Out] = {i: _Out(start, stay, order[i], hand[i]) for i, (start, stay) in trips.items()}
     firm, out_there = parties(db, {o.party_object_id for o in orders.values() if o.party_object_id})
-    out: dict[Any, _Out] = {}
-    for i, (since, stay) in now.items():
-        run = running.get(i)
-        away = run is not None and stay.start >= run.created_at and firm.get(orders[run.order_id].party_object_id) != stay.who
-        if away or all(mine[j] and j not in trips for j in up.held(i)):
-            continue                                       # bei der Arbeit auswärts, oder unseres bei jemandem, der es nie kaufte
-        out[i] = _Out(stay.who, since, trips[i][0].order_id if i in trips else sold[i][1].order_id if i in sold else None)
     for x in ends:
         if isinstance(x, Site) and (nr := orders[x.order_id].party_object_id) in out_there:
-            out[x] = _Out(firm[nr], orders[x.order_id].created_at, x.order_id)
+            at = orders[x.order_id].created_at
+            out[x] = _Out(at, Stay(at, None, firm[nr]), x.order_id, nr)
     return out
+
+
+def _since(db: Session, piece_id: int) -> Optional[Stay]:
+    """Die letzte Bewegung als Zeit bei ihrem Halter, für die wenigen Käufe aus dem Personal."""
+    m = db.query(PieceMove).filter(PieceMove.piece_id == piece_id).order_by(PieceMove.id.desc()).first()
+    return Stay(m.created_at, None, m.holder_object_id, m.reason) if m is not None else None
 
 
 def parties(db: Session, nrs: set[int]) -> tuple[dict[int, int], set[int]]:
@@ -256,29 +284,46 @@ def parties(db: Session, nrs: set[int]) -> tuple[dict[int, int], set[int]]:
 
 
 def every(db: Session) -> list[Recall]:
-    """►►► **Jede Sperre, von der ein Kunde etwas hat** ◄◄◄ – die älteste zuerst, auch wo schon alle informiert sind."""
-    blocks = [*_pieces_blocked(db), *_versions_blocked(db)]
+    """►►► **Jede Sperre, von der jemand ausserhalb etwas hat** ◄◄◄ – die älteste zuerst, auch wo schon alle informiert sind."""
+    out = _of(db, [*_pieces_blocked(db), *_versions_blocked(db)])
+    _named(db, out)
+    _notes(db, out)
+    return sorted(out, key=lambda r: (r.block.at, r.block.key))
+
+
+def would(db: Session, article: int) -> Optional[str]:
+    """Wen es träfe, wenn die geltende Fassung dieses Artikels jetzt gesperrt würde – der Satz vor dem Freigeben."""
+    last = _counting(db, {article}).get(article)
+    if not last:
+        return None
+    ids = {i for i, in db.query(Piece.id).filter(Piece.article_object_id == article, Piece.version_n == last[-1].n)}
+    found = _of(db, [Block("", article, article, None, clock.utcnow(), "", n=last[-1].n, roots=ids)])
+    return dr.sentence(found[0].count, len(found[0].customers)) if found else None
+
+
+def _of(db: Session, blocks: list[Block]) -> list[Recall]:
     if not blocks:
         return []
     up = _up(db, {i for b in blocks for i in b.roots})
     ends = {i: up.ends(i) for b in blocks for i in b.roots}
     there = _outside(db, up, {x for found in ends.values() for x in found})
-    keys = {x.order_id: x for x in there if isinstance(x, Site)}
+    keys = {x.order_id for x in there if isinstance(x, Site)}
     nr_of = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_(keys)).all()) if keys else {}
+    said: set[tuple[int, Any]] = set()
     out: list[Recall] = []
-    for b in blocks:
+    for b in blocks:                                       # die Stücke zuerst: ist es selbst gesperrt, sagt es seine Fassung nicht nochmals
+        hit = {(i, x) for i in b.roots for x in ends[i] if x in there and dr.concerns(there[x].start, there[x].stay, b.at, b.freed.get(i))}
+        hit -= said if b.n else set()
+        said |= hit
         of: dict[int, Customer] = {}
-        hit = {x for i, at in b.roots.items() for x in ends[i]
-               if x in there and (isinstance(x, Site) or there[x].since <= at)}         # sonst ging es schon gesperrt hinaus
-        for x in hit:
+        for x in {x for _, x in hit}:
             o = there[x]
-            of.setdefault(o.who, Customer(o.who)).things.append(
-                Thing(nr_of[x.order_id], o.order) if isinstance(x, Site) else Thing(up.every[x].object_id, o.order, up.every[x]))
+            of.setdefault(o.stay.who, Customer(o.stay.who)).things.append(
+                Thing(nr_of[x.order_id], o.order, person=o.person) if isinstance(x, Site)
+                else Thing(up.every[x].object_id, o.order, up.every[x], o.person))
         if of:
             out.append(Recall(b, sorted(of.values(), key=lambda c: c.who)))
-    _named(db, out)
-    _notes(db, out)
-    return sorted(out, key=lambda r: (r.block.at, r.block.key))
+    return out
 
 
 def _named(db: Session, found: list[Recall]) -> None:
@@ -306,13 +351,14 @@ def _notes(db: Session, found: list[Recall]) -> None:
     for x in rows:
         if x.undoes_id is None and x.id not in gone:
             of[x.mark_id or (x.article_object_id, x.version_n), firm[x.customer_object_id]].append(x)
+    line = going_out._line(db, [t.piece for r in found for c in r.customers for t in c.things if t.piece is not None])
     for r in found:
         for c in r.customers:
             told = of[r.block.mark_id or (r.block.object_id, r.block.n), c.who]
             c.note = told[-1] if told else None
-            known = {nr for x in told for nr in x.things}
-            for t in c.things:
-                t.informed = t.object_id in known
+            for t in c.things:                             # was erst danach abgeteilt wurde, wusste er mit dem Ganzen
+                t.informed = any(t.object_id in x.things for x in told) or t.piece is not None and any(
+                    p.object_id in x.things and x.created_at < until for x in told for p, until in line[t.piece.id][1:])
 
 
 def at(db: Session, object_id: int) -> list[Recall]:
@@ -327,20 +373,23 @@ def here(r: Recall, object_id: int) -> bool:
 
 # ─── «Kunde informiert» ─────────────────────────────────────────────────────────────────────────────
 
-def inform(db: Session, actor: UserProfile, object_id: int, block: str, customer: int, how: Any, note: Any = None) -> RecallNote:
-    """►► **«Kunde informiert»** – ein Mensch hat es ihm gesagt; es gilt für alles, was er jetzt davon hat. ◄◄"""
+def inform(db: Session, actor: UserProfile, object_id: int, block: str, customer: int, seen: Iterable[int], how: Any,
+           note: Any = None) -> RecallNote:
+    """►► **«Kunde informiert»** – ein Mensch hat es ihm gesagt; es gilt für das, was auf der Liste stand (``seen``) und er noch
+    hat; was eben dazukam, bleibt offen. ◄◄"""
     policy.require(actor, "recall.inform")
     how, said = dr.cleaned(how, note)
-    locks.xact(db, locks.PIECE, object_id)
+    locks.xact(db, locks.RECALL)
     r = next((r for r in at(db, object_id) if r.block.key == block and here(r, object_id)), None)
     c = next((c for c in r.customers if c.who == customer), None) if r is not None else None
     if r is None or c is None:
         raise NotFound(f"{objects.obj_nr(customer)} hat davon nichts mehr. Bitte neu laden.", field="customer")
-    if c.informed:
-        raise Conflict("Dieser Kunde ist schon informiert.", code="informed", field="customer")
+    told = [t for t in c.things if t.object_id in set(seen)]
+    if all(t.informed for t in told):
+        raise Conflict("Das ist schon festgehalten, oder die Liste ist inzwischen anders. Bitte neu laden.", code="informed", field="things")
     b = r.block
     row = RecallNote(mark_id=b.mark_id, article_object_id=b.object_id if b.n else None, version_n=b.n, customer_object_id=c.who,
-                     things=[t.object_id for t in c.things], how=how, note=said, created_by=actor.id)
+                     things=[t.object_id for t in told], how=how, note=said, created_by=actor.id)
     db.add(row)
     db.flush()
     return row
@@ -349,7 +398,7 @@ def inform(db: Session, actor: UserProfile, object_id: int, block: str, customer
 def undo(db: Session, actor: UserProfile, object_id: int, note_id: int) -> None:
     """**Vertippt** – der Kunde ist wieder nicht informiert; beides bleibt im Verlauf."""
     policy.require(actor, "recall.inform")
-    locks.xact(db, locks.PIECE, object_id)
+    locks.xact(db, locks.RECALL)
     row = next((c.note for r in at(db, object_id) if here(r, object_id) for c in r.customers
                 if c.note is not None and c.note.id == note_id), None)
     if row is None:

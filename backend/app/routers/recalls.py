@@ -24,7 +24,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
     things = [t for *_, cs in shown for _, ts in cs for t in ts]
     orders = {o.id: o for o in db.query(Order).filter(Order.id.in_({t.order for t in things if t.order}))}
     nrs = {c.who for *_, cs in shown for c, _ in cs}
-    parties = {o.party_object_id for o in orders.values() if o.party_object_id}
+    parties = {t.person for t in things if t.person}
     names = record_labels.labels(db, nrs | parties | {o.object_id for o in orders.values()} | {t.object_id for t in things})
     phones = {i: p for m in (UserProfile, CompanySettings)
               for i, p in db.query(m.object_id, m.phone).filter(m.object_id.in_(nrs | parties)) if p}
@@ -43,7 +43,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
                            order=ref(orders[t.order].object_id) if t.order in orders and t.piece is not None else None, informed=t.informed)
 
     def customer(c: recall.Customer, ts: list[recall.Thing]) -> RecallCustomer:
-        person = next((orders[t.order].party_object_id for t in reversed(ts) if t.order in orders), None)
+        person = next((t.person for t in reversed(ts) if t.person), None)
         n, by = c.note, who.get(c.note.created_by) if c.note is not None else None
         return RecallCustomer(
             customer=ref(c.who), contact=ref(person) if person and person != c.who and firm.get(person) == c.who else None,
@@ -59,7 +59,7 @@ def view(db: Session, object_id: int, viewer: UserProfile) -> list[RecallOut]:
 
 @router.get("/recalls/{object_id}", response_model=list[RecallOut])
 def get_recalls(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
-    """Rückruf an einem Stück oder Artikel: welche Kunden etwas Gesperrtes davon haben, mit Telefon, und wer schon informiert ist.
+    """Rückruf an einem Stück oder Artikel: wer ausserhalb etwas Gesperrtes davon hat, mit Telefon, und wer schon informiert ist.
     An einem betroffenen Gerät steht, warum. Leer = niemand draussen."""
     return view(db, object_id, viewer)
 
@@ -67,7 +67,7 @@ def get_recalls(object_id: int, db: Session = DB, viewer: UserProfile = Depends(
 @router.post("/recalls/{object_id}/informed", response_model=list[RecallOut])
 def inform(object_id: int, body: InformedIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Festhalten, dass ein Kunde informiert ist – wie, und freiwillig eine Notiz."""
-    recall.inform(db, actor, object_id, body.block, body.customer, body.how, body.note)
+    recall.inform(db, actor, object_id, body.block, body.customer, body.things, body.how, body.note)
     return view(db, object_id, actor)
 
 

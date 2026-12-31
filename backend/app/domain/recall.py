@@ -1,7 +1,7 @@
 """►►► **Rückruf – rein** (Inhaber 31.12.2026, U137; R85). ◄◄◄
 
-Etwas ist gesperrt, und etwas davon ist beim Kunden: er muss es wissen. Hier stehen die Wörter, die Sätze und was «schon
-gesperrt hinausgegangen» heisst; was wo ist, liest ``services/recall``. Rein: keine Datenbank."""
+Etwas ist gesperrt, und jemand ausserhalb hat etwas davon: er muss es wissen. Hier stehen die Wörter, die Sätze und die eine
+Regel, wer es erfahren muss (``concerns``); was wo ist, liest ``services/recall``. Rein: keine Datenbank."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from typing import Any, Optional, Sequence
 from .errors import Invalid
 from .going_out import Stay
 
-#: Wie der Kunde informiert wurde.
+#: Wie informiert wurde.
 HOW = {"phone": "Telefon", "mail": "Mail", "site": "Vor Ort"}
 NOTE_MAX = 500
 
 
 def trip(stays: Sequence[Stay]) -> Optional[tuple[datetime, Stay]]:
-    """►► **Seit wann es draussen ist, und wo es jetzt ist** ◄◄ – von einem Kunden direkt zum nächsten ist EIN Weg; ``None``: es
+    """►► **Seit wann es draussen ist, und wo es jetzt ist** ◄◄ – von einem Halter direkt zum nächsten ist EIN Weg; ``None``: es
     ist bei uns."""
     if not stays or stays[-1].end is not None:
         return None
@@ -29,10 +29,19 @@ def trip(stays: Sequence[Stay]) -> Optional[tuple[datetime, Stay]]:
     return start, stays[-1]
 
 
-def sentence(things: int, customers: int) -> str:
-    """«12 Stück sind draussen bei 4 Kunden.»"""
+def concerns(start: datetime, stay: Stay, at: datetime, freed: Optional[datetime]) -> bool:
+    """►►► **Muss dieser Halter es erfahren?** ◄◄◄ Gesperrt seit ``at``. Ja, ausser er weiss es schon: es war gesperrt, als es von uns
+    zu ihm kam, und der Grund wurde genannt; von wem es weiterging, der sagte es nicht uns. ``freed``: für einen Auftrag gegriffen –
+    dann zählt nur, was seither nie bei uns war."""
+    if freed is not None and start >= freed:
+        return False
+    return not (stay.start == start > at and stay.reason)
+
+
+def sentence(things: int, holders: int) -> str:
+    """«12 Stück sind draussen bei 4 Haltern.»"""
     return (f"{things} Stück {'ist' if things == 1 else 'sind'} draussen bei "
-            f"{'einem' if customers == 1 else customers} Kunden.")
+            f"{'einem Halter' if holders == 1 else f'{holders} Haltern'}.")
 
 
 def stand(informed: int, customers: int) -> str:
@@ -42,7 +51,7 @@ def stand(informed: int, customers: int) -> str:
 
 def cleaned(how: Any, note: Any) -> tuple[str, Optional[str]]:
     if how not in HOW:
-        raise Invalid(f"Wie wurde der Kunde informiert? {', '.join(HOW.values())}.", field="how")
+        raise Invalid(f"Wie wurde informiert? {', '.join(HOW.values())}.", field="how")
     said = str(note or "").strip()
     if len(said) > NOTE_MAX:
         raise Invalid(f"Die Notiz hat höchstens {NOTE_MAX} Zeichen.", field="note")

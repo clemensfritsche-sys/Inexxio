@@ -18194,7 +18194,7 @@
           "pieces"
         ],
         "summary": "Get Recalls",
-        "description": "Rückruf an einem Stück oder Artikel: welche Kunden etwas Gesperrtes davon haben, mit Telefon, und wer schon informiert ist.\nAn einem betroffenen Gerät steht, warum. Leer = niemand draussen.",
+        "description": "Rückruf an einem Stück oder Artikel: wer ausserhalb etwas Gesperrtes davon hat, mit Telefon, und wer schon informiert ist.\nAn einem betroffenen Gerät steht, warum. Leer = niemand draussen.",
         "operationId": "get_recalls_api_v1_erp_recalls__object_id__get",
         "security": [
           {
@@ -23130,6 +23130,18 @@
             ],
             "title": "Problem Field",
             "description": "Das Feld dieses Satzes."
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall",
+            "description": "Wird die bisherige Fassung gesperrt: wie viele draussen sind und zurückgerufen werden; leer = keine."
           }
         },
         "type": "object",
@@ -33884,6 +33896,15 @@
             "title": "Customer",
             "description": "Objektnummer (9-stellig) des Kunden, wie ihn die Liste nennt (die Firma, sonst die Person)."
           },
+          "things": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Things",
+            "description": "Objektnummer (9-stellig)n dessen, wovon er jetzt weiss: `things[].object_id` aus der Liste, die man vor sich hatte. Was inzwischen dazukam, bleibt offen."
+          },
           "how": {
             "type": "string",
             "maxLength": 10,
@@ -33908,10 +33929,11 @@
         "required": [
           "block",
           "customer",
+          "things",
           "how"
         ],
         "title": "InformedIn",
-        "description": "«Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für alles, was er jetzt davon hat."
+        "description": "«Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für das, was auf der Liste stand."
       },
       "InformedUndoIn": {
         "properties": {
@@ -45424,7 +45446,7 @@
                 "type": "null"
               }
             ],
-            "description": "Die Person des Auftrags, wenn der Kunde eine Firma ist."
+            "description": "Wer es dort hat, wenn der Halter eine Firma ist."
           },
           "phone": {
             "anyOf": [
@@ -45554,7 +45576,7 @@
           "sentence": {
             "type": "string",
             "title": "Sentence",
-            "description": "«12 Stück sind draussen bei 4 Kunden.»"
+            "description": "«12 Stück sind draussen bei 4 Haltern.»"
           },
           "stand": {
             "type": "string",
@@ -45594,7 +45616,7 @@
           "customers"
         ],
         "title": "RecallOut",
-        "description": "Eine Sperre, von der Kunden etwas haben."
+        "description": "Eine Sperre, von der jemand ausserhalb etwas hat."
       },
       "RecallThing": {
         "properties": {
@@ -45633,7 +45655,7 @@
                 "type": "null"
               }
             ],
-            "description": "Der Auftrag, mit dem es zu ihm kam."
+            "description": "Der Auftrag, zu dem es gehört: geliefert, verkauft oder noch in Arbeit."
           },
           "informed": {
             "type": "boolean",

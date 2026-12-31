@@ -99,7 +99,7 @@
 | R82 | Kein `<select>`: ≤ 3 Werte Segment, ≤ 7 Etiketten-Reihe, mehr Suchblatt. | E2 | Gerüst E2 (ESLint für Vorlage und Auftrag) |
 | R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter kommen nie vor. | E0 · E2 | Gerüst E0 |
 | R84 | Jedes Tor zeigt sich am Datensatz als Schloss mit einem Satz und dem, der es löst. | E2 | Gerüst E2 (T1, T7, T13) |
-| R85 | Wer etwas Gesperrtes draussen hat (gekauft, gemietet oder seines; auch verbaut, jede Ebene), wird informiert: je Sperre eine abgeleitete Aufgabe ans Büro, bis jeder Kunde informiert ist oder die Sperre aufgehoben wurde. Kommt eines dazu, geht sie wieder auf; was schon gesperrt hinausging, zählt nicht. | U137 | gebaut (`services/recall`, `tests/test_rueckruf.py`) |
+| R85 | Jeder Halter ausserhalb unserer Häuser, bei dem etwas Gesperrtes ist (selbst, verbaut, darin liegend, jede Ebene), wird informiert, egal wie es dorthin kam; ausser es kam schon gesperrt und mit genanntem Grund von uns zu ihm. Je Sperre eine abgeleitete Aufgabe ans Büro, bis jeder informiert ist oder ein Mensch die Sperre aufhebt; Greifen zur Arbeit hebt sie nicht auf. Kommt eines dazu, geht sie wieder auf. | U137 | gebaut (`domain/recall.concerns`, `services/recall`, `tests/test_rueckruf.py`) |
 
 ## Tore T1–T13
 

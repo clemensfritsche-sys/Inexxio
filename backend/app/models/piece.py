@@ -95,6 +95,7 @@ class PieceMark(Base, TimestampMixin):
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     #: Mit welcher Marke zusammen gesperrt (eine Dose und was davon abgeteilt ist): EINE Sperre, ein Rückruf. Leer = allein.
+    #: An «released»: die Sperre ist für einen Auftrag gelöst (gegriffen), nicht aufgehoben – der Rückruf gilt weiter.
     with_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("piece_marks.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
