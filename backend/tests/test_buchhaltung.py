@@ -45,12 +45,12 @@ def saldo(db, firm):
 @pytest.fixture
 def november(db, staff, firm, monkeypatch):
     """Ein Monat: Stammkapital, eine bezahlte und eine offene Rechnung, Einkauf, Karte, Lohnzahlung, Gebühr – jede Zeile erklärt."""
-    monkeypatch.setattr(clock, "today", lambda: date(2026, 11, 5))
-    for net in ("10000.00", "300.00"):
-        sold(db, staff, net)
-    by_card(db, sold(db, staff, "500.00"), "540.50")
-    _supplier_bill(db, staff, "Stahl AG", price="1000.00", number="R-1")
-    monkeypatch.undo()
+    with monkeypatch.context() as m:
+        m.setattr(clock, "today", lambda: date(2026, 11, 5))
+        for net in ("10000.00", "300.00"):
+            sold(db, staff, net)
+        by_card(db, sold(db, staff, "500.00"), "540.50")
+        _supplier_bill(db, staff, "Stahl AG", price="1000.00", number="R-1")
     read(db, staff, firm, month("0", *[one(a, d, f"E{i}") for i, (a, d) in enumerate((
         ("20000.00", "2026-11-02"), ("10810.00", "2026-11-04"), ("524.53", "2026-11-10"), ("-1081.00", "2026-11-11"),
         ("-15.00", "2026-11-30")))]))
