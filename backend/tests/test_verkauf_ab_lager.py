@@ -16,9 +16,10 @@ from app.core.config import get_settings
 from app.domain import article as art
 from app.domain import communication as dc
 from app.domain import parcel, vat_return
-from app.domain.errors import Conflict, Forbidden, Invalid
+from app.domain.errors import Conflict, Forbidden, Invalid, Rejected
 from app.models import MoneyEvent, Order, UserProfile, WebOrder
-from app.services import articles, finish, payments, pieces, sales, shipping, shop, sites, stripe_pay, tasks, web_orders
+from app.schemas.step import AddIn
+from app.services import articles, finish, payments, pieces, sales, shipping, shop, sites, step_added, steps, stripe_pay, tasks, web_orders
 from app.services import money as beleg
 from tests.factories import house, new_person
 from tests.runner import session
@@ -240,6 +241,23 @@ def test_the_invoice_is_what_was_paid(db, staff, open_shop, price, count, pickup
     assert got.applies and got.problem is None
     shipping.ship(db, staff, order, _scans(got), expected=got.gross)
     assert not payments.balance_of(db, beleg.voucher_of(db, order)).owed
+
+
+def test_a_step_added_here_comes_before_the_parcel(db, staff, open_shop):
+    """R86: mit einem Schritt dazu ist es ein Auftrag mit Arbeit – «Versendet» überspringt ihn nicht, hinaus geht es über den Schluss."""
+    found, _, _ = _stock(db, staff)
+    _, order = _bought(db, open_shop, found)
+    wanted = shipping.view(db, order)
+    step = {"what": "Kante entgraten", "who": ["Lager"]}
+    n = step_added.add(db, staff, order, AddIn(after=0, step=step, reason="Grat an der Kante")).step
+    assert not shipping.view(db, order).applies
+    with pytest.raises(Conflict):
+        shipping.ship(db, staff, order, _scans(wanted), expected=wanted.gross)
+    (piece,) = pieces.of_order(db, order)
+    with pytest.raises(Rejected):
+        finish.finish(db, staff, order, piece.object_id, "customer", scanned=True)
+    steps.done(db, staff, order, n, piece.object_id, scanned=True)
+    finish.finish(db, staff, order, piece.object_id, "customer", scanned=True)
 
 
 @pytest.mark.parametrize("country, ship, pickup", [("DE", "CH", False), ("CH", "LI", False), ("LI", "LI", False),

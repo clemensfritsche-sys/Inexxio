@@ -143,7 +143,7 @@ def test_two_people_are_told_before_nobody_can_check(db, staff, welder, monkeypa
 def test_helpers_count_only_for_what_came_after_they_joined():
     at = lambda m: datetime(2027, 3, 10, 8, m, tzinfo=timezone.utc)  # noqa: E731
     facts = [ds.Fact(id=1, step=1, piece=7, kind=ds.DONE, by=1), ds.Fact(id=2, step=1, piece=8, kind=ds.DONE, by=1)]
-    prog = ds.progress([{"what": "Schweissen"}], [7, 8], facts)
+    prog = ds.progress(ds.Line.of([{"what": "Schweissen"}]), [7, 8], facts)
     ds.with_helpers(prog, [(1, at(10)), (2, at(30))], [(1, 2, at(15), at(40)), (1, 3, at(1), at(1)), (2, 4, at(1), at(9))])
     assert prog.doers == {(7, 1): {1}, (8, 1): {1, 2}}
 

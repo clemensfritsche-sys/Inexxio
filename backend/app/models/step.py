@@ -39,7 +39,7 @@ class StepFact(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
-    #: Der Schritt der Fassung, ab 1 (die Reihenfolge der Vorlage).
+    #: Die feste Nummer des Schritts (``domain/steps.Line``): der Platz in der Fassung, ab 1001 ein Schritt nur in diesem Auftrag.
     step: Mapped[int] = mapped_column(Integer, nullable=False)
     #: Das Stück – leer: am Auftrag ohne Stück, bei «nicht nötig» für alle Stücke.
     piece_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
@@ -116,12 +116,13 @@ class OrderDeviation(Base, TimestampMixin):
     ``confirm`` (die zweite Person, T8) · ``withdraw`` (ein Weglassen zurückgezogen oder abgelehnt, mit Grund) · ``bill`` (verrechnet oder Kulanz: die Position ``voucher_line_id``, R38).
     Eine Entnahme (E12, ``use_id``) wird ``bill`` (verrechnet, angerechnet) oder ``included`` (im Preis enthalten,
     beigestellt) – je Entnahme genau einmal. E13: ``proof`` – «ohne Nachweis gemacht – geprüft» an einem «erledigt»
-    (``fact_id``, R47), je Tatsache einmal. append-only."""
+    (``fact_id``, R47), je Tatsache einmal. ``added`` (Migration 302, R86): ein Schritt dazu, nur in diesem Auftrag – ``step`` ist
+    seine feste Nummer, ``after_step`` der Schritt davor (0: am Anfang), ``content`` der Schritt. append-only."""
 
     __tablename__ = "order_deviations"
     __table_args__ = (
         CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill', 'included', "
-                        "'proof', 'withdraw')", name="ck_order_deviations_kind"),
+                        "'proof', 'withdraw', 'added')", name="ck_order_deviations_kind"),
         CheckConstraint("kind <> 'proof' OR fact_id IS NOT NULL", name="ck_order_deviations_proof"),
         Index("uq_order_deviations_proof", "fact_id", unique=True, postgresql_where="kind = 'proof'"),
         CheckConstraint(
@@ -130,10 +131,13 @@ class OrderDeviation(Base, TimestampMixin):
             "OR (kind = 'included' AND use_id IS NOT NULL AND refers_id IS NULL) "
             "OR (kind NOT IN ('confirm', 'withdraw', 'bill', 'included') AND refers_id IS NULL AND use_id IS NULL)",
             name="ck_order_deviations_refers"),
-        CheckConstraint("kind NOT IN ('drop', 'other', 'keep', 'withdraw') OR length(btrim(coalesce(reason, ''))) > 0",
+        CheckConstraint("kind NOT IN ('drop', 'other', 'keep', 'withdraw', 'added') OR length(btrim(coalesce(reason, ''))) > 0",
                         name="ck_order_deviations_reason"),
         CheckConstraint("(kind = 'bill') = (voucher_line_id IS NOT NULL)", name="ck_order_deviations_bill"),
         CheckConstraint("(kind IN ('adopt', 'keep')) = (version_id IS NOT NULL)", name="ck_order_deviations_version"),
+        CheckConstraint("(kind = 'added') = (content IS NOT NULL) AND (kind = 'added') = (after_step IS NOT NULL) "
+                        "AND (kind <> 'added' OR (step IS NOT NULL AND step > 1000 AND after_step >= 0))", name="ck_order_deviations_added"),
+        Index("uq_order_deviations_added", "order_id", "step", unique=True, postgresql_where="kind = 'added'"),
         Index("ix_order_deviations_order", "order_id", "id"),
         Index("uq_order_deviations_decided", "refers_id", "kind", unique=True,
               postgresql_where="refers_id IS NOT NULL"),
@@ -146,6 +150,9 @@ class OrderDeviation(Base, TimestampMixin):
     order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     step: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Nur ``added``: nach welchem Schritt er steht, und was zu tun ist.
+    after_step: Mapped[Optional[int]] = mapped_column(Integer)
+    content: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
     point: Mapped[Optional[int]] = mapped_column(Integer)
     piece_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
     fact_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("step_facts.id", ondelete="RESTRICT"))

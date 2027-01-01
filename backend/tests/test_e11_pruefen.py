@@ -257,7 +257,7 @@ def test_two_people_the_admin_without_the_skill_checks_and_is_asked_to(db, staff
     task = next(t for t in steps._tasks(db, []) if t.key == key)
     got = steps.load(db, order)
     for who in (staff, welder, painter):
-        assert tasks.may(who, task) == (checking.check_problem(who, got.steps[0], got.prog, 1, a.id) is None)
+        assert tasks.may(who, task) == (checking.check_problem(who, got.steps.get(1), got.prog, 1, a.id) is None)
     tasks.take(db, staff, key)
     checking.second(db, staff, order, 1, a.object_id, [ok(0, "2.2")])
 
@@ -493,7 +493,7 @@ def test_r24_a_newer_version_is_adopted_only_before_anything_is_done(db, staff, 
     order, _ = _old_order(db, staff, welder)
     assert checking.proposal(db, order, steps.load(db, order)).n == 2
     checking.decide(db, staff, order, True, None)
-    assert steps.load(db, order).steps[0]["checks"][0]["ask"] == "Naht dicht?"
+    assert steps.load(db, order).steps.get(1)["checks"][0]["ask"] == "Naht dicht?"
     assert checking.proposal(db, order, steps.load(db, order)) is None
 
 

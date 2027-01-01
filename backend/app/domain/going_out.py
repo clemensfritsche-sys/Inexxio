@@ -20,11 +20,11 @@ REASON_MAX = 500
 
 @dataclass(frozen=True)
 class Work:
-    """Ein gültiges «erledigt» am Stück, oder ein Ausbau (``step`` 0). ``good``: das Urteil seiner Prüfpunkte mit Soll
+    """Ein gültiges «erledigt» am Stück, oder ein Ausbau (``place`` 0). ``place``: der wievielte Schritt. ``good``: das Urteil seiner Prüfpunkte mit Soll
     (``None``: keines gegeben)."""
 
     order: int
-    step: int
+    place: int
     at: datetime
     good: Optional[bool] = None
 
@@ -59,7 +59,7 @@ def checked(work: Sequence[Work], certificate: Optional[datetime]) -> Optional[d
         return certificate
     if last is None or not last.good:
         return None
-    return None if any(w.good is not None and w.order == last.order and w.step > last.step for w in work) else last.at
+    return None if any(w.good is not None and w.order == last.order and w.place > last.place for w in work) else last.at
 
 
 def been_out(stays: Sequence[Stay], since: datetime, to: frozenset[int]) -> bool:

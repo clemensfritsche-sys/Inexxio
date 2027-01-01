@@ -351,7 +351,7 @@ def readings(db: Session, found: Piece) -> list[dd.Reading]:
             fact = facts.get(a.fact_id)
             if fact is None or a.id not in live or not a.values:
                 continue
-            points = dc.of_step(got.steps[fact.step - 1]) if fact.step <= len(got.steps) else []
+            points = dc.of_step(got.steps.get(fact.step))
             if a.point < len(points) and points[a.point].get("meter"):
                 out.append((a.created_at, dd.Reading(clock.local_day(fact.created_at), Decimal(a.values[-1]))))
     return [r for _, r in sorted(out, key=lambda x: x[0])]

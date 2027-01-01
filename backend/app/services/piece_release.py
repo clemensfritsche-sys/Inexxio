@@ -61,8 +61,7 @@ def hold(db: Session, found: Piece, mark: Optional[PieceMark] = None) -> Optiona
         return Hold(mark, None, 0, None, frozenset(by), ())
     from . import steps
     _, fact, order = row
-    rows = steps.load(db, order).steps
-    skills = tuple(rows[fact.step - 1].get("who") or ()) if fact.step <= len(rows) else ()
+    skills = tuple(steps.load(db, order).steps.get(fact.step).get("who") or ())
     return Hold(mark, order, fact.step, fact.id, frozenset(by | _judges(db, fact.id)), skills)
 
 
@@ -122,7 +121,7 @@ def gone(db: Session, found: Piece, held: Optional[Hold]) -> bool:
     from . import steps
     got = steps.load(db, held.order)
     return found.id in got.prog.units and not any(
-        gates.check("T4", got.steps, got.prog, n, found.id) for n in range(1, len(got.steps) + 1))
+        gates.check("T4", got.steps, got.prog, n, found.id) for n in got.steps.numbers)
 
 
 def waits(db: Session, found: Piece) -> Optional[str]:

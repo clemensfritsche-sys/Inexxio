@@ -329,7 +329,7 @@ def test_gaps_come_in_the_order_of_the_page():
 
 def test_an_ended_piece_is_never_to_do_whatever_its_steps_say():
     """Rein: ``ended`` schliesst eine Einheit ab, ``barred`` hält sie am ersten offenen Schritt."""
-    rows = [{"what": "A", "who": ["Bauen"]}, {"what": "B", "who": ["Bauen"]}]
+    rows = ds.Line.of([{"what": "A", "who": ["Bauen"]}, {"what": "B", "who": ["Bauen"]}])
     prog = ds.progress(rows, [1, 2, 3], [], ended=[1], barred=[2])
     assert (prog.at(1), prog.todo(1), prog.finished) == ([3], [3], False)
     assert dfin.open_step(rows, prog, 2) is not None and prog.blocked(2)

@@ -332,9 +332,9 @@ def halt_problem(db: Session, order: Order) -> Optional[str]:
     if not n:
         return None
     from . import steps
-    rows = steps.load(db, order).steps
+    line = steps.load(db, order).steps
     at = {f.id: f.step for f in db.query(StepFact).filter(StepFact.id.in_({o.use.fact_id for o in found}))}
-    where = " und ".join(f"«{rows[s - 1].get('what')}»" for s in sorted(set(at.values())) if s <= len(rows))
+    where = " und ".join(f"«{line.what(n)}»" for n in line.numbers if n in at.values())
     return (f"{'Eine Entnahme' if n == 1 else f'{n} Entnahmen'} unseres Materials beim Kunden "
             f"{'ist' if n == 1 else 'sind'} noch nicht entschieden – verrechnen oder im Preis enthalten"
             f"{f' (bei {where})' if where else ''}.")
@@ -539,7 +539,7 @@ def _holder_names(db: Session, pool: list[pieces.Seen]) -> dict[int, str]:
     return {i: r.name for i, r in record_labels.labels(db, ids).items()} if ids else {}
 
 
-def fact_uses(db: Session, facts: list[StepFact], steps: list[dict[str, Any]]) -> dict[int, list[Any]]:
+def fact_uses(db: Session, facts: list[StepFact], line: ds.Line) -> dict[int, list[Any]]:
     """Je «erledigt» seine Entnahmen – fürs Protokoll."""
     from ..schemas.step import FactUseOut
     rows = (db.query(StepUse).filter(StepUse.fact_id.in_([f.id for f in facts])).order_by(StepUse.id).all()
@@ -548,12 +548,12 @@ def fact_uses(db: Session, facts: list[StepFact], steps: list[dict[str, Any]]) -
         return {}
     step_of = {f.id: f.step for f in facts}
     nrs = {p.id: p.object_id for p in db.query(Piece).filter(Piece.id.in_({u.piece_id for u in rows}))}
-    arts = {u["article"] for s in steps for u in s.get("uses") or []}
+    arts = {u["article"] for s in line.steps for u in s.get("uses") or []}
     found = kinds(db, arts)
     out: dict[int, list[Any]] = {}
     for u in rows:
         n = step_of[u.fact_id]
-        planned = (steps[n - 1].get("uses") or []) if n <= len(steps) else []
+        planned = line.get(n).get("uses") or []
         kind = found.get(planned[u.use]["article"]) if u.use < len(planned) else None
         out.setdefault(u.fact_id, []).append(FactUseOut(
             id=u.id, use=u.use, piece=nrs[u.piece_id], quantity=u.quantity, unit=kind.unit if kind else "",

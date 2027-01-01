@@ -840,7 +840,7 @@ def proof_tasks(db: Session, order: Order, got: Any, staff: list) -> list[tasks.
     admins = {p.object_id for p in staff if policy.is_admin(p)}
 
     def skills(f: Any) -> tuple[str, ...]:
-        return tuple(got.steps[f.step - 1].get("who") or [])
+        return tuple(got.steps.get(f.step).get("who") or [])
 
     return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=PART,
                        competence=skills(f) or None, second=True,
@@ -993,7 +993,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         delivery_due=[p.object_id for p in fp.delivery_due(db, order)],
         protocol_rows=_protocol_rows(db, actor, order, got, through, labels),
         protocol_problem=None if through else "Kein Stück ist durch jeden Schritt.",
-        findings=[FindingOut(fact=f.fact, step=f.step, what=f.what, piece=nr.get(f.piece) if f.piece else None,
+        findings=[FindingOut(fact=f.fact, step=f.step, place=got.steps.place(f.step), what=f.what, piece=nr.get(f.piece) if f.piece else None,
                              by=names.get(f.by, "")) for f in found],
         unbilled=[p.object_id for p in unbilled(db, order)])
 

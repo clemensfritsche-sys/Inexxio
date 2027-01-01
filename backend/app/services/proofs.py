@@ -167,13 +167,13 @@ def findings(db: Session, order: Order, got: Any) -> list[Finding]:
     out: list[Finding] = []
     for fact_id, by, at in acts:
         f = live[fact_id]
-        skills = set(got.steps[f.step - 1].get("who") or []) if 1 <= f.step <= len(got.steps) else set()
+        skills = set(got.steps.get(f.step).get("who") or [])
         person, rules = who.get(by), _rules_at(firm, at)
         if fact_id in resolved or person is None or not skills & set(rules):
             continue
         if not valid_skills(person, rules, proofs[person.object_id], clock.local_day(at)) & skills:
             if not any(x.fact == fact_id and x.by == by for x in out):
-                out.append(Finding(fact_id, f.step, f.piece_id, by, str(got.steps[f.step - 1].get("what") or "")))
+                out.append(Finding(fact_id, f.step, f.piece_id, by, str(got.steps.get(f.step).get("what") or "")))
     return out
 
 
@@ -203,7 +203,7 @@ def confirm(db: Session, actor: UserProfile, order: Order, fact_id: int, reason:
         raise Conflict("Nie bestätigt, wer es machte – das tut jemand anderes.", code="proof", field="fact")
     if not policy.is_admin(actor):
         rules = rules_of(_firm(db, order))
-        skills = set(got.steps[hit[0].step - 1].get("who") or [])
+        skills = set(got.steps.get(hit[0].step).get("who") or [])
         mine = valid_skills(actor, rules, proofs_of(db, [actor.object_id], rules.values())[actor.object_id],
                             clock.today())
         if not mine & skills & set(rules):

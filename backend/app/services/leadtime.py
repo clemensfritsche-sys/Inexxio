@@ -79,7 +79,7 @@ def calendar(db: Session, company: int) -> Calendar:
 
 def next_day(db: Session, order: Order, got: steps.Loaded) -> date:
     """Der nächste Arbeitstag nach heute – die Vorgabe bei «Weiter am» («Ich muss warten»)."""
-    cal, who = calendar(db, order.company_object_id), needs(got.steps)
+    cal, who = calendar(db, order.company_object_id), needs(got.steps.steps)
     days = [clock.today() + timedelta(days=i) for i in range(1, 32)]
     return next((d for d in days if cal.works(d, who)), days[0])
 
@@ -128,7 +128,7 @@ def timing(db: Session, order: Order, got: steps.Loaded, at: Optional[StepDate])
     if order.due is None or order.due <= clock.today():
         return Timing(due=order.due, start=order.due)
     run = usual(db, order, got.version) if got.version is not None else None
-    cal, who = calendar(db, order.company_object_id), needs(got.steps)
+    cal, who = calendar(db, order.company_object_id), needs(got.steps.steps)
     start = dl.before(order.due, run or 1, lambda d: cal.works(d, who), clock.today() - timedelta(days=1))
     return Timing(due=order.due, start=start, run=run)
 
@@ -151,7 +151,7 @@ def _runs(db: Session, template: Optional[int], article: Optional[int]) -> list[
         span = _span(db, o, got) if got.steps else None
         if span is None:
             continue
-        cal, who = calendar(db, o.company_object_id), needs(got.steps)
+        cal, who = calendar(db, o.company_object_id), needs(got.steps.steps)
         found.append((span[1], dl.workdays(span[0], span[1], lambda d, c=cal, w=who: c.works(d, w))))
         if len(found) == dl.LAST:
             break

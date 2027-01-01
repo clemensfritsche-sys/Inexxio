@@ -32,7 +32,7 @@ from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
 from ..domain.tongue import say
 from ..models import Document, Order, OrderFinish, Piece, UserProfile, Voucher, VoucherLine, WebOrder
-from . import finish, finish_papers, invoices, log, objects, payments, people, pieces, record_labels, tasks
+from . import finish, finish_papers, invoices, log, objects, payments, people, pieces, record_labels, steps, tasks
 from . import money as beleg
 
 SHIPPED, READY = "order.shipped", "order.ready"
@@ -77,7 +77,7 @@ def _gross(db: Session, voucher: Voucher, rows: list[VoucherLine]) -> Decimal:
 
 def _applies(db: Session, order: Order, voucher: Optional[Voucher], rows: list[VoucherLine]) -> bool:
     content = beleg.content_of(db, order)
-    return (voucher is not None and not content.get("steps") and tpl.finish_good(content) == "customer"
+    return (voucher is not None and not content.get("steps") and not steps.own_lines(db, {order.id}) and tpl.finish_good(content) == "customer"
             and any(ln.article_object_id for ln in rows) and not beleg.issued(db, voucher)
             and beleg.cancellation_of(db, voucher) is None)
 

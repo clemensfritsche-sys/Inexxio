@@ -4444,7 +4444,12 @@ export interface paths {
          */
         get: operations["read_steps_api_v1_erp_orders__object_id__steps_get"];
         put?: never;
-        post?: never;
+        /**
+         * Step Add
+         * @description Einen Schritt einfügen, der nur in diesem Auftrag gilt – mit Grund, wo danach noch nichts erledigt ist; die Vorlage
+         *     ändert sich nicht.
+         */
+        post: operations["step_add_api_v1_erp_orders__object_id__steps_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7607,6 +7612,35 @@ export interface components {
             changed: boolean;
             /** Text */
             text: string;
+        };
+        /**
+         * AddIn
+         * @description Ein Schritt dazu, nur in diesem Auftrag (R86) – die Vorlage ändert sich nicht.
+         */
+        AddIn: {
+            /**
+             * After
+             * @description Nach welchem Schritt er kommt: dessen feste Nummer ``n``, 0 = am Anfang. Nur, wo danach noch nichts erledigt ist (``StepsOut.places``).
+             */
+            after: number;
+            /**
+             * Step
+             * @description Der Schritt als Objekt: what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; freigegeben bleiben sie eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht).
+             */
+            step: {
+                [key: string]: unknown;
+            };
+            /**
+             * Reason
+             * @description Warum er nötig ist (höchstens 2000 Zeichen), z. B. «Riss am Träger gefunden».
+             */
+            reason: string;
+            /**
+             * Money
+             * @description Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?». Nur, solange sich die Positionen ändern lassen (``StepsOut.may_charge``).
+             * @default false
+             */
+            money: boolean;
         };
         /**
          * AddressIn
@@ -12398,8 +12432,16 @@ export interface components {
         FindingOut: {
             /** Fact */
             fact: number;
-            /** Step */
+            /**
+             * Step
+             * @description Die feste Nummer des Schritts.
+             */
             step: number;
+            /**
+             * Place
+             * @description Der wievielte er ist: die Nummer, die man sieht.
+             */
+            place: number;
             /** What */
             what: string;
             /**
@@ -16590,8 +16632,16 @@ export interface components {
         };
         /** OrderStepOut */
         OrderStepOut: {
-            /** N */
+            /**
+             * N
+             * @description Die feste Nummer des Schritts – damit nennen ihn Tatsachen, Termine, Aufgaben und Routen.
+             */
             n: number;
+            /**
+             * Place
+             * @description Der wievielte er ist: die Nummer, die man sieht.
+             */
+            place: number;
             /** What */
             what: string;
             /** Text */
@@ -16705,7 +16755,7 @@ export interface components {
         OtherIn: {
             /**
              * Step
-             * @description Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes.
+             * @description Welcher Schritt (seine feste Nummer ``n``) – leer: der Auftrag als Ganzes.
              */
             step?: number | null;
             /**
@@ -17986,6 +18036,22 @@ export interface components {
         PinnedOut: {
             /** Handgriffe */
             handgriffe: components["schemas"]["HandgriffOut"][];
+        };
+        /**
+         * PlaceOut
+         * @description Wo ein Schritt dazukommen kann (R86).
+         */
+        PlaceOut: {
+            /**
+             * After
+             * @description Nach diesem Schritt (feste Nummer), 0 = am Anfang.
+             */
+            after: number;
+            /**
+             * Hint
+             * @description Der Hinweis, wenn er ohne eigene Prüfung nach der letzten Prüfung stünde.
+             */
+            hint?: string | null;
         };
         /**
          * PlateOut
@@ -20656,7 +20722,7 @@ export interface components {
         StepDateOut: {
             /**
              * Step
-             * @description Die Nummer des Schritts (ab 1).
+             * @description Die feste Nummer des Schritts.
              */
             step: number;
             /**
@@ -20788,6 +20854,16 @@ export interface components {
             may_make: boolean;
             /** Steps */
             steps: components["schemas"]["OrderStepOut"][];
+            /**
+             * Places
+             * @default []
+             */
+            places: components["schemas"]["PlaceOut"][];
+            /**
+             * May Charge
+             * @default false
+             */
+            may_charge: boolean;
             /** Pieces */
             pieces: components["schemas"]["PieceUnitOut"][];
             /**
@@ -22306,7 +22382,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; freigegeben bleiben sie eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -22564,7 +22640,7 @@ export interface components {
             name: string;
             /**
              * Step
-             * @description Die Nummer des Schritts.
+             * @description Die feste Nummer des Schritts.
              */
             step: number;
             /**
@@ -31138,6 +31214,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_add_api_v1_erp_orders__object_id__steps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

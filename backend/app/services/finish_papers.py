@@ -195,12 +195,13 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
     used = {a.tool_piece_id for a in got.answers if a.tool_piece_id}
     tools = {p.id: p.object_id for p in db.query(Piece).filter(Piece.id.in_(used))} if used else {}
     out: list[tuple[str, str]] = [("p", _piece_line(db, found))]
-    for n, step in enumerate(got.steps, start=1):
-        fact = facts.get(got.prog.done.get((found.id, n)))
+    line = got.prog.line_of(found.id)
+    for n, step in line.items():
+        fact, nr = facts.get(got.prog.done.get((found.id, n))), line.place(n)
         if fact is None:
-            out.append(("li", f"{n}. {step.get('what') or ''}: {say('nicht nötig')}"))
+            out.append(("li", f"{nr}. {step.get('what') or ''}: {say('nicht nötig')}"))
             continue
-        out.append(("li", f"{n}. {step.get('what') or ''}: {who.get(fact.created_by, '')} | "
+        out.append(("li", f"{nr}. {step.get('what') or ''}: {who.get(fact.created_by, '')} | "
                           f"{clock.day(clock.local_day(fact.created_at))}"))
         points = dc.of_step(step)
         for (f_id, j), a in got.prog.answers.items():
@@ -211,8 +212,9 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
             if row is not None and checking.alone(points[j], row, got.prog.doers.get((found.id, n), set())):
                 out[-1] = ("li", joined([out[-1][1], say("allein geprüft, Grund: {why}", why=row.reason)]))
     for d in got.devs:
-        if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof"):
-            at = say("Schritt {n}", n=d.step) if d.step else None
+        if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof", "added") \
+                and (d.step is None or d.step in line):
+            at = say("Schritt {n}", n=line.place(d.step)) if d.step else None
             out.append(("li", joined([say("Abweichung: {what}", what=say(ds.DEVIATIONS[d.kind])), at, d.reason])))
     return out
 
@@ -235,8 +237,8 @@ def _answer_line(check: dict[str, Any], row: Any, good: Optional[bool], who: str
 def tested_on(got: Any, piece_id: int) -> date:
     """Der Prüftag eines Stücks: der letzte erledigte Schritt mit Prüfpunkten, sonst der letzte überhaupt."""
     facts = {f.id: f for f in got.facts}
-    done = [(bool(dc.of_step(got.steps[n - 1])), facts[f].created_at) for (p, n), f in got.prog.done.items()
-            if p == piece_id and f in facts and n <= len(got.steps)]
+    done = [(bool(dc.of_step(got.steps.get(n))), facts[f].created_at) for (p, n), f in got.prog.done.items()
+            if p == piece_id and f in facts]
     return clock.local_day(max(done)[1]) if done else clock.today()
 
 
@@ -362,7 +364,7 @@ def needs_conformity(got: Any, found: Piece) -> bool:
     content = dict(got.version.content or {}) if got.version is not None else {}
     if "conformity" in tpl.finish_papers(content):
         return True
-    for n, step in enumerate(got.steps, start=1):
+    for n, step in got.steps.items():
         fact = got.prog.done.get((found.id, n))
         for j, check in enumerate(dc.of_step(step)):
             want = check.get("paper_if")

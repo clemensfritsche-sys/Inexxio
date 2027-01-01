@@ -120,30 +120,29 @@ _OPEN = {"next": "ist noch dran", "later": "ist noch nicht gemacht", "wait": "wa
          "Person", "rework": "muss nachgearbeitet werden"}
 
 
-def open_step(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int]) -> Optional[str]:
+def open_step(line: ds.Line, prog: ds.Progress, unit: Optional[int]) -> Optional[str]:
     """Der erste Schritt, der an dieser Einheit nicht durch ist – als Satz, oder ``None``."""
-    for n in range(1, prog.steps + 1):
+    for n in line.numbers:
         state = prog.state.get((unit, n))
         if state in _OPEN:
-            what = str(steps[n - 1].get("what") or f"Schritt {n}")
-            return f"«{what}» {_OPEN[state]}."
+            return f"«{line.what(n)}» {_OPEN[state]}."
     return None
 
 
-def goes_away(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int]) -> bool:
+def goes_away(line: ds.Line, prog: ds.Progress, unit: Optional[int]) -> bool:
     """Ist an dieser Einheit gerade ein Schritt «Auswärts» dran? Dann ist der Weg dorthin die Arbeit selbst."""
-    n = next((n for n in range(1, prog.steps + 1) if prog.state.get((unit, n)) in _OPEN), None)
-    return n is not None and prog.state[(unit, n)] in ("next", "rework") and steps[n - 1].get("where") == "away"
+    n = next((n for n in line.numbers if prog.state.get((unit, n)) in _OPEN), None)
+    return n is not None and prog.state[(unit, n)] in ("next", "rework") and line.get(n).get("where") == "away"
 
 
 @gates.gate("T6", error=Conflict)
-def out_problem(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int], *,
+def out_problem(line: ds.Line, prog: ds.Progress, unit: Optional[int], *,
                 proof: Optional[str] = None, proposal: bool = False,
                 papers: Optional[str] = None) -> Optional[str]:
     """►►► **Tor T6 «hinaus»** (R43, R47, R48): nichts geht als gut hinaus, solange etwas offen ist – die erste offene
     Sache als Satz: ein Schritt (offen, wartet auf Prüfung oder Bestätigung, Nacharbeit), ein Befund ohne Nachweis
     (``proof``), ein Vorschlag einer neueren Fassung (``proposal``), ein Papier (``papers``). ``None``: es geht. ◄◄◄"""
-    step = open_step(steps, prog, unit)
+    step = open_step(line, prog, unit)
     if step:
         return gates.Problem(step, field="piece")
     if proof:
