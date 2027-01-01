@@ -204,6 +204,19 @@ def test_the_card_reads_like_the_step(db, staff, monkeypatch):  # noqa: F811
     assert len(lines) == 3 and not any(raw in said for raw in ("plus", "minus", "nominal", "true"))
 
 
+def test_the_card_says_how_much_of_what(db, staff, monkeypatch):  # noqa: F811
+    """Material mit Menge und Einheit, wie am Schritt; ein Betriebsmittel hat keine Menge."""
+    from app.domain import article as art
+    from app.services import articles
+    wire, torch = articles.create(db, staff, "Draht"), articles.create(db, staff, "Brenner")
+    articles.release(db, staff, wire, {**PART, "unit": "m"}, "Erste Fassung", None, art.Change())
+    articles.release(db, staff, torch, {**PART, "asset": True}, "Erste Fassung", None, art.Change())
+    order, _ = _order(db, staff, _three())
+    step = {**NEW, "uses": [{"article": wire.object_id, "quantity": "1.5"}, {"article": torch.object_id}]}
+    said = _card(db, staff, order, f"/api/v1/erp/orders/{order.object_id}/steps", {"after": 0, "step": step, "reason": "Riss"}, monkeypatch)["step"]
+    assert "Draht, Menge: 1.5 m | " in said and said.count("Menge") == 1
+
+
 # ─── Der Kalender ───────────────────────────────────────────────────────────────────────────────────
 
 def test_the_first_waiting_step_is_the_first_on_the_line(db, staff):  # noqa: F811

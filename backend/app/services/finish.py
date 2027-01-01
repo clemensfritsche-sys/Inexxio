@@ -253,6 +253,19 @@ def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target:
     return None if why and seen.piece.id in bought(db, [seen.piece.id], order.party_object_id) else why
 
 
+def barred(db: Session, order: Order, rows: list[Piece]) -> Optional[str]:
+    """►► **Darf eines dieser Stücke das Haus nicht verlassen?** ◄◄ – der Satz des Tors: gesperrt, auch ein Teil darin (T5), oder seine
+    Fassung ist es (T10). Ohne Schritte und Papiere (``good_problem``)."""
+    from . import going_out
+    marks, looks = pieces.facts_of(db, rows), going_out.look(db, rows, order.party_object_id, order=order)
+    for p in rows:
+        why = (gates.check("T5", objects.obj_nr(p.object_id), marks[p.id].facts.mark == "blocked") or looks[p.id].never
+               or gates.check("T10", *version_args(db, p)))
+        if why:
+            return why
+    return None
+
+
 @dataclass(frozen=True)
 class Unit:
     """Ein Stück am Schluss, wie es jetzt dasteht."""

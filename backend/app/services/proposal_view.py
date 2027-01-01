@@ -232,6 +232,21 @@ def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:
                  after=(found[0] or "ohne Namen") if found else "nicht mehr da")
 
 
+def _with_units(db: Session, body: Any) -> Any:
+    """Das Material eines Schritts mit seiner Einheit («1.5 m», ``uses.kinds``) – nur für die Anzeige."""
+    step = hg.unpacked(body["step"]) if isinstance(body, dict) and "step" in body else None
+    used = step.get("uses") if isinstance(step, dict) else None
+    if not isinstance(used, list) or not all(isinstance(u, dict) for u in used):
+        return body
+    from . import uses
+    kinds = uses.kinds(db, {u["article"] for u in used if isinstance(u.get("article"), int)})
+
+    def much(u: dict[str, Any]) -> dict[str, Any]:
+        kind = kinds.get(u["article"]) if isinstance(u.get("article"), int) else None
+        return {**u, "quantity": f"{u['quantity']} {kind.unit}".strip()} if kind and u.get("quantity") else u
+    return {**body, "step": {**step, "uses": [much(u) for u in used]}}
+
+
 def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None, *,
          fresh: bool = True) -> list[HandgriffOut]:
     """►► **Die Karten** – Name des Datensatzes, Quelle, Zustand, jeder Wert; ``viewer`` = wer
@@ -264,5 +279,5 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
             values=[file if v.field == "file" and (file := _file_name(db, h))
                     else v.model_copy(update={"after": _step_name(db, h, v.after)}) if v.field in ("path.n", "after", "step") else v
-                    for v in _values(h, op, body, now.get(h.id), names)], mail=_mail(h, body, names)))
+                    for v in _values(h, op, _with_units(db, body), now.get(h.id), names)], mail=_mail(h, body, names)))
     return out

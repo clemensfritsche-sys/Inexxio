@@ -356,6 +356,192 @@ def test_two_pieces_one_gone_by_hand_the_other_keeps_its_task(db, staff, open_sh
     assert _keys(db, order) == ["finish"] and not shipping.view(db, order).applies
 
 
+def _told(db, staff, shop_, *, checks=None, **kw):
+    """Abholung, der Schritt dazu ist gemacht, und der Kunde hat «bereit» erhalten."""
+    found, _, made = _stock(db, staff)
+    note, order = _bought(db, shop_, found, pickup=True, **kw)
+    n = _step(db, staff, order, **({"checks": checks} if checks else {}))
+    (piece,) = pieces.of_order(db, order)
+    steps.done(db, staff, order, n, piece.object_id, scanned=True, answers=[AnswerIn(point=0, values=[True])] if checks else [])
+    shipping.ready(db, staff, order)
+    assert _state(db, note, order) == ("ready", [])
+    return note, order, n, piece, found, made
+
+
+def _state(db, note, order):
+    return web_orders.state_of(db, note, order), _keys(db, order)
+
+
+def _last_fact(db, order):
+    return max(f.id for f in steps.load(db, order).facts)
+
+
+def test_a_step_undone_after_ready_makes_it_untrue_until_told_anew(db, staff, open_shop, mails):
+    """Bug-Form: nur ein NEUER Schritt zählte; ein zurückgenommener liess «Liegt bereit» stehen. Auch nach dem Erledigen gilt die alte
+    Meldung nicht wieder: dem Kunden wurde gesagt, dass es dauert."""
+    note, order, n, piece, _, _ = _told(db, staff, open_shop)
+    steps.undo(db, staff, order, _last_fact(db, order), "Grat vergessen")
+    assert _state(db, note, order) == ("ordered", ["step"]) and shipping.view(db, order).told == shipping.TOLD
+    steps.done(db, staff, order, n, piece.object_id, scanned=True)
+    assert _state(db, note, order) == ("ordered", ["ship"]) and shipping.view(db, order).told is None
+    sent = len(mails)
+    shipping.ready(db, staff, order)
+    assert _state(db, note, order) == ("ready", []) and len(mails) == sent + 1
+
+
+@pytest.mark.parametrize("good", [True, False])
+def test_a_corrected_answer_after_ready_counts_only_if_it_turns_bad(db, staff, open_shop, good):
+    checks = [{"ask": "Kante gut?", "form": "yesno", "expect": True, "by": "doer", "if_bad": "rework", "rework_max": 2}]
+    note, order, n, piece, _, _ = _told(db, staff, open_shop, checks=checks)
+    (answer,) = steps.load(db, order).answers
+    checking.correct(db, staff, order, answer.id, AnswerIn(point=0, values=[good]), "Vertippt")
+    if good:
+        assert _state(db, note, order) == ("ready", [])
+        return
+    assert _state(db, note, order) == ("ordered", ["step"]) and shipping.view(db, order).told == shipping.TOLD
+    last = steps.load(db, order).answers[-1]                                    # und zurück, ohne den Schritt neu zu machen
+    with db.begin_nested() as sp:
+        checking.correct(db, staff, order, last.id, AnswerIn(point=0, values=[True]), "War doch gut")
+        assert _state(db, note, order) == ("ordered", ["ship"])
+        sp.rollback()
+    steps.done(db, staff, order, n, piece.object_id, scanned=True, answers=[AnswerIn(point=0, values=[True])])
+    assert _state(db, note, order) == ("ordered", ["ship"])
+
+
+def test_the_answer_to_the_money_question_keeps_ready(db, staff, open_shop):
+    """«Verrechnen?» ist Geld, kein Schritt."""
+    from app.models import OrderDeviation
+    note, order, _, _, _, _ = _told(db, staff, open_shop)
+    added = db.query(OrderDeviation).filter_by(order_id=order.id, kind="added").one()
+    line = beleg.lines_of(db, beleg.voucher_of(db, order))[0]
+    db.add(OrderDeviation(order_id=order.id, kind="bill", step=added.step, refers_id=added.id, voucher_line_id=line.id))
+    db.flush()
+    assert _state(db, note, order) == ("ready", [])
+
+
+def test_what_changed_hands_after_ready(db, staff, open_shop):
+    """Ein Schritt dazu, während kein Stück da ist, stösst «bereit» um; ein anderes Stück, das früher einmal gesperrt war, nicht."""
+    found, _, made = _stock(db, staff)
+    note, order = _bought(db, open_shop, found, pickup=True)
+    (piece,) = pieces.of_order(db, order)
+    shipping.ready(db, staff, order)
+    other = next(p for p in made if p.id != piece.id)
+    pieces.let_go(db, staff, order, piece)
+    pieces.block(db, staff, piece, "Riss")                                      # es gehört nicht mehr dazu
+    pieces.grip(db, staff, order, other)
+    assert _state(db, note, order) == ("ready", [])
+    pieces.let_go(db, staff, order, other)
+    _step(db, staff, order)
+    assert _state(db, note, order)[0] == "ordered"
+
+
+def test_another_piece_after_ready_still_needs_the_added_step(db, staff, open_shop):
+    note, order, _, piece, _, made = _told(db, staff, open_shop)
+    pieces.let_go(db, staff, order, piece)
+    pieces.grip(db, staff, order, next(p for p in made if p.id != piece.id))
+    assert _state(db, note, order) == ("ordered", ["step"])
+
+
+def test_a_blocked_part_inside_is_not_ready(db, staff, open_shop, mails):
+    """T5 gilt auch für ein Teil, das darin verbaut ist."""
+    from app.schemas.step import UseIn
+    from app.services import orders
+    from tests.test_geld import make_order
+    from tests.test_linie_stueck import _article, _flow
+    hook = _article(db, staff, "Haken")
+    part, = pieces.receive(db, staff, hook, pieces.Incoming(origin="found", reason="Bestand"))
+    found, _, _ = _stock(db, staff, count=2)
+    job = make_order(db, staff, content=_flow(womit=[{"article": hook.object_id, "quantity": "1"}], n=1))
+    made, = orders.make(db, staff, job, found.object_id, 1)
+    steps.done(db, staff, job, 1, made.object_id, scanned=True, used=[UseIn(use=0, pieces=[part.object_id], scanned=True)])
+    finish.finish(db, staff, job, made.object_id, "stock", scanned=True)
+    note, order = _bought(db, open_shop, found, pickup=True)
+    (held,) = pieces.of_order(db, order)
+    if held.id != made.id:
+        pieces.let_go(db, staff, order, held)
+        pieces.grip(db, staff, order, made)
+    shipping.ready(db, staff, order)
+    pieces.block(db, staff, part, "Riss")
+    sent = len(mails)
+    assert _state(db, note, order) == ("ordered", ["ship"])
+    with pytest.raises(Conflict, match="gesperrt"):
+        shipping.ready(db, staff, order)
+    assert len(mails) == sent
+
+
+def test_an_old_message_without_its_moment_still_counts(db, staff, open_shop):
+    """Meldungen von früher tragen den Augenblick nicht: dann gilt der des Ereignisses."""
+    found, _, _ = _stock(db, staff)
+    note, order = _bought(db, open_shop, found, pickup=True)
+    shipping.log.event(db, shipping.READY, order.object_id, {})
+    assert _state(db, note, order) == ("ready", [])
+
+
+@pytest.mark.parametrize("step", [True, False])
+def test_blocked_after_ready_is_no_longer_ready(db, staff, open_shop, mails, step):
+    """T5: gesperrt, nachdem der Kunde «bereit» erhielt – wieder eine Aufgabe, auch ohne Schritt dazu; entsperrt gilt die alte Meldung
+    nicht wieder."""
+    if step:
+        note, order, _, piece, _, _ = _told(db, staff, open_shop)
+    else:
+        found, _, _ = _stock(db, staff)
+        note, order = _bought(db, open_shop, found, pickup=True)
+        (piece,) = pieces.of_order(db, order)
+        shipping.ready(db, staff, order)
+    pieces.block(db, staff, piece, "Riss")
+    assert _state(db, note, order) == ("ordered", ["ship"])
+    sent = len(mails)
+    with pytest.raises(Conflict, match="gesperrt"):
+        shipping.ready(db, staff, order)
+    assert len(mails) == sent
+    pieces.unblock(db, staff, piece, "Doch gut")
+    assert _state(db, note, order) == ("ordered", ["ship"])
+    shipping.ready(db, staff, order)
+    assert _state(db, note, order) == ("ready", [])
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_ready_never_for_a_blocked_version(db, staff, open_shop, mails, before):
+    """T10: die Fassung ist gesperrt – vor der Meldung wird sie abgewiesen, danach gilt sie nicht mehr."""
+    found, _, _ = _stock(db, staff)
+    note, order = _bought(db, open_shop, found, pickup=True)
+    if not before:
+        shipping.ready(db, staff, order)
+    articles.release(db, staff, found, {**PART, "spec": ["Rinne 2"]}, "Zweite", None, art.Change(interchangeable="yes", previous="blocked"))
+    sent = len(mails)
+    assert _state(db, note, order) == ("ordered", ["ship"])
+    with pytest.raises(Conflict, match="gesperrt"):
+        shipping.ready(db, staff, order)
+    assert len(mails) == sent
+
+
+@pytest.mark.parametrize("pickup", [True, False])
+def test_one_gone_by_hand_the_button_says_what_is_true(db, staff, open_shop, pickup):
+    """Bug-Form: «Dieser Auftrag wird nicht abgeholt.» an einer Abholung, aus der ein Teil schon weg ist."""
+    found, _, _ = _stock(db, staff)
+    _, order = _bought(db, open_shop, found, count=2, pickup=pickup)
+    a, b = pieces.of_order(db, order)
+    finish.finish(db, staff, order, a.object_id, "customer", scanned=True)
+
+    def press():
+        if pickup:
+            shipping.ready(db, staff, order)
+        else:
+            shipping.ship(db, staff, order, [shipping.Scan(b.object_id)], expected="0")
+    with pytest.raises(Conflict, match="schon beim Kunden.*einzeln"):
+        press()
+    finish.finish(db, staff, order, b.object_id, "customer", scanned=True)
+    with pytest.raises(Conflict, match="nichts .mehr."):
+        press()
+
+
+def test_what_is_shipped_is_not_picked_up(db, staff, open_shop):
+    found, _, _ = _stock(db, staff)
+    _, order = _bought(db, open_shop, found)
+    with pytest.raises(Conflict, match="nicht abgeholt"):
+        shipping.ready(db, staff, order)
+
+
 def test_short_and_a_step_the_office_still_hears_of_it(db, staff, open_shop):
     found, _, _ = _stock(db, staff)
     _, order = _bought(db, open_shop, found)

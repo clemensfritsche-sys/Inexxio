@@ -33,6 +33,8 @@ Vergleichen («davor», «danach») benutzt. Ein eingefügter Schritt hätte jed
   Schloss (`offers.called_off`).
 - Website: mit einem Schritt dazu gab es «Versendet» nie mehr und nach ihm gar keine Aufgabe. Jetzt kommt der Schritt zuerst, danach derselbe
   Weg mit Aufgabe, Abholung und Mail. «Bereit» gilt nicht mehr, wenn danach ein Schritt dazukam; es wird neu gemeldet.
+  Dasselbe gilt für einen zurückgenommenen Schritt, eine auf «nicht gut» berichtigte Antwort und ein gesperrtes Stück: gezählt wird, was nach
+  dem Augenblick der Meldung geschah, statt einer Liste der Schritte im Ereignis.
 - Ein älteres Prüfprotokoll galt nach «nicht nötig» wieder. Jetzt gilt es nur noch für Stücke, die vorher abgeschlossen waren.
 - «Verrechnen?» fragte auch für einen Schritt, den niemand macht. Und sagte die Kundschaft Ja, bevor jemand antwortete, stand nirgends, dass es
   nicht in der Offerte steht.

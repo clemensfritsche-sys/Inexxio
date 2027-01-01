@@ -11,8 +11,9 @@ nichts.
   hat, versendet trotzdem; die Rechnung bleibt die Aufgabe des Büros. Fordert sie noch Geld, gibt es diesen Knopf nicht.
 - **Abholen**: zuerst «Bereit zum Abholen» (``ready``, nur eine Mail), bei der Übergabe dasselbe ``ship`` ohne Mail.
 - **Ein «Schritt dazu, nur hier»** (R86) kommt vor dem Paket: solange er offen ist, geht nichts hinaus und niemand hört «bereit»;
-  seine Aufgabe ist der Schritt (``open_work``). Danach ist es wieder derselbe Weg. Hat der Kunde «bereit» schon erhalten, gilt es
-  nicht mehr (``told_ready``), und am Auftrag steht, dass ihm jemand Bescheid geben soll.
+  seine Aufgabe ist der Schritt (``open_work``). Danach ist es wieder derselbe Weg. Hat der Kunde «bereit» schon erhalten und
+  wird danach etwas wieder offen oder gesperrt, gilt es nicht mehr (``told_ready``); solange der Schritt offen ist, steht am Auftrag, dass
+  ihm jemand Bescheid geben soll.
 - Die Sendungsnummer steht im Verlauf (``order.shipped``) und in der Mail, nirgends sonst.
 """
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 from urllib.parse import quote
@@ -27,11 +29,10 @@ from urllib.parse import quote
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, locks
 from ..domain import currency as cur
 from ..domain import competences, gates, money, policy, tongue
 from ..domain import finish as dfin
-from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
@@ -154,16 +155,32 @@ def last_event(db: Session, name: str, order: Order) -> Optional[Any]:
                       {"n": name, "o": order.object_id}).first()
 
 
-def _added(db: Session, order: Order) -> list[int]:
-    """Die Schritte, die an diesem Auftrag dazukamen (sie bleiben – auch «nicht nötig»)."""
-    return [n for n in steps.load(db, order).steps.numbers if n >= ds.ADDED]
+#: Was «bereit» umstösst, jede Tatsache nach ``:since``: etwas an einem Schritt (zurückgenommen, neu gemacht), eine Antwort, die nicht gut ist,
+#: ein Schritt dazu, ein gesperrtes Stück. «Verrechnen?» ist Geld und gehört nicht dazu.
+_REOPENED = text("""
+    SELECT EXISTS (SELECT 1 FROM step_facts WHERE order_id = :o AND created_at > :since)
+        OR EXISTS (SELECT 1 FROM check_answers WHERE order_id = :o AND good IS FALSE AND created_at > :since)
+        OR EXISTS (SELECT 1 FROM order_deviations WHERE order_id = :o AND kind = 'added' AND created_at > :since)
+        OR EXISTS (SELECT 1 FROM piece_marks m JOIN order_pieces p ON p.piece_id = m.piece_id AND p.order_id = :o
+                   WHERE m.kind = 'blocked' AND m.created_at > :since AND (p.released_at IS NULL OR p.released_at > m.created_at))""")
 
 
 def told_ready(db: Session, order: Order) -> bool:
-    """►► **Weiss der Kunde, dass es bereitliegt – und stimmt es noch?** ◄◄ Kam danach ein Schritt dazu, gilt es nicht mehr, bis es jemand neu
-    meldet."""
+    """►► **Weiss der Kunde, dass es bereitliegt – und stimmt es noch?** ◄◄ Wurde seit der Meldung etwas wieder offen oder gesperrt, gilt sie
+    nicht mehr, bis es jemand neu meldet – auch wenn es wieder erledigt ist."""
     said = last_event(db, READY, order)
-    return said is not None and set(_added(db, order)) <= set((said.payload or {}).get("added") or [])
+    if said is None:
+        return False
+    since = datetime.fromisoformat(seen[0]) if (seen := (said.payload or {}).get("since")) else said.at
+    return (not db.execute(_REOPENED, {"o": order.id, "since": since}).scalar()
+            and open_work(db, order) is None and finish.barred(db, order, pieces.of_order(db, order)) is None)
+
+
+def _none_left(db: Session, order: Order, what: str) -> Conflict:
+    """Warum es den Knopf nicht (mehr) gibt: ein Teil ging schon einzeln hinaus, oder es ist nichts mehr da."""
+    part = finish.went_out(db, order) and pieces.of_order(db, order)
+    return Conflict("Ein Teil ist schon beim Kunden. Bitte schliessen Sie den Rest einzeln ab." if part
+                    else f"An diesem Auftrag gibt es nichts (mehr) {what}.", code="shipping")
 
 
 def view(db: Session, order: Order) -> View:
@@ -241,7 +258,7 @@ def ship(db: Session, actor: UserProfile, order: Order, scans: list[Scan], *, tr
     voucher = beleg.voucher_of(db, order)
     rows = beleg.lines_of(db, voucher)
     if voucher is None or not _applies(db, order, voucher, rows):
-        raise Conflict("An diesem Auftrag gibt es nichts (mehr) zu versenden.", code="shipping")
+        raise _none_left(db, order, "zu versenden")
     why = problem(db, order, voucher, rows)
     if why:
         raise Conflict(why, code="shipping")
@@ -269,18 +286,25 @@ def ship(db: Session, actor: UserProfile, order: Order, scans: list[Scan], *, tr
 
 
 def ready(db: Session, actor: UserProfile, order: Order) -> None:
-    """**«Bereit zum Abholen»** – der Kunde erfährt es, genau einmal; noch einmal nur, wenn danach ein Schritt dazukam."""
+    """**«Bereit zum Abholen»** – der Kunde erfährt es, genau einmal; noch einmal nur, wenn die Meldung nicht mehr gilt (``told_ready``).
+    Was das Haus nicht verlassen darf (T5, T10), liegt nicht bereit."""
     beleg.lock(db, order)
-    got = view(db, order)
-    if not got.applies or not got.pickup:
+    locks.xact(db, locks.STEP, order.object_id)
+    if not _is_pickup(db, order):
         raise Conflict("Dieser Auftrag wird nicht abgeholt.", code="shipping")
+    got = view(db, order)
+    if not got.applies:
+        raise _none_left(db, order, "bereitzulegen")
     if got.problem:
         raise Conflict(got.problem, code="shipping")
     if any(len(w.gripped) < w.count for w in got.wanted):
         raise Conflict("Es liegt noch nicht jedes Stück bereit.", code="shipping")
+    if barred := finish.barred(db, order, [p for w in got.wanted for p in w.gripped]):
+        raise Conflict(barred, code="shipping")
     if got.ready:
         raise Conflict("Der Kunde weiss es schon.", code="shipping")
-    log.event(db, READY, order.object_id, {"added": _added(db, order)})
+    # Der Augenblick nach der Sperre, nicht der Anfang der Anfrage (``log.at``); als Liste, damit ihn der Verlauf nicht als Wert zeigt.
+    log.event(db, READY, order.object_id, {"since": [clock.utcnow().isoformat()]})
     _tell(db, actor, order, beleg.voucher_of(db, order), [], kind="ready")
 
 
