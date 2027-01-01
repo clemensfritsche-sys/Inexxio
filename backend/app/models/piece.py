@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import UniqueConstraint, text, BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -84,7 +85,7 @@ class PieceMove(Base, TimestampMixin):
 class PieceMark(Base, TimestampMixin):
     __tablename__ = "piece_marks"
     __table_args__ = (
-        CheckConstraint("kind IN ('blocked', 'released', 'scrapped', 'void', 'restored')", name="ck_piece_marks_kind"),
+        CheckConstraint("kind IN ('blocked', 'released', 'scrapped', 'void', 'restored', 'cleared')", name="ck_piece_marks_kind"),
         CheckConstraint("length(btrim(reason)) > 0", name="ck_piece_marks_reason"),
         Index("ix_piece_marks_piece", "piece_id", "id"),
     )
@@ -93,6 +94,37 @@ class PieceMark(Base, TimestampMixin):
     piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Mit welcher Marke zusammen gesperrt (eine Dose und was davon abgeteilt ist): EINE Sperre, ein Rückruf. Leer = allein.
+    #: An «released»: die Sperre ist für einen Auftrag gelöst (gegriffen), nicht aufgehoben (``pieces.standing``).
+    with_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("piece_marks.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class RecallNote(Base, TimestampMixin):
+    """►► **«Kunde informiert»** (Migration 301, U137) – zu welcher Sperre (``mark_id``: die erste Marke am Stück; oder die Fassung
+    eines Artikels), welcher Kunde und was er davon hatte (``things``: Nummern der Stücke, bei Material vor Ort des Auftrags).
+    Zurücknehmen ist eine neue Zeile (``undoes_id``). append-only. ◄◄"""
+
+    __tablename__ = "recall_notes"
+    __table_args__ = (
+        CheckConstraint("(mark_id IS NULL) = (article_object_id IS NOT NULL AND version_n IS NOT NULL)", name="ck_recall_notes_block"),
+        CheckConstraint("(undoes_id IS NULL AND how IN ('phone', 'mail', 'site')) OR (undoes_id IS NOT NULL AND how IS NULL)",
+                        name="ck_recall_notes_how"),
+        Index("ix_recall_notes_mark", "mark_id"),
+        Index("ix_recall_notes_article", "article_object_id", "version_n"),
+        Index("uq_recall_notes_undoes", "undoes_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    mark_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("piece_marks.id", ondelete="RESTRICT"))
+    article_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    version_n: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Die Firma, sonst die Person.
+    customer_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    things: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    how: Mapped[Optional[str]] = mapped_column(String(10))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    undoes_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("recall_notes.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

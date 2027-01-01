@@ -271,6 +271,7 @@ class Check:
     stale: list[int]               # Unterlagen, die beim neuen 3D-Modell «gilt weiter» brauchen
     problem: Optional[str]
     problem_field: Optional[str]
+    recall: Optional[str] = None   # was die Sperre der bisherigen Fassung zurückruft
 
 
 def replaced_problem(db: Session, found: Article) -> Optional[str]:
@@ -305,7 +306,9 @@ def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason
         why, field = (str(found_why), found_why.field) if found_why else (None, None)
     if why is None and ch is not None and not art.needs_new_number(change):
         field, why = use_up_order_problem(db, change) or (None, None)
-    return Check(gaps=gaps, diff=art.diff(art.spec_of(before) if before else None, clean),
+    from . import recall
+    called = recall.would(db, found.object_id) if asks and change.previous == "blocked" and not art.needs_new_number(change) else None
+    return Check(recall=called, gaps=gaps, diff=art.diff(art.spec_of(before) if before else None, clean),
                  asks_change=asks, new_number=asks and art.needs_new_number(change),
                  needs_second=bool(second), stale=art.stale(clean, before), problem=why, problem_field=field)
 

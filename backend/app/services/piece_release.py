@@ -26,6 +26,8 @@ from . import objects, people, tasks, versions
 
 KEY = "piece-release:{piece}"
 PART = "sperre"
+#: Wer einen Rückruf beendet (``policy.RULES``) – hier und bei «Rückruf aufheben».
+LIFT = "recall.clear"
 
 
 @dataclass(frozen=True)
@@ -45,10 +47,10 @@ def safety(db: Session, found: Piece) -> bool:
     return bool(v is not None and (v.content or {}).get("safety"))
 
 
-def hold(db: Session, found: Piece) -> Optional[Hold]:
-    """Die geltende Sperre des Stücks – ``None``: es ist nicht gesperrt."""
+def hold(db: Session, found: Piece, mark: Optional[PieceMark] = None) -> Optional[Hold]:
+    """Die geltende Sperre des Stücks – ``None``: es ist nicht gesperrt. ``mark``: eine, die nur noch für den Rückruf gilt."""
     from . import pieces
-    mark = pieces.mark_of(db, found)
+    mark = mark or pieces.mark_of(db, found)
     if mark is None or mark.kind != "blocked":
         return None
     by = {mark.created_by} - {None}
@@ -91,6 +93,28 @@ def require(db: Session, actor: UserProfile, found: Piece, field: str) -> None:
     dp.assert_release(problem(db, actor, found), field)
 
 
+def recalls(db: Session, found: Piece, held: Optional[Hold]) -> bool:
+    """Beendete das Aufheben einen offenen Rückruf?"""
+    from . import recall
+    return held is not None and recall.waits(db, found, held.mark.with_id or held.mark.id)
+
+
+def lift_problem(db: Session, actor: UserProfile, found: Piece, held: Optional[Hold] = None) -> Optional[str]:
+    """►► **Warum ``actor`` diese Sperre nicht AUFHEBT** ◄◄ – ``problem`` und dazu: ist noch jemand zu informieren, beendet es den Rückruf,
+    und das macht das Büro (R85). Greifen fragt nur ``problem``: es beendet nichts."""
+    held = held or hold(db, found)
+    if (why := policy.problem(actor, LIFT)) and recalls(db, found, held):
+        return why
+    return problem(db, actor, found, held)
+
+
+def require_lift(db: Session, actor: UserProfile, found: Piece, field: str) -> None:
+    """Zweite Form von ``lift_problem`` – weist ab."""
+    if not policy.may(actor, LIFT) and recalls(db, found, hold(db, found)):
+        policy.require(actor, LIFT)
+    require(db, actor, found, field)
+
+
 def gone(db: Session, found: Piece, held: Optional[Hold]) -> bool:
     """►► **Gilt der Befund hinter der Sperre nicht mehr?** – berichtigt oder zurückgenommen, die Sperre steht noch. ◄◄"""
     if held is None or held.order is None:
@@ -102,12 +126,16 @@ def gone(db: Session, found: Piece, held: Optional[Hold]) -> bool:
 
 
 def waits(db: Session, found: Piece) -> Optional[str]:
-    """►► **Wartet das Stück nur noch auf die zweite Person?** – der Satz dazu, sonst ``None``. ◄◄ Dieselbe Bedingung
+    """►► **Wartet das Stück nur noch auf die zweite Person, oder aufs Büro?** – der Satz dazu, sonst ``None``. ◄◄ Dieselbe Bedingung
     wie die Aufgabe: solange gilt am Auftrag die Sperre als das Nächste, nicht «Abschliessen»."""
-    held = hold(db, found) if safety(db, found) else None
+    held = hold(db, found)
     if not gone(db, found, held):
         return None
-    return f"{note(db, found, held)}. Die Sperre hebt eine zweite Person auf, am Stück {objects.obj_nr(found.object_id)}."
+    second, office = safety(db, found), recalls(db, found, held)
+    if not second and not office:
+        return None
+    who = "eine zweite Person" if second else f"«{comp.BUERO}»"
+    return f"{note(db, found, held)}. Die Sperre hebt {who} auf, am Stück {objects.obj_nr(found.object_id)}."
 
 
 def note(db: Session, found: Piece, held: Optional[Hold]) -> Optional[str]:
@@ -126,8 +154,8 @@ def note(db: Session, found: Piece, held: Optional[Hold]) -> Optional[str]:
 
 
 def _tasks(db: Session, staff: list, now: Any) -> list[tasks.Task]:
-    """►► **«Sperre»** – je sicherheitsrelevantem Stück, dessen Befund nicht mehr gilt, EINE Aufgabe für die zweite
-    Person. ◄◄ Nur Sperren einer Prüfung: eine von Hand ist eine Entscheidung, keine offene Arbeit."""
+    """►► **«Sperre»** – je Stück, dessen Befund nicht mehr gilt, EINE Aufgabe für die zweite Person (sicherheitsrelevant) oder das Büro
+    (Rückruf offen). ◄◄ Nur Sperren einer Prüfung: eine von Hand ist eine Entscheidung, keine offene Arbeit."""
     from . import pieces
     ids = [r[0] for r in db.execute(text(
         f"SELECT piece_id FROM (SELECT DISTINCT ON (piece_id) piece_id, kind, reason FROM {pieces.MARKED} k "
@@ -137,9 +165,10 @@ def _tasks(db: Session, staff: list, now: Any) -> list[tasks.Task]:
         if waits(db, found) is None:
             continue
         held = hold(db, found)
-        never = db.query(UserProfile.object_id).filter(UserProfile.id.in_(held.involved)).all() if held.involved else []
+        second, office = safety(db, found), recalls(db, found, held)
+        never = db.query(UserProfile.object_id).filter(UserProfile.id.in_(held.involved)).all() if held.involved and second else []
         out.append(tasks.Task(key=KEY.format(piece=found.object_id), object_id=found.object_id, part=PART,
-                              competence=held.skills or None, since=held.mark.created_at, second=True,
+                              competence=comp.BUERO if office else held.skills or None, since=held.mark.created_at, second=second,
                               not_for=tuple(r[0] for r in never)))
     return out
 

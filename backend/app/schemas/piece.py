@@ -94,6 +94,12 @@ class ReasonIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500, description="Der Grund (Pflicht).")
 
 
+class BlockIn(ReasonIn):
+    also: list[int] = Field([], max_length=500, description=(
+        f"{_NR}n weiterer Stücke, die mit demselben Grund gesperrt werden: was von diesem abgeteilt wurde oder aus demselben Los ist "
+        "(`related` am Stück). Leer = nur dieses."))
+
+
 class LetGoIn(BaseModel):
     """Ein Stück aus dem Auftrag nehmen: falsch gegriffen, oder zu viel angelegt («gab es nie»)."""
     reason: Optional[str] = Field(None, max_length=500, description=(
@@ -162,6 +168,15 @@ class LinkOut(BaseModel):
     at: datetime
 
 
+class RelatedOut(BaseModel):
+    """Ein Stück, das beim Sperren zur Wahl steht: davon abgeteilt oder aus demselben Los."""
+    object_id: int = Field(description=f"{_NR} des Stücks.")
+    content: Decimal
+    unit: str
+    place: Optional[NamedRef] = Field(None, description="Wo es ist: der äusserste Halter, beim Kunden seine Firma; ist es ganz verbaut, worin.")
+    outside: bool = Field(description="Ist es nicht bei uns?")
+
+
 class PieceOut(PieceRow):
     """Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12)."""
     name: str
@@ -195,9 +210,11 @@ class PieceOut(PieceRow):
     bill: Optional[NamedRef] = Field(None, description=(
         "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
     may_block: bool = False
+    related: list[RelatedOut] = Field([], description="Was beim Sperren mitgesperrt werden kann (`also`); nichts davon von selbst.")
     may_unblock: bool = False
     unblock_problem: Optional[str] = Field(None, description=(
-        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
+        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant (das macht die zweite Person, der Satz nennt sie), oder noch nicht jeder ist "
+        "informiert (das macht das Büro)."))
     release_note: Optional[str] = Field(None, description=(
         "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
     may_return: bool = Field(False, description="Verkauft und geliefert – es lässt sich zurücknehmen.")

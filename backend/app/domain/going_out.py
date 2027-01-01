@@ -31,11 +31,12 @@ class Work:
 
 @dataclass(frozen=True)
 class Stay:
-    """Eine Zeit ausserhalb: von, bis (``None``: noch dort), bei wem (die Firma, sonst die Person)."""
+    """Eine Zeit ausserhalb: von, bis (``None``: noch dort), bei wem (die Firma, sonst die Person), der Grund beim Hingeben."""
 
     start: datetime
     end: Optional[datetime]
     who: int
+    reason: Optional[str] = None
 
 
 @dataclass(frozen=True)

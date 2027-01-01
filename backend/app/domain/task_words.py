@@ -75,6 +75,7 @@ WORDS: dict[str, tuple[str, Optional[str]]] = {
     "ship-short": ("Stück fehlt: Kunden anrufen", None),
     "proof": ("Nachweis bestätigen", "Nachweise bestätigen"),
     "piece-release": ("Stück freigeben", "Stücke freigeben"),
+    "recall": ("Rückruf", "Rückrufe"),
     "conformity": ("Unterschreiben", None),
     "template-confirm": ("Fassung bestätigen", "Fassungen bestätigen"),
     "article-stock": ("Nachbestellen", None),

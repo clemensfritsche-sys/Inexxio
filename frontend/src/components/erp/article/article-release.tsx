@@ -28,7 +28,7 @@ const INTERCHANGE_TIP: Record<keyof typeof ARTICLE_WORDS.interchange, string> = 
 const PREVIOUS_TIP: Record<keyof typeof ARTICLE_WORDS.previous, string> = {
   use_up: 'Die alte Fassung wird aufgebraucht, bis kein Stück mehr da ist – auf Wunsch spätestens bis zu einem Tag '
     + 'oder bis ein laufender Auftrag fertig ist.',
-  blocked: 'Die alte Fassung ist ab sofort gesperrt.',
+  blocked: 'Die alte Fassung ist ab sofort gesperrt, und wer etwas davon hat, wird zurückgerufen.',
 };
 
 /** **Einen laufenden Auftrag finden** – über Nummer oder Titel, dieselbe Suche wie jede Referenz. */
@@ -40,10 +40,12 @@ function findOrder(q: string) {
 /** ►► **Die Frage R20** – ab der zweiten Fassung: «Passt das neue Teil überall, wo das alte hinging?» ohne
  *  Vorbelegung (im Zweifel Nein); bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen, auf Wunsch spätestens
  *  bis … · gesperrt). ◄◄ */
-function ChangeQuestion({ change, set, at, papers }: {
+function ChangeQuestion({ change, set, at, papers, recall }: {
   change: ChangeForm; set: (c: ChangeForm) => void; at: (field: string) => string | null;
   /** Nur die Unterlagen sind anders – das Teil bleibt dasselbe. */
   papers: boolean;
+  /** Was die Sperre der bisherigen Fassung zurückruft (Server). */
+  recall?: string | null;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -69,6 +71,9 @@ function ChangeQuestion({ change, set, at, papers }: {
             options={(Object.keys(ARTICLE_WORDS.previous) as (keyof typeof ARTICLE_WORDS.previous)[])
               .map((k) => ({ value: k, label: ARTICLE_WORDS.previous[k], tip: PREVIOUS_TIP[k] }))} />
           {at('previous') && <ErrorText msg={at('previous')!} />}
+          {change.previous === 'blocked' && recall && (
+            <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--fg-1)' }}><b style={{ fontWeight: 600 }}>{recall}</b> Sie werden zurückgerufen, sobald die neue gilt.</p>
+          )}
           {change.previous === 'use_up' && (
             <div style={{ maxWidth: 220, marginTop: 12 }}>
               <DayField name="use_up_until" label="Spätestens bis (freiwillig)" value={change.until}
@@ -189,7 +194,7 @@ export function ArticleRelease({ article, form, name, change, draft, at, onChang
       <ProposalLeft items={draft.left} />
       {c && <Diff check={c} />}
       {asks && c && <StillValid stale={c.stale ?? []} files={form.files} change={change} set={onChange} error={at('kept')} />}
-      {asks && <ChangeQuestion change={change} set={onChange} at={at} papers={!!c && onlyPapers(c.diff)} />}
+      {asks && <ChangeQuestion change={change} set={onChange} at={at} papers={!!c && onlyPapers(c.diff)} recall={c?.recall} />}
       {c && <Consequence check={c} />}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000} required
         placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'} />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, Banknote, BookOpen, CalendarDays, Clock, Coins, FileText, Landmark, ListTodo, Mail, Receipt, Scale, ShieldQuestion, Sparkles, Truck, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, Banknote, BookOpen, CalendarDays, Clock, Coins, FileText, Landmark, ListTodo, Mail, Megaphone, Receipt, Scale, ShieldQuestion, Sparkles, Truck, type LucideIcon } from 'lucide-react';
 import { jumpToPart } from '@/lib/jump';
 import { placesOf, todoKind } from '@/lib/todo';
 import type { TodoItem } from '@/types';
@@ -32,7 +32,7 @@ export function Jump({ to, value, word, icon: Icon }: { to: string; value: strin
 const ICONS: [string, LucideIcon][] = [
   ['money-import', Truck], ['money-rate', ArrowLeftRight], ['money-', Receipt], ['bank-', Landmark], ['vat-', Coins], ['books-', BookOpen],
   ['pay-', Banknote], ['time', Clock], ['holidays', CalendarDays], ['deadline', CalendarDays], ['legal', Scale], ['msg', Mail], ['unfiled', FileText],
-  ['ai-cap', Sparkles], ['proposal', Sparkles], ['held', ShieldQuestion],
+  ['recall', Megaphone], ['ai-cap', Sparkles], ['proposal', Sparkles], ['held', ShieldQuestion],
 ];
 const iconOf = (i: TodoItem) => ICONS.find(([kind]) => i.key.startsWith(kind))?.[1] ?? ListTodo;
 const wordOf = (items: TodoItem[]) => (items.length === 1 ? items[0].what : `${items.length} ${items[0].what_many}`);

@@ -377,9 +377,9 @@ class PieceUnitOut(BaseModel):
     trace: Optional[str] = None
     #: Wie viele es sind: 100 bei einer Packung zu 100 Stk, sonst 1 (6 m Rohr sind eine Stange).
     count: int = 1
-    #: Gesperrt und sicherheitsrelevant: warum ich die Sperre nicht aufhebe (die zweite Person, ``piece_release``).
+    #: Gesperrt, und sicherheitsrelevant oder mit offenem Rückruf: warum ich die Sperre nicht aufhebe (``piece_release.lift_problem``).
     release_problem: Optional[str] = None
-    #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person.
+    #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person oder das Büro.
     release_waits: bool = False
 
 

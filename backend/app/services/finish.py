@@ -393,7 +393,9 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     if seen.order is not None and seen.order.order_id == order.id:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:
-        pieces.move(db, actor, found, to, scanned=bool(scanned))
+        # Der Grund steht auch am Weg: wer Gesperrtes so bekam, weiss es (``services/recall``); «zurück» nennt den der Sperre.
+        pieces.move(db, actor, found, to, scanned=bool(scanned),
+                    reason=going_out.written(bold, look.ask) or (pieces.mark_reason(db, found) if target == "back" else None))
     return row
 
 
@@ -408,7 +410,7 @@ def undo_problem(db: Session, order: Order, row: OrderFinish) -> Optional[str]:
         return f"Das Stück {word} steht auf einem Lieferschein – der Schluss gilt."
     if money.issued(db, money.voucher_of(db, order)):
         return "Die Schlussrechnung ist gestellt – der Schluss gilt."
-    return None
+    return pieces.not_good_problem(db, db.get(Piece, row.piece_id), row.created_at) if row.piece_id and row.outcome == "good" else None
 
 
 def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: Any) -> OrderFinish:
@@ -425,11 +427,12 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     why = undo_problem(db, order, row)
     if why:
         raise Conflict(why, code="finish")
+    found = db.get(Piece, row.piece_id)
+    good = pieces.made_good(db, found, row.created_at) if row.outcome == "good" else set()
     back = OrderFinish(order_id=order.id, piece_id=row.piece_id, outcome="undone", target=row.target,
                        day=clock.today(), reason=text, undoes_id=row.id, created_by=actor.id)
     db.add(back)
     db.flush()
-    found = db.get(Piece, row.piece_id)
     before = (db.query(PieceMove.holder_object_id).filter(PieceMove.piece_id == found.id,
                                                           PieceMove.created_at < row.created_at)
               .order_by(PieceMove.id.desc()).first())
@@ -437,6 +440,7 @@ def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: 
     if before is not None and seen.holder != before[0]:
         pieces.move(db, actor, found, before[0])
     pieces.grip(db, actor, order, found, reason=f"Schluss zurückgenommen: {text}", check_version=False)
+    pieces.not_good(db, found, row.created_at, good)
     return back
 
 

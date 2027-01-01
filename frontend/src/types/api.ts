@@ -4171,7 +4171,8 @@ export interface paths {
         put?: never;
         /**
          * Block Piece
-         * @description Ein Stück mit Grund sperren – es zählt nicht mehr als frei.
+         * @description Ein Stück mit Grund sperren – es zählt nicht mehr als frei; auf Wunsch mit dem, was davon abgeteilt wurde (`also`). Hat ein
+         *     Kunde etwas davon, entsteht der Rückruf (GET /erp/recalls/{nr}).
          */
         post: operations["block_piece_api_v1_erp_pieces__object_id__block_post"];
         delete?: never;
@@ -6180,6 +6181,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/recalls/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recalls
+         * @description Rückruf an einem Stück oder Artikel: wer ausserhalb etwas Gesperrtes davon hat, mit Telefon, und wer schon informiert ist.
+         *     An einem betroffenen Gerät steht, warum. Leer = niemand draussen.
+         */
+        get: operations["get_recalls_api_v1_erp_recalls__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/recalls/{object_id}/informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inform
+         * @description Festhalten, dass ein Kunde informiert ist – wie, und freiwillig eine Notiz.
+         */
+        post: operations["inform_api_v1_erp_recalls__object_id__informed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/recalls/{object_id}/informed/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Ein «informiert» aus Versehen zurücknehmen – beides bleibt im Verlauf.
+         */
+        post: operations["undo_api_v1_erp_recalls__object_id__informed_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/recalls/{object_id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear
+         * @description «Rückruf aufheben»: Fehlalarm, und das Stück ist schon gegriffen oder verschrottet. Nur «Büro» oder der Admin,
+         *     bei Sicherheitsrelevantem die zweite Person.
+         */
+        post: operations["clear_api_v1_erp_recalls__object_id__clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/logins": {
         parameters: {
             query?: never;
@@ -7880,6 +7963,11 @@ export interface components {
              * @description Das Feld dieses Satzes.
              */
             problem_field?: string | null;
+            /**
+             * Recall
+             * @description Wird die bisherige Fassung gesperrt: wie viele draussen sind und zurückgerufen werden; leer = keine.
+             */
+            recall?: string | null;
         };
         /**
          * ArticleFileOut
@@ -9169,6 +9257,20 @@ export interface components {
              * @description Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` und `acquisition` nur 0.
              */
             tax: string;
+        };
+        /** BlockIn */
+        BlockIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht).
+             */
+            reason: string;
+            /**
+             * Also
+             * @description Objektnummer (9-stellig)n weiterer Stücke, die mit demselben Grund gesperrt werden: was von diesem abgeteilt wurde oder aus demselben Los ist (`related` am Stück). Leer = nur dieses.
+             * @default []
+             */
+            also: number[];
         };
         /** Body_add_file_api_v1_erp_assistant_files_post */
         Body_add_file_api_v1_erp_assistant_files_post: {
@@ -12889,6 +12991,45 @@ export interface components {
              * @description Die Ids der Entnahmen (``material[].id``).
              */
             uses: number[];
+        };
+        /**
+         * InformedIn
+         * @description «Kunde informiert»: ein Mensch hat es ihm gesagt. Gilt für das, was auf der Liste stand.
+         */
+        InformedIn: {
+            /**
+             * Block
+             * @description Welche Sperre: `block` aus GET /erp/recalls/{nr}.
+             */
+            block: string;
+            /**
+             * Customer
+             * @description Objektnummer (9-stellig) des Kunden, wie ihn die Liste nennt (die Firma, sonst die Person).
+             */
+            customer: number;
+            /**
+             * Things
+             * @description Objektnummer (9-stellig)n dessen, wovon er jetzt weiss: `things[].object_id` aus der Liste, die man vor sich hatte. Was inzwischen dazukam, bleibt offen.
+             */
+            things: number[];
+            /**
+             * How
+             * @description Wie: phone = Telefon, mail = Mail, site = Vor Ort.
+             */
+            how: string;
+            /**
+             * Note
+             * @description Eine Notiz, freiwillig, z. B. «Nimmt den Haken heute ausser Betrieb».
+             */
+            note?: string | null;
+        };
+        /** InformedUndoIn */
+        InformedUndoIn: {
+            /**
+             * Id
+             * @description Die Id des «informiert», das ein Vertipper war (`note.id`).
+             */
+            id: number;
         };
         /**
          * InquiryDraftOut
@@ -17652,13 +17793,19 @@ export interface components {
              */
             may_block: boolean;
             /**
+             * Related
+             * @description Was beim Sperren mitgesperrt werden kann (`also`); nichts davon von selbst.
+             * @default []
+             */
+            related: components["schemas"]["RelatedOut"][];
+            /**
              * May Unblock
              * @default false
              */
             may_unblock: boolean;
             /**
              * Unblock Problem
-             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie.
+             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant (das macht die zweite Person, der Satz nennt sie), oder noch nicht jeder ist informiert (das macht das Büro).
              */
             unblock_problem?: string | null;
             /**
@@ -18765,6 +18912,146 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["RatesRowOut"][];
         };
+        /** RecallClearIn */
+        RecallClearIn: {
+            /**
+             * Block
+             * @description Welche Sperre: `block` des Rückrufs an diesem Stück. Nur diese endet, eine andere bleibt.
+             */
+            block: string;
+            /**
+             * Reason
+             * @description Warum es ein Fehlalarm war – steht mit Ihrem Namen im Verlauf.
+             */
+            reason: string;
+        };
+        /** RecallCustomer */
+        RecallCustomer: {
+            customer: components["schemas"]["NamedRef"];
+            /** @description Wer es dort hat, wenn der Halter eine Firma ist. */
+            contact?: components["schemas"]["NamedRef"] | null;
+            /** Phone */
+            phone?: string | null;
+            /** Things */
+            things: components["schemas"]["RecallThing"][];
+            /**
+             * Informed
+             * @description Er weiss von allem, was er davon hat.
+             */
+            informed: boolean;
+            /** @description Das jüngste «informiert». */
+            note?: components["schemas"]["RecallNoteOut"] | null;
+        };
+        /** RecallNoteOut */
+        RecallNoteOut: {
+            /** Id */
+            id: number;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "phone" | "mail" | "site";
+            /** Note */
+            note?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            by?: components["schemas"]["NamedRef"] | null;
+        };
+        /**
+         * RecallOut
+         * @description Eine Sperre, von der jemand ausserhalb etwas hat.
+         */
+        RecallOut: {
+            /**
+             * Block
+             * @description Die Kennung der Sperre.
+             */
+            block: string;
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des gesperrten Stücks bzw. des Artikels der gesperrten Fassung.
+             */
+            object_id: number;
+            /**
+             * Name
+             * @description Was gesperrt ist, z. B. «Kranhaken 5 t, Fassung 1».
+             */
+            name: string;
+            /**
+             * At
+             * Format: date-time
+             * @description Gesperrt seit (UTC).
+             */
+            at: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Here
+             * @description Wurde hier gesperrt? Sonst ist dieses Stück nur betroffen, und die Liste nennt nur seinen Kunden.
+             */
+            here: boolean;
+            /**
+             * Sentence
+             * @description «12 Stück sind draussen bei 4 Empfängern.»
+             */
+            sentence: string;
+            /**
+             * Stand
+             * @description «1 von 4 informiert».
+             */
+            stand: string;
+            /** Customers */
+            customers: components["schemas"]["RecallCustomer"][];
+            /**
+             * May Clear
+             * @description Hier gegriffen oder verschrottet: der Rückruf lässt sich mit Grund aufheben. Solange das Stück gesperrt ist, hebt man die Sperre auf.
+             * @default false
+             */
+            may_clear: boolean;
+            /**
+             * Clear Problem
+             * @description Warum ich ihn nicht aufheben darf (die zweite Person).
+             */
+            clear_problem?: string | null;
+            /**
+             * Inform Problem
+             * @description Warum ich «informiert» nicht setzen darf.
+             */
+            inform_problem?: string | null;
+        };
+        /**
+         * RecallThing
+         * @description Was er davon hat.
+         */
+        RecallThing: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks, bei Material vor Ort des Auftrags.
+             */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Quantity
+             * @description Der Rest darin, wenn es nicht genau 1 ist.
+             */
+            quantity?: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** @description Der Auftrag, zu dem es gehört: geliefert, verkauft oder noch in Arbeit. */
+            order?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Informed
+             * @description Weiss er davon? Kam es nach dem «informiert» dazu: nein.
+             */
+            informed: boolean;
+        };
         /**
          * RecordOut
          * @description Ein Datensatz zum Referenzieren – «Typ · Name» mit Nummer.
@@ -19015,6 +19302,28 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /**
+         * RelatedOut
+         * @description Ein Stück, das beim Sperren zur Wahl steht: davon abgeteilt oder aus demselben Los.
+         */
+        RelatedOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /** Content */
+            content: string;
+            /** Unit */
+            unit: string;
+            /** @description Wo es ist: der äusserste Halter, beim Kunden seine Firma; ist es ganz verbaut, worin. */
+            place?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Outside
+             * @description Ist es nicht bei uns?
+             */
+            outside: boolean;
         };
         /**
          * ReleaseIn
@@ -30354,7 +30663,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+                "application/json": components["schemas"]["BlockIn"];
             };
         };
         responses: {
@@ -33893,6 +34202,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClaimOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recalls_api_v1_erp_recalls__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inform_api_v1_erp_recalls__object_id__informed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InformedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_v1_erp_recalls__object_id__informed_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InformedUndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_api_v1_erp_recalls__object_id__clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallClearIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallOut"][];
                 };
             };
             /** @description Validation Error */

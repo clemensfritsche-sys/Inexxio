@@ -68,7 +68,8 @@
   (`proof:<Auftrag>:<Tatsache>`); E14 «Fertig bis» vorbei (`order-due:<Auftrag>`, Büro) und eine Frist
   (`deadline:<Dokument>:<Ding>`, Büro); E15 «Ware fehlt» (`article-supply:<Artikel>`) und an der Wurzel `loop-missed`
   · `loop-stop` · `loop-return` (alle Büro); eine Bestellung der Website: «Bestellung versenden» (`ship:<Auftrag>`, Lager) oder, wenn ein Stück fehlt,
-  «Ware fehlt, Kunden anrufen» (`ship-short:<Auftrag>`, Büro, heute) statt «Abschliessen» (`services/shipping`); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine
+  «Ware fehlt, Kunden anrufen» (`ship-short:<Auftrag>`, Büro, heute) statt «Abschliessen» (`services/shipping`); der Rückruf
+  (`recall:<Sperre>`, Büro, heute, Teil `rueckruf`; ohne offene Sperre zwei kurze Abfragen, sonst je Ebene eine Handvoll, nie je Stück); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine
   Aufgabe kann Personen ausnehmen (`tasks.Task.not_for`: nie, wer es machte oder verlangte); «Nehmen» steht nur am
   Datensatz, am roten Zeichen der Stelle (R78) – der Feed und «Jetzt» öffnen nur. Die alten Aufgaben am Kern (Zahlung,
   Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie

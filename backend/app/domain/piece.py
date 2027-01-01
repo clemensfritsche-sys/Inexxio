@@ -48,7 +48,7 @@ STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesper
           "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht", "void": "gab es nie"}
 #: Die Marken (gespeichert, R6): gesperrt · aufgehoben · verschrottet · gab es nie (zu viel angelegt, nie begonnen) ·
 #: zurückgenommen (das Verschrotten oder «gab es nie» davor gilt nicht).
-MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet", "void": "Gab es nie",
+MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet", "void": "Gab es nie", "cleared": "Rückruf aufgehoben",
          "restored": "Zurückgenommen"}
 #: Weg ist weg: an einem solchen Stück geschieht nichts mehr – ausser, dass man es zurücknimmt.
 GONE = ("scrapped", "void")
@@ -155,6 +155,13 @@ def mark_problem(current: Optional[str], kind: str) -> Optional[str]:
     if kind == "released" and current != "blocked":
         return "Das Stück ist nicht gesperrt."
     return None
+
+
+def assert_clear(there: bool, problem: Optional[str]) -> None:
+    """«Rückruf aufheben»: es gibt einen, und diese Person darf es."""
+    if not there:
+        raise Conflict("Hier gibt es keinen Rückruf aufzuheben. Bitte neu laden.", code="mark")
+    assert_release(problem, "reason")
 
 
 def gone_text(mark: Optional[str]) -> str:

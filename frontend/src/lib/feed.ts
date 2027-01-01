@@ -140,6 +140,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Die Mappe zur Konformität: ihre Dokumente hängen am Stück, der Schluss des Auftrags liest sie.
   ['erp/pieces/*/conformity', ['piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
+  // «Kunde informiert» (U137) steht am Gesperrten, an jedem betroffenen Gerät und in der Aufgabe.
+  ['erp/recalls', ['piece', 'pieces', 'todo', ...LOGGED]],
   ['erp/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders/*/pieces', ['article', 'piece', 'pieces', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
@@ -165,7 +167,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/lines/*/pieces', ['order', 'piece', 'pieces', ...LOGGED]],
   ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
   // Ein Stück heisst wie sein Artikel (`pieces`); eine Fassung kann auf die zweite Person warten (`todo`).
-  ['erp/articles', ['articles', 'article', 'pieces', 'todo', 'documents', 'documentsOf', ...LOGGED]],
+  ['erp/articles', ['articles', 'article', 'piece', 'pieces', 'todo', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
