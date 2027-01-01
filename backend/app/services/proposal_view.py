@@ -48,7 +48,7 @@ WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
     "deposit_amount": "Anzahlung brutto", "title": "Titel", "file": "Datei", "files": "Datei", "art": "Art",
     "step": "Schritt", "what": "Was", "who": "Wer kann das", "where": "Wo", "checks": "Prüfpunkte", "uses": "Womit", "after": "Nach Schritt",
     "ask": "Frage", "form": "Antwort", "expect": "Soll", "nominal": "Soll", "by": "Wer prüft", "if_bad": "Wenn nicht gut", "rework_max": "Nacharbeiten höchstens",
-    "photo_ok": "Mit Foto",
+    "photo_ok": "Mit Foto", "sometimes": "Nur manchmal",
     "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma", "new_address": "Neue Adresse", "street": "Strasse",
 }
 
@@ -87,13 +87,35 @@ def shown(value: Any, names: dict[int, Any]) -> str:
         if set(value) == {"object_id"}:
             return shown(value["object_id"], names)
         said, rest = [], dict(value)
+        if {"what", "who"} <= set(rest):
+            return _step_said(rest, names)
+        if {"ask", "form"} <= set(rest):
+            return _check_said(rest, names)
         if {"text", "quantity", "unit", "price"} <= set(rest):     # eine Position liest sich wie auf der Rechnung
             said = [f"{rest.pop('quantity')} {rest.pop('unit')} {rest.pop('text')}, {rest.pop('price')}"]
         return ", ".join(said + [f"{word(None, k)}: {_choice(k, v) or s}"
                                  for k, v in rest.items() if (s := shown(v, names))])
     if isinstance(value, list):
-        return " | ".join(s for v in value if (s := shown(v, names)))
+        said = [s for v in value if (s := shown(v, names))]
+        return ("\n" if any("\n" in s for s in said) else " | ").join(said)
     return str(value)
+
+
+def _step_said(step: dict[str, Any], names: dict[int, Any]) -> str:
+    """Ein Schritt, am Auftrag wie in der Vorlage: «Was» zuerst, und je Prüfpunkt eine Zeile."""
+    order = ["what", "who", "where", "sometimes", "text", "uses", "documents"]
+    said = [f"{'Anleitung' if k == 'text' else word(None, k)}: {_choice(k, v) or s}"
+            for k in [*order, *(k for k in step if k not in (*order, "checks"))] if (s := shown(v := step.get(k), names))]
+    points = [f"Prüfpunkt {j}: {shown(c, names)}" for j, c in enumerate(step.get("checks") or [], start=1)]
+    return "\n".join([", ".join(said), *points])
+
+
+def _check_said(check: dict[str, Any], names: dict[int, Any]) -> str:
+    """Ein Prüfpunkt: die Frage, das Soll mit Toleranz in Worten («5 mm −0.1 +0.5»), dann der Rest."""
+    soll = checks.soll_text(check)
+    rest = {k: v for k, v in check.items() if k != "ask" and not (soll and k in ("expect", "nominal", "minus", "plus", "unit"))}
+    return ", ".join([str(check["ask"]), *([f"Soll {soll}"] if soll else []),
+                      *(f"{word(None, k)}: {_choice(k, v) or s}" for k, v in rest.items() if (s := shown(v, names)))])
 
 
 def _targets(h: hg.Handgriff, op: Optional[hg.Operation], now: Optional[dict[str, Any]],
@@ -189,15 +211,13 @@ def _missing(h: hg.Handgriff, op: Optional[hg.Operation]) -> str:
 
 
 def _step_name(db: Session, h: hg.Handgriff, said: str) -> str:
-    """►► **Welcher Schritt des Auftrags gemeint ist** ◄◄ – «2. Schweissen», wie er auf der Linie steht: die feste Nummer (R86)
-    sagt einem Menschen nichts."""
+    """►► **Welcher Schritt des Auftrags gemeint ist** ◄◄ – in Worten (``steps.label``)."""
     from . import steps
     found = re.match(r"/api/v1/erp/orders/(\d+)/(steps|deviations)\b", str(h.payload.get("path") or ""))
     order = found and said.isdigit() and db.query(Order).filter(Order.object_id == int(found[1])).first()
     if not order:
         return said
-    line = steps.load(db, order).steps
-    return f"{line.place(int(said))}. {line.get(int(said))['what']}" if int(said) in line else "am Anfang" if said == "0" else said
+    return steps.label(steps.load(db, order).steps, int(said)) or said
 
 
 def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:

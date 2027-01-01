@@ -16,9 +16,9 @@ import { MoneyAsk } from './order-deviations';
 /**
  * ►►► **«Schritt dazu, nur hier»** (R86) ◄◄◄ – derselbe Editor wie an der Vorlage, dazu «Warum?». Die Vorlage ändert sich nicht, der
  * nächste Auftrag hat ihn nicht. Ob er hier noch geht, sagt der Server; «Kostet es etwas?» fragt es nur, solange das jemand
- * beantworten kann (`may_charge`).
+ * beantworten kann (`may_charge`). `onDone` nennt den neuen Schritt.
  */
-export function AddStep({ order, after, data, onDone }: { order: number; after: number; data: OrderSteps; onDone: () => void }) {
+export function AddStep({ order, after, data, onDone }: { order: number; after: number; data: OrderSteps; onDone: (added?: number) => void }) {
   const [step, setStep] = useState(emptyStep);
   const [reason, setReason] = useState('');
   const [money, setMoney] = useState<boolean | null>(null);
@@ -40,10 +40,11 @@ export function AddStep({ order, after, data, onDone }: { order: number; after: 
             <ActionButton icon={Plus} label="Einfügen" tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim() || (asks && money === null)}
               onClick={() => void act.run(async () => {
                 setRefused({ field: null, msg: null });
-                await api.addStep(order, { after, step: stepOut(step), reason: reason.trim(), money: asks && money === true });
-                onDone();
+                const now = await api.addStep(order, { after, step: stepOut(step), reason: reason.trim(), money: asks && money === true });
+                // Jeder Schritt dazu erhält die nächste Nummer: der neue ist der mit der grössten.
+                onDone(Math.max(...now.steps.map((s) => s.n)));
               }, (e) => setRefused({ field: fieldOf(e), msg: e instanceof Error ? e.message : null }))} />
-            <ActionButton icon={X} label="Schliessen" worded height={ACT_H.main} disabled={act.busy} onClick={onDone} />
+            <ActionButton icon={X} label="Schliessen" worded height={ACT_H.main} disabled={act.busy} onClick={() => onDone()} />
           </Steady></div>
           {/* Was ein Feld betrifft, steht dort – die Seite geht hin. */}
           {act.error && !/^(reason|step\.)/.test(refused.field ?? '') && <ErrorText msg={act.error} />}

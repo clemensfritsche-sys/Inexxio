@@ -253,6 +253,12 @@ def state(db: Session, order: Order) -> tuple[ds.Line, ds.Progress, list[StepFac
     return got.steps, got.prog, got.facts
 
 
+def label(line: ds.Line, n: int) -> Optional[str]:
+    """►► **Ein Schritt in Worten** – «2. Schweissen», wie er auf der Linie steht; 0 ist «am Anfang». ◄◄ Die feste Nummer (R86) sagt einem
+    Menschen nichts. ``None``: diesen Schritt gibt es hier nicht."""
+    return f"{line.place(n)}. {line.what(n)}" if n in line else "am Anfang" if n == 0 else None
+
+
 def finished(db: Session, order: Order) -> bool:
     """R44: jeder Schritt jedes Stücks erledigt (und geprüft) oder «nicht nötig» – oder gesperrt."""
     got = load(db, order)
@@ -500,8 +506,10 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
             continue
         if got.prog.finished and not got.devs:
             continue
-        # Das Schloss hält das Arbeiten, nicht das Entscheiden: «verrechnen?» hat gerade vor dem Ja eine Antwort (R86).
-        out += _deviation_tasks(db, order, got, who)
+        # «Noch kein Ja» hält das Arbeiten, nicht das Entscheiden: «verrechnen?» hat gerade dann eine Antwort (R86). Storniert oder
+        # widerrufen gibt es nichts mehr zu entscheiden.
+        if not offers.called_off(db, order):
+            out += _deviation_tasks(db, order, got, who)
         if offers.order_lock(db, order):
             continue
         if got.steps and got.begin is None and not got.prog.finished:
@@ -552,7 +560,7 @@ def _deviation_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int]
                                   competence=tuple(step.get("who") or []) or None, since=d.created_at, second=True,
                                   name=str(step.get("what") or "") or None,
                                   not_for=(who[asked],) if asked in who else ()))
-        elif d.id not in billed and checking.may_answer(db, order, d):
+        elif d.id not in billed and checking.may_answer(db, order, got, d):
             out.append(tasks.Task(key=f"deviation-bill:{d.id}", object_id=order.object_id, part="abweichungen",
                                   competence=competences.BUERO, since=d.created_at))
     return out
@@ -665,7 +673,8 @@ def _deviations_out(db: Session, actor: UserProfile, order: Order, got: Loaded, 
     """Die Abweichungen, die jüngste zuerst – mit Bestätigung (T8) und «verrechnen?» (R38)."""
     from ..domain import going_out, policy
     from ..models import VoucherLine
-    from . import checking
+    from . import checking, offers
+    over = offers.called_off(db, order) is not None
     shown = [d for d in got.devs if d.kind not in ("confirm", "withdraw", "bill", "included")]
     confirms, bills, backs = (decided(got.devs, k) for k in ("confirm", "bill", "withdraw"))
     who = names(db, {d.created_by for d in got.devs if d.created_by})
@@ -673,7 +682,7 @@ def _deviations_out(db: Session, actor: UserProfile, order: Order, got: Loaded, 
     for d in reversed(shown):
         step = got.steps.get(d.step)
         back = backs.get(d.id)
-        needs = d.kind in ("drop", "skip") and back is None
+        needs = d.kind in ("drop", "skip") and back is None and not over
         void = d.kind == "skip" and got.prog.skipped.get(d.step) != d.fact_id and d.id not in confirms
         why = checking.confirm_problem(db, actor, got, d) if needs and not void and d.id not in confirms else None
         line = db.get(VoucherLine, bills[d.id].voucher_line_id) if d.id in bills else None
@@ -689,7 +698,8 @@ def _deviations_out(db: Session, actor: UserProfile, order: Order, got: Loaded, 
             else None, may_confirm=needs and not void and d.id not in confirms and why is None,
             confirm_problem=why if needs and not void and d.id not in confirms else None,
             billed=(f"{line.text} | {'Kulanz' if not line.price else 'verrechnet'}" if line else None),
-            may_bill=d.id not in bills and policy.may(actor, "money.payment") and checking.may_answer(db, order, d),
+            may_bill=d.id not in bills and policy.may(actor, "money.payment") and checking.may_answer(db, order, got, d),
+            unbilled=None if over or d.id in bills else checking.unbilled(db, order, got, d),
             void=void, may_withdraw=checking.withdraw_problem(actor, got, d) is None,
             withdrawn_by=who.get(back.created_by) if back else None, withdrawn_reason=back.reason if back else None))
     return out

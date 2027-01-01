@@ -3798,7 +3798,8 @@ export interface paths {
         /**
          * Ship
          * @description «Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben
-         *     darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte.
+         *     darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag, dessen Vorlage keine Schritte
+         *     hat; ein Schritt dazu kommt zuerst.
          */
         post: operations["ship_api_v1_erp_orders__object_id__shipping_post"];
         delete?: never;
@@ -3818,7 +3819,8 @@ export interface paths {
         put?: never;
         /**
          * Ready
-         * @description «Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal.
+         * @description «Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal (noch einmal nur, wenn danach ein
+         *     Schritt dazukam).
          */
         post: operations["ready_api_v1_erp_orders__object_id__shipping_ready_post"];
         delete?: never;
@@ -11183,6 +11185,11 @@ export interface components {
              * @default false
              */
             may_bill: boolean;
+            /**
+             * Unbilled
+             * @description Ein Schritt dazu «mit Geld», und die Kundschaft sagte Ja, bevor es verrechnet war.
+             */
+            unbilled?: string | null;
             /**
              * Void
              * @default false
@@ -20111,7 +20118,7 @@ export interface components {
         ShipOut: {
             /**
              * Applies
-             * @description Gibt es hier «Versendet»? Nur ohne Schritte, mit Ware aus Artikeln und vor der Rechnung.
+             * @description Gibt es hier «Versendet»? Nur, wenn die Vorlage keine Schritte hat, mit Ware aus Artikeln und vor der Rechnung.
              */
             applies: boolean;
             /**
@@ -20134,6 +20141,16 @@ export interface components {
              * @description Der Kunde weiss schon, dass es bereitliegt.
              */
             ready: boolean;
+            /**
+             * Told
+             * @description Der Kunde hat «bereit» erhalten, und danach kam ein Schritt dazu: jemand soll ihm Bescheid geben.
+             */
+            told: string | null;
+            /**
+             * Working
+             * @description Ein Schritt dazu ist noch offen; danach geht es mit «Versendet» weiter.
+             */
+            working: boolean;
             /**
              * Gross
              * @description Der Betrag der Rechnung inkl. MWST.

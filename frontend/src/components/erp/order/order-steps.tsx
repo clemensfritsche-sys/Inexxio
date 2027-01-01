@@ -68,8 +68,9 @@ const CLOSED = ['done', 'skipped', 'blocked'];
 export function StepBody({ order, step, data, shown, lead, date, onDone }: {
   order: number; step: OrderStep; data: Steps; shown: boolean; lead: boolean; date?: StepDate; onDone: () => void;
 }) {
+  const added = data.deviations.some((d) => d.kind === 'added' && d.step === step.n);
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
-    step.sometimes && !data.deviations.some((d) => d.kind === 'added' && d.step === step.n) ? 'manchmal' : null]);
+    step.sometimes && !added ? 'manchmal' : null]);
   const open = openUnits(step);
   const [checking, setChecking] = useState<number | null | undefined>(undefined);
   return (
@@ -90,6 +91,8 @@ export function StepBody({ order, step, data, shown, lead, date, onDone }: {
         <SecondCheck order={order} step={step} piece={checking} data={data} onDone={() => setChecking(undefined)} />
       )}
       {open.length > 0 && <StepActions order={order} step={step} data={data} open={open} lead={lead} onDone={onDone} />}
+      {/* Ein Schritt dazu ist auch vorher schon «nicht nötig» – sonst stünde er da, bis er dran ist. */}
+      {added && !open.length && step.may_skip && <NotNeeded order={order} step={step} />}
     </div>
   );
 }
@@ -283,6 +286,19 @@ function Stuck({ order, step, next, onDone }: { order: number; step: OrderStep; 
       {way === 'wait' || !step.may_skip ? <WaitForm order={order} n={step.n} next={next} onDone={onDone} />
         : <SkipForm order={order} step={step} onDone={onDone} />}
     </div>
+  );
+}
+
+/** **«Nicht nötig»**, bevor der Schritt dran ist (R36) – nur an einem Schritt dazu. */
+function NotNeeded({ order, step }: { order: number; step: OrderStep }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Steady>
+        <ActionButton icon={asking ? X : Ban} label={asking ? 'Schliessen' : 'Nicht nötig'} worded height={ACT_H.main} onClick={() => setAsking(!asking)} />
+      </Steady>
+      {asking && <SkipForm order={order} step={step} onDone={() => setAsking(false)} />}
+    </>
   );
 }
 

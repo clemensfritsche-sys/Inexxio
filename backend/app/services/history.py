@@ -26,14 +26,14 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Callable, Literal, Optional
 
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
 from ..domain import door_links, policy
 from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
-from ..models import Document, DocumentRef, UserProfile
+from ..models import Document, DocumentRef, Order, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
                                HistoryPage, LogRow)
 from . import access, communication, record_labels
@@ -77,6 +77,8 @@ RANK: dict[str, int] = {"change": 0, "document": 1, "message": 2}
 _ROUTINE = frozenset({"id", "created_at", "updated_at"})
 #: So lang wird ein Wert höchstens gezeigt.
 _CUT = 200
+#: Felder, die einen Schritt des Auftrags nennen.
+_STEP = ("step", "after_step")
 #: So viele Angaben eines Ereignisses höchstens.
 _PAYLOAD = 8
 _BIG = 2 ** 62
@@ -138,6 +140,19 @@ def _changes_of(action: str, changes: Optional[dict[str, Any]]) -> list[FieldCha
     return out
 
 
+def _step_names(db: Session, oid: int, changes: list[dict[str, Any]]) -> Callable[[FieldChange], FieldChange]:
+    """Ein Schritt eines Auftrags steht mit Platz und Namen da («2. Schweissen»), nicht mit seiner festen Nummer (R86)."""
+    from . import steps
+    order = db.query(Order).filter(Order.object_id == oid).first() if any(f in c for c in changes for f in _STEP) else None
+    if order is None:
+        return lambda c: c
+    line = steps.load(db, order).steps
+
+    def said(v: Optional[str]) -> Optional[str]:
+        return (steps.label(line, int(v)) or v) if v and v.isdigit() else v
+    return lambda c: c.model_copy(update={"old": said(c.old), "new": said(c.new)}) if c.field in _STEP else c
+
+
 def _payload_of(payload: Optional[dict[str, Any]]) -> dict[str, str]:
     """Die einfachen Angaben eines Ereignisses (Text, Zahl, ja/nein) – roh, ohne Satz."""
     out: dict[str, str] = {}
@@ -194,6 +209,7 @@ def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n:
                                 "r": [str(b.request_id) for b in blocks]}):
         rows.setdefault(r.request_id, []).append(r)
     actors = _names(db, {r[0].actor_id for r in rows.values() if r[0].actor_id})
+    named = _step_names(db, oid, [r.changes for rs in rows.values() for r in rs if r.changes])
     out = []
     for b in blocks:
         rs = rows.get(b.request_id, [])
@@ -205,7 +221,7 @@ def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n:
                 actor_name=actors.get(head.actor_id), source=head.source,
                 rows=[LogRow(action=r.action, table=r.table_name,
                              word=TABLE_WORDS.get(r.table_name or ""), row=r.row_key,
-                             event=r.event, changes=_changes_of(r.action, r.changes),
+                             event=r.event, changes=[named(c) for c in _changes_of(r.action, r.changes)],
                              payload=_payload_of(r.payload)) for r in rs])))
     return out
 

@@ -154,6 +154,7 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
       {d.confirmed_by && <Quiet>Bestätigt von {d.confirmed_by}</Quiet>}
       {d.needs_confirm && !d.confirmed_by && !d.may_confirm && d.confirm_problem && <GateLock sentence={d.confirm_problem} />}
       {d.billed && <Quiet>{d.billed}</Quiet>}
+      {d.unbilled && <Quiet>{d.unbilled}</Quiet>}
       {billing && <BillForm order={order} d={d} onDone={() => setBilling(false)} />}
       {act.error && <ErrorText msg={act.error} />}
     </div>

@@ -882,15 +882,22 @@ def standing_of(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
     return state_of(db, found, voucher) if found is not None else None
 
 
-def order_lock(db: Session, order: Order) -> Optional[str]:
-    """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen); an einem
-    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3), an einem widerrufenen der Weg."""
-    from . import invoices, withdrawal
+def called_off(db: Session, order: Order) -> Optional[str]:
+    """An diesem Auftrag ist nichts mehr zu tun und zu entscheiden: «Storniert am …» (E5a, S3), widerrufen der Weg – sonst ``None``."""
+    from . import withdrawal
     voucher = beleg.voucher_of(db, order)
     gone = beleg.cancellation_of(db, voucher)
     if gone is not None:
         return beleg.cancelled_words(gone)
     if withdrawal.of(db, acceptance_of(db, voucher)) is not None:
         return "Die Kundschaft hat widerrufen, zuerst stornieren."
-    return gates.check("T2", beleg.content_of(db, order), **invoices.work_state(db, voucher))
+    return None
+
+
+def order_lock(db: Session, order: Order) -> Optional[str]:
+    """Das Schloss oben am Auftrag – storniert oder widerrufen (``called_off``), sonst der Satz von T2, solange er gilt
+    (``None``: offen)."""
+    from . import invoices
+    gone, voucher = called_off(db, order), beleg.voucher_of(db, order)
+    return gone or gates.check("T2", beleg.content_of(db, order), **invoices.work_state(db, voucher))
 

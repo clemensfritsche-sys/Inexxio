@@ -200,9 +200,10 @@ def _waiting_past(db: Session) -> dict[int, StepDate]:
     orders = {o.id: o for o in db.query(Order).filter(Order.id.in_(ids))} if ids else {}
     out: dict[int, StepDate] = {}
     for oid, rows in dates_of(db, ids).items():
-        for n, r in sorted(rows.items()):
-            if r.reason and r.day > orders[oid].due and not steps.state(db, orders[oid])[1].closed(n):
-                out.setdefault(oid, r)
+        line, prog = steps.state(db, orders[oid])[:2]
+        late = (rows[n] for n in line.numbers if n in rows and rows[n].reason and rows[n].day > orders[oid].due and not prog.closed(n))
+        if (first := next(late, None)) is not None:          # der erste auf der Linie, nicht die kleinste Nummer (R86)
+            out[oid] = first
     return out
 
 

@@ -55,7 +55,7 @@ def _shipping(db: Session, order: Order, viewer: UserProfile) -> ShipOut:
     gone = shipping.last_event(db, shipping.SHIPPED, order)
     tracking = (gone.payload or {}).get("tracking") if gone is not None else None
     return ShipOut(
-        applies=got.applies, problem=got.problem, pickup=got.pickup, ready=got.ready, gross=got.gross, currency=got.currency,
+        applies=got.applies, problem=got.problem, pickup=got.pickup, ready=got.ready, told=got.told, working=got.working, gross=got.gross, currency=got.currency,
         lines=[ShipLine(article=w.article, name=names.get(w.article, ""), count=w.count,
                         pieces=[p.object_id for p in w.gripped]) for w in got.wanted],
         issues=policy.may(viewer, "money.issue"), address=[*bill["lines"], *bill["delivery_address"]],
@@ -73,7 +73,8 @@ def read_shipping(object_id: int, db: Session = DB, viewer: UserProfile = Depend
 @router.post("/orders/{object_id}/shipping", response_model=ShipOut)
 def ship(object_id: int, body: ShipIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """«Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben
-    darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte."""
+    darf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag, dessen Vorlage keine Schritte
+    hat; ein Schritt dazu kommt zuerst."""
     order = orders.get(db, object_id)
     shipping.ship(db, actor, order, [shipping.Scan(p.piece, p.scanned, p.reason, p.risk) for p in body.pieces],
                   tracking=body.tracking, expected=body.expected)
@@ -82,7 +83,8 @@ def ship(object_id: int, body: ShipIn, db: Session = DB, actor: UserProfile = De
 
 @router.post("/orders/{object_id}/shipping/ready", response_model=ShipOut)
 def ready(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """«Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal."""
+    """«Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal (noch einmal nur, wenn danach ein
+    Schritt dazukam)."""
     order = orders.get(db, object_id)
     shipping.ready(db, actor, order)
     return _shipping(db, order, actor)

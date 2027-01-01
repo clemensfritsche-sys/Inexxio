@@ -29,7 +29,7 @@ def _dates(db: Session, object_id: int) -> list[StepDateOut]:
     by = people.names(db, {r.created_by for r in rows.values() if r.created_by})
     return [StepDateOut(step=n, day=r.day, until=r.until, reason=r.reason, by=by.get(r.created_by) if r.created_by else None,
                         people=[NamedRef(object_id=p, name=names[p].name if p in names else None) for p in r.people])
-            for n, r in sorted(rows.items())]
+            for n, r in rows.items()]
 
 
 @router.get("/orders/{object_id}/dates", response_model=list[StepDateOut])

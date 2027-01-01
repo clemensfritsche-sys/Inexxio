@@ -209,6 +209,7 @@ class DeviationOut(BaseModel):
     #: «Verrechnen?» – entschieden: die Position (Nummer, verrechnet oder Kulanz).
     billed: Optional[str] = None
     may_bill: bool = False
+    unbilled: Optional[str] = Field(None, description="Ein Schritt dazu «mit Geld», und die Kundschaft sagte Ja, bevor es verrechnet war.")
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
     #: Es ging hinaus, obwohl etwas dagegen sprach (``going_out``) – ``reason`` sagt, warum und was.

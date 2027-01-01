@@ -58,7 +58,11 @@ export function FinishBody({ order, data }: { order: number; data: OrderFinish }
   const [here, gone] = [data.units.filter((u) => u.finish == null), data.units.filter((u) => u.finish != null)];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {ship?.applies && !ship.problem ? <div data-todo="versand"><OrderShip order={order} ship={ship} /></div> : <>
+      {ship?.applies && !ship.problem ? <div data-todo="versand"><OrderShip order={order} ship={ship} /></div> : ship?.applies && ship.working ? <>
+        {/* Ein Schritt dazu kommt zuerst; danach geht es mit «Versendet» weiter, nicht einzeln. */}
+        {ship.problem && <Quiet>{ship.problem}</Quiet>}
+        {data.units.filter((u) => u.blocked).map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+      </> : <>
         {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
         {!data.units.length && <Quiet>Noch kein Stück im Auftrag.</Quiet>}
         {(many ? here : data.units).map((u) => <UnitRow key={u.piece} order={order} u={u} />)}

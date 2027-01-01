@@ -55,6 +55,23 @@ def _counts_with_step(node: ast.AST) -> bool:
     return isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)) and (number(node.left) or number(node.right))
 
 
+def _sorts_by_number(node: ast.AST) -> bool:
+    """Schritte nach ihrer Nummer geordnet: ``key=lambda x: x.step``, oder die Termine eines Auftrags (``dates_of``, nach Nummer
+    gefasst) mit ``sorted(….items())``."""
+    def key(x: ast.AST) -> bool:
+        return isinstance(x, ast.Lambda) and any(isinstance(b, ast.Attribute) and b.attr == "step" for b in ast.walk(x.body))
+
+    def called(x: ast.AST) -> str:
+        return (getattr(x.func, "id", None) or getattr(x.func, "attr", "")) if isinstance(x, ast.Call) else ""
+    if called(node) in ("sorted", "sort", "min", "max"):
+        return any(k.arg == "key" and key(k.value) for k in node.keywords)
+    if not isinstance(node, ast.FunctionDef):
+        return False
+    inside = list(ast.walk(node))
+    return any(called(x) == "dates_of" for x in inside) and any(
+        called(x) == "sorted" and any(called(a) in ("items", "keys") for a in x.args) for x in inside)
+
+
 def _found(rule) -> set[str]:
     return {str(p.relative_to(APP)) for p in APP.rglob("*.py") if any(rule(n) for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))))}
 
@@ -67,8 +84,14 @@ def test_no_place_is_computed_from_the_number():
     assert _found(_counts_with_step) - {"domain/qst_tariff.py"} == set()       # dort ist ``step`` die Stufe eines Tarifs
 
 
+def test_no_order_of_steps_follows_the_number():
+    assert _found(_sorts_by_number) == set()
+
+
 @pytest.mark.parametrize("rule, old", [
     (_reads_content, 'tpl.steps(v.content)'), (_reads_content, 'content["steps"][n - 1]'), (_reads_content, '(c or {}).get("steps")'),
-    (_counts_with_step, "a.step > b.step"), (_counts_with_step, "rows[f.step - 1]"), (_counts_with_step, "fact.step <= len(rows)")])
+    (_counts_with_step, "a.step > b.step"), (_counts_with_step, "rows[f.step - 1]"), (_counts_with_step, "fact.step <= len(rows)"),
+    (_sorts_by_number, "def f(db):\n    for o, rows in dates_of(db, ids).items():\n        for n, r in sorted(rows.items()):\n            use(n)"),
+    (_sorts_by_number, "sorted(facts, key=lambda f: (f.step, f.id))")])
 def test_the_guard_sees_the_old_form(rule, old):
     assert any(rule(n) for n in ast.walk(ast.parse(old)))

@@ -40,7 +40,7 @@ from ..domain import tongue
 from ..domain.errors import Invalid, NotFound
 from ..domain.tongue import say
 from ..domain.words import joined
-from ..models import CheckAnswer, CompanySettings, Document, DocumentRef, Order, Piece, StepFact, UserProfile
+from ..models import CheckAnswer, CompanySettings, Document, DocumentRef, Order, OrderDeviation, Piece, StepFact, UserProfile
 from . import conformity, documents, objects, people, pieces, sites
 
 DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
@@ -244,8 +244,8 @@ def tested_on(got: Any, piece_id: int) -> date:
 
 def protocols_that_count(db: Session, orders: Iterable[int]) -> dict[tuple[int, int], Paper]:
     """►►► **Welches Prüfprotokoll gilt – EINE Lesart** (Auftrag nach Nummer, ``pieces.id``) ◄◄◄ – das jüngste des Stücks
-    in diesem Auftrag, solange danach kein Schritt und keine Antwort des Stücks dazukam und es dort nicht gesperrt
-    abgeschlossen ist. Gilt es nicht, zählen weder sein Datum noch seine Ablösung (``deadlines``) noch das Tor T6. Der
+    in diesem Auftrag, solange danach kein Schritt und keine Antwort des Stücks dazukam, auch kein «Schritt dazu, nur hier», bevor es
+    abgeschlossen war (R86), und es dort nicht gesperrt abgeschlossen ist. Gilt es nicht, zählen weder sein Datum noch seine Ablösung (``deadlines``) noch das Tor T6. Der
     Auftrag kommt aus dem Pflichtfeld, gilt also auch für ein Papier über mehrere Stücke. In einem Griff für viele."""
     from ..domain import finish as dfin
     from . import finish
@@ -266,11 +266,20 @@ def protocols_that_count(db: Session, orders: Iterable[int]) -> dict[tuple[int, 
     changed: dict[tuple[int, int], Any] = {}
     for o, p, at in [*facts, *answers]:
         changed[o, p] = max(at, changed.get((o, p), at))
-    ends = {o: dfin.live(finish._as_rows(rows)) for o, rows in finish._rows(db, list(ids.values())).items()}
+    rows = finish._rows(db, list(ids.values()))
+    ends = {o: dfin.live(finish._as_rows(found)) for o, found in rows.items()}
+    shut = {r.id: r.created_at for found in rows.values() for r in found}
+    added: dict[int, list[Any]] = {}
+    for o, at in db.query(OrderDeviation.order_id, OrderDeviation.created_at).filter(
+            OrderDeviation.order_id.in_(ids.values()), OrderDeviation.kind == "added"):
+        added.setdefault(o, []).append(at)
 
     def counts(nr: int, p: int, paper: Paper) -> bool:
         end, at = ends[ids[nr]].get(p), changed.get((ids[nr], p))
-        return (at is None or at <= paper.doc.created_at) and (end is None or end.outcome != "blocked")
+        since = paper.doc.created_at
+        if any(since < a and (end is None or a < shut[end.id]) for a in added.get(ids[nr], [])):
+            return False
+        return (at is None or at <= since) and (end is None or end.outcome != "blocked")
 
     return {(nr, p): paper for (nr, p), paper in newest.items() if counts(nr, p, paper)}
 

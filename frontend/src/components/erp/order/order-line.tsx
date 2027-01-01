@@ -19,6 +19,7 @@ import { FinishBody, useOrderFinish } from './order-finish';
 import { useMoneyForm } from './order-form';
 import { AddStep } from './order-add-step';
 import { MoneyBody, useOrderMoney } from './order-money';
+import { useOrderShipping } from './order-ship';
 import { Protocol, StepBody, useOrderSteps } from './order-steps';
 import { MaterialBlock } from './order-uses';
 
@@ -61,20 +62,29 @@ export function OrderLine({ order, facts: read, error }: { order: Order; facts: 
   const ended = !!facts?.money.cancelled;
   // «Schritt dazu, nur hier» (R86): nach welchem Schritt das Formular offen steht – auch, wenn inzwischen jemand weiter ist.
   const [adding, setAdding] = useState<number | null>(null);
+  // Eingefügt steht der neue Punkt da, und dort geht es weiter – das Formular mit dem Knopf ist weg.
+  const [inserted, setInserted] = useState<number | null>(null);
+  const line = useRef<HTMLDivElement>(null);
+  const there = inserted != null && points.some((p) => p.key === `step:${inserted}`);
+  useEffect(() => {
+    if (!there) return;
+    line.current?.querySelector<HTMLElement>(`[data-todo="step:${inserted}"] .erp-pt-btn`)?.focus({ preventScroll: true });
+    setInserted(null);
+  }, [there, inserted]);
   const slots = slotsOf(points);
   const insert = (i: number) => {
     const place = facts?.steps.places.find((x) => x.after === slots[i]);
     return place && adding !== place.after ? <LineInsert onClick={() => setAdding(place.after)} /> : null;
   };
   const form = (i: number) => slots[i] != null && slots[i] === adding && facts && (
-    <AddStep order={id} after={adding} data={facts.steps} onDone={() => setAdding(null)} />
+    <AddStep order={id} after={adding} data={facts.steps} onDone={(added) => { setAdding(null); setInserted(added ?? null); }} />
   );
   const passed = (p: Point | undefined) => !p || p.state === 'done' || (p.state === 'gone' && !ended);
   return (
     <Card title="Ablauf" icon={ListChecks} jump anchor={LINE_PART}
       info="Was dazukommt, steht auf der Linie. Was schiefging, steht daneben, mit Grund und Name. Aufhalten dürfen nur das Ja, das Geld und die Tür.">
       {!facts ? (error ? <ErrorText msg={error} /> : <Skeleton lines={6} />) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div ref={line} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Above order={id} data={facts.steps} />
           <Line label="Ablauf des Auftrags" asides={points.some((p) => p.aside.length > 0)} wide={adding != null}>
             <LineCap done>{`Auftrag, ${dayInText(order.created_at)}`}</LineCap>
@@ -153,8 +163,10 @@ function Body({ order, facts, p, open, onDone }: { order: Order; facts: OrderFac
 
 /** Was den ganzen Ablauf betrifft und jemand entscheiden muss – sonst steht hier nichts. */
 function Above({ order, data }: { order: number; data: OrderSteps }) {
+  const told = useOrderShipping(order).data?.told;
   return (
     <>
+      {told && <Quiet>{told}</Quiet>}
       {data.pieces.filter((p) => p.release_waits).map((p) => (
         <Quiet key={p.object_id}>
           Stück <ObjId value={p.object_id} part="sperre" />: Der Befund gilt nicht mehr, gesperrt ist es noch. {p.release_problem ?? 'Du kannst die Sperre am Stück aufheben.'}

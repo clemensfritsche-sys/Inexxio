@@ -286,7 +286,7 @@ def test_the_ai_prepares_it_over_the_real_route_and_the_card_says_it_in_words(db
         return hid, {v.field: f"{v.word}: {v.after}" for v in proposal_view.view(db, handgriff.load(db, [hid]), staff)[0].values}
     hid, said = card(path, {"after": n, "step": step, "reason": "Verzogen"})
     assert said["after"] == "Nach Schritt: 2. Verstärkung" and "«" not in said["step"]
-    for words in ("Was: Richten", "Wer kann das: Schweissen", "Wo: Bei uns", "Frage: Naht i. O.?", "Wer prüft: Jemand anderes", "Wenn nicht gut: Nacharbeiten"):
+    for words in ("Was: Richten", "Wer kann das: Schweissen", "Wo: Bei uns", "Prüfpunkt 1: Naht i. O.?", "Wer prüft: Jemand anderes", "Wenn nicht gut: Nacharbeiten"):
         assert words in said["step"]
     _h, out = handgriff.run(db, staff, hid, 0)
     assert out.ok, out.detail

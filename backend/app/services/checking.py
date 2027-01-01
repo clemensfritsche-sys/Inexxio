@@ -367,10 +367,26 @@ def asks_bill(dev: OrderDeviation) -> bool:
     return dev.kind in ("other", "added") and dev.money
 
 
-def may_answer(db: Session, order: Order, dev: OrderDeviation) -> bool:
-    """Steht die Frage noch da? An einem Schritt dazu nur, solange sich die Positionen ändern lassen (``step_added``)."""
-    from . import step_added
-    return asks_bill(dev) and (dev.kind == "other" or step_added.charge_problem(db, order) is None)
+def _not_needed(got: steps.Loaded, dev: OrderDeviation) -> bool:
+    """Ein Schritt dazu, der «nicht nötig» ist und an keinem Stück gemacht: er kostet niemanden etwas."""
+    return dev.kind == "added" and dev.step in got.prog.skipped and not any(n == dev.step for _, n in got.prog.done)
+
+
+def may_answer(db: Session, order: Order, got: steps.Loaded, dev: OrderDeviation) -> bool:
+    """►► **Steht die Frage noch da?** ◄◄ – EINE Stelle für die Aufgabe und den Knopf. Nie an einem stornierten oder widerrufenen
+    Auftrag; an einem Schritt dazu nur, solange sich die Positionen ändern lassen (``step_added``) und er nicht «nicht nötig» ist."""
+    from . import offers, step_added
+    if not asks_bill(dev) or _not_needed(got, dev) or offers.called_off(db, order):
+        return False
+    return dev.kind == "other" or step_added.charge_problem(db, order) is None
+
+
+def unbilled(db: Session, order: Order, got: steps.Loaded, dev: OrderDeviation) -> Optional[str]:
+    """Der Satz an einem Schritt dazu «mit Geld», wenn das Ja der Kundschaft vor der Antwort auf «verrechnen?» kam – abgeleitet."""
+    from . import money, offers
+    if dev.kind != "added" or not dev.money or _not_needed(got, dev) or offers.acceptance_of(db, money.voucher_of(db, order)) is None:
+        return None
+    return "Die Kundschaft hat Ja gesagt, bevor das verrechnet war. Es steht nicht in der Offerte; verrechnen geht nur mit einem neuen Auftrag."
 
 
 def bill(db: Session, actor: UserProfile, order: Order, dev_id: int, data: Any) -> OrderDeviation:
@@ -387,6 +403,8 @@ def bill(db: Session, actor: UserProfile, order: Order, dev_id: int, data: Any) 
         raise Conflict("«Verrechnen?» gibt es nur, wo «anders gemacht» oder ein Schritt dazu Geld berührt.", code="bill")
     if dev.id in steps.decided(got.devs, "bill"):
         raise Conflict("Diese Abweichung ist schon entschieden.", code="bill")
+    if _not_needed(got, dev):
+        raise Conflict("Der Schritt ist «nicht nötig», es gibt nichts zu verrechnen.", code="bill")
     try:
         price = parse_decimal(data.price)
     except ValueError as exc:

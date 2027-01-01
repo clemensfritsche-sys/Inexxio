@@ -803,11 +803,11 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
     hat. ◄◄"""
     from . import money as beleg
-    from . import piece_release, steps
+    from . import piece_release, shipping, steps
     open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
     out: list[tasks.Task] = []
-    # Eine Bestellung der Website hat ihre eigene Aufgabe («Bestellung versenden», ``shipping``).
-    web = {o for (o,) in db.query(WebOrder.order_id).filter(WebOrder.order_id.isnot(None))}
+    # Eine Bestellung der Website hat ihre eigene Aufgabe («Bestellung versenden», ``shipping``) – bis ein Stück einzeln hinausging.
+    web = {o for (o,) in db.query(WebOrder.order_id).filter(WebOrder.order_id.isnot(None))} - {o for (o,) in shipping.gone(db)}
     orders = db.query(Order).filter(Order.id.in_(open_ids - web)).all() if open_ids - web else []
     beleg.expect(orders)
     for order in orders:
