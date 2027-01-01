@@ -32,6 +32,7 @@ from tests.test_bankdatei import _supplier_bill
 from tests.test_geld import line, make_order
 
 D = Decimal
+pytestmark = pytest.mark.usefixtures("end_of_2026")
 NOV = "2026-11"
 
 

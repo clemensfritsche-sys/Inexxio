@@ -34,6 +34,7 @@ from tests.test_bankdatei import _supplier_bill
 from tests.test_bankzeilen import accept, by_card, month, one, rows, say, sold, wages
 
 D = Decimal
+pytestmark = pytest.mark.usefixtures("end_of_2026")
 NOV = date(2026, 11, 1)
 
 

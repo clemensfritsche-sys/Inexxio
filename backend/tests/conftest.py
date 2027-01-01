@@ -122,3 +122,15 @@ def make_firm(db):
 def own_company(db):
     """Eine eigene Gesellschaft in ``db``."""
     return factories.new_firm(db, own=True)
+
+
+@pytest.fixture
+def end_of_2026():
+    """Die Uhr steht am 30.12.2026 – für Dateien, deren Fälle im November und Dezember 2026 spielen (``pytestmark``). Ohne sie
+    wurden sie am 1.1.2027 rot: Kurs des laufenden Monats, «Umgebucht» im laufenden Jahr."""
+    from datetime import date
+
+    from app.core import clock
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(clock, "today", lambda: date(2026, 12, 30))
+        yield
