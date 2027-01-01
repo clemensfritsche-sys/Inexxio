@@ -120,4 +120,4 @@ Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `
 - **Verrechnet, aber nie ein Stück darin:** der Auftrag bleibt «Läuft», ohne Aufgabe.
 - **Rückruf, Grenze:** Läuft die Frist einer Fassung «aufbrauchen bis» ab, ist das keine Sperre für den Kunden: kein Rückruf. Wer einen will, sperrt mit der nächsten Fassung die bisherige.
 - **Hinweis an der Vorlage** («nach der letzten Prüfung kommt noch …») kommt vom Server, also erst nach der Freigabe, nicht beim Tippen.
-- **Umbau am Kern hinter der Linie** (freie Punkte, mehrere Raten, Einkauf auf der Linie): erst, wenn der Inhaber die Linie an echten Aufträgen beurteilt hat.
+- **Umbau am Kern hinter der Linie** (mehrere Raten, Einkauf auf der Linie): erst, wenn der Inhaber die Linie an echten Aufträgen beurteilt hat.

@@ -43,7 +43,7 @@ export function AddStep({ order, after, data, onDone }: { order: number; after: 
                 await api.addStep(order, { after, step: stepOut(step), reason: reason.trim(), money: asks && money === true });
                 onDone();
               }, (e) => setRefused({ field: fieldOf(e), msg: e instanceof Error ? e.message : null }))} />
-            <ActionButton icon={X} label="Abbrechen" worded height={ACT_H.main} disabled={act.busy} onClick={onDone} />
+            <ActionButton icon={X} label="Schliessen" worded height={ACT_H.main} disabled={act.busy} onClick={onDone} />
           </Steady></div>
           {/* Was ein Feld betrifft, steht dort – die Seite geht hin. */}
           {act.error && !/^(reason|step\.)/.test(refused.field ?? '') && <ErrorText msg={act.error} />}

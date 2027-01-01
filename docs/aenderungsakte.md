@@ -167,6 +167,7 @@ Stand: 09.11.2026
 | U135 | 3D-Modell (31.12.2026) | Bleibt Pflicht für jeden Artikel in Stück, auch Gekauftes: der Betrieb soll später dreidimensional abgebildet werden. Bestätigt U128. | gilt |
 | U136 | Es stockt (Expertenteam im Auftrag des Inhabers, 31.12.2026) | «Ich muss warten» am Schritt: worauf und weiter am (Pflicht). Ein Termin mit Grund, kein Zustand, sperrt nichts; angerufen wird weiterhin. Ändert U45. | Schritt 3 gebaut: Auftrag und Vorlage sind eine Linie; was schiefging, steht daneben |
 | U137 | Rückruf (31.12.2026) | Wird ein Stück oder eine Fassung gesperrt und hat jemand ausserhalb etwas davon (auch verbaut; Kunde, Mieter, Lackierer), hat das Büro eine Aufgabe, bis jeder informiert ist oder die Sperre aufgehoben wurde. Informiert setzt ein Mensch, das ERP schreibt niemandem von selbst. Was abgeteilt wurde, ist beim Sperren wählbar, nie von selbst. Ein geliefertes Gerät einer gesperrten Fassung darf zur Reparatur. | gebaut |
+| U138 | Schritt dazu, nur hier (1.1.2027) | Mitten im Auftrag lässt sich ein Schritt einfügen, der nur in diesem Auftrag gilt, mit Grund und Name; die Vorlage und der nächste Auftrag bleiben, wie sie sind. Eingefügt wird nur, wo danach noch nichts erledigt ist. Aus der Linie (U130, Paket 4/5), vom Inhaber am 1.1.2027 mit «Mach bitte weiter» ausgelöst. Bericht: `docs/history/2027-01-01-schritt-dazu.md`. | gebaut |
 
 ## 3. Vorschläge: Entscheid offen
 
