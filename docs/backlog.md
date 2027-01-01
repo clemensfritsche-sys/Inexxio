@@ -57,6 +57,7 @@ gehört hierher, bis er behoben ist.
 | Geschenke über CHF 500 je Person und Jahr (`mwst-ort-und-codes.md` §7) | es gibt welche |
 | Klick-Tests der Oberfläche | derselbe Fehler zum zweiten Mal |
 | TOTP für Admins | ein Admin ohne Passkey |
+| Tests, die mit dem Kalender rot werden und dann jeden Deploy blockieren: ab Januar 2028 voraussichtlich der EUR-Kurs (`test_rate_task_never_disappears`, `test_no_foreign_paper_without…`) und die MWST (`test_submitted_once_and_never…`, `test_what_is_missing_names…`, `test_a_change_after_submitting…`). Nur mit verstellter Uhr des Programms gemessen, nicht der Datenbank, also unsicher; die Probe für Februar 2027 lief nicht ganz durch | vor Ende 2027, oder der erste solche rote Lauf |
 
 | Buchhaltung: Verkauf einer Anlage (heute Erlös auf 401, Umbuchen auf 841), Zins in einer Darlehensrate teilen | der erste Fall |
 | Buchhaltung: Strafgebühr einer Kartenanfechtung, Skonto beim Spediteur (mindert heute auch die Einfuhrsteuer), Bezugsprovision der Quellensteuer, Bezugsteuer auf Kartengebühren | der erste Fall |
