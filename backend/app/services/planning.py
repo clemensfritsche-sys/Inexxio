@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import planning as dp
 from ..domain import order_states, policy
+from ..domain import steps as ds
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
 from ..models import Order, StepDate, UserProfile
@@ -70,9 +71,8 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
     Grund – kein Zustand, sperrt nichts; wer den Schritt genommen hat, ist ihn los, wer es auch sagt; am Tag steht er wieder
     oben. Der geplante Termin bleibt darunter und mit ihm, wer vorgesehen ist (``in_force``)."""
     locks.xact(db, locks.STEP, order.object_id)
-    rows, prog, _ = steps.state(db, order)
-    if not 1 <= n <= len(rows):
-        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    line, prog, _ = steps.state(db, order)
+    ds.assert_number(line, n)
     if until == day:
         until = None
     who = _staff(db, people_nrs or [])
@@ -87,15 +87,11 @@ def set_date(db: Session, actor: UserProfile, order: Order, n: int, *, day: Opti
     have = (current.day, current.until, list(current.people), current.reason) if current is not None else (None, None, [], None)
     if have == (day, until, who, text):
         return
-    if day is not None and _closed(prog, n):
-        raise Conflict(f"«{rows[n - 1].get('what')}» ist erledigt – ein Termin gehört an einen offenen Schritt.",
+    if day is not None and prog.closed(n):
+        raise Conflict(f"«{line.what(n)}» ist erledigt – ein Termin gehört an einen offenen Schritt.",
                        code="done", field="day")
     db.add(StepDate(order_id=order.id, step=n, day=day, until=until, people=who, reason=text, created_by=actor.id))
     db.flush()
-
-
-def _closed(prog: Any, n: int) -> bool:
-    return all(prog.blocked(u) or prog.state[(u, n)] in ("done", "skipped") for u in prog.units)
 
 
 # ─── Die Woche ──────────────────────────────────────────────────────────────────────────────────────
@@ -135,14 +131,15 @@ def _slots(db: Session, orders: list[Order]) -> dict[str, tuple[Order, int, dict
     for o in orders:
         if not found[o.id]:
             continue
-        rows, prog, _ = steps.state(db, o)
-        for n, at in sorted(found[o.id].items()):
-            if n > len(rows):
+        line, prog, _ = steps.state(db, o)
+        for n, step in line.items():
+            at = found[o.id].get(n)
+            if at is None:
                 continue
-            planned = {u["article"] for u in rows[n - 1].get("uses") or []}
+            planned = {u["article"] for u in step.get("uses") or []}
             assets = tuple(sorted(a for a, k in uses.kinds(db, planned).items() if k is not None and k.asset))
             key = f"{o.object_id}:{n}"
-            out[key] = (o, n, rows[n - 1], at, _closed(prog, n),
+            out[key] = (o, n, step, at, prog.closed(n),
                         dp.Slot(key, at.day, at.until, tuple(at.people), assets))
     return out
 
@@ -203,9 +200,10 @@ def _waiting_past(db: Session) -> dict[int, StepDate]:
     orders = {o.id: o for o in db.query(Order).filter(Order.id.in_(ids))} if ids else {}
     out: dict[int, StepDate] = {}
     for oid, rows in dates_of(db, ids).items():
-        for n, r in sorted(rows.items()):
-            if r.reason and r.day > orders[oid].due and not _closed(steps.state(db, orders[oid])[1], n):
-                out.setdefault(oid, r)
+        line, prog = steps.state(db, orders[oid])[:2]
+        late = (rows[n] for n in line.numbers if n in rows and rows[n].reason and rows[n].day > orders[oid].due and not prog.closed(n))
+        if (first := next(late, None)) is not None:          # der erste auf der Linie, nicht die kleinste Nummer (R86)
+            out[oid] = first
     return out
 
 

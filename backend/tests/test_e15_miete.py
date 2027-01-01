@@ -13,7 +13,8 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import MoneyLine
 from app.schemas.money import ReminderIn, ServiceIn
-from app.services import checking, finish, invoices, loops, orders, pieces, planning, reminders, steps
+from app.schemas.step import AddIn
+from app.services import checking, finish, invoices, loops, orders, pieces, planning, reminders, step_added, steps
 from app.services import money as beleg
 from tests.factories import party
 from tests.test_e12_womit import PRESS, _article, db, staff  # noqa: F401
@@ -98,9 +99,12 @@ def test_every_month_is_its_own_order_with_only_the_rent(db, staff, lease, remot
     v = beleg.voucher_of(db, may)
     assert [ln.text for ln in beleg.lines_of(db, v)] == ["Miete Funkfernsteuerung"]    # die Inbetriebnahme war einmal
     got = steps.load(db, may)
-    assert (got.steps, got.prog.units, got.bare) == ([], [None], True)
+    assert (got.steps.numbers, got.prog.units, got.bare) == ((), [None], True)
     assert checking.proposal(db, may, got) is None and not finish.view(db, staff, may).applies
     assert not planning.closed(db, may)
+    assert steps.view(db, staff, may).places == []                               # R86: eine Mietperiode hat keine Schritte
+    with pytest.raises(Conflict, match="ist eine Mietperiode"):
+        step_added.add(db, staff, may, AddIn(after=0, step={"what": "Putzen", "who": ["Bauen"]}, reason="x"))
     keys = _keys(db, "money-next", "step", "finish", "order-due")
     assert f"money-next:{may.object_id}:invoice" in keys
     assert not [k for k in keys if str(may.object_id) in k and not k.startswith("money-next")]

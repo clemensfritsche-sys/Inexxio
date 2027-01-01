@@ -143,14 +143,14 @@ export function MaterialBlock({ order, data, n }: { order: number; data: Steps; 
   if (!rows.length) return null;
   const open = rows.filter((m) => !m.decision && m.may_decide && m.way === 'to_customer');
   // Dorthin springt die Aufgabe: an den ersten Schritt, an dem noch etwas zu entscheiden ist.
-  const first = Math.min(...data.material.filter((m) => !m.decision).map((m) => m.step)) === n;
+  const first = data.steps.find((s) => data.material.some((m) => m.step === s.n && !m.decision))?.n === n;
   return (
     <div data-todo={first ? 'material' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="ix-micro" data-tip="Entnahmen, bei denen Material den Eigentümer wechselt.">Material</span>
         {first && <TodoAt part="material" objectId={order} />}
       </div>
-      {rows.map((m) => <MaterialRow key={m.id} order={order} m={m} />)}
+      {rows.map((m) => <MaterialRow key={m.id} order={order} m={m} place={data.steps.find((s) => s.n === n)?.place} />)}
       {open.length > 1 && (
         <Steady>
           <ActionButton icon={PackageCheck} label="Alle im Preis enthalten" disabled={act.busy}
@@ -162,12 +162,12 @@ export function MaterialBlock({ order, data, n }: { order: number; data: Steps; 
   );
 }
 
-function MaterialRow({ order, m }: { order: number; m: Material }) {
+function MaterialRow({ order, m, place }: { order: number; m: Material; place?: number }) {
   const [billing, setBilling] = useState(false);
   const act = useAction('Nicht gespeichert.');
   const toCustomer = m.way === 'to_customer';
   const what = joined([`${num(m.quantity)} ${m.unit} ${m.name}`, `aus ${formatObjectId(m.source)}`,
-    m.carrier != null ? `in ${formatObjectId(m.carrier)}` : 'am Auftrag', `Schritt ${m.step}`]);
+    m.carrier != null ? `in ${formatObjectId(m.carrier)}` : 'am Auftrag', `Schritt ${place}`]);
   const decided = m.decision === 'bill' ? (m.line ?? (toCustomer ? 'verrechnet' : 'angerechnet'))
     : m.decision === 'included' ? (toCustomer ? 'im Preis enthalten' : 'beigestellt') : null;
   return (

@@ -145,6 +145,33 @@
   verglichen wird mit der zuletzt gültigen Fassung, nicht mit der vorherigen; eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst
   behalten mit Grund (R24); ändert sie nur Unterlagen, geht übernehmen immer, und der Schluss wartet nicht auf den Entscheid – `services/checking`, Migration 237, `PROCESS_CORE.md`
 
+## Schritt dazu, nur hier (R86, U138)
+
+- **«+» auf der Linie des Auftrags** fügt einen Schritt ein, der nur hier gilt: derselbe Editor und dieselbe Prüfung wie an der Vorlage
+  (`template.added_step`), dazu «Warum?». Am Punkt steht «nur hier», aufgeklappt Grund und Name. `services/step_added`,
+  `POST …/orders/{nr}/steps`, gespeichert als Abweichung `added` (`order_deviations`: `step`, `after_step`, `content`, Migration 302);
+- **feste Nummer je Schritt**: an der Vorlage ihr Platz, dazugekommen ab 1001 (`domain/steps.ADDED`). `n` ist überall diese Nummer,
+  nachgeschlagen und gereiht wird nur über `domain/steps.Line` (kein `[]`, kein `len`, keine Schleife), die sichtbare Nummer ist `place` und kommt
+  vom Server. Gelesen werden die Schritte eines Auftrags nur über `steps.load` bzw. `steps.own_lines`, nie aus der Fassung (Wächter
+  `tests/test_feste_nummer.py`, Oberfläche `order-line.test.mjs`);
+- **wo**: nur, wo danach an keinem Stück etwas erledigt oder nicht nötig ist (`place_problem` ↔ `free_after`; `StepsOut.places` sagt, wo das «+»
+  steht). Nie an einem fertigen oder stornierten Auftrag, nie an einer Mietperiode. Das Schloss vor dem Ja hält das Arbeiten, nicht das Einfügen;
+- **für wen**: für jedes Stück, das noch nicht abgeschlossen ist. Ein abgeschlossenes Stück und sein Prüfprotokoll bleiben, wie sie sind
+  (`Progress.never`, abgeleitet aus den Zeitpunkten); wird sein Schluss zurückgenommen, gilt der Schritt auch ihm;
+- **doch nicht nötig**: «Nicht nötig» mit Grund, mit Prüfpunkten zu zweit (T8). Gelöscht wird er nie;
+- **Prüfung zuletzt** (U131): steht er ohne Prüfung mit Soll nach der letzten Prüfung, sagt das Formular es, und Sicherheitsrelevantes geht
+  nur mit Grund hinaus;
+- **«Kostet es den Kunden etwas?»** nur, solange sich die Positionen ändern lassen (`may_charge`); dann dieselbe Frage «Verrechnen?» wie bei
+  «anders gemacht», als Aufgabe schon vor dem Ja;
+- **eine neuere Fassung** lässt sich danach nicht mehr übernehmen, mit Satz; ändert sie nur Unterlagen, geht es weiter;
+- an einem Auftrag ab Lager (Website) kommt er vor «Versendet» und «Bereit zum Abholen», danach gilt derselbe Weg (`shipping.open_work`);
+  hatte der Kunde «bereit» schon erhalten und wird etwas wieder offen (ein Schritt dazu, einer zurückgenommen, eine Antwort auf «nicht gut»
+  berichtigt), gilt es nicht mehr, bis es jemand neu meldet; solange der Schritt offen ist, steht es oben am Ablauf (`told_ready`);
+- ein Prüfprotokoll von vorher gilt nur noch für Stücke, die da schon abgeschlossen waren (`finish_papers.protocols_that_count`);
+- «Verrechnen?» entfällt, wenn er «nicht nötig» und an keinem Stück gemacht ist (`checking.may_answer`); kam das Ja der Kundschaft vor der
+  Antwort, steht an der Abweichung, dass es nicht in der Offerte steht (`checking.unbilled`, abgeleitet);
+- «Nicht nötig» steht an ihm auch, bevor er dran ist; im Verlauf und auf der Karte der KI steht er mit Platz und Namen (`steps.label`).
+
 ## Unterlagen am Schritt
 
 - **Ein Schritt der Vorlage trägt Unterlagen** (`content.steps.<i>.documents`, höchstens `template.DOCS_MAX`): PDF, Bild, 3D-Modell, Video als

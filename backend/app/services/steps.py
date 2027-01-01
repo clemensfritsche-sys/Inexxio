@@ -54,11 +54,27 @@ def _version_id(order: Order, devs: list[OrderDeviation]) -> int:
     return adopted[-1] if adopted else order.version_id
 
 
-def _steps_in(order: Order, version: Optional[Version]) -> list[dict[str, Any]]:
+def _steps_in(order: Order, version: Optional[Version]) -> ds.Line:
     """Die Schritte einer Fassung an diesem Auftrag – eine Mietperiode (E15) hat keine, nur Zeitraum und Rechnung."""
     if version is None or order.loop_to is not None:
-        return []
-    return tpl.steps(dict(version.content or {}))
+        return ds.Line()
+    return ds.Line.of(tpl.steps(dict(version.content or {})))
+
+
+def _line(order: Order, version: Optional[Version], devs: list[OrderDeviation]) -> ds.Line:
+    """►►► **Die Schritte dieses Auftrags** – die der Fassung, dazu die, die nur hier gelten (R86), je an ihrem Platz. ◄◄◄"""
+    line = _steps_in(order, version)
+    for d in devs:
+        if d.kind == "added":
+            line = line.with_step(d.after_step, d.step, d.content)
+    return line
+
+
+def own_lines(db: Session, order_ids: set[int]) -> dict[int, ds.Line]:
+    """Die Schritte der Aufträge, in denen einer dazukam – bei allen anderen ist die Nummer der Platz."""
+    ids = {i for (i,) in db.query(OrderDeviation.order_id).filter(
+        OrderDeviation.order_id.in_(order_ids), OrderDeviation.kind == "added").distinct()} if order_ids else set()
+    return {o.id: load(db, o).steps for o in db.query(Order).filter(Order.id.in_(ids))} if ids else {}
 
 
 def _facts(db: Session, order_ids: list[int]) -> dict[int, list[StepFact]]:
@@ -124,7 +140,7 @@ class Loaded:
     """►► Alles, was der Stand eines Auftrags braucht – einmal gelesen. ◄◄"""
 
     version: Optional[Version]
-    steps: list[dict[str, Any]]
+    steps: ds.Line
     prog: ds.Progress
     facts: list[StepFact]
     answers: list[CheckAnswer]
@@ -143,10 +159,14 @@ class Loaded:
         return "Zuerst die Stücke anlegen oder greifen." if start == "new" else "Zuerst ein Stück greifen."
 
 
-def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
-              devs: list[OrderDeviation], ends: tuple[set[int], set[int]]) -> ds.Progress:
-    return ds.progress(steps, units, _as_facts(facts), _as_answers(answers), dropped(devs), confirmed_skips(devs),
-                       ended=ends[0], barred=ends[1])
+def _progress(line: ds.Line, units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
+              devs: list[OrderDeviation], ended: dict[int, datetime], barred: set[int],
+              over: Optional[dict[int, datetime]] = None) -> ds.Progress:
+    """``over``: seit wann ein Stück hier zu Ende ist (sonst: seit seinem Schluss). Ein Schritt, der danach dazukam, gilt für
+    dieses Stück nicht – es bleibt, wie es ist (R86)."""
+    never = {(p, d.step) for p, at in (ended if over is None else over).items() for d in devs if d.kind == "added" and at < d.created_at}
+    return ds.progress(line, units, _as_facts(facts), _as_answers(answers), dropped(devs), confirmed_skips(devs),
+                       ended=ended, barred=barred, without=never)
 
 
 def load(db: Session, order: Order) -> Loaded:
@@ -168,15 +188,16 @@ def load_many(db: Session, orders: list[Order]) -> dict[Any, Loaded]:
     versions = {i: found.get(v) for i, v in runs.items()}
     out: dict[Any, Loaded] = {}
     reading.expect("thing", {v.thing_object_id for v in versions.values() if v is not None})
+    lines = {o.id: _line(o, versions[o.id], devs[o.id]) for o in orders}
     holds = _holds(db, [o for o in orders if any(
-        c.get("by") == "other" for s in _steps_in(o, versions[o.id]) for c in s.get("checks") or [])])
+        c.get("by") == "other" for s in lines[o.id].steps for c in s.get("checks") or [])])
     for o in orders:
         version = versions[o.id]
-        steps = _steps_in(o, version)
-        prog = _progress(steps, units[o.id], facts[o.id], answers[o.id], devs[o.id], ends[o.id])
+        line = lines[o.id]
+        prog = _progress(line, units[o.id], facts[o.id], answers[o.id], devs[o.id], *ends[o.id])
         if o.id in holds:
             ds.with_helpers(prog, [(f.id, f.created_at) for f in facts[o.id]], holds[o.id])
-        out[o.id] = Loaded(version, steps, prog, facts[o.id], answers[o.id], devs[o.id], bare=o.loop_to is not None)
+        out[o.id] = Loaded(version, line, prog, facts[o.id], answers[o.id], devs[o.id], bare=o.loop_to is not None)
     return out
 
 
@@ -200,19 +221,19 @@ SELECT t.object_id, t.task_key, u.id, t.at, coalesce(t.ends, :now) FROM (
     return out
 
 
-def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dict[int, tuple[set[int], set[int]]]]:
+def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dict[int, tuple[dict[int, datetime], set[int]]]]:
     """Die Stücke je Auftrag (``pieces.id``) – die gerade darin stecken und (E13) die mit einem gültigen Schluss in
     ihm (sie liessen den Auftrag beim «Abschliessen» los) –, in der Reihenfolge, in der sie kamen. Dazu je Auftrag
-    (abgeschlossen, gesperrt): gesperrt ist, was gesperrt abgeschlossen wurde oder – solange es darin steckt – die
+    (abgeschlossen mit dem Zeitpunkt, gesperrt): gesperrt ist, was gesperrt abgeschlossen wurde oder – solange es darin steckt – die
     Marke «gesperrt» trägt; was danach anderswo mit ihm geschieht, zählt hier nicht."""
     out: dict[int, list[int]] = {i: [] for i in order_ids}
-    ends: dict[int, tuple[set[int], set[int]]] = {i: (set(), set()) for i in order_ids}
+    ends: dict[int, tuple[dict[int, datetime], set[int]]] = {i: ({}, set()) for i in order_ids}
     if not order_ids:
         return out, ends
     from sqlalchemy import text
     from . import pieces
-    closed = {(o, p): r for o, p, r in db.execute(text(
-        "SELECT f.order_id, f.piece_id, f.outcome FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
+    closed = {(o, p): (r, at) for o, p, r, at in db.execute(text(
+        "SELECT f.order_id, f.piece_id, f.outcome, f.created_at FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
         "AND f.outcome NOT IN ('undone', 'returned') AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = f.id)"),
         {"ids": order_ids}).all()}
     for op in db.query(OrderPiece).filter(OrderPiece.order_id.in_(order_ids)).order_by(OrderPiece.id):
@@ -221,15 +242,21 @@ def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dic
             out[op.order_id].append(op.piece_id)
     marks = pieces._latest_marks(db, [p for o, rows in out.items() for p in rows if (o, p) not in closed])
     for o, rows in out.items():
-        ends[o][0].update(p for p in rows if (o, p) in closed)
-        ends[o][1].update(p for p in rows if closed.get((o, p), marks.get(p)) == "blocked")
+        ends[o][0].update({p: closed[(o, p)][1] for p in rows if (o, p) in closed})
+        ends[o][1].update(p for p in rows if (closed[(o, p)][0] if (o, p) in closed else marks.get(p)) == "blocked")
     return out, ends
 
 
-def state(db: Session, order: Order) -> tuple[list[dict[str, Any]], ds.Progress, list[StepFact]]:
+def state(db: Session, order: Order) -> tuple[ds.Line, ds.Progress, list[StepFact]]:
     """►► **Der Stand eines Auftrags** – die Schritte, der Stand je Stück, die Tatsachen. ◄◄"""
     got = load(db, order)
     return got.steps, got.prog, got.facts
+
+
+def label(line: ds.Line, n: int) -> Optional[str]:
+    """►► **Ein Schritt in Worten** – «2. Schweissen», wie er auf der Linie steht; 0 ist «am Anfang». ◄◄ Die feste Nummer (R86) sagt einem
+    Menschen nichts. ``None``: diesen Schritt gibt es hier nicht."""
+    return f"{line.place(n)}. {line.what(n)}" if n in line else "am Anfang" if n == 0 else None
 
 
 def finished(db: Session, order: Order) -> bool:
@@ -305,8 +332,8 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     why = ds.answers_problem(got.steps, n, given, dropped(got.devs), second=False)
     if why:
         raise Invalid(why[1], field=why[0])
-    rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
-    taken = uses.prepare(db, order, got.steps[n - 1], found, used, rework=got.prog.state.get((unit, n)) == "rework")
+    rows = checking.prepare(db, actor, order, got.steps.get(n), found, given, remote_ok=False)
+    taken = uses.prepare(db, order, got.steps.get(n), found, used, rework=got.prog.state.get((unit, n)) == "rework")
     going_out.built_in(db, actor, order, found, taken, risk)
     before = ds.early(got.prog, n, unit)
     fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
@@ -317,12 +344,12 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     uses.write(db, taken, fact, actor)
     if before:
         db.add(OrderDeviation(order_id=order.id, kind="early", step=n, piece_id=unit, fact_id=fact.id,
-                              reason=f"vor der Prüfung von Schritt {', '.join(str(m) for m in before)}",
+                              reason=f"vor der Prüfung von Schritt {', '.join(str(got.steps.place(m)) for m in before)}",
                               created_by=actor.id))
         db.flush()
     checking.block_if_needed(db, actor, order, n, found)
     if load(db, order).prog.at(n):
-        tasks.along(db, actor, _task(order, n, got.steps[n - 1]))
+        tasks.along(db, actor, _task(order, n, got.steps.get(n)))
     return fact
 
 
@@ -371,7 +398,7 @@ def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> 
     fact = StepFact(order_id=order.id, step=n, kind=ds.SKIPPED, reason=text, created_by=actor.id)
     db.add(fact)
     db.flush()
-    live = [j for j, _ in ds.active_checks(got.steps[n - 1], dropped(got.devs), n)]
+    live = [j for j, _ in ds.active_checks(got.steps.get(n), dropped(got.devs), n)]
     if live:
         db.add(OrderDeviation(order_id=order.id, kind="skip", step=n, fact_id=fact.id, reason=text,
                               created_by=actor.id))
@@ -385,12 +412,12 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
     jemand anderes geprüft hat, wird berichtigt, nicht zurückgenommen. ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
     got = load(db, order)
-    steps, prog, facts = got.steps, got.prog, got.facts
+    line, prog, facts = got.steps, got.prog, got.facts
     row = next((f for f in facts if f.id == fact_id), None)
     if row is None:
         raise NotFound("Diesen Eintrag gibt es an diesem Auftrag nicht.")
     from . import checking, removals, uses
-    why = (ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
+    why = (ds.undo_problem(line, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
            or removals.undo_problem(db, row))
     if why is None and row.id in uses.shared(db, order, _as_facts(facts)):
         why = ("Danach ist abgeteilt worden: Das Material steckt im Ganzen und im Teil. Zurücknehmen lässt sich das nicht mehr. "
@@ -415,14 +442,18 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
 
 # ─── Die Aufgaben (R49) ─────────────────────────────────────────────────────────────────────────────
 
-def _since(order: Order, n: int, units: list[Optional[int]], facts: list[StepFact], prog: ds.Progress) -> datetime:
+def _since(order: Order, n: int, units: list[Optional[int]], got: Loaded) -> datetime:
     """Seit wann der Schritt dran ist: der früheste Zeitpunkt, an dem ein Stück den Schritt davor hinter sich liess
-    (sonst das Anlegen des Auftrags)."""
-    if n == 1:
-        return order.created_at
-    times = [f.created_at for f in facts if f.step == n - 1 and f.id in
-             ({prog.done.get((u, n - 1)) for u in units} | {prog.skipped.get(n - 1)})]
-    return min(times) if times else order.created_at
+    (sonst das Anlegen des Auftrags) – nie, bevor es ihn gab."""
+    facts, prog = got.facts, got.prog
+    born = next((d.created_at for d in got.devs if d.kind == "added" and d.step == n), order.created_at)
+    before = prog.line.before(n)
+    if not before:
+        return born
+    m = before[-1]
+    times = [f.created_at for f in facts if f.step == m and f.id in
+             ({prog.done.get((u, m)) for u in units} | {prog.skipped.get(m)})]
+    return max(min(times), born) if times else born
 
 
 def _object_ids(db: Session, profile_ids: set[int]) -> dict[int, int]:
@@ -475,11 +506,14 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
             continue
         if got.prog.finished and not got.devs:
             continue
+        # «Noch kein Ja» hält das Arbeiten, nicht das Entscheiden: «verrechnen?» hat gerade dann eine Antwort (R86). Storniert oder
+        # widerrufen gibt es nichts mehr zu entscheiden.
+        if not offers.called_off(db, order):
+            out += _deviation_tasks(db, order, got, who)
         if offers.order_lock(db, order):
             continue
         if got.steps and got.begin is None and not got.prog.finished:
             out += _step_tasks(db, order, got, who, staff, dates[order.id])
-        out += _deviation_tasks(db, order, got, who)
         found = checking.proposal(db, order, got)
         if found is not None:
             out.append(tasks.Task(key=f"order-version:{order.object_id}:{found.n}", object_id=order.object_id,
@@ -493,13 +527,13 @@ def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
     from . import leadtime, planning, proofs
     out: list[tasks.Task] = []
     planned = dates or {}
-    for n, step in enumerate(got.steps, start=1):
+    for n, step in got.steps.items():
         skills = tuple(step.get("who") or []) or None
         at = got.prog.at(n)
         if at:
             # R47 (E13): wem jede Fähigkeit des Schritts nur ohne gültigen Nachweis bleibt, dem wird sie nicht angeboten.
             out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, name=str(step.get("what") or "") or None, since=planning.since_of(order, n, _since(order, n, at, got.facts, got.prog),
+                                  competence=skills, name=str(step.get("what") or "") or None, since=planning.since_of(order, n, _since(order, n, at, got),
                                                           planned.get(n)),
                                   timing=leadtime.timing(db, order, got, planned.get(n)),
                                   not_for=proofs.unfit(db, order, skills or (), staff)))
@@ -520,13 +554,13 @@ def _deviation_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int]
     billed = decided(got.devs, "bill")
     for d in got.devs:
         if checking.open_confirm(got, d):
-            step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
+            step = got.steps.get(d.step)
             asked = checking.requester(db, d)
             out.append(tasks.Task(key=f"deviation:{d.id}", object_id=order.object_id, part=f"step:{d.step}" if d.step else "abweichungen",
                                   competence=tuple(step.get("who") or []) or None, since=d.created_at, second=True,
                                   name=str(step.get("what") or "") or None,
                                   not_for=(who[asked],) if asked in who else ()))
-        elif d.kind == "other" and d.money and d.id not in billed:
+        elif d.id not in billed and checking.may_answer(db, order, got, d):
             out.append(tasks.Task(key=f"deviation-bill:{d.id}", object_id=order.object_id, part="abweichungen",
                                   competence=competences.BUERO, since=d.created_at))
     return out
@@ -575,24 +609,24 @@ def _join_note(actor: UserProfile, crew: Crew, got: Loaded, n: int, step: dict[s
     return out
 
 
-def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], prog: ds.Progress,
+def _facts_out(db: Session, actor: UserProfile, line: ds.Line, prog: ds.Progress,
                order: Order, facts: list[StepFact], pieces_by_id: dict[int, Piece]) -> list[FactOut]:
     from . import uses
     shared = uses.shared(db, order, _as_facts(facts))
     who = names(db, {f.created_by for f in facts if f.created_by})
     undone = {f.undoes_id: f for f in facts if f.kind == ds.UNDONE}
-    taken = uses.fact_uses(db, [f for f in facts if f.kind == ds.DONE], steps)
+    taken = uses.fact_uses(db, [f for f in facts if f.kind == ds.DONE], line)
     now = clock.utcnow()
     out: list[FactOut] = []
     for f in reversed(facts):
         if f.kind == ds.UNDONE:
             continue
         back = undone.get(f.id)
-        blocked = back is not None or f.id in shared or ds.undo_problem(steps, prog, _as_facts([f])[0]) is not None
+        blocked = back is not None or f.id in shared or ds.undo_problem(line, prog, _as_facts([f])[0]) is not None
         own = f.created_by == actor.id
         piece = pieces_by_id.get(f.piece_id) if f.piece_id else None
         out.append(FactOut(
-            id=f.id, step=f.step, what=str(steps[f.step - 1].get("what") or "") if f.step <= len(steps) else "",
+            id=f.id, step=f.step, what=str(line.get(f.step).get("what") or ""),
             piece=piece.object_id if piece else None, kind=f.kind, scanned=f.scanned, reason=f.reason,
             by=who.get(f.created_by), mine=own, at=f.created_at, may_undo=not blocked,
             undo_needs_reason=ds.undo_needs_reason(own, (now - f.created_at).total_seconds()),
@@ -613,7 +647,7 @@ def _answers_out(db: Session, actor: UserProfile, got: Loaded) -> list[AnswerOut
     out: list[AnswerOut] = []
     for a in reversed(got.answers):
         fact = facts.get(a.fact_id)
-        step = got.steps[fact.step - 1] if fact and fact.step <= len(got.steps) else {}
+        step = got.steps.get(fact.step if fact else None)
         points = dc.of_step(step)
         check = points[a.point] if a.point < len(points) else {}
         second = check.get("by") == "other"
@@ -635,19 +669,20 @@ def _object_numbers(db: Session, table: str, ids: set[int]) -> dict[int, int]:
     return {r.id: r.object_id for r in db.query(model).filter(model.id.in_(ids))} if ids else {}
 
 
-def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: dict[int, Piece]) -> list[DeviationOut]:
+def _deviations_out(db: Session, actor: UserProfile, order: Order, got: Loaded, pieces_by_id: dict[int, Piece]) -> list[DeviationOut]:
     """Die Abweichungen, die jüngste zuerst – mit Bestätigung (T8) und «verrechnen?» (R38)."""
     from ..domain import going_out, policy
     from ..models import VoucherLine
-    from . import checking
+    from . import checking, offers
+    over = offers.called_off(db, order) is not None
     shown = [d for d in got.devs if d.kind not in ("confirm", "withdraw", "bill", "included")]
     confirms, bills, backs = (decided(got.devs, k) for k in ("confirm", "bill", "withdraw"))
     who = names(db, {d.created_by for d in got.devs if d.created_by})
     out: list[DeviationOut] = []
     for d in reversed(shown):
-        step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
+        step = got.steps.get(d.step)
         back = backs.get(d.id)
-        needs = d.kind in ("drop", "skip") and back is None
+        needs = d.kind in ("drop", "skip") and back is None and not over
         void = d.kind == "skip" and got.prog.skipped.get(d.step) != d.fact_id and d.id not in confirms
         why = checking.confirm_problem(db, actor, got, d) if needs and not void and d.id not in confirms else None
         line = db.get(VoucherLine, bills[d.id].voucher_line_id) if d.id in bills else None
@@ -663,7 +698,8 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
             else None, may_confirm=needs and not void and d.id not in confirms and why is None,
             confirm_problem=why if needs and not void and d.id not in confirms else None,
             billed=(f"{line.text} | {'Kulanz' if not line.price else 'verrechnet'}" if line else None),
-            may_bill=d.kind == "other" and d.money and d.id not in bills and policy.may(actor, "money.payment"),
+            may_bill=d.id not in bills and policy.may(actor, "money.payment") and checking.may_answer(db, order, got, d),
+            unbilled=None if over or d.id in bills else checking.unbilled(db, order, got, d),
             void=void, may_withdraw=checking.withdraw_problem(actor, got, d) is None,
             withdrawn_by=who.get(back.created_by) if back else None, withdrawn_reason=back.reason if back else None))
     return out
@@ -721,11 +757,11 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
     finding = got.prog.findings.get((u, n))
     rework = None
     if st == "rework" and finding is not None:
-        check = (got.steps[n - 1].get("checks") or [])[finding.point]
+        check = (got.steps.get(n).get("checks") or [])[finding.point]
         rework = f"Nacharbeit {finding.passes} von {int(check.get('rework_max') or 0)}"
     alone = st == "check" and actor.id in got.prog.doers.get((u, n), set())
-    why = checking.check_problem(actor, got.steps[n - 1], got.prog, n, u) if st == "check" else None
-    able = st == "check" and (why is None or alone and checking.skilled(actor, got.steps[n - 1]))
+    why = checking.check_problem(actor, got.steps.get(n), got.prog, n, u) if st == "check" else None
+    able = st == "check" and (why is None or alone and checking.skilled(actor, got.steps.get(n)))
     may_do = not lock and ds.done_problem(got.steps, got.prog, n, u) is None
     return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework, may_do=may_do,
                    passes=len(got.prog.passes.get((u, n), [])),
@@ -751,9 +787,9 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
                                                  second=True, not_for=mine))
     from . import uses
     return OrderStepOut(
-        n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
+        n=n, place=got.steps.place(n), what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
         where=step.get("where"), sometimes=step.get("sometimes"), documents=[papers[d] for d in step.get("documents") or []],
-        units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units if got.begin is None],
+        units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units if got.begin is None and (u, n) not in got.prog.never],
         task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
         checks=_points_out(step, n, got),
@@ -764,7 +800,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import leadtime, offers, orders, step_documents, uses
+    from . import leadtime, offers, orders, step_added, step_documents, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
@@ -772,15 +808,15 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
                       + [d.piece_id for d in got.devs if d.piece_id])
     lock = offers.order_lock(db, order) or (got.begin if got.steps else None)
     crew = Crew(db, order)
-    papers, models = step_documents.shown(db, got.steps, [rows[i] for i in unit_ids])
+    papers, models = step_documents.shown(db, got.steps.steps, [rows[i] for i in unit_ids])
     out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, crew, papers)
-                 for n, step in enumerate(got.steps, start=1)]
+                 for n, step in got.steps.items()]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
     counts = piece_counts(db, [rows[i] for i in unit_ids])
     return StepsOut(
         start=tpl.start_pieces(content), may_make=orders.make_problem(db, order, got) is None,
-        steps=out_steps, models=models,
+        steps=out_steps, models=models, **step_added.shown(db, order, got),
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i), count=counts[i],
                              **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids], lost=_lost(db, order, got), outs=_outs(db, order, got),
@@ -788,7 +824,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         finished=bool(got.steps) and got.begin is None and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
-        deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
+        deviations=_deviations_out(db, actor, order, got, rows), proposal=_proposal_out(db, actor, order, got),
         version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None,
         material=uses.material(db, actor, order), next_day=leadtime.next_day(db, order, got) if got.steps else None)
 
@@ -813,8 +849,9 @@ def _lost(db: Session, order: Order, got: Loaded) -> list[LostOut]:
              and m.kind in ("blocked", "scrapped")]
     who = names(db, {m.created_by for _, m in found if m.created_by})
     ids = [p.id for p, _ in found]
-    prog = _progress(got.steps, ids, got.facts, got.answers, got.devs, (set(), set(ids)))
-    at = {i: next((n for n in range(1, prog.steps + 1) if prog.state[(i, n)] not in ds.PASSED), prog.steps or None) for i in ids}
+    prog = _progress(got.steps, ids, got.facts, got.answers, got.devs, {}, set(ids), over={p.id: m.created_at for p, m in found})
+    at = {i: next((n for n in mine if prog.state[(i, n)] not in ds.PASSED), next(reversed(mine), None))
+          for i in ids for mine in (prog.line_of(i).numbers,)}
     counts = piece_counts(db, [p for p, _ in found])
     return [LostOut(piece=p.object_id, kind=m.kind, step=at[p.id], count=counts[p.id], reason=m.reason.removeprefix(f"Auftrag {objects.obj_nr(order.object_id)}: "),
                     by=who.get(m.created_by), at=m.created_at)

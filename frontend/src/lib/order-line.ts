@@ -36,8 +36,11 @@ export interface Point {
   fact: string;
   /** Rechts: «18 von 20». */
   count?: string;
-  /** Der Schritt, wenn es einer ist. */
+  /** Der Schritt, wenn es einer ist: seine feste Nummer, und der wievielte er ist (das Zeichen). */
   n?: number;
+  place?: number;
+  /** Ein Schritt nur in diesem Auftrag (R86): wer ihn einfügte und warum. */
+  only?: { reason: string | null; who: string | null };
   /** Überfällig oder zu viel bezahlt: die Tatsache steht fett. */
   loud?: boolean;
   /** Hält auf, was darunter kommt. */
@@ -127,7 +130,8 @@ function counted(s: Step, d: OrderSteps, lost: Lost[]): string | undefined {
   const sum = (units: Unit[]) => units.reduce((n, u) => n + (size.get(u.piece ?? 0) ?? 1), 0);
   const total = sum(s.units) + countOf(lost);
   if (total < 2) return undefined;
-  const done = sum(s.units.filter((u) => u.state === 'done')) + countOf(lost.filter((x) => (x.step ?? 0) > s.n));
+  const placeAt = (n: number | null | undefined) => d.steps.find((x) => x.n === n)?.place ?? 0;
+  const done = sum(s.units.filter((u) => u.state === 'done')) + countOf(lost.filter((x) => placeAt(x.step) > s.place));
   return done || s.units.some((u) => u.state !== 'later' && u.state !== 'skipped') ? `${done} von ${total}` : undefined;
 }
 
@@ -350,7 +354,7 @@ function outPoint(i: LineInput, worked: boolean): Point | null {
     p.state = 'now';
     p.fact = done.length ? `noch ${total - countOf(lost) - sum(done)} hier` : f.good === 'stock' ? 'bereit fürs Lager' : 'bereit für den Kunden';
   }
-  for (const x of f.findings) p.aside.push({ key: `proof:${x.fact}:${x.by}`, open: true, title: 'Ohne Nachweis gemacht', reason: `${x.step}. ${x.what}`, who: x.by ?? null });
+  for (const x of f.findings) p.aside.push({ key: `proof:${x.fact}:${x.by}`, open: true, title: 'Ohne Nachweis gemacht', reason: `${x.place}. ${x.what}`, who: x.by ?? null });
   return p;
 }
 
@@ -483,7 +487,8 @@ export function orderLine(i: LineInput): Line {
   const work: Point[] = d.steps.map((s) => {
     const date = dates.get(s.n);
     const state = stepStand(s, d, date, ended);
-    return { key: `step:${s.n}`, kind: 'step', n: s.n, name: s.what, state, fact: stepFact(s, d, date, state),
+    const own = (d.deviations ?? []).find((x) => x.kind === 'added' && x.step === s.n);
+    return { key: `step:${s.n}`, kind: 'step', n: s.n, place: s.place, only: own && { reason: own.reason ?? null, who: signed(own.by, own.at) }, name: s.what, state, fact: stepFact(s, d, date, state),
       count: state === 'gone' ? undefined : counted(s, d, scrapped), aside: stepAsides(s, d) };
   });
   const worked = !d.steps.length || !!d.finished;
@@ -498,7 +503,7 @@ export function orderLine(i: LineInput): Line {
     at(placeOf({ step: g[0].step ?? null, unchecked: false }, points))?.aside.push(...lostAsides(g, left));
   }
   for (const x of [...(d.deviations ?? [])].reverse()) {
-    if (!x.void && !x.withdrawn_by) at(placeOf(x, points))?.aside.push(deviationAside(x));
+    if (!x.void && !x.withdrawn_by && x.kind !== 'added') at(placeOf(x, points))?.aside.push(deviationAside(x));
   }
   for (const g of grouped(d.outs ?? [], (x) => `${x.reason}:${x.by}`)) {
     at(placeOf({ step: null, unchecked: true }, points))?.aside.push({ key: `out:${g[0].piece}`, open: false,
@@ -511,6 +516,16 @@ export function orderLine(i: LineInput): Line {
   const lead = leadOf(i, points, holder);
   const act = m.turn && m.turn !== 'pieces' && lead?.key === holder ? m.turn : null;
   return { points, lead: lead?.key ?? null, money: holder, act, ...saidOf(i, points, lead, closed) };
+}
+
+/** ►► **Wo das «+» steht** ◄◄ – je Stück Linie (vor dem Punkt `i`, zuletzt vor dem Ende) der Schritt, nach dem ein neuer käme
+ *  (0: am Anfang); `null`: hier gehört keiner hin. Ob es geht, sagt der Server (`StepsOut.places`). */
+export function slotsOf(points: Pick<Point, 'kind' | 'n'>[]): (number | null)[] {
+  const steps = points.flatMap((p, i) => (p.kind === 'step' ? [i] : []));
+  const end = points.findIndex((p) => p.kind === 'out' || p.kind === 'invoice');
+  const first = steps[0] ?? (end < 0 ? points.length : end);
+  const last = steps.length ? steps[steps.length - 1] + 1 : first;
+  return Array.from({ length: points.length + 1 }, (_, i) => (i < first || i > last ? null : points[i - 1]?.kind === 'step' ? points[i - 1].n! : 0));
 }
 
 /** **An welchem Punkt ein Geldereignis steht** – die Zahlung vor der Schlussrechnung an der Anzahlung, wenn es eine gibt. */

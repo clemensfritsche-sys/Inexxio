@@ -26,7 +26,7 @@ from ..domain import money as dm
 from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain.errors import Invalid, NotFound
-from ..models import Order, OrderPiece, Piece, Version
+from ..models import Order, OrderDeviation, OrderPiece, Piece, Version
 from . import articles, finish, leadtime, log, objects, pieces, planning, steps, tasks, uses
 
 ZERO = Decimal(0)
@@ -109,8 +109,10 @@ def _running(db: Session, wanted: set[int], waiting: dict[int, dict[int, Decimal
     hat, mit dem Bedarf ihrer Kette. ◄◄"""
     using = [v.id for v in db.query(Version) if any(
         u.get("article") in wanted for s in tpl.steps(dict(v.content or {})) for u in s.get("uses") or [])]
+    added = {d.order_id for d in db.query(OrderDeviation).filter(OrderDeviation.kind == "added")
+             if any(u.get("article") in wanted for u in (d.content or {}).get("uses") or [])}
     rows = db.query(Order).filter(Order.loop_to.is_(None),
-                                  Order.version_id.in_(using) | Order.id.in_(list(waiting))).all()
+                                  Order.version_id.in_(using) | Order.id.in_({*waiting, *added})).all()
     out: dict[int, Decimal] = defaultdict(lambda: ZERO)
     for o in rows:
         if planning.closed(db, o):
@@ -130,7 +132,7 @@ def _running(db: Session, wanted: set[int], waiting: dict[int, dict[int, Decimal
 
 def _open(got: steps.Loaded) -> dict[int, Decimal]:
     out: dict[int, Decimal] = defaultdict(lambda: ZERO)
-    for n, step in enumerate(got.steps, start=1):
+    for n, step in got.steps.items():
         for use in step.get("uses") or []:
             if use.get("quantity") is None or n in got.prog.skipped:
                 continue

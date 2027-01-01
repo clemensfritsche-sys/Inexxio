@@ -10,12 +10,12 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './lib/source.mjs';
+import { find, files, load, parse, ts } from './lib/source.mjs';
 
-const { orderLine, placeOf, actFits, overtaken } = await load('lib/order-line.ts', {});
+const { orderLine, placeOf, slotsOf, actFits, overtaken } = await load('lib/order-line.ts', {});
 const DAY = '2027-01-12';
 const unit = (state, piece = 1, more = {}) => ({ piece, state, passes: state === 'done' ? 1 : 0, may_do: state === 'next', early: null, ...more });
-const step = (n, what, units, more = {}) => ({ n, what, who: ['Bauen'], where: 'here', units, checks: [], uses: [], documents: [], task: null, check_task: null, may_skip: false, ...more });
+const step = (n, what, units, more = {}) => ({ n, place: n, what, who: ['Bauen'], where: 'here', units, checks: [], uses: [], documents: [], task: null, check_task: null, may_skip: false, ...more });
 const fact = (id, n, piece, more = {}) => ({ id, step: n, kind: 'done', piece, by: 'Kim', at: `${DAY}T10:00:00`, undone_by: null, ...more });
 const steps = (list, more = {}) => ({ start: list.length ? 'existing' : 'none', may_make: false, steps: list, pieces: [{ object_id: 1 }], lost: [], facts: [], answers: [], deviations: [],
   finished: list.length > 0 && list.every((s) => s.units.every((u) => ['done', 'skipped', 'blocked'].includes(u.state))), done: 0, total: 0, lock: null, ...more });
@@ -367,4 +367,39 @@ test('jemand war schneller: der Satz nennt, wer es war, und nur, was geschah', (
   assert.match(said({ acceptance: { ...YES, name: 'Toni', recorded_by: null } }, 'accept'), /Schon erfasst von Toni\./);
   assert.match(said({ open: '0' }, 'pay'), /Schon erfasst\. /);
   assert.match(said({ acceptance: null }, 'accept'), /Geht nicht mehr/);
+});
+
+test('Schritt dazu, nur hier (R86): die Nummer sagt welcher, der Platz kommt vom Server', () => {
+  const two = (a, b) => [unit(a, 1), unit(b, 2)];
+  const list = [step(1, 'Zuschneiden', two('done', 'done')), step(1001, 'Verstärken', two('done', 'next'), { place: 2 }), step(2, 'Schweissen', two('next', 'later'), { place: 3 })];
+  const lost = [{ piece: 3, kind: 'scrapped', step: 2, reason: 'Riss', by: 'Kim', at: DAY }];
+  const l = line({ steps: steps(list, { pieces: [{ object_id: 1 }, { object_id: 2 }], lost, deviations: [{ id: 1, kind: 'added', step: 1001, reason: 'Riss am Träger', by: 'Kim', at: DAY }] }), finish: finish([fu(1), fu(2)]) });
+  assert.deepEqual(l.points.filter((p) => p.kind === 'step').map((p) => [p.key, p.place, p.name]), [['step:1', 1, 'Zuschneiden'], ['step:1001', 2, 'Verstärken'], ['step:2', 3, 'Schweissen']]);
+  // Was später verloren ging, hatte ihn hinter sich – nach dem Platz, nicht nach der Zahl 1001.
+  assert.equal(at(l, 'step:1001').count, '2 von 3');
+  assert.equal(at(l, 'step:1001').only.reason, 'Riss am Träger');
+  assert.deepEqual([at(l, 'step:1001').aside, at(l, 'step:1').only], [[], undefined]);          // auf der Linie, nicht daneben
+});
+
+test('Das «+» steht vor, zwischen und nach den Schritten – nie im Geld und nie nach der Tür', () => {
+  const k = (...kinds) => slotsOf(kinds.map((x) => (typeof x === 'number' ? { kind: 'step', n: x } : { kind: x })));
+  assert.deepEqual(k('offer', 1, 1001, 2, 'out', 'invoice', 'paid'), [null, 0, 1, 1001, 2, null, null, null]);
+  assert.deepEqual(k('invoice', 'paid'), [0, null, null]);
+  assert.deepEqual(k(), [0]);
+});
+
+/** ►► **Die feste Nummer wird nie verglichen oder gerechnet** ◄◄ – `s.n > x.step`, `steps[f.step - 1]`: 1001 ist kein Platz. */
+const isNumber = (x) => (ts.isParenthesizedExpression(x) ? isNumber(x.expression)
+  : ts.isBinaryExpression(x) && x.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ? isNumber(x.left)
+    : ts.isPropertyAccessExpression(x) && ['step', 'n'].includes(x.name.text));
+const counts = (src) => find(src, (n) => ts.isBinaryExpression(n)
+  && [ts.SyntaxKind.LessThanToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanEqualsToken,
+    ts.SyntaxKind.MinusToken, ts.SyntaxKind.PlusToken].includes(n.operatorToken.kind)
+  && [n.left, n.right].some(isNumber));
+
+test('Kein Platz aus der Nummer eines Schritts', () => {
+  const read = files().filter((f) => /components\/erp\/(order\/order-(?!timeline)|week)|lib\/(order-line|step-work)/.test(f));
+  assert.ok(read.length > 10);
+  assert.deepEqual(read.filter((f) => counts(parse(f)).length), []);
+  for (const old of ['(x.step ?? 0) > s.n', 'rows[f.step - 1]', 's.n < t.n']) assert.equal(counts(parse(old, { text: true })).length, 1, old);
 });

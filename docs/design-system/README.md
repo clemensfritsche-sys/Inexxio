@@ -210,7 +210,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Die Linie** (`flow-line`: `Line` · `LineCap` · `LineLink` · `LinePoint` · `LineFold`; Auftrag und Vorlage): senkrecht, am Handy gleich. Was dazukommt, steht
   auf der Linie, was schiefging, daneben (schmal darunter, eingerückt). Arbeit ist ein Kreis mit Nummer, Geld und Ware ein Quadrat, fertig ein Haken; dunkel ist
   die zurückgelegte Linie, gestrichelt das Geld, das noch kommt, **rot nur das eine Jetzt**, bernstein, was offen danebensteht. Ein Schloss ist ein schwarzes
-  Etikett auf der Linie. Je Punkt eine Zeile, höchstens eine Tatsache. Breite 560 px, zum Bearbeiten 720 px (`wide`). Darüber das schwarze Band `.erp-gist`.
+  Etikett auf der Linie. Je Punkt eine Zeile, höchstens eine Tatsache. Breite 560 px, zum Bearbeiten 720 px (`wide`). Das kleine «+» auf der
+  Linie (`LineInsert`) fügt ein: an der Vorlage überall, am Auftrag nur, wo der Server es erlaubt (R86), am Punkt steht dann «nur hier». Darüber das schwarze Band `.erp-gist`.
 - **Zuklappen – EINE Stelle** (`Card fold`, `useFold`; heute nur der Auftrag): unter der Linie ist jeder Abschnitt auf jeder Breite eine Zeile mit seinem
   Stand und seinem roten Zeichen (`.erp-folds`). Der Kopf ist ein Knopf (`aria-expanded`), zugeklappt ist nur Darstellung: der Inhalt
   bleibt im Baum, keine Eingabe geht verloren. **Ein Sprung geht nie ins Leere** (`lib/jump`, der eine Weg für

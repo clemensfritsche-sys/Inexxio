@@ -24,7 +24,7 @@ class DateIn(BaseModel):
 
 
 class StepDateOut(BaseModel):
-    step: int = Field(description="Die Nummer des Schritts (ab 1).")
+    step: int = Field(description="Die feste Nummer des Schritts.")
     day: date = Field(description="Der Tag.")
     until: Optional[date] = Field(None, description="Der letzte Tag.")
     people: list[NamedRef] = Field(default_factory=list, description="Wer vorgesehen ist.")
@@ -35,7 +35,7 @@ class StepDateOut(BaseModel):
 class WeekItem(BaseModel):
     order: int = Field(description="Die Objektnummer des Auftrags.")
     name: str = Field(description="Der Name des Auftrags.")
-    step: int = Field(description="Die Nummer des Schritts.")
+    step: int = Field(description="Die feste Nummer des Schritts.")
     what: str = Field(description="Was zu tun ist.")
     who: list[str] = Field(description="Die Fähigkeiten, von denen eine genügt.")
     day: date

@@ -21,7 +21,7 @@ from ..domain import file_text
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..domain.words import joined
-from ..models import Document, Piece, Template, UserProfile, Version
+from ..models import Document, Order, OrderDeviation, Piece, Template, UserProfile, Version
 from ..schemas.step import StepDocumentOut
 from . import access, documents, objects
 
@@ -76,8 +76,17 @@ def bind(db: Session, content: dict[str, Any], template: int) -> None:
 
 # ─── Eingefroren ────────────────────────────────────────────────────────────────────────────────────
 
+#: So beginnt der Ort an einem Schritt, der nur in einem Auftrag gilt.
+_ORDER = "des Auftrags "
+
+
 def _where(db: Session, doc: Document) -> Optional[str]:
-    """Die jüngste freigegebene Fassung einer Vorlage, in der das Dokument steht – «Fassung Nr-n, Schritt k»."""
+    """Wo das Dokument fest steht: an einem Schritt, der nur in einem Auftrag gilt (R86), sonst in der jüngsten freigegebenen
+    Fassung einer Vorlage – «Fassung Nr-n, Schritt k»."""
+    added = (db.query(OrderDeviation.content, Order.object_id).join(Order, Order.id == OrderDeviation.order_id)
+             .filter(OrderDeviation.kind == "added", OrderDeviation.content["documents"].contains([doc.object_id])).first())
+    if added is not None:
+        return f"{_ORDER}{objects.obj_nr(added[1])}, Schritt «{added[0]['what']}»"
     v = (db.query(Version).join(Template, Template.object_id == Version.thing_object_id)
          .filter(Version.content["steps"].contains([{"documents": [doc.object_id]}])).order_by(Version.id.desc()).first())
     if v is None:
@@ -88,7 +97,9 @@ def _where(db: Session, doc: Document) -> Optional[str]:
 
 def _frozen(db: Session, doc: Document) -> Optional[str]:
     at = _where(db, doc)
-    return at and f"Das ist eine Unterlage {at}. Sie bleibt, wie sie ist. Eine neue kommt mit einer neuen Fassung."
+    if at and at.startswith(_ORDER):
+        return f"Das ist eine Unterlage {at}. Der Schritt gilt nur in diesem Auftrag, und seine Unterlage bleibt, wie sie ist."
+    return at and f"Das ist eine Unterlage {at}. Sie bleibt, wie sie ist. Eine neue kommt mit einer neuen Fassung der Vorlage."
 
 
 documents.FROZEN.append(_frozen)

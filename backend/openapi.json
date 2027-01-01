@@ -10705,7 +10705,7 @@
           "shop"
         ],
         "summary": "Ship",
-        "description": "«Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben\ndarf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag ohne Schritte.",
+        "description": "«Versendet» bzw. «Abgeholt» – in einem Zug: jedes Stück abschliessen, Lieferschein, Rechnung (nur wer sie freigeben\ndarf) und die E-Mail an den Kunden mit der Sendungsnummer. Nur an einem bezahlten Auftrag, dessen Vorlage keine Schritte\nhat; ein Schritt dazu kommt zuerst.",
         "operationId": "ship_api_v1_erp_orders__object_id__shipping_post",
         "security": [
           {
@@ -10763,7 +10763,7 @@
           "shop"
         ],
         "summary": "Ready",
-        "description": "«Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal.",
+        "description": "«Bereit zum Abholen» – der Kunde erhält eine E-Mail, genau einmal (noch einmal nur, wenn danach ein\nSchritt dazukam).",
         "operationId": "ready_api_v1_erp_orders__object_id__shipping_ready_post",
         "security": [
           {
@@ -12644,6 +12644,62 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Step Add",
+        "description": "Einen Schritt einfügen, der nur in diesem Auftrag gilt – mit Grund, wo danach noch nichts erledigt ist; die Vorlage\nändert sich nicht.",
+        "operationId": "step_add_api_v1_erp_orders__object_id__steps_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -22436,6 +22492,44 @@
         "title": "AccountNoteOut",
         "description": "Das Konto auf der Rechnung kennt das ERP bei diesem Lieferanten noch nicht."
       },
+      "AddIn": {
+        "properties": {
+          "after": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 0.0,
+            "title": "After",
+            "description": "Nach welchem Schritt er kommt: dessen feste Nummer ``n``, 0 = am Anfang. Nur, wo danach noch nichts erledigt ist (``StepsOut.places``)."
+          },
+          "step": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Step",
+            "description": "Der Schritt als Objekt: what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; freigegeben bleiben sie eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum er nötig ist (höchstens 2000 Zeichen), z. B. «Riss am Träger gefunden»."
+          },
+          "money": {
+            "type": "boolean",
+            "title": "Money",
+            "description": "Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?». Nur, solange sich die Positionen ändern lassen (``StepsOut.may_charge``).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "after",
+          "step",
+          "reason"
+        ],
+        "title": "AddIn",
+        "description": "Ein Schritt dazu, nur in diesem Auftrag (R86) – die Vorlage ändert sich nicht."
+      },
       "AddressIn": {
         "properties": {
           "account": {
@@ -29933,6 +30027,18 @@
             "title": "May Bill",
             "default": false
           },
+          "unbilled": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unbilled",
+            "description": "Ein Schritt dazu «mit Geld», und die Kundschaft sagte Ja, bevor es verrechnet war."
+          },
           "void": {
             "type": "boolean",
             "title": "Void",
@@ -32766,7 +32872,13 @@
           },
           "step": {
             "type": "integer",
-            "title": "Step"
+            "title": "Step",
+            "description": "Die feste Nummer des Schritts."
+          },
+          "place": {
+            "type": "integer",
+            "title": "Place",
+            "description": "Der wievielte er ist: die Nummer, die man sieht."
           },
           "what": {
             "type": "string",
@@ -32794,6 +32906,7 @@
         "required": [
           "fact",
           "step",
+          "place",
           "what",
           "by"
         ],
@@ -40996,7 +41109,13 @@
         "properties": {
           "n": {
             "type": "integer",
-            "title": "N"
+            "title": "N",
+            "description": "Die feste Nummer des Schritts – damit nennen ihn Tatsachen, Termine, Aufgaben und Routen."
+          },
+          "place": {
+            "type": "integer",
+            "title": "Place",
+            "description": "Der wievielte er ist: die Nummer, die man sieht."
           },
           "what": {
             "type": "string",
@@ -41107,6 +41226,7 @@
         "type": "object",
         "required": [
           "n",
+          "place",
           "what",
           "who",
           "units"
@@ -41199,7 +41319,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 50.0,
+                "maximum": 9999.0,
                 "minimum": 1.0
               },
               {
@@ -41207,7 +41327,7 @@
               }
             ],
             "title": "Step",
-            "description": "Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes."
+            "description": "Welcher Schritt (seine feste Nummer ``n``) – leer: der Auftrag als Ganzes."
           },
           "piece": {
             "anyOf": [
@@ -43699,6 +43819,33 @@
         ],
         "title": "PinnedOut",
         "description": "**Die offenen Vorschläge an einem Datensatz** – die eigenen und die aus Mails, die man sieht."
+      },
+      "PlaceOut": {
+        "properties": {
+          "after": {
+            "type": "integer",
+            "title": "After",
+            "description": "Nach diesem Schritt (feste Nummer), 0 = am Anfang."
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint",
+            "description": "Der Hinweis, wenn er ohne eigene Prüfung nach der letzten Prüfung stünde."
+          }
+        },
+        "type": "object",
+        "required": [
+          "after"
+        ],
+        "title": "PlaceOut",
+        "description": "Wo ein Schritt dazukommen kann (R86)."
       },
       "PlateOut": {
         "properties": {
@@ -47692,7 +47839,7 @@
           "applies": {
             "type": "boolean",
             "title": "Applies",
-            "description": "Gibt es hier «Versendet»? Nur ohne Schritte, mit Ware aus Artikeln und vor der Rechnung."
+            "description": "Gibt es hier «Versendet»? Nur, wenn die Vorlage keine Schritte hat, mit Ware aus Artikeln und vor der Rechnung."
           },
           "lines": {
             "items": {
@@ -47723,6 +47870,23 @@
             "type": "boolean",
             "title": "Ready",
             "description": "Der Kunde weiss schon, dass es bereitliegt."
+          },
+          "told": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Told",
+            "description": "Der Kunde hat «bereit» erhalten, und danach kam ein Schritt dazu: jemand soll ihm Bescheid geben."
+          },
+          "working": {
+            "type": "boolean",
+            "title": "Working",
+            "description": "Ein Schritt dazu ist noch offen; danach geht es mit «Versendet» weiter."
           },
           "gross": {
             "type": "string",
@@ -47796,6 +47960,8 @@
           "problem",
           "pickup",
           "ready",
+          "told",
+          "working",
           "gross",
           "currency",
           "issues",
@@ -49618,7 +49784,7 @@
           "step": {
             "type": "integer",
             "title": "Step",
-            "description": "Die Nummer des Schritts (ab 1)."
+            "description": "Die feste Nummer des Schritts."
           },
           "day": {
             "type": "string",
@@ -49868,6 +50034,19 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOut"
+            },
+            "type": "array",
+            "title": "Places",
+            "default": []
+          },
+          "may_charge": {
+            "type": "boolean",
+            "title": "May Charge",
+            "default": false
           },
           "pieces": {
             "items": {
@@ -52871,7 +53050,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20: PDF, Bild, 3D-Modell oder Video als MP4, nie vertraulich; freigegeben bleiben sie eingefroren), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
           },
           "name": {
             "anyOf": [
@@ -53308,7 +53487,7 @@
           "step": {
             "type": "integer",
             "title": "Step",
-            "description": "Die Nummer des Schritts."
+            "description": "Die feste Nummer des Schritts."
           },
           "what": {
             "type": "string",

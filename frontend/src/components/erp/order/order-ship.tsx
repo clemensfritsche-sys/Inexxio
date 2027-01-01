@@ -25,7 +25,7 @@ export function useOrderShipping(order: number) {
 }
 
 /**
- * ►►► **Versenden – ein Knopf** (Stufe 2). ◄◄◄ Für einen bezahlten Auftrag ohne Schritte: die Stücke scannen, die
+ * ►►► **Versenden – ein Knopf** (Stufe 2). ◄◄◄ Für einen bezahlten Auftrag, dessen Vorlage keine Schritte hat: die Stücke scannen, die
  * Sendungsnummer eintippen, «Versendet». Damit sind die Stücke abgeschlossen, Lieferschein und Rechnung gestellt und der
  * Kunde benachrichtigt. Bei Abholung zuerst «Bereit zum Abholen», dann «Abgeholt».
  */

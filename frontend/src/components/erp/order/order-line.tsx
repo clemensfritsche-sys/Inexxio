@@ -3,12 +3,12 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { jumpToPart } from '@/lib/jump';
-import { orderLine, partOf, placeOf, type Line as OrderLineData, type Point } from '@/lib/order-line';
+import { orderLine, partOf, placeOf, slotsOf, type Line as OrderLineData, type Point } from '@/lib/order-line';
 import { sectionItems, TodoContext } from '@/lib/todo';
 import { dayInText } from '@/lib/when';
 import type { Order, OrderFinish, OrderMoney as Money, OrderSteps, TodoItem } from '@/types';
 import { Card } from '@/components/erp/detail-frame';
-import { Line, LineCap, LineLink, LinePoint } from '@/components/erp/flow-line';
+import { Line, LineCap, LineInsert, LineLink, LinePoint } from '@/components/erp/flow-line';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -17,7 +17,9 @@ import { useOrderDates } from './order-dates';
 import { Deviations, VersionProposal } from './order-deviations';
 import { FinishBody, useOrderFinish } from './order-finish';
 import { useMoneyForm } from './order-form';
+import { AddStep } from './order-add-step';
 import { MoneyBody, useOrderMoney } from './order-money';
+import { useOrderShipping } from './order-ship';
 import { Protocol, StepBody, useOrderSteps } from './order-steps';
 import { MaterialBlock } from './order-uses';
 
@@ -58,20 +60,40 @@ export function OrderLine({ order, facts: read, error }: { order: Order; facts: 
     if (part) jumpToPart(part);
   }, [lead, part]);
   const ended = !!facts?.money.cancelled;
+  // «Schritt dazu, nur hier» (R86): nach welchem Schritt das Formular offen steht – auch, wenn inzwischen jemand weiter ist.
+  const [adding, setAdding] = useState<number | null>(null);
+  // Eingefügt steht der neue Punkt da, und dort geht es weiter – das Formular mit dem Knopf ist weg.
+  const [inserted, setInserted] = useState<number | null>(null);
+  const line = useRef<HTMLDivElement>(null);
+  const there = inserted != null && points.some((p) => p.key === `step:${inserted}`);
+  useEffect(() => {
+    if (!there) return;
+    line.current?.querySelector<HTMLElement>(`[data-todo="step:${inserted}"] .erp-pt-btn`)?.focus({ preventScroll: true });
+    setInserted(null);
+  }, [there, inserted]);
+  const slots = slotsOf(points);
+  const insert = (i: number) => {
+    const place = facts?.steps.places.find((x) => x.after === slots[i]);
+    return place && adding !== place.after ? <LineInsert onClick={() => setAdding(place.after)} /> : null;
+  };
+  const form = (i: number) => slots[i] != null && slots[i] === adding && facts && (
+    <AddStep order={id} after={adding} data={facts.steps} onDone={(added) => { setAdding(null); setInserted(added ?? null); }} />
+  );
   const passed = (p: Point | undefined) => !p || p.state === 'done' || (p.state === 'gone' && !ended);
   return (
     <Card title="Ablauf" icon={ListChecks} jump anchor={LINE_PART}
       info="Was dazukommt, steht auf der Linie. Was schiefging, steht daneben, mit Grund und Name. Aufhalten dürfen nur das Ja, das Geld und die Tür.">
       {!facts ? (error ? <ErrorText msg={error} /> : <Skeleton lines={6} />) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div ref={line} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Above order={id} data={facts.steps} />
-          <Line label="Ablauf des Auftrags" asides={points.some((p) => p.aside.length > 0)}>
+          <Line label="Ablauf des Auftrags" asides={points.some((p) => p.aside.length > 0)} wide={adding != null}>
             <LineCap done>{`Auftrag, ${dayInText(order.created_at)}`}</LineCap>
             {points.map((p, i) => (
               <Stop key={p.key} order={order} facts={facts} p={p} before={points[i - 1]} passed={passed} items={itemsAt(p, facts, todo)}
-                onDone={() => { from.current = p.key; }} />
+                insert={insert(i)} form={form(i)} onDone={() => { from.current = p.key; }} />
             ))}
-            <LineLink done={!ended && passed(points.at(-1))} lock={points.at(-1)?.lock} />
+            <LineLink done={!ended && passed(points.at(-1))} lock={points.at(-1)?.lock}>{insert(points.length)}</LineLink>
+            {form(points.length)}
             <LineCap done={ended || points.every(passed)}>{ended ? 'Storniert' : 'Fertig'}</LineCap>
           </Line>
         </div>
@@ -96,13 +118,16 @@ function useHeldForm(facts: OrderFacts | null): OrderFacts | null {
 }
 
 /** Ein Punkt mit dem Stück Linie davor. */
-function Stop({ order, facts, p, before, passed, items, onDone }: {
+function Stop({ order, facts, p, before, passed, items, insert, form, onDone }: {
+  /** Das «+» vor diesem Punkt, und sein offenes Formular. */
+  insert: ReactNode; form: ReactNode;
   order: Order; facts: OrderFacts; p: Point; before: Point | undefined; passed: (p: Point | undefined) => boolean; items: TodoItem[]; onDone: () => void;
 }) {
   const { line } = facts;
   return (
     <>
-      <LineLink done={passed(before)} lock={before?.lock} />
+      <LineLink done={passed(before)} lock={before?.lock}>{insert}</LineLink>
+      {form}{form && <LineLink />}
       <LinePoint point={p} start={line.lead === p.key} lead={line.lead === p.key} anchor={partOf(p, line.money)} todo={items}>
         {(open) => <Body order={order} facts={facts} p={p} open={open} onDone={onDone} />}
       </LinePoint>
@@ -138,8 +163,10 @@ function Body({ order, facts, p, open, onDone }: { order: Order; facts: OrderFac
 
 /** Was den ganzen Ablauf betrifft und jemand entscheiden muss – sonst steht hier nichts. */
 function Above({ order, data }: { order: number; data: OrderSteps }) {
+  const told = useOrderShipping(order).data?.told;
   return (
     <>
+      {told && <Quiet>{told}</Quiet>}
       {data.pieces.filter((p) => p.release_waits).map((p) => (
         <Quiet key={p.object_id}>
           Stück <ObjId value={p.object_id} part="sperre" />: Der Befund gilt nicht mehr, gesperrt ist es noch. {p.release_problem ?? 'Du kannst die Sperre am Stück aufheben.'}

@@ -163,7 +163,7 @@ export function useOut(u: UseForm): Record<string, unknown> {
 }
 
 /** Ein Schritt, wie er freigegeben wird – Text ohne Leerraum am Rand. */
-function stepOut(s: StepForm): Record<string, unknown> {
+export function stepOut(s: StepForm): Record<string, unknown> {
   return { ...s, what: s.what.trim(), text: s.text.trim(), checks: s.checks.map(checkOut), uses: s.uses.map(useOut) };
 }
 

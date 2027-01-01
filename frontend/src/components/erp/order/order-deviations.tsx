@@ -70,7 +70,7 @@ const more = (d: Deviation) => waits(d) || !!(d.may_withdraw || d.confirmed_by |
 /** Die Prüfpunkte, deren Weglassen sich noch verlangen lässt – weder weggefallen noch schon verlangt. */
 function droppable(data: Steps) {
   return data.steps.flatMap((s) => s.checks.filter((p) => !p.dropped && !p.drop_waiting)
-    .map((p) => ({ n: s.n, j: p.j, label: joined([`${s.n}. ${s.what}`, p.ask]) })));
+    .map((p) => ({ n: s.n, j: p.j, label: joined([`${s.place}. ${s.what}`, p.ask]) })));
 }
 
 /** **Einen Prüfpunkt weglassen** (R37, T8) – welcher, warum; er fällt erst weg, wenn eine zweite Person es bestätigt. */
@@ -134,7 +134,7 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
   const step = d.step != null ? data.steps.find((s) => s.n === d.step) : null;
   const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
   const w = formatWhen(d.at);
-  const line = joined([d.unchecked ? 'hinaus mit Grund' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
+  const line = joined([d.unchecked ? 'hinaus mit Grund' : lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.place}. ${step.what}` : null,
     point ? point.ask : null, d.piece != null ? formatObjectId(d.piece) : null, d.money ? 'mit Geld' : null, d.by]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -154,8 +154,26 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
       {d.confirmed_by && <Quiet>Bestätigt von {d.confirmed_by}</Quiet>}
       {d.needs_confirm && !d.confirmed_by && !d.may_confirm && d.confirm_problem && <GateLock sentence={d.confirm_problem} />}
       {d.billed && <Quiet>{d.billed}</Quiet>}
+      {d.unbilled && <Quiet>{d.unbilled}</Quiet>}
       {billing && <BillForm order={order} d={d} onDone={() => setBilling(false)} />}
       {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** «Kostet es den Kunden etwas?» – Pflichtwahl ohne Vorbelegung (R38, R86). */
+export function MoneyAsk({ value, onChange }: { value: boolean | null; onChange: (v: boolean) => void }) {
+  return (
+    <div>
+      <Label missing={value === null}>Kostet es den Kunden etwas?</Label>
+      <div style={{ display: 'flex', gap: 6 }}>
+        {([true, false] as const).map((v) => (
+          <button key={String(v)} type="button" aria-pressed={value === v} className="erp-seg" onClick={() => onChange(v)}
+            data-tip={v ? 'Dann fragt das Büro «Verrechnen?» – mit Preis oder als Kulanz.' : undefined}>
+            {v ? 'Ja, mit Geld' : 'Nein'}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -166,25 +184,14 @@ function OtherForm({ order, data, at, onDone }: { order: number; data: Steps; at
   const [reason, setReason] = useState('');
   const [money, setMoney] = useState<boolean | null>(null);
   const act = useAction('Nicht gespeichert.');
-  const options = [{ value: '', label: 'Ganzer Auftrag' }, ...data.steps.map((s) => ({ value: String(s.n), label: `${s.n}. ${s.what}` }))];
+  const options = [{ value: '', label: 'Ganzer Auftrag' }, ...data.steps.map((s) => ({ value: String(s.n), label: `${s.place}. ${s.what}` }))];
   return (
     <div className="erp-box">
       {data.steps.length <= 6
         ? <div><Label>Woran?</Label><Segmented value={step} onChange={setStep} options={options} /></div>
         : null}
       <Field name="reason" label="Was lief anders und warum?" value={reason} onChange={setReason} maxLength={2000} rows={2} required />
-      <div>
-        <Label missing={money === null}>Kostet es den Kunden etwas?</Label>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {([true, false] as const).map((v) => (
-            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-seg"
-              onClick={() => setMoney(v)}
-              data-tip={v ? 'Dann fragt das Büro «Verrechnen?» – mit Preis oder als Kulanz.' : undefined}>
-              {v ? 'Ja, mit Geld' : 'Nein'}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MoneyAsk value={money} onChange={setMoney} />
       <Steady>
         <ActionButton icon={GitBranch} label="Festhalten" tone="primary" height={ACT_H.main}
           disabled={act.busy || !reason.trim() || money === null}

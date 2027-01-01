@@ -10,9 +10,9 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, OrderHoursOut,
+from ..schemas.step import (AddIn, BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, OrderHoursOut,
                             OtherIn, SkipIn, StepsOut, UndoIn, UseBillIn, WithdrawIn)
-from ..services import checking, uses, orders, people, record_labels, steps, task_time, time_book
+from ..services import checking, uses, orders, people, record_labels, step_added, steps, task_time, time_book
 from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
@@ -22,6 +22,15 @@ router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
 def read_steps(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Der Ablauf eines Auftrags: je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden."""
     return steps.view(db, actor, orders.get(db, object_id))
+
+
+@router.post("/orders/{object_id}/steps", response_model=StepsOut)
+def step_add(object_id: int, body: AddIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Einen Schritt einfügen, der nur in diesem Auftrag gilt – mit Grund, wo danach noch nichts erledigt ist; die Vorlage
+    ändert sich nicht."""
+    order = orders.get(db, object_id)
+    step_added.add(db, actor, order, body)
+    return steps.view(db, actor, order)
 
 
 @router.post("/orders/{object_id}/steps/{n}/done", response_model=StepsOut)

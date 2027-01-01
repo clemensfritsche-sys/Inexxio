@@ -253,6 +253,19 @@ def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target:
     return None if why and seen.piece.id in bought(db, [seen.piece.id], order.party_object_id) else why
 
 
+def barred(db: Session, order: Order, rows: list[Piece]) -> Optional[str]:
+    """►► **Darf eines dieser Stücke das Haus nicht verlassen?** ◄◄ – der Satz des Tors: gesperrt, auch ein Teil darin (T5), oder seine
+    Fassung ist es (T10). Ohne Schritte und Papiere (``good_problem``)."""
+    from . import going_out
+    marks, looks = pieces.facts_of(db, rows), going_out.look(db, rows, order.party_object_id, order=order)
+    for p in rows:
+        why = (gates.check("T5", objects.obj_nr(p.object_id), marks[p.id].facts.mark == "blocked") or looks[p.id].never
+               or gates.check("T10", *version_args(db, p)))
+        if why:
+            return why
+    return None
+
+
 @dataclass(frozen=True)
 class Unit:
     """Ein Stück am Schluss, wie es jetzt dasteht."""
@@ -803,11 +816,11 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
     hat. ◄◄"""
     from . import money as beleg
-    from . import piece_release, steps
+    from . import piece_release, shipping, steps
     open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
     out: list[tasks.Task] = []
-    # Eine Bestellung der Website hat ihre eigene Aufgabe («Bestellung versenden», ``shipping``).
-    web = {o for (o,) in db.query(WebOrder.order_id).filter(WebOrder.order_id.isnot(None))}
+    # Eine Bestellung der Website hat ihre eigene Aufgabe («Bestellung versenden», ``shipping``) – bis ein Stück einzeln hinausging.
+    web = {o for (o,) in db.query(WebOrder.order_id).filter(WebOrder.order_id.isnot(None))} - {o for (o,) in shipping.gone(db)}
     orders = db.query(Order).filter(Order.id.in_(open_ids - web)).all() if open_ids - web else []
     beleg.expect(orders)
     for order in orders:
@@ -840,7 +853,7 @@ def proof_tasks(db: Session, order: Order, got: Any, staff: list) -> list[tasks.
     admins = {p.object_id for p in staff if policy.is_admin(p)}
 
     def skills(f: Any) -> tuple[str, ...]:
-        return tuple(got.steps[f.step - 1].get("who") or [])
+        return tuple(got.steps.get(f.step).get("who") or [])
 
     return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=PART,
                        competence=skills(f) or None, second=True,
@@ -993,7 +1006,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         delivery_due=[p.object_id for p in fp.delivery_due(db, order)],
         protocol_rows=_protocol_rows(db, actor, order, got, through, labels),
         protocol_problem=None if through else "Kein Stück ist durch jeden Schritt.",
-        findings=[FindingOut(fact=f.fact, step=f.step, what=f.what, piece=nr.get(f.piece) if f.piece else None,
+        findings=[FindingOut(fact=f.fact, step=f.step, place=got.steps.place(f.step), what=f.what, piece=nr.get(f.piece) if f.piece else None,
                              by=names.get(f.by, "")) for f in found],
         unbilled=[p.object_id for p in unbilled(db, order)])
 

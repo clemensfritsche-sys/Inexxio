@@ -124,7 +124,9 @@ def _work(db: Session, facts: dict[int, list[Any]]) -> dict[int, list[dg.Work]]:
     judged: dict[int, bool] = {}
     for a in (db.query(CheckAnswer).filter(CheckAnswer.fact_id.in_(ids), CheckAnswer.good.isnot(None), text(_LIVE_ANSWER)) if ids else []):
         judged[a.fact_id] = judged.get(a.fact_id, True) and bool(a.good)
-    return {p: [dg.Work(f.order_id, f.step, f.created_at, judged.get(f.id)) if isinstance(f, StepFact)
+    from . import steps
+    lines = steps.own_lines(db, {f.order_id for found in facts.values() for f in found if isinstance(f, StepFact)})
+    return {p: [dg.Work(f.order_id, lines[f.order_id].place(f.step) if f.order_id in lines else f.step, f.created_at, judged.get(f.id)) if isinstance(f, StepFact)
                 else dg.Work(f.order_id, 0, f.created_at) for f in found] for p, found in facts.items()}
 
 

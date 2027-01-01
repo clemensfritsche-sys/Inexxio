@@ -1,11 +1,12 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { ArrowRight, Boxes, Check, ChevronDown, Clock, LockKeyhole } from 'lucide-react';
+import { ArrowRight, Boxes, Check, ChevronDown, Clock, LockKeyhole, Plus } from 'lucide-react';
 import type { Aside, Lock, Point } from '@/lib/order-line';
 import type { TodoItem } from '@/types';
 import { todoTip } from '@/lib/todo';
 import { TodoChip, useFold } from '@/components/erp/detail-frame';
+import { Quiet } from '@/components/erp/hints';
 import { IdentText } from '@/components/erp/ident-text';
 
 /**
@@ -22,7 +23,7 @@ export function LineCap({ children, done }: { children: ReactNode; done: boolean
   return <li className="erp-path-cap" data-done={done || undefined}><span>{children}</span></li>;
 }
 
-/** **Das Stück Linie zwischen zwei Punkten** – dunkel, was zurückgelegt ist; darauf das Schloss oder (Vorlage) das «+». */
+/** **Das Stück Linie zwischen zwei Punkten** – dunkel, was zurückgelegt ist; darauf das Schloss oder das «+». */
 export function LineLink({ done, lock, children }: { done?: boolean; lock?: Lock; children?: ReactNode }) {
   const held = lock && (
     <span className="erp-path-lock">
@@ -33,13 +34,23 @@ export function LineLink({ done, lock, children }: { done?: boolean; lock?: Lock
   return <li className="erp-path-link" data-done={done || undefined}>{held}{children}</li>;
 }
 
+/** Das «+» auf der Linie – an der Vorlage nach dem letzten Schritt mit Wort. */
+export function LineInsert({ word, onClick }: { word?: string; onClick: () => void }) {
+  const tip = word ? undefined : 'Schritt hier einfügen';
+  return (
+    <button type="button" className={word ? 'erp-path-add has-word' : 'erp-path-add'} aria-label={tip} data-tip={tip} onClick={onClick}>
+      <span><Plus size={14} aria-hidden />{word}</span>
+    </button>
+  );
+}
+
 const SAID: Record<Point['state'], string> = { done: 'fertig', now: 'jetzt dran', wait: 'wartet', later: 'kommt noch', gone: 'entfällt' };
 
 /** Das Zeichen: Arbeit ein Kreis mit Nummer, Geld ein Quadrat, Ware ein Quadrat mit Pfeil; fertig ein Haken. */
 function Mark({ point: p }: { point: Point }) {
   const sign = p.state === 'done' ? <Check size={16} strokeWidth={2.5} aria-hidden />
     : p.state === 'wait' ? <Clock size={15} aria-hidden />
-      : p.kind === 'step' ? p.n : p.kind === 'out' ? <ArrowRight size={15} aria-hidden /> : p.kind === 'pieces' ? <Boxes size={15} aria-hidden /> : 'CHF';
+      : p.kind === 'step' ? p.place : p.kind === 'out' ? <ArrowRight size={15} aria-hidden /> : p.kind === 'pieces' ? <Boxes size={15} aria-hidden /> : 'CHF';
   return <span className="erp-path-mark ix-tnum" role="img" aria-label={SAID[p.state]}>{sign}</span>;
 }
 
@@ -64,7 +75,7 @@ export function LinePoint({ point, start, lead, anchor, todo = [], field, childr
           <button type="button" className="erp-pt-btn" aria-expanded={open} aria-controls={body} aria-current={point.state === 'now' ? 'step' : undefined} onClick={toggle}>
             <Mark point={point} />
             <span className="erp-pt-text">
-              <b>{point.name}</b>
+              <b>{point.name}{point.only && ' '}{point.only && <i className="erp-pt-only">nur hier</i>}</b>
               {point.fact && <span className={point.loud ? 'is-loud' : undefined}><IdentText text={point.fact} /></span>}
             </span>
             {point.count && <span className="erp-pt-count ix-tnum">{point.count}</span>}
@@ -74,6 +85,7 @@ export function LinePoint({ point, start, lead, anchor, todo = [], field, childr
         </div>
         <div className="erp-pt-body" id={body} hidden={!open} onInput={() => setTyped(true)}>
           {todo.length > 0 && <div><TodoChip items={todo} /></div>}
+          {point.only && <Quiet><IdentText text={`Nur in diesem Auftrag. ${[point.only.reason, point.only.who].filter(Boolean).join(' | ')}`} /></Quiet>}
           {children(open)}
         </div>
       </div>

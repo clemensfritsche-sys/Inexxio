@@ -115,7 +115,8 @@ class ProtocolRowOut(BaseModel):
 class FindingOut(BaseModel):
     """Ein Befund ohne Nachweis (R47)."""
     fact: int
-    step: int
+    step: int = Field(description="Die feste Nummer des Schritts.")
+    place: int = Field(description="Der wievielte er ist: die Nummer, die man sieht.")
     what: str
     piece: Optional[int] = Field(None, description="Das Stück.")
     by: str = Field(description="Wer es ohne gültigen Nachweis machte.")

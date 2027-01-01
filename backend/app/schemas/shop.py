@@ -67,11 +67,13 @@ class ShipLine(BaseModel):
 
 class ShipOut(BaseModel):
     """Der Versand eines Auftrags."""
-    applies: bool = Field(description="Gibt es hier «Versendet»? Nur ohne Schritte, mit Ware aus Artikeln und vor der Rechnung.")
+    applies: bool = Field(description="Gibt es hier «Versendet»? Nur, wenn die Vorlage keine Schritte hat, mit Ware aus Artikeln und vor der Rechnung.")
     lines: list[ShipLine] = Field(description="Was hinausgeht.")
     problem: Optional[str] = Field(description="Warum es (noch) nicht geht; leer = es geht.")
     pickup: bool = Field(description="Der Kunde holt ab.")
     ready: bool = Field(description="Der Kunde weiss schon, dass es bereitliegt.")
+    told: Optional[str] = Field(description="Der Kunde hat «bereit» erhalten, und danach kam ein Schritt dazu: jemand soll ihm Bescheid geben.")
+    working: bool = Field(description="Ein Schritt dazu ist noch offen; danach geht es mit «Versendet» weiter.")
     gross: str = Field(description="Der Betrag der Rechnung inkl. MWST.")
     currency: str = Field(description="Ihre Währung.")
     issues: bool = Field(description="Gibt die Person mit dem Knopf auch die Rechnung frei?")

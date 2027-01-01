@@ -168,6 +168,18 @@ def clean_steps(raw: Any) -> list[dict[str, Any]]:
     return [clean_step(r, i) for i, r in enumerate(raw)]
 
 
+def added_step(raw: dict[str, Any]) -> dict[str, Any]:
+    """►► **Ein Schritt, der nur in einem Auftrag gilt** (R86) – dieselbe Prüfung wie an der Vorlage, ohne Lücke. ◄◄ «Immer oder
+    manchmal» fragt er nicht: gebraucht wird er, weil er dazukam, und mit Grund ist er doch nicht nötig."""
+    if raw.get("sometimes") not in (None, True):
+        raise Invalid("«Immer oder manchmal» gibt es hier nicht: der Schritt gilt nur in diesem Auftrag.", field="content.steps.0.sometimes")
+    step = clean_step({**raw, "sometimes": True}, 0)
+    missing = next(((f, s) for f, s in gap_fields({"steps": [step]}) if f.startswith("content.steps.")), None)
+    if missing:
+        raise Invalid(missing[1], field=missing[0])
+    return step
+
+
 def steps(content: dict[str, Any]) -> list[dict[str, Any]]:
     """Die Schritte einer Fassung (eine alte aus E2 hat keine)."""
     return [s for s in content.get("steps") or [] if isinstance(s, dict)]
@@ -259,6 +271,27 @@ def invoices_at_end(content: dict[str, Any]) -> bool:
     return billing(content) in (AT_END, OFFER, DEPOSIT)
 
 
+#: Die Teile eines Schritts – für die Fassung und für einen Schritt nur in einem Auftrag (``STEP``).
+_STEP_HEAD = (
+    f"what = Titel bis {WHAT_MAX} Zeichen, text = Anleitung bis {TEXT_MAX} Zeichen, who = Liste von Fähigkeiten "
+    f"({', '.join(competences.COMPETENCES)}), where ({', '.join(f'{k} = {w}' for k, w in WORDS['where'].items())}), ")
+_STEP_TAIL = (
+    "documents = Liste von "
+    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}: PDF, Bild, 3D-Modell oder Video als MP4, nie "
+    "vertraulich; freigegeben bleiben sie eingefroren), checks = die Prüfpunkte (höchstens "
+    f"{dc.CHECKS_MAX}), je ask = Frage bis {dc.ASK_MAX} Zeichen, form "
+    f"({', '.join(f'{k} = {w}' for k, w in dc.FORMS.items())}), das Soll freiwillig (ohne Soll nur festhalten): "
+    "bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz "
+    "≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – "
+    "Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit "
+    f"Soll, Pflicht: rework = nacharbeiten mit rework_max 1–{dc.REWORK_MAX}, block = sperren), sample (nur yesno "
+    f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1), uses = Womit (höchstens "
+    f"{du.USES_MAX}), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit "
+    "des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, "
+    "nie verbraucht)")
+#: Ein Schritt allein (R86): was ``added_step`` nimmt.
+STEP = "Der Schritt als Objekt: " + _STEP_HEAD + _STEP_TAIL + "."
+
 #: Wie der Inhalt aussieht – erzeugt aus den Wahlen oben, für das Feld (Mensch und KI lesen dasselbe).
 DESCRIPTION = (
     "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
@@ -270,22 +303,9 @@ DESCRIPTION = (
     "freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der "
     "bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der "
     "Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der "
-    "Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis "
-    f"{WHAT_MAX} Zeichen, text = Anleitung bis {TEXT_MAX} Zeichen, who = Liste von Fähigkeiten "
-    f"({', '.join(competences.COMPETENCES)}), where ({', '.join(f'{k} = {w}' for k, w in WORDS['where'].items())}), "
-    "sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von "
-    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}: PDF, Bild, 3D-Modell oder Video als MP4, nie "
-    "vertraulich; sie gelten für jeden Auftrag dieser Vorlage und bleiben mit der Fassung eingefroren), checks = die Prüfpunkte (höchstens "
-    f"{dc.CHECKS_MAX}), je ask = Frage bis {dc.ASK_MAX} Zeichen, form "
-    f"({', '.join(f'{k} = {w}' for k, w in dc.FORMS.items())}), das Soll freiwillig (ohne Soll nur festhalten): "
-    "bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz "
-    "≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – "
-    "Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit "
-    f"Soll, Pflicht: rework = nacharbeiten mit rework_max 1–{dc.REWORK_MAX}, block = sperren), sample (nur yesno "
-    f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1), uses = Womit (höchstens "
-    f"{du.USES_MAX}), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit "
-    "des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, "
-    f"nie verbraucht); höchstens {STEPS_MAX} Schritte), finish = der Schluss: good "
+    "Offerte), steps (die Schritte der Reihe nach, je Schritt "
+    + _STEP_HEAD + "sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), " + _STEP_TAIL
+    + f"; höchstens {STEPS_MAX} Schritte), finish = der Schluss: good "
     f"({', '.join(f'{k} = {w}' for k, w in WORDS['good'].items())}; Pflichtwahl ohne Vorbelegung, wenn der Start "
     "Stücke hat), papers = Liste aus "
     f"{', '.join(f'{k} = {w}' for k, w in WORDS['papers'].items())} (freiwillig; der Lieferschein gehört zu "

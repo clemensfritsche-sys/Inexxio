@@ -6,6 +6,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import template as tpl
 from .common import BY_HUMAN
 
 _NR = "9-stellige Objektnummer"
@@ -105,11 +106,24 @@ class WithdrawIn(BaseModel):
 
 class OtherIn(BaseModel):
     """«Anders gemacht» (R38) – eine Abweichung mit Grund; berührt sie Geld, fragt das System «verrechnen?»."""
-    step: Optional[int] = Field(None, ge=1, le=50, description="Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes.")
+    step: Optional[int] = Field(None, ge=1, le=9999, description="Welcher Schritt (seine feste Nummer ``n``) – leer: der Auftrag als Ganzes.")
     piece: Optional[int] = Field(None, description=f"{_NR} des Stücks – leer: alle bzw. ohne Stück.")
     reason: str = Field(min_length=1, max_length=2000, description=(
         "Was anders war (höchstens 2000 Zeichen), z. B. «Zusätzliche Verstärkung eingeschweisst»."))
     money: bool = Field(description="Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?».")
+
+
+class AddIn(BaseModel):
+    """Ein Schritt dazu, nur in diesem Auftrag (R86) – die Vorlage ändert sich nicht."""
+    after: int = Field(ge=0, le=9999, description=(
+        "Nach welchem Schritt er kommt: dessen feste Nummer ``n``, 0 = am Anfang. Nur, wo danach noch nichts erledigt ist "
+        "(``StepsOut.places``)."))
+    step: dict[str, Any] = Field(description=tpl.STEP)
+    reason: str = Field(min_length=1, max_length=2000, description=(
+        "Warum er nötig ist (höchstens 2000 Zeichen), z. B. «Riss am Träger gefunden»."))
+    money: bool = Field(False, description=(
+        "Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?». Nur, solange sich die Positionen ändern "
+        "lassen (``StepsOut.may_charge``)."))
 
 
 class BillIn(BaseModel):
@@ -177,7 +191,7 @@ class AnswerOut(BaseModel):
 class DeviationOut(BaseModel):
     """Eine Abweichung im Auftrag mit ihren Entscheiden (E11)."""
     id: int
-    #: ``early`` · ``drop`` · ``skip`` · ``other`` · ``adopt`` · ``keep``.
+    #: ``early`` · ``drop`` · ``skip`` · ``other`` · ``adopt`` · ``keep`` · ``added`` (der Schritt ``step`` gilt nur hier, R86).
     kind: str
     step: Optional[int] = None
     point: Optional[int] = None
@@ -195,6 +209,7 @@ class DeviationOut(BaseModel):
     #: «Verrechnen?» – entschieden: die Position (Nummer, verrechnet oder Kulanz).
     billed: Optional[str] = None
     may_bill: bool = False
+    unbilled: Optional[str] = Field(None, description="Ein Schritt dazu «mit Geld», und die Kundschaft sagte Ja, bevor es verrechnet war.")
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
     #: Es ging hinaus, obwohl etwas dagegen sprach (``going_out``) – ``reason`` sagt, warum und was.
@@ -325,7 +340,8 @@ class StepDocumentOut(BaseModel):
 
 
 class OrderStepOut(BaseModel):
-    n: int
+    n: int = Field(description="Die feste Nummer des Schritts – damit nennen ihn Tatsachen, Termine, Aufgaben und Routen.")
+    place: int = Field(description="Der wievielte er ist: die Nummer, die man sieht.")
     what: str
     text: Optional[str] = None
     who: list[str]
@@ -418,6 +434,12 @@ class MaterialOut(BaseModel):
     may_decide: bool = False
 
 
+class PlaceOut(BaseModel):
+    """Wo ein Schritt dazukommen kann (R86)."""
+    after: int = Field(description="Nach diesem Schritt (feste Nummer), 0 = am Anfang.")
+    hint: Optional[str] = Field(None, description="Der Hinweis, wenn er ohne eigene Prüfung nach der letzten Prüfung stünde.")
+
+
 class StepsOut(BaseModel):
     """►►► **Der Ablauf eines Auftrags** – je Schritt der Stand je Stück, die Aufgabe, das Protokoll, die Stunden. ◄◄◄"""
     #: Womit die Vorlage beginnt: ``none`` · ``new`` · ``existing``.
@@ -425,6 +447,10 @@ class StepsOut(BaseModel):
     #: Lassen sich jetzt neue Stücke anlegen (Start ``new``, das Geld vorher ist da, noch nie eines angelegt)?
     may_make: bool = False
     steps: list[OrderStepOut]
+    #: Wo ein Schritt dazukommen kann, nur in diesem Auftrag – leer: nirgends.
+    places: list[PlaceOut] = []
+    #: Fragt ein Schritt dazu «verrechnen?» – nur, solange sich die Positionen noch ändern lassen.
+    may_charge: bool = False
     pieces: list[PieceUnitOut]
     #: Was gesperrt ist und was hier verschrottet wurde (es steckt nicht mehr im Auftrag).
     lost: list[LostOut] = []

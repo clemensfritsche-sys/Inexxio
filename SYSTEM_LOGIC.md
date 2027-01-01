@@ -11,7 +11,7 @@
 >
 > Die Regeln des alten Kerns (vor E1) stehen in `docs/history/2026-12-neubau-e1-system-logic.md`.
 
-## Regeln R1–R85
+## Regeln R1–R86
 
 | Nr | Regel (gekürzt) | Etappe | Stand |
 |---|---|---|---|
@@ -100,6 +100,7 @@
 | R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter kommen nie vor. | E0 · E2 | Gerüst E0 |
 | R84 | Jedes Tor zeigt sich am Datensatz als Schloss mit einem Satz und dem, der es löst. | E2 | Gerüst E2 (T1, T7, T13) |
 | R85 | Jeder Halter ausserhalb unserer Häuser, bei dem etwas Gesperrtes ist (selbst, verbaut, darin liegend, jede Ebene), wird informiert, egal wie es dorthin kam; ausser es kam schon gesperrt und mit genanntem Grund von uns zu ihm. Je Sperre eine abgeleitete Aufgabe ans Büro, bis jeder informiert ist oder ein Mensch sie aufhebt («Sperre aufheben», «Rückruf aufheben»). Jede Sperre steht für sich: Aufheben beendet nur diese; ist noch jemand nicht informiert, darf es nur «Büro» oder der Admin. Greifen, Verschrotten, Verbrauchen und Umlagern beenden eine Sperre nie; ohne guten Schluss losgelassen, ist es wieder gesperrt; was aus Gesperrtem ausgebaut oder im Auftrag abgeteilt wird, ist gesperrt; nach dem guten Schluss des Stücks zählt nur, was vorher daraus kam oder draussen war. Kommt eines dazu, geht sie wieder auf. | U137 | gebaut (`domain/recall.concerns`, `services/recall`, `tests/test_rueckruf.py`) |
+| R86 | Ein Schritt kann im laufenden Auftrag dazukommen und gilt nur dort; die Vorlage ändert sich nie. Grund Pflicht, der Name steht von selbst da. Nur, wo danach an keinem Stück etwas erledigt oder nicht nötig ist; für jedes Stück, das noch nicht abgeschlossen ist, ein abgeschlossenes bleibt, wie es ist. Nie an einem fertigen oder stornierten Auftrag und nie an einer Mietperiode. Kein Schritt verrutscht: jeder trägt eine feste Nummer, die Reihenfolge kommt nur aus der Liste. Doch nicht nötig heisst «Nicht nötig» (R36). | U138 | gebaut (`domain/steps.Line`, `services/step_added`, `tests/test_schritt_dazu.py`, `tests/test_schritt_dazu_rand.py`, `tests/test_feste_nummer.py`) |
 
 ## Tore T1–T13
 

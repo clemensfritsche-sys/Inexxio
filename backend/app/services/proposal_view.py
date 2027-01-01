@@ -12,8 +12,9 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain import assets, logins
-from ..models import UserProfile
+from ..domain import assets, checks, logins
+from ..domain import template as tpl
+from ..models import Order, UserProfile
 from ..schemas.assistant import HandgriffOut, MailOut, Value
 from . import handgriff as hg
 from . import record_labels
@@ -45,6 +46,9 @@ WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
     "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
     "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",
     "deposit_amount": "Anzahlung brutto", "title": "Titel", "file": "Datei", "files": "Datei", "art": "Art",
+    "step": "Schritt", "what": "Was", "who": "Wer kann das", "where": "Wo", "checks": "Prüfpunkte", "uses": "Womit", "after": "Nach Schritt",
+    "ask": "Frage", "form": "Antwort", "expect": "Soll", "nominal": "Soll", "by": "Wer prüft", "if_bad": "Wenn nicht gut", "rework_max": "Nacharbeiten höchstens",
+    "photo_ok": "Mit Foto", "sometimes": "Nur manchmal",
     "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma", "new_address": "Neue Adresse", "street": "Strasse",
 }
 
@@ -52,6 +56,8 @@ WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
 CHOICES = {("kind", "goods"): "Ware", ("kind", "service"): "Arbeit", ("kind", "work"): "Arbeit",
            ("account", "private"): "Privat", ("account", "business"): "Geschäft",
            **{("via", k): w for k, w in logins.VIA.items()}, **{("second", k): w for k, w in logins.SECOND.items()},
+           **{("where", k): w for k, w in tpl.WORDS["where"].items()}, **{("form", k): w for k, w in checks.FORMS.items()},
+           **{("by", k): w for k, w in checks.BY.items()}, **{("if_bad", k): w for k, w in checks.IF_BAD.items()},
            **{("asset_class", k): c.word for k, c in assets.CLASSES.items()}}
 
 
@@ -81,13 +87,35 @@ def shown(value: Any, names: dict[int, Any]) -> str:
         if set(value) == {"object_id"}:
             return shown(value["object_id"], names)
         said, rest = [], dict(value)
+        if {"what", "who"} <= set(rest):
+            return _step_said(rest, names)
+        if {"ask", "form"} <= set(rest):
+            return _check_said(rest, names)
         if {"text", "quantity", "unit", "price"} <= set(rest):     # eine Position liest sich wie auf der Rechnung
             said = [f"{rest.pop('quantity')} {rest.pop('unit')} {rest.pop('text')}, {rest.pop('price')}"]
         return ", ".join(said + [f"{word(None, k)}: {_choice(k, v) or s}"
                                  for k, v in rest.items() if (s := shown(v, names))])
     if isinstance(value, list):
-        return " | ".join(s for v in value if (s := shown(v, names)))
+        said = [s for v in value if (s := shown(v, names))]
+        return ("\n" if any("\n" in s for s in said) else " | ").join(said)
     return str(value)
+
+
+def _step_said(step: dict[str, Any], names: dict[int, Any]) -> str:
+    """Ein Schritt, am Auftrag wie in der Vorlage: «Was» zuerst, und je Prüfpunkt eine Zeile."""
+    order = ["what", "who", "where", "sometimes", "text", "uses", "documents"]
+    said = [f"{'Anleitung' if k == 'text' else word(None, k)}: {_choice(k, v) or s}"
+            for k in [*order, *(k for k in step if k not in (*order, "checks"))] if (s := shown(v := step.get(k), names))]
+    points = [f"Prüfpunkt {j}: {shown(c, names)}" for j, c in enumerate(step.get("checks") or [], start=1)]
+    return "\n".join([", ".join(said), *points])
+
+
+def _check_said(check: dict[str, Any], names: dict[int, Any]) -> str:
+    """Ein Prüfpunkt: die Frage, das Soll mit Toleranz in Worten («5 mm −0.1 +0.5»), dann der Rest."""
+    soll = checks.soll_text(check)
+    rest = {k: v for k, v in check.items() if k != "ask" and not (soll and k in ("expect", "nominal", "minus", "plus", "unit"))}
+    return ", ".join([str(check["ask"]), *([f"Soll {soll}"] if soll else []),
+                      *(f"{word(None, k)}: {_choice(k, v) or s}" for k, v in rest.items() if (s := shown(v, names)))])
 
 
 def _targets(h: hg.Handgriff, op: Optional[hg.Operation], now: Optional[dict[str, Any]],
@@ -182,6 +210,16 @@ def _missing(h: hg.Handgriff, op: Optional[hg.Operation]) -> str:
     return str(h.payload.get("missing") or "")
 
 
+def _step_name(db: Session, h: hg.Handgriff, said: str) -> str:
+    """►► **Welcher Schritt des Auftrags gemeint ist** ◄◄ – in Worten (``steps.label``)."""
+    from . import steps
+    found = re.match(r"/api/v1/erp/orders/(\d+)/(steps|deviations)\b", str(h.payload.get("path") or ""))
+    order = found and said.isdigit() and db.query(Order).filter(Order.object_id == int(found[1])).first()
+    if not order:
+        return said
+    return steps.label(steps.load(db, order).steps, int(said)) or said
+
+
 def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:
     """Die Datei mit ihrem Namen statt ihres Schlüssels."""
     body = h.payload.get("body")
@@ -192,6 +230,21 @@ def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:
     found = db.query(Attachment.filename).filter(Attachment.token == key).first()
     return Value(field="file", word="Datei", known=False,
                  after=(found[0] or "ohne Namen") if found else "nicht mehr da")
+
+
+def _with_units(db: Session, body: Any) -> Any:
+    """Das Material eines Schritts mit seiner Einheit («1.5 m», ``uses.kinds``) – nur für die Anzeige."""
+    step = hg.unpacked(body["step"]) if isinstance(body, dict) and "step" in body else None
+    used = step.get("uses") if isinstance(step, dict) else None
+    if not isinstance(used, list) or not all(isinstance(u, dict) for u in used):
+        return body
+    from . import uses
+    kinds = uses.kinds(db, {u["article"] for u in used if isinstance(u.get("article"), int)})
+
+    def much(u: dict[str, Any]) -> dict[str, Any]:
+        kind = kinds.get(u["article"]) if isinstance(u.get("article"), int) else None
+        return {**u, "quantity": f"{u['quantity']} {kind.unit}".strip()} if kind and u.get("quantity") else u
+    return {**body, "step": {**step, "uses": [much(u) for u in used]}}
 
 
 def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None, *,
@@ -224,6 +277,7 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             summary=op.summary if op else "", opens=hg.opens(op, body),
             missing=_missing(h, op) if h.is_open else "",
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
-            values=[file if v.field == "file" and (file := _file_name(db, h)) else v
-                    for v in _values(h, op, body, now.get(h.id), names)], mail=_mail(h, body, names)))
+            values=[file if v.field == "file" and (file := _file_name(db, h))
+                    else v.model_copy(update={"after": _step_name(db, h, v.after)}) if v.field in ("path.n", "after", "step") else v
+                    for v in _values(h, op, _with_units(db, body), now.get(h.id), names)], mail=_mail(h, body, names)))
     return out

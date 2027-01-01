@@ -326,7 +326,7 @@ def _customer_order(db, staff, bar, billing):
 
 
 def order_step(db, order) -> str:
-    return steps.load(db, order).steps[0]["what"]
+    return steps.load(db, order).steps.what(1)
 
 
 def test_r16_at_end_the_final_invoice_holds_until_each_take_is_decided(db, staff, bar):

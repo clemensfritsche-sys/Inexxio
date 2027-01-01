@@ -1828,6 +1828,11 @@ class ApiClient {
       { path: { object_id: objectId, deviation_id: deviation }, body: { reason } });
   }
 
+  /** **Schritt dazu, nur hier** (R86) – gilt nur in diesem Auftrag, mit Grund; die Vorlage ändert sich nicht. */
+  addStep(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps', { path: { object_id: objectId }, body });
+  }
+
   /** **Anders gemacht** (R38) – eine Abweichung mit Grund, mit Geld oder ohne. */
   addDeviation(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/deviations'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/deviations', { path: { object_id: objectId }, body });

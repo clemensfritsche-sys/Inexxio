@@ -860,6 +860,7 @@ form .erp-sign { background: var(--gray-100); }
 .erp-pt-text { min-width: 0; overflow-wrap: anywhere; }
 .erp-pt-text > * { display: block; }
 .erp-pt-text > b { font: 600 15.5px/1.35 var(--font-body); }
+.erp-pt-only { display: inline-block; padding: 0 6px; border: 1px solid var(--gray-300); border-radius: var(--r); font: 600 11.5px/1.5 var(--font-body); color: var(--fg-2); white-space: nowrap; vertical-align: 1px; }
 .erp-pt-text > span { font-size: 13.5px; line-height: 1.4; color: var(--fg-3); }
 .erp-pt-text > .is-loud { font-weight: 600; color: var(--danger); }
 .erp-pt-count { font-size: 14px; font-weight: 600; color: var(--fg-2); white-space: nowrap; }
@@ -873,6 +874,7 @@ form .erp-sign { background: var(--gray-100); }
 .erp-pt-body { display: flex; flex-direction: column; gap: 16px; margin: 0 16px; padding: 14px 0 18px; border-top: 1px solid var(--border-2); }
 .erp-pt-body .erp-rail { max-width: none; }
 .erp-pt-body[hidden] { display: none; }
+.erp-pt-body.is-form { border-top: 0; }
 .erp-tiles .erp-path { --bg-2: var(--gray-50); --bg-3: var(--gray-100); }
 .erp-tiles .erp-pt-body .erp-box { padding: 14px; background: var(--gray-50); }
 .erp-path-fold { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }

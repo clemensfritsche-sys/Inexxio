@@ -72,7 +72,7 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
     out: list[NowTaskOut] = []
     for order in sorted(found, key=lambda o: o.created_at):
         _, prog, _ = steps.state(db, order)
-        if prog.steps == 0 or prog.finished:
+        if not prog.line or prog.finished:
             continue
         done, total = prog.count()
         rec = names.get(order.object_id)

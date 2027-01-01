@@ -40,7 +40,7 @@ from ..domain import tongue
 from ..domain.errors import Invalid, NotFound
 from ..domain.tongue import say
 from ..domain.words import joined
-from ..models import CheckAnswer, CompanySettings, Document, DocumentRef, Order, Piece, StepFact, UserProfile
+from ..models import CheckAnswer, CompanySettings, Document, DocumentRef, Order, OrderDeviation, Piece, StepFact, UserProfile
 from . import conformity, documents, objects, people, pieces, sites
 
 DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
@@ -195,12 +195,13 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
     used = {a.tool_piece_id for a in got.answers if a.tool_piece_id}
     tools = {p.id: p.object_id for p in db.query(Piece).filter(Piece.id.in_(used))} if used else {}
     out: list[tuple[str, str]] = [("p", _piece_line(db, found))]
-    for n, step in enumerate(got.steps, start=1):
-        fact = facts.get(got.prog.done.get((found.id, n)))
+    line = got.prog.line_of(found.id)
+    for n, step in line.items():
+        fact, nr = facts.get(got.prog.done.get((found.id, n))), line.place(n)
         if fact is None:
-            out.append(("li", f"{n}. {step.get('what') or ''}: {say('nicht nötig')}"))
+            out.append(("li", f"{nr}. {step.get('what') or ''}: {say('nicht nötig')}"))
             continue
-        out.append(("li", f"{n}. {step.get('what') or ''}: {who.get(fact.created_by, '')} | "
+        out.append(("li", f"{nr}. {step.get('what') or ''}: {who.get(fact.created_by, '')} | "
                           f"{clock.day(clock.local_day(fact.created_at))}"))
         points = dc.of_step(step)
         for (f_id, j), a in got.prog.answers.items():
@@ -211,8 +212,9 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
             if row is not None and checking.alone(points[j], row, got.prog.doers.get((found.id, n), set())):
                 out[-1] = ("li", joined([out[-1][1], say("allein geprüft, Grund: {why}", why=row.reason)]))
     for d in got.devs:
-        if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof"):
-            at = say("Schritt {n}", n=d.step) if d.step else None
+        if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof", "added") \
+                and (d.step is None or d.step in line):
+            at = say("Schritt {n}", n=line.place(d.step)) if d.step else None
             out.append(("li", joined([say("Abweichung: {what}", what=say(ds.DEVIATIONS[d.kind])), at, d.reason])))
     return out
 
@@ -235,15 +237,15 @@ def _answer_line(check: dict[str, Any], row: Any, good: Optional[bool], who: str
 def tested_on(got: Any, piece_id: int) -> date:
     """Der Prüftag eines Stücks: der letzte erledigte Schritt mit Prüfpunkten, sonst der letzte überhaupt."""
     facts = {f.id: f for f in got.facts}
-    done = [(bool(dc.of_step(got.steps[n - 1])), facts[f].created_at) for (p, n), f in got.prog.done.items()
-            if p == piece_id and f in facts and n <= len(got.steps)]
+    done = [(bool(dc.of_step(got.steps.get(n))), facts[f].created_at) for (p, n), f in got.prog.done.items()
+            if p == piece_id and f in facts]
     return clock.local_day(max(done)[1]) if done else clock.today()
 
 
 def protocols_that_count(db: Session, orders: Iterable[int]) -> dict[tuple[int, int], Paper]:
     """►►► **Welches Prüfprotokoll gilt – EINE Lesart** (Auftrag nach Nummer, ``pieces.id``) ◄◄◄ – das jüngste des Stücks
-    in diesem Auftrag, solange danach kein Schritt und keine Antwort des Stücks dazukam und es dort nicht gesperrt
-    abgeschlossen ist. Gilt es nicht, zählen weder sein Datum noch seine Ablösung (``deadlines``) noch das Tor T6. Der
+    in diesem Auftrag, solange danach kein Schritt und keine Antwort des Stücks dazukam, auch kein «Schritt dazu, nur hier», bevor es
+    abgeschlossen war (R86), und es dort nicht gesperrt abgeschlossen ist. Gilt es nicht, zählen weder sein Datum noch seine Ablösung (``deadlines``) noch das Tor T6. Der
     Auftrag kommt aus dem Pflichtfeld, gilt also auch für ein Papier über mehrere Stücke. In einem Griff für viele."""
     from ..domain import finish as dfin
     from . import finish
@@ -264,11 +266,20 @@ def protocols_that_count(db: Session, orders: Iterable[int]) -> dict[tuple[int, 
     changed: dict[tuple[int, int], Any] = {}
     for o, p, at in [*facts, *answers]:
         changed[o, p] = max(at, changed.get((o, p), at))
-    ends = {o: dfin.live(finish._as_rows(rows)) for o, rows in finish._rows(db, list(ids.values())).items()}
+    rows = finish._rows(db, list(ids.values()))
+    ends = {o: dfin.live(finish._as_rows(found)) for o, found in rows.items()}
+    shut = {r.id: r.created_at for found in rows.values() for r in found}
+    added: dict[int, list[Any]] = {}
+    for o, at in db.query(OrderDeviation.order_id, OrderDeviation.created_at).filter(
+            OrderDeviation.order_id.in_(ids.values()), OrderDeviation.kind == "added"):
+        added.setdefault(o, []).append(at)
 
     def counts(nr: int, p: int, paper: Paper) -> bool:
         end, at = ends[ids[nr]].get(p), changed.get((ids[nr], p))
-        return (at is None or at <= paper.doc.created_at) and (end is None or end.outcome != "blocked")
+        since = paper.doc.created_at
+        if any(since < a and (end is None or a < shut[end.id]) for a in added.get(ids[nr], [])):
+            return False
+        return (at is None or at <= since) and (end is None or end.outcome != "blocked")
 
     return {(nr, p): paper for (nr, p), paper in newest.items() if counts(nr, p, paper)}
 
@@ -362,7 +373,7 @@ def needs_conformity(got: Any, found: Piece) -> bool:
     content = dict(got.version.content or {}) if got.version is not None else {}
     if "conformity" in tpl.finish_papers(content):
         return True
-    for n, step in enumerate(got.steps, start=1):
+    for n, step in got.steps.items():
         fact = got.prog.done.get((found.id, n))
         for j, check in enumerate(dc.of_step(step)):
             want = check.get("paper_if")

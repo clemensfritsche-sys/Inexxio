@@ -183,13 +183,12 @@ def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optiona
     locks.xact(db, locks.STEP, order.object_id)
     steps._work(db, order)
     got = steps.load(db, order)
-    if not 1 <= n <= len(got.steps):
-        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    ds.assert_number(got.steps, n)
     found = steps._piece(db, piece)
     unit = found.id if found else None
     if got.prog.state.get((unit, n)) != "check":
-        raise Conflict(f"«{got.steps[n - 1].get('what')}» wartet hier auf keine Prüfung.", code="check")
-    step = got.steps[n - 1]
+        raise Conflict(f"«{got.steps.get(n).get('what')}» wartet hier auf keine Prüfung.", code="check")
+    step = got.steps.get(n)
     doers, text = got.prog.doers.get((unit, n), set()), steps._reason(reason)
     gates.require("T3", actor.id, doers, skilled(actor, step), step.get("who") or (), text)
     if text and actor.id not in doers:
@@ -227,7 +226,7 @@ def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answe
     text = steps._reason(reason)
     if text is None:
         raise Invalid("Warum berichtigen? Ein Satz genügt.", field="reason")
-    step = got.steps[fact.step - 1]
+    step = got.steps.get(fact.step)
     check = dc.of_step(step)[old.point]
     if check.get("by") == "other":
         gates.require("T3", actor.id, got.prog.doers.get((fact.piece_id, fact.step), set()), skilled(actor, step),
@@ -251,9 +250,8 @@ def drop(db: Session, actor: UserProfile, order: Order, n: int, point: int, reas
     locks.xact(db, locks.STEP, order.object_id)
     steps._work(db, order)
     got = steps.load(db, order)
-    if not 1 <= n <= len(got.steps):
-        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
-    points = dc.of_step(got.steps[n - 1])
+    ds.assert_number(got.steps, n)
+    points = dc.of_step(got.steps.get(n))
     if not 0 <= point < len(points):
         raise Invalid(f"Prüfpunkt {point + 1} gibt es an diesem Schritt nicht.", field="point")
     if (n, point) in steps.asked(got.devs):
@@ -288,7 +286,7 @@ def confirm_problem(db: Session, actor: UserProfile, got: steps.Loaded, dev: Ord
     """Warum ``actor`` diese Abweichung nicht bestätigen kann (T8) – ``None`` = er kann."""
     if not open_confirm(got, dev):
         return "Diese Abweichung wartet auf keine Bestätigung."
-    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    step = got.steps.get(dev.step)
     by = {x for x in (requester(db, dev),) if x is not None}
     return gates.check("T8", actor.id, by, skilled(actor, step))
 
@@ -300,7 +298,7 @@ def confirm(db: Session, actor: UserProfile, order: Order, dev_id: int) -> Order
     dev = _dev(got, dev_id)
     if not open_confirm(got, dev):
         raise Conflict("Diese Abweichung wartet auf keine Bestätigung.", code="confirm")
-    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    step = got.steps.get(dev.step)
     gates.require("T8", actor.id, {x for x in (requester(db, dev),) if x is not None}, skilled(actor, step))
     row = OrderDeviation(order_id=order.id, kind="confirm", refers_id=dev.id, created_by=actor.id)
     db.add(row)
@@ -315,7 +313,7 @@ def withdraw_problem(actor: UserProfile, got: steps.Loaded, dev: OrderDeviation)
         return "Zurückziehen lässt sich nur ein verlangtes Weglassen – «nicht nötig» nimmt man im Protokoll zurück."
     if not open_confirm(got, dev):
         return "Darüber ist schon entschieden – der Prüfpunkt lässt sich nicht mehr zurückholen."
-    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    step = got.steps.get(dev.step)
     if dev.created_by != actor.id and not skilled(actor, step):
         return f"Das kann nur, wer es verlangte, oder jemand mit {either(step.get('who') or ())}."
     return None
@@ -351,8 +349,8 @@ def other(db: Session, actor: UserProfile, order: Order, n: Optional[int], piece
     """►► **«Anders gemacht»** (R38) – eine Abweichung mit Grund; berührt sie Geld, folgt «verrechnen?». ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
-    if n is not None and not 1 <= n <= len(got.steps):
-        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    if n is not None:
+        ds.assert_number(got.steps, n)
     found = steps._piece(db, piece)
     text = steps._reason(reason)
     if text is None:
@@ -362,6 +360,33 @@ def other(db: Session, actor: UserProfile, order: Order, n: Optional[int], piece
     db.add(row)
     db.flush()
     return row
+
+
+def asks_bill(dev: OrderDeviation) -> bool:
+    """Fragt diese Abweichung «verrechnen?» (R38)? – «anders gemacht» und ein Schritt dazu (R86), wenn sie Geld berühren."""
+    return dev.kind in ("other", "added") and dev.money
+
+
+def _not_needed(got: steps.Loaded, dev: OrderDeviation) -> bool:
+    """Ein Schritt dazu, der «nicht nötig» ist und an keinem Stück gemacht: er kostet niemanden etwas."""
+    return dev.kind == "added" and dev.step in got.prog.skipped and not any(n == dev.step for _, n in got.prog.done)
+
+
+def may_answer(db: Session, order: Order, got: steps.Loaded, dev: OrderDeviation) -> bool:
+    """►► **Steht die Frage noch da?** ◄◄ – EINE Stelle für die Aufgabe und den Knopf. Nie an einem stornierten oder widerrufenen
+    Auftrag; an einem Schritt dazu nur, solange sich die Positionen ändern lassen (``step_added``) und er nicht «nicht nötig» ist."""
+    from . import offers, step_added
+    if not asks_bill(dev) or _not_needed(got, dev) or offers.called_off(db, order):
+        return False
+    return dev.kind == "other" or step_added.charge_problem(db, order) is None
+
+
+def unbilled(db: Session, order: Order, got: steps.Loaded, dev: OrderDeviation) -> Optional[str]:
+    """Der Satz an einem Schritt dazu «mit Geld», wenn das Ja der Kundschaft vor der Antwort auf «verrechnen?» kam – abgeleitet."""
+    from . import money, offers
+    if dev.kind != "added" or not dev.money or _not_needed(got, dev) or offers.acceptance_of(db, money.voucher_of(db, order)) is None:
+        return None
+    return "Die Kundschaft hat Ja gesagt, bevor das verrechnet war. Es steht nicht in der Offerte; verrechnen geht nur mit einem neuen Auftrag."
 
 
 def bill(db: Session, actor: UserProfile, order: Order, dev_id: int, data: Any) -> OrderDeviation:
@@ -374,10 +399,12 @@ def bill(db: Session, actor: UserProfile, order: Order, dev_id: int, data: Any) 
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
     dev = _dev(got, dev_id)
-    if dev.kind != "other" or not dev.money:
-        raise Conflict("«Verrechnen?» gibt es nur an «anders gemacht», das Geld berührt.", code="bill")
+    if not asks_bill(dev):
+        raise Conflict("«Verrechnen?» gibt es nur, wo «anders gemacht» oder ein Schritt dazu Geld berührt.", code="bill")
     if dev.id in steps.decided(got.devs, "bill"):
         raise Conflict("Diese Abweichung ist schon entschieden.", code="bill")
+    if _not_needed(got, dev):
+        raise Conflict("Der Schritt ist «nicht nötig», es gibt nichts zu verrechnen.", code="bill")
     try:
         price = parse_decimal(data.price)
     except ValueError as exc:
@@ -424,8 +451,11 @@ def proposal_holds(db: Session, order: Order, got: steps.Loaded) -> bool:
 
 
 def adopt_problem(got: steps.Loaded, found: Version) -> Optional[str]:
-    """Warum die neue Fassung ``found`` nicht übernommen werden kann – am Auftrag ist schon etwas erledigt, und sie ändert
-    mehr als die Unterlagen."""
+    """Warum die neue Fassung ``found`` nicht übernommen werden kann – sie ändert mehr als die Unterlagen, und am Auftrag ist
+    schon etwas erledigt oder ein Schritt dazugekommen (R86)."""
+    if not only_documents(got, found) and any(d.kind == "added" for d in got.devs):
+        return ("In diesem Auftrag ist ein Schritt dazugekommen – sein Platz in der neuen Fassung ist nicht sicher. Behalten Sie "
+                "die bisherige (mit Grund).")
     if not only_documents(got, found) and ds.live(steps._as_facts(got.facts)):
         return ("Am Auftrag ist schon etwas erledigt – die neue Fassung lässt sich nicht mehr übernehmen. Behalten "
                 "Sie die bisherige (mit Grund).")

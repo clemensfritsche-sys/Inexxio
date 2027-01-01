@@ -33,7 +33,7 @@ export function templateLine(f: TemplateForm, hint?: string | null): Point[] {
     out.push(point({ key: 'deposit', kind: 'deposit', name: percent ? `Anzahlung ${percent} %` : 'Anzahlung', fact: 'bezahlt, bevor die Arbeit beginnt',
       lock: { word: 'zuerst bezahlt', sentence: null } }, percent ? [] : ['Anteil in Prozent']));
   }
-  f.steps.forEach((s, i) => out.push(point({ key: `step:${i + 1}`, kind: 'step', n: i + 1, name: s.what.trim() || 'Neuer Schritt', fact: stepFact(s) }, stepGaps(s))));
+  f.steps.forEach((s, i) => out.push(point({ key: `step:${i + 1}`, kind: 'step', n: i + 1, place: i + 1, name: s.what.trim() || 'Neuer Schritt', fact: stepFact(s) }, stepGaps(s))));
   const end = out.at(-1);
   if (hint && end?.kind === 'step') end.aside.push({ key: 'hint', open: true, title: 'Prüfung nicht zuletzt', reason: hint, who: null });
   if (f.start !== 'none') {

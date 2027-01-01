@@ -72,7 +72,7 @@ export const CHECK_WORDS = {
   "by": {"doer": "Wer es macht", "other": "Jemand anderes"},
   "if_bad": {"rework": "Nacharbeiten", "block": "Sperren"},
   "version": {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Bestätigung", "skipped": "nie gültig"},
-  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten", "proof": "ohne Nachweis gemacht – geprüft"},
+  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten", "proof": "ohne Nachweis gemacht – geprüft", "added": "Schritt dazu, nur hier"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */

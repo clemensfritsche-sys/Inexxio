@@ -333,7 +333,7 @@ def state_of(db: Session, note: WebOrder, order: Optional[Order]) -> str:
         return "cancelled"
     if finish.went_out(db, order):
         return "picked" if note.pickup else "shipped"
-    return "ready" if shipping.last_event(db, shipping.READY, order) is not None else "ordered"
+    return "ready" if shipping.told_ready(db, order) else "ordered"
 
 
 def _papers(db: Session, order: Order) -> list[dict[str, str]]:
