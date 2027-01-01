@@ -20,11 +20,30 @@ Vergleichen («davor», «danach») benutzt. Ein eingefügter Schritt hätte jed
 
 ## Was die Tests fanden
 
-- Ein Auftrag der Website mit einem Schritt dazu galt weiter als reiner Versand: «Versendet» hätte den Schritt übergangen.
+- Ein Auftrag der Website mit einem Schritt dazu galt weiter als reiner Versand: «Versendet» hätte den Schritt übergangen. Zuerst ging er
+  darum nur noch über den Schluss; das war zu grob (unten).
 - «Verrechnen?» vor dem Ja hatte keine Aufgabe, weil das Schloss alle Aufgaben des Auftrags zurückhielt, nach dem Ja aber keine Antwort mehr.
   Fragen zu Abweichungen stehen jetzt auch vor dem Ja in der Aufgabenliste, auch bei «anders gemacht».
 - Auf der Vorschlagskarte der KI stand ein Schritt mit seiner Nummer im Pfad und seine Teile mit dem englischen Schlüssel. Jetzt steht «2. Schweissen» da,
   und die Teile tragen ihr Wort.
+
+## Was die unabhängige Prüfung fand, und was jetzt gilt
+
+- Storniert oder widerrufen: «Verrechnen?» und «Abweichung bestätigen» blieben für immer als Aufgabe stehen. Jetzt geht nur «noch kein Ja» durch das
+  Schloss (`offers.called_off`).
+- Website: mit einem Schritt dazu gab es «Versendet» nie mehr und nach ihm gar keine Aufgabe. Jetzt kommt der Schritt zuerst, danach derselbe
+  Weg mit Aufgabe, Abholung und Mail. «Bereit» gilt nicht mehr, wenn danach ein Schritt dazukam; es wird neu gemeldet.
+- Ein älteres Prüfprotokoll galt nach «nicht nötig» wieder. Jetzt gilt es nur noch für Stücke, die vorher abgeschlossen waren.
+- «Verrechnen?» fragte auch für einen Schritt, den niemand macht. Und sagte die Kundschaft Ja, bevor jemand antwortete, stand nirgends, dass es
+  nicht in der Offerte steht.
+- «Nicht nötig» ging am Server schon, bevor der Schritt dran ist, angeboten war es nicht.
+- Kleineres: Karte der KI (Anleitung, Soll mit Toleranz, je Prüfpunkt eine Zeile), Fokus nach «Einfügen», der Satz an der Unterlage, der Verlauf
+  («2. Verstärken» statt 1001), der Kalender reihte nach Nummer. Der Wächter fängt diese Form jetzt auch.
+
+## Zurück auf den alten Code
+
+Ein reiner Code-Revert ist nicht tragfähig, sobald es `added`-Zeilen gibt: der alte Code kennt den Schritt 1001 nicht, findet aber seine
+Tatsachen. Dann hilft nur ein neuer Stand, der die Nummer weiter kennt und das «+» weglässt.
 
 ## Geprüft
 

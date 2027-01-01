@@ -164,7 +164,12 @@
 - **«Kostet es den Kunden etwas?»** nur, solange sich die Positionen ändern lassen (`may_charge`); dann dieselbe Frage «Verrechnen?» wie bei
   «anders gemacht», als Aufgabe schon vor dem Ja;
 - **eine neuere Fassung** lässt sich danach nicht mehr übernehmen, mit Satz; ändert sie nur Unterlagen, geht es weiter;
-- ein Auftrag der Website mit einem Schritt dazu geht nicht mehr über «Versendet», sondern über den Schluss.
+- an einem Auftrag ab Lager (Website) kommt er vor «Versendet» und «Bereit zum Abholen», danach gilt derselbe Weg (`shipping.open_work`);
+  hatte der Kunde «bereit» schon erhalten, gilt es nicht mehr, bis es jemand neu meldet, und solange steht es oben am Ablauf (`told_ready`);
+- ein Prüfprotokoll von vorher gilt nur noch für Stücke, die da schon abgeschlossen waren (`finish_papers.protocols_that_count`);
+- «Verrechnen?» entfällt, wenn er «nicht nötig» und an keinem Stück gemacht ist (`checking.may_answer`); kam das Ja der Kundschaft vor der
+  Antwort, steht an der Abweichung, dass es nicht in der Offerte steht (`checking.unbilled`, abgeleitet);
+- «Nicht nötig» steht an ihm auch, bevor er dran ist; im Verlauf und auf der Karte der KI steht er mit Platz und Namen (`steps.label`).
 
 ## Unterlagen am Schritt
 

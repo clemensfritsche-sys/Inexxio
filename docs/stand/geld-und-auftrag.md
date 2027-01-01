@@ -381,7 +381,7 @@ Aus, bis der Admin am Betreiber «Direkt bestellen» einschaltet. Regeln und Ent
   Rappen abweichen, immer innerhalb der Toleranz von 5 Rappen (`money.TOLERANCE`).
 - **Der Leistungsempfänger** ist, was der Kunde tippte (`web_orders.typed`), nicht die Adresse an der Person: eine fremde E-Mail ändert nie eine Person.
 - **«Versendet» ist ein Knopf** (`services/shipping.ship`): Stücke abschliessen, Lieferschein, Schlussrechnung (nur mit `money.issue`, sonst bleibt sie
-  als Aufgabe) und die Mail an den Kunden. Er steht an jedem Auftrag ohne Schritte, der bezahlt ist. Bei Abholung zuerst «Bereit zum Abholen».
+  als Aufgabe) und die Mail an den Kunden. Er steht an jedem bezahlten Auftrag, dessen Vorlage keine Schritte hat; ein Schritt dazu kommt zuerst (R86). Bei Abholung zuerst «Bereit zum Abholen».
 - **«Ihre Bestellung»** (`/bestellung?t=…`): Stand, Papiere der eigenen Mails, Sendungsnummer, Storno bis zum Versand (`web_orders.cancel`). Das Stück
   ist sofort frei; das Geld gibt ein Mensch zurück (Aufgabe «Zu viel bezahlt klären»).
 - **Die Position kennt ihren Artikel** (`voucher_lines.article_object_id`, Migration 293): ein Stück eines anderen Artikels lässt sich ihr nicht zuordnen
