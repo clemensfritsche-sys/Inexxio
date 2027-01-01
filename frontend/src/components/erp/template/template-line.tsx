@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ListChecks, Plus } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import { emptyStep, type StepForm, type TemplateForm } from '@/lib/template-draft';
 import { templateLine } from '@/lib/template-line';
 import type { Point } from '@/lib/order-line';
 import { TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { Card } from '@/components/erp/detail-frame';
-import { Line, LineCap, LineLink, LinePoint } from '@/components/erp/flow-line';
+import { Line, LineCap, LineInsert, LineLink, LinePoint } from '@/components/erp/flow-line';
 import { Quiet } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
 import type { Refused } from './template-flow';
@@ -54,13 +54,13 @@ export function TemplateLine({ form, setForm, may, refused, hint }: {
   };
   const link = (i: number) => {
     const at = slot(i);
-    return <LineLink lock={points[i - 1]?.lock}>{at != null && <Insert last={at === steps.length} onClick={() => add(at)} />}</LineLink>;
+    return <LineLink lock={points[i - 1]?.lock}>{at != null && <LineInsert word={at === steps.length ? 'Schritt' : undefined} onClick={() => add(at)} />}</LineLink>;
   };
   const body = (p: Point, i: number): ReactNode => {
     if (p.kind === 'step') {
-      return <StepEditor i={i} step={steps[i]} count={steps.length} may={may} error={refused} onMove={(to) => move(i, to)}
+      return <StepEditor at={`content.steps.${i}`} step={steps[i]} may={may} error={refused}
         onChange={(s) => setForm({ ...form, steps: steps.map((x, j) => (j === i ? s : x)) })}
-        onRemove={() => put(steps.filter((_, j) => j !== i), keys.filter((_, j) => j !== i))} />;
+        place={{ i, count: steps.length, onMove: (to) => move(i, to), onRemove: () => put(steps.filter((_, j) => j !== i), keys.filter((_, j) => j !== i)) }} />;
     }
     if (p.kind === 'out') {
       return <FinishChoice good={form.good} papers={form.papers} may={may} error={refused.field?.startsWith('content.finish') ? refused.msg : null}
@@ -98,12 +98,3 @@ export function TemplateLine({ form, setForm, may, refused, hint }: {
 const FIELD: Partial<Record<Point['kind'], string>> = { deposit: 'content.deposit_percent', out: 'content.finish' };
 
 const Stop = ({ link, children }: { link: ReactNode; children: ReactNode }) => <>{link}{children}</>;
-
-/** Das «+» auf der Linie – nach dem letzten Schritt mit Wort. */
-function Insert({ last, onClick }: { last: boolean; onClick: () => void }) {
-  return (
-    <button type="button" className={last ? 'erp-path-add has-word' : 'erp-path-add'} aria-label={last ? undefined : 'Schritt hier einfügen'} data-tip={last ? undefined : 'Schritt hier einfügen'} onClick={onClick}>
-      <span><Plus size={14} aria-hidden />{last && 'Schritt'}</span>
-    </button>
-  );
-}

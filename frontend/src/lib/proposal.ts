@@ -108,6 +108,7 @@ const PARTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/(orders|companies)\/\d+\/money\/(bills|imports)/, 'ausgaben'],
   [/\/orders\/\d+\/(money|invoice|lines)/, 'geld'],
   [/\/orders\/\d+\/steps\/(\d+)\//, 'step:$1'],
+  [/\/orders\/\d+\/steps$/, 'schritte'],
   [/\/orders\/\d+\/pieces/, 'stuecke'],
   [/\/orders\/\d+\/finish/, 'schluss'],
   [/\/orders\/\d+\/shipping/, 'versand'],

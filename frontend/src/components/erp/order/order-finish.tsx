@@ -227,7 +227,7 @@ function Finding({ order, f }: { order: number; f: OrderFinish['findings'][numbe
   const [reason, setReason] = useState('');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontSize: 13 }}><IdentText text={joined([`${f.step}. ${f.what}`, f.piece != null ? formatObjectId(f.piece) : null, f.by])} /></span>
+      <span style={{ fontSize: 13 }}><IdentText text={joined([`${f.place}. ${f.what}`, f.piece != null ? formatObjectId(f.piece) : null, f.by])} /></span>
       <Field name="reason" label="Warum es trotzdem gut ist" value={reason} onChange={setReason} maxLength={500} />
       <Steady>
         <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy || !reason.trim()}

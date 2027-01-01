@@ -88,12 +88,13 @@ function Pick({ on, label, onClick, may, tip }: { on: boolean; label: string; on
 }
 
 /** **Ein Schritt im Punkt der Linie**: Was, Anleitung, Wer kann das?, Wo, Immer oder manchmal, Unterlagen, Womit, Prüfpunkte –
- *  je Feld der Satz des Servers; zuunterst verschieben und entfernen. */
-export function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: {
-  i: number; step: StepForm; count: number; may: boolean; onChange: (s: StepForm) => void;
-  onMove: (to: number) => void; onRemove: () => void; error: { field: string | null; msg: string | null };
+ *  je Feld der Satz des Servers; zuunterst verschieben und entfernen. Ohne `place` ist es ein Schritt nur in einem Auftrag
+ *  (R86): weder verschieben noch «Immer oder manchmal?». */
+export function StepEditor({ at, step, may, onChange, error, place }: {
+  /** Wie das Feld am Server heisst (`content.steps.0` · `step`). */
+  at: string; step: StepForm; may: boolean; onChange: (s: StepForm) => void; error: { field: string | null; msg: string | null };
+  place?: { i: number; count: number; onMove: (to: number) => void; onRemove: () => void };
 }) {
-  const at = `content.steps.${i}`;
   const msg = (f: string) => (error.field === `${at}.${f}` ? error.msg : null);
   const toggle = (c: string) => onChange({
     ...step, who: COMPETENCES.filter((x) => (x === c ? !step.who.includes(x) : step.who.includes(x))),
@@ -121,7 +122,7 @@ export function StepEditor({ i, step, count, may, onChange, onMove, onRemove, er
                 onClick={() => onChange({ ...step, where: w })} />)}
             </div>
           </div>
-          <div>
+          {place && <div>
             <Label missing={step.sometimes === null}>Immer oder manchmal?</Label>
             <div style={{ display: 'flex', gap: 6 }}>
               <Pick on={step.sometimes === false} label={TEMPLATE_WORDS.sometimes.false} may={may}
@@ -130,21 +131,22 @@ export function StepEditor({ i, step, count, may, onChange, onMove, onRemove, er
                 onClick={() => onChange({ ...step, sometimes: true })} tip="In der Halle gibt es «Nicht nötig» mit Grund." />
             </div>
             {msg('sometimes') && <ErrorText msg={msg('sometimes')!} />}
-          </div>
+          </div>}
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, alignContent: 'start' }}>
         <DocumentsEditor at={at} documents={step.documents} may={may} error={msg('documents')}
+          scope={place ? 'für jeden Auftrag dieser Vorlage' : 'nur in diesem Auftrag'}
           onChange={(documents) => onChange({ ...step, documents })} />
         <UsesEditor at={at} uses={step.uses} may={may} error={error} onChange={(uses) => onChange({ ...step, uses })} />
       </div>
       <ChecksEditor at={at} checks={step.checks} may={may} error={error}
         onChange={(checks) => onChange({ ...step, checks })} />
-      {may && (
+      {may && place && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {i > 0 && <ActionButton icon={ArrowUp} worded label="Nach oben" onClick={() => onMove(i - 1)} />}
-          {i < count - 1 && <ActionButton icon={ArrowDown} worded label="Nach unten" onClick={() => onMove(i + 1)} />}
-          <ActionButton icon={Trash2} worded label="Entfernen" onClick={onRemove} />
+          {place.i > 0 && <ActionButton icon={ArrowUp} worded label="Nach oben" onClick={() => place.onMove(place.i - 1)} />}
+          {place.i < place.count - 1 && <ActionButton icon={ArrowDown} worded label="Nach unten" onClick={() => place.onMove(place.i + 1)} />}
+          <ActionButton icon={Trash2} worded label="Entfernen" onClick={place.onRemove} />
         </div>
       )}
     </div>

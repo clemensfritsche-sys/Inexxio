@@ -32,8 +32,9 @@ export function DocumentLine({ nr, may, onRemove }: { nr: number; may: boolean; 
  * ►►► **Die Unterlagen eines Schritts** ◄◄◄ – Zeichnung, Bild, 3D-Modell oder Video, gesucht oder neu abgelegt. Eine Fassung
  * hält sie fest; ob sie taugen, sagt der Server beim Freigeben am Feld `content.steps.<i>.documents`.
  */
-export function DocumentsEditor({ at, documents, may, error, onChange }: {
-  at: string; documents: number[]; may: boolean; error: string | null; onChange: (d: number[]) => void;
+export function DocumentsEditor({ at, documents, scope, may, error, onChange }: {
+  /** Wofür sie gelten. */
+  scope: string; at: string; documents: number[]; may: boolean; error: string | null; onChange: (d: number[]) => void;
 }) {
   const [filing, setFiling] = useState(false);
   if (!may && !documents.length) return null;
@@ -47,7 +48,7 @@ export function DocumentsEditor({ at, documents, may, error, onChange }: {
           <ObjectSelect label={documents.length ? 'Noch ein Dokument' : 'Dokument'} value={null} find={findDocuments}
             placeholder="Nummer oder Name" error={error} onChange={(nr) => { if (nr) add(nr); }} />
           <div style={{ justifySelf: 'start' }}><Steady><ActionButton icon={FilePlus2} label="Neu ablegen" worded onClick={() => setFiling(true)} /></Steady></div>
-          <Quiet>Gilt für jeden Auftrag dieser Vorlage. Ein Video als MP4.</Quiet>
+          <Quiet>{`Gilt ${scope}. Ein Video als MP4.`}</Quiet>
         </>
       )}
       {!may && error && <ErrorText msg={error} />}

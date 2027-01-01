@@ -69,7 +69,7 @@ export function StepBody({ order, step, data, shown, lead, date, onDone }: {
   order: number; step: OrderStep; data: Steps; shown: boolean; lead: boolean; date?: StepDate; onDone: () => void;
 }) {
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
-    step.sometimes ? 'manchmal' : null]);
+    step.sometimes && !data.deviations.some((d) => d.kind === 'added' && d.step === step.n) ? 'manchmal' : null]);
   const open = openUnits(step);
   const [checking, setChecking] = useState<number | null | undefined>(undefined);
   return (
