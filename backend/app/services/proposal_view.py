@@ -12,8 +12,9 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain import assets, logins
-from ..models import UserProfile
+from ..domain import assets, checks, logins
+from ..domain import template as tpl
+from ..models import Order, UserProfile
 from ..schemas.assistant import HandgriffOut, MailOut, Value
 from . import handgriff as hg
 from . import record_labels
@@ -45,6 +46,9 @@ WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
     "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
     "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",
     "deposit_amount": "Anzahlung brutto", "title": "Titel", "file": "Datei", "files": "Datei", "art": "Art",
+    "step": "Schritt", "what": "Was", "who": "Wer kann das", "where": "Wo", "checks": "Prüfpunkte", "uses": "Womit", "after": "Nach Schritt",
+    "ask": "Frage", "form": "Antwort", "expect": "Soll", "nominal": "Soll", "by": "Wer prüft", "if_bad": "Wenn nicht gut", "rework_max": "Nacharbeiten höchstens",
+    "photo_ok": "Mit Foto",
     "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma", "new_address": "Neue Adresse", "street": "Strasse",
 }
 
@@ -52,6 +56,8 @@ WORDS = {"also": "Dazu auch", "currency": "Währung", "asset_class": "Klasse",
 CHOICES = {("kind", "goods"): "Ware", ("kind", "service"): "Arbeit", ("kind", "work"): "Arbeit",
            ("account", "private"): "Privat", ("account", "business"): "Geschäft",
            **{("via", k): w for k, w in logins.VIA.items()}, **{("second", k): w for k, w in logins.SECOND.items()},
+           **{("where", k): w for k, w in tpl.WORDS["where"].items()}, **{("form", k): w for k, w in checks.FORMS.items()},
+           **{("by", k): w for k, w in checks.BY.items()}, **{("if_bad", k): w for k, w in checks.IF_BAD.items()},
            **{("asset_class", k): c.word for k, c in assets.CLASSES.items()}}
 
 
@@ -182,6 +188,18 @@ def _missing(h: hg.Handgriff, op: Optional[hg.Operation]) -> str:
     return str(h.payload.get("missing") or "")
 
 
+def _step_name(db: Session, h: hg.Handgriff, said: str) -> str:
+    """►► **Welcher Schritt des Auftrags gemeint ist** ◄◄ – «2. Schweissen», wie er auf der Linie steht: die feste Nummer (R86)
+    sagt einem Menschen nichts."""
+    from . import steps
+    found = re.match(r"/api/v1/erp/orders/(\d+)/(steps|deviations)\b", str(h.payload.get("path") or ""))
+    order = found and said.isdigit() and db.query(Order).filter(Order.object_id == int(found[1])).first()
+    if not order:
+        return said
+    line = steps.load(db, order).steps
+    return f"{line.place(int(said))}. {line.get(int(said))['what']}" if int(said) in line else "am Anfang" if said == "0" else said
+
+
 def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:
     """Die Datei mit ihrem Namen statt ihres Schlüssels."""
     body = h.payload.get("body")
@@ -224,6 +242,7 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             summary=op.summary if op else "", opens=hg.opens(op, body),
             missing=_missing(h, op) if h.is_open else "",
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
-            values=[file if v.field == "file" and (file := _file_name(db, h)) else v
+            values=[file if v.field == "file" and (file := _file_name(db, h))
+                    else v.model_copy(update={"after": _step_name(db, h, v.after)}) if v.field in ("path.n", "after", "step") else v
                     for v in _values(h, op, body, now.get(h.id), names)], mail=_mail(h, body, names)))
     return out

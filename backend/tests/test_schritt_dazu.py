@@ -10,6 +10,7 @@ import random
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from app.domain import article as art
 from app.domain import steps as ds
@@ -18,8 +19,8 @@ from app.domain.errors import Conflict, Invalid, Rejected
 from app.models import OrderDeviation, StepFact
 from app.schemas.money import AcceptIn, CancelIn, LineIn
 from app.schemas.step import AddIn, BillIn
-from app.services import (articles, checking, credits, documents, finish, finish_papers, going_out, money, offers, order_status,
-                          orders, pieces, planning, step_added, step_documents, steps, supply, tasks)
+from app.services import (articles, checking, credits, documents, finish, finish_papers, going_out, handgriff, money, offers, order_status,
+                          orders, pieces, planning, proposal_view, step_added, step_documents, steps, supply, tasks)
 from tests.test_e11_pruefen import _old_order, _order, _today, db, flow, ok, painter, staff, welder  # noqa: F401 – Fixtures
 from tests import test_unterlagen_am_schritt as papers
 from tests.test_geld import make_order
@@ -268,6 +269,29 @@ def test_it_waits_only_since_it_is_there(db, staff):  # noqa: F811
     got = steps.load(db, order)
     born = next(d for d in got.devs if d.step == n).created_at
     assert got.facts[0].created_at < born == steps._since(order, n, [a.id], got)
+
+
+def test_the_ai_prepares_it_over_the_real_route_and_the_card_says_it_in_words(db, staff, monkeypatch):  # noqa: F811
+    """Bug-Formen: «after: 1001» und «by: other» auf der Karte – die feste Nummer und der Schlüssel sagen einem Menschen nichts."""
+    # Die eigene Sitzung des Vorschlags, auf derselben Verbindung: sie sieht den Auftrag, und am Ende ist alles weg.
+    monkeypatch.setattr(handgriff, "SessionLocal", lambda: Session(bind=db.connection(), join_transaction_mode="create_savepoint"))
+    order, _ = _order(db, staff, _three())
+    n = _add(db, staff, order, 1)
+    path = f"/api/v1/erp/orders/{order.object_id}/steps"
+    step = {**NEW, "what": "Richten", "where": "here", "checks": [{**GOOD, "by": "other"}]}
+
+    def card(path, body):
+        hid, out = handgriff.prepare(db, staff, method="POST", path=path, body=body, line="Probe", home=order.object_id, mcp=1)
+        assert hid, out.detail
+        return hid, {v.field: f"{v.word}: {v.after}" for v in proposal_view.view(db, handgriff.load(db, [hid]), staff)[0].values}
+    hid, said = card(path, {"after": n, "step": step, "reason": "Verzogen"})
+    assert said["after"] == "Nach Schritt: 2. Verstärkung" and "«" not in said["step"]
+    for words in ("Was: Richten", "Wer kann das: Schweissen", "Wo: Bei uns", "Frage: Naht i. O.?", "Wer prüft: Jemand anderes", "Wenn nicht gut: Nacharbeiten"):
+        assert words in said["step"]
+    _h, out = handgriff.run(db, staff, hid, 0)
+    assert out.ok, out.detail
+    assert [w for _, _, w in _line(db, staff, order)] == ["A", "Verstärkung", "Richten", "B", "C"]
+    assert card(f"{path}/{n}/skip", {"reason": "Doch nicht"})[1]["path.n"] == "Schritt: 2. Verstärkung"
 
 
 # ─── Wo nie, und was hält ───────────────────────────────────────────────────────────────────────────
